@@ -17,6 +17,7 @@ var stance := 0
 var first_person := false
 var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
+var riding := false                # in a car: only looking around, and getting out
 var wheel := false                 # held open
 var wheel_at := Vector2.ZERO       # where the pointer is on it, length up to 1
 var target := Vector3.INF          # world: what the crosshair is on
@@ -96,7 +97,7 @@ func mouse(by: Vector2, zoom: float) -> void:
 func update(delta: float) -> void:
 	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
 	stick *= stick.length()            # finer in the middle
-	wheel = held("wheel")
+	wheel = held("wheel") and not riding
 	if wheel and stick.length() > 0.3:
 		wheel_at = stick.normalized()
 	if wheel:
@@ -110,6 +111,9 @@ func update(delta: float) -> void:
 	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
 	if hit("view"):
 		first_person = not first_person
+	if riding:
+		stance = 0
+		return
 	if hit("shoulder"):
 		shoulder = -shoulder
 	if hit("prone"):
@@ -155,6 +159,12 @@ func command() -> Cmd:
 	c.move = Input.get_vector(&"p_left", &"p_right", &"p_back", &"p_forward")
 	c.yaw = yaw
 	c.pitch = pitch
+	if riding:
+		c.aim_yaw = yaw
+		c.aim_pitch = pitch
+		c.slot = slot
+		c.buttons = (Cmd.B.ENTER if held("enter") else 0) | (Cmd.B.FIRST if first_person else 0)
+		return c
 	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
 		if held(a[0]):
 			c.buttons |= int(a[1])

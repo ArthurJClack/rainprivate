@@ -22,7 +22,7 @@ const ROOM := 1024                 # far people at once
 ## name -> what the pose rules are told
 const CLIPS := {"stand": {}, "stroll": {"vel": 0.8}, "walk": {"vel": 1.5}, "jog": {"vel": 3.6}, "run": {"vel": 6.6}, "crouch": {"stance": 1}, "sneak": {"stance": 1, "vel": 1.6}, "sit": {"mode": Body.Mode.REST},
 	"lean": {"mode": Body.Mode.REST, "lean": true}, "prone": {"stance": 2}, "crawl": {"stance": 2, "vel": 0.8}, "back": {"mode": Body.Mode.RISE, "back": true}, "front": {"mode": Body.Mode.RISE, "back": false},
-	"swim": {"mode": Body.Mode.SWIM, "vel": 2.0}}
+	"swim": {"mode": Body.Mode.SWIM, "vel": 2.0}, "ride": {"mode": Body.Mode.RIDE, "way": 1.0}}
 
 signal made(id: int, p: Person)
 
@@ -151,14 +151,14 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 	var speed := Vector2(vel.x, vel.z).length()
 	var clip := clip_of(look, speed, bool(me.back))
 	var beat := 0.3                    # turns a second of what doesn't go anywhere
-	if speed > 0.3 and int(look.mode) != Body.Mode.DOWN:
+	if speed > 0.3 and not int(look.mode) in [Body.Mode.DOWN, Body.Mode.RIDE]:
 		beat = speed / (Person.stride(speed, 1.0 if int(look.stance) == 1 else 0.0) if int(look.stance) < 2 else 0.9)
 	me.phase = fposmod(float(me.phase) + beat * dt, 1.0)
 	var f := float(me.phase) * FRAMES
 	var row := int(_row[clip])
 	var tall := float((me.wear as Dictionary).get("tall", 1.0))
 	var wide := tall * lerpf(1.0, float((me.wear as Dictionary).get("bulk", 1.0)), 0.7)
-	_many.set_instance_transform(me.slot, Transform3D(Basis(Vector3.UP, float(look.yaw)) * Basis.from_scale(Vector3(wide, tall, wide)), look.at))
+	_many.set_instance_transform(me.slot, Transform3D((look.get("tilt", Basis()) as Basis) * Basis(Vector3.UP, float(look.yaw)) * Basis.from_scale(Vector3(wide, tall, wide)), look.at))
 	_many.set_instance_custom_data(me.slot, Color(row + int(f) % FRAMES, row + (int(f) + 1) % FRAMES, fposmod(f, 1.0), me.slot))
 
 
@@ -167,6 +167,7 @@ static func clip_of(look: Dictionary, speed: float, on_back: bool) -> String:
 		Body.Mode.DOWN: return "back" if on_back else "front"
 		Body.Mode.REST: return "lean" if bool(look.get("lean", false)) else "sit"
 		Body.Mode.SWIM: return "swim"
+		Body.Mode.RIDE: return "ride"
 	match int(look.stance):
 		Body.Stance.CROUCH: return "sneak" if speed > 0.3 else "crouch"
 		Body.Stance.PRONE: return "crawl" if speed > 0.2 else "prone"
@@ -220,7 +221,7 @@ func _bake() -> void:
 		var c: Dictionary = CLIPS[clip]
 		var speed := float(c.get("vel", 0.0))
 		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3(0, 0, -speed), "mode": c.get("mode", 0), "stance": c.get("stance", 0), "aiming": false, "high": false, "stun": false,
-			"gesture": 0, "way": 0.0, "lean": c.get("lean", false)}
+			"gesture": 0, "way": c.get("way", 0.0), "lean": c.get("lean", false)}
 		p.enter(0.0, bool(c.get("back", true)))
 		for i in 60:
 			p.pose(1.0 / 30.0, look)

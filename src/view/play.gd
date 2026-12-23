@@ -18,7 +18,14 @@ const Arms := preload("res://src/combat/arms.gd")
 const Body := preload("res://src/actors/body.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const GunHud := preload("res://src/ui/gun_hud.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
+const CarHud := preload("res://src/ui/car_hud.gd")
 const Assist := preload("res://src/view/assist.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Drive := preload("res://src/view/drive.gd")
+const Fleet := preload("res://src/view/fleet.gd")
+const Voices := preload("res://src/view/voices.gd")
+const Chase := preload("res://src/view/chase.gd")
 const FAR := 600.0                 # m the crosshair reaches
 const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
 
@@ -33,7 +40,14 @@ var combat: Combat
 var guns: GunView
 var gun_hud := GunHud.new()
 var assist := Assist.new()
-var _use_key := ""
+var cars: Cars
+var drive := Drive.new()
+var fleet: Fleet
+var chase := Chase.new()
+var prompts := Prompts.new()
+var car_hud := CarHud.new()
+var _riding := false
+var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
 var _on := false                   # someone is under the crosshair
@@ -41,7 +55,6 @@ var _on := false                   # someone is under the crosshair
 
 func _ready() -> void:
 	Controls.prepare()
-	_use_key = Controls.key_of("use")
 	sky = SkyView.new()
 	add_child(sky)
 	world = Origin.new()
@@ -61,7 +74,23 @@ func _ready() -> void:
 	combat = Combat.new()
 	combat.setup(world, players, Game.map)
 	add_child(combat)
+	cars = Cars.new()
+	cars.setup(world, players)
+	cars.read_drive = drive.read
+	add_child(cars)
+	cars.ran_over.connect(combat.run_over)
+	cars.hit.connect(_crash)
+	Settings.changed.connect(func(_key: String) -> void: cars.settings())
+	fleet = Fleet.new()
+	fleet.world = world
+	fleet.cars = cars
+	fleet.players = players
+	if Voices.works():
+		fleet.voices = Voices.new()
+		add_child(fleet.voices)
+	world.add_child(fleet)
 	people = People.new()
+	people.fleet = fleet
 	people.world = world
 	people.players = players
 	world.add_child(people)
@@ -77,6 +106,8 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(gun_hud)
 	layer.add_child(hud)
+	layer.add_child(car_hud)
+	layer.add_child(prompts)
 	_tell_where(0.016)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -94,30 +125,49 @@ func _process(delta: float) -> void:
 	if me == null:
 		return
 	controls.use_loads = me.prompt() == ""
+	controls.riding = me.mode == Body.Mode.RIDE
 	controls.update(delta)
-	_choose(me)
+	if controls.riding:
+		if cars.mine() != null:
+			drive.press(cars)
+	else:
+		_choose(me)
 	if Controls.hit("night"):
 		sky.set_night(not sky.night)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
 	var scope := me.arms.armed() and float(gun.zoom) < SCOPED and me.arms.ads > 0.0
-	var first := (controls.first_person or scope) and not down
+	var riding := controls.riding and cars.rows.has(me.ride) and me.way_t > 0.45
+	var first := (controls.first_person or scope) and not down and (riding or not controls.riding)
 	var scoped := scope and me.arms.ads > 0.75
 	cam.zoom = float(gun.zoom)
 	cam.ads = me.arms.ads
 	people.first = {"first": first, "scoped": scoped}
 	if first:
 		people.first.eye = cam.height()
+	fleet.night = sky.night
+	fleet.first = riding and first
+	fleet.update(delta, cam)
 	people.update(delta)
 	var own := people.own()
 	cam.shoulder = controls.shoulder
-	cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
+	if riding:
+		var r: Cars.Row = cars.rows[me.ride]
+		var xf := fleet.drawn(me.ride)
+		if not _riding:
+			chase.start(controls, xf.basis.get_euler().y)
+		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
+	else:
+		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
+	_riding = riding
 	own.show_head(cam.blend < 0.6)
 	sky.follow(cam.position)
-	_look(me)
+	if not controls.riding:
+		_look(me)
 	guns.update(delta)
 	var p := me.at()
-	hud.tell(_use_key, me.prompt(), me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
+	hud.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
+	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
 
@@ -185,6 +235,12 @@ func _look(me: Body) -> void:
 		controls.help = assist.update(get_process_delta_time(), cam.position, controls.yaw, controls.pitch, near, float(Settings.value("aim/slowdown")), float(Settings.value("aim/magnetism")))
 
 
+## Any car that ran into something.
+func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
+	if r.id == players.mine().ride and dv > 1.0:
+		cam.shake = minf(cam.shake + dv * 0.18, 1.6)
+
+
 func _fired(peer: int, s: Arms.Shot, _seen: float) -> void:
 	if peer == Net.my_peer():
 		controls.kick(s.kick)
@@ -217,6 +273,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 		a.dry = false
 	var speed := Vector2(me.velocity.x, me.velocity.z).length()
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
+	gun_hud.visible = not controls.riding
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
 		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
@@ -224,11 +281,60 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 	combat.ear = p
 
 
+## What the buttons do, each at its thing on screen, and the car around us.
+func _tell_car(delta: float, me: Body) -> void:
+	var list: Array = []
+	var r := cars.mine()
+	_seated = _seated + delta if controls.riding else 0.0
+	for c: Dictionary in me.choices():
+		var at: Vector3 = c.at
+		c.at = Vector2.INF
+		if at != Vector3.INF:
+			var p := world.from_world(at.x, at.y, at.z)
+			if cam.is_position_behind(p):
+				continue
+			c.at = cam.unproject_position(p)
+		list.append(c)
+	if r != null and r.car != null:
+		var c := r.car
+		var add := func(act: String, text: String, hold: bool = false) -> void: list.append({"act": act, "text": text, "hold": hold, "at": Vector2.INF})
+		# The gears of a manual are ours to change: said when it's time, not all the time.
+		var g := c.gear_now()
+		if c.manual() and g == 0 and _seated > 0.5:
+			add.call("gear_up", "FIRST GEAR")
+			add.call("gear_down", "REVERSE")
+		elif c.manual() and _seated < 90.0 and g > 0 and g < c.drivetrain.gears.size() and c.rpm() > c.drivetrain.redline * 0.88:
+			add.call("gear_up", "SHIFT UP")
+		if not c.drivetrain.running and _seated > 2.0:
+			add.call("engine", "START THE ENGINE")
+		if sky.night and c.light_mode == 0:
+			add.call("lights", "HEADLIGHTS")
+		if Controls.held("wheel"):         # everything this car has
+			for a: Array in [["lights", "LIGHTS"], ["left", "LEFT SIGNAL"], ["right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
+				add.call(a[0], a[1])
+			if not c.manual():
+				add.call("gear_up", "LEVER UP")
+				add.call("gear_down", "LEVER DOWN")
+			add.call("enter", "GET OUT")
+		elif _seated > 1.0 and _seated < 7.0:
+			add.call("enter", "GET OUT")
+			add.call("wheel", "MORE", true)
+	elif controls.riding and _seated > 1.5 and _seated < 7.0:
+		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
+	prompts.tell(delta, list)
+	car_hud.tell(r)
+
+
 func _tell_where(_delta: float) -> void:
 	var me := players.mine()
 	var p := me.at()
-	Streamer.set_viewer(Net.my_peer(), p.x, p.z, me.velocity.x, me.velocity.z)
+	var vel: Vector3 = (cars.rows[me.ride] as Cars.Row).vel if me.mode == Body.Mode.RIDE and cars.rows.has(me.ride) else me.velocity
+	Streamer.set_viewer(Net.my_peer(), p.x, p.z, vel.x, vel.z)
 	Net.set_view(p.x, p.y, p.z)
+
+
+func _input(e: InputEvent) -> void:
+	Controls.notice(e)
 
 
 func _unhandled_input(e: InputEvent) -> void:

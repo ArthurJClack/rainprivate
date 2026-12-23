@@ -37,6 +37,8 @@ var _push := Vector3.ZERO          # the last hit, for the fall that may come of
 var _push_zone := 1
 var _push_s := 0.0                 # s it still counts
 var _hurt_dead := false
+var _gear := 0                     # the one in when the hand last went to the lever
+var _lever := 0.0                  # s the hand is still busy there
 var _turn := 0.0                   # getting up: from how they lay to the way they face
 var _face_up := false
 static var react: Dictionary = {}  # data/anim/reactions.json
@@ -184,6 +186,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		return
 	if mode == Body.Mode.RISE:
 		rotation.y = yaw + _turn * (1.0 - smoothstep(0.15, 0.95, float(look.way)))
+	if mode == Body.Mode.RIDE and look.has("tilt"):
+		basis = ((look.tilt as Basis) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * tall)
 	_torso(Vector3(0, 0.95, 0), Basis(), Basis(), Basis())
 	match mode:
 		Body.Mode.AIR: _air()
@@ -192,6 +196,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.SWIM: _swim(delta, bool(look.get("under", false)), float(look.pitch))
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
+		Body.Mode.RIDE: _ride(delta, float(look.way), look.get("wheel", {}))
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
@@ -448,6 +453,39 @@ func _rest(lean: bool) -> void:
 		var s := -1.0 if side == 0 else 1.0
 		_leg(side, Vector3(s * 0.15, ANKLE, -0.42), 0.0, Vector3(s * 0.2, 1, -0.6))
 		_arm(side, Vector3(s * 0.13, 0.66, -0.3), Vector3(s * 0.8, -0.5, 0.4))
+
+
+## In a car, or on the way: t 0 stands beside it .. 1 seated. wheel, for whoever drives: {at, tilt, radius, turn, gear}
+## in our own space.
+func _ride(delta: float, t: float, wheel: Dictionary) -> void:
+	var k := smoothstep(0.3, 0.95, t)
+	var duck := sin(clampf((t - 0.15) / 0.8, 0.0, 1.0) * PI)
+	var lean := lerpf(0.0, 0.16, k) - 0.75 * duck
+	_torso(Vector3(0, lerpf(0.93, 0.25, k), 0.02), Basis(Vector3.RIGHT, lean * 0.6), Basis(Vector3.RIGHT, lean * 0.9), Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		# One leg goes in first.
+		var u := smoothstep(0.25, 0.7, t) if side == 0 else smoothstep(0.5, 0.95, t)
+		var foot := Vector3(s * 0.11, ANKLE, 0.0).lerp(Vector3(s * 0.12, ANKLE + 0.03, -0.70), u)
+		foot.y += 0.28 * sin(u * PI)
+		_leg(side, foot, 0.45 * u, Vector3(s * 0.25, 1, -0.5))
+		if wheel.is_empty() or t < 0.8:
+			var lap := _at[B.HIPS] + Vector3(s * 0.13, 0.1, -0.26)
+			var reach := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.3, 0.55, t))
+			_arm(side, (_at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * 0.08, -0.5, 0)).lerp(Vector3(0.0, 0.95, -0.42), reach).lerp(lap, k), Vector3(s * 0.8, -0.6, 0.4))
+			continue
+		var on := smoothstep(0.8, 1.0, t)
+		var a := clampf(float(wheel.turn), -1.15, 1.15)      # past that it slides through the hands
+		var at := Basis(Vector3.RIGHT, -float(wheel.tilt)) * (Vector3(cos(a - s * 0.12), -sin(a - s * 0.12), 0.12) * s * float(wheel.radius))
+		at = (wheel.at as Vector3) + at
+		if side == 1:
+			if int(wheel.gear) != _gear:
+				_gear = int(wheel.gear)
+				_lever = 0.38 if wheel.has("lever") else 0.0
+			_lever = maxf(_lever - delta, 0.0)
+			if _lever > 0.0:
+				at = at.lerp(wheel.lever, sin(_lever / 0.38 * PI))
+		_arm(side, (_at[B.HIPS] + Vector3(s * 0.13, 0.1, -0.26)).lerp(at, on), Vector3(s * 0.7, -1, 0.3))
 
 
 func _prone(delta: float) -> void:

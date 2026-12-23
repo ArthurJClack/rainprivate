@@ -7,11 +7,13 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Person := preload("res://src/view/person.gd")
 const Crowd := preload("res://src/view/crowd.gd")
+const Fleet := preload("res://src/view/fleet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
 
 var world: Origin
 var players: Players
+var fleet: Fleet = null            # the cars, for whoever sits in one
 var first := {}                    # what else our own body has to know in first person: {first, eye, scoped}
 var crowd := Crowd.new()
 var shown: Dictionary:              # person id -> Person, those near enough to be one
@@ -43,6 +45,8 @@ func update(delta: float) -> void:
 	if me != null:
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
 		look.merge(first)
+		if fleet != null and me.mode == Body.Mode.RIDE:
+			fleet.sit(look, me.ride, me.spot, me.way_t)
 		crowd.show_one(my_id, look, _outfit, true)
 	var tick := players.view_tick()
 	for id: int in Game.people.ids():
@@ -89,11 +93,14 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var mode := x[3] & 15
 	var spot := x.decode_s16(7)
 	var seats: Array = players.spots.seats
-	crowd.show_one(id, {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
+	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5], "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
 		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0,
-		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}, _outfit)
+		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
+	if mode == Body.Mode.RIDE and fleet != null:
+		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)
+	crowd.show_one(id, look, _outfit)
 
 
 func _name(id: int, n: Person) -> void:

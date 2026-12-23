@@ -1,0 +1,254 @@
+extends Node3D
+## Draws every car: the ones close by as a CarView each, all others with one draw call a model. Child of the floating
+## origin. Also knows where a car is drawn this frame, for whoever sits in it and for the camera.
+
+const Origin := preload("res://src/world/origin.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const CarMesh := preload("res://src/view/car_mesh.gd")
+const CarView := preload("res://src/view/car_view.gd")
+const Voices := preload("res://src/view/voices.gd")
+const CarSound := preload("res://src/view/car_sound.gd")
+const Cost := preload("res://src/core/cost.gd")
+const NEAR := 45.0
+const SLACK := 4.0
+const ROOM := 128                  # far cars of one model
+const HEARD := 5                   # cars besides our own with an engine of their own
+const EARSHOT := 110.0
+
+var world: Origin
+var cars: Cars
+var players: Players
+var near: Dictionary = {}          # car -> CarView
+var night := false
+var voices: Voices = null          # null: silent
+var sounds: Dictionary = {}        # car -> CarSound
+var _shut: Dictionary = {}         # car -> how far its doors were open
+var first := false                 # the camera is at our eyes
+var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
+var _slots: Dictionary = {}        # car -> [model, slot, where, look]
+var _time := 0.0
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void:
+		for s: Array in _slots.values():
+			s[2] = Vector3.INF)
+
+
+## Where a car is drawn, in the space of the floating origin.
+func drawn(id: int) -> Transform3D:
+	var r: Cars.Row = cars.rows.get(id)
+	if r == null:
+		return Transform3D()
+	if r.car == null:
+		return Transform3D(Basis(r.q), world.from_world(r.at.x, r.at.y, r.at.z))
+	return r.car.get_global_transform_interpolated() if r.car.is_inside_tree() else r.car.transform
+
+
+func ride_of(peer: int) -> int:
+	var r := cars.of(peer)
+	return r.id if r != null else 0
+
+
+## Puts someone's look where the seat is, tilted the way the car is, hands on the wheel if it's theirs.
+func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
+	var r: Cars.Row = cars.rows.get(id)
+	if r == null:
+		return
+	var xf := drawn(id)
+	var p := Cars.seated(r.model, seat, w)
+	var yaw := xf.basis.get_euler().y
+	look.at = xf * (p.at as Vector3)
+	look.yaw = yaw + float(p.yaw)
+	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.3, 0.9, w))
+	look.vel = Vector3.ZERO
+	if seat == 0 and r.car != null:
+		var rim := Models.rim(r.model)
+		look.wheel = {"at": (rim[0] as Vector3) - (p.at as Vector3), "tilt": rim[1], "radius": rim[2], "turn": (near[id] as CarView).rim_angle() if near.has(id) else 0.0, "gear": r.car.gear_now()}
+		if Models.manual(r.model):
+			look.wheel.lever = Vector3(-(p.at as Vector3).x, 0.40, -0.375)
+
+
+## Every frame, before the people: they sit in what is drawn here.
+func update(delta: float, cam: Camera3D) -> void:
+	var t0 := Cost.begin()
+	_time += delta
+	var eye := cam.global_position
+	for r: Cars.Row in cars.near_:
+		if not _shut.has(r.id) and not r.riders.is_empty() and Array(_doors(r)).max() > 0.02:
+			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
+	for r: Cars.Row in cars.rows.values():
+		var xf := drawn(r.id)
+		var d := xf.origin.distance_to(eye)
+		var v: CarView = near.get(r.id)
+		if r.car != null and d < (NEAR if v == null else NEAR + SLACK):
+			if v == null:
+				_free(r.id)
+				v = CarView.new()
+				v.setup(r)
+				add_child(v)
+				near[r.id] = v
+			v.transform = xf
+			v.update(delta, eye, _doors(r), night, _time)
+			continue
+		if v != null:
+			v.queue_free()
+			near.erase(r.id)
+		_far(r, xf)
+	for id: int in near.keys():
+		if not cars.rows.has(id):
+			(near[id] as Node).queue_free()
+			near.erase(id)
+	for id: int in _slots.keys():
+		if not cars.rows.has(id):
+			_free(id)
+	Cost.end(&"car_view", t0)
+	if voices != null:
+		var t1 := Cost.begin()
+		_listen(delta, eye)
+		Cost.end(&"car_sound", t1)
+
+
+## The closest cars that make any noise get a voice, ours a full one.
+func _listen(delta: float, eye: Vector3) -> void:
+	var me := players.mine()
+	var own := me.ride if me != null and me.mode == Body.Mode.RIDE else 0
+	var list: Array = []
+	for r: Cars.Row in cars.near_:
+		var busy: bool = r.look[16] & (Cars.F.RUNNING | Cars.F.HORN) != 0 or r.vel.length_squared() > 0.5 or r.id == own or _shut.has(r.id)
+		if busy:
+			var d := r.car.position.distance_to(eye) - (15.0 if sounds.has(r.id) else 0.0)
+			if d < EARSHOT or r.id == own:
+				list.append([d if r.id != own else -1000.0, r])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var keep := {}
+	for i in mini(list.size(), HEARD + 1):
+		var r: Cars.Row = list[i][1]
+		keep[r.id] = true
+		var s: CarSound = sounds.get(r.id)
+		if s != null and s.full != (r.id == own):
+			s.stop()
+			s = null
+		if s == null:
+			s = CarSound.new()
+			s.setup(voices, r, r.id == own)
+			sounds[r.id] = s
+		s.update(delta)
+		_latches(r, s)
+	for id: int in sounds.keys():
+		if not keep.has(id):
+			(sounds[id] as CarSound).stop()
+			sounds.erase(id)
+	voices.inside = null
+	if own != 0 and cars.rows.has(own) and near.has(own) and first:
+		voices.inside = (cars.rows[own] as Cars.Row).car
+		voices.open = (near[own] as CarView).ajar()
+
+
+## Doors that open or fall shut.
+func _latches(r: Cars.Row, s: CarSound) -> void:
+	var now: PackedFloat32Array = _shut.get(r.id, PackedFloat32Array())
+	var doors := _doors(r)
+	var any := false
+	for i in doors.size():
+		var was := now[i] if i < now.size() else 0.0
+		if was <= 0.02 and doors[i] > 0.02:
+			s.door(float(Models.doors(r.model)[i].side), false)
+		elif was > 0.02 and doors[i] <= 0.02:
+			s.door(float(Models.doors(r.model)[i].side), true)
+		any = any or doors[i] > 0.0
+	if any:
+		_shut[r.id] = doors
+	else:
+		_shut.erase(r.id)
+
+
+## How far each door is open, from the people on their way through them.
+func _doors(r: Cars.Row) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(Models.doors(r.model).size())
+	for seat: int in r.riders:
+		var peer: int = r.riders[seat]
+		var t := 1.0
+		var leaves := false
+		var b: Body = players.bodies.get(peer)
+		if b != null:
+			t = b.way_t
+			leaves = b.way_high
+		else:
+			var x := Game.people.extra(Players.id_of(peer))
+			if x.size() == Players.LOOKS:
+				t = x[6] / 255.0
+				leaves = x[4] & 4 != 0
+		if t >= 1.0:
+			continue
+		var door := int(Cars.seated(r.model, seat, 1.0).door)
+		out[door] = maxf(out[door], 1.0 - smoothstep(0.85, 1.0, t) if leaves else smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.72, 0.85, t)))
+	return out
+
+
+func _far(r: Cars.Row, xf: Transform3D) -> void:
+	var s: Array = _slots.get(r.id, [])
+	var bits := _bits(r)
+	if s.is_empty():
+		var m := _batch(r.model)
+		if (m.free as Array).is_empty():
+			return
+		s = [r.model, (m.free as Array).pop_back(), Vector3.INF, -1]
+		_slots[r.id] = s
+	var mesh: MultiMesh = _many[s[0]].mesh
+	if (s[2] as Vector3).distance_squared_to(xf.origin) > 0.0001:
+		s[2] = xf.origin
+		mesh.set_instance_transform(s[1], xf)
+	if int(s[3]) != bits:
+		s[3] = bits
+		var c := Models.color(r.model, r.color)
+		mesh.set_instance_custom_data(s[1], Color(c.r, c.g, c.b, bits))
+
+
+## What src/render/car.gdshader reads back.
+func _bits(r: Cars.Row) -> int:
+	var f := r.look[16]
+	var on := mini(f & 3, 2)
+	var blink := fmod(_time, 0.72) < 0.38
+	return on | ((1 if on > 0 else 0) + (2 if f & Cars.F.BRAKE else 0)) << 2 | (16 if blink and f & Cars.F.LEFT else 0) | (32 if blink and f & Cars.F.RIGHT else 0) | (64 if f & Cars.F.REVERSE else 0) | (128 if f & Cars.F.BRAKE else 0)
+
+
+func _free(id: int) -> void:
+	var s: Array = _slots.get(id, [])
+	if s.is_empty():
+		return
+	(_many[s[0]].mesh as MultiMesh).set_instance_transform(s[1], Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+	(_many[s[0]].free as Array).append(s[1])
+	_slots.erase(id)
+
+
+func _batch(model: String) -> Dictionary:
+	if _many.has(model):
+		return _many[model]
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_custom_data = true
+	m.use_colors = true                # without them the mesh's own colors come out as 0
+	m.mesh = CarMesh.far_of(model)
+	m.instance_count = ROOM
+	m.custom_aabb = AABB(Vector3(-600, -300, -600), Vector3(1200, 600, 1200))
+	var free: Array = []
+	for i in ROOM:
+		m.set_instance_color(i, Color.WHITE)
+		m.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		free.append(ROOM - 1 - i)
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = m
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/render/car.gdshader")
+	mat.set_shader_parameter("many", true)
+	n.material_override = mat
+	add_child(n)
+	_many[model] = {"mesh": m, "free": free}
+	return _many[model]

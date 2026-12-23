@@ -5,7 +5,6 @@ const Controls := preload("res://src/view/controls.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const ACTS := ["gear_up", "gear_down", "lights", "left", "right", "hazards", "window", "engine"]
-var pad := false                   # the last thing touched was a stick
 
 
 ## Every step, for the car we drive.

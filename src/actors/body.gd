@@ -527,6 +527,35 @@ func prompt() -> String:
 	return ""
 
 
+## Everything within reach and what the buttons would do with it: [{act (data/controls.json), text, hold, at (world, or
+## INF: about ourselves)}]. The first one of an act is what a press of it does.
+func choices() -> Array:
+	var out: Array = []
+	var say := prompt()
+	if say != "":
+		var where := Vector3.INF
+		if mode != Mode.REST:
+			var o := _offer()
+			var l := spots.ladder(at()) if spots != null else -1
+			if not o.is_empty():
+				where = o.get("at", Vector3.INF)
+			elif l >= 0:
+				where = Vector3(float(spots.ladders[l].x), at().y + 1.5, float(spots.ladders[l].z))
+			else:
+				var s: Dictionary = spots.seats[spots.seat(at())]
+				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
+		out.append({"act": "use", "text": say, "hold": false, "at": where})
+	if rides != null and mode in [Mode.GROUND, Mode.COVER] and stun <= 0.0:
+		var d: Dictionary = rides.call(&"door_near", at(), forward())
+		if not d.is_empty():
+			var handle: Vector3 = d.handle
+			var wheel := bool(rides.call(&"vacant", int(d.id), 0))
+			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
+			if int(d.seat) == 1 and wheel:
+				out.append({"act": "enter", "text": "RIDE ALONG", "hold": true, "at": handle})
+	return out
+
+
 func _offer() -> Dictionary:
 	return offers.call(at()) if offers.is_valid() and mode in [Mode.GROUND, Mode.COVER] else {}
 

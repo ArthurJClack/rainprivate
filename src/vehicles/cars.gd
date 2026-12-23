@@ -595,7 +595,7 @@ func _state_came(from: int, d: Array) -> void:
 
 
 # ------------------------------------------------------------------------------------------- bodies and cars: see Body
-## The seat whose door is within reach: {id, seat, door, at: beside it} or {}. Not while it rolls.
+## The seat whose door is within reach: {id, seat, door, at: beside it, handle} or {}. Not while it rolls.
 func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 	var best := {}
 	var least := REACH
@@ -610,7 +610,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else 0.6)      # the back seats only when that's clearly what is meant
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
-				best = {"id": r.id, "seat": i, "door": int(list[i].door), "at": out}
+				best = {"id": r.id, "seat": i, "door": int(list[i].door), "at": out, "handle": r.xf() * Vector3(float(list[i].side) * float(Models.row(r.model).shape.width) * 0.5, float(Models.row(r.model).shape.belt) - float(Models.row(r.model).shape.ride) - 0.12, (list[i].out as Vector3).z + 0.2)}
 	return best
 
 
@@ -624,11 +624,15 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	var r: Row = rows.get(id)
 	if r == null:
 		return {}
-	var list := Models.seats(r.model)
+	var p := seated(r.model, seat, w)
+	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel}
+
+
+## The same in the car's own space.
+static func seated(model: String, seat: int, w: float) -> Dictionary:
+	var list := Models.seats(model)
 	var s: Dictionary = list[clampi(seat, 0, list.size() - 1)]
-	var k := smoothstep(0.3, 0.95, w)
-	var yaw := Basis(r.q).get_euler().y
-	return {"at": r.xf() * ((s.out as Vector3).lerp(s.at, k)), "yaw": yaw + float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "vel": r.vel}
+	return {"at": (s.out as Vector3).lerp(s.at, smoothstep(0.3, 0.95, w)), "yaw": float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "door": s.door}
 
 
 ## The nearest side with room to stand: {seat, at} or {}. room: (world) -> bool.

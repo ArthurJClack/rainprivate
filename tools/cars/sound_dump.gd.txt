@@ -1,0 +1,34 @@
+extends Node
+const IDS := ["crownvic", "corolla", "civic_ek", "wrx_wagon", "s13_240sx", "sierra_04", "astro_awd_99", "camaro", "volvo240", "grand_cherokee_98", "gtr_r35", "datsun510"]
+const L := preload("res://src/audio/engine_layouts.gd")
+const T := preload("res://src/audio/engine_tune.gd")
+const G := preload("res://src/audio/exhaust_geo.gd")
+const C := preload("res://src/car/chassis.gd")
+const P := ["pipe","header_len","header_refl","collector_len","collector_refl","chamber_len","chamber_gain","muffle","tail_len","tail_refl","drift","","","","","","steepen","res_hz","res_depth","chambered","x_pipe","h_pipe","","pop_tone","pop_crackle"]
+func _ready() -> void:
+	var out := {}
+	for id: String in IDS:
+		var def: Dictionary = Game.get_car(id).duplicate(true)
+		var more: Dictionary = {"datsun510": {"loud": 6.5, "rasp": 0.45, "open": 0.7, "pops": 0.35, "lumpy": 0.3, "exhaust": "rally"}, "camaro": {"loud": 2.5, "rasp": 0.08, "open": 0.2, "lumpy": 0.1, "pops": 0.1}, "gtr_r35": {"loud": 2.0, "rasp": 0.08, "pops": 0.15}, "wrx_wagon": {"loud": 1.5, "pops": 0.1}, "s13_240sx": {"loud": 1.0}}.get(id, {})
+		var s0: Dictionary = def.get("sound", {}).duplicate()
+		s0.merge(more, true)
+		def.sound = s0
+		var t := T.full(def, T.of(def))
+		var snd: Dictionary = (def.get("sound", {}) as Dictionary).duplicate()
+		for k: String in T.SOUND_DEFAULTS: snd[k] = t[k]
+		var ex := String(snd.get("exhaust", "stock"))
+		var dual := ex == "split" or (L.stock_dual(def) and not ex in ["cannon", "center", "bosozoku", "rally"])
+		var pipes := []
+		for k: String in P: pipes.append(float(t[k]) if k != "" else 0.0)
+		var sp := L.spec(def)
+		var st := maxi(int(G.auto(def).streams), 1)
+		var yr := C.year_of(def)
+		out[id] = {"config": Array(L.config(def, 0, 512, dual)), "pipes": pipes, "size": [float(t.pipe_d) * sqrt(float(st)), t.primary_d], "layout": L.of(def),
+			"hicam": float(def.get("rev_limit", 6500.0)) * 0.68 if String(sp.get("vvt", "")) in ["vtec", "vvl"] else 0.0,
+			"ticks": 1.0 if sp.is_empty() else float({"ohv": 1.6, "sohc": 1.0, "dohc": 0.7, "rotary": 0.0}.get(String(sp.get("cam", "sohc")), 1.0)),
+			"engine_z": T.engine_z(def), "bang": T.bang_share(snd), "sound": snd, "tune": {"exhaust": t.exhaust, "block": t.block, "jitter": t.jitter, "pop_rate": t.pop_rate, "bangs": t.bangs, "pop_depth": t.pop_depth, "heat": t.heat},
+			"turbo": not (def.get("turbo", {}) as Dictionary).is_empty(), "old": (yr > 0 and yr < 1995) or C.knm_deg(def, 1.0) < 9.0, "mass": def.get("mass", 1300.0)}
+	var f := FileAccess.open("/tmp/snd_dump.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(out)); f.close()
+	print("DUMP done")
+	get_tree().quit()
