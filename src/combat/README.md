@@ -1,3 +1,3 @@
 # src/combat
 
-Weapons, ballistics, damage, gun audio, explosions.
+Weapons, ballistics, damage. See docs/systems/combat.md. Explosions come later.

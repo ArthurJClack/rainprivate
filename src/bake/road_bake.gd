@@ -7,7 +7,7 @@ extends RefCounted
 const Graph := preload("res://src/roads/graph.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
-const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0}
+const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0}
 const SHOULDER := 1.6
 const DROP := 0.75
 const CURB := 0.14
@@ -15,6 +15,7 @@ const WALK := 1.9
 const DECK := 0.9
 
 var graph: Graph
+var ground := Callable()           # (x, z) -> m: low bridges get walls down to it (ramps)
 var towns: Callable                # (x, z) -> bool: does this road get sidewalks here
 var _cells: Dictionary             # cell -> Merge
 var _trims: Dictionary = {}        # Vector2i(edge, 0 at a / 1 at b) -> m cut off for the junction
@@ -30,10 +31,11 @@ func bake() -> void:
 	for n in graph.nodes.size():
 		_plan_junction(n)
 	for i in graph.edges.size():
-		if graph.drivable(i) and graph.edges[i].deck != "tunnel":
+		if graph.drivable(i) and not graph.edges[i].deck in Graph.HIDDEN:
 			_edge(i)
 	for n in graph.nodes.size():
 		_junction(n)
+		_crosswalks(n)
 
 
 func _merger(at: Vector3) -> Merge:
@@ -52,7 +54,7 @@ func _arms(n: int) -> Array:
 	var out: Array = []
 	for i: int in graph.nodes[n].edges:
 		var e := graph.edges[i]
-		if not graph.drivable(i) or e.deck == "tunnel":
+		if not graph.drivable(i) or e.deck in Graph.HIDDEN:
 			continue
 		for side in 2:
 			if int(e.a if side == 0 else e.b) == n:
@@ -60,7 +62,7 @@ func _arms(n: int) -> Array:
 				# Heading over a few meters, so a kink in the last segment doesn't twist the junction.
 				var far := along(p, minf(8.0, float(e.length) * 0.4), side == 1)
 				var d := far - (graph.nodes[n].pos as Vector3)
-				out.append({"edge": i, "side": side, "angle": atan2(d.z, d.x), "half": float(e.width) * 0.5})
+				out.append({"edge": i, "side": side, "angle": atan2(d.z, d.x), "half": float(e.width) * 0.5, "walk": float(e.get("walk", 0.0))})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.angle < b.angle)
 	return out
 
@@ -91,8 +93,10 @@ func _plan_junction(n: int) -> void:
 			var turn := absf(angle_difference(float(me.angle), float(other.angle)))
 			if turn > 2.75:
 				continue               # nearly straight through
-			cut = maxf(cut, (float(other.half) + float(me.half) * cos(turn)) / maxf(sin(turn), 0.35) + 1.5)
-		_trims[Vector2i(int(me.edge), int(me.side))] = clampf(cut, 0.5, float(graph.edges[int(me.edge)].length) * 0.4)
+			cut = maxf(cut, (float(other.half) + float(me.half) * cos(turn)) / maxf(sin(turn), 0.35) + maxf(float(other.walk), 1.5))
+		var e := graph.edges[int(me.edge)]
+		cut = float(e.get("trim_a" if int(me.side) == 0 else "trim_b", cut))
+		_trims[Vector2i(int(me.edge), int(me.side))] = clampf(cut, 0.5, float(e.length) * 0.4)
 
 
 ## The road's points between its two trims.
@@ -127,6 +131,9 @@ func _edge(i: int) -> void:
 	var half := float(e.width) * 0.5
 	var look: float = LOOK.painted if c.paint else (LOOK.loose if e.surface in ["gravel", "dirt"] else (LOOK.broken if e.surface == "tarmac_broken" else LOOK.plain))
 	var bridge: bool = e.deck == "bridge"
+	if e.get("oneway", false) and c.paint:
+		look = LOOK.oneway
+	var wide := float(e.get("walk", WALK))
 	var s: float = _trims.get(Vector2i(i, 0), 0.0)
 	for k in p.size() - 1:
 		var mid := (p[k] + p[k + 1]) * 0.5
@@ -137,21 +144,23 @@ func _edge(i: int) -> void:
 		var s2 := s + p[k].distance_to(p[k + 1])
 		var info := Vector2(half, look)
 		_strip(m, &"road", a, right[k], b, right[k + 1], -half, 0.0, half, 0.0, s, s2, info)
-		var walks: bool = c.walks and not bridge and bool(towns.call(mid.x, mid.z))
+		var walks: bool = c.walks and e.deck == "" and bool(towns.call(mid.x, mid.z))
 		for side: float in [-1.0, 1.0]:
 			if bridge:
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half, 0.9, s, s2)          # parapet, inside
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.9, half + 0.3, 0.9, s, s2)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + 0.3, 0.9, half + 0.3, -DECK, s, s2)
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + 0.3, 0.9, half + 0.3, -_skirt(mid), s, s2)
+			elif e.deck == "pier":
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half + 0.2, -0.12, s, s2)
 			elif walks:
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half, CURB, s, s2)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, CURB, half + WALK, CURB, s, s2)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + WALK, CURB, half + WALK + 0.5, -DROP, s, s2)
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, CURB, half + wide, CURB, s, s2)
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + wide, CURB, half + wide + 0.5, -DROP, s, s2)
 			else:
 				_side(m, &"verge", a, right[k], b, right[k + 1], side, half, 0.0, half + SHOULDER, -DROP, s, s2)
 		if bridge:
 			_strip(m, &"concrete", a, right[k], b, right[k + 1], half + 0.3, -DECK, -half - 0.3, -DECK, s, s2, info)
-			if k % 4 == 2:
+			if k % 4 == 2 and not e.has("frames"):
 				_pillar(m, a, half)
 		s = s2
 
@@ -160,7 +169,8 @@ func _edge(i: int) -> void:
 ## first offset is left of the second.
 static func _strip(m: Merge, mat: StringName, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, x0: float, y0: float, x1: float, y1: float, s: float, s2: float, info: Vector2) -> void:
 	var p: Array[Vector3] = [a + ra * x0 + Vector3.UP * y0, b + rb * x0 + Vector3.UP * y0, b + rb * x1 + Vector3.UP * y1, a + ra * x1 + Vector3.UP * y1]
-	var uv: Array[Vector2] = [Vector2(x0, s), Vector2(x0, s2), Vector2(x1, s2), Vector2(x1, s)]
+	var across := x1 if absf(x1 - x0) > 0.02 else x0 + absf(y1 - y0)       # upright faces measure their height
+	var uv: Array[Vector2] = [Vector2(x0, s), Vector2(x0, s2), Vector2(across, s2), Vector2(across, s)]
 	m.quad(mat, Merge.Class.ALWAYS, p, uv, Color.WHITE, info)
 
 
@@ -210,8 +220,109 @@ func _junction(n: int) -> void:
 		var tri: Array[Vector3] = [middle - o, a - o, b - o]
 		var uv: Array[Vector2] = [Vector2(middle.x, middle.z), Vector2(a.x, a.z), Vector2(b.x, b.z)]
 		m.tri(&"road", Merge.Class.ALWAYS, tri, uv, Color.WHITE, Vector2(50.0, look))
+		if k % 2 == 1 and _finish_side(m, arms, k / 2, a, b, o):
+			continue
 		if k % 2 == 1:                 # an open side between two arms
 			var out := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * SHOULDER + Vector3.DOWN * DROP
 			var q: Array[Vector3] = [a - o, a + out - o, b + out - o, b - o]
 			var quv: Array[Vector2] = [Vector2.ZERO, Vector2(SHOULDER, 0), Vector2(SHOULDER, 4), Vector2(0, 4)]
 			m.quad(&"verge", Merge.Class.ALWAYS, q, quv, Color.WHITE)
+
+
+## How far a bridge's side wall hangs down: just the deck, or to the ground where that is close.
+func _skirt(at: Vector3) -> float:
+	if not ground.is_valid():
+		return DECK
+	var up := at.y - float(ground.call(at.x, at.z))
+	return up + 0.6 if up < 4.0 else DECK
+
+
+## The open side between two arms where it isn't bare ground: a sidewalk corner in the city, a parapet on a bridge.
+## a = the first arm's right corner, b = the next arm's left. False if neither fits.
+func _finish_side(m: Merge, arms: Array, k: int, a: Vector3, b: Vector3, o: Vector3) -> bool:
+	var one: Dictionary = arms[k]
+	var two: Dictionary = arms[(k + 1) % arms.size()]
+	var e1 := graph.edges[int(one.edge)]
+	var e2 := graph.edges[int(two.edge)]
+	if e1.deck != "" and e2.deck != "":
+		var span := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		var out := Vector3(span.z, 0.0, -span.x).normalized()
+		if span.length() < 2.0 or e1.deck == "pier":
+			return true                # the point where a ramp leaves
+		var n := maxi(ceili(span.length() / 8.0), 1)
+		for i in n:
+			var p := a.lerp(b, float(i) / n) - o
+			var q := a.lerp(b, float(i + 1) / n) - o
+			_wall(m, p, q, 0.9, 0.0)
+			_wall(m, q + out * 0.3, p + out * 0.3, 0.9, -DECK)
+			var up := Vector3.UP * 0.9
+			m.quad(&"concrete", Merge.Class.ALWAYS, [p + up, p + out * 0.3 + up, q + out * 0.3 + up, q + up] as Array[Vector3],
+				[Vector2.ZERO, Vector2(0.3, 0), Vector2(0.3, 8), Vector2(0, 8)] as Array[Vector2], Color.WHITE)
+		return true
+	if float(one.walk) <= 0.0 and float(two.walk) <= 0.0:
+		return false
+	var a2 := a + _out_of(one, 1.0) * float(one.walk)
+	var b2 := b + _out_of(two, -1.0) * float(two.walk)
+	var up := Vector3.UP * CURB - o
+	var ring: Array[Vector3] = [a + up]
+	for p: Vector3 in [a2 + up, b2 + up, b + up]:
+		if p.distance_to(ring[ring.size() - 1]) > 0.06:
+			ring.append(p)
+	_wall(m, b - o, a - o, CURB, 0.0)
+	for i in range(1, ring.size() - 1):
+		var t: Array[Vector3] = [ring[0], ring[i], ring[i + 1]]
+		var uv: Array[Vector2] = []
+		for p: Vector3 in t:
+			uv.append(Vector2(p.x + o.x, p.z + o.z))
+		if (t[2] - t[0]).cross(t[1] - t[0]).y < 0.0:
+			t = [t[0], t[2], t[1]]
+			uv = [uv[0], uv[2], uv[1]]
+		m.tri(&"concrete", Merge.Class.ALWAYS, t, uv, Color.WHITE)
+	return true
+
+
+## Sideways off an arm, seen leaving the node: 1 = to its right.
+func _out_of(arm: Dictionary, side: float) -> Vector3:
+	var p := _trimmed(int(arm.edge))
+	var r := _rights(p)
+	return (r[0] if int(arm.side) == 0 else -r[r.size() - 1]) * side
+
+
+## An upright strip from p to q, seen with p on the left... and from the other side too, because a parapet has two.
+static func _wall(m: Merge, p: Vector3, q: Vector3, top: float, bottom: float) -> void:
+	var c: Array[Vector3] = [p + Vector3.UP * bottom, p + Vector3.UP * top, q + Vector3.UP * top, q + Vector3.UP * bottom]
+	var w := p.distance_to(q)
+	m.quad(&"concrete", Merge.Class.ALWAYS, c, [Vector2(0, bottom), Vector2(0, top), Vector2(w, top), Vector2(w, bottom)] as Array[Vector2], Color.WHITE)
+	c.reverse()
+	m.quad(&"concrete", Merge.Class.ALWAYS, c, [Vector2(w, bottom), Vector2(w, top), Vector2(0, top), Vector2(0, bottom)] as Array[Vector2], Color.WHITE)
+
+
+## White bars across every arm that has sidewalks, where three or more streets meet, and a stop line behind them.
+func _crosswalks(n: int) -> void:
+	var arms := _arms(n)
+	if arms.filter(func(a: Dictionary) -> bool: return float(a.walk) > 0.0).size() < 3:
+		return
+	for arm: Dictionary in arms:
+		if float(arm.walk) <= 0.0 or float(arm.half) < 4.0:
+			continue
+		var p := _trimmed(int(arm.edge))
+		var from_end := int(arm.side) == 1
+		var out := _out_of(arm, 1.0)
+		var near := along(p, 0.4, from_end)
+		var far := along(p, 3.2, from_end)
+		var x := -float(arm.half) + 0.6
+		while x < float(arm.half) - 0.5:
+			_stripe(near + out * x, far + out * x, out * 0.45)
+			x += 0.95
+		# Traffic coming in keeps to its right, which is our left.
+		var bar := along(p, 4.2, from_end)
+		_stripe(bar - out * (float(arm.half) - 0.5), bar - out * 0.4, (bar - near).normalized() * 0.4)
+
+
+func _stripe(a: Vector3, b: Vector3, side: Vector3) -> void:
+	var o := _corner(a) - Vector3.UP * 0.02
+	var p: Array[Vector3] = [a - o, b - o, b + side - o, a + side - o]
+	if (p[2] - p[0]).cross(p[1] - p[0]).y < 0.0:
+		p.reverse()
+	_merger(a).quad(&"stripe", Merge.Class.PROPS, p, [Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(b.x, b.z) + Vector2(side.x, side.z), Vector2(a.x, a.z) + Vector2(side.x, side.z)] as Array[Vector2],
+		Color.WHITE, Vector2(50.0, LOOK.stripe))

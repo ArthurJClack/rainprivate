@@ -12,6 +12,8 @@ const REPEAT_MIN := 6                  # fewer copies than this are merged inste
 
 var _slots: Dictionary = {}            # class -> material -> arrays
 var _copies: Dictionary = {}           # class -> key -> {parts, xforms}
+var blocks := PackedVector3Array()     # triangles that stop things but aren't drawn
+var block_kinds := PackedByteArray()   # what each of them is made of
 
 
 func slot(material: StringName, cls: int) -> Dictionary:
@@ -134,7 +136,7 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 
 
 ## A closed box, `size` across, centered on the transform's origin.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color) -> void:
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
 	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
@@ -144,19 +146,52 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
-		quad(material, cls, p, uv, color)
+		quad(material, cls, p, uv, color, uv2)
 
 
-## Triangles of one material, for colliders.
-func faces(material: StringName) -> PackedVector3Array:
-	var out := PackedVector3Array()
+## An invisible box to bump into, for things drawn as copies.
+func block(size: Vector3, xf: Transform3D, kind: int = Kind.SHEET_METAL) -> void:
+	var h := size * 0.5
+	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
+		var r := u.cross(n)
+		var mid := n * h
+		var w := r * absf(r.dot(h))
+		var t := u * absf(u.dot(h))
+		blocks.append_array([xf * (mid - w - t), xf * (mid - w + t), xf * (mid + w + t), xf * (mid - w - t), xf * (mid + w + t), xf * (mid + w - t)])
+		block_kinds.append_array([kind, kind])
+
+
+## Adds the triangles of one material to a collider, and for each what it is made of (`faces` in data/materials.json).
+func faces(material: StringName, out: PackedVector3Array, kinds: PackedByteArray) -> void:
 	for cls: int in _slots:
 		var s: Dictionary = (_slots[cls] as Dictionary).get(material, {})
-		if not s.is_empty():
-			var v: PackedVector3Array = s.v
-			for k: int in s.i as PackedInt32Array:
-				out.append(v[k])
-	return out
+		if s.is_empty():
+			continue
+		var v: PackedVector3Array = s.v
+		var info: PackedVector2Array = s.w
+		var idx: PackedInt32Array = s.i
+		for k in range(0, idx.size(), 3):
+			if material == &"glow" and info[idx[k]].y < 1.0:
+				continue               # signs, awnings and light: only the shop windows among them stop anything
+			for i in 3:
+				out.append(v[idx[k + i]])
+			kinds.append(_kind(material, info[idx[k]]))
+
+
+## The order of `faces` in data/materials.json.
+enum Kind { CONCRETE, ASPHALT, DIRT, WOOD, SHEET_METAL, SIDING, BRICK, DRYWALL, GLASS }
+const WALLS := [Kind.SIDING, Kind.BRICK, Kind.CONCRETE, Kind.SHEET_METAL, Kind.WOOD, Kind.GLASS, Kind.WOOD]     # styles of facade.gdshader
+
+
+static func _kind(material: StringName, info: Vector2) -> int:
+	match material:
+		&"road": return Kind.ASPHALT
+		&"verge": return Kind.DIRT
+		&"planks": return Kind.WOOD
+		&"facade": return WALLS[clampi(floori(info.x), 0, WALLS.size() - 1)]
+		&"paint", &"glow": return Kind.GLASS if info.y >= 1.0 else Kind.SHEET_METAL
+	return Kind.CONCRETE
 
 
 static func _or_fill_color(a: Variant, n: int) -> PackedColorArray:

@@ -217,6 +217,16 @@ static func _cone(m: Merge, y0: float, y1: float, r0: float, r1: float, sides: i
 			m.quad(&"foliage", Merge.Class.ALWAYS, p, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], shade)
 
 
+## Near parts of a tree, for whoever plants one outside the tree list. 0 conifer, 1 broadleaf.
+static func tree_parts(kind: int) -> Array:
+	if _shared.is_empty():
+		_shared = [_conifer()[0], _broadleaf()[0]]
+	return _shared[kind]
+
+
+static var _shared: Array = []
+
+
 func creek(p: PackedVector3Array) -> void:
 	for k in p.size() - 1:
 		var mid := (p[k] + p[k + 1]) * 0.5

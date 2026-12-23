@@ -10,16 +10,20 @@ const Terrain := preload("res://src/bake/terrain_bake.gd")
 const Roads := preload("res://src/bake/road_bake.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
+const Buildings := preload("res://src/bake/buildings.gd")
+const Waterfront := preload("res://src/bake/waterfront.gd")
 const TestRoad := preload("res://src/bake/test_road.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 5
+const VERSION := 8
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
-const TOWN_IDS := ["fathom", "cannery"]
+const TOWN_IDS := ["fathom", "cannery", "waterfront"]
 ## map -> its layout file, or the script that makes it up
-const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd"}
+const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd", "waterfront": "res://src/bake/waterfront.gd"}
+## Data a map reads besides the shared tables
+const READS := {"waterfront": ["res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd"]}
 
 var progress := 0.0
 var stage := ""
@@ -43,7 +47,7 @@ static func key_of(map: String) -> String:
 	var c := HashingContext.new()
 	c.start(HashingContext.HASH_SHA256)
 	c.update(("%s v%d" % [map, VERSION]).to_utf8_buffer())
-	for f: String in [String(MAPS[map]), "res://data/surfaces.json", "res://data/road_classes.json"]:
+	for f: String in [String(MAPS[map]), "res://data/surfaces.json", "res://data/road_classes.json"] + (READS.get(map, []) as Array):
 		c.update(FileAccess.get_file_as_bytes(f))
 	return c.finish().hex_encode().left(16)
 
@@ -58,7 +62,10 @@ static func _baked(map: String) -> bool:
 
 ## A map's raw data, road graph included.
 static func source_of(map: String) -> MapSource:
-	return TestRoad.make(map) if String(MAPS[map]).ends_with(".gd") else MapSource.from_layout(map, String(MAPS[map]))
+	match map:
+		"proving": return TestRoad.make(map)
+		"waterfront": return Waterfront.make(map)
+	return MapSource.from_layout(map, String(MAPS[map]))
 
 
 ## Bakes whatever is missing. Blocks until done. Returns an Error.
@@ -92,7 +99,10 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	var full: Dictionary = {}      # cell -> Merge
 	var low: Dictionary = {}
 	for table: Dictionary in [full, low]:
-		Roads.new(src.graph, table, func(x: float, z: float) -> bool: return String(src.district(x, z).id) in TOWN_IDS).bake()
+		var roads := Roads.new(src.graph, table, func(x: float, z: float) -> bool: return String(src.district(x, z).id) in TOWN_IDS)
+		if not src.pads.is_empty():
+			roads.ground = grid.height
+		roads.bake()
 	stage = "PUTTING UP BUILDINGS"
 	progress = 0.45
 	var trees := 0
@@ -108,6 +118,8 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 			s.pond(p)
 		for p: Dictionary in src.piers:
 			s.pier(p)
+		if not src.pads.is_empty():
+			Buildings.new(src, table, table == full).bake()
 	stage = "WRITING CELLS"
 	progress = 0.6
 	# Far tiles read the low cells' mergers, and writing a low cell closes its merger, so the tiles go first.
@@ -128,11 +140,16 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 		if err != OK:
 			return err
 	written.sort()
+	var places := FileAccess.open(dir + "/places.json", FileAccess.WRITE)
+	if places == null:
+		return FileAccess.get_open_error()
+	places.store_string(JSON.stringify(src.places))
+	places.close()
 	var f := FileAccess.open(dir + "/manifest.json", FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify({"map": src.name, "key": key, "files": written, "roads": src.graph.edges.size(),
-		"buildings": src.buildings.size(), "trees": trees / 2}))
+		"buildings": src.buildings.size() + src.parcels.size(), "trees": trees / 2}))
 	f.close()
 	stage = "DONE"
 	progress = 1.0
@@ -194,10 +211,14 @@ static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, 
 		d.ground = Terrain.collider(grid, i0, j0)
 		d.surfaces = Terrain.surfaces(grid, coord.x, coord.y)
 		if m != null:
-			var faces := PackedVector3Array()
-			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks"]:
-				faces.append_array(m.faces(mat))
-			d.solid = faces
+			var solid := PackedVector3Array()
+			var kinds := PackedByteArray()
+			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks", &"paint", &"glow"]:
+				m.faces(mat, solid, kinds)
+			solid.append_array(m.blocks)
+			kinds.append_array(m.block_kinds)
+			d.solid = solid
+			d.kinds = kinds
 	if m != null:
 		d.parts.append_array(m.commit())
 	return d

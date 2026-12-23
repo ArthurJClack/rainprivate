@@ -3,12 +3,14 @@ extends RefCounted
 
 const Textures := preload("res://src/render/texture_sets.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
-const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads"}
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads", "stripe": "roads"}
+const LIT := ["facade", "paint", "pool"]          # shaders that know about night
 const PLAIN := {"concrete": "pavement", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",
-	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader"}
+	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
+	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "stripe": "res://src/render/road.gdshader"}
 
 static var _made: Dictionary = {}
 
@@ -31,9 +33,16 @@ static func prepare() -> void:
 		made[n] = m
 	for n: String in WEARS:
 		Textures.wear(made[n], String(WEARS[n]))
+	made["glow"] = made["paint"]       # drawn the same; only the baker cares that nothing bumps into it
 	Textures.start()
 	_made = made
 
 
 static func named(n: String) -> Material:
 	return _made.get(n)
+
+
+## 0 = day, 1 = night: lit windows, signs and lamps.
+static func set_night(k: float) -> void:
+	for n: String in LIT:
+		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)

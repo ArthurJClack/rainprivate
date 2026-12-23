@@ -4,19 +4,25 @@ extends RefCounted
 ##   Net.calls.on(&"buy", _on_buy, true)      handler(from_peer: int, data: Variant); true = clients may send it
 ##   Net.calls.send(&"buy", {"item": 3})      a client's goes to the host, the host's to everyone or to one peer
 ##
+## Net.quick is a second one of these for things that are worthless when late (a player's buttons, where the host has
+## them): unreliable, never repeated, and bytes only.
+##
 ## Data is plain values, never objects. Whatever comes from a client is a request: the handler checks it.
 
-const RATE := 40.0                 # messages a second one client may send, with a burst of twice that
 
 var _net: Node
 var _handlers: Dictionary = {}     # name -> [Callable, from_clients]
 var _by_hash: Dictionary = {}
 var _allowance: Dictionary = {}    # peer -> [tokens, time]
 var refused := 0
+var rate := 40.0                   # messages a second one client may send, with a burst of twice that
+var reliable := true
 
 
-func _init(net: Node) -> void:
+func _init(net: Node, p_reliable: bool = true, p_rate: float = 40.0) -> void:
 	_net = net
+	reliable = p_reliable
+	rate = p_rate
 
 
 func on(name: StringName, handler: Callable, from_clients: bool = false) -> void:
@@ -42,17 +48,19 @@ func send(name: StringName, data: Variant = null, to: int = 0) -> void:
 	if _net.is_host():
 		for peer: int in _net.players:
 			if peer != me and (to == 0 or to == peer):
-				_net.send_call(peer, encode(name, data))
+				_net.send_call(peer, encode(name, data), reliable)
 		if to == 0 or to == me:
 			((_handlers[name] as Array)[0] as Callable).call(me, data)
 	else:
-		_net.send_call(1, encode(name, data))
+		_net.send_call(1, encode(name, data), reliable)
 
 
-static func encode(name: StringName, data: Variant) -> PackedByteArray:
+func encode(name: StringName, data: Variant) -> PackedByteArray:
 	var b := PackedByteArray([0, 0])
 	b.encode_u16(0, _key(name))
-	if data != null:
+	if not reliable:
+		b.append_array(data as PackedByteArray)
+	elif data != null:
 		b.append_array(var_to_bytes(data))
 	return b
 
@@ -68,13 +76,16 @@ func receive(from: int, bytes: PackedByteArray) -> void:
 	if _net.is_host() and (not bool(h[1]) or not _may(from)):
 		refused += 1
 		return
+	if not reliable:
+		(h[0] as Callable).call(from, bytes.slice(2))
+		return
 	(h[0] as Callable).call(from, bytes_to_var(bytes.slice(2)) if bytes.size() > 2 else null)
 
 
 func _may(peer: int) -> bool:
 	var now := Time.get_ticks_msec() / 1000.0
-	var a: Array = _allowance.get(peer, [RATE * 2.0, now])
-	var tokens := minf(float(a[0]) + (now - float(a[1])) * RATE, RATE * 2.0)
+	var a: Array = _allowance.get(peer, [rate * 2.0, now])
+	var tokens := minf(float(a[0]) + (now - float(a[1])) * rate, rate * 2.0)
 	_allowance[peer] = [maxf(tokens - 1.0, 0.0), now]
 	return tokens >= 1.0
 

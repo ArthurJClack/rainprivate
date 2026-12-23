@@ -1,0 +1,9 @@
+{
+	"_schema": "A place to try guns: Pier 42 on the waterfront. guns = [id, x, z] on the table, targets = people-sized dummies: [x, z, yaw, stance, behind (a material in front of it, or \"\")]. Heights come from the ground. Endless ammo at the table. start = what everyone has on them when they come in, until there is a wallet and a shop.",
+	"waterfront": {
+		"start": ["harbor_9"],
+		"table": {"x": -250.0, "z": 0.0, "y": 3.74},
+		"guns": [["harbor_9", -250.0, -4.2], ["tillicum_six", -250.0, -2.8], ["breakwater", -250.0, -1.4], ["wasp", -250.0, 0.0], ["foundry_15", -250.0, 1.4], ["timberline", -250.0, 2.8], ["pry_bar", -250.0, 4.2]],
+		"targets": [[-262.0, -6.0, -1.5708, 0, ""], [-268.0, 6.0, -1.5708, 0, ""], [-276.0, -3.0, -1.5708, 0, "drywall"], [-284.0, 3.0, -1.5708, 0, "wood"], [-292.0, -5.0, -1.5708, 0, "car_door"], [-300.0, 0.0, -1.5708, 1, ""], [-312.0, 5.0, -1.5708, 0, "steel_plate"]]
+	}
+}

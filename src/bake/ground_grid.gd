@@ -96,7 +96,7 @@ func _press_roads() -> void:
 	want.resize(h.size())
 	gap.fill(INF)
 	for e: Dictionary in src.graph.edges:
-		if e.deck == "bridge" or e.deck == "tunnel":
+		if e.deck != "":
 			continue
 		var trail: bool = e.cls == "trail"
 		var half := float(e.width) * 0.5
@@ -166,7 +166,7 @@ func _paint() -> void:
 	var order: Array = range(src.graph.edges.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return float(src.graph.edges[a].width) < float(src.graph.edges[b].width))
 	for e: int in order:
-		if src.graph.edges[e].deck != "tunnel":
+		if src.graph.edges[e].deck in ["", "bridge"] and not src.graph.edges[e].has("frames"):
 			_paint_road(src.graph.edges[e])
 
 

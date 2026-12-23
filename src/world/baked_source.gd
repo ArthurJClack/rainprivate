@@ -43,17 +43,34 @@ func build(coord: Vector2i, detail: int) -> Variant:
 			mm.instance_count = multi.size() / 12
 			mm.buffer = multi
 		made.append([mesh, mm, float(p.reach), float(p.margin), float(p.get("begin", 0.0))])
-	var ground: HeightMapShape3D = null
-	var solid: ConcavePolygonShape3D = null
-	if not d.ground.is_empty():
-		ground = HeightMapShape3D.new()
-		ground.map_width = int(Cells.SIZE / STEP) + 1
-		ground.map_depth = ground.map_width
-		ground.map_data = d.ground
-	if not d.solid.is_empty():
-		solid = ConcavePolygonShape3D.new()
-		solid.set_faces(d.solid)
-	return {"data": d, "parts": made, "coord": coord, "ground": ground, "solid": solid}
+	return {"data": d, "parts": made, "coord": coord, "ground": _ground_shape(d), "solid": _solid_shape(d)}
+
+
+## Worker thread: only what stops things, for places where the host has a player but no picture. {ground, solid} or null.
+func build_solid(coord: Vector2i) -> Variant:
+	var file := "full_%d_%d.cell" % [coord.x, coord.y]
+	if not _files.has(file):
+		return null
+	var d: CellData = CellData.open(dir + "/" + file)
+	return {"data": d, "parts": [], "coord": coord, "ground": _ground_shape(d), "solid": _solid_shape(d)} if d != null else null
+
+
+static func _ground_shape(d: CellData) -> HeightMapShape3D:
+	if d.ground.is_empty():
+		return null
+	var ground := HeightMapShape3D.new()
+	ground.map_width = int(Cells.SIZE / STEP) + 1
+	ground.map_depth = ground.map_width
+	ground.map_data = d.ground
+	return ground
+
+
+static func _solid_shape(d: CellData) -> ConcavePolygonShape3D:
+	if d.solid.is_empty():
+		return null
+	var solid := ConcavePolygonShape3D.new()
+	solid.set_faces(d.solid)
+	return solid
 
 
 func place(built: Variant, detail: int) -> Node3D:
@@ -87,6 +104,8 @@ func place(built: Variant, detail: int) -> Node3D:
 			var cs := CollisionShape3D.new()
 			cs.shape = b.solid
 			root.add_child(cs)
+			root.set_meta(&"kinds", d.kinds)
+			root.set_meta(&"solid", int(b.ground != null))      # which of its shapes they belong to
 		var c: Vector2i = b.coord
 		var cell := Cells.pack(c.x, c.y)
 		_full[cell] = d
