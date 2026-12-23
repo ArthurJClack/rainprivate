@@ -10,13 +10,16 @@ const Terrain := preload("res://src/bake/terrain_bake.gd")
 const Roads := preload("res://src/bake/road_bake.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
+const TestRoad := preload("res://src/bake/test_road.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 4
+const VERSION := 5
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery"]
-const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json"}
+## map -> its layout file, or the script that makes it up
+const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd"}
 
 var progress := 0.0
 var stage := ""
@@ -46,13 +49,29 @@ static func key_of(map: String) -> String:
 
 
 static func up_to_date(map: String) -> bool:
-	return String(manifest(map).get("key", "")) == key_of(map)
+	return _baked(map) and Textures.packed()
 
 
-## Blocks until done. Returns an Error.
+static func _baked(map: String) -> bool:
+	return map == "" or String(manifest(map).get("key", "")) == key_of(map)       # the test city needs no bake
+
+
+## A map's raw data, road graph included.
+static func source_of(map: String) -> MapSource:
+	return TestRoad.make(map) if String(MAPS[map]).ends_with(".gd") else MapSource.from_layout(map, String(MAPS[map]))
+
+
+## Bakes whatever is missing. Blocks until done. Returns an Error.
 func run(map: String) -> int:
+	if not Textures.packed():
+		stage = "PACKING TEXTURES"
+		var err := Textures.pack()
+		if err != OK:
+			return err
+	if _baked(map):
+		return OK
 	stage = "READING THE MAP"
-	var src: MapSource = MapSource.from_layout(map, String(MAPS[map]))
+	var src := source_of(map)
 	if src == null:
 		return ERR_PARSE_ERROR
 	return bake(src, dir_of(map), key_of(map))

@@ -18,6 +18,8 @@ static func mesh(g: Grid, i0: int, j0: int, steps: int, lod: int, skirt: bool = 
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var top := -INF
 	for j in n + 1:
@@ -29,6 +31,9 @@ static func mesh(g: Grid, i0: int, j0: int, steps: int, lod: int, skirt: bool = 
 			verts.append(Vector3(i * by * Grid.STEP, y, j * by * Grid.STEP))
 			norms.append(g.normal(gi, gj))
 			cols.append(_color(g, gi, gj))
+			var made := _made_of(g, gi, gj)
+			uv.append(Vector2(made.x, made.y))
+			uv2.append(Vector2(made.z, made.w))
 	if top < -6.0:
 		return []
 	for j in n:
@@ -46,6 +51,8 @@ static func mesh(g: Grid, i0: int, j0: int, steps: int, lod: int, skirt: bool = 
 			verts.append(verts[k] + Vector3.DOWN * float(SKIRT[lod]))
 			norms.append(norms[k])
 			cols.append(cols[k])
+			uv.append(uv[k])
+			uv2.append(uv2[k])
 		for k in ring.size():
 			var k2 := (k + 1) % ring.size()
 			idx.append_array([ring[k], base + k, ring[k2], ring[k2], base + k, base + k2])
@@ -54,6 +61,8 @@ static func mesh(g: Grid, i0: int, j0: int, steps: int, lod: int, skirt: bool = 
 	out[Mesh.ARRAY_VERTEX] = verts
 	out[Mesh.ARRAY_NORMAL] = norms
 	out[Mesh.ARRAY_COLOR] = cols
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_TEX_UV2] = uv2
 	out[Mesh.ARRAY_INDEX] = idx
 	return out
 
@@ -70,7 +79,18 @@ static func _color(g: Grid, gi: int, gj: int) -> Color:
 	return Color(sum.r * 0.25, sum.g * 0.25, sum.b * 0.25, sum.a * 0.25)
 
 
+## How much grass, forest floor, sand and rock is at a grid sample; what's missing to 1 is mud and dirt.
+static func _made_of(g: Grid, gi: int, gj: int) -> Vector4:
+	var sum := Vector4.ZERO
+	for d: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
+		var k: int = _kind[g.surf[clampi(gj * 2 + d.y, 0, g.sz - 1) * g.sx + clampi(gi * 2 + d.x, 0, g.sx - 1)]]
+		if k < 4:
+			sum[k] += 0.25
+	return sum
+
+
 static var _tint: Array = []
+static var _kind := PackedInt32Array()     # surface row -> 0 grass, 1 forest floor, 2 sand, 3 rock, 4 anything else
 
 
 static func _tints() -> Array:
@@ -91,6 +111,11 @@ static func prepare() -> void:
 			c = Color(0.52, 0.48, 0.41)      # gray Pacific beach sand
 		out.append([c.srgb_to_linear(), 1.0 if id == "grass" else (0.6 if id == "forest_floor" else 0.0)])
 	_tint = out
+	var kinds := PackedInt32Array()
+	for i in Surfaces.rows().size():
+		var k := ["grass", "forest_floor", "sand", "rock"].find(String(Surfaces.row(i).id))
+		kinds.append(k if k >= 0 else 4)
+	_kind = kinds
 
 
 ## The 33 x 33 collider of one cell. Heights are divided by the step because the shape is scaled up by it evenly.

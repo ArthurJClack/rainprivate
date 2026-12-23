@@ -15,5 +15,7 @@
 Bakes run on worker threads. Two Godot 4.7 traps: reading a Mesh's arrays back on a worker waits for the main thread (so the bake keeps
 plain arrays), and `ResourceLoader.load()` on a worker leaks a little every time (so cells are our own files, world/cell_data.gd).
 
+The ground, roads and walls wear the materials of textures.md.
+
 Not done: the water is a stand-in until 1.17, the tunnel is only in the road graph, trees have no trunk colliders, and an exported
 build needs `*.json` in its export filter.

@@ -2,6 +2,7 @@ shader_type spatial;
 // Every building shell in one material. UV = (m along the wall, m up), UV2 = (style, +0.5 with windows; seed).
 // Styles: 0 siding, 1 brick, 2 concrete, 3 sheet metal, 4 logs, 5 shop front, 6 roof. COLOR = linear tint.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/materials.gdshaderinc"
 
 uniform float night = 0.0;             // 0 day .. 1 night: how many windows are lit
 varying flat vec2 info;
@@ -14,9 +15,6 @@ void fragment() {
 	float style = floor(info.x + 0.01);
 	bool windows = fract(info.x + 0.01) > 0.25;
 	float d = length(VERTEX);
-	// Boards and bricks blend into their average before they get smaller than a pixel.
-	float texel = max(fwidth(UV.x), fwidth(UV.y));
-	float near = 1.0 - smoothstep(0.012, 0.045, texel);
 	vec2 p = UV + vec2(info.y * 3.7, 0.0);
 	vec3 c = mix(vec3(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1))), COLOR.rgb, 0.72);
 	float rough = 0.9;
@@ -24,38 +22,15 @@ void fragment() {
 	vec3 emit = vec3(0.0);
 	float grime = vnoise(p * vec2(0.5, 0.25)) * 0.6 + vnoise(p * vec2(4.0, 0.7)) * 0.4;
 
-	if (style < 0.5) {
-		float b = fract(p.y / 0.16);
-		c *= mix(0.95, 0.72 + 0.32 * smoothstep(0.0, 0.25, b), near);
-	} else if (style < 1.5) {
-		vec2 q = vec2(p.x / 0.24, p.y / 0.08);
-		q.x += 0.5 * mod(floor(q.y), 2.0);
-		vec2 f = fract(q);
-		float joint = max(1.0 - smoothstep(0.0, 0.07, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.0, 0.16, min(f.y, 1.0 - f.y)));
-		vec3 brick = c * (0.75 + 0.5 * h21(floor(q)));
-		c = mix(c, mix(brick, vec3(0.30, 0.28, 0.25), joint * 0.75), near);
-	} else if (style < 2.5) {
-		vec2 f = abs(fract(p / vec2(2.4, 1.2)) - 0.5) * vec2(2.4, 1.2);
-		float seam = max(smoothstep(1.17, 1.2, f.x), smoothstep(0.57, 0.6, f.y));
-		c *= 1.0 - 0.3 * seam * near;
-	} else if (style < 3.5) {
-		c *= mix(0.9, 0.78 + 0.3 * abs(sin(p.x * 14.0)), near);
-		float rust = smoothstep(0.62, 0.85, vnoise(p * vec2(1.6, 0.5)));
-		c = mix(c, vec3(0.19, 0.085, 0.04), rust * 0.6);
-		rough = 0.55;
-		spec = 0.4;
-	} else if (style < 4.5) {
-		float b = abs(fract(p.y / 0.28) - 0.5) * 2.0;
-		c *= mix(0.85, 1.05 - 0.6 * pow(b, 3.0), near) * (0.8 + 0.35 * vnoise(vec2(p.x * 0.7, floor(p.y / 0.28) * 5.0)));
-	} else if (style > 5.5) {
-		vec2 q = vec2(UV.x / 0.3, UV.y / 0.18);
-		q.x += 0.5 * mod(floor(q.y), 2.0);
-		c *= mix(0.95, (0.75 + 0.45 * h21(floor(q) + info.y)) * (0.7 + 0.3 * smoothstep(0.0, 0.25, fract(q.y))), near);
-		c = mix(c, vec3(0.045, 0.065, 0.025), smoothstep(0.62, 0.8, vnoise(p * 0.45 + 40.0)) * 0.6);   // moss
-	}
+	// Which material: siding, brick, concrete, metal, logs, shop fronts are plaster, roofs are shingles.
+	Mat m = with_grain(mat_at(style, UV + vec2(floor(info.y) * 0.75, 0.0)), style, UV, d);
+	c *= m.color * (style > 5.5 ? 2.6 : 1.4);
+	rough = m.rough;
+	spec = style > 2.5 && style < 3.5 ? 0.45 : 0.25;
+	float flat_glass = 0.0;
 	// rain streaks and dirt near the ground
 	if (style < 5.5) {
-		c *= 0.78 + 0.3 * grime;
+		c *= 0.80 + 0.28 * grime;
 		c *= mix(0.62, 1.0, smoothstep(-0.2, 1.1, UV.y + grime * 0.5));
 	}
 
@@ -72,6 +47,7 @@ void fragment() {
 		float glass = step(0.0, glass_e) * step(0.03, abs(f.x)) * (style > 4.5 ? 1.0 : step(0.025, abs(f.y)));
 		if (h > 0.14) {
 			c = mix(c, vec3(0.42, 0.41, 0.38) * (0.7 + 0.3 * grime), frame);
+			flat_glass = frame;
 			if (glass > 0.5) {
 				float curtain = step(0.45, fract(h * 13.0)) * step(0.18 + 0.2 * fract(h * 31.0), abs(f.x));
 				c = mix(vec3(0.018, 0.022, 0.026), vec3(0.20, 0.18, 0.15), curtain * 0.7);
@@ -89,5 +65,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
+	AO = mix(m.ao, 1.0, flat_glass);
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass), VERTEX, UV, 1.0);
 	EMISSION = emit;
 }

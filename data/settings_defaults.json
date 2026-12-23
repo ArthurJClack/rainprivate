@@ -6,6 +6,7 @@
 	"video/fullscreen": false,
 	"video/resolution": "720p",
 	"video/ps2_filter": false,
+	"video/textures": "high",
 	"net/address": "127.0.0.1",
 	"game/day_minutes": 48.0,
 	"game/autosave_minutes": 5.0

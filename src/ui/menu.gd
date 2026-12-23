@@ -11,7 +11,7 @@ const X := 0.075                   # of the width
 const ROW := 34.0
 
 const MAIN := [["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
-const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
+const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
 	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["back", "BACK"]]
 const MULTI := [["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["back", "BACK"]]
 const HINTS := {
@@ -146,6 +146,8 @@ func change(by: int) -> void:
 		Settings.put(key, not bool(v))
 	elif v is float:
 		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), 0.0, 1.0))
+	elif key == "video/textures":
+		Settings.put(key, "low" if String(v) == "high" else "high")
 	elif key == "video/resolution":
 		var names: Array = Settings.RESOLUTIONS.keys()
 		Settings.put(key, names[posmod(names.find(String(v)) + by, names.size())])
@@ -154,12 +156,12 @@ func change(by: int) -> void:
 
 func choose() -> void:
 	match String((rows()[pick] as Array)[0]):
-		"test": Game.to_fly("")
+		"test": fly_map("")
 		"skerrow": fly_map("skerrow")
 		"options": open(&"options")
 		"multi": open(&"multi")
 		"host": fly_map("skerrow", true)
-		"host_test": _fly("", true)
+		"host_test": fly_map("", true)
 		"net/address": _join()
 		"back": open(&"main")
 		"quit": _quit()

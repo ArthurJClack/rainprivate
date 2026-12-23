@@ -2,6 +2,7 @@ shader_type spatial;
 // Every road. UV = (m right of the center line, m along), UV2 = (half width, look).
 // Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/materials.gdshaderinc"
 
 uniform float wetness = 0.45;
 varying flat float look;
@@ -22,20 +23,22 @@ void fragment() {
 	float s = UV.y;
 	float px = max(fwidth(x), 0.01);
 	float near = fade(d, 12.0, 50.0);
-	float grain = mix(0.5, vnoise(UV * 45.0), near);
+	bool loose = look > 2.5 && look < 3.5;
+	float layer = loose ? 2.0 : (look > 0.5 && look < 2.5 ? 1.0 : 0.0);
+	Mat m = with_grain(mat_at(layer, UV), layer, UV, d);
+	float grain = m.height;
 	float blotch = vnoise(UV * vec2(0.35, 0.12)) * 0.6 + vnoise(UV * 1.1 + 7.0) * 0.4;
 	vec3 c;
 	float rough = 0.9;
 	float low = 0.0;                    // where water lies
-	if (look > 2.5 && look < 3.5) {
+	if (loose) {
 		float ruts = exp(-pow((abs(x) - half_w * 0.42) / 0.35, 2.0));
-		c = mix(vec3(0.20, 0.175, 0.135), vec3(0.115, 0.098, 0.074), ruts * 0.8);
-		c *= 0.7 + 0.35 * blotch + 0.35 * grain;
+		c = m.color * mix(1.0, 0.62, ruts * 0.8) * (0.55 + 0.5 * blotch);
+		m.bump *= 1.0 - 0.6 * ruts;
 		low = ruts * smoothstep(0.55, 0.8, blotch);
 	} else {
 		float age = look < 0.5 ? 0.25 : (look < 1.5 ? 0.6 : (look < 2.5 ? 1.0 : 0.35));
-		c = mix(vec3(0.058, 0.059, 0.062), vec3(0.135, 0.131, 0.122), age);
-		c *= 0.75 + 0.35 * blotch + 0.22 * grain;
+		c = m.color * mix(1.15, 0.85, age) * (0.78 + 0.35 * blotch);
 		// darker wheel tracks
 		if (look < 3.5) {
 			c *= 1.0 - 0.13 * exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.3, 2.0));
@@ -72,7 +75,7 @@ void fragment() {
 		}
 		low = max(low, smoothstep(0.66, 0.80, vnoise(UV * vec2(0.55, 0.22) + 31.0)) * smoothstep(half_w * 0.2, half_w * 0.9, abs(x)) * step(look, 3.5));
 	}
-	float wet = wetness * (look > 2.5 && look < 3.5 ? 0.4 : 1.0);
+	float wet = wetness * (loose ? 0.4 : 1.0);
 	float puddle = low * smoothstep(0.1, 0.5, wetness);
 	c *= 1.0 - 0.35 * wet;
 	rough = mix(rough, 0.55, wet);
@@ -80,4 +83,6 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = mix(rough, 0.06, puddle);
 	SPECULAR = mix(0.35, 0.5, max(wet, puddle));
+	AO = m.ao;
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle), VERTEX, UV, 0.8);
 }

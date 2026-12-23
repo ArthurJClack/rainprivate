@@ -2,6 +2,7 @@
 
     py tools/run_tests.py                everything: import, parse check, every tools/tests/*_test.tscn
     py tools/run_tests.py core save      import, parse check, just those tests
+    RS_FULL=1 py tools/run_tests.py gate  the Phase 0 gate: all 10 km of the test road
 
 Godot comes from $GODOT, tools/godot_path.txt, the PATH, or a Godot_v4.7* folder in Documents.
 Full output of each step: build/test_logs/<step>.log. Exit code 0 = all passed.
@@ -20,7 +21,7 @@ LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
 FIXED_FPS = {"origin": 60}
 # These measure time, so each runs with the machine to itself. The rest run three at once.
-ALONE = {"net", "save", "roads", "skerrow", "streamer"}
+ALONE = {"net", "textures", "gate", "save", "roads", "skerrow", "streamer"}
 # These compare pictures and need a window (or xvfb on a server); without either they skip that part.
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.
@@ -52,11 +53,11 @@ def command(window):
     return [godot()] if window else [godot(), "--headless"]
 
 
-def step(name, args, timeout, must_say=None, window=False):
+def step(name, args, timeout, must_say=None, window=False, cmd=None):
     os.makedirs(LOGS, exist_ok=True)
     t0 = time.time()
     try:
-        r = subprocess.run(command(window) + ["--path", ROOT] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        r = subprocess.run(cmd or command(window) + ["--path", ROOT] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         out, code = r.stdout.decode(errors="replace"), r.returncode
     except subprocess.TimeoutExpired as e:
         out, code = (e.stdout or b"").decode(errors="replace") + "\nFAIL: timed out after %d s" % timeout, 99
@@ -65,7 +66,7 @@ def step(name, args, timeout, must_say=None, window=False):
     lines = [l for l in out.splitlines() if l.startswith(("FAIL", "SCRIPT ERROR", "ERROR", "USER ERROR"))]
     # A test that dies on a script error can still exit 0, so it also has to say it passed, and stay clean.
     ok = code == 0 and not ERRORS.search(out) and (must_say is None or must_say in out)
-    said = [l for l in out.splitlines() if " TEST: " in l or l.startswith("SCRIPT_CHECK")]
+    said = [l for l in out.splitlines() if " TEST: " in l or l.startswith(("SCRIPT_CHECK", "IMPORT_CHECK"))]
     print("%-14s %s %5.0f s  %s" % (name, "ok  " if ok else "FAIL", time.time() - t0, said[-1] if said else ""), flush=True)
     for l in [l for l in out.splitlines() if l.startswith("  ") and " TEST" not in l and ok]:
         print("  " + l, flush=True)
@@ -76,7 +77,7 @@ def step(name, args, timeout, must_say=None, window=False):
 
 
 def main():
-    have = sorted(os.path.basename(p)[:-len("_test.tscn")] for p in glob.glob(os.path.join(ROOT, "tools", "tests", "*_test.tscn")))
+    have = sorted(os.path.basename(p)[:-len("_test.tscn")] for p in glob.glob(os.path.join(ROOT, "tools", "tests", "*_test.tscn"))) + ["gate", "import_check"]
     want = sys.argv[1:] or have
     unknown = [w for w in want if w not in have]
     if unknown:
@@ -86,6 +87,13 @@ def main():
     bad += not step("script_check", ["res://tools/script_check.tscn"], 600)
 
     def run(t):
+        if t == "import_check":     # the assets, and the check itself
+            py = [sys.executable, os.path.join(ROOT, "tools")]
+            return step(t, None, 300, "TEST: PASS", cmd=[py[0], os.path.join(py[1], "tests", "import_check_test.py")])
+        if t == "gate":             # needs a real window to judge frame rates; without a screen it judges the rest
+            seen = not sys.platform.startswith("linux") or bool(os.environ.get("DISPLAY"))
+            full = ["--", "full"] if os.environ.get("RS_FULL") == "1" else []
+            return step(t, ["res://tools/perf/gate.tscn"] + full, 1800, must_say=" TEST: PASS", window=seen)
         fixed = ["--fixed-fps", str(FIXED_FPS[t])] if t in FIXED_FPS else []
         return step(t, fixed + ["res://tools/tests/%s_test.tscn" % t], 1800, must_say=" TEST: PASS", window=t in WINDOW)
 

@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . res://tools/shots/shots.tscn               everything
 ##   godot --path . res://tools/shots/shots.tscn -- menu town   only these
 
+const Textures := preload("res://src/render/texture_sets.gd")
 const Fly := preload("res://src/view/fly.gd")
 ## name -> [map, camera position, yaw, pitch, night]
 const VIEWS := {
@@ -13,6 +14,7 @@ const VIEWS := {
 	"night": ["skerrow", Vector3(-60, 34, 520), -0.2, -0.14, true],
 	"cannery": ["skerrow", Vector3(420, 40, 480), -0.6, -0.25, false],
 	"junction": ["skerrow", Vector3(80, 40, 330), 0.0, -0.8, false],
+	"wall": ["skerrow", Vector3(-24, 6.2, 372), -0.1, 0.02, false],
 	"woods": ["skerrow", Vector3(-820, 95, -300), 0.7, -0.2, false]}
 
 
@@ -43,7 +45,7 @@ func _ready() -> void:
 		get_viewport().disable_3d = true
 		await get_tree().create_timer(0.6).timeout
 		var t0 := Time.get_ticks_msec()
-		while not Streamer.idle() and Time.get_ticks_msec() - t0 < 60_000:
+		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 60_000:
 			await get_tree().process_frame
 		get_viewport().disable_3d = false
 		Game.overlay.visible = v == "city"

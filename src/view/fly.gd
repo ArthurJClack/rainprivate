@@ -6,6 +6,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Placeholder := preload("res://src/world/placeholder_source.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
 const Mats := preload("res://src/view/materials.gd")
 const Flyers := preload("res://src/view/flyers.gd")
 const STARTS := {"skerrow": [Vector3(-60.0, 34.0, 520.0), -0.2, -0.14]}     # position, yaw, pitch
@@ -118,6 +119,9 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if Streamer.stats.swaps > 0:
+		Textures.full()
+	Textures.poll()
 	cam.rotation = Vector3(_pitch, _yaw, 0.0)
 	var dir := Vector3(_axis(KEY_A, KEY_D), _axis(KEY_Q, KEY_E), _axis(KEY_W, KEY_S))
 	cam.position += cam.basis * dir * (160.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 40.0) * delta

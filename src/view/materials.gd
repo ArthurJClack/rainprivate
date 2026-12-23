@@ -1,5 +1,10 @@
 extends RefCounted
-## The shared materials baked meshes ask for by name. Procedural for now; the texture sets arrive with 0.11.
+## The shared materials baked meshes ask for by name.
+
+const Textures := preload("res://src/render/texture_sets.gd")
+## Which texture set each one reads, and the ones that are just one layer of the road set.
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads"}
+const PLAIN := {"concrete": "pavement", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",
@@ -17,14 +22,16 @@ static func prepare() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load(String(SHADERS[n]))
 		made[n] = m
-	var c := StandardMaterial3D.new()
-	c.albedo_color = Color(0.25, 0.247, 0.238)
-	c.roughness = 0.9
-	made["concrete"] = c
-	var w := StandardMaterial3D.new()
-	w.albedo_color = Color(0.31, 0.27, 0.22)
-	w.roughness = 0.9
-	made["planks"] = w
+	for n: String in PLAIN:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://src/render/plain.gdshader")
+		var row: Dictionary = Textures.rows()[PLAIN[n]]
+		m.set_shader_parameter("layer", float(row.layer))
+		m.set_shader_parameter("wet_response", float(row.wet))
+		made[n] = m
+	for n: String in WEARS:
+		Textures.wear(made[n], String(WEARS[n]))
+	Textures.start()
 	_made = made
 
 

@@ -16,12 +16,14 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - Every name, brand, character and place is original.
 
 ## Working
-- `python tools/run_tests.py` runs everything (about 5 minutes, most of it the 10 km streaming run). `... core save` runs just those.
+- `python tools/run_tests.py` runs everything (about 9 minutes, most of it the 10 km streaming run and the performance gate). `... core save` runs just those.
 - New system: src/<system>/, tools/tests/<system>_test.gd + .tscn (extend test_base.gd), docs/systems/<system>.md.
+- Models, textures and sounds come in through docs/systems/assets.md and need a credits row.
 - Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
 - Skerrow bakes itself from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - F3 in game: frame time, ms per system, streaming, memory.
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 
 ## Status
-Phase 0: 0.1 to 0.9 are in (project, core, saves, streaming, floating origin, terrain, roads, cell merging, networking). 0.10 to 0.12 are next.
+Phase 0 is in (0.1 to 0.12), except two things: 60 fps on real hardware hasn't been measured (run the gate there), and the test road is
+driven by a stand-in car until 1.4 (docs/systems/perf.md). Phase 1 is next.

@@ -1,0 +1,21 @@
+{
+	"_schema": "Tiling materials. set = which texture array it lives in, layer = its place in there (the shaders in src/render/ count on it), meters = what the texture covers, density = its class in `_density` (px/m), surface = data/surfaces.json id or empty, wet = how much darker and shinier rain makes it (0..1). Files: assets/materials/<id>_c.png (color, height) and <id>_n.png (normal x, normal y, roughness, occlusion).",
+	"_density": {"world": 256, "close": 512},
+	"siding": {"set": "walls", "layer": 0, "meters": 2.0, "density": "world", "surface": "", "wet": 0.2},
+	"brick": {"set": "walls", "layer": 1, "meters": 2.0, "density": "world", "surface": "", "wet": 0.5},
+	"concrete": {"set": "walls", "layer": 2, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5},
+	"metal": {"set": "walls", "layer": 3, "meters": 2.0, "density": "world", "surface": "", "wet": 0.1},
+	"logs": {"set": "walls", "layer": 4, "meters": 2.0, "density": "world", "surface": "", "wet": 0.4},
+	"stucco": {"set": "walls", "layer": 5, "meters": 2.0, "density": "world", "surface": "", "wet": 0.4},
+	"shingles": {"set": "walls", "layer": 6, "meters": 2.0, "density": "world", "surface": "", "wet": 0.5},
+	"grass": {"set": "ground", "layer": 0, "meters": 2.0, "density": "world", "surface": "grass", "wet": 0.3},
+	"forest_floor": {"set": "ground", "layer": 1, "meters": 2.0, "density": "world", "surface": "forest_floor", "wet": 0.5},
+	"sand": {"set": "ground", "layer": 2, "meters": 2.0, "density": "world", "surface": "sand", "wet": 0.6},
+	"rock": {"set": "ground", "layer": 3, "meters": 2.0, "density": "world", "surface": "rock", "wet": 0.5},
+	"mud": {"set": "ground", "layer": 4, "meters": 2.0, "density": "world", "surface": "mud", "wet": 0.7},
+	"asphalt": {"set": "roads", "layer": 0, "meters": 2.0, "density": "world", "surface": "tarmac", "wet": 0.6},
+	"asphalt_old": {"set": "roads", "layer": 1, "meters": 2.0, "density": "world", "surface": "tarmac_washed", "wet": 0.6},
+	"gravel": {"set": "roads", "layer": 2, "meters": 2.0, "density": "world", "surface": "gravel", "wet": 0.4},
+	"pavement": {"set": "roads", "layer": 3, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5},
+	"planks": {"set": "roads", "layer": 4, "meters": 2.0, "density": "world", "surface": "planks", "wet": 0.4}
+}
