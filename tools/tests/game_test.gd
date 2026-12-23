@@ -1,5 +1,5 @@
 extends "res://tools/tests/test_base.gd"
-## The real flow: menu, into the test world, back to the menu, and in again, with the world's state kept.
+## The real flow: menu, into the test city, back to the menu, and in again, with the world's state kept.
 
 const Ids := preload("res://src/core/ids.gd")
 const Save := preload("res://src/core/save.gd")
@@ -15,8 +15,8 @@ func _play() -> void:
 	_wipe()
 	Game.to_menu()
 	await _scene("Menu")
-	Game.to_test_world()
-	await _scene("TestWorld")
+	Game.to_fly("")
+	await _scene("Fly")
 	check(Streamer.running() and Game.state != null, "the world runs and streams")
 	var heard: Array = []
 	Events.entity_spawned.connect(func(id: int) -> void: heard.append(id))
@@ -28,13 +28,13 @@ func _play() -> void:
 	check(heard == [car], "a new entity is announced on the next tick")
 	Game.autosave()
 	await get_tree().create_timer(0.3).timeout
-	check(int(Save.peek(Save.autosave_path("test")).get("seed", -1)) == 1, "autosave writes the world")
+	check(int(Save.peek(Save.autosave_path("fly_test")).get("seed", -1)) == 1, "autosave writes the world")
 	var at := Clock.game_s
 	Game.to_menu()
 	await _scene("Menu")
 	check(not Streamer.running() and Game.state == null, "leaving stops the streaming and lets the world go")
-	Game.to_test_world()
-	await _scene("TestWorld")
+	Game.to_fly("")
+	await _scene("Fly")
 	check(Game.state.entities.has(car) and Clock.game_s >= at, "coming back finds the car and the time of day")
 	check(Game.state.ids.mint(Ids.Kind.CAR) > car, "and new ids carry on after the old ones")
 	Game.to_menu()
@@ -54,7 +54,7 @@ func _scene(want: String) -> void:
 
 
 func _wipe() -> void:
-	var dir := Save.world_dir("test")
+	var dir := Save.world_dir("fly_test")
 	if DirAccess.dir_exists_absolute(dir):
 		for f: String in DirAccess.get_files_at(dir):
 			DirAccess.remove_absolute(dir + "/" + f)

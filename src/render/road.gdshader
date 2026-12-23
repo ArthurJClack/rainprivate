@@ -1,0 +1,83 @@
+shader_type spatial;
+// Every road. UV = (m right of the center line, m along), UV2 = (half width, look).
+// Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch.
+#include "res://src/render/noise.gdshaderinc"
+
+uniform float wetness = 0.45;
+varying flat float look;
+varying float half_w;
+
+void vertex() {
+	look = UV2.y;
+	half_w = UV2.x;
+}
+
+float line(float x, float at, float w, float px) {
+	return 1.0 - smoothstep(w * 0.5, w * 0.5 + px, abs(x - at));
+}
+
+void fragment() {
+	float d = length(VERTEX);
+	float x = UV.x;
+	float s = UV.y;
+	float px = max(fwidth(x), 0.01);
+	float near = fade(d, 12.0, 50.0);
+	float grain = mix(0.5, vnoise(UV * 45.0), near);
+	float blotch = vnoise(UV * vec2(0.35, 0.12)) * 0.6 + vnoise(UV * 1.1 + 7.0) * 0.4;
+	vec3 c;
+	float rough = 0.9;
+	float low = 0.0;                    // where water lies
+	if (look > 2.5 && look < 3.5) {
+		float ruts = exp(-pow((abs(x) - half_w * 0.42) / 0.35, 2.0));
+		c = mix(vec3(0.20, 0.175, 0.135), vec3(0.115, 0.098, 0.074), ruts * 0.8);
+		c *= 0.7 + 0.35 * blotch + 0.35 * grain;
+		low = ruts * smoothstep(0.55, 0.8, blotch);
+	} else {
+		float age = look < 0.5 ? 0.25 : (look < 1.5 ? 0.6 : (look < 2.5 ? 1.0 : 0.35));
+		c = mix(vec3(0.058, 0.059, 0.062), vec3(0.135, 0.131, 0.122), age);
+		c *= 0.75 + 0.35 * blotch + 0.22 * grain;
+		// darker wheel tracks
+		if (look < 3.5) {
+			c *= 1.0 - 0.13 * exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.3, 2.0));
+		}
+		// patches: squared-off repairs, one chance per 9 m a side
+		vec2 pc = vec2(step(0.0, x), floor(s / 9.0));
+		float ph = h21(pc + 3.0);
+		vec2 pp = vec2(abs(x) - half_w * (0.3 + 0.4 * h21(pc + 9.0)), fract(s / 9.0) * 9.0 - 4.5);
+		if (ph < 0.12 + age * 0.3 && look < 3.5) {
+			vec2 e = vec2(0.5 + ph * 2.0, 0.8 + h21(pc + 5.0) * 2.5) - abs(pp);
+			float in_patch = smoothstep(0.0, 0.05 + px, min(e.x, e.y));
+			c = mix(c, vec3(0.022, 0.023, 0.025) * (0.8 + 0.5 * grain), in_patch * 0.8);
+		}
+		// cracks: thin lines where a warped noise crosses its middle
+		float cr = vnoise(UV * 0.9 + vnoise(UV * 2.6) * 1.4);
+		float crack = (1.0 - smoothstep(0.0, 0.018 + px * 0.25, abs(cr - 0.5))) * near;
+		c = mix(c, c * 0.35, crack * (0.25 + 0.75 * age));
+		// potholes in the old stuff
+		if (age > 0.55) {
+			vec2 hc = floor(UV / 3.2);
+			float hh = h21(hc + 21.0);
+			vec2 hp = fract(UV / 3.2) - 0.5 - (vec2(h21(hc + 1.0), h21(hc + 2.0)) - 0.5) * 0.4;
+			float hole = (1.0 - smoothstep(0.10, 0.17, length(hp) + (vnoise(UV * 5.0) - 0.5) * 0.07)) * step(hh, age * 0.16);
+			c = mix(c, vec3(0.05, 0.043, 0.035) * (0.6 + grain), hole);
+			low = max(low, hole);
+		}
+		if (look < 0.5) {
+			// worn paint: yellow in the middle, white at the sides
+			float wear = smoothstep(0.18, 0.5, vnoise(UV * 6.0) * 0.5 + blotch * 0.5 + 0.12);
+			float mid = max(line(x, 0.13, 0.11, px), line(x, -0.13, 0.11, px));
+			float side = line(abs(x), half_w - 0.35, 0.11, px);
+			c = mix(c, vec3(0.42, 0.27, 0.035), mid * wear * 0.85);
+			c = mix(c, vec3(0.42, 0.42, 0.40), side * wear * 0.8);
+		}
+		low = max(low, smoothstep(0.66, 0.80, vnoise(UV * vec2(0.55, 0.22) + 31.0)) * smoothstep(half_w * 0.2, half_w * 0.9, abs(x)) * step(look, 3.5));
+	}
+	float wet = wetness * (look > 2.5 && look < 3.5 ? 0.4 : 1.0);
+	float puddle = low * smoothstep(0.1, 0.5, wetness);
+	c *= 1.0 - 0.35 * wet;
+	rough = mix(rough, 0.55, wet);
+	c = mix(c, c * 0.5, puddle);
+	ALBEDO = c;
+	ROUGHNESS = mix(rough, 0.06, puddle);
+	SPECULAR = mix(0.35, 0.5, max(wet, puddle));
+}

@@ -13,11 +13,16 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
 FIXED_FPS = {"origin": 60}
+# These measure time, so each runs with the machine to itself. The rest run three at once.
+ALONE = {"save", "roads", "skerrow", "streamer"}
+# These compare pictures and need a window (or xvfb on a server); without either they skip that part.
+WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.
 ERRORS = re.compile(r"^(SCRIPT ERROR|USER ERROR|ERROR|Parse Error)", re.M)
 
@@ -38,11 +43,20 @@ def godot():
     raise SystemExit("no Godot 4.7 found: put its path in tools/godot_path.txt")
 
 
-def step(name, args, timeout, must_say=None):
+def command(window):
+    if window and sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+        if not shutil.which("xvfb-run"):
+            window = False
+        else:
+            return ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", godot(), "--rendering-driver", "opengl3", "--audio-driver", "Dummy"]
+    return [godot()] if window else [godot(), "--headless"]
+
+
+def step(name, args, timeout, must_say=None, window=False):
     os.makedirs(LOGS, exist_ok=True)
     t0 = time.time()
     try:
-        r = subprocess.run([godot(), "--headless", "--path", ROOT] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        r = subprocess.run(command(window) + ["--path", ROOT] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         out, code = r.stdout.decode(errors="replace"), r.returncode
     except subprocess.TimeoutExpired as e:
         out, code = (e.stdout or b"").decode(errors="replace") + "\nFAIL: timed out after %d s" % timeout, 99
@@ -70,9 +84,14 @@ def main():
     bad = 0
     step("import", ["--import"], 1800)      # its result says little: the parse check is the judge
     bad += not step("script_check", ["res://tools/script_check.tscn"], 600)
-    for t in want:
+
+    def run(t):
         fixed = ["--fixed-fps", str(FIXED_FPS[t])] if t in FIXED_FPS else []
-        bad += not step(t, fixed + ["res://tools/tests/%s_test.tscn" % t], 1800, must_say=" TEST: PASS")
+        return step(t, fixed + ["res://tools/tests/%s_test.tscn" % t], 1800, must_say=" TEST: PASS", window=t in WINDOW)
+
+    with ThreadPoolExecutor(3) as pool:
+        bad += list(pool.map(run, [t for t in want if t not in ALONE])).count(False)
+    bad += [run(t) for t in want if t in ALONE].count(False)
     print("ALL PASSED" if bad == 0 else "%d STEP%s FAILED (logs: build/test_logs/)" % (bad, "" if bad == 1 else "S"))
     sys.exit(1 if bad else 0)
 

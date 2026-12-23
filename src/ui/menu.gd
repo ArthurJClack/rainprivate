@@ -3,20 +3,25 @@ extends Control
 
 const VFont := preload("res://src/ui/vfont.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Baker := preload("res://src/bake/baker.gd")
 const INK := Color(0.86, 0.90, 0.90)
 const DIM := Color(0.52, 0.59, 0.61)
 const HOT := Color(1.0, 0.70, 0.34)
 const X := 0.075                   # of the width
 const ROW := 34.0
 
-const MAIN := [["test", "TEST WORLD"], ["options", "OPTIONS"], ["quit", "QUIT"]]
+const MAIN := [["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
 	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["back", "BACK"]]
-const HINTS := {"test": "FLY OVER THE STREAMING TEST CITY. PLACEHOLDER BLOCKS, NOT THE REAL MAP."}
+const HINTS := {"skerrow": "FLY OVER THE TEST ISLAND. THE FIRST TIME, IT GETS BUILT FROM ITS MAP DATA, WHICH TAKES A MOMENT.",
+	"test": "FLY OVER THE STREAMING TEST CITY. PLACEHOLDER BLOCKS, NOT THE REAL MAP."}
 
 var page := &"main"
 var pick := 0
 var _back: ColorRect
+var _baker: Baker = null           # while a map is being built
+var _thread: Thread = null
+var _error := ""
 
 
 func _ready() -> void:
@@ -70,6 +75,9 @@ func _draw() -> void:
 		VFont.draw(self, Vector2(x + (14 * k if hot else 0.0), _row_y(i)), String(row[1]), 18 * k, HOT if hot else INK, maxf(1.0, 2 * k))
 		if String(row[0]).contains("/"):
 			VFont.draw(self, Vector2(x + 260 * k, _row_y(i)), value_text(String(row[0])), 18 * k, HOT if hot else DIM, maxf(1.0, 2 * k))
+	if _baker != null or _error != "":
+		var line := _error if _baker == null else "%s  %d%%" % [_baker.stage, roundi(_baker.progress * 100.0)]
+		VFont.draw(self, Vector2(x, 292 * k), line, 12 * k, HOT)
 	var hint := String(HINTS.get(String((r[pick] as Array)[0]), ""))
 	VFont.draw(self, Vector2(x, size.y - 62 * k), hint, 10 * k, DIM)
 	VFont.draw(self, Vector2(x, size.y - 38 * k), "V%s   F3 STATS   F11 FULLSCREEN" % String(ProjectSettings.get_setting("application/config/version")), 10 * k, DIM)
@@ -86,6 +94,8 @@ static func value_text(key: String) -> String:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _baker != null:
+		return
 	if e.is_action_pressed(&"ui_down", true):
 		_move(1)
 	elif e.is_action_pressed(&"ui_up", true):
@@ -101,7 +111,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouse:
+	if e is InputEventMouse and _baker == null:
 		var i := floori(((e as InputEventMouse).position.y - _row_y(0) + 8 * _k()) / (ROW * _k()))
 		if i < 0 or i >= rows().size() or (e as InputEventMouse).position.x > size.x * 0.55:
 			return
@@ -135,11 +145,40 @@ func change(by: int) -> void:
 
 func choose() -> void:
 	match String((rows()[pick] as Array)[0]):
-		"test": Game.to_test_world()
+		"test": Game.to_fly("")
+		"skerrow": fly_map("skerrow")
 		"options": open(&"options")
 		"back": open(&"main")
 		"quit": _quit()
 		_: change(1)
+
+
+## Builds the map first if it isn't there or its data changed.
+func fly_map(map: String) -> void:
+	if Baker.up_to_date(map):
+		Game.to_fly(map)
+		return
+	_error = ""
+	_baker = Baker.new()
+	_thread = Thread.new()
+	_thread.start(_baker.run.bind(map))
+	while _thread.is_alive():
+		queue_redraw()
+		await get_tree().process_frame
+	var err := int(_thread.wait_to_finish())
+	_thread = null
+	_baker = null
+	if err == OK and Baker.up_to_date(map):
+		Game.to_fly(map)
+	else:
+		_error = "THE MAP DIDN'T BUILD: %s" % error_string(err)
+		queue_redraw()
+
+
+## Closing the game mid-build has to wait for the thread.
+func _exit_tree() -> void:
+	if _thread != null and _thread.is_started():
+		_thread.wait_to_finish()
 
 
 func _quit() -> void:

@@ -6,9 +6,10 @@ const Save := preload("res://src/core/save.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
 const MENU := "res://scenes/menu.tscn"
-const TEST_WORLD := "res://scenes/test_world.tscn"
+const FLY := "res://scenes/fly.tscn"
 
 var state: WorldState = null       # null in the menu
+var map := ""                      # the baked map to stream; empty = the placeholder test city
 var overlay: Overlay
 var _autosave_in := 0.0
 
@@ -60,9 +61,11 @@ func to_menu() -> void:
 	get_tree().change_scene_to_file(MENU)
 
 
-func to_test_world() -> void:
-	open_world("test", 1)
-	get_tree().change_scene_to_file(TEST_WORLD)
+## A free camera over a map. A real map has to be baked first (src/bake/baker.gd; the menu does that).
+func to_fly(p_map: String) -> void:
+	map = p_map
+	open_world("fly_" + (map if map != "" else "test"), 1)
+	get_tree().change_scene_to_file(FLY)
 
 
 func _process(delta: float) -> void:
