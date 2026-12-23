@@ -1,0 +1,78 @@
+# Every push to main: export the Windows game, check that it plays, and publish it. Players' Rainshadow.exe picks it up
+# the next time they open it. docs/systems/release.md
+name: release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+env:
+  GODOT_URL: https://github.com/godotengine/godot-builds/releases/download/4.7-stable
+  GODOT_SHA512: 41645a908eb3181d6f2d1201ed7b6d6f095f6a23aaed8903d5d255277cc8d142814f3e6817f865b3cac142c39b8aff99280091d3bbdaa301517730b3ba0522b9
+  TEMPLATES_SHA512: 1035dfde4edcc2472bb0c0b9610ce3ee9302642c2b9957e9066372f9f6bb759ab250c8887551a66f0bc5f51bbd9a58bb45e33a0f29844e97615a9b1138c1120e
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: C:\godot
+          key: godot-4.7-stable-windows-1
+      - name: Get Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force C:\godot, C:\dl | Out-Null
+          function Get-Checked($name, $sha) {
+            curl.exe -sSfL --retry 3 -o "C:\dl\$name" "$env:GODOT_URL/$name"
+            if ((Get-FileHash -Algorithm SHA512 "C:\dl\$name").Hash -ne $sha) { throw "$name isn't the file it should be" }
+          }
+          Get-Checked Godot_v4.7-stable_win64.exe.zip $env:GODOT_SHA512
+          Get-Checked Godot_v4.7-stable_export_templates.tpz $env:TEMPLATES_SHA512
+          7z e C:\dl\Godot_v4.7-stable_win64.exe.zip -oC:\godot -y | Out-Null
+          7z e C:\dl\Godot_v4.7-stable_export_templates.tpz -oC:\godot templates\version.txt templates\windows_release_x86_64.exe -y | Out-Null
+      - name: Export the game
+        run: |
+          $ErrorActionPreference = "Stop"
+          $t = "$env:APPDATA\Godot\export_templates\4.7.stable"
+          New-Item -ItemType Directory -Force $t, build\windows | Out-Null
+          Copy-Item C:\godot\version.txt, C:\godot\windows_release_x86_64.exe $t
+          (Get-Content project.godot -Raw) -replace 'config/build=0', 'config/build=${{ github.run_number }}' | Set-Content -NoNewline project.godot
+          function Godot { & (Get-ChildItem C:\godot\*_console.exe).FullName --headless --path . @args; if ($LASTEXITCODE -ne 0) { throw "godot $args failed" } }
+          Godot --import
+          Godot res://tools/bake.tscn "--" waterfront
+          Godot --export-release Windows build/windows/Rainshadow-game.exe
+          Get-ChildItem build\windows
+      - name: Build Rainshadow.exe
+        run: tools\launcher\build.ps1
+      - name: Test Rainshadow.exe with the real game
+        timeout-minutes: 12
+        run: |
+          tools\launcher\test.ps1 build\launcher\Rainshadow.exe build\windows
+          $log = Get-Content "$env:APPDATA\rainshadow\logs\godot.log" -Raw
+          Write-Host $log
+          if ($log -notmatch "BUILD_CHECK OK" -or $log -match "(?m)^(SCRIPT ERROR|ERROR|USER ERROR)") { throw "the exported game has errors" }
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "build-${{ github.run_number }}"
+          python tools\launcher\package.py ${{ github.run_number }} "https://github.com/${{ github.repository }}/releases/download/$tag" build\windows build\launcher\Rainshadow.exe build\release
+          if ($LASTEXITCODE -ne 0) { throw "packaging failed" }
+          # A draft first, so nobody can catch a release with half its files.
+          gh release create $tag --draft --target ${{ github.sha }} --title "Build ${{ github.run_number }}" --notes "Download Rainshadow.exe and open it. It keeps itself up to date." (Get-ChildItem build\release).FullName
+          if ($LASTEXITCODE -ne 0) { throw "upload failed" }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "publish failed" }

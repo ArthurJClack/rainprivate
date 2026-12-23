@@ -22,6 +22,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
+- A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - F3 in game: frame time, ms per system, streaming, memory.
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 

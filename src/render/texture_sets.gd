@@ -42,7 +42,7 @@ static func sets() -> Dictionary:
 
 # ----------------------------------------------------------------------------------------------------------- packing
 static func dir() -> String:
-	return ("user://baked/" if OS.has_feature("template") else "res://baked/") + "materials"
+	return "res://baked/materials"
 
 
 static func key() -> String:
@@ -60,6 +60,8 @@ static func key() -> String:
 
 
 static func packed() -> bool:
+	if OS.has_feature("template"):          # an exported game can't compress textures, so it comes with the packed ones
+		return FileAccess.file_exists(dir() + "/key")
 	return FileAccess.file_exists(dir() + "/key") and FileAccess.get_file_as_string(dir() + "/key") == key()
 
 

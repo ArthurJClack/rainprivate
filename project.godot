@@ -6,6 +6,7 @@ config_version=5
 config/name="RAINSHADOW"
 config/description="An open-world crime game about smuggling in the State of Cascara. Working title."
 config/version="0.0.1"
+config/build=0
 run/main_scene="res://scenes/menu.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="rainshadow"
@@ -31,6 +32,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/raw_files/plugin.cfg")
 
 [layer_names]
 
