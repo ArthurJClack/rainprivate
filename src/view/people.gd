@@ -10,6 +10,7 @@ const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Strays := preload("res://src/pop/strays.gd")
+const Officer := preload("res://src/police/officer.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
@@ -76,9 +77,12 @@ func _drivers() -> void:
 			continue
 		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3.ZERO, "mode": Body.Mode.RIDE, "stance": 0, "aiming": false,
 			"high": false, "stun": false, "gesture": 0, "way": 1.0, "under": false, "gun": "", "raised": false, "loading": false, "carry": false, "lean": false}
-		fleet.sit(look, id, 0, 1.0)
-		look.look_yaw = look.yaw
-		crowd.show_one(id, look, _anyone)
+		var ours := bool(Cars.Models.row(r.model).shape.get("police", false))
+		for seat in 1 + int(r.mate):
+			var one := look if seat == 0 else look.duplicate()
+			fleet.sit(one, id, seat, 1.0)
+			one.look_yaw = one.yaw
+			crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _anyone if not ours else _outfit)
 
 
 static func _anyone(id: int) -> Dictionary:
@@ -93,6 +97,8 @@ func count() -> int:
 static func _outfit(id: int) -> Dictionary:
 	if Strays.is_one(id):
 		return _anyone(Strays.car_of(id))
+	if Officer.is_one(id):
+		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST)
 	if Players.is_city(id):
 		return Person.outfit(Person.Outfit.number_of(id))
 	return Person.outfit(Players.peer_of(id))

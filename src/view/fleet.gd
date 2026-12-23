@@ -220,6 +220,8 @@ func _wreck(r: Cars.Row, xf: Transform3D, bits: int) -> void:
 		mat.shader = preload("res://src/render/car.gdshader")
 		var c := Models.color(r.model, r.color)
 		mat.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
+		if Models.row(r.model).shape.has("police"):
+			mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 		n.material_override = mat
 		add_child(n)
 		w = [n, null, 0, -1]
@@ -298,6 +300,8 @@ func _batch(model: String) -> Dictionary:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://src/render/car.gdshader")
+	if Models.row(model).shape.has("police"):
+		mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 	mat.set_shader_parameter("many", true)
 	n.material_override = mat
 	add_child(n)

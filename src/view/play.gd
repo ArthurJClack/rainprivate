@@ -32,6 +32,9 @@ const Walks := preload("res://src/pop/walks.gd")
 const ShopSigns := preload("res://src/view/shop_signs.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
+const Police := preload("res://src/police/police.gd")
+const PoliceHud := preload("res://src/ui/police_hud.gd")
+const Beacons := preload("res://src/view/beacons.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -66,6 +69,9 @@ var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
 var minds: Minds = null            # what they notice and say
+var police: Police = null
+var police_hud := PoliceHud.new()
+var beacons: Beacons
 var speech: Speech
 var town: Town = null              # null: a map without streets
 var signals: Signals
@@ -134,6 +140,9 @@ func _ready() -> void:
 			minds = Minds.new()
 			minds.setup(residents, combat, doors, places.get("props", []))
 			add_child(minds)
+			police = Police.new()
+			police.setup(town, residents, minds, combat)
+			add_child(police)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -145,6 +154,11 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	beacons = Beacons.new()
+	beacons.world = world
+	beacons.fleet = fleet
+	beacons.police = police
+	world.add_child(beacons)
 	people = People.new()
 	people.fleet = fleet
 	people.world = world
@@ -197,6 +211,10 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(gun_hud)
+	layer.add_child(police_hud)
+	if police != null:
+		police_hud.police = police
+		police.noted.connect(police_hud.note)
 	layer.add_child(hud)
 	layer.add_child(car_hud)
 	layer.add_child(prompts)
@@ -246,6 +264,7 @@ func _process(delta: float) -> void:
 		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
+	beacons.update(delta, cam.position)
 	people.update(delta)
 	if speech != null:
 		speech.update(delta, cam.position)
@@ -286,7 +305,7 @@ func _converse(me: Body) -> void:
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 		for id: int in people.shown:
-			if not Players.is_city(id) or not Game.people.has(id) or combat.is_down(id):
+			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id):
 				continue
 			var p := Game.people.position(id, tick)
 			var to := Vector3(p[0], p[1], p[2]) - at
@@ -496,6 +515,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		if Controls.held("wheel"):         # everything this car has
 			for a: Array in [["lights", "LIGHTS"], ["left", "LEFT SIGNAL"], ["right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
 				add.call(a[0], a[1])
+			if Cars.Models.row(r.model).shape.has("police"):
+				add.call("siren", "LIGHTS AND SIREN")
 			if not c.manual():
 				add.call("gear_up", "LEVER UP")
 				add.call("gear_down", "LEVER DOWN")

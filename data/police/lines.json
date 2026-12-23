@@ -1,0 +1,10 @@
+{
+	"_schema": "What officers call out (src/police/police.gd): situation -> lines. answer = what a witness tells them, {desc} is who they saw.",
+	"stop": ["Police! Stop right there!", "Hey! You! Stop!", "Bureau police! Hands where I can see them!", "Stop! Don't make me run!"],
+	"gun": ["Drop it! Drop the gun!", "Gun! Get down!", "Put it down, now!"],
+	"cuff": ["Hands behind your back.", "Don't move. You're done.", "Hold still."],
+	"out": ["Out of the car! Now!", "Engine off! Out!", "Get out of the car!"],
+	"search": ["They can't be far.", "Check the alley.", "See anything?", "Nothing over here.", "Keep looking."],
+	"ask": ["Did you see what happened?", "You there, what did they look like?", "Which way did they go?"],
+	"answer": ["It was {desc}!", "I saw {desc}. That way!", "{desc}, I'm pretty sure."]
+}

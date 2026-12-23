@@ -292,7 +292,7 @@ func _sides(t: SurfaceTool, only: Array, body: bool) -> void:
 			for k in up_.size() - 1:
 				_group = base + (1 if float(up_[k]) > 0.7 else 0)       # a crease under the windows
 				_quad(t, _side_at(side, a, lerpf(la, _shoulder(a), up_[k])), _side_at(side, b, lerpf(lb, _shoulder(b), up_[k])), _side_at(side, b, lerpf(lb, _shoulder(b), up_[k + 1])), _side_at(side, a, lerpf(la, _shoulder(a), up_[k + 1])),
-					Vector3(side, 0, 0), Color.WHITE, PAINT)
+					Vector3(side, 0, 0), Color.WHITE, STRIPE if in_door and s.has("police") else PAINT)
 			_group = base + 2
 			# The sill underneath, dark.
 			if la < clear + 0.1 and lb < clear + 0.1:
@@ -331,7 +331,7 @@ func _tops(t: SurfaceTool) -> void:
 		var a := lerpf(r0, r1, float(i) / n)
 		var b := lerpf(r0, r1, float(i + 1) / n)
 		for k in across.size() - 1:
-			_quad(t, _roof(across[k], a), _roof(across[k + 1], a), _roof(across[k + 1], b), _roof(across[k], b), Vector3.UP, Color.WHITE, STRIPE if bool(s.get("stripes", false)) and absf(across[k] + across[k + 1]) < 0.6 else PAINT)
+			_quad(t, _roof(across[k], a), _roof(across[k + 1], a), _roof(across[k + 1], b), _roof(across[k], b), Vector3.UP, Color.WHITE, STRIPE if s.has("police") or bool(s.get("stripes", false)) and absf(across[k] + across[k + 1]) < 0.6 else PAINT)
 
 
 func _crown(dir: float) -> float:
@@ -739,6 +739,10 @@ func _pane(g: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Ve
 
 func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
 	var side := float(d.side)
+	if s.has("police") and is_equal_approx(float(d.z0), float(s.doors[0])):
+		var mid := _side_at(side, (float(d.z0) + float(d.z1)) * 0.5, lerpf(clear, float(s.belt), 0.60)) + Vector3(side * 0.006, 0, 0)
+		_disc(t, mid, 0.155, Vector3(side, 0, 0), Color(0.30, 0.20, 0.035), METAL, 0.35)
+		_disc(t, mid + Vector3(side * 0.003, 0, 0), 0.115, Vector3(side, 0, 0), Color(0.012, 0.018, 0.05), PLAIN, 0.4)
 	var z := float(d.z1) - 0.13
 	var y := lerpf(clear, float(s.belt), 0.80)
 	_box(t, Vector3(0.03, 0.026, 0.13), _side_at(side, z, y) + Vector3(side * 0.012, 0, 0), CHROME if boxy else BLACK, METAL if boxy else PLAIN, 0.35)
@@ -833,6 +837,21 @@ func _under(t: SurfaceTool) -> void:
 
 
 func _extras(t: SurfaceTool) -> void:
+	if s.has("police"):
+		# The bar on the roof: red left, blue right. What shines is src/view/beacons.gd's.
+		var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
+		var y := float(s.height) + 0.075
+		_box(t, Vector3(1.16, 0.035, 0.22), Vector3(0, y - 0.055, z), BLACK, PLAIN, 0.5)
+		for k: float in [-1.0, 1.0]:
+			_box(t, Vector3(0.44, 0.095, 0.26), Vector3(k * 0.36, y, z), Color(0.30, 0.008, 0.006) if k < 0.0 else Color(0.008, 0.02, 0.34), PLAIN, 0.12)
+		_box(t, Vector3(0.24, 0.085, 0.24), Vector3(0, y, z), Color(0.35, 0.36, 0.38), METAL, 0.3)
+		# A bar in front of the grille and a lamp by the mirror.
+		var n := _nose() - 0.13
+		for k: float in [-1.0, 1.0]:
+			_box(t, Vector3(0.055, 0.44, 0.06), Vector3(k * 0.36, clear + 0.34, n), BLACK, PLAIN, 0.6)
+		for k: float in [0.0, 1.0]:
+			_box(t, Vector3(0.80, 0.05, 0.05), Vector3(0, clear + 0.22 + k * 0.27, n), BLACK, PLAIN, 0.6)
+		_box(t, Vector3(0.10, 0.12, 0.14), Vector3(-half * 0.93, float(s.belt) + 0.10, float(s.cowl[0]) + 0.16), CHROME, METAL, 0.3)
 	if bool(s.get("rack", false)):
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)

@@ -469,7 +469,7 @@ func _tick(_dt: float) -> void:
 	if tick % 6 == 0:
 		_by_car.clear()
 		for r: Cars.Row in cars.near_:
-			if r.trip == null and r.vel.length_squared() > 9.0:
+			if r.trip == null and Vector2(r.vel.x, r.vel.z).length() > 3.0:
 				_by_car.append(r)
 	for l: Life in out.values():
 		if l.mode == M.BODY or l.tier == Tier.ABSTRACT:
@@ -666,8 +666,9 @@ func _may_cross(l: Life, link: Walks.Link, s: float) -> bool:
 func _mind(l: Life) -> void:
 	for r: Cars.Row in _by_car:
 		var to := (l.at - r.at) * Vector3(1, 0, 1)
-		var v := r.vel.length()
-		var way := r.vel * Vector3(1, 0, 1) / maxf(v, 0.1)
+		var way := r.vel * Vector3(1, 0, 1)
+		var v := way.length()
+		way /= maxf(v, 0.1)
 		var ahead := to.dot(way)
 		var off := to.dot(Vector3(-way.z, 0, way.x))
 		if absf(l.at.y - r.at.y) < 3.0 and ahead > -1.0 and ahead < 4.0 + v * 1.0 and absf(off) < float(Models.row(r.model).shape.width) * 0.5 + 0.7:

@@ -1,0 +1,86 @@
+{
+	"_schema": "Police agencies (src/police/police.gd). door = the station, a door of places.json. units = patrol cars on the street, two officers each. crew_back = s until the station sends a new car for a lost one. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. cars = how many are sent for heat 1, 2, 3; more = how many at most once they call for backup. search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, by heat. fine = $ by heat, never more than you have. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. files = game days a filed case is kept. beats = [name, west, north, east, south] in m, one car each in turn.",
+	"phpb": {
+		"name": "Port Halloway Police Bureau",
+		"short": "PHPB",
+		"door": "3_3_e_0_door",
+		"car": "patrol",
+		"units": 4,
+		"crew_back": 90,
+		"dispatch": [
+			3,
+			8
+		],
+		"arrive": [
+			6,
+			110
+		],
+		"cars": [
+			1,
+			2,
+			3
+		],
+		"more": [
+			2,
+			3,
+			4
+		],
+		"search": [
+			70,
+			110,
+			160
+		],
+		"lose": [
+			14,
+			24,
+			38
+		],
+		"stay": [
+			70,
+			110,
+			170
+		],
+		"fine": [
+			60,
+			180,
+			400
+		],
+		"sidearm": "harbor_9",
+		"aim": [11.0, 3.0],
+		"harm": 0.45,
+		"burst": [1, 2],
+		"pause": [0.8, 1.7],
+		"cuff": 2.2,
+		"files": 5,
+		"beats": [
+			[
+				"Waterfront",
+				-230,
+				-720,
+				-60,
+				720
+			],
+			[
+				"Market",
+				-230,
+				-440,
+				60,
+				300
+			],
+			[
+				"Hill south",
+				40,
+				-20,
+				420,
+				720
+			],
+			[
+				"Hill north",
+				40,
+				-720,
+				420,
+				20
+			]
+		]
+	}
+}

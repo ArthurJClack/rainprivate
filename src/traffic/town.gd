@@ -81,7 +81,8 @@ func set_busy(k: float) -> void:
 	traffic.want = _wanted()
 	if k <= 0.0:
 		for t in traffic.trips.duplicate():
-			traffic.remove(t)
+			if t.duty == 0:
+				traffic.remove(t)
 
 
 func _shot(peer: int) -> void:
@@ -147,7 +148,7 @@ func _tick(dt: float) -> void:
 
 ## Tells everyone only what they couldn't work out from the last word: most of the time it goes straight on.
 func _share(r: Cars.Row, t: Traffic.Trip) -> void:
-	var flags := int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 1 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 1 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
 	var yaw := atan2(-t.dir.x, -t.dir.z)
 	var due := t.told.is_empty() or int(t.told[5]) != flags
 	if not due:
@@ -218,6 +219,32 @@ func _near_a_lane(list: Array[Traffic.Thing], half: float) -> bool:
 
 
 # ----------------------------------------------------------------------------------------------------------- off the rails
+## A car of ours that starts out from here, null if somebody would see it appear (within `away` m) or there is no room.
+func send_out(model: String, p: Ways.Piece, s: float, away: float) -> Cars.Row:
+	_look()
+	var t := traffic._start(p, s, away, model, 0)
+	return cars.rows.get(t.id) if t != null else null
+
+
+## Off its rails without a driver of town's own: whoever asked sees to it.
+func release(r: Cars.Row) -> void:
+	var t: Traffic.Trip = r.trip
+	if t != null:
+		r.trip = null
+		traffic.remove(t)
+		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, Vector3.ZERO, r.look, 6.0)
+
+
+## Has whoever sits in it find the nearest lane and drive on.
+func set_off(r: Cars.Row) -> void:
+	var d := Driver.new()
+	d.setup(self, r)
+	d.wait = 0.2
+	r.pilot = d
+	if not wrecks.has(r):
+		wrecks.append(r)
+
+
 ## Something hit it, or hit it hard enough: from here on it is a car like any other, and whoever drives it is awake.
 func derail(r: Cars.Row) -> void:
 	var t: Traffic.Trip = r.trip
@@ -234,7 +261,7 @@ func derail(r: Cars.Row) -> void:
 
 ## A driver found the lane again.
 func back_on(r: Cars.Row, p: Ways.Piece, s: float) -> bool:
-	if wrecks.size() == 0 or r.car == null:
+	if not cars.rows.has(r.id):
 		return false
 	traffic.came.disconnect(_came)
 	var t := traffic.rejoin(p, s, r.model, r.color, r.vel.length())
@@ -259,6 +286,8 @@ func _clear_up(dt: float) -> void:
 		var r: Cars.Row = wrecks[k]
 		if not cars.rows.has(r.id) or r.riders.has(0):
 			wrecks.remove_at(k)            # somebody's now
+			continue
+		if r.keep:
 			continue
 		var d := INF
 		for e in traffic.eyes:

@@ -45,6 +45,8 @@ func setup(p_row: Cars.Row) -> void:
 	_paint.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
 	if bool(Models.row(row.model).shape.get("stripes", false)) and row.color % 2 == 0:
 		_paint.set_shader_parameter("stripe", Vector3(0.012, 0.012, 0.013))
+	if Models.row(row.model).shape.has("police"):
+		_paint.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 	_more = Vector4(0, 0, 0, 0.12 + 0.5 * (hash(row.id) & 255) / 255.0)
 	_paint.set_shader_parameter("more", _more)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

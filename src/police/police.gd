@@ -1,0 +1,1262 @@
+extends Node
+## The police of the district. Host only, apart from what a player is told about themselves (heat, being searched for,
+## cuffs). docs/systems/police.md.
+##
+##   call     a witness got through (crime_reported), an alarm went off, or an officer saw it. It waits at the dispatcher
+##   unit     a patrol car that is always somewhere: on its beat with the traffic, on its way with lights on, chasing off the
+##            rails, or standing at the curb while its two officers are out
+##   case     what they know (src/police/book.gd). Who did it is never looked up: officers go by what they can see
+
+const Book := preload("res://src/police/book.gd")
+const Officer := preload("res://src/police/officer.gd")
+const Chaser := preload("res://src/police/chaser.gd")
+const Town := preload("res://src/traffic/town.gd")
+const Ways := preload("res://src/traffic/ways.gd")
+const Driver := preload("res://src/traffic/driver.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Minds := preload("res://src/pop/minds.gd")
+const Residents := preload("res://src/pop/residents.gd")
+const Senses := preload("res://src/pop/senses.gd")
+const Memory := preload("res://src/pop/memory.gd")
+const Wallet := preload("res://src/economy/wallet.gd")
+const Cost := preload("res://src/core/cost.gd")
+const TABLE := "res://data/police/agencies.json"
+const LINES := "res://data/police/lines.json"
+const NEAR := 140.0                # m from a player within which officers get out; further off they only sit there
+const WATCH := 6                   # ticks between two looks of the same pair of eyes
+const FAR := 75.0                  # m from everyone where nobody misses a body
+const JAIL := 3.0                  # s between the cuffs and the station's door
+const Case := Book.Case
+
+enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST }
+
+signal told()                      # any machine: `me` changed
+signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
+
+class Unit:
+	var id := 0                    # the car
+	var row: Cars.Row = null
+	var crew: Array[Officer] = []
+	var state := S.BEAT
+	var case: Case = null
+	var beat := 0
+	var t := 0.0                   # s in this state
+	var to := Vector3.INF
+	var ask := 0.0                 # s until it thinks about its way again
+	var chaser: Chaser = null
+	var there := false             # its trip came to an end
+	var sat := false               # stopped, but nobody is near enough to get out for
+	var still := 0.0               # s it hasn't got any further on its way
+	var sent := 0.0                # when it was called, s
+	var eyes := 0                  # person in sight from the car
+
+## What our own player knows about it, on every machine.
+var me := {"heat": 0, "seen": false, "x": 0.0, "z": 0.0, "r": 0.0, "cuff": 0.0, "left": 0.0}
+var agency: Dictionary
+var town: Town
+var cars: Cars
+var players: Players
+var combat: Combat
+var minds: Minds
+var residents: Residents
+var book: Book
+var units: Array[Unit] = []
+var dice: RandomNumberGenerator
+var door := Vector3.INF            # in front of the station
+var door_yaw := 0.0
+var stats := {"response": -1.0, "sent": 0}      # for tests
+var _calls: Array = []             # [case, s left]
+var _heat: Dictionary = {}         # person id -> 0 .. 3
+var _saw: Dictionary = {}          # person id -> when an officer last had them in sight, s
+var _calm: Dictionary = {}         # person id -> s they have stood still with empty hands
+var _cuff: Dictionary = {}         # person id -> s
+var _held: Dictionary = {}         # person id -> true, this step
+var _jail: Dictionary = {}         # person id -> s until the station
+var _fallen: Array = []            # [id, body, s]: officers who won't get up
+var _lines: Dictionary = {}
+var _said: Dictionary = {}         # "id what" -> tick it may be said again
+var _next := 0
+var _home: Array = []              # [piece, s] beside the station
+
+
+func setup(p_town: Town, p_residents: Residents, p_minds: Minds, p_combat: Combat) -> void:
+	town = p_town
+	residents = p_residents
+	minds = p_minds
+	combat = p_combat
+	cars = town.cars
+	players = town.players
+
+
+static func now() -> float:
+	return Clock.tick_count * Clock.DT
+
+
+func _ready() -> void:
+	process_physics_priority = -10
+	agency = (JSON.parse_string(FileAccess.get_file_as_string(TABLE)) as Dictionary).phpb
+	for i in residents.walks.doors.size():
+		if String(residents.walks.doors[i].id) == String(agency.door):
+			door = residents.walks.before(i, 1.6)
+			door_yaw = float(residents.walks.doors[i].yaw)
+	Net.quick.on(&"wanted", _wanted)
+	Net.calls.on(&"heat", func(_from: int, h: int) -> void:
+		me.heat = h
+		told.emit())
+	Net.calls.on(&"police_note", func(_from: int, x: Array) -> void: noted.emit(String(x[0]), int(x[1])))
+	if not Net.is_host():
+		return
+	_lines = JSON.parse_string(FileAccess.get_file_as_string(LINES))
+	dice = Game.state.rng.stream("police")
+	book = Book.new(agency, Game.state.police.get_or_add("files", []))
+	_home = _lane_near(door, false)
+	Events.crime_reported.connect(_reported)
+	minds.done.connect(_done)
+	combat.hit.connect(_hit)
+	cars.hurt.connect(_rammed)
+	cars.tugged.connect(_tugged)
+	town.traffic.arrived.connect(func(t: RefCounted) -> void:
+		for u in units:
+			if u.row != null and u.row.trip == t:
+				u.there = true)
+	players.left.connect(func(peer: int) -> void: _gone(Players.id_of(peer)))
+	for i in int(agency.units):
+		var u := Unit.new()
+		u.beat = i % (agency.beats as Array).size()
+		units.append(u)
+		for n in 60:                   # already out there when the world starts
+			var p: Ways.Piece = _on_beat(u)
+			if p != null and _man(u, town.send_out(String(agency.car), p, p.length * 0.5, 60.0)):
+				break
+		if u.row == null:
+			u.state = S.LOST
+	Clock.tick.connect(_tick)
+
+
+func _exit_tree() -> void:
+	Net.quick.off(&"wanted")
+	Net.calls.off(&"heat")
+	Net.calls.off(&"police_note")
+	if Net.is_host():
+		for u in units:
+			for o in u.crew:
+				_take_away(o)
+				o.police = null
+				o.unit = null
+			u.crew.clear()
+			u.row = null
+			u.case = null
+		for f: Array in _fallen:
+			players.strays.erase(int(f[0]))
+			(f[1] as Node).queue_free()
+
+
+# ------------------------------------------------------------------------------------------------------------ what comes in
+func _reported(crime: Dictionary) -> void:
+	_take(book.report(crime, now()), dice.randf_range(float(agency.dispatch[0]), float(agency.dispatch[1])))
+
+
+## Something that calls for itself: a store's button, a bank's sensor. They know where, not who.
+func alarm(what: String, at: Vector3) -> void:
+	_take(book.report({"what": what, "x": at.x, "y": at.y, "z": at.z, "desc": {}, "car": {}}, now()), float(agency.dispatch[0]))
+
+
+## In the dispatcher's queue, the gravest first.
+func _take(c: Case, wait: float) -> void:
+	if not c.units.is_empty() or _calls.any(func(q: Array) -> bool: return q[0] == c):
+		return
+	_calls.append([c, wait])
+	_calls.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Case).level > (b[0] as Case).level)
+
+
+## Somebody did something: did one of ours see it? Heard it, at least?
+func _done(what: String, by: int, at: Vector3, case: int, loud: float) -> void:
+	var b := _body(by)
+	if b == null:
+		return
+	var heard: Unit = null
+	for e: Array in _eyes():
+		var d := (e[2] as Vector3).distance_to(b.at())
+		if d < 65.0 and _sees(e, b, true) > 0.12:
+			var c := _witness(what, by, b, at, case, _sees(e, b, true))
+			_assign(e[0], c)
+			_say(e, "stop")
+			return
+		if d < loud * 0.7:
+			heard = e[0]
+	if heard != null:
+		var c := book.report({"what": what, "x": at.x, "y": at.y, "z": at.z, "case": case, "desc": {}, "car": {}}, now())
+		_assign(heard, c)
+
+
+## An officer saw it: what it takes for a case, and who.
+func _witness(what: String, id: int, b: Body, at: Vector3, case: int, how: float) -> Case:
+	var c := book.report({"what": what, "x": at.x, "y": at.y, "z": at.z, "case": case, "desc": Senses.made_out(Minds.worn(id), maxf(how, 0.3)), "car": _car_of(b)}, now())
+	_spot(c, id, b)
+	return c
+
+
+func _hit(id: int, _zone: int, at: Vector3, by: int, amount: float, health: float, sure: bool) -> void:
+	if not sure:
+		return
+	if Minds.is_player(id):
+		if health <= 0.0:
+			if int(_heat.get(id, 0)) > 0:
+				_note(id, "down", 0)
+			_gone(id)
+		return
+	if not Officer.is_one(id) or not Minds.is_player(by) or amount <= 0.0 and health > 0.0:
+		return
+	var b := _body(by)
+	for e: Array in _eyes():
+		if b != null and _sees(e, b, true) > 0.05:
+			_assign(e[0], _witness("officer", by, b, at, 0, 0.6))
+			return
+	var c := book.report({"what": "officer", "x": at.x, "y": at.y, "z": at.z, "desc": {}, "car": {}}, now())
+	_take(c, 5.0)
+
+
+## A car on rails got hit. If it is one of ours and that wasn't gentle, whoever did it has a problem.
+func _rammed(r: Cars.Row) -> void:
+	var u := _unit_of(r)
+	if u == null:
+		return
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		if b.mode == Body.Mode.RIDE and b.spot == 0 and cars.rows.has(b.ride):
+			var o: Cars.Row = cars.rows[b.ride]
+			if o.at.distance_to(r.at) < 8.0 and maxf(o.fastest, o.vel.length()) > 7.0:
+				_assign(u, _witness("hit_and_run", Players.id_of(peer), b, r.at, 0, 0.8))
+				return
+
+
+## Somebody pulls at the door of one of ours: they are out before they can be pulled out.
+func _tugged(r: Cars.Row) -> void:
+	var u := _unit_of(r)
+	if u == null:
+		return
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		if b.mode == Body.Mode.RIDE and b.ride == r.id:
+			_assign(u, _witness("carjacking", Players.id_of(peer), b, r.at, 0, 0.95))
+			_get_out(u)
+			return
+
+
+func _unit_of(r: Cars.Row) -> Unit:
+	for u in units:
+		if u.row == r and r != null:
+			return u
+	return null
+
+
+func _body(id: int) -> Body:
+	return players.bodies.get(Players.peer_of(id)) if Minds.is_player(id) else null
+
+
+func _car_of(b: Body) -> Dictionary:
+	if b.mode != Body.Mode.RIDE or not cars.rows.has(b.ride):
+		return {}
+	var r: Cars.Row = cars.rows[b.ride]
+	return {"model": r.model, "color": r.color}
+
+
+# ----------------------------------------------------------------------------------------------------------------- looking
+## Everyone who can see something: [unit, officer or null, eye, yaw].
+func _eyes() -> Array:
+	var out: Array = []
+	for u in units:
+		if u.row == null:
+			continue
+		if u.row.npc:
+			out.append([u, null, u.row.at + Vector3.UP * 0.85, atan2(u.row.xf().basis.z.x, u.row.xf().basis.z.z)])
+		for o in u.crew:
+			if o.body != null and not o.dead and o.body.mode != Body.Mode.DOWN:
+				out.append([u, o, o.eye(), o.body.look_yaw])
+	return out
+
+
+## 0 .. 1, walls included. sure: they know where to look.
+func _sees(e: Array, b: Body, sure: bool) -> float:
+	var eye: Vector3 = e[2]
+	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
+	if b.mode == Body.Mode.RIDE:
+		at = b.at() + Vector3.UP * 0.95
+	var how := Senses.detail(eye, at, minds._light(at), minds.rain, float([1.0, 0.8, 0.55][b.stance]))
+	if not sure:
+		how *= Senses.in_view(eye, float(e[3]), at)
+	if how < 0.04:
+		return 0.0
+	var skip: Array[RID] = []
+	for r: Cars.Row in [(e[0] as Unit).row if e[1] == null else null, cars.rows.get(b.ride) if b.mode == Body.Mode.RIDE else null]:
+		if r != null and r.car != null:
+			skip.append(r.car.get_rid())
+	return how if combat._wall(eye, at, skip).is_empty() else 0.0
+
+
+func _watch() -> void:
+	var list := _eyes()
+	for k in list.size():
+		var e: Array = list[k]
+		if (Clock.tick_count + k) % WATCH != 0:
+			continue
+		var o: Officer = e[1]
+		var u: Unit = e[0]
+		var got := 0
+		var least := INF
+		for peer: int in players.bodies:
+			var b: Body = players.bodies[peer]
+			var id := Players.id_of(peer)
+			var d := b.at().distance_to(e[2])
+			if d > Senses.FAR or b.health <= 0.0 or _jail.has(id):
+				continue
+			var c := book.case_of(id)
+			var how := _sees(e, b, c != null and d < 45.0)
+			if how <= 0.0:
+				continue
+			if c == null:
+				c = _pick_out(id, b, how, d)
+				if c != null:
+					_say(e, "stop" if c.level < 3 else "gun")
+			if c == null:
+				continue
+			_spot(c, id, b)
+			_assign(u, c)
+			if d < least:
+				least = d
+				got = id
+		if o != null:
+			o.seen_for = o.seen_for + WATCH * Clock.DT if got != 0 and got == o.sees else 0.0
+			o.sees = got
+		else:
+			u.eyes = got
+
+
+## Someone they aren't after: should they be?
+func _pick_out(id: int, b: Body, how: float, d: float) -> Case:
+	var says := Senses.made_out(Minds.worn(id), how)
+	var car := _car_of(b)
+	var t := now()
+	var gun := b.arms.armed() and (b.aiming or b.arms.raised > 0.0) and not minds._at_the_range(b.at()) and b.mode != Body.Mode.RIDE
+	for c in book.cases:
+		if book.recognized(c, says, car, b.at(), t) or gun and c.desc.is_empty() and b.at().distance_to(c.at) < 45.0 and t - c.opened < 150.0:
+			book.learn(c, {"desc": says, "car": car})
+			return c
+	if gun and d < 30.0:
+		return _witness("gun_out", id, b, b.at(), 0, how)
+	var f := book.on_file(says, car)
+	if not f.is_empty():
+		book.files.erase(f)
+		var c := book.report({"what": f.what, "x": b.at().x, "y": b.at().y, "z": b.at().z, "desc": f.desc, "car": f.car}, t)
+		c.level = maxi(int(f.level) - 1, 1)
+		return c
+	return null
+
+
+## In sight right now. Whoever is in the same car is in it with them.
+func _spot(c: Case, id: int, b: Body) -> void:
+	var t := now()
+	var vel: Vector3 = (cars.rows[b.ride] as Cars.Row).vel if b.mode == Body.Mode.RIDE and cars.rows.has(b.ride) else b.velocity
+	book.sighted(c, id, b.at(), vel, t)
+	_saw[id] = t
+	var car := _car_of(b)
+	if not car.is_empty():
+		c.car = car
+		for peer: int in players.bodies:
+			var o: Body = players.bodies[peer]
+			if o != b and o.mode == Body.Mode.RIDE and o.ride == b.ride:
+				c.suspects[Players.id_of(peer)] = true
+				_saw[Players.id_of(peer)] = t
+
+
+# ------------------------------------------------------------------------------------------------------- what officers ask
+## Whoever this officer goes for: a suspect of theirs that one of them had in sight a moment ago.
+func target_of(o: Officer) -> Dictionary:
+	var u: Unit = o.unit
+	if u.case == null or u.state != S.OUT:
+		return {}
+	var best := {}
+	var least := 70.0
+	var t := now()
+	for id: int in u.case.suspects:
+		var b := _body(id)
+		if b == null or b.health <= 0.0 or _jail.has(id) or t - float(_saw.get(id, -99.0)) > 3.5:
+			continue
+		var d := b.at().distance_to(o.body.at()) - (4.0 if o.sees == id else 0.0)
+		if d < least:
+			least = d
+			var armed := b.arms.armed()
+			var gives_up := float(_calm.get(id, 0.0)) > 0.8 or b.mode == Body.Mode.DOWN
+			var shoot := not gives_up and (u.case.level >= 3 or armed and (b.aiming or b.arms.raised > 0.0))
+			best = {"id": id, "body": b, "level": u.case.level, "armed": armed, "shoot": shoot}
+	return best
+
+
+func on_edge(o: Officer) -> bool:
+	var u: Unit = o.unit
+	return u.case != null and u.case.level >= 2
+
+
+## Where to run after someone out of sight: along the way they were seen to take.
+func trail_end(o: Officer, t: Dictionary) -> Vector3:
+	var c: Case = (o.unit as Unit).case
+	var trail: PackedVector3Array = c.trails.get(int(t.id), PackedVector3Array())
+	var at := o.body.at()
+	var best := -1
+	var least := 9.0
+	for i in range(maxi(trail.size() - 40, 0), trail.size()):
+		var d := trail[i].distance_to(at)
+		if d <= least:
+			least = d
+			best = i
+	return trail[mini(best + 2, trail.size() - 1)] if best >= 0 and best < trail.size() - 1 else c.last
+
+
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var w := residents.walks
+	var out := PackedVector3Array()
+	for i in w.route(w.nearest(from), w.nearest(to)):
+		out.append(w.at[i])
+	out.append(to)
+	# Not back to where the sidewalk's next point happens to be behind us.
+	while out.size() > 2 and from.distance_to(out[1]) < out[0].distance_to(out[1]):
+		out.remove_at(0)
+	return out
+
+
+## Nobody else on the way to them?
+func line_free(o: Officer, from: Vector3, dir: Vector3, b: Body) -> bool:
+	var t := combat.targets.trace(from, from + dir * (b.at().distance_to(from) + 6.0), Clock.tick_count, {o.id: true})
+	return t.is_empty() or Minds.is_player(int(t.id)) and _body(int(t.id)) == b
+
+
+func hold(o: Officer, t: Dictionary, dt: float) -> void:
+	var b: Body = t.body
+	var id := int(t.id)
+	if _held.has(id) or b.mode != Body.Mode.DOWN and Vector2(b.velocity.x, b.velocity.z).length() > 1.4:
+		return
+	_held[id] = true
+	if not _cuff.has(id):
+		_say([null, o], "cuff")
+	_cuff[id] = float(_cuff.get(id, 0.0)) + dt
+	if float(_cuff[id]) >= float(agency.cuff):
+		_arrest(id, b)
+
+
+func tackle(o: Officer, t: Dictionary) -> void:
+	var to: Vector3 = ((t.body as Body).at() - o.body.at()) * Vector3(1, 0, 1)
+	combat.knock(int(t.id), to.normalized() * 2.4 + Vector3.UP * 0.8, 0.35)
+
+
+## Beside the car somebody sits in: the door is open, and out they come.
+func at_door(o: Officer, t: Dictionary, dt: float) -> void:
+	var b: Body = t.body
+	var id := int(t.id)
+	if b.velocity.length() > 1.5 or _held.has(id):
+		return
+	_held[id] = true
+	if not _cuff.has(id):
+		_say([null, o], "out")
+	_cuff[id] = float(_cuff.get(id, 0.0)) + dt
+	if float(_cuff[id]) > 1.4:
+		_cuff[id] = 0.05
+		var push := (o.body.at() - b.at()) * Vector3(1, 0, 1)
+		b.fall(push.normalized() * 1.6 + Vector3.UP * 0.6, 1.6)
+
+
+func _arrest(id: int, b: Body) -> void:
+	var sum := 0
+	var peer := Players.peer_of(id)
+	var c := book.case_of(id)
+	if c != null:
+		sum = mini(int(agency.fine[c.level - 1]), Wallet.has(peer))
+	if sum > 0:
+		Wallet.change(peer, -sum, &"fine")
+	for i in range(1, b.arms.carried.size()):
+		b.arms.carried[i] = {}
+	b.arms.cur = 0
+	b.fall(Vector3.ZERO, JAIL + 1.0)
+	_jail[id] = JAIL
+	book.forget(Minds.worn(id))
+	_note(id, "arrested", sum)
+	_gone(id)
+
+
+## Out of every case: caught, down, or left the game.
+func _gone(id: int) -> void:
+	_cuff.erase(id)
+	for k in range(book.cases.size() - 1, -1, -1):
+		var c := book.cases[k]
+		if c.suspects.erase(id) and c.suspects.is_empty():
+			c.why = "caught"
+			_end(c, false)
+	_tell_heat()
+
+
+func _note(id: int, what: String, sum: int) -> void:
+	Net.calls.send(&"police_note", [what, sum], Players.peer_of(id))
+
+
+func _say(e: Array, what: String) -> void:
+	var o: Officer = e[1]
+	if o == null or o.body == null:
+		return
+	var key := "%d %s" % [o.id, what]
+	if Clock.tick_count < int(_said.get(key, 0)):
+		return
+	_said[key] = Clock.tick_count + 9 * Clock.TICK_HZ
+	var list: Array = _lines[what]
+	var text := String(list[randi() % list.size()])
+	Net.calls.send(&"line", [o.id, text, 1.4 + text.length() * 0.05])
+
+
+# ------------------------------------------------------------------------------------------------------------- every tick
+func _tick(dt: float) -> void:
+	if Game.state == null or players.world == null:
+		return
+	var t0 := Cost.begin()
+	var t := now()
+	_watch()
+	for id: int in _cuff.keys():
+		if not _held.has(id):
+			_cuff[id] = float(_cuff[id]) - dt * 1.5
+			if float(_cuff[id]) <= 0.0:
+				_cuff.erase(id)
+	_held.clear()
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		var id := Players.id_of(peer)
+		var quiet := not b.arms.armed() and Vector2(b.velocity.x, b.velocity.z).length() < 0.4 and b.mode == Body.Mode.GROUND
+		_calm[id] = float(_calm.get(id, 0.0)) + dt if quiet else 0.0
+	for id: int in _jail.keys():
+		_jail[id] = float(_jail[id]) - dt
+		if float(_jail[id]) <= 0.0:
+			_jail.erase(id)
+			_let_out(id)
+	for q: Array in _calls.duplicate():    # sending one takes it off the list
+		q[1] = float(q[1]) - dt
+		if (q[0] as Case).state == Book.State.CLOSED or float(q[1]) <= 0.0 and _send(q[0], int(agency.cars[(q[0] as Case).level - 1])):
+			_calls.erase(q)
+	var where := {}
+	for peer: int in players.bodies:
+		where[Players.id_of(peer)] = (players.bodies[peer] as Body).at()
+	for k in range(book.cases.size() - 1, -1, -1):
+		var c := book.cases[k]
+		# A second car for something that grew, more when it goes on.
+		if not c.units.is_empty() and Clock.tick_count % 60 == 0:
+			_send(c, int(agency.more[c.level - 1]) if c.state == Book.State.CHASE and t - c.here > 10.0 and c.here >= 0.0 else int(agency.cars[c.level - 1]))
+		if book.step(c, t, where):
+			if c.why == "lost":
+				for id: int in c.suspects:
+					_note(id, "lost", 0)
+			_end(c, true)
+	for u in units:
+		_unit(u, dt)
+	for k in range(_fallen.size() - 1, -1, -1):
+		var f: Array = _fallen[k]
+		f[2] = float(f[2]) + dt
+		if float(f[2]) > 60.0 and _off((f[1] as Body).at()) > FAR:
+			_fallen.remove_at(k)
+			players.strays.erase(int(f[0]))
+			Game.people.drop(int(f[0]))
+			(f[1] as Node).queue_free()
+	if Clock.tick_count % 5 == 0:
+		_tell_heat()
+	if Clock.tick_count % 15 == 0:
+		for peer: int in players.bodies:
+			Net.quick.send(&"wanted", _about(peer), peer)
+	if Clock.tick_count % 1800 == 0:
+		book.tidy(Clock.game_s)
+	if Clock.tick_count % 2 == 0:
+		for u in units:
+			for o in u.crew:
+				if o.body != null:
+					_tell(o.id, o.body, o.said)
+		for f: Array in _fallen:
+			_tell(int(f[0]), f[1], f[3])
+	Cost.end(&"police", t0)
+
+
+func _tell_heat() -> void:
+	for peer: int in players.bodies:
+		var id := Players.id_of(peer)
+		var h := book.heat(id, Minds.worn(id), _car_of(players.bodies[peer]))
+		if h != int(_heat.get(id, 0)):
+			_heat[id] = h
+			Events.post(&"heat_changed", [peer, 0, h])
+			Net.calls.send(&"heat", h, peer)
+
+
+func heat_of(peer: int) -> int:
+	return int(_heat.get(Players.id_of(peer), 0))
+
+
+## 12 bytes: heat and whether they are in sight, cuffs 0 .. 1, how much of the search is left 0 .. 1, radius, x and z of where
+## they look.
+static func pack(h: int, seen: bool, at: Vector3, r: float, cuff: float, left: float) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(12)
+	b[0] = h | int(seen) << 2
+	b[1] = roundi(clampf(cuff, 0.0, 1.0) * 255.0)
+	b[2] = roundi(clampf(left, 0.0, 1.0) * 255.0)
+	b[3] = clampi(roundi(r / 4.0), 0, 255)
+	b.encode_float(4, at.x)
+	b.encode_float(8, at.z)
+	return b
+
+
+func _about(peer: int) -> PackedByteArray:
+	var id := Players.id_of(peer)
+	var c := book.case_of(id)
+	var h := int(_heat.get(id, 0))
+	if c == null:
+		for o in book.cases:
+			if h > 0 and o.level == h:
+				c = o
+	if c == null:
+		return pack(h, false, Vector3.ZERO, 0.0, 0.0, 0.0)
+	var t := now()
+	return pack(h, t - float(_saw.get(id, -99.0)) < 2.5, c.last, float(agency.search[c.level - 1]), float(_cuff.get(id, 0.0)) / float(agency.cuff),
+		clampf(1.0 - (t - c.seen) / float(agency.lose[c.level - 1]), 0.0, 1.0) if c.seen >= 0.0 else 1.0)
+
+
+func _wanted(_from: int, b: PackedByteArray) -> void:
+	if b.size() == 12:
+		me = {"heat": b[0] & 3, "seen": b[0] & 4 != 0, "x": b.decode_float(4), "z": b.decode_float(8), "r": b[3] * 4.0, "cuff": b[1] / 255.0, "left": b[2] / 255.0}
+		told.emit()
+
+
+## The door of the station closes behind them.
+func _let_out(id: int) -> void:
+	var b := _body(id)
+	if b == null:
+		return
+	if b.mode == Body.Mode.DOWN or b.mode == Body.Mode.RISE:
+		b.rise()
+	b.velocity = Vector3.ZERO
+	b.put((door if door != Vector3.INF else b.at()) + Vector3.UP * 0.1)
+	b.yaw = door_yaw
+	if combat.wounds.has(id):
+		(combat.wounds[id] as Combat.Wounds).mend()
+
+
+## m from the closest player.
+func _off(at: Vector3) -> float:
+	var d := INF
+	for b: Body in players.bodies.values():
+		d = minf(d, b.at().distance_to(at))
+	return d
+
+
+# ---------------------------------------------------------------------------------------------------------------- dispatch
+## Sends the closest cars that are free until `n` are on it. False: there is none at all.
+func _send(c: Case, n: int) -> bool:
+	while c.units.size() < n:
+		var best: Unit = null
+		var least := INF
+		for u in units:
+			if u.row == null or u.case != null or not u.state in [S.BEAT, S.BACK]:
+				continue
+			var d := _seconds(u, c.last)
+			if d < least:
+				least = d
+				best = u
+		if best == null:
+			break
+		_assign(best, c)
+	return not c.units.is_empty()
+
+
+## How long a car would take, on the streets.
+func _seconds(u: Unit, to: Vector3) -> float:
+	if u.row.trip == null:
+		return u.row.at.distance_to(to) / 12.0 + 10.0
+	var end := _lane_near(to, false)
+	var t: Town.Traffic.Trip = u.row.trip
+	var from: Ways.Piece = t.piece.to if t.piece.turn else t.piece
+	if end.is_empty() or from == null:
+		return INF
+	var sum := 0.0
+	for l in town.graph.route(from.lane, (end[0] as Ways.Piece).lane):
+		var p: Ways.Piece = town.traffic.ways.by_lane.get(l)
+		if p != null:
+			sum += p.length / (p.speed * 1.5) + 1.5
+	return sum if sum > 0.0 else 400.0
+
+
+func _assign(u: Unit, c: Case) -> void:
+	if u.case == c or u.row == null or u.case != null and (u.case.level > c.level or u.case.level == c.level and u.case.state == Book.State.CHASE):
+		return
+	if u.case != null:
+		u.case.units.erase(u)
+	u.case = c
+	u.sent = now()
+	c.units.append(u)
+	stats.sent = int(stats.sent) + 1
+	for k in range(_calls.size() - 1, -1, -1):
+		if _calls[k][0] == c and c.units.size() >= int(agency.cars[c.level - 1]):
+			_calls.remove_at(k)
+	if u.state == S.BEAT:
+		_go(u, S.RESPOND)
+	elif u.state == S.BACK:
+		_go(u, S.OUT)
+
+
+func _end(c: Case, keep: bool) -> void:
+	for u: Unit in c.units:
+		u.case = null
+		if u.state in [S.OUT, S.STOP]:
+			_go(u, S.BACK)
+		elif u.state in [S.RESPOND, S.CHASE]:
+			_drive_on(u)
+	c.units.clear()
+	book.close(c, keep, Clock.game_s)
+
+
+func _go(u: Unit, s: S) -> void:
+	u.still = 0.0
+	u.state = s
+	u.t = 0.0
+	u.to = Vector3.INF
+	u.ask = 0.0
+	u.there = false
+	if u.row != null:
+		var on := 0
+		if s in [S.RESPOND, S.CHASE]:
+			on = 96 if u.case != null and (u.case.level >= 2 or s == S.CHASE) else 64
+		elif s in [S.STOP, S.OUT]:
+			on = 64
+		u.row.windows = u.row.windows & ~Cars.BEACON | on
+	if s == S.BACK:
+		for o in u.crew:
+			o.job = Officer.Job.BACK
+			o.goal = Vector3.INF
+
+
+# ------------------------------------------------------------------------------------------------------------------ units
+func _man(u: Unit, r: Cars.Row) -> bool:
+	if r == null:
+		return false
+	u.row = r
+	u.id = r.id
+	r.mate = true
+	r.keep = true
+	u.crew.clear()
+	for s in 2:
+		var o := Officer.new()
+		o.police = self
+		o.unit = u
+		o.seat = s
+		o.id = Officer.id_of(r.id, s)
+		u.crew.append(o)
+		combat.softer[o.id] = float(agency.harm)
+	_go(u, S.BEAT)
+	return true
+
+
+func _on_beat(u: Unit) -> Ways.Piece:
+	var b: Array = agency.beats[u.beat]
+	for n in 40:
+		var p: Ways.Piece = town.traffic.ways.lanes[dice.randi() % town.traffic.ways.lanes.size()]
+		var at: Vector3 = p.at(p.length * 0.5)[0]
+		if p.length > 30.0 and not p.ends and at.x > float(b[1]) and at.z > float(b[2]) and at.x < float(b[3]) and at.z < float(b[4]):
+			return p
+	return null
+
+
+## [piece, m along it] of the lane closest to a spot. ground: not on a bridge above it.
+func _lane_near(at: Vector3, other: bool, but: Ways.Piece = null) -> Array:
+	var best: Array = []
+	var least := INF
+	for p in town.traffic.ways.lanes:
+		if p == but or p.ends or p.pts[0].distance_to(at) > p.length + 90.0:
+			continue
+		var s := clampf(Driver._nearest(p, at), minf(6.0, p.length * 0.4), maxf(p.length - 9.0, p.length * 0.6))
+		var on: Vector3 = p.at(s)[0]
+		var d := on.distance_to(at) + absf(on.y - at.y) * 4.0
+		if d < least and (not other or true):
+			least = d
+			best = [p, s]
+	return best
+
+
+## The way from where it is on the rails to a spot. False = none.
+func _route(u: Unit, to: Vector3, duty: int) -> bool:
+	var t: Town.Traffic.Trip = u.row.trip
+	var head := PackedInt32Array()
+	var from: Ways.Piece = t.piece
+	if t.piece.turn:
+		from = t.piece.to
+	elif t.cleared and t.turn != null:
+		head.append(t.piece.lane)
+		from = t.turn.to
+	var end := _lane_near(to, false)
+	if end.is_empty() or from == null:
+		return false
+	for n in 2:
+		var p: Ways.Piece = end[0]
+		if p == from and head.is_empty() and not t.piece.turn and float(end[1]) < t.s + 4.0:
+			end = _lane_near(to, true, p)       # just behind us: from the other side
+			if end.is_empty():
+				return false
+			continue
+		var way := town.graph.route(from.lane, p.lane)
+		if not way.is_empty():
+			head.append_array(way)
+			u.to = to
+			u.there = false
+			town.traffic.send(t, duty, head, float(end[1]))
+			return true
+		end = _lane_near(to, true, p)
+		if end.is_empty():
+			return false
+	return false
+
+
+func _unit(u: Unit, dt: float) -> void:
+	u.t += dt
+	u.ask -= dt
+	if u.row != null and not cars.rows.has(u.id):
+		_lose(u)
+	if u.state == S.LOST:
+		if u.t > float(agency.crew_back) and not _home.is_empty() and u.ask <= 0.0:
+			u.ask = 2.0
+			_man(u, town.send_out(String(agency.car), _home[0], float(_home[1]), 90.0))
+		return
+	for o in u.crew:
+		if not o.dead and o.body != null and (o.body.stun >= Body.OUT or combat.is_down(o.id)):
+			o.dead = true
+			_fallen.append([o.id, o.body, 0.0, o.said])
+			o.body = null
+	if u.crew.all(func(o: Officer) -> bool: return o.dead):
+		_lose(u)
+		return
+	if not u.row.riders.is_empty() and u.row.riders.has(0) and u.state in [S.OUT, S.BACK, S.STOP] and u.crew.any(func(o: Officer) -> bool: return o.body != null):
+		_robbed(u)
+	match u.state:
+		S.BEAT:
+			if u.row.trip == null:
+				_off_rails(u)
+			elif u.ask <= 0.0:
+				u.ask = 1.0
+				var t: Town.Traffic.Trip = u.row.trip
+				if t.duty != 1 or t.path.is_empty() or t.piece.lane == t.path[-1]:
+					var p := _on_beat(u)
+					if p == null or not _route(u, p.at(p.length * 0.5)[0], 1):
+						town.traffic.send(t, 1, PackedInt32Array())
+					t.goal = -1.0
+		S.RESPOND: _respond(u)
+		S.CHASE: _chase(u, dt)
+		S.STOP:
+			if u.row.car == null and u.t < 3.0:
+				return
+			if u.row.vel.length() < 0.6 and u.t > 0.35 or u.t > 6.0:
+				_get_out(u)
+		S.OUT: _out(u)
+		S.BACK: _back(u)
+
+
+## Hit, or just out of the curb: town's driver sees to it that it gets back on the road.
+func _off_rails(u: Unit) -> void:
+	if u.row.pilot is Driver and not (u.row.pilot as Driver).gave_up:
+		return
+	if u.row.pilot is Driver and _off(u.row.at) > FAR:
+		cars.remove(u.id)
+		_lose(u)
+		u.t = float(agency.crew_back) * 0.6
+	elif not u.row.pilot is Driver:
+		_drive_on(u)
+
+
+func _respond(u: Unit) -> void:
+	var c := u.case
+	if u.row.trip == null:
+		if u.row.at.distance_to(c.last) < 45.0:
+			_stop(u)
+		else:
+			_off_rails(u)
+		return
+	var who := _nearest_suspect(u)
+	if who != null and who.mode == Body.Mode.RIDE:
+		var v := who.velocity.length()
+		var d := who.at().distance_to(u.row.at)
+		if d < 60.0 and (u.eyes != 0 or d < 25.0) and v > 2.0:
+			_go(u, S.CHASE)
+			return
+	if u.there or who != null and who.at().distance_to(u.row.at) < 24.0 or who == null and Vector2(u.row.at.x - c.last.x, u.row.at.z - c.last.z).length() < 16.0:
+		_stop(u)
+		return
+	u.still = u.still + Clock.DT if u.row.trip.v < 0.6 else 0.0
+	if u.still > 5.0 and u.row.at.distance_to(c.last) < 90.0:      # the street is blocked: on foot from here
+		_stop(u)
+		return
+	if u.still > 9.0:                  # or round it, off the rails
+		u.still = 0.0
+		town.derail(u.row)
+		return
+	if u.ask <= 0.0:
+		u.ask = 1.5
+		if u.to == Vector3.INF or u.to.distance_to(c.last) > 18.0:
+			if not _route(u, c.last, 2) and u.t > 20.0:
+				_end_for(u)
+
+
+func _end_for(u: Unit) -> void:
+	if u.case != null:
+		u.case.units.erase(u)
+		u.case = null
+	_go(u, S.BEAT)
+
+
+## A suspect who was in sight a moment ago, the nearest.
+func _nearest_suspect(u: Unit) -> Body:
+	var best: Body = null
+	var least := 90.0
+	for id: int in u.case.suspects:
+		var b := _body(id)
+		if b != null and now() - float(_saw.get(id, -99.0)) < 3.0 and b.at().distance_to(u.row.at) < least:
+			least = b.at().distance_to(u.row.at)
+			best = b
+	return best
+
+
+func _chaser(u: Unit) -> Chaser:
+	town.release(u.row)
+	town.wrecks.erase(u.row)
+	if u.chaser == null or u.row.pilot != u.chaser:
+		u.chaser = Chaser.new()
+		u.chaser.setup(cars.world)
+		u.row.pilot = u.chaser
+	return u.chaser
+
+
+func _stop(u: Unit) -> void:
+	_chaser(u).halt = true
+	_go(u, S.STOP)
+
+
+func _chase(u: Unit, _dt: float) -> void:
+	var c := u.case
+	var x := _chaser(u)
+	x.halt = false
+	var b := _nearest_suspect(u)
+	var id := 0
+	for s: int in c.suspects:
+		if b != null and _body(s) == b:
+			id = s
+	x.lead = Vector3.INF
+	if b != null:
+		var d := b.at().distance_to(u.row.at)
+		var v := b.velocity.length()
+		if b.mode != Body.Mode.RIDE:
+			if d < 32.0:
+				_stop(u)
+				return
+		elif v < 1.0 and d < 15.0 and u.t > 1.5:
+			_stop(u)
+			return
+		if b.mode == Body.Mode.RIDE and now() - float(_saw.get(id, -99.0)) < 1.0 and u.eyes == id:
+			x.lead = b.at()
+			x.lead_v = b.velocity
+	if u.ask <= 0.0 and x._back <= 0.0:
+		u.ask = 0.4
+		var trail: PackedVector3Array = PackedVector3Array()
+		for s: int in c.trails:
+			if id == 0 or s == id:
+				trail = c.trails[s]
+		if x.lead == Vector3.INF or x.lead.distance_to(u.row.at) > 24.0:
+			x.follow(trail, u.row.at)
+	if x.tries >= 4 or b == null and (x.pilot.done or now() - c.seen > 9.0) and u.t > 2.0:
+		if u.row.at.distance_to(c.last) < 30.0:
+			_stop(u)
+		else:
+			_drive_on(u)
+
+
+## Back into the traffic, on the way to wherever they are needed now.
+func _drive_on(u: Unit) -> void:
+	u.row.npc = true
+	u.row.mate = u.crew.size() > 1 and not u.crew[1].dead and not u.crew[0].dead
+	_go(u, S.RESPOND if u.case != null else S.BEAT)
+	if u.row.trip != null:
+		return
+	if _off(u.row.at) > 95.0:              # nobody sees it: straight onto the lane
+		var on := _lane_near(u.row.at, false)
+		if not on.is_empty() and town.back_on(u.row, on[0], float(on[1])):
+			return
+	town.set_off(u.row)
+
+
+func _get_out(u: Unit) -> void:
+	_go(u, S.OUT)
+	town.release(u.row)
+	town.wrecks.erase(u.row)
+	u.row.pilot = null
+	if u.row.car != null:
+		u.row.car.park()
+		u.row.car.driven = false
+	if u.case != null and u.case.here < 0.0:
+		u.case.here = now()
+		stats.response = u.case.here - u.case.opened
+	u.sat = _off(u.row.at) > NEAR
+	if not u.sat:
+		_doors(u)
+
+
+## On their feet, each beside their own door.
+func _doors(u: Unit) -> void:
+	u.sat = false
+	u.row.npc = false
+	u.row.mate = false
+	for o in u.crew:
+		if o.dead or o.body != null:
+			continue
+		var seat: Dictionary = Models.seats(u.row.model)[o.seat]
+		var side := Basis(u.row.q) * Vector3(float(seat.side), 0, 0)
+		var at := u.row.xf() * (seat.out as Vector3) + side * 0.25 + Vector3.UP * 0.25
+		var b := Body.new()
+		b.world = players.world
+		b.spots = players.spots
+		players.world.add_child(b)
+		b.put(at)
+		b.yaw = atan2(-side.x, -side.z)
+		b.look_yaw = b.yaw
+		b.arms.take(String(agency.sidearm), -1, 60)
+		o.body = b
+		o.job = Officer.Job.STAND
+		o.goal = Vector3.INF
+		o.wait = 0.2
+		o.sees = 0
+		o.seen_for = 0.0
+		players.strays[o.id] = b
+		_tell(o.id, b, o.said)
+
+
+func _out(u: Unit) -> void:
+	var c := u.case
+	if c == null:
+		_go(u, S.BACK)
+		return
+	if u.sat:                              # nobody around: they look, ask, and leave
+		if _off(u.row.at) < NEAR:
+			_doors(u)
+		elif u.ask <= 0.0:
+			u.ask = 4.0
+			_ask_around(c, u.row.at)
+		return
+	# They got into a car and left?
+	var b := _nearest_suspect(u)
+	if b != null and b.mode == Body.Mode.RIDE and b.velocity.length() > 5.0 and b.at().distance_to(u.row.at) > 12.0 and u.t > 1.0:
+		_go(u, S.BACK)
+		return
+	if b == null and c.state == Book.State.SEARCH and u.row.at.distance_to(c.last) > 75.0:
+		_go(u, S.BACK)                     # that is a drive away
+		return
+	for o in u.crew:
+		if o.body == null or not target_of(o).is_empty():
+			continue
+		var at := o.body.at()
+		if o.job == Officer.Job.ASK and o.goal != Vector3.INF:
+			if at.distance_to(o.goal) < 2.4:
+				_talk(o, c)
+				continue
+		var there := o.goal == Vector3.INF or ((o.goal - at) * Vector3(1, 0, 1)).length() < 1.8
+		if there and o.wait <= 0.0 or o.wait < -16.0:
+			_next_thing(o, u, c, at)
+
+
+func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
+	o.wait = dice.randf_range(0.6, 1.8)
+	if o.seat == 0 or u.crew[0].dead:
+		var l := _someone_who_saw(c, at)
+		if l != null:
+			o.job = Officer.Job.ASK
+			o.goal = l.at + (at - l.at).normalized() * 1.5
+			o.wait = 0.0
+			return
+	if c.state == Book.State.SEARCH and at.distance_to(c.last) > 9.0 and not c.asked.has("%d there" % o.id):
+		c.asked["%d there" % o.id] = true
+		o.job = Officer.Job.FOLLOW
+		o.goal = c.last
+		return
+	var w := residents.walks
+	var r := float(agency.search[c.level - 1]) * 0.8
+	o.job = Officer.Job.GO if c.level == 1 else Officer.Job.FOLLOW
+	o.goal = c.last
+	for n in 24:
+		var p := w.at[dice.randi() % w.at.size()]
+		if p.distance_to(c.last) < r and p.distance_to(at) < 55.0 and p.distance_to(at) > 8.0:
+			o.goal = p
+			break
+	if dice.randf() < 0.4:
+		_say([null, o], "search")
+
+
+# -------------------------------------------------------------------------------------------------------------- witnesses
+func _someone_who_saw(c: Case, at: Vector3) -> Residents.Life:
+	var best: Residents.Life = null
+	var least := 40.0
+	for l: Residents.Life in residents.out.values():
+		if l.tier == Residents.Tier.ABSTRACT or l.mode == Residents.M.BODY or l.scared > 0.0 or c.asked.has(l.one.id) or l.at.distance_to(at) > least:
+			continue
+		if minds.memory.of(l.one.slot).any(func(r: Dictionary) -> bool: return int(r.get("case", 0)) == c.id and not bool(r.by_ear)):
+			least = l.at.distance_to(at)
+			best = l
+	return best
+
+
+func _tells(c: Case, l: Residents.Life) -> void:
+	c.asked[l.one.id] = true
+	for r: Dictionary in minds.memory.of(l.one.slot):
+		if int(r.get("case", 0)) == c.id:
+			book.learn(c, {"desc": Memory.desc_left(r, Clock.game_s), "car": r.car})
+
+
+func _talk(o: Officer, c: Case) -> void:
+	var l := _someone_who_saw(c, o.body.at())
+	o.goal = Vector3.INF
+	o.job = Officer.Job.STAND
+	if l == null or l.at.distance_to(o.body.at()) > 4.5:
+		o.wait = 0.3
+		return
+	o.wait = 4.0
+	residents.halt(l, 5.0, o.body.at())
+	l.gesture = Residents.TALK
+	_say([null, o], "ask")
+	_tells(c, l)
+	minds.say(l, String(_lines.answer[randi() % (_lines.answer as Array).size()]).format({"desc": Memory.words(c.desc)}))
+
+
+func _ask_around(c: Case, at: Vector3) -> void:
+	var l := _someone_who_saw(c, at)
+	if l != null:
+		_tells(c, l)
+
+
+# ------------------------------------------------------------------------------------------------------- back in the car
+func _back(u: Unit) -> void:
+	var all := true
+	for o in u.crew:
+		if o.dead or o.body == null:
+			continue
+		var seat: Dictionary = Models.seats(u.row.model)[o.seat]
+		var at := u.row.xf() * (seat.out as Vector3)
+		var d := ((at - o.body.at()) * Vector3(1, 0, 1)).length()
+		if o.goal == Vector3.INF or o.goal.distance_to(at) > 1.0:
+			o.goal = at
+			o.job = Officer.Job.BACK
+			o.wait = 0.0
+		if d < 1.35 or u.t > 25.0 and _off(o.body.at()) > 40.0 or u.t > 50.0:
+			_take_away(o)
+		else:
+			all = false
+	if not all:
+		return
+	if u.case != null:
+		var b := _nearest_suspect(u)
+		if b != null and b.mode == Body.Mode.RIDE:
+			u.row.npc = true
+			u.row.mate = not u.crew[1].dead and not u.crew[0].dead
+			_go(u, S.CHASE)
+			return
+	_drive_on(u)
+
+
+func _take_away(o: Officer) -> void:
+	if o.body == null:
+		return
+	players.strays.erase(o.id)
+	Game.people.drop(o.id)
+	combat.wounds.erase(o.id)
+	o.body.queue_free()
+	o.body = null
+	o.said = []
+
+
+## Their own car is driven off by somebody.
+func _robbed(u: Unit) -> void:
+	var peer := int(u.row.riders[0])
+	var b: Body = players.bodies.get(peer)
+	if b == null or b.way_t < 1.0:
+		return
+	var car := {"model": u.row.model, "color": u.row.color}
+	var c := book.report({"what": "carjacking", "x": u.row.at.x, "y": u.row.at.y, "z": u.row.at.z, "desc": {}, "car": car}, now())
+	c.car = car
+	for o in u.crew:
+		if o.body != null and _sees([u, o, o.eye(), 0.0], b, true) > 0.0:
+			_spot(c, Players.id_of(peer), b)
+			book.learn(c, {"desc": Senses.made_out(Minds.worn(Players.id_of(peer)), 0.6)})
+	if u.case != null and u.case != c:
+		u.case.units.erase(u)
+	u.case = null
+	c.units.erase(u)
+	_take(c, 1.0)
+	u.row.keep = false
+	u.row.windows &= ~Cars.BEACON
+	_lose(u)
+
+
+## The car is gone, or everyone in it. The station sends another one in a while.
+func _lose(u: Unit) -> void:
+	if u.case != null:
+		u.case.units.erase(u)
+		if u.case.units.is_empty():
+			_take(u.case, 6.0)
+		u.case = null
+	for o in u.crew:
+		if o.body != null:                 # they stay where they are until nobody looks
+			_fallen.append([o.id, o.body, 0.0, o.said])
+			o.body = null
+	if u.row != null:
+		u.row.keep = false
+		u.row.pilot = null if cars.rows.has(u.id) else u.row.pilot
+		if cars.rows.has(u.id):
+			u.row.npc = false
+			u.row.mate = false
+			town.release(u.row)
+			if not town.wrecks.has(u.row):
+				town.wrecks.append(u.row)      # cleared away with the others
+	u.row = null
+	u.id = 0
+	u.chaser = null
+	_go(u, S.LOST)
+
+
+# ---------------------------------------------------------------------------------------------------------------- on foot
+func _physics_process(_delta: float) -> void:
+	if not Net.is_host() or units.is_empty():
+		return
+	var t0 := Cost.begin()
+	for u in units:
+		for o in u.crew:
+			if o.body == null:
+				continue
+			var at := o.body.at()
+			if players.solids != null and not players.solids.want(at.x, at.z):
+				continue
+			var c := o.think()
+			o.body.step(Officer.Cmd.unpack(c.pack()))
+			if o.body.shot != null:
+				combat.fire(o.id, o.body, o.body.shot)
+	for f: Array in _fallen:
+		var b: Body = f[1]
+		if not (b.is_on_floor() and b.velocity.length() < 0.05):
+			var c := Officer.Cmd.new()
+			c.yaw = b.look_yaw
+			b.step(c)
+	Cost.end(&"officers", t0)
+
+
+func _tell(id: int, b: Body, said: Array) -> void:
+	var at := b.at()
+	var x := Players.looks(b)
+	if Game.people.has(id) and said.size() == 2 and said[1] == x and (said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15:
+		return
+	said.resize(2)
+	said[0] = at
+	said[1] = x
+	Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)

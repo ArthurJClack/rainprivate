@@ -37,6 +37,18 @@ static func of(s: int) -> Dictionary:
 	return o
 
 
+## The same person in the city's uniform.
+static func uniform(s: int) -> Dictionary:
+	var o := of(s)
+	o.top = Color(0.030, 0.046, 0.105)
+	o.under = Color(0.012, 0.012, 0.016)
+	o.pants = Color(0.014, 0.018, 0.034)
+	o.shoes = Color(0.006, 0.006, 0.006)
+	o.hat = "cap"
+	o.hat_color = Color(0.020, 0.030, 0.070)
+	return o
+
+
 ## The number behind what a person wears. Drivers keep theirs when they are pulled out: theirs is made from the car's.
 static func number_of(id: int) -> int:
 	var n := Ids.number_of(id)

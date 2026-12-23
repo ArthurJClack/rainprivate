@@ -43,6 +43,7 @@ class Flight:
 	var waited := 0.0
 	var done: Dictionary = {}      # ids it already went through, and the shooter
 
+var softer: Dictionary = {}         # host: person -> how much of their guns' harm players take, for fights that last
 var world: Origin
 var players: Players
 var targets := Targets.new()
@@ -163,6 +164,14 @@ func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 	if Net.is_host():
 		_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, peer)
 		Events.post(&"shot_fired", [{"by": id, "gun": s.gun, "x": from.x, "y": from.y, "z": from.z, "loud": float(g.loud), "tick": Clock.tick_count}])
+
+
+## Host: a shot by someone who isn't a player.
+func fire(id: int, b: Body, s: Arms.Shot) -> void:
+	var from := b.barrel()
+	var seed_ := hash([id, s.count, s.gun])
+	_loose(id, s.gun, from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
+	_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, 0)
 
 
 func _loose(id: int, gun: String, from: Vector3, dir: Vector3, cone: float, seed_: int, seen: float, real: bool, mine: bool) -> void:
@@ -344,10 +353,11 @@ func _visit(b: Ballistics.Bullet, from: Vector3, to: Vector3, f: Flight) -> bool
 
 
 ## World coordinates in, {} or {at, normal, material} out.
-func _wall(from: Vector3, to: Vector3) -> Dictionary:
+func _wall(from: Vector3, to: Vector3, but: Array[RID] = []) -> Dictionary:
 	if from.is_equal_approx(to):
 		return {}
 	var q := PhysicsRayQueryParameters3D.create(world.from_world(from.x, from.y, from.z), world.from_world(to.x, to.y, to.z), SOLID)
+	q.exclude = but
 	q.hit_back_faces = false
 	q.hit_from_inside = false
 	var h := world.get_world_3d().direct_space_state.intersect_ray(q)
@@ -391,6 +401,7 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 		wounds[id] = w
 	if w == null or w.down():
 		return
+	amount *= float(softer.get(by, 1.0)) if Players.peer_of(id) > 0 else 1.0
 	w.hurt(zone, amount, float(_react.knock_s))
 	_push(id, zone, amount, w, at, by)
 	_report(id, zone, by, amount, w, at)

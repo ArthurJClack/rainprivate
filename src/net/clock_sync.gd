@@ -40,8 +40,10 @@ func pong(sent: float, host_tick: float) -> void:
 	rtt = lerpf(rtt, trip, 0.2)
 
 
-## The host's tick right now, with its fraction.
+## The host's tick right now, with its fraction. Our own until the first answer.
 func host_tick() -> float:
+	if _trips.is_empty():
+		return Clock.tick_count + Clock.alpha()
 	var best: Array = _trips[0]
 	for t: Array in _trips:
 		if float(t[0]) <= float(best[0]):

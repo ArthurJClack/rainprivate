@@ -16,6 +16,7 @@ var props: Dictionary = {}         # what was moved or broken in the street (src
 var doors: Dictionary = {}         # which stand open or are broken (src/doors/doors.gd). The same goes for it
 var people: Dictionary = {}        # who died and who took their place (src/pop/residents.gd). The same goes for it
 var cash: Dictionary = {}          # what each player character carries (src/economy/wallet.gd). The same goes for it
+var police: Dictionary = {}        # old cases (src/police/book.gd). The same goes for it
 var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 
@@ -35,6 +36,8 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("people", 1, func() -> Dictionary: return f.duplicate(true), func(d: Dictionary) -> void: f.assign(d))
 	var c := cash
 	save.register_section("cash", 1, func() -> Dictionary: return c.duplicate(true), func(d: Dictionary) -> void: c.assign(d))
+	var b := police
+	save.register_section("police", 1, func() -> Dictionary: return b.duplicate(true), func(d: Dictionary) -> void: b.assign(d))
 	save.register_section("clock", 1, Clock.snapshot, Clock.restore)
 
 

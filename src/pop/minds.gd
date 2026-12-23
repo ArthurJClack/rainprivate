@@ -31,6 +31,7 @@ const CALLERS := 2                 # who call the police about one thing
 const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe"]      # what a player can say
 
 signal said(id: int, text: String, s: float)      # on every machine
+signal done(what: String, by: int, at: Vector3, case: int, loud: float)      # host: somebody did something, seen or not
 
 ## A witness who hasn't looked yet.
 class Glance:
@@ -159,7 +160,11 @@ func sees(l: Life, b: Body, turned: bool = false) -> float:
 	if how < 0.03:
 		return 0.0
 	_rays += 1
-	return how if combat._wall(eye, at).is_empty() else 0.0
+	var skip: Array[RID] = []          # what they sit in isn't in the way
+	var r: Cars.Row = cars.rows.get(b.ride) if b.mode == Body.Mode.RIDE else null
+	if r != null and r.car != null:
+		skip.append(r.car.get_rid())
+	return how if combat._wall(eye, at, skip).is_empty() else 0.0
 
 
 ## No more than so often, by the same person.
@@ -231,6 +236,7 @@ func deed(what: String, by: int, at: Vector3, loud: float = -1.0) -> void:
 		last[0] = _case
 	last[1] = Clock.tick_count
 	_recent[key] = last
+	done.emit(what, by, at, int(last[0]), loud)
 	for l: Life in residents.out.values():
 		if l.tier == Residents.Tier.ABSTRACT:
 			continue

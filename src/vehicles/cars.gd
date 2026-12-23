@@ -30,6 +30,7 @@ const LATE := 0.4                 # s a driver's word is carried on for
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
 const PACKET := 51                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
+const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 the lights on the roof
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 3                   # ticks between shares
 
@@ -63,6 +64,8 @@ class Row:
 	var pilot: Object = null       # host: not a player: something with drive(car, dt)
 	var trip: RefCounted = null    # host: it is traffic and goes where this says (src/traffic/town.gd)
 	var npc := false               # someone who isn't a player sits at the wheel
+	var mate := false              # and someone who isn't a player beside them
+	var keep := false              # somebody works with it: town.gd doesn't clear it away
 	var honk := 0.0                # s they still lean on the horn
 	var moved := 0.0               # s since `at` was true, for cars nothing works out every step
 	var bumped: Dictionary = {}    # person -> s until this car can hit them again
@@ -253,6 +256,8 @@ static func look(r: Row) -> PackedByteArray:
 			x[18 + s] = int(r.riders[s])
 	if r.npc and x[18] == 0:
 		x[18] = NPC
+	if r.mate and x[19] == 0:
+		x[19] = NPC
 	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
@@ -274,7 +279,9 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 	x[14] = Car.Sel.DRIVE
 	x[15] = (6 if a > 0.3 else (2 if v > 1.0 else 0)) | (8 << 4 if a < -0.6 else 0)
 	x[16] = (1 if night else 0) | r.signals | (F.BRAKE if a < -0.6 or v < 0.1 else 0) | (F.HORN if r.honk > 0.0 else 0) | F.RUNNING
+	x[17] = r.windows
 	x[18] = NPC
+	x[19] = NPC if r.mate else 0
 	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
@@ -322,6 +329,7 @@ func _went(id: int) -> void:
 func _riders_of(r: Row) -> void:
 	r.riders.clear()
 	r.npc = r.look[18] == NPC
+	r.mate = r.look[19] == NPC
 	for s in 4:
 		if r.look[18 + s] != 0 and r.look[18 + s] != NPC:
 			r.riders[s] = r.look[18 + s]
@@ -368,6 +376,7 @@ func _seats() -> void:
 			continue
 		if r.npc:                      # out with them
 			r.npc = false
+			r.mate = false
 			r.pilot = null
 			dragged.emit(r, peer)
 		r.riders[b.spot] = peer
@@ -686,6 +695,9 @@ func act(what: String) -> void:
 		"left": r.signals = F.LEFT if r.signals != F.LEFT else 0
 		"right": r.signals = F.RIGHT if r.signals != F.RIGHT else 0
 		"hazards": r.signals = F.LEFT | F.RIGHT if r.signals != F.LEFT | F.RIGHT else 0
+		"siren":                       # lights, lights and siren, neither
+			if Models.row(r.model).shape.get("police", false):
+				r.windows = r.windows & ~BEACON | int({0: 64, 64: 96}.get(r.windows & BEACON, 0))
 		"window": r.windows ^= 1
 		"engine":
 			if c.drivetrain.running:
@@ -742,7 +754,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if r.spin.length() > 0.02:
 		r.q = (Quaternion(r.spin.normalized(), r.spin.length() * late) * r.q).normalized()
 		_set_turn(x, r.q)
-	r.windows = x[17] & ~PRIED
+	r.windows = x[17] & ~(PRIED if Models.row(r.model).shape.get("police", false) else PRIED | BEACON)
 	r.look = x
 	r.signals = x[16] & (F.LEFT | F.RIGHT)
 
@@ -756,7 +768,7 @@ func _share(_dt: float) -> void:
 			continue
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
-			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 else 0))
+			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 or r.mate and s == 1 else 0))
 		x[22] = r.shape.number if r.shape != null else 0
 		r.look = x
 		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at

@@ -19,6 +19,9 @@ nearest lane and into the traffic. After three tries, or on its roof, it is left
 **What they notice**: people on foot and every car that isn't traffic. They brake, honk, and after 5 s go round over the center line if nothing comes.
 A shot within 45 m makes them hurry off.
 
+**Lights and siren**: `traffic.send(trip, duty, path, goal)` gives a trip a way of its own; duty 2 drives along the middle, through reds once the
+junction is empty, while the others pull over. It is what the police drive on (docs/systems/police.md).
+
 **Online**: a new course only when the last one is 10 cm (near) or 25 cm (far) off. About 25 kbit/s for the 50 cars one player has round them.
 Traffic isn't saved.
 

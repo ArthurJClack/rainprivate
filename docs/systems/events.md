@@ -15,5 +15,5 @@ the streamer emit directly.
 | `car_taken` | car id, who took it, the driver | src/pop/strays.gd |
 | `shot_fired` | {by: person id, gun, x, y, z, loud: m it is heard, tick}; host only, melee isn't one | src/combat/combat.gd |
 | `load_seized` | load id, agency | nothing yet |
-| `heat_changed` | player, agency, heat 0 to 5 | nothing yet |
+| `heat_changed` | the player's peer number, agency (0 the bureau), heat 0 to 3; host only | src/police/police.gd |
 | `money_changed` | player, kind, amount, reason | src/economy/wallet.gd (kind `cash`) |

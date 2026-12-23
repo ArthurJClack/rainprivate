@@ -56,5 +56,6 @@
 	"hazards": {"key": ["X"], "pad": [12]},
 	"window": {"key": ["B"]},
 	"engine": {"key": ["Y"], "pad": [1]},
+	"siren": {"key": ["T"]},
 	"look_back": {"mouse": [3], "pad": [8]}
 }
