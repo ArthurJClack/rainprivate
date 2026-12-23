@@ -25,6 +25,7 @@ func _ready() -> void:
 
 func _begin() -> void:
 	play = get_tree().current_scene
+	play.town.set_busy(0.0)
 	me = play.players.mine()
 	play.players.read_input = func() -> Cmd: return cmd
 	play.combat.hit.connect(func(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool) -> void: _hits.append([id, zone, at, by, took, health, sure]))

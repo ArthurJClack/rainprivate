@@ -3,7 +3,7 @@ extends RefCounted
 ## and navigation all read this one model. Static once finish() has run; what can change during play (closures) is kept
 ## apart in `closed`, owned by the host and saved.
 ##
-## node: {pos, edges: [edge index], dead_end: bool (marked on purpose), signal: {} or {groups: {edge: 0 or 1}, offset}}
+## node: {pos, edges: [edge index], dead_end: bool (marked on purpose), signs: true for stop signs where there would be lights, signal: {} or {groups: {edge: 0 or 1}, offset}}
 ## edge: {a, b, cls, name, width, speed (m/s), surface, juris, deck, points: PackedVector3Array (a to b), length, lanes: [lane index]}
 ## Optional on an edge: oneway (lanes run a to b only), walk (sidewalk width, m), trim_a / trim_b (m the road mesh stops short of the node).
 ## deck: "" on the ground, bridge, pier (lies on something built), tunnel, portal (off the edge of the map and back: no mesh)
@@ -126,7 +126,7 @@ func _signal(n: int) -> void:
 		if drivable(i):
 			arms.append(i)
 			big += int(String(edges[i].cls) in ["main", "freeway"])
-	if arms.size() < 4 or big < 2:
+	if arms.size() < 4 or big < 2 or bool(nodes[n].get("signs", false)):
 		return
 	var axis := heading(arms[0], n)
 	var groups: Dictionary = {}
@@ -186,6 +186,40 @@ func restore(d: Dictionary) -> void:
 	for e: int in d.closed as PackedInt32Array:
 		closed[e] = true
 	_routers.clear()
+
+
+## Everything finish() needs, for a baked map's files, and back.
+func to_data() -> Dictionary:
+	var ns: Array = []
+	for n in nodes:
+		var p: Vector3 = n.pos
+		ns.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001), int(n.dead_end), int(n.get("signs", false))])
+	var es: Array = []
+	for e in edges:
+		var o := e.duplicate()
+		o.erase("lanes")
+		var flat: Array = []
+		for p: Vector3 in e.points:
+			flat.append_array([snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)])
+		o.points = flat
+		es.append(o)
+	return {"nodes": ns, "edges": es}
+
+
+static func from_data(d: Dictionary) -> RefCounted:
+	var g := new()
+	for n: Array in d.nodes:
+		g.nodes[g.add_node(Vector3(n[0], n[1], n[2]), bool(n[3]))].signs = bool(n[4])
+	for e: Dictionary in d.edges:
+		var pts := PackedVector3Array()
+		for k in range(0, (e.points as Array).size(), 3):
+			pts.append(Vector3(e.points[k], e.points[k + 1], e.points[k + 2]))
+		var more := e.duplicate()
+		more.points = pts
+		more.erase("cls")
+		g.add_edge(int(e.a), int(e.b), String(e.cls), pts, more)
+	g.finish()
+	return g
 
 
 ## Position along a lane, `s` meters from its start, and the direction of travel: [Vector3, Vector3].

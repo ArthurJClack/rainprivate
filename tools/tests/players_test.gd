@@ -27,6 +27,7 @@ func _host() -> void:
 	Game.to_play("waterfront")
 	await _until(func() -> bool: return _scene() == "Play", 5.0)
 	var play := get_tree().current_scene
+	play.town.set_busy(0.0)
 	play.players.read_input = func() -> Cmd:
 		var c := Cmd.new()             # walks in circles, so there is something to see
 		_n += 1

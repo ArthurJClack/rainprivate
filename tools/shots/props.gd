@@ -18,6 +18,7 @@ func _go() -> void:
 	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
 		await get_tree().process_frame
 	var play := get_tree().current_scene
+	play.town.set_busy(0.0)
 	var cmd := Cmd.new()
 	play.players.read_input = func() -> Cmd:
 		cmd.yaw = play.controls.yaw

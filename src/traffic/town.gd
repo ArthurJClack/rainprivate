@@ -1,0 +1,259 @@
+extends Node
+## Puts the traffic (src/traffic/traffic.gd) on the streets: every trip is a row in src/vehicles/cars.gd like any other car,
+## so it is drawn, heard, shared and driven into the same way. Host only; for a client these are cars the host has.
+##
+##   on rails   the row goes where its trip goes. Near a player it has a car like all others, frozen
+##   derailed   something hit it: a real car from then on, with a driver who stops, waits, and tries to get back on the road
+
+const Traffic := preload("res://src/traffic/traffic.gd")
+const Ways := preload("res://src/traffic/ways.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Driver := preload("res://src/traffic/driver.gd")
+const Ids := preload("res://src/core/ids.gd")
+const Cost := preload("res://src/core/cost.gd")
+const LOST := 160.0                # m from everyone where a wreck is cleared away
+const WRECKS := 12                 # more than that and the oldest go sooner
+const SCARE := 45.0                # m a shot is heard by drivers
+
+var cars: Cars
+var players: Players
+var graph: Ways.Graph
+var traffic: Traffic = null        # host only
+var busy := 1.0                    # times the usual traffic; set_busy()
+var night := false                 # lights on
+var wrecks: Array = []             # rows with a Driver, or left behind by one
+var _sweep := 0.0
+var _still: Dictionary = {}        # car -> [where, its circles], for those that stand
+
+
+func setup(p_cars: Cars, p_players: Players, roads: Dictionary) -> void:
+	cars = p_cars
+	players = p_players
+	graph = Ways.Graph.from_data(roads)
+
+
+func _ready() -> void:
+	process_physics_priority = -9      # just before the cars
+	if not Net.is_host():
+		return
+	traffic = Traffic.new(Ways.new(graph), Game.state.rng.stream("traffic"))
+	traffic.time = now()
+	traffic.came.connect(_came)
+	traffic.left.connect(_left)
+	traffic.honked.connect(func(t: Traffic.Trip) -> void:
+		if cars.rows.has(t.id):
+			(cars.rows[t.id] as Cars.Row).honk = traffic.rng.randf_range(0.25, 0.7))
+	cars.hurt.connect(derail)
+	players.fired.connect(func(_peer: int, _s: Variant, _seen: float) -> void: _shot(_peer))
+	traffic.want = _wanted()
+	_look()
+	traffic.fill()
+	Clock.tick.connect(_tick)
+
+
+func _exit_tree() -> void:
+	if traffic != null:
+		Clock.tick.disconnect(_tick)
+		traffic.left.disconnect(_left)
+		traffic.ways.close()
+		traffic = null
+
+
+## What the traffic lights go by, the same on every machine.
+static func now() -> float:
+	return Clock.tick_count * Clock.DT
+
+
+func _wanted() -> int:
+	var t: Dictionary = Ways.table()
+	return roundi(float(t.cars) * float(t.hours[Clock.hour() % 24]) * busy)
+
+
+## More or less traffic from now on. 0 takes what there is off the streets at once.
+func set_busy(k: float) -> void:
+	busy = k
+	if traffic == null:
+		return
+	traffic.want = _wanted()
+	if k <= 0.0:
+		for t in traffic.trips.duplicate():
+			traffic.remove(t)
+
+
+func _shot(peer: int) -> void:
+	if players.bodies.has(peer):
+		traffic.scare((players.bodies[peer] as Body).at(), SCARE)
+
+
+# ------------------------------------------------------------------------------------------------------------- the rows
+func _came(t: Traffic.Trip) -> void:
+	var r := Cars.Row.new()
+	r.id = Game.state.ids.mint(Ids.Kind.CAR)
+	t.id = r.id
+	r.model = t.model
+	r.color = t.color
+	r.npc = true
+	_dress(r, t)
+	cars.take_in(r)
+
+
+func _left(t: Traffic.Trip) -> void:
+	var r: Cars.Row = cars.rows.get(t.id)
+	if r != null and r.trip == t:
+		cars.remove(t.id)
+
+
+## A trip's numbers as a car's.
+func _dress(r: Cars.Row, t: Traffic.Trip) -> void:
+	r.trip = t
+	r.at = t.at + Vector3.UP * float(Models.row(t.model).shape.ride)
+	r.q = Basis.looking_at(t.dir).get_rotation_quaternion()
+	r.vel = t.dir * t.v
+	r.spin = Vector3.UP * t.bend * t.v
+	r.signals = Cars.F.LEFT if t.signals < 0 else (Cars.F.RIGHT if t.signals > 0 else 0)
+
+
+func _look() -> void:
+	var e := PackedVector3Array()
+	for b: Body in players.bodies.values():
+		e.append(b.at())
+	traffic.eyes = e
+
+
+func _tick(dt: float) -> void:
+	if Game.state == null:             # the world is being put away
+		return
+	var t0 := Cost.begin()
+	if Clock.tick_count % 90 == 0:
+		traffic.want = _wanted()
+	_look()
+	_in_the_way()
+	traffic.time = now() - dt
+	traffic.step(dt)
+	for t in traffic.trips:
+		if t.owed == 0.0:              # it moved
+			var r: Cars.Row = cars.rows.get(t.id)
+			if r != null and r.trip == t:
+				_dress(r, t)
+				r.moved = 0.0
+				_share(r, t)
+	_clear_up(dt)
+	Cost.end(&"traffic", t0)
+
+
+## Tells everyone only what they couldn't work out from the last word: most of the time it goes straight on.
+func _share(r: Cars.Row, t: Traffic.Trip) -> void:
+	var flags := int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 1 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	var yaw := atan2(-t.dir.x, -t.dir.z)
+	var due := t.told.is_empty() or int(t.told[5]) != flags
+	if not due:
+		var ago := (Clock.tick_count - int(t.told[0])) * Clock.DT
+		var loose := 0.1 if t.close else 0.25
+		due = ((t.told[1] as Vector3) + (t.told[2] as Vector3) * ago).distance_squared_to(r.at) > loose * loose
+		due = due or absf(angle_difference(float(t.told[3]) + float(t.told[4]) * minf(ago, 0.25), yaw)) > (0.035 if t.close else 0.08)
+	if due or t.close:
+		r.look = cars.trip_look(r, t.a, t.bend, night)
+	if due:
+		var vel := r.vel if t.v > 0.05 else Vector3.ZERO
+		t.told = [Clock.tick_count, r.at, vel, yaw, r.spin.y, flags]
+		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, vel, r.look, 5.0)
+
+
+## People and cars that aren't traffic.
+func _in_the_way() -> void:
+	traffic.things.clear()
+	for b: Body in players.bodies.values():
+		if b.mode == Body.Mode.RIDE:
+			continue
+		var o := Traffic.Thing.new()
+		o.at = b.at()
+		o.vel = b.velocity * Vector3(1, 0, 1)
+		o.r = 0.35 if b.mode != Body.Mode.DOWN else 0.7
+		o.person = true
+		traffic.things.append(o)
+	for r: Cars.Row in cars.near_:
+		if r.trip != null:
+			continue
+		var kept: Array = _still.get(r.id, [])
+		if not kept.is_empty() and r.vel.length_squared() < 0.01 and (kept[0] as Vector3).distance_squared_to(r.at) < 0.003:
+			if kept[1] != null:
+				traffic.things.append_array(kept[1])
+			continue
+		var s: Dictionary = Models.row(r.model).shape
+		var half := float(s.width) * 0.5
+		var z := float(s.nose) + half
+		var end := float(s.back) - half
+		var n := maxi(ceili((end - z) / 1.3), 1)
+		var list: Array[Traffic.Thing] = []
+		for k in n + 1:                # a row of circles
+			var o := Traffic.Thing.new()
+			o.id = r.id
+			o.at = r.xf() * Vector3(0, -float(s.ride), lerpf(z, end, float(k) / n))
+			o.vel = r.vel * Vector3(1, 0, 1)
+			o.r = half
+			list.append(o)
+		traffic.things.append_array(list)
+		# One parked by the curb is in nobody's way.
+		if r.vel.length_squared() < 0.01:
+			_still[r.id] = [r.at, list if _near_a_lane(list, half) else null]
+
+
+func _near_a_lane(list: Array[Traffic.Thing], half: float) -> bool:
+	for o in list:
+		if traffic.ways.near(o.at, half + 1.35):
+			return true
+	return false
+
+
+# ----------------------------------------------------------------------------------------------------------- off the rails
+## Something hit it, or hit it hard enough: from here on it is a car like any other, and whoever drives it is awake.
+func derail(r: Cars.Row) -> void:
+	var t: Traffic.Trip = r.trip
+	if t == null:
+		return
+	r.trip = null
+	traffic.remove(t)
+	traffic.scare(r.at, 14.0)
+	var d := Driver.new()
+	d.setup(self, r)
+	r.pilot = d
+	wrecks.append(r)
+
+
+## A driver found the lane again.
+func back_on(r: Cars.Row, p: Ways.Piece, s: float) -> bool:
+	if wrecks.size() == 0 or r.car == null:
+		return false
+	traffic.came.disconnect(_came)
+	var t := traffic.rejoin(p, s, r.model, r.color, r.vel.length())
+	traffic.came.connect(_came)
+	if t == null:
+		return false
+	t.id = r.id
+	r.pilot = null
+	r.trip = t
+	r.firm = 0.0
+	wrecks.erase(r)
+	return true
+
+
+## Wrecks nobody is near any more.
+func _clear_up(dt: float) -> void:
+	_sweep -= dt
+	if _sweep > 0.0:
+		return
+	_sweep = 1.0
+	for k in range(wrecks.size() - 1, -1, -1):
+		var r: Cars.Row = wrecks[k]
+		if not cars.rows.has(r.id) or r.riders.has(0):
+			wrecks.remove_at(k)            # somebody's now
+			continue
+		var d := INF
+		for e in traffic.eyes:
+			d = minf(d, Vector2(e.x - r.at.x, e.z - r.at.z).length())
+		if d > (LOST if wrecks.size() <= WRECKS else 60.0):
+			wrecks.remove_at(k)
+			cars.remove(r.id)

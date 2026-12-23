@@ -41,6 +41,7 @@ func _host() -> void:
 	Game.to_play("waterfront")
 	await _until(func() -> bool: return _scene() == "Play", 5.0)
 	var play := get_tree().current_scene
+	play.town.set_busy(0.0)
 	var props: Props = play.props
 	for i: int in props.moved.keys():
 		props.moved.erase(i)

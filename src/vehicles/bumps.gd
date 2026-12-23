@@ -55,19 +55,30 @@ func step(dt: float) -> void:
 	if theirs.is_empty():
 		_was.clear()
 		return
+	# Who could be hit or do the hitting here. Those that stand asleep come after, for cars that aren't on rails: traffic
+	# keeps to its lanes and never runs into something parked.
+	var awake: Array = []
+	var still: Array = []
+	for o in cars.near_:
+		if cars.ours(o) or o.loose > 0.0:
+			(still if o.car.asleep and cars.ours(o) else awake).append(o)
 	for t in theirs:
 		t.loose = maxf(t.loose - dt, 0.0)
 		t.struck += dt
-		for o in cars.near_:
-			if o == t or (not cars.ours(o) and o.loose <= 0.0):
-				continue
-			var d: Vector3 = o.car.position - t.car.position
-			if d.length_squared() > NEAR * NEAR:
-				continue
-			if cars.ours(o) and (o.vel - t.vel).length() > 0.3:
-				t.close = minf(t.close + dt * 4.0, 1.0)
-			if d.length_squared() < 400.0 and _about_to(t, o):
-				t.loose = HOLD
+		var here: Vector3 = t.car.position
+		var v: Vector3 = t.vel
+		for list: Array in ([awake] if t.trip != null and t.loose <= 0.0 else [awake, still]):
+			for o in list:
+				if o == t:
+					continue
+				var d: float = here.distance_squared_to(o.car.position)
+				if d > NEAR * NEAR:
+					continue
+				var by: float = v.distance_to(o.vel)
+				if by > 0.3 and cars.ours(o):
+					t.close = minf(t.close + dt * 4.0, 1.0)
+				if d < (6.5 + by * 0.07) * (6.5 + by * 0.07) and _about_to(t, o):
+					t.loose = HOLD
 	for t in theirs:
 		if t.loose > 0.0 and not t.car.freeze:
 			_judge(t, dt)
@@ -120,6 +131,8 @@ func _judge(t, _dt: float) -> void:
 		t.loose = HOLD
 		if not cars.ours(o):
 			continue
+		if t.trip != null and Net.is_host():
+			cars.hurt.emit(t)              # no longer on its rails: ours from the next step on
 		_count(t, id)
 		_count(o, t.id)
 	for key: Array in _knocks:
@@ -174,6 +187,8 @@ func _told(from: int, d: Array) -> void:
 		if r.far and who != 0 and who != from:
 			Net.calls.send(&"car_hit", d, who)
 			return
+	if r.trip != null:
+		cars.hurt.emit(r)
 	if cars.ours(r):
 		_take(r, int(d[1]), dv, spin)
 

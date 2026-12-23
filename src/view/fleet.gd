@@ -45,7 +45,8 @@ func drawn(id: int) -> Transform3D:
 	if r == null:
 		return Transform3D()
 	if r.car == null:
-		return Transform3D(Basis(r.q), world.from_world(r.at.x, r.at.y, r.at.z))
+		var at := r.at + r.vel * minf(r.moved, 0.5)
+		return Transform3D(Basis(r.q), world.from_world(at.x, at.y, at.z))
 	return r.car.get_global_transform_interpolated() if r.car.is_inside_tree() else r.car.transform
 
 
@@ -179,7 +180,7 @@ func _doors(r: Cars.Row) -> PackedFloat32Array:
 		if b != null:
 			t = b.way_t
 			leaves = b.way_high
-		else:
+		elif Game.people.has(Players.id_of(peer)):      # the news of the car can be quicker than the one of the person
 			var x := Game.people.extra(Players.id_of(peer))
 			if x.size() == Players.LOOKS:
 				t = x[6] / 255.0

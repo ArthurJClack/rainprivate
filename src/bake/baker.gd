@@ -17,7 +17,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 10
+const VERSION := 11
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront"]
 ## map -> its layout file, or the script that makes it up
@@ -143,6 +143,7 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	var places := FileAccess.open(dir + "/places.json", FileAccess.WRITE)
 	if places == null:
 		return FileAccess.get_open_error()
+	src.places.roads = src.graph.to_data()
 	places.store_string(JSON.stringify(src.places))
 	places.close()
 	var f := FileAccess.open(dir + "/manifest.json", FileAccess.WRITE)

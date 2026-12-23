@@ -139,6 +139,7 @@ func _roads() -> void:
 	for i in av.size():
 		for j in st.size():
 			at[Vector2i(i, j)] = g.add_node(Vector3(float(av[i].x), float(av[i].y), float(st[j].z)))
+			g.nodes[at[Vector2i(i, j)]].signs = not _has_lights(i, j)
 	for i in av.size():
 		for j in st.size() - 1:
 			g.add_edge(at[Vector2i(i, j)], at[Vector2i(i, j + 1)], String(av[i]["class"]), _spaced(g.nodes[at[Vector2i(i, j)]].pos, g.nodes[at[Vector2i(i, j + 1)]].pos, 20.0),
@@ -171,6 +172,11 @@ func _roads() -> void:
 	_highway(ramp_x)
 	_ferry_lanes(at)
 	g.finish()
+
+
+## Every other crossing has traffic lights, the rest stop signs for whoever comes off the street.
+static func _has_lights(i: int, j: int) -> bool:
+	return (i + j) % 2 == 0
 
 
 static func _spaced(a: Vector3, b: Vector3, step: float) -> PackedVector3Array:
@@ -613,7 +619,9 @@ func _clutter(r: RandomNumberGenerator) -> void:
 			for st: Dictionary in d.streets:       # where the cross streets come out
 				var sz := float(st.z)
 				if absf(sz) < slice:
-					_prop("stop", Vector3(float(a.x) + k * (side + 0.7), y, sz - k * 7.4), -PI * 0.5 * k)
+					if not _has_lights(d.avenues.find(a), d.streets.find(st)):
+						_prop("stop", Vector3(float(a.x) + k * (side + 0.7), y, sz - k * 7.4), -PI * 0.5 * k)
+	_lights()
 	for n in 5:                        # someone is always digging
 		var a: Dictionary = d.avenues[n % d.avenues.size()]
 		var z := (n - 2) * 130.0 + 62.0
@@ -677,6 +685,29 @@ func _heap(at: Vector3, r: RandomNumberGenerator) -> void:
 		3:
 			for i in 4:
 				_prop("box", at + Vector3((i % 2) * 0.56, floorf(i * 0.5) * 0.362, 0.0), r.randf_range(-0.12, 0.12))
+
+
+## A post with an arm over the road at the far side of every crossing with lights, one for each way in. The lamps are
+## src/view/signals.gd's.
+func _lights() -> void:
+	for i in d.avenues.size():
+		for j in d.streets.size():
+			if not _has_lights(i, j):
+				continue
+			var x := float(d.avenues[i].x)
+			var z := float(d.streets[j].z)
+			var y := float(d.avenues[i].y) + LIFT
+			var a := float(d.avenues[i].width) * 0.5 + 0.7
+			var b := float(d.street_width) * 0.5 + 0.7
+			# Traffic that goes north sees the one at the north-east corner, and so on round.
+			if j > 0:
+				_prop("signal", Vector3(x - a, y, z + b + 0.8), PI)
+			if j < d.streets.size() - 1:
+				_prop("signal", Vector3(x + a, y, z - b - 0.8), 0.0)
+			if i > 0:
+				_prop("signal", Vector3(x + a + 0.8, y, z + b), -PI * 0.5)
+			if i < d.avenues.size() - 1:
+				_prop("signal", Vector3(x - a - 0.8, y, z - b), PI * 0.5)
 
 
 ## Places along the curbs of the avenues, nose the way the lane goes. Which cars stand there is src/vehicles/cars.gd's.

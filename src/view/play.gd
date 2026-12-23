@@ -22,6 +22,8 @@ const Prompts := preload("res://src/ui/prompts.gd")
 const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const CarHud := preload("res://src/ui/car_hud.gd")
+const Town := preload("res://src/traffic/town.gd")
+const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Drive := preload("res://src/view/drive.gd")
@@ -47,6 +49,8 @@ var drive := Drive.new()
 var fleet: Fleet
 var props: Props
 var things: Things
+var town: Town = null              # null: a map without streets
+var signals: Signals
 var chase := Chase.new()
 var prompts := Prompts.new()
 var car_hud := CarHud.new()
@@ -86,6 +90,10 @@ func _ready() -> void:
 	props.setup(world, players, cars, players.spots.data.get("props", []))
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
+	if players.spots.data.has("roads"):
+		town = Town.new()
+		town.setup(cars, players, players.spots.data.roads)
+		add_child(town)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -112,6 +120,12 @@ func _ready() -> void:
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
+	if town != null:
+		signals = Signals.new()
+		signals.world = world
+		signals.props = props
+		signals.graph = town.graph
+		world.add_child(signals)
 	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
@@ -160,6 +174,9 @@ func _process(delta: float) -> void:
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = sky.night
+	if town != null:
+		town.night = sky.night
+		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	people.update(delta)

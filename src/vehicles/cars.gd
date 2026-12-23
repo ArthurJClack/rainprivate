@@ -25,6 +25,7 @@ const KEEP := 160.0
 const REACH := 1.5                 # m to the spot beside a door
 const LOOK := 22                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
+const NPC := 255                   # in place of a player's number: someone else is at the wheel
 const PACKET := 50                 # bytes of what a driver sends
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 3                   # ticks between shares
@@ -34,6 +35,7 @@ enum F { LOW = 1, HIGH = 2, LEFT = 4, RIGHT = 8, BRAKE = 16, REVERSE = 32, HORN 
 signal appeared(row: Row)
 signal vanished(row: Row)
 signal hit(row: Row, dv: float, at: Vector3)               # a car ran into something; at: world
+signal hurt(row: Row)                                      # host: something ran into a car that was on rails
 signal ran_over(person: int, push: Vector3, by: int)       # host
 
 class Row:
@@ -53,6 +55,10 @@ class Row:
 	var horn := false
 	var windows := 0               # a bit per seat: down
 	var pilot: Object = null       # host: not a player: something with drive(car, dt)
+	var trip: RefCounted = null    # host: it is traffic and goes where this says (src/traffic/town.gd)
+	var npc := false               # someone who isn't a player sits at the wheel
+	var honk := 0.0                # s they still lean on the horn
+	var moved := 0.0               # s since `at` was true, for cars nothing works out every step
 	var bumped: Dictionary = {}    # person -> s until this car can hit them again
 	var fresh := 0.0               # s since the driver's machine last said something
 	var spoke := 0                 # tick
@@ -113,6 +119,7 @@ func _exit_tree() -> void:
 	if Net.is_host():
 		for id: int in rows:
 			_keep(rows[id])
+			(rows[id] as Row).pilot = null
 			Game.cars.drop(id)
 
 
@@ -132,6 +139,9 @@ func _open() -> void:
 		r.at = Vector3(float(s.x), float(s.y), float(s.z))
 		r.q = s.q
 		r.kept = s.get("state", {})
+		if not r.kept.is_empty():      # nobody is in it any more
+			r.kept.running = false
+			r.kept.rpm = 0.0
 		_add(r)
 	if have.is_empty():
 		_park()
@@ -165,6 +175,13 @@ func add(model: String, color: int, at: Vector3, yaw: float) -> Row:
 	return r
 
 
+## Host: a car that is only passing through. Not in the save.
+func take_in(r: Row) -> void:
+	r.look = trip_look(r, 0.0, 0.0, false)
+	rows[r.id] = r
+	Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel, r.look, 5.0)
+
+
 func _add(r: Row) -> void:
 	rows[r.id] = r
 	r.look = look(r)
@@ -178,6 +195,8 @@ func remove(id: int) -> void:
 	if r == null:
 		return
 	_drop_car(r)
+	r.pilot = null                 # it knows its car too: neither would ever be let go
+	r.trip = null
 	rows.erase(id)
 	Game.cars.drop(id)
 	Game.state.entities.remove(id)
@@ -185,6 +204,8 @@ func remove(id: int) -> void:
 
 ## Into the save's hands.
 func _keep(r: Row) -> void:
+	if r.trip != null:
+		return
 	if r.car != null and not r.far:
 		r.kept = r.car.state()
 	if Game.state == null or not Game.state.entities.has(r.id):
@@ -211,11 +232,34 @@ static func look(r: Row) -> PackedByteArray:
 		x.encode_s8(13, c.gear_now())
 		x[14] = c.selector
 		x[15] = roundi(clampf(c.throttle_input, 0.0, 1.0) * 15.0) | roundi(clampf(c.brake_input, 0.0, 1.0) * 15.0) << 4
-		x[16] = c.light_mode | r.signals | (F.BRAKE if c.brake_input > 0.03 and c.driven else 0) | (F.REVERSE if c.gear_now() < 0 and c.driven else 0) | (F.HORN if r.horn else 0) | (F.RUNNING if c.drivetrain.running else 0)
+		x[16] = c.light_mode | r.signals | (F.BRAKE if c.brake_input > 0.03 and c.driven else 0) | (F.REVERSE if c.gear_now() < 0 and c.driven else 0) | (F.HORN if r.horn or r.honk > 0.0 else 0) | (F.RUNNING if c.drivetrain.running else 0)
 	x[17] = r.windows
 	for s: int in r.riders:
 		if s < 4:
 			x[18 + s] = int(r.riders[s])
+	if r.npc and x[18] == 0:
+		x[18] = NPC
+	return x
+
+
+## The same for a car on rails: what its engine and lights would do. a: m/s2, bend: 1/m.
+static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteArray:
+	var x := PackedByteArray()
+	x.resize(LOOK)
+	x[0] = Models.number(r.model)
+	x[1] = r.color
+	_set_turn(x, r.q)
+	for i in 3:
+		x.encode_s8(8 + i, clampi(roundi(r.spin[i] * 20.0), -127, 127))
+	var v := r.vel.length()
+	x.encode_s8(11, clampi(roundi(-atan(bend * 2.6) / 0.6 * 100.0), -100, 100))
+	var gear := clampi(1 + int(v / 6.5), 1, 5)
+	x[12] = roundi((850.0 + maxf(v - (gear - 1) * 4.6, 0.0) * 210.0 + (300.0 if a > 0.5 else 0.0)) / 40.0)
+	x.encode_s8(13, gear)
+	x[14] = Car.Sel.DRIVE
+	x[15] = (6 if a > 0.3 else (2 if v > 1.0 else 0)) | (8 << 4 if a < -0.6 else 0)
+	x[16] = (1 if night else 0) | r.signals | (F.BRAKE if a < -0.6 or v < 0.1 else 0) | (F.HORN if r.honk > 0.0 else 0) | F.RUNNING
+	x[18] = NPC
 	return x
 
 
@@ -260,8 +304,9 @@ func _went(id: int) -> void:
 
 func _riders_of(r: Row) -> void:
 	r.riders.clear()
+	r.npc = r.look[18] == NPC
 	for s in 4:
-		if r.look[18 + s] != 0:
+		if r.look[18 + s] != 0 and r.look[18 + s] != NPC:
 			r.riders[s] = r.look[18 + s]
 
 
@@ -370,6 +415,29 @@ func _near(dt: float) -> void:
 			_keep(r)
 	for r: Row in near_:
 		r.fresh += dt
+	_drift(dt)
+
+
+## Cars too far off to be more than a few numbers still go on. On the host src/traffic/town.gd sees to it.
+func _drift(dt: float) -> void:
+	var n := 0
+	var tick := players.view_tick()
+	for r: Row in rows.values():
+		if r.trip != null:
+			r.moved += dt
+		elif r.car == null and not Net.is_host():
+			n += 1
+			r.moved += dt
+			if (n + _step) % 4 != 0 or not Game.cars.has(r.id):
+				continue
+			var x := Game.cars.extra(r.id)
+			if x.size() == LOOK and x != r.look:
+				_read(r, x)
+				_riders_of(r)
+			var p := Game.cars.position(r.id, tick)
+			r.at = Vector3(p[0], p[1], p[2])
+			r.vel = Game.cars.velocity(r.id)
+			r.moved = 0.0
 
 
 func _make(r: Row) -> void:
@@ -387,6 +455,9 @@ func _make(r: Row) -> void:
 	c.put(Transform3D(Basis(r.q), world.from_world(r.at.x, r.at.y, r.at.z)))
 	if not r.kept.is_empty():
 		c.restore(r.kept)
+	elif not r.npc:
+		c.engine_off()                 # parked; one that idles never goes to sleep
+		c.park()
 	c.asleep = true
 	c.impact.connect(func(dv: float, l: Vector3) -> void: hit.emit(r, dv, r.at + Basis(r.q) * (l.normalized() * -1.5)))
 	r.car = c
@@ -406,11 +477,12 @@ func _drop_car(r: Row) -> void:
 
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
-	return r.id == _mine or (Net.is_host() and not r.far)
+	return r.id == _mine or (Net.is_host() and not r.far and r.trip == null)
 
 
 func _run(r: Row, dt: float) -> void:
 	var c := r.car
+	r.honk -= dt
 	if ours(r):
 		if r.pilot != null and c.asleep:
 			c.wake()
@@ -461,6 +533,10 @@ func _let_loose(r: Row) -> void:
 
 ## Someone else's: where the host says it was a moment ago, turning on.
 func _follow(r: Row, c: Car, dt: float) -> void:
+	if r.trip != null:
+		var on := r.at + r.vel * r.moved
+		_steer_to(r, c, world.from_world(on.x, on.y, on.z), r.q, r.vel, dt)
+		return
 	if not Game.cars.has(r.id):
 		return
 	var now_ := Clock.tick_count + Clock.alpha() if Net.is_host() else Net.clock.host_tick()
@@ -482,7 +558,11 @@ func _follow(r: Row, c: Car, dt: float) -> void:
 	var q := r.q if Net.is_host() else _turned(r.look)
 	if r.spin.length() > 0.02:
 		q = (Quaternion(r.spin.normalized(), r.spin.length() * late) * q).normalized()
-	var to := world.from_world(p[0], p[1], p[2])
+	_steer_to(r, c, world.from_world(p[0], p[1], p[2]), q, vel, dt)
+
+
+## to, q: where it should be now, local.
+func _steer_to(r: Row, c: Car, to: Vector3, q: Quaternion, vel: Vector3, dt: float) -> void:
 	var x := r.look
 	c.steer_input = x.decode_s8(11) / 100.0
 	c.throttle_input = (x[15] & 15) / 15.0
@@ -490,7 +570,7 @@ func _follow(r: Row, c: Car, dt: float) -> void:
 	c.light_mode = x[16] & 3
 	if r.loose > 0.0:
 		if c.freeze:
-			c.driven = r.riders.has(0)
+			c.driven = r.riders.has(0) or r.npc
 			c.auto_clutch = true
 			_wheels_of(c, x)
 			_let_loose(r)
@@ -586,7 +666,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 		refused += 1
 		r.doubted += 1
 		if r.doubted % 15 == 10:       # they mean it: tell them where it really is
-			Net.calls.send(&"car_back", [r.id, r.at, r.q], from)
+			put(r, r.at, r.q)
 		return
 	r.doubted = 0
 	# It was there a moment ago: where that takes it by now. Without this every late packet is a jolt.
@@ -616,11 +696,11 @@ func _share(_dt: float) -> void:
 	if not Net.is_host() or Clock.tick_count % OFTEN != 0:
 		return
 	for r: Row in near_:
-		if not Game.cars.has(r.id):
+		if r.trip != null or not Game.cars.has(r.id):
 			continue
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
-			x[18 + s] = int(r.riders.get(s, 0))
+			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 else 0))
 		r.look = x
 		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at
 		var on := Game.cars.position(r.id, Clock.tick_count)
@@ -636,12 +716,12 @@ func _share(_dt: float) -> void:
 
 
 ## Does it point where the last turn and spin that were told would have it by now? Within a degree.
-static func _turns_as_said(x: PackedByteArray, was: PackedByteArray, dt: float) -> bool:
+static func _turns_as_said(x: PackedByteArray, was: PackedByteArray, dt: float, most: float = 0.0175) -> bool:
 	var spin := Vector3(was.decode_s8(8), was.decode_s8(9), was.decode_s8(10)) / 20.0
 	var q := _turned(was)
 	if spin.length() > 0.02:
 		q = Quaternion(spin.normalized(), spin.length() * minf(dt, 0.25)) * q
-	return q.angle_to(_turned(x)) < 0.0175
+	return q.angle_to(_turned(x)) < most
 
 
 ## Close enough that nobody would see it: needles tremble all the time.
@@ -673,7 +753,19 @@ func _state_came(from: int, d: Array) -> void:
 		r.car.restore(s)
 
 
-## The host didn't believe where we said our car is.
+## Host: a car goes somewhere else, whoever drives it.
+func put(r: Row, at: Vector3, q: Quaternion) -> void:
+	r.at = at
+	r.q = q
+	r.vel = Vector3.ZERO
+	r.fresh = 0.0                      # what they still say from the old place isn't believed
+	if r.far:
+		Net.calls.send(&"car_back", [r.id, at, q], int(r.riders.get(0, 0)))
+	elif r.car != null:
+		r.car.put(Transform3D(Basis(q), world.from_world(at.x, at.y, at.z)))
+
+
+## The host says our car is somewhere else.
 func _put_back(_from: int, d: Array) -> void:
 	var r: Row = rows.get(d[0])
 	if r == null or r.id != _mine or r.car == null:
@@ -705,7 +797,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 
 func vacant(id: int, seat: int) -> bool:
 	var r: Row = rows.get(id)
-	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and (seat != 0 or r.pilot == null)
+	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null)
 
 
 ## Someone on their way in or out: w 0 beside the door .. 1 seated. World.

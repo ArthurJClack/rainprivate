@@ -8,6 +8,8 @@ const Body := preload("res://src/actors/body.gd")
 const Person := preload("res://src/view/person.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
 
@@ -52,9 +54,28 @@ func update(delta: float) -> void:
 	for id: int in Game.people.ids():
 		if id != my_id:
 			_other(id, tick, delta)
+	if fleet != null:
+		_drivers()
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
+
+
+## Whoever sits at the wheel of the traffic, in the cars that are close enough to look into.
+func _drivers() -> void:
+	for id: int in fleet.near:
+		var r: Cars.Row = fleet.cars.rows.get(id)
+		if r == null or not r.npc:
+			continue
+		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3.ZERO, "mode": Body.Mode.RIDE, "stance": 0, "aiming": false,
+			"high": false, "stun": false, "gesture": 0, "way": 1.0, "under": false, "gun": "", "raised": false, "loading": false, "carry": false, "lean": false}
+		fleet.sit(look, id, 0, 1.0)
+		look.look_yaw = look.yaw
+		crowd.show_one(id, look, _anyone)
+
+
+static func _anyone(id: int) -> Dictionary:
+	return Person.outfit(Ids.number_of(id) * 7 + 11)
 
 
 ## Everyone there is, near or far.
@@ -104,7 +125,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 
 
 func _name(id: int, n: Person) -> void:
-	if id != Players.id_of(Net.my_peer()):
+	if id != Players.id_of(Net.my_peer()) and Ids.kind_of(id) == Ids.Kind.PERSON:
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

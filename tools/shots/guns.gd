@@ -36,6 +36,7 @@ func _go() -> void:
 	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
 		await get_tree().process_frame
 	var play := get_tree().current_scene
+	play.town.set_busy(0.0)
 	var want := OS.get_cmdline_user_args()
 	for s: String in SPOTS:
 		if not want.is_empty() and not want.has(s):

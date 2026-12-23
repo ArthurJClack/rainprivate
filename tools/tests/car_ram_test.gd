@@ -39,6 +39,7 @@ func _host() -> void:
 	Game.to_play("waterfront")
 	await _until(func() -> bool: return _scene() == "Play", 5.0)
 	play = get_tree().current_scene
+	play.town.set_busy(0.0)
 	play.players.read_input = func() -> Cmd: return cmd
 	cars = play.cars
 	check(Game.host() == OK, "the district can be hosted")
@@ -75,8 +76,11 @@ func _host() -> void:
 	cars.refused = 0                   # it kept talking from the old place until it heard
 	await _round(2, "the host into the guest's car", h, g, 1.0, 10.0)
 	# Two guests: the host only passes it on.
+	var from := AT + Vector3.UP * 0.6
+	cars.put(g, from, Quaternion())    # out of the way first
+	await get_tree().create_timer(1.5).timeout
 	var o := cars.add("overlook", 3, _down(GAP), 0.0)
-	h.car.put(Transform3D(Basis(), play.world.from_world(AT.x, _down(GAP * 2.8).y + 0.5, AT.z - GAP * 2.8)))
+	cars.put(h, _down(GAP * 2.8) + Vector3.UP * 0.5, Quaternion())
 	ids[1] = o.id
 	var pid2 := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/car_ram_test.tscn", "--", "third", str(o.id)])
 	await _until(func() -> bool: return play.players.bodies.has(3), 20.0)
@@ -85,11 +89,6 @@ func _host() -> void:
 		(play.players.bodies[3] as Body).put(o.at + Vector3(-1.5, 0.1, 0.2))
 	await _until(func() -> bool: return int(o.riders.get(0, 0)) == 3 and o.far, 20.0)
 	check(int(o.riders.get(0, 0)) == 3, "a second guest is at the wheel of another")
-	var from := AT + Vector3.UP * 0.6
-	g.at = from
-	g.fresh = 1.0
-	Net.calls.send(&"car_back", [g.id, from, Quaternion()], 2)
-	await get_tree().create_timer(2.0).timeout
 	cars.refused = 0
 	await _round(3, "the guest into the second guest's car", g, o, 1.0, 10.0)
 	await _until(func() -> bool: return FileAccess.file_exists(OUT + "4"), 6.0)
@@ -108,12 +107,7 @@ func _line_up(back: Cars.Row, front: Cars.Row) -> void:
 	raw.brake = 0.0
 	for r: Cars.Row in [back, front]:
 		var at := (AT if r == back else _down(GAP)) + Vector3.UP * 0.6
-		if cars.ours(r):
-			r.car.put(Transform3D(Basis(), play.world.from_world(at.x, at.y, at.z)))
-		else:
-			r.at = at
-			r.fresh = 1.0
-			Net.calls.send(&"car_back", [r.id, at, Quaternion()], 2)
+		cars.put(r, at, Quaternion())
 
 
 func _round(k: int, what: String, hitter: Cars.Row, hit: Cars.Row, throttle: float, longest: float) -> void:
@@ -127,6 +121,8 @@ func _round(k: int, what: String, hitter: Cars.Row, hit: Cars.Row, throttle: flo
 		t += 1.0 / 60.0
 		if k == 2:
 			raw.throttle = throttle if met < 0.0 else 0.0
+			raw.brake = 0.5 if met > 0.0 and t > met + 1.2 else 0.0
+		elif k == 1:                       # an automatic creeps
 			raw.brake = 0.5 if met > 0.0 and t > met + 1.2 else 0.0
 		var v := hitter.vel.length()
 		var w := hit.vel.length()
@@ -147,6 +143,8 @@ func _round(k: int, what: String, hitter: Cars.Row, hit: Cars.Row, throttle: flo
 	if not d is Dictionary:
 		check(false, "the guest reports back")
 		return
+	if d.has("state"):
+		note(str(d.state))
 	note("%s. Here: hitter %.1f m/s, after %.1f, the other %.1f. There: %.1f, after %.1f, %.1f. Told %d and %d, added %d and %d" % [what, tops[0], tops[1], tops[2], float(d.before), float(d.after), float(d.other), cars.bumps.told, int(d.told), cars.bumps.taken, int(d.taken)])
 	check(tops[2] > tops[0] * 0.38 and tops[2] < tops[0] * 0.85, "the one that is hit gets its share (%.1f of %.1f m/s)" % [tops[2], tops[0]])
 	check(tops[1] > tops[0] * 0.15 and tops[1] < tops[0] * 0.8, "and the other isn't stopped as if by a wall (%.1f of %.1f m/s)" % [tops[1], tops[0]])
@@ -154,6 +152,7 @@ func _round(k: int, what: String, hitter: Cars.Row, hit: Cars.Row, throttle: flo
 	var a := Vector3(d.a[0], d.a[1], d.a[2]).distance_to(_at(ids.find(hitter.id)))
 	var b := Vector3(d.b[0], d.b[1], d.b[2]).distance_to(_at(ids.find(hit.id)))
 	note("still rolling: %.2f and %.2f, there %.2f and %.2f; loose %s" % [hitter.vel.length(), hit.vel.length(), float(d.va), float(d.vb), str(d.loose)])
+	note("%s here, %s there" % [_at(ids.find(hit.id)), str(d.b)])
 	check(a < 0.4 and b < 0.4, "both machines have them in the same places (%.2f and %.2f m)" % [a, b])
 	check(hitter.at.distance_to(hit.at) > 3.0, "and not in each other")
 
@@ -206,8 +205,11 @@ func _guest() -> void:
 				out.other = maxf(out.other, hit.vel.length())
 			if met > 0.0 and absf(t - met - 0.4) < 0.01:
 				out.after = hitter.vel.length()
-			if met > 0.0 and t > met + 4.0:
+			if met > 0.0 and t > met + 4.0 and (hit.vel.length() < 0.15 and hitter.vel.length() < 0.15 or t > met + 7.0):
 				break
+		if k == 3 and cars.mine() != null:
+			var c := cars.mine().car
+			out.state = "run %s rpm %.0f sel %d gear %d fuel %.1f thr %.1f brk %.1f hb %.1f frz %s v %.1f" % [c.drivetrain.running, c.rpm(), c.selector, c.gear_now(), c.fuel_l, c.throttle_input, c.brake_input, c.handbrake_input, c.freeze, c.speed]
 		out.a = _list(hitter.at)
 		out.b = _list(hit.at)
 		out.va = hitter.vel.length()
