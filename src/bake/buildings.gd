@@ -2,7 +2,7 @@ extends RefCounted
 ## Lots become buildings, plus the halls on the piers and the furniture on the street. What a building looks like comes
 ## from data/building_styles.json, who rents it from data/brands.json, and every choice from the lot's seed: two bakes
 ## give the same town. The low version is the bare shell. Interiors are 2.6; until then every way in is only noted in
-## places.doors.
+## places.doors. The few one can walk into already (`inside`, data/interiors.json) are in places.rooms.
 ##
 ## facade: UV = (m along, m up), UV2 = (style + 0.5 with windows, seed), COLOR = tint, alpha = (window layout + 1) / 32
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
@@ -25,6 +25,7 @@ static var _styles: Dictionary = {}
 static var _layouts: Dictionary = {}
 static var _brands: Dictionary = {}
 static var _names: Dictionary = {}
+static var _rooms: Dictionary = {} # data/interiors.json
 static var _kit: Dictionary = {}   # furniture key -> {parts, blocks: [[size, middle], ...]}
 
 var src: MapSource
@@ -49,6 +50,7 @@ static func _load() -> void:
 		if k.begins_with("_"):
 			s.erase(k)
 	_styles = s
+	_rooms = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors.json"))
 
 
 func _init(source: MapSource, cells: Dictionary, p_full: bool) -> void:
@@ -222,7 +224,8 @@ func _lot(p: Dictionary) -> void:
 	var steps := floors > int(s.tower)
 	var h1 := gh + (int(s.tower) / 2 - 1) * fh if steps else h
 	var open_side := [side_gap > 0.4 or int(p.corner) == 1, side_gap > 0.4 or int(p.corner) == -1]     # north, south
-	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side)
+	var inside: Dictionary = _rooms[p.inside] if full and String(p.get("inside", "")) != "" else {}
+	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty())
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
 		_volume(mid + Vector3.UP * h1, n, w - inset, deep * 0.5 - inset, h - h1, 0.0, 0.0, tint, s, seed_v + 1.0, [true, true])
@@ -245,13 +248,13 @@ func _lot(p: Dictionary) -> void:
 	rec.brand = brand
 	rec.name = String(_sign_of(brand).get("text", ""))
 	if not p.coarse:
-		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec)
+		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec, inside)
 		if r.randf() < float(s.escape) and floors >= 3 and floors <= 8:
 			_escape(fmid - n * deep, -n, w, gh, fh, floors, h, r)
 	src.places.parcels.append(rec)
 
 
-func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: float, base: float, tint: Color, s: Dictionary, seed_v: float, open_side: Array) -> void:
+func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: float, base: float, tint: Color, s: Dictionary, seed_v: float, open_side: Array, hollow: bool = false) -> void:
 	var right := Vector3.UP.cross(n)
 	var layout := String(s.windows)
 	var wall := String(s.wall)
@@ -264,7 +267,7 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 		if k % 2 == 1:
 			windows = open_side[0 if d.z < 0.0 else 1]
 		if gh > 0.0:
-			_wall(at, d, along, base, gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
+			_wall(at, d, along, base, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
 		if windows:
 			_wall(at, d, along, gh, h, tint, wall, seed_v, layout, gh)
 		else:
@@ -364,7 +367,7 @@ func _sign_of(brand: String) -> Dictionary:
 	return _brands[brand] if _brands.has(brand) else _signs.get(brand, {})
 
 
-func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh: float, h: float, trim: Color, tint: Color, seed_v: float, r: RandomNumberGenerator, brand: String, rec: Dictionary) -> void:
+func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh: float, h: float, trim: Color, tint: Color, seed_v: float, r: RandomNumberGenerator, brand: String, rec: Dictionary, inside: Dictionary = {}) -> void:
 	var right := Vector3.UP.cross(n)
 	var turn := Basis(right, Vector3.UP, n)
 	var ground := String(s.ground)
@@ -390,7 +393,8 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		for k in bays + 1:
 			_trim(Vector3(0.6, h - 0.7, 0.24), Transform3D(turn, at + right * (w - 0.3) * (2.0 * k / bays - 1.0) + n * 0.12 + Vector3.UP * (h - 0.7) * 0.5), tint.lerp(trim, 0.25), seed_v, C.BUILDINGS, s.wall)
 	var color := _lin(String(_sign_of(brand).get("color", "d8d0b8")))
-	match ground:
+	match "inside" if not inside.is_empty() else ground:
+		"inside": _room(at, n, w, gh, p, tint, String(s.wall), seed_v, color, rec, inside)
 		"shop": _shopfront(at, n, w, gh, s, r, p, brand, color, rec)
 		"dock": _dock(at, n, w, gh, r, p, rec)
 		"lobby": _lobby(at, n, w, gh, p, rec)
@@ -458,6 +462,45 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 			src.places.blocks.append([snappedf(t.x + _o.x, 0.01), snappedf(t.z + _o.z, 0.01), 0.5])
 			_paint(Vector3(0.7, 0.05, 0.7), Transform3D(turn, t + Vector3.UP * 0.74), IRON * 3.0)
 			_paint(Vector3(0.08, 0.72, 0.08), Transform3D(turn, t + Vector3.UP * 0.36), IRON * 3.0)
+
+
+## A shop one can walk into: a front with real windows and a door that opens, and what stands behind it.
+func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Color, wall: String, seed_v: float, color: Color, rec: Dictionary, room: Dictionary) -> void:
+	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
+	var xf := Transform3D(turn, at)
+	var yaw := atan2(n.x, n.z)
+	var f: Dictionary = room.front
+	var sill := float(f.sill)
+	var gaps: Array = [[float(f.door[0]) - float(f.door[1]) * 0.5, float(f.door[0]) + float(f.door[1]) * 0.5, 0.0, float(f.door[2])]]
+	for x: float in f.panes:
+		gaps.append([x - 0.79, x + 0.79, sill, sill + 1.75])
+	gaps.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var solid := func(x0: float, x1: float, y0: float, y1: float) -> void:
+		if x1 - x0 > 0.01 and y1 - y0 > 0.01:
+			_trim(Vector3(x1 - x0, y1 - y0, 0.2), xf.translated_local(Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -0.1)), tint.darkened(0.12), seed_v, C.ALWAYS, wall)
+	var x := -w
+	for g: Array in gaps:
+		solid.call(x, float(g[0]), 0.0, gh)
+		solid.call(float(g[0]), float(g[1]), 0.0, float(g[2]))
+		solid.call(float(g[0]), float(g[1]), float(g[3]), gh)
+		x = float(g[1])
+	solid.call(x, w, 0.0, gh)
+	for b: Array in room.boxes:
+		var c: Array = b[3]
+		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
+	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
+	for px: float in f.panes:
+		var q: Vector3 = out.call(Vector3(px, sill, -0.1))
+		src.places.props.append(["pane", q.x, q.y, q.z, snappedf(yaw, 0.001)])
+	for d: Array in room.doors:
+		var q: Vector3 = out.call(Vector3(float(d[1]), 0.0, float(d[2]) - (0.1 if float(d[2]) == 0.0 else 0.0)))
+		src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(yaw + float(d[3]), 0.0001), "locked": false})
+	var o: Vector3 = out.call(Vector3(float(f.door[0]), 0.0, 0.0))
+	src.places.doors.append({"id": "%s_door" % p.id, "x": o.x, "y": o.y, "z": o.z, "yaw": yaw, "use": p.use, "brand": rec.brand, "name": rec.get("name", "")})
+	var mid: Vector3 = out.call(Vector3.ZERO)
+	src.places.rooms.append({"id": p.id, "kind": p.inside, "door": "%s_door" % p.id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw})
+	_awning(at + Vector3.UP * 3.05, n, w - 0.3, color * 0.35)
+	_glow(Vector3(0.3, 0.14, 0.2), xf.translated_local(Vector3(float(f.door[0]), 2.45, 0.1)), Color(1.0, 0.78, 0.5), 3.5)
 
 
 func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:

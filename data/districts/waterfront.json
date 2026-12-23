@@ -1,5 +1,5 @@
 {
-	"_schema": "The Port Halloway waterfront, read by src/bake/waterfront.gd. x grows east, z grows south, y up, meters. avenues run north-south at x with street height y; streets run east-west at z; each has a name, a road class and a width. slice = how far north and south the detailed blocks go (|z|), past it the blocks are coarse. columns = the blocks between avenue i and i+1 (the first one starts at `x0`): alley = its x, styles / uses = weights (data/building_styles.json, `_uses`), floors = [lowest, highest], lot = [narrowest, widest] m. special = one lot by block (column, row counted from the north edge of the slice, side w or e) and place in the row. piers: z, length, half width, use, rail. beats: police beat ids by area [x0, z0, x1, z1], first match wins.",
+	"_schema": "The Port Halloway waterfront, read by src/bake/waterfront.gd. x grows east, z grows south, y up, meters. avenues run north-south at x with street height y; streets run east-west at z; each has a name, a road class and a width. slice = how far north and south the detailed blocks go (|z|), past it the blocks are coarse. columns = the blocks between avenue i and i+1 (the first one starts at `x0`): alley = its x, styles / uses = weights (data/building_styles.json, `_uses`), floors = [lowest, highest], lot = [narrowest, widest] m. special = one lot by block (column, row counted from the north edge of the slice, side w or e) and place in the row; inside = a room of data/interiors.json behind its front. piers: z, length, half width, use, rail. beats: police beat ids by area [x0, z0, x1, z1], first match wins.",
 	"_uses": ["shop", "bar", "cafe", "apartments", "offices", "warehouse", "parking", "hotel"],
 	"seed": 4409,
 	"shore": -240.0, "quay": 3.6, "sea": -8.0, "slice": 420.0, "edge": 700.0, "walk": 3.6,
@@ -28,7 +28,7 @@
 	],
 	"special": [
 		{"block": [3, 3], "side": "e", "at": 0, "lot": 46.0, "style": "glass", "use": "offices", "floors": 41, "name": "HALYARD TOWER"},
-		{"block": [0, 5], "side": "e", "at": 0, "lot": 18.0, "style": "wood_shop", "use": "shop", "floors": 2, "brand": "corner_stop"}
+		{"block": [0, 5], "side": "e", "at": 0, "lot": 18.0, "style": "wood_shop", "use": "shop", "floors": 2, "brand": "corner_stop", "inside": "corner_store"}
 	],
 	"piers": [
 		{"name": "Pier 36", "z": 420.0, "length": 130.0, "half": 14.0, "use": "warehouse"},

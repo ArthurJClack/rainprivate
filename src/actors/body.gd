@@ -90,6 +90,7 @@ var toss := 0.0                    # how hard the last thing was let go: 0 put d
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
+var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
@@ -605,6 +606,10 @@ func _use() -> bool:
 		holds = 0
 		toss = 0.0
 		return true
+	var till := int(tills.call(&"near", self)) if tills != null else 0
+	if till != 0:
+		tills.call(&"use", self, till)
+		return true
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
@@ -656,6 +661,9 @@ func prompt() -> String:
 		return String(boots.call(&"word", self, car))
 	if holds != 0:
 		return "PUT DOWN"
+	var till := int(tills.call(&"near", self)) if tills != null else 0
+	if till != 0:
+		return String(tills.call(&"word", self, till))
 	var o := _offer()
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
@@ -685,8 +693,11 @@ func choices() -> Array:
 		var where := Vector3.INF
 		var thing := _in_reach()
 		var car := int(boots.call(&"near", self)) if boots != null else 0
+		var till := int(tills.call(&"near", self)) if tills != null and car == 0 else 0
 		if car != 0:
 			where = boots.call(&"handle", car)
+		elif till != 0:
+			where = tills.call(&"handle", till)
 		elif mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1

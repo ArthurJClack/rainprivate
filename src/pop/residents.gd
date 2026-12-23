@@ -31,6 +31,7 @@ const TALK := 6                    # gestures nobody else makes: src/view/person
 const SMOKE := 7
 const PHONE := 8
 const HANDS := 9
+const BAGGING := 10
 
 enum Tier { REAL, LIGHT, ABSTRACT }
 enum M { IN, OUT, WALK, BODY, GONE }
@@ -61,6 +62,7 @@ class Life:
 	var nerve := -1.0              # s until it sinks in what just happened
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
+	var nook: Array = []           # [door, which place in there (-1 = behind the counter)] in a room one can walk into
 	# What src/pop/minds.gd has them do:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
@@ -84,6 +86,7 @@ var lives: Array[Life] = []
 var out: Dictionary = {}           # person id -> Life, everyone on the street
 var open: Dictionary = {}          # door -> true, those with someone at work; the same on a client
 var seats: Dictionary = {}         # seat -> slot
+var rooms: Dictionary = {}         # door -> its room (src/crime/rooms.gd): who goes in there is still to be seen
 var stats := {"real": 0, "light": 0, "abstract": 0}
 var _in: Dictionary = {}           # door -> how many are at work there
 var _eyes := PackedVector3Array()
@@ -188,6 +191,7 @@ func _leaves(l: Life) -> float:
 ## Off to step k, from step `was` or, without one, from where they stand.
 func _set_out(l: Life, was: Days.Step = null) -> void:
 	var s := l.plan[l.k]
+	var inside := _way_out(l)
 	_leave_seat(l)
 	_work(l, -1)
 	if s.act == Days.Act.MEET:
@@ -201,7 +205,9 @@ func _set_out(l: Life, was: Days.Step = null) -> void:
 	var from := -1
 	if was != null and (Days.indoors(was.act) or was.act == Days.Act.FRONT or was.act == Days.Act.MEET):
 		from = walks.door_at[was.place]
-		if Days.indoors(was.act):
+		if not inside.is_empty():
+			head.append_array(inside)
+		elif Days.indoors(was.act):
 			head.append_array([walks.before(was.place, -Walks.DEEP), walks.before(was.place, 0.5)])
 		else:
 			head.append(l.at)
@@ -212,8 +218,9 @@ func _set_out(l: Life, was: Days.Step = null) -> void:
 		from = walks.seat_at[was.place]
 		head.append(l.at)
 	else:
-		from = walks.nearest(l.at)
+		from = walks.nearest(l.at if inside.is_empty() else inside[-1])
 		head.append(l.at)
+		head.append_array(inside.slice(1))
 	var to := -1
 	var tail := PackedVector3Array()
 	match s.act:
@@ -226,7 +233,12 @@ func _set_out(l: Life, was: Days.Step = null) -> void:
 			tail.append(_beside(l, s))
 		_:
 			to = walks.door_at[s.place]
-			tail.append_array([walks.before(s.place, 0.5), walks.before(s.place, -Walks.DEEP)])
+			tail.append(walks.before(s.place, 0.5))
+			_find_nook(l, s)
+			if l.nook.is_empty():
+				tail.append(walks.before(s.place, -Walks.DEEP))
+			else:
+				tail.append_array(_way_in(l))
 	if was != null and was.place == s.place and from == to:
 		_follow(l, head, PackedInt64Array(), tail)     # only out of the door and to the side
 	else:
@@ -279,6 +291,24 @@ func _arrive(l: Life) -> void:
 	l.vel = Vector3.ZERO
 	l.aside = 0.0
 	l.want = 0.0
+	if Days.indoors(s.act) and l.nook.is_empty():
+		_find_nook(l, s)
+	if Days.indoors(s.act) and not l.nook.is_empty():
+		var place := _nook_of(l)
+		l.mode = M.OUT
+		l.at = rooms[s.place].spot(place.at)
+		l.yaw = rooms[s.place].yaw_of(place)
+		l.look = l.yaw
+		l.gesture = 0
+		if s.act == Days.Act.WORK:
+			_work(l, s.place)
+		elif not open.has(s.place) and Clock.tick_count > 60 and l.k < l.plan.size() - 1:
+			s.until = Clock.game_s
+		if not out.has(l.one.id):
+			out[l.one.id] = l
+			l.told = []
+			_rank(l)
+		return
 	if Days.indoors(s.act):
 		l.mode = M.IN
 		l.at = walks.door(s.place)
@@ -329,6 +359,62 @@ func _vanish(l: Life) -> void:
 		_real.erase(l)
 		Game.people.drop(l.one.id)
 	l.told = []
+
+
+# ------------------------------------------------------------------------------------------------ rooms one can look into
+## A place in there for them, if it is such a room and one is free: one at the counter, a few at the shelves. Nobody else
+## is seen: they are in the back, as behind every other door.
+func _find_nook(l: Life, s: Days.Step) -> void:
+	l.nook = []
+	if not rooms.has(s.place) or s.act == Days.Act.HOME:
+		return
+	var free := [-1] if s.act == Days.Act.WORK else range((rooms[s.place].row.browse as Array).size())
+	for o in lives:
+		if not o.nook.is_empty() and int(o.nook[0]) == s.place:
+			free.erase(int(o.nook[1]))
+	if not free.is_empty():
+		l.nook = [s.place, free[(l.one.slot + l.k) % free.size()]]
+
+
+func _nook_of(l: Life) -> Dictionary:
+	var row: Dictionary = rooms[l.nook[0]].row
+	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
+
+
+func _way_in(l: Life) -> PackedVector3Array:
+	var room: Object = rooms[l.nook[0]]
+	var out_ := PackedVector3Array([walks.before(l.nook[0], -0.9)])
+	var place := _nook_of(l)
+	for p: Array in place.way:
+		out_.append(room.spot(p))
+	out_.append(room.spot(place.at))
+	return out_
+
+
+## From where they stand in there to the street, empty for anyone who isn't in such a room.
+func _way_out(l: Life) -> PackedVector3Array:
+	if l.nook.is_empty() or not rooms[l.nook[0]].holds(l.at):
+		return PackedVector3Array()
+	var way := _way_in(l)
+	way.reverse()
+	way[0] = l.at
+	if l.mode == M.WALK:               # on the way in or out: the shortest rest of it
+		var k := 0
+		for i in way.size():
+			if i > 0 and way[i].distance_to(l.at) < way[k].distance_to(l.at) or k == 0:
+				k = maxi(i, 1)
+		way = PackedVector3Array([l.at]) + way.slice(k)
+	way.append(walks.before(l.nook[0], 0.5))
+	return way
+
+
+## Gives them a fright they run from. false: not in the middle of something worse.
+func nerve_of(l: Life, from: Vector3) -> bool:
+	if l.mode == M.BODY:
+		return false
+	l.fright = from
+	l.nerve = 0.35 + 0.5 * float(l.one.traits.brave)
+	return true
 
 
 # ------------------------------------------------------------------------------------------------------------------ shops
@@ -391,6 +477,7 @@ func _other_seat(s: Days.Step) -> int:
 
 
 func _leave_seat(l: Life) -> void:
+	l.nook = []
 	if l.seat >= 0:
 		seats.erase(l.seat)
 		l.seat = -1
@@ -748,6 +835,7 @@ func _flee(l: Life) -> void:
 	l.nerve = -1.0
 	l.held = 0.0
 	l.gesture = 0
+	var inside := _way_out(l)
 	_work(l, -1)
 	_leave_seat(l)
 	var away := ((l.at - l.fright) * Vector3(1, 0, 1)).normalized()
@@ -765,7 +853,10 @@ func _flee(l: Life) -> void:
 		return
 	l.fled = true
 	l.scared = 9.0 + 6.0 * (1.0 - float(l.one.traits.brave))
-	_follow(l, PackedVector3Array([l.at]), walks.route(walks.nearest(l.at + away * 5.0), best), PackedVector3Array())
+	if inside.is_empty():
+		_follow(l, PackedVector3Array([l.at]), walks.route(walks.nearest(l.at + away * 5.0), best), PackedVector3Array())
+	else:
+		_follow(l, inside, walks.route(walks.nearest(inside[-1]), best), PackedVector3Array())
 
 
 # --------------------------------------------------------------------------------------------------------------- in the flesh
@@ -813,6 +904,10 @@ func _calm(id: int, at: Vector3) -> void:
 	l.at = at
 	l.fled = false
 	l.told = []
+	l.mode = M.WALK
+	for d: int in rooms:
+		if rooms[d].holds(at):
+			l.nook = [d, -1]           # out the way everyone goes
 	while l.k < l.plan.size() - 1 and l.plan[l.k].until < Clock.game_s + 600.0:
 		l.k += 1
 	_set_out(l)

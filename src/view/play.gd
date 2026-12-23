@@ -39,6 +39,9 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
+const Holdup := preload("res://src/crime/holdup.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
+const RoomView := preload("res://src/view/rooms.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -79,6 +82,8 @@ var beacons: Beacons
 var speech: Speech
 var loads: Loads = null            # smuggled goods, and who wants them
 var runs: Runs = null
+var holdup: Holdup = null          # stores and who robs them
+var rooms := RoomView.new()
 var cargo := CargoView.new()
 var job_hud := JobHud.new()
 var town: Town = null              # null: a map without streets
@@ -122,7 +127,7 @@ func _ready() -> void:
 	cars.read_drive = drive.read
 	add_child(cars)
 	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() if players.spots.data.has("blocks") else [])
+	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Holdup.spares() if players.spots.data.has("blocks") else [])
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
 	if not (players.spots.data.get("gates", []) as Array).is_empty():
@@ -144,6 +149,9 @@ func _ready() -> void:
 			residents = Residents.new()
 			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
 			residents.town = town
+			var inside := Rooms.of(places, doors)
+			for r in inside:
+				residents.rooms[r.door] = r
 			add_child(residents)
 			minds = Minds.new()
 			minds.setup(residents, combat, doors, places.get("props", []))
@@ -159,6 +167,11 @@ func _ready() -> void:
 			runs.police = police
 			add_child(runs)
 			police.loads = loads
+			holdup = Holdup.new()
+			holdup.setup(minds, props, doors, inside, props.spares + Loads.rows.size() * Loads.EACH)
+			holdup.police = police
+			add_child(holdup)
+			rooms.rooms = inside
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -175,6 +188,8 @@ func _ready() -> void:
 	beacons.fleet = fleet
 	beacons.police = police
 	world.add_child(beacons)
+	rooms.world = world
+	world.add_child(rooms)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -237,6 +252,7 @@ func _ready() -> void:
 	if runs != null:
 		job_hud.runs = runs
 		runs.noted.connect(job_hud.note)
+		holdup.noted.connect(job_hud.note)
 	layer.add_child(hud)
 	layer.add_child(car_hud)
 	layer.add_child(prompts)
@@ -287,6 +303,7 @@ func _process(delta: float) -> void:
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	beacons.update(delta, cam.position)
+	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
 	people.update(delta)
@@ -366,6 +383,23 @@ func _converse(me: Body) -> void:
 	for i in range(1, Minds.SAYS.size()):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
+
+
+## In a robbery: what is still needed.
+func _holdup_prompts(list: Array) -> void:
+	var s := holdup.at(players.mine().at()) if holdup != null else null
+	if s == null or s.by != Net.my_peer() or not s.phase in [Holdup.P.FROZEN, Holdup.P.FILL]:
+		return
+	var g: Vector3 = s.room.spot(s.room.row.register) + Vector3.UP * 0.5
+	var p := world.from_world(g.x, g.y, g.z)
+	if cam.is_position_behind(p):
+		return
+	if s.phase == Holdup.P.FILL:
+		list.append({"act": "aim", "text": "KEEP THEM COVERED  %d%%" % roundi(s.filled * 100.0), "hold": false, "at": cam.unproject_position(p)})
+	else:
+		list.append({"act": "say_4", "text": "SHOUT AT THEM", "hold": false, "at": cam.unproject_position(p)})
+		if Controls.hit("say_4") and _near != 0 and _talk == 0:
+			minds.speak(_near, "threaten")
 
 
 func _talk_prompts(list: Array) -> void:
@@ -565,6 +599,7 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("wheel", "MORE", true)
 	elif controls.riding and _seated > 1.5 and _seated < 7.0:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
+	_holdup_prompts(list)
 	prompts.tell(delta, list)
 	if runs != null:
 		var mark := Vector2.INF

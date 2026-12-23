@@ -14,5 +14,6 @@
 	"evading": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"contraband": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"gunrunning": {"grave": 3, "like": -0.2, "days": 4, "loud": 0, "scare": 0},
+	"robbery": {"grave": 3, "like": -1.0, "days": 8, "loud": 9, "scare": 0},
 	"killing": {"grave": 5, "like": -1.0, "days": 14, "loud": 30, "scare": 22}
 }

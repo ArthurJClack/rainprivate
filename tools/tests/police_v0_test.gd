@@ -329,12 +329,11 @@ func _chase() -> void:
 	var t0 := Clock.tick_count
 	while (Clock.tick_count - t0) * Clock.DT < 75.0 and me.mode == Body.Mode.RIDE and close < 25.0:
 		await get_tree().physics_frame
-		for u in police.units:
-			if u.row != null and u.state == S.CHASE:
-				chased += 1.0 / 60.0
-				if u.row.at.distance_to(r.at) < 45.0:
-					close += 1.0 / 60.0
-				break
+		var after := police.units.filter(func(u: Object) -> bool: return u.row != null and u.state == S.CHASE)
+		if not after.is_empty():
+			chased += 1.0 / 60.0
+			if after.any(func(u: Object) -> bool: return u.row.at.distance_to(r.at) < 45.0):      # whichever of them is closest
+				close += 1.0 / 60.0
 		if int(police.me.heat) >= 2:
 			on += 1.0 / 60.0
 		if (Clock.tick_count - t0) % 300 == 0 and Engine.get_physics_frames() % 2 == 0:

@@ -31,6 +31,7 @@ const CALLERS := 2                 # who call the police about one thing
 const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe"]      # what a player can say
 
 signal said(id: int, text: String, s: float)      # on every machine
+signal said_to(peer: int, l: Life, what: String)      # host: a player said something to them
 signal done(what: String, by: int, at: Vector3, case: int, loud: float)      # host: somebody did something, seen or not
 
 ## A witness who hasn't looked yet.
@@ -59,6 +60,7 @@ var talk: Talk
 var rain := 0.0                    # 0 .. 1, until there is weather (1.15)
 var night := false
 var money := Wallet.START          # on every machine: what our own player has on them
+var busy: Dictionary = {}          # Life -> true: somebody else decides what they do (src/crime/holdup.gd)
 var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector2]
 var _glances: Array[Glance] = []
 var _calls: Array[Call] = []
@@ -292,7 +294,9 @@ func _think_of_calling(l: Life, crime: Dictionary, _known: int) -> void:
 	var case := int(crime.case)
 	if int(_callers.get(case, 0)) >= CALLERS or _calls.any(func(c: Call) -> bool: return c.l == l):
 		return
-	if float(l.one.traits.honest) * 0.7 + float(l.one.traits.brave) * 0.3 < (0.42 if not bool(crime.by_ear) else 0.55):
+	if l.post >= 0 and String(crime.what) == "robbery":
+		pass                           # their own till: of course they call
+	elif float(l.one.traits.honest) * 0.7 + float(l.one.traits.brave) * 0.3 < (0.42 if not bool(crime.by_ear) else 0.55):
 		return
 	_callers[case] = int(_callers.get(case, 0)) + 1
 	var c := Call.new()
@@ -309,7 +313,7 @@ func _phone(c: Call, dt: float) -> bool:
 		if l.mode == M.GONE:
 			return false
 		return not _through(c, 9.0)
-	if l.mode == M.BODY or l.scared > 0.0 or l.nerve >= 0.0 or l.gesture == Residents.HANDS:
+	if busy.has(l) or l.mode == M.BODY or l.scared > 0.0 or l.nerve >= 0.0 or l.gesture == Residents.HANDS:
 		c.on = 0.0                     # not now
 		c.wait = maxf(c.wait, 2.0)
 		return true
@@ -381,7 +385,7 @@ func _tick(dt: float) -> void:
 	for l: Life in _aimed.keys():
 		if Clock.tick_count - int(_aimed[l][0]) > 24:
 			_aimed.erase(l)
-			if l.gesture == Residents.HANDS:       # it points somewhere else: run
+			if l.gesture == Residents.HANDS and not busy.has(l):       # it points somewhere else: run
 				var b: Body = players.bodies.get(int(_mood[l].get("by", 0)))
 				l.gesture = 0
 				l.held = 0.0
@@ -395,7 +399,7 @@ func _tick(dt: float) -> void:
 
 ## Everything a resident has to say about the players around them, without anything having happened.
 func _notice(l: Life) -> void:
-	if l.mode == M.BODY or l.scared > 0.0 or l.nerve >= 0.0:
+	if busy.has(l) or l.mode == M.BODY or l.scared > 0.0 or l.nerve >= 0.0:
 		return
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
@@ -518,6 +522,9 @@ func _on_say(peer: int, x: Variant) -> void:
 		return
 	var what: String = SAYS[int(x[1])]
 	var slot := l.one.slot
+	said_to.emit(peer, l, what)
+	if busy.has(l):
+		return
 	var now := Clock.game_s
 	var name_ := who(Players.id_of(peer))
 	var like := memory.opinion(slot, name_, now)

@@ -831,6 +831,11 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0
 				_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * (0.16 + 0.008 * sin(_time * 17.0 + side)), 0.40, -0.12), Vector3(s, -0.3, 0))
+		10:                            # out of the register, into the bag
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				var k := sin(_time * 5.2 + side * PI)
+				_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * (0.02 + 0.10 * k), -0.30 + 0.07 * k, -0.36), Vector3(s, -1, 0.2))
 		3: _arm(1, _at[B.ARM_R] + Vector3(0.02, -0.06, -0.42), Vector3(0.5, -1, 0))
 		4:
 			for side in 2:

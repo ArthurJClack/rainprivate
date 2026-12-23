@@ -29,6 +29,8 @@ class Stray:
 	var age := 0.0
 	var look := 0.0                # s until they look where they are going again
 	var said: Array = []
+	var lead := Callable()         # body -> Cmd: somebody else thinks for them
+	var fires := Callable()
 
 var world: Origin
 var players: Players
@@ -161,8 +163,23 @@ func _physics_process(_delta: float) -> void:
 			continue                   # no ground under them yet
 		if dead and s.body.is_on_floor() and s.body.velocity.length() < 0.05:
 			continue
-		s.body.step(_mind(s, at))
+		var own: Cmd = s.lead.call(s.body) if s.lead.is_valid() and not dead and s.body.mode == Body.Mode.GROUND else null
+		if own == null and s.lead.is_valid() and s.body.mode == Body.Mode.GROUND:
+			s.lead = Callable()        # done with that: from here on like anyone
+		s.body.step(own if own != null else _mind(s, at))
+		if own != null and s.body.shot != null:
+			s.fires.call(s.body)
 	Cost.end(&"strays", t0)
+
+
+## Somebody else decides what one of them does, step by step, until `mind(body)` gives null. fires(body): they shot.
+func lead(id: int, mind: Callable, fires: Callable) -> bool:
+	for s in list:
+		if s.id == id:
+			s.lead = mind
+			s.fires = fires
+			return true
+	return false
 
 
 ## Away from whoever did it, along whatever is open.

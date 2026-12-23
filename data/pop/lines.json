@@ -36,5 +36,10 @@
 	"call": ["Yeah, police? Something just happened down here.", "Hello? I need the police. Right now.", "I want to report something. No, I'll hold."],
 	"call_end": ["They're on their way.", "Okay. Okay. They're coming."],
 	"call_dropped": ["Okay! I'm hanging up! See?", "I wasn't calling anybody!"],
-	"wave": ["Hey!", "Hey there!", "Yo!"]
+	"wave": ["Hey!", "Hey there!", "Yo!"],
+	"till_yes": ["Okay, okay! I'm opening it!", "Take it. It's not my money.", "Easy! I'm doing it, I'm doing it."],
+	"till_freeze": ["...", "I... I can't...", "Oh god. Oh god."],
+	"till_no": ["No.", "Not today. Get out of my store.", "You picked the wrong place."],
+	"till_done": ["That's all of it. Just go.", "It's in the bag. Please leave.", "There. Take it and go."],
+	"till_gun": ["Drop it!", "I warned you!", "Get out! Get OUT!"]
 }

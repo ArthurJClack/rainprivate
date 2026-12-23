@@ -333,7 +333,7 @@ func _side(c: Dictionary, side: String, block: String, at: Vector2i, x0: float, 
 		# Big buildings are rarer than small ones.
 		var lot := {"id": id, "x0": x0, "x1": x1, "z0": z, "z1": minf(z + w, z1), "face": Vector2(-1, 0) if side == "w" else Vector2(1, 0),
 			"style": String(sp.get("style", _draw(r, c.styles))), "use": use, "floors": int(sp.get("floors", lerpf(float(floors[0]), float(floors[1]), pow(r.randf(), 1.6)) + 0.5)),
-			"brand": String(sp.get("brand", "")), "name": String(sp.get("name", "")), "coarse": not inside, "corner": int(k == 0) - int(z + w >= z1 - 0.1),
+			"brand": String(sp.get("brand", "")), "name": String(sp.get("name", "")), "inside": String(sp.get("inside", "")), "coarse": not inside, "corner": int(k == 0) - int(z + w >= z1 - 0.1),
 			"y": street_y(x0 if side == "w" else x1) + LIFT, "seed": Rng.mix(int(d.seed), "lot " + id) & 0x7fffffff, "juris": "city"}
 		lot.beat = _beat((x0 + x1) * 0.5, z + w * 0.5)
 		s.parcels.append(lot)

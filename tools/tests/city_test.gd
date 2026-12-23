@@ -152,8 +152,11 @@ func _guest_sees(me: Body) -> void:
 		ms.append(Cost.avg(&"residents"))
 	Clock.tick.connect(note_down)
 	var t0 := Time.get_ticks_msec()
+	var guest := AT                    # where they stand: people further from them than the net's reach are not theirs to see
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 70_000:
 		await get_tree().physics_frame
+		if play.players.bodies.has(2):
+			guest = (play.players.bodies[2] as Body).at()
 	Clock.tick.disconnect(note_down)
 	await get_tree().create_timer(0.3).timeout
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
@@ -172,13 +175,11 @@ func _guest_sees(me: Body) -> void:
 		for one: Array in look[1]:
 			them[int(String(one[0]))] = Vector3(one[1], one[2], one[3])
 		for id: int in all:
-			if (all[id] as Vector3).distance_to(AT) < 250.0:
+			if (all[id] as Vector3).distance_to(AT) < 250.0 and (all[id] as Vector3).distance_to(guest) < 380.0:
 				if them.has(id):
 					off.append((all[id] as Vector3).distance_to(them[id]))
 				else:
 					lost += 1
-					if lost == 3:
-						prints("  not with the guest:", id & 0xffffffff, "at", all[id], "host has", Game.people.has(id), "told", folk.out[id].told if folk.out.has(id) else [], "known", Game.people._viewers.values().map(func(v: Object) -> Array: return [v.known.get(id), v.sent.get(id), v.dirty.get(id), v.enter.get(id), v.gone.get(id), v.interest.x, v.interest.z]))
 		for id: int in them:
 			ghosts += int(not all.has(id) and not folk.out.has(id) and not play.players.strays.has(id))
 	check(off.size() > 200 and p95(off) < 0.5, "both see the same people in the same places (%d looks, 95%% within %.2f m)" % [off.size(), p95(off)])
