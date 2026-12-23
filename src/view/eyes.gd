@@ -8,6 +8,9 @@ const FOV := 68.0
 
 var shoulder := 1.0
 var blend := 0.0                   # 0 third person .. 1 first
+var zoom := 1.0                    # field of view of the gun in hand, times ours, when aiming all the way
+var ads := 0.0                     # how far that is
+var shake := 0.0
 var _height := 1.6
 var _back := BACK
 var _side := SIDE
@@ -39,23 +42,30 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	_height = lerpf(_height, tall, ease_in.call(12.0))
 	_dip = lerpf(_dip, 0.22 if body.stun > 0.0 else 0.0, ease_in.call(14.0))
 	var turn := Basis(Vector3.UP, yaw)
+	shake *= exp(-11.0 * delta)
 	basis = turn * Basis(Vector3.RIGHT, pitch)
 	var eye := Vector3(feet.x, _y + _height - _dip, feet.z)
 	var inside := eye + turn * Vector3(0, 0.02, -0.1)
 	if blend >= 1.0:
 		position = inside
-		fov = lerpf(fov, FOV + 4.0, ease_in.call(8.0))
+		fov = lerpf(fov, (FOV + 4.0) * lerpf(1.0, zoom, ads), ease_in.call(24.0))
+		basis *= Basis(Vector3.BACK, sin(shake * 31.0) * shake * 0.012)
 		return
 	var speed := Vector2(body.velocity.x, body.velocity.z).length()
 	var aim := body.aiming
 	_side = lerpf(_side, SIDE * shoulder * (1.15 if aim else 1.0), ease_in.call(10.0))
-	fov = lerpf(fov, FOV - 16.0 if aim else FOV + 7.0 * smoothstep(5.0, 7.0, speed), ease_in.call(8.0))
+	fov = lerpf(fov, FOV * minf(zoom, 0.86) - 4.0 if aim else FOV + 7.0 * smoothstep(5.0, 7.0, speed), ease_in.call(8.0))
 	var pivot := eye + Vector3.UP * 0.06
 	var out := _clear(pivot, turn * Vector3(_side, 0, 0))
 	var back := basis * Vector3(0, 0, 1.5 if aim else BACK)
 	var want := _clear(pivot + out, back).length()
 	_back = want if want < _back else lerpf(_back, want, ease_in.call(5.0))
 	position = (pivot + out + basis.z * _back).lerp(inside, smoothstep(0.0, 1.0, blend))
+
+
+## Where the eyes are drawn above the feet, for whoever holds a gun up to them.
+func height() -> float:
+	return _height - _dip
 
 
 ## As much of this move as there is room for.

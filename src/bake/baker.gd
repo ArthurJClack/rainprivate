@@ -17,7 +17,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 6
+const VERSION := 8
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront"]
 ## map -> its layout file, or the script that makes it up
@@ -211,11 +211,14 @@ static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, 
 		d.ground = Terrain.collider(grid, i0, j0)
 		d.surfaces = Terrain.surfaces(grid, coord.x, coord.y)
 		if m != null:
-			var faces := PackedVector3Array()
-			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks", &"paint"]:
-				faces.append_array(m.faces(mat))
-			faces.append_array(m.blocks)
-			d.solid = faces
+			var solid := PackedVector3Array()
+			var kinds := PackedByteArray()
+			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks", &"paint", &"glow"]:
+				m.faces(mat, solid, kinds)
+			solid.append_array(m.blocks)
+			kinds.append_array(m.block_kinds)
+			d.solid = solid
+			d.kinds = kinds
 	if m != null:
 		d.parts.append_array(m.commit())
 	return d

@@ -104,6 +104,8 @@ func place(built: Variant, detail: int) -> Node3D:
 			var cs := CollisionShape3D.new()
 			cs.shape = b.solid
 			root.add_child(cs)
+			root.set_meta(&"kinds", d.kinds)
+			root.set_meta(&"solid", int(b.ground != null))      # which of its shapes they belong to
 		var c: Vector2i = b.coord
 		var cell := Cells.pack(c.x, c.y)
 		_full[cell] = d

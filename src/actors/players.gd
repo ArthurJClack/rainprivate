@@ -18,12 +18,21 @@ const Solids := preload("res://src/world/solids.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Arms := preload("res://src/combat/arms.gd")
+const BEHIND := 0.1                # s in the past that others are shown
+const REWIND := 0.3                # s the host goes back at most to judge a shot: what is shown late plus 200 ms of line
+
+signal fired(peer: int, shot: Arms.Shot, seen: float)      # seen: the tick of the world the shooter had on screen
+signal entered(peer: int)
+signal left(peer: int)
 const NUMBERS := 0xffffff00        # ids no person of the city gets
+const HEAD := 9                    # bytes before the commands: the first one's number, how many, the tick on screen
 const RESEND := 8                  # commands in a packet
 const QUEUE := 24                  # commands a client may be ahead before the oldest go
 const KEEP := 120                  # steps a client can go back
 const SAME := 0.012                # m between the host's result and ours that count as equal
 const SNAP := 1.0                  # m of correction that is shown at once
+const LOOKS := 11                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
 
 var world: Origin
@@ -81,11 +90,17 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_probe.free()
 	Net.quick.off(&"cmds")
 	Net.quick.off(&"you")
 	if Net.is_host():
 		for id: int in Game.people.ids():
 			Game.people.drop(id)
+
+
+## The tick others are drawn at.
+func view_tick() -> float:
+	return Clock.tick_count + Clock.alpha() - (BEHIND if Net.is_host() else maxf(BEHIND, Net.clock.view_delay(2.0 * Clock.DT))) * Clock.TICK_HZ
 
 
 func mine() -> Body:
@@ -108,12 +123,14 @@ func _enter(peer: int) -> void:
 	bodies[peer] = b
 	if Net.is_host() and peer != Net.my_peer():
 		_in[peer] = {"next": 1, "queue": {}, "may": RATE * 0.5, "last": 0, "fresh": false}
+	entered.emit(peer)
 
 
 func _leave(peer: int) -> void:
 	if bodies.has(peer):
 		(bodies[peer] as Body).queue_free()
 		bodies.erase(peer)
+	left.emit(peer)
 	_in.erase(peer)
 	_said.erase(peer)
 	Game.people.drop(id_of(peer))
@@ -130,9 +147,11 @@ func _physics_process(_delta: float) -> void:
 		if _stands(me):
 			var bytes := ((read_input.call() if read_input.is_valid() else Cmd.new()) as Cmd).pack()
 			me.step(Cmd.unpack(bytes))
+			if me.shot != null:
+				fired.emit(Net.my_peer(), me.shot, view_tick())
 			if not Net.is_host():
 				_seq += 1
-				_past.append([_seq, bytes, me.at(), me.mode])
+				_past.append([_seq, bytes, me.at(), me.mode, me.arms.key()])
 				if _past.size() > KEEP:
 					_past.pop_front()
 		if not Net.is_host() and _step % 2 == 0:
@@ -156,18 +175,21 @@ func _stands(b: Body) -> bool:
 
 # --------------------------------------------------------------------------------------------------------- the host
 func _on_cmds(from: int, b: PackedByteArray) -> void:
-	if not _in.has(from) or b.size() < 5:
+	if not _in.has(from) or b.size() < HEAD:
 		return
 	var h: Dictionary = _in[from]
 	var first := b.decode_u32(0)
 	var n := mini(b.decode_u8(4), RESEND)
-	if b.size() != 5 + n * Cmd.SIZE:
+	if b.size() != HEAD + n * Cmd.SIZE:
 		return
 	var q: Dictionary = h.queue
+	var seen := b.decode_float(5)
+	if not is_finite(seen):
+		return
 	for i in n:
 		var seq := first + i
 		if seq >= int(h.next) and seq < int(h.next) + 600 and not q.has(seq):
-			q[seq] = b.slice(5 + i * Cmd.SIZE, 5 + (i + 1) * Cmd.SIZE)
+			q[seq] = [b.slice(HEAD + i * Cmd.SIZE, HEAD + (i + 1) * Cmd.SIZE), seen]
 
 
 func _follow(peer: int) -> void:
@@ -186,7 +208,10 @@ func _follow(peer: int) -> void:
 			if q.size() < 4:
 				break
 			h.next = q.keys().min()
-		b.step(Cmd.unpack(q[h.next]))
+		b.step(Cmd.unpack((q[h.next] as Array)[0]))
+		if b.shot != null:
+			var now := float(Clock.tick_count) + Clock.alpha()
+			fired.emit(peer, b.shot, clampf((q[h.next] as Array)[1], now - REWIND * Clock.TICK_HZ, now))
 		q.erase(h.next)
 		h.last = h.next
 		h.next = int(h.next) + 1
@@ -200,6 +225,7 @@ func _follow(peer: int) -> void:
 		h.fresh = false
 		var out := PackedByteArray([0, 0, 0, 0])
 		out.encode_u32(0, int(h.last))
+		out.append(clampi(ceili(b.health), 0, 100))
 		out.append_array(b.snapshot())
 		Net.quick.send(&"you", out, peer)
 
@@ -221,19 +247,20 @@ func _share(_dt: float) -> void:
 		Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
 
 
-## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot].
+## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun].
 static func looks(b: Body) -> PackedByteArray:
 	var x := PackedByteArray()
-	x.resize(10)
+	x.resize(LOOKS)
 	x.encode_u8(0, roundi(fposmod(b.yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_u8(1, roundi(fposmod(b.look_yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
 	x.encode_u8(3, b.mode | b.stance << 4)
-	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3)
+	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5)
 	x.encode_u8(5, b.gesture)
 	x.encode_u8(6, roundi(b.way_t * 255.0))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
+	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
 	return x
 
 
@@ -242,7 +269,8 @@ func _send_cmds() -> void:
 	var n := mini(_past.size(), RESEND)
 	if n == 0:
 		return
-	var b := PackedByteArray([0, 0, 0, 0, n])
+	var b := PackedByteArray([0, 0, 0, 0, n, 0, 0, 0, 0])
+	b.encode_float(5, view_tick())
 	b.encode_u32(0, int((_past[_past.size() - n] as Array)[0]))
 	for i in range(_past.size() - n, _past.size()):
 		b.append_array((_past[i] as Array)[1] as PackedByteArray)
@@ -253,8 +281,10 @@ func _send_cmds() -> void:
 func _check(me: Body) -> void:
 	var news := _news
 	_news = PackedByteArray()
-	if news.size() < 8:
+	if news.size() < 20:
 		return
+	me.health = news[4]
+	news.remove_at(4)
 	var seq := news.decode_u32(0)
 	while not _past.is_empty() and int((_past[0] as Array)[0]) < seq:
 		_past.pop_front()
@@ -265,21 +295,31 @@ func _check(me: Body) -> void:
 	var was: Array = _past[0]
 	var theirs := Vector3(news.decode_float(8), news.decode_float(12), news.decode_float(16))
 	var off := theirs.distance_to(was[2])
-	if off < SAME and news.decode_u8(4) & 15 == int(was[3]):
+	if off < SAME and news.decode_u8(4) & 15 == int(was[3]) and _same_arms(news, int(was[4])):
 		return
 	var before := me.at()
 	if not me.restore(news.slice(4)):
 		return
 	was[2] = me.at()
 	was[3] = me.mode
+	was[4] = me.arms.key()
 	for i in range(1, _past.size()):
 		var p: Array = _past[i]
 		me.step(Cmd.unpack(p[1]))
 		p[2] = me.at()
 		p[3] = me.mode
+		p[4] = me.arms.key()
 	corrections += 1
 	worst = maxf(worst, off)
 	slip += before - me.at()
 	if slip.length() > SNAP:
 		slip = Vector3.ZERO
 	me.reset_physics_interpolation()
+
+
+var _probe := Body.new()               # somewhere to unpack a state without touching ours
+
+
+func _same_arms(news: PackedByteArray, key: int) -> bool:
+	_probe.world = world
+	return _probe.restore(news.slice(4)) and _probe.arms.key() == key and is_equal_approx(_probe.legs, mine().legs)

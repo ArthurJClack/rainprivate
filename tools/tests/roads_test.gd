@@ -211,7 +211,8 @@ func _ground(src: MapSource) -> void:
 	var bad := 0
 	var tris := 0
 	for id: int in cells:
-		var f: PackedVector3Array = cells[id].faces(&"road")
+		var f := PackedVector3Array()
+		cells[id].faces(&"road", f, PackedByteArray())
 		for i in range(0, f.size(), 3):
 			var up := (f[i + 2] - f[i]).cross(f[i + 1] - f[i])
 			bad += int(up.y < -0.0001)

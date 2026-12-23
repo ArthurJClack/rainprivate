@@ -15,6 +15,16 @@ var pitch := 0.0
 var stance := 0
 var first_person := false
 var shoulder := 1.0
+var slot := 0                      # the gun wanted in hand: Arms.Slot
+var wheel := false                 # held open
+var wheel_at := Vector2.ZERO       # where the pointer is on it, length up to 1
+var target := Vector3.INF          # world: what the crosshair is on
+var barrel := Callable()           # () -> where our bullets start, world
+var help := Vector3.ZERO           # from src/view/assist.gd: yaw and pitch to add, and how much to slow the stick
+var use_loads := false             # the use button on a pad has nothing to use here
+var _push := Vector2.ZERO          # recoil still to come, radians
+var _owe := Vector2.ZERO           # and to be given back
+var _quiet := 9.0                  # s since the last shot
 var _down := 0.0
 var _gone_prone := false
 
@@ -65,7 +75,11 @@ static func key_of(a: String) -> String:
 
 
 func mouse(by: Vector2, zoom: float) -> void:
+	if wheel:
+		wheel_at = (wheel_at + by * 0.012).limit_length(1.0)
+		return
 	yaw = wrapf(yaw - by.x * 0.0022 * zoom, -PI, PI)
+	_owe.y = maxf(_owe.y - maxf(by.y, 0.0) * 0.0022 * zoom, 0.0)     # pulled down by hand: nothing left to give back
 	pitch = clampf(pitch - by.y * 0.0022 * zoom, -1.45, 1.4)
 
 
@@ -73,6 +87,16 @@ func mouse(by: Vector2, zoom: float) -> void:
 func update(delta: float) -> void:
 	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
 	stick *= stick.length()            # finer in the middle
+	wheel = held("wheel")
+	if wheel and stick.length() > 0.3:
+		wheel_at = stick.normalized()
+	if wheel:
+		stick = Vector2.ZERO
+	stick *= 1.0 - help.z
+	if stick != Vector2.ZERO:
+		yaw = wrapf(yaw + help.x, -PI, PI)
+		pitch = clampf(pitch + help.y, -1.45, 1.4)
+	_recoil(delta)
 	yaw = wrapf(yaw - stick.x * PAD_SPEED * delta, -PI, PI)
 	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
 	if hit("view"):
@@ -93,6 +117,29 @@ func update(delta: float) -> void:
 		_gone_prone = false
 
 
+## right and up, degrees.
+func kick(by: Vector2) -> void:
+	_push += Vector2(deg_to_rad(by.x), deg_to_rad(by.y))
+	_quiet = 0.0
+
+
+## Up fast, and part of the way back once the shooting stops.
+func _recoil(delta: float) -> void:
+	_quiet += delta
+	var now := _push * (1.0 - exp(-45.0 * delta))
+	_push -= now
+	_owe += now * 0.6
+	var back := _owe * (1.0 - exp(-7.0 * delta)) if _quiet > 0.09 else Vector2.ZERO
+	_owe -= back
+	yaw = wrapf(yaw - now.x + back.x, -PI, PI)
+	pitch = clampf(pitch + now.y - back.y, -1.45, 1.4)
+
+
+## Which place on the wheel the pointer is at, or -1 in the middle. Clockwise from the top.
+func wheel_slot(places: int) -> int:
+	return posmod(roundi((wheel_at.angle() + PI * 0.5) / TAU * places), places) if wheel_at.length() > 0.35 else -1
+
+
 ## The command for one physics step.
 func command() -> Cmd:
 	var c := Cmd.new()
@@ -107,6 +154,20 @@ func command() -> Cmd:
 	if stance != 0 and hit("jump"):
 		stance = 0
 	c.stance = stance
+	c.slot = slot
+	if not wheel:
+		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP]]:
+			if held(a[0]):
+				c.hands |= int(a[1])
+		if use_loads and Input.is_joy_button_pressed(0, JOY_BUTTON_X):
+			c.hands |= Cmd.H.RELOAD
+	c.aim_yaw = yaw
+	c.aim_pitch = pitch
+	if target != Vector3.INF and barrel.is_valid():
+		var d: Vector3 = target - (barrel.call() as Vector3)
+		if d.length() > 1.0:
+			c.aim_yaw = atan2(-d.x, -d.z)
+			c.aim_pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	for g in range(1, GESTURES.size()):
 		if held(GESTURES[g]):
 			c.gesture = g

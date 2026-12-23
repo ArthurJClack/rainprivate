@@ -10,13 +10,14 @@ var parts: Array = []
 var ground := PackedFloat32Array()
 var solid := PackedVector3Array()
 var surfaces := PackedByteArray()
+var kinds := PackedByteArray()     # per triangle of `solid`: what it is made of, a place in `faces` of data/materials.json
 
 
 func save(path: String) -> int:
 	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return FileAccess.get_open_error()
-	f.store_var([parts, ground, solid, surfaces])
+	f.store_var([parts, ground, solid, surfaces, kinds])
 	var err := f.get_error()
 	f.close()
 	return err
@@ -28,7 +29,7 @@ static func open(path: String) -> RefCounted:
 	if f == null:
 		return null
 	var v: Variant = f.get_var()
-	if not v is Array or (v as Array).size() != 4:
+	if not v is Array or (v as Array).size() != 5:
 		push_error("cell: %s is damaged" % path)
 		return null
 	var d := new()
@@ -36,4 +37,5 @@ static func open(path: String) -> RefCounted:
 	d.ground = v[1]
 	d.solid = v[2]
 	d.surfaces = v[3]
+	d.kinds = v[4]
 	return d

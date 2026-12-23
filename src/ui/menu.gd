@@ -15,7 +15,7 @@ const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTUR
 	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["back", "BACK"]]
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["back", "BACK"]]
 const HINTS := {
-	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, V FIRST PERSON, 1-4 GESTURES, N NIGHT.",
+	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT.",
 	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
 	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
 	"net/address": "TYPE THE HOST'S ADDRESS, THEN ENTER.",

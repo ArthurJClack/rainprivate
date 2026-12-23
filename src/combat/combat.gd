@@ -1,0 +1,452 @@
+extends Node
+## Every bullet in the air and everyone who can be hurt by one.
+##
+##   shooter's machine   their body fires (src/combat/arms.gd): flash, kick, tracer and a guess at the hit, at once
+##   host                the same body fires from the same command; the bullet is judged against where people were on the
+##                       shooter's screen (targets.gd), and what it did goes out as `hurt`
+##   everyone else       hears of the shot and flies the same bullets for show
+##
+## The view listens to the signals. Bullets travel, so a far target has to be led.
+
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Arms := preload("res://src/combat/arms.gd")
+const Guns := preload("res://src/combat/guns.gd")
+const Ballistics := preload("res://src/combat/ballistics.gd")
+const Targets := preload("res://src/combat/targets.gd")
+const Wounds := preload("res://src/combat/wounds.gd")
+const Alley := preload("res://src/combat/range.gd")
+const Origin := preload("res://src/world/origin.gd")
+const Cost := preload("res://src/core/cost.gd")
+const DT := 1.0 / 60.0
+const SOLID := 1 | 16 | 32         # world, vehicles, props
+const HEAR := 1500.0               # m; nobody further away is told about a shot
+const DOWN_FOR := 5.0              # s a player lies there before they are back at the start. Hospitals come with 2.x
+const LIE_FOR := 300.0             # s a dropped gun stays
+const NEAR := 1.3                  # m to pick something up
+const WAIT := 1.0                  # s a bullet hangs where the host still has to load the walls
+
+signal shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: bool)     # someone fired; world
+signal swung(id: int, gun: String)
+signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow
+signal hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool)     # sure: the host's word, not our guess
+signal back(id: int)               # on their feet again
+signal passed(at: Vector3, speed: float)       # a bullet went by close to the camera
+
+class Flight:
+	var b: Ballistics.Bullet
+	var seen := 0.0                # tick on the shooter's screen when it left
+	var real := false              # it can hurt: only on the host
+	var mine := false
+	var waited := 0.0
+	var done: Dictionary = {}      # ids it already went through, and the shooter
+
+var world: Origin
+var players: Players
+var targets := Targets.new()
+var wounds: Dictionary = {}        # host: id -> Wounds
+var drops: Dictionary = {}         # number -> {gun, mag, spare, x, y, z, yaw, age}
+var range_: Alley = null
+var ear := Vector3.INF             # where bullets are heard passing, world; the view sets it
+var flying: Array[Flight] = []
+var _down: Dictionary = {}         # host: id -> s left
+var _next_drop := 1
+
+
+func setup(p_world: Origin, p_players: Players, map: String) -> void:
+	world = p_world
+	players = p_players
+	Guns.prepare()
+	Ballistics.prepare()
+	range_ = Alley.load_map(map)
+
+
+func _ready() -> void:
+	process_physics_priority = -5      # after everyone has moved
+	Net.quick.on(&"shot", _heard)
+	Net.calls.on(&"hurt", _told)
+	Net.calls.on(&"back", func(_from: int, id: int) -> void: _is_back(id))
+	Net.calls.on(&"drops", func(_from: int, d: Dictionary) -> void: drops = d)
+	Net.player_ready.connect(_welcome)
+	Clock.tick.connect(_remember)
+	players.fired.connect(_fired)
+	players.entered.connect(_enter)
+	players.left.connect(func(peer: int) -> void:
+		var id := Players.id_of(peer)
+		targets.drop(id)
+		wounds.erase(id)
+		_down.erase(id))
+	if range_ != null:
+		range_.build(world)
+		for id: int in range_.dummies:
+			if Net.is_host():
+				wounds[id] = Wounds.new()
+	for peer: int in players.bodies:
+		_enter(peer)
+
+
+func _exit_tree() -> void:
+	Net.quick.off(&"shot")
+	for n: StringName in [&"hurt", &"back", &"drops"]:
+		Net.calls.off(n)
+
+
+func _enter(peer: int) -> void:
+	var b: Body = players.bodies[peer]
+	b.offers = near
+	if Net.is_host():
+		b.gives = _give
+		wounds[Players.id_of(peer)] = Wounds.new()
+		if range_ != null:
+			for g: String in range_.start:
+				b.arms.take(g)
+
+
+func _welcome(peer: int) -> void:
+	Net.calls.send(&"drops", drops, peer)
+	for id: int in _down:
+		Net.calls.send(&"hurt", [id, 0, 0, 0.0, 0.0, Vector3.ZERO], peer)
+
+
+# ------------------------------------------------------------------------------------------------- things to pick up
+## The gun someone at this spot could take: {gun, mag, spare, id}, id 0 = the range's table, which never runs out.
+func near(at: Vector3) -> Dictionary:
+	var best := {}
+	var d := NEAR
+	for n: int in drops:
+		var g: Dictionary = drops[n]
+		var far := at.distance_to(Vector3(g.x, g.y, g.z))
+		if far < d:
+			d = far
+			best = {"gun": g.gun, "mag": g.mag, "spare": g.spare, "id": n}
+	if range_ != null and best.is_empty():
+		for g: Dictionary in range_.guns:
+			var far := Vector2(at.x - float(g.x), at.z - float(g.z)).length()
+			if far < d and absf(at.y - range_.y) < 1.5:
+				d = far
+				best = {"gun": g.gun, "mag": -1, "spare": -1, "id": 0}
+	return best
+
+
+## Host: someone took something, dropped something, or both.
+func _give(b: Body, taken: Dictionary, left_: Dictionary) -> void:
+	if int(taken.get("id", 0)) != 0:
+		drops.erase(int(taken.id))
+	if not left_.is_empty():
+		var p := b.at() + b.forward() * 0.45
+		var hit_ := _wall(p + Vector3.UP * 0.9, p + Vector3.DOWN * 4.0)
+		if not hit_.is_empty():
+			p = hit_.at
+		drops[_next_drop] = {"gun": left_.gun, "mag": left_.mag, "spare": left_.spare, "x": p.x, "y": p.y, "z": p.z, "yaw": b.yaw, "age": 0.0}
+		_next_drop += 1
+	if int(taken.get("id", 0)) != 0 or not left_.is_empty():
+		Net.calls.send(&"drops", drops)
+
+
+# ----------------------------------------------------------------------------------------------------------- shooting
+func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
+	var b: Body = players.bodies[peer]
+	var id := Players.id_of(peer)
+	var g := Guns.row(s.gun)
+	var from := b.barrel()
+	var seed_ := hash([peer, s.count, s.gun])
+	if s.melee:
+		_swing(id, b, g, seen, peer == Net.my_peer())
+		if Net.is_host():
+			_tell(id, s.gun, from, b.aim_dir(), 0.0, 0, peer)
+		return
+	_loose(id, s.gun, from, b.aim_dir(), s.cone, seed_, seen, Net.is_host(), peer == Net.my_peer())
+	if Net.is_host():
+		_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, peer)
+		Events.post(&"shot_fired", [{"by": id, "gun": s.gun, "x": from.x, "y": from.y, "z": from.z, "loud": float(g.loud), "tick": Clock.tick_count}])
+
+
+func _loose(id: int, gun: String, from: Vector3, dir: Vector3, cone: float, seed_: int, seen: float, real: bool, mine: bool) -> void:
+	var g := Guns.row(gun)
+	var rays := Guns.rays(g, dir, cone, seed_)
+	shot.emit(id, gun, from, rays, mine)
+	for i in rays.size():
+		var f := Flight.new()
+		f.b = Ballistics.bullet(Guns.calibers[g.caliber], from, rays[i], float(g.v0))
+		f.b.shooter = id
+		f.b.gun = gun
+		f.b.pellet = i
+		f.b.seed_ = seed_ + i
+		f.seen = seen
+		f.real = real
+		f.mine = mine
+		f.done[id] = true
+		flying.append(f)
+		_fly(f)                        # the first step at once: whatever is close is hit on this frame
+
+
+## Everyone but the shooter, who already saw it.
+func _tell(id: int, gun: String, from: Vector3, dir: Vector3, cone: float, seed_: int, shooter: int) -> void:
+	var out := PackedByteArray()
+	out.resize(37)
+	out.encode_s64(0, id)
+	out.encode_u8(8, Guns.number(gun))
+	for i in 3:
+		out.encode_float(9 + i * 4, from[i])
+		out.encode_half(21 + i * 2, dir[i])
+	out.encode_half(27, cone)
+	out.encode_s64(29, seed_)
+	for peer: int in Net.players:
+		var near_ := Net.interest_of(peer)
+		if peer != shooter and peer != Net.my_peer() and Net.is_ready(peer) and near_ != null and near_.distance(from.x, from.z) < HEAR:
+			Net.quick.send(&"shot", out, peer)
+
+
+func _heard(_from: int, b: PackedByteArray) -> void:
+	if b.size() != 37:
+		return
+	var id := b.decode_s64(0)
+	var gun := Guns.id_of(b.decode_u8(8))
+	var g := Guns.row(gun)
+	if g.is_empty():
+		return
+	if not g.has("caliber"):
+		swung.emit(id, gun)
+		return
+	var from := Vector3(b.decode_float(9), b.decode_float(13), b.decode_float(17))
+	var dir := Vector3(b.decode_half(21), b.decode_half(23), b.decode_half(25)).normalized()
+	_loose(id, gun, from, dir, b.decode_half(27), b.decode_s64(29), players.view_tick(), false, false)
+
+
+func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
+	swung.emit(id, "" if g.is_empty() else b.arms.gun())
+	var from := b.barrel()
+	var dir := b.aim_dir()
+	var side := dir.cross(Vector3.UP).normalized()
+	for a: float in [0.0, 0.22, -0.22, 0.45, -0.45]:
+		var to := from + (dir + side * a + Vector3.DOWN * absf(a) * 0.3).normalized() * float(g.reach)
+		var wall := _wall(from, to)
+		var t := targets.trace(from, to if wall.is_empty() else wall.at, seen, {id: true})
+		if not t.is_empty():
+			_land(id, int(t.id), int(t.zone), t.at, float(g.harm) * (1.8 if int(t.zone) == Targets.Zone.HEAD else 1.0), Net.is_host(), mine)
+			struck.emit(t.at, -dir, "flesh", "blow", null)
+			return
+		if a == 0.0 and not wall.is_empty():
+			struck.emit(wall.at, wall.normal, wall.material, "blow", null)
+
+
+# ------------------------------------------------------------------------------------------------------------ flight
+func _physics_process(_delta: float) -> void:
+	var t0 := Cost.begin()
+	if not Net.is_host():
+		_see()
+	for i in range(flying.size() - 1, -1, -1):
+		if not _fly(flying[i]):
+			flying[i] = flying[-1]
+			flying.pop_back()
+	if Net.is_host():
+		_care()
+	Cost.end(&"combat", t0)
+
+
+## Host, every tick: where everyone is.
+func _remember(_dt: float) -> void:
+	if not Net.is_host():
+		return
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		targets.put(Players.id_of(peer), Clock.tick_count, b.at(), b.yaw, Targets.shape_of(b.mode, b.stance))
+	if range_ != null:
+		for id: int in range_.dummies:
+			var d: Dictionary = range_.dummies[id]
+			targets.put(id, Clock.tick_count, d.at, d.yaw, 2 if _down.has(id) else int(d.shape))
+
+
+## Client: where everyone is on this screen.
+func _see() -> void:
+	var tick := players.view_tick()
+	var here: Dictionary = {}
+	for id: int in Game.people.ids():
+		var x := Game.people.extra(id)
+		if x.size() != Players.LOOKS or id == Players.id_of(Net.my_peer()):
+			continue
+		var p := Game.people.position(id, tick)
+		targets.put(id, tick, Vector3(p[0], p[1], p[2]), x[0] / 256.0 * TAU, Targets.shape_of(x[3] & 15, x[3] >> 4))
+		here[id] = true
+	var me := players.mine()
+	if me != null:
+		here[Players.id_of(Net.my_peer())] = true
+		targets.put(Players.id_of(Net.my_peer()), tick, me.at(), me.yaw, Targets.shape_of(me.mode, me.stance))
+	if range_ != null:
+		for id: int in range_.dummies:
+			var d: Dictionary = range_.dummies[id]
+			here[id] = true
+			targets.put(id, tick, d.at, d.yaw, 2 if _down.has(id) else int(d.shape))
+	for id: int in targets.ids():
+		if not here.has(id):
+			targets.drop(id)
+
+
+## False when it is over.
+func _fly(f: Flight) -> bool:
+	if f.waited < 0.0:
+		return false
+	if f.real and players.solids != null and f.waited < WAIT and not players.solids.want(f.b.at.x, f.b.at.z):
+		f.waited += DT
+		return true
+	var on := Ballistics.step(f.b, DT, _wall, _struck, _visit.bind(f))
+	if not on:
+		f.waited = -1.0
+	return on
+
+
+func _struck(b: Ballistics.Bullet, at: Vector3, normal: Vector3, material: String, what: String) -> void:
+	struck.emit(at, normal, material, what, b)
+
+
+## Whoever is on this stretch, in order. True if one of them stopped it.
+func _visit(b: Ballistics.Bullet, from: Vector3, to: Vector3, f: Flight) -> bool:
+	if ear != Vector3.INF and not f.mine and to != from:
+		var near_ := Geometry3D.get_closest_point_to_segment(ear, from, to)
+		if near_.distance_to(ear) < 4.0 and near_ != from and near_ != to:
+			passed.emit(near_, b.vel.length())
+	for n in 4:
+		var t := targets.trace(from, to, f.seen + b.age * Clock.TICK_HZ, f.done)
+		if t.is_empty():
+			return false
+		f.done[t.id] = true
+		b.at = t.at
+		_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()), f.real, f.mine)
+		struck.emit(t.at, -b.vel.normalized(), "flesh", "in", b)
+		var cost := Ballistics.through(Ballistics.materials.flesh, b.area)
+		var e := b.energy()
+		if cost >= e:
+			return true
+		b.vel *= sqrt((e - cost) / e)
+		from = t.at
+	return true
+
+
+## World coordinates in, {} or {at, normal, material} out.
+func _wall(from: Vector3, to: Vector3) -> Dictionary:
+	if from.is_equal_approx(to):
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(world.from_world(from.x, from.y, from.z), world.from_world(to.x, to.y, to.z), SOLID)
+	q.hit_back_faces = false
+	q.hit_from_inside = false
+	var h := world.get_world_3d().direct_space_state.intersect_ray(q)
+	var out := {}
+	if not h.is_empty():
+		var p: Vector3 = h.position
+		out = {"at": Vector3(p.x + world.offset_x, p.y, p.z + world.offset_z), "normal": h.normal, "material": material_of(h)}
+	if from.y > 0.0 and to.y < 0.0 and (out.is_empty() or (out.at as Vector3).y < 0.0):
+		out = {"at": from.lerp(to, from.y / (from.y - to.y)), "normal": Vector3.UP, "material": "water"}
+	return out
+
+
+## What a ray hit is made of: the thing's own word, or the cell's list.
+static func material_of(h: Dictionary) -> String:
+	var c := h.collider as Object
+	if c == null:
+		return "concrete"
+	if c.has_meta(&"material"):
+		return String(c.get_meta(&"material"))
+	if not c.has_meta(&"kinds"):
+		return "concrete"
+	if int(h.shape) != int(c.get_meta(&"solid")):
+		return "dirt"
+	var kinds: PackedByteArray = c.get_meta(&"kinds")
+	var i := int(h.face_index)
+	return Ballistics.face_name(kinds[i]) if i >= 0 and i < kinds.size() else "concrete"
+
+
+# ------------------------------------------------------------------------------------------------------- who is hurt
+func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, mine: bool) -> void:
+	if not real:
+		if mine:
+			hit.emit(id, zone, at, by, amount, -1.0, false)
+		return
+	var w: Wounds = wounds.get(id)
+	if w == null or w.down():
+		return
+	w.hurt(zone, amount)
+	_report(id, zone, by, amount, w, at)
+
+
+## Host: to everyone, itself included.
+func _report(id: int, zone: int, by: int, amount: float, w: Wounds, at: Vector3) -> void:
+	if w.down():
+		_fall(id)
+	Net.calls.send(&"hurt", [id, zone, by, amount, w.health, at])
+
+
+func _told(_from: int, d: Array) -> void:
+	if float(d[4]) <= 0.0 and not Net.is_host():
+		_down[int(d[0])] = 0.0
+	if int(d[2]) != 0:
+		hit.emit(int(d[0]), int(d[1]), d[5], int(d[2]), float(d[3]), float(d[4]), true)
+
+
+func _fall(id: int) -> void:
+	_down[id] = Alley.DOWN_FOR if range_ != null and range_.dummies.has(id) else DOWN_FOR
+	var b := _body(id)
+	if b != null:
+		if b.arms.cur != 0:
+			_give(b, {}, b.arms.let_go())
+		b.fall()
+
+
+func _body(id: int) -> Body:
+	return players.bodies.get(Players.peer_of(id))
+
+
+## Host, every step: bleeding, healing, getting up, and walls ahead of far shooters.
+func _care() -> void:
+	for id: int in wounds:
+		var w: Wounds = wounds[id]
+		if w.down():
+			continue
+		w.step(DT)
+		var b := _body(id)
+		if b != null:
+			b.health = w.health
+			b.legs = w.legs()
+		if w.down():
+			_report(id, Targets.Zone.CHEST, id, 0.0, w, b.at() if b != null else Vector3.ZERO)
+	for id: int in _down.keys():
+		_down[id] = float(_down[id]) - DT
+		if float(_down[id]) > 0.0:
+			continue
+		(wounds[id] as Wounds).mend()
+		var b := _body(id)
+		if b != null:
+			var s: Dictionary = players.spawns[0]
+			b.rise()
+			b.velocity = Vector3.ZERO
+			b.put(Vector3(float(s.x), float(s.y) + 0.1, float(s.z)))
+		Net.calls.send(&"back", id)
+	if Engine.get_physics_frames() % 10 == 0:
+		_look_ahead()
+	if Engine.get_physics_frames() % 60 == 0:
+		var gone := false
+		for n: int in drops.keys():
+			drops[n].age = float(drops[n].age) + 1.0
+			if float(drops[n].age) > LIE_FOR:
+				drops.erase(n)
+				gone = true
+		if gone:
+			Net.calls.send(&"drops", drops)
+
+
+func _look_ahead() -> void:
+	if players.solids == null:
+		return
+	for b: Body in players.bodies.values():
+		if b.arms.armed() and b.ready_to_fire():
+			for d in range(60, 301, 60):
+				var p := b.barrel() + b.aim_dir() * d
+				players.solids.want(p.x, p.z)
+
+
+func _is_back(id: int) -> void:
+	_down.erase(id)
+	back.emit(id)
+
+
+func is_down(id: int) -> bool:
+	return _down.has(id)

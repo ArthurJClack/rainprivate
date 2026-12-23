@@ -5,18 +5,31 @@ extends Node3D
 
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const Body := preload("res://src/actors/body.gd")
+const Guns := preload("res://src/combat/guns.gd")
+const GunMesh := preload("res://src/view/gun_mesh.gd")
 const B := Mesh_.B
 const THIGH := 0.42
 const SHIN := 0.41
 const ARM := 0.28
 const FORE := 0.26
 const ANKLE := 0.08
+const FIST := Vector3(1.0, 0.62, 1.05)
 const SWITCH := 0.16               # s to blend from one kind of movement to the next
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
 
 var skel: Skeleton3D
 var face: MeshInstance3D
 var headless := false              # first person: everything but the head
+var gun := ""                      # what is in the hands; "" = nothing
+var loading := false
+var _held: MeshInstance3D
+var _up := 0.0                     # 0 the gun is lowered .. 1 held up
+var _sights := 0.0
+var _load := 0.0                   # s into a reload
+var _jolt := 0.0                   # from the last shot
+var _swing_t := 1.0                # through a blow
+var _hurt := Vector3.ZERO          # the push of the last hit, body space
+var _fell := 0.0
 var _mesh: MeshInstance3D
 var _phase := 0.0
 var _time := 0.0
@@ -39,10 +52,13 @@ var _at: Array[Vector3] = []       # and where the bones are
 static func outfit(s: int) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("outfit%d" % s)
-	var pick := func(list: Array, k: float = 1.5) -> Color: return Color(String(list[r.randi() % list.size()])).srgb_to_linear() * k
+	var pick := func(list: Array, k: float = 1.5, vivid: float = 1.0) -> Color:
+		var c := Color(String(list[r.randi() % list.size()])).srgb_to_linear() * k
+		var grey := c.get_luminance()
+		return Color(grey, grey, grey).lerp(c, vivid)
 	return {"top": pick.call(["3f4a3a", "5a2f2a", "2f3d4f", "6a5a3c", "3a3a3e", "7a4a2a", "46585c", "8a7a55"]), "under": pick.call(["b0aca0", "2a2a2c", "6d3a34", "4a5a66"]),
 		"pants": pick.call(["2c3444", "3a3632", "4a4438", "23262b", "55503f"]), "shoes": pick.call(["2a211b", "1b1b1d", "54402c", "8a867c"]),
-		"skin": pick.call(["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"], 0.8), "hair": pick.call(["17120e", "35241a", "5c4028", "8a6a42", "6e6a66", "4a1f12"], 1.0),
+		"skin": pick.call(["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"], 0.8, 0.6), "hair": pick.call(["17120e", "35241a", "5c4028", "8a6a42", "6e6a66", "4a1f12"], 1.0),
 		"hat": ["", "", "beanie", "cap"][r.randi() % 4], "hat_color": pick.call(["2b3a30", "3b2a26", "26303c", "6a4a24", "1e1e20"]),
 		"bulk": r.randf_range(0.9, 1.18), "beard": 1.0 if r.randf() < 0.3 else 0.0, "seed": s}
 
@@ -135,16 +151,26 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.LADDER: _ladder(float((look.at as Vector3).y))
 		Body.Mode.SWIM: _swim(delta, bool(look.get("under", false)), float(look.pitch))
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
+		Body.Mode.DOWN: _fall(delta)
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
 			else:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	if bool(look.aiming) and mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] and stance != Body.Stance.PRONE:
-		_aim(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	if mode != Body.Mode.DOWN:
+		_fell = 0.0
+	hold(String(look.get("gun", "")))
+	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
+	if gun != "" and free:
+		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
+	elif _swing_t < 1.0 and free:
+		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0:
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	if _held != null:
+		_held.visible = free and not bool(look.get("scoped", false))
+	_hurt *= exp(-7.0 * delta)
 	_apply()
 
 
@@ -160,6 +186,8 @@ func _apply() -> void:
 		if k < 1.0 and _from.size() > i:
 			q = _from[i].slerp(q, k)
 		_now[i] = q
+		if i == B.CHEST and _hurt.length() > 0.01:
+			q = Quaternion(Basis(Vector3(_hurt.z, 0.0, -_hurt.x).normalized(), _hurt.length() * 0.35)) * q
 		skel.set_bone_pose_rotation(i, q)
 
 
@@ -389,12 +417,129 @@ func _prone(delta: float) -> void:
 		_leg(side, Vector3(s * (0.16 + 0.1 * maxf(-c, 0.0)), 0.08, 1.12 + c), -1.3, Vector3(s, -0.2, 0))
 
 
-## No weapon yet (1.4): both hands up where one will be.
-func _aim(yaw: float, pitch: float) -> void:
-	var dir := Basis(Vector3.UP, clampf(yaw, -1.0, 1.0)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD
-	var mid := (_at[B.ARM_L] + _at[B.ARM_R]) * 0.5 + Vector3.UP * 0.02
-	_arm(1, mid + dir * 0.5 + Vector3(0.04, 0, 0), Vector3(0.5, -1, 0))
-	_arm(0, mid + dir * 0.46 + Vector3(-0.03, -0.03, 0), Vector3(-0.6, -1, 0))
+# ------------------------------------------------------------------------------------------------------ guns in hand
+func hold(id: String) -> void:
+	if id == gun:
+		return
+	gun = id
+	_up = 0.0
+	if _held != null:
+		_held.queue_free()
+		_held = null
+		for h: int in [B.HAND_L, B.HAND_R]:
+			skel.set_bone_pose_scale(h, Vector3.ONE)
+	if gun != "":
+		_held = MeshInstance3D.new()
+		_held.mesh = GunMesh.of(gun)
+		add_child(_held)
+
+
+## The mouth of the gun, in the space above us. INF with nothing in hand.
+func muzzle() -> Vector3:
+	return transform * (_held.transform * Guns.vec(Guns.row(gun).muzzle)) if _held != null else Vector3.INF
+
+
+func kick(id: String) -> void:
+	_up = 1.0
+	_jolt = minf(_jolt * 0.4 + 0.5 + float((Guns.row(id).kick as Array)[0]) * 0.2, 1.6)
+
+
+func swing() -> void:
+	_swing_t = 0.0
+
+
+## dir: the way the hit pushes, in the space above us.
+func flinch(dir: Vector3, strong: float, _zone: int) -> void:
+	_hurt = (basis.transposed() * Vector3(dir.x, 0.0, dir.z)).normalized() * strong
+
+
+## Two hands on a gun: down while walking about, up when it is wanted. The gun goes where the look goes and the arms
+## follow it, so it points at the crosshair in both views.
+func _weapon(delta: float, look: Dictionary, yaw: float, prone: bool) -> void:
+	var g := Guns.row(gun)
+	var first := bool(look.get("first", false))
+	var melee := not g.has("caliber")
+	var want := 1.0 if first or prone or bool(look.aiming) or bool(look.get("raised", false)) else 0.0
+	loading = bool(look.get("loading", false))
+	_up = move_toward(_up, 0.0 if melee else want, delta / 0.16)
+	_sights = move_toward(_sights, 1.0 if bool(look.aiming) and not loading else 0.0, delta / (0.13 + 0.03 * float(g.weight)))
+	_jolt *= exp(-13.0 * delta)
+	_load = _load + delta if loading else 0.0
+	var long := String(g.slot) == "long"
+	var dir := Basis(Vector3.UP, clampf(yaw, -1.3, 1.3)) * Basis(Vector3.RIGHT, float(look.pitch))
+	var eye: Vector3 = Vector3(0, float(look.eye), 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0.02, -0.1) if look.has("eye") else _at[B.HEAD] + Vector3(0, 0.085, -0.04)
+	var s := smoothstep(0.0, 1.0, _sights)
+	var hip := Vector3(0.11, -0.19, -0.27) if long else Vector3(0.1, -0.17, -0.4)
+	var on := Vector3(0.0 if first else 0.035, -GunMesh.sight(gun), -0.2 if long else -0.43)
+	var up := Transform3D(dir, eye + dir * hip.lerp(on, s))
+	# Lowered: a long gun across the body, a pistol down at the side with the arm.
+	var c := _g[B.CHEST]
+	var low: Transform3D
+	if long:
+		low = Transform3D(c * Basis(Vector3.UP, 0.85) * Basis(Vector3.RIGHT, -0.62), _at[B.CHEST] + c * Vector3(0.13, -0.12, -0.24))
+	else:
+		var hand := _g[B.HAND_R]
+		low = Transform3D(hand * Basis(Vector3.RIGHT, -1.35 if not melee else 0.35), _at[B.HAND_R] + hand * Vector3(0, -0.07, 0))
+	if melee and _swing_t < 1.0:
+		low = _blow(delta, yaw, float(look.pitch))
+	var at := low.interpolate_with(up, smoothstep(0.0, 1.0, _up))
+	if loading:
+		var tip := smoothstep(0.0, 0.18, _load)
+		at.basis = at.basis * Basis(Vector3.BACK, 0.42 * tip) * Basis(Vector3.RIGHT, 0.22 * tip)
+		at.origin += at.basis * Vector3(0, -0.04, 0.03) * tip
+	at.origin += at.basis * Vector3(0, 0.012, 0.055) * _jolt * (0.55 if first and _sights > 0.5 else 1.0)
+	at.basis = at.basis * Basis(Vector3.RIGHT, 0.10 * _jolt * (0.3 if first and _sights > 0.5 else 1.0))
+	_held.transform = at
+	_arm(1, at * Vector3(0.004, -0.035, 0.085), Vector3(0.7, -1, 0.1))
+	if _up > 0.4 or long:
+		_g[B.HAND_R] = _along(at.basis * Vector3(-0.1, 0.35, -1.0), at.basis.y)
+	if long or _up > 0.4:
+		var off := at * (Guns.vec(g.off) + (Vector3(-0.03, -0.045, 0.05) if long else Vector3(-0.03, -0.035, 0.055)))
+		# As far along the gun as the arm is long.
+		var near := at * Vector3(-0.03, -0.045, -0.06)
+		for i in 6:
+			if off.distance_to(_at[B.ARM_L]) > (ARM + FORE) * 0.97:
+				off = off.lerp(near, 0.2)
+		if loading:
+			# Down to the belt and back with a new one, over and over for shells.
+			var beat := fposmod(_load / float(g.reload), 1.0)
+			var belt := _at[B.HIPS] + Vector3(-0.17, 0.08, -0.1)
+			var well := at * Vector3(-0.02, -0.06, -0.09 if long else 0.01)
+			off = well.lerp(belt, sin(smoothstep(0.1, 0.85, beat) * PI))
+		_arm(0, off, Vector3(-0.7, -1, 0.0))
+	for h: int in [B.HAND_L, B.HAND_R]:
+		skel.set_bone_pose_scale(h, FIST)
+
+
+## Right hand from over the shoulder down across.
+func _blow(delta: float, yaw: float, pitch: float) -> Transform3D:
+	_swing_t = minf(_swing_t + delta / 0.42, 1.0)
+	var t := _swing_t
+	var turn := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2)) * Basis(Vector3.RIGHT, pitch * 0.6)
+	var hit := smoothstep(0.12, 0.42, t)
+	var home := smoothstep(0.55, 1.0, t)
+	var at := Vector3(0.3, 0.22, 0.05).lerp(Vector3(-0.12, -0.12, -0.5), hit).lerp(Vector3(0.24, -0.35, -0.12), home)
+	return Transform3D(turn * Basis(Vector3.BACK, lerpf(-0.3, 0.7, hit) * (1.0 - home)) * Basis(Vector3.RIGHT, lerpf(lerpf(0.9, -1.7, hit), -0.6, home)), _at[B.CHEST] + turn * at)
+
+
+func _punch(delta: float, yaw: float, pitch: float) -> void:
+	_swing_t = minf(_swing_t + delta / 0.34, 1.0)
+	var out := sin(smoothstep(0.0, 1.0, _swing_t) * PI)
+	var dir := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD
+	_arm(1, _at[B.ARM_R] + Vector3(0.0, -0.12, -0.16).lerp(dir * 0.53 + Vector3(-0.1, 0, 0), out), Vector3(0.6, -0.8, 0.2))
+	_arm(0, _at[B.ARM_L] + Vector3(0.05, -0.02, -0.26), Vector3(-0.6, -1, 0))
+
+
+## Shot down: over backwards and flat. Ragdolls come with 1.8c.
+func _fall(delta: float) -> void:
+	_fell = minf(_fell + delta / 0.55, 1.0)
+	var k := _fell * _fell
+	var b := Basis(Vector3.RIGHT, k * (PI * 0.5 - 0.06))
+	_torso(Vector3(0, lerpf(0.9, 0.13, k), 0.25 * k), b, b * Basis(Vector3.RIGHT, -0.1 * (1.0 - k)), b)
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_leg(side, Vector3(s * lerpf(0.1, 0.2 + 0.08 * side, k), lerpf(ANKLE, 0.07, k), lerpf(0.0, -0.55 + 0.12 * side, k)), 0.9 * k, Vector3(s * 0.4, 1, -0.4))
+		_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * lerpf(0.15, 0.42, k), lerpf(-0.3, -0.06, k), lerpf(-0.3, 0.12 * s, k)), Vector3(s, 0.2, 0.3))
 
 
 func _gesture(g: int, yaw: float, pitch: float) -> void:

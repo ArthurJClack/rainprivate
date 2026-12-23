@@ -8,9 +8,10 @@ extends CharacterBody3D
 const Origin := preload("res://src/world/origin.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
+const Arms := preload("res://src/combat/arms.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -62,10 +63,19 @@ var stun := 0.0                    # s of recovering from a hard landing
 var way_t := 1.0                   # 0..1 through a climb
 var way_high := false              # a pull up rather than a vault
 var wall := Vector3.ZERO           # in cover: out of the wall
+var arms := Arms.new()
+var shot: Arms.Shot = null         # what the last step fired
+var aim_yaw := 0.0                 # from barrel() to what the crosshair is on
+var aim_pitch := 0.0
+var health := 100.0                # shown; src/combat/combat.gd keeps the real one on the host
+var legs := 1.0                    # how well they carry: less with a bullet in one
+var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
+var gives := Callable()            # host: (body, offer or {}, what went back on the ground or {})
 var _way: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]      # world: from, over, to
 var _way_s := 0.4
 var _way_v := Vector3.ZERO         # speed to leave with
 var _held := 0                     # last step's buttons
+var _hands := 0
 var _air := 0.0                    # s since the ground
 var _jump := 9.0                   # s since jump was pressed
 var _rest := 9.0                   # s since sprinting
@@ -107,15 +117,45 @@ func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
+## Gun held up, down the sights or just after a shot: faces the camera and doesn't sprint.
+func ready_to_fire() -> bool:
+	return aiming or arms.raised > 0.0
+
+
+## Where bullets start, world. Behind a corner that is out past it, or you'd shoot the wall you lean on.
+func barrel() -> Vector3:
+	var p := at() + Vector3.UP * (eye() - 0.06)
+	if mode != Mode.COVER or stance != Stance.STAND:
+		return p
+	var along := wall.cross(Vector3.UP)
+	var look := Vector3(-sin(look_yaw), 0.0, -cos(look_yaw))
+	if look.dot(wall) > -0.1:
+		return p
+	for s: float in ([1.0, -1.0] if look.dot(along) >= 0.0 else [-1.0, 1.0]):
+		var out := p + along * s * 0.62
+		if _ray(p, out).is_empty() and _ray(out, out - wall * 1.4).is_empty():
+			return out
+	return p
+
+
+func aim_dir() -> Vector3:
+	return Basis(Vector3.UP, aim_yaw) * Basis(Vector3.RIGHT, aim_pitch) * Vector3.FORWARD
+
+
 # ------------------------------------------------------------------------------------------------------------- a step
 func step(c: Cmd) -> void:
 	var pressed := c.buttons & ~_held
 	_held = c.buttons
+	var hands := c.hands & ~_hands
+	_hands = c.hands
+	shot = null
+	aim_yaw = c.aim_yaw
+	aim_pitch = c.aim_pitch
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
 	aiming = c.buttons & Cmd.B.AIM != 0 and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
-	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] else 0
+	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	_jump = 0.0 if pressed & Cmd.B.JUMP else minf(_jump + DT, 9.0)
 	stun = maxf(stun - DT, 0.0)
 	var turn := Basis(Vector3.UP, c.yaw)
@@ -134,6 +174,8 @@ func step(c: Cmd) -> void:
 			_resting(c, pressed)
 		Mode.COVER:
 			_cover(c, wish, pressed)
+		Mode.DOWN:
+			_lie()
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
 	if tried:
 		stamina = maxf(stamina - DT / TIRED, 0.0)
@@ -145,6 +187,30 @@ func step(c: Cmd) -> void:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
 	else:
 		breath = minf(breath + DT / 4.0, 1.0)
+	if mode == Mode.DOWN:
+		return
+	if hands & Cmd.H.DROP and arms.cur != 0 and gives.is_valid():
+		gives.call(self, {}, arms.let_go())
+	shot = arms.step(c, hands, mode in [Mode.GROUND, Mode.AIR, Mode.COVER] and stun <= 0.0, Vector2(velocity.x, velocity.z).length(), stance, mode == Mode.AIR)
+
+
+## Shot down, until someone puts them on their feet again.
+func fall() -> void:
+	mode = Mode.DOWN
+	_set_stance(Stance.PRONE)
+
+
+func rise() -> void:
+	mode = Mode.GROUND
+	_set_stance(Stance.STAND)
+
+
+func _lie() -> void:
+	velocity.x *= 0.88
+	velocity.z *= 0.88
+	velocity.y = maxf(velocity.y - GRAVITY * DT, -20.0) if position.y > FLOAT else 0.0
+	floor_snap_length = 0.3
+	move_and_slide()
 
 
 func _set_stance(want: Stance) -> void:
@@ -185,7 +251,7 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 ## Walking, running, jumping. Returns true while sprinting.
 func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	var strong := wish.length()
-	var sprint := c.buttons & Cmd.B.SPRINT != 0 and strong > 0.5 and c.move.y > -0.2 and not winded and not aiming and stun <= 0.0
+	var sprint := c.buttons & Cmd.B.SPRINT != 0 and strong > 0.5 and c.move.y > -0.2 and not winded and not ready_to_fire() and stun <= 0.0
 	# Sprinting stands you up out of a crouch only by choice: held crouch plus sprint is a crouch-run.
 	_set_stance(c.stance as Stance)
 	var top := JOG
@@ -195,6 +261,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		Stance.PRONE: top = PRONE
 	if stun > 0.0:
 		top *= 0.35
+	top *= legs
 	var want := wish * top
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if mode == Mode.GROUND:
@@ -248,7 +315,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 
 ## Turns the body: with the camera in first person or while aiming, else toward where it goes.
 func _face(c: Cmd, wish: Vector3) -> void:
-	if first_person or aiming:
+	if first_person or ready_to_fire():
 		yaw = lerp_angle(yaw, c.yaw, 1.0 - exp(-30.0 * DT))
 	elif wish != Vector3.ZERO:
 		yaw = lerp_angle(yaw, atan2(-wish.x, -wish.z), 1.0 - exp(-13.0 * DT))
@@ -370,6 +437,10 @@ func _climb() -> void:
 # ----------------------------------------------------------------------------------------------------- ladders, seats
 ## The one button. What it would do right now is in prompt().
 func _use() -> bool:
+	var o := _offer()
+	if not o.is_empty():
+		_pick(o)
+		return true
 	if spots == null:
 		return false
 	if _grab_ladder(true):
@@ -390,6 +461,10 @@ func _use() -> bool:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	var o := _offer()
+	if not o.is_empty():
+		var name_ := String(Arms.Guns.row(o.gun).name)
+		return ("TAKE AMMO FOR " if arms.has(o.gun) > 0 and Arms.Guns.row(o.gun).has("mag") else "TAKE ") + name_
 	if spots == null or not mode in [Mode.GROUND, Mode.AIR, Mode.SWIM]:
 		return ""
 	if spots.ladder(at()) >= 0:
@@ -398,6 +473,20 @@ func prompt() -> String:
 	if i >= 0 and mode == Mode.GROUND:
 		return "LEAN" if String((spots.seats[i] as Dictionary).get("kind", "")) == "lean" else "SIT DOWN"
 	return ""
+
+
+func _offer() -> Dictionary:
+	return offers.call(at()) if offers.is_valid() and mode in [Mode.GROUND, Mode.COVER] else {}
+
+
+## What lies on the range's table is always there, so everyone knows the outcome. Of something on the ground there is
+## one, and the host says who got it.
+func _pick(o: Dictionary) -> void:
+	if int(o.id) != 0 and not gives.is_valid():
+		return
+	var got := arms.take(o.gun, int(o.mag), int(o.spare))
+	if gives.is_valid():
+		gives.call(self, o, got[1])
 
 
 func _grab_ladder(asked: bool) -> bool:
@@ -523,7 +612,9 @@ func _cover(c: Cmd, wish: Vector3, pressed: int) -> void:
 	if n.dot(wall) > 0.5:
 		wall = n
 	var low := _ray(p + Vector3.UP * 1.45, p + Vector3.UP * 1.45 - wall * 1.7).is_empty()
-	_set_stance(Stance.CROUCH if low or c.stance != Stance.STAND else Stance.STAND)
+	# Up over a low wall to shoot, down again after.
+	var over := low and ready_to_fire()
+	_set_stance(Stance.CROUCH if (low and not over) or (c.stance != Stance.STAND and not over) else Stance.STAND)
 	var along := wall.cross(Vector3.UP)
 	var go := along * wish.dot(along) * (AIM if stance == Stance.STAND else CROUCH)
 	# Stops at the corner instead of sliding out of it.
@@ -535,7 +626,7 @@ func _cover(c: Cmd, wish: Vector3, pressed: int) -> void:
 	velocity = go - wall * clampf(gap * 12.0, -3.0, 4.0) + Vector3.DOWN * 2.0
 	move_and_slide()
 	velocity.y = 0.0
-	if aiming:
+	if ready_to_fire():
 		yaw = lerp_angle(yaw, c.yaw, 0.3)
 	else:
 		yaw = lerp_angle(yaw, atan2(-wall.x, -wall.z), 0.2)      # back to the wall
@@ -556,6 +647,9 @@ func snapshot() -> PackedByteArray:
 		b.put_float(v.z)
 	for f: float in [yaw, stamina, breath, stun, _air, _jump, _rest]:
 		b.put_half(f)
+	b.put_u8(_hands)
+	b.put_u8(roundi(legs * 100.0))
+	arms.write(b)
 	if mode == Mode.CLIMB:
 		b.put_float(way_t)
 		b.put_float(_way_s)
@@ -572,12 +666,12 @@ func snapshot() -> PackedByteArray:
 
 ## False if the bytes aren't a state.
 func restore(bytes: PackedByteArray) -> bool:
-	if bytes.size() < 42:
+	if bytes.size() < 80:
 		return false
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.COVER) as Mode
+	mode = mini(head & 15, Mode.DOWN) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -592,6 +686,9 @@ func restore(bytes: PackedByteArray) -> bool:
 	_air = b.get_half()
 	_jump = b.get_half()
 	_rest = b.get_half()
+	_hands = b.get_u8()
+	legs = b.get_u8() / 100.0
+	arms.read(b)
 	if mode == Mode.CLIMB:
 		way_t = b.get_float()
 		_way_s = maxf(b.get_float(), 0.05)

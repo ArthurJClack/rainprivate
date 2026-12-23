@@ -158,7 +158,7 @@ func _play() -> void:
 	check(b.restore(state) and not b.restore(PackedByteArray([1, 2, 3])), "a state goes in, garbage doesn't")
 	await run(rest)
 	check(b.at().distance_to(first) < 0.002, "replaying from a saved state ends in the same place (%.5f m apart)" % b.at().distance_to(first))
-	check(state.size() < 110, "a state is small (%d bytes)" % state.size())
+	check(state.size() < 170, "a state is small (%d bytes)" % state.size())
 
 	# The floating origin moves under a running body without a hitch.
 	world.recenter(Vector3(Origin.SNAP * 2.0, 0, 0), 1.0)

@@ -3,7 +3,7 @@
 - `src/actors/body.gd`: everything a body can do, one 1/60 s step at a time: walk 1.7, jog 4.3, sprint 6.9 m/s, crouch, crouch-run, prone, jump,
   vault (up to 1.35 m, at the speed you came with), climb (up to 2.45 m), ladders, swimming and diving, cover, sitting and leaning. Same state, same command,
   same result. No input, camera or network in there. NPCs with bodies (1.8, 1.9) should use it too.
-- `src/actors/cmd.gd`: one step's command, 8 bytes.
+- `src/actors/cmd.gd`: one step's command, 13 bytes.
 - `src/actors/spots.gd`: ladders and seats from the map's places.json.
 - `src/actors/players.gd`: one body per player, and online play. The view gives it `read_input`.
 - `src/world/solids.gd`: colliders around players the host can't see.
