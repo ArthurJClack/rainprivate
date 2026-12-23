@@ -27,6 +27,12 @@ static func row(i: int) -> Dictionary:
 	return rows()[i]
 
 
+## By id. A name nobody knows is tarmac.
+static func get_def(id: String) -> Dictionary:
+	rows()
+	return _rows[int(_index.get(id, 0))]
+
+
 static func color(i: int) -> Color:
 	var c: Array = row(i).color
 	return Color(float(c[0]), float(c[1]), float(c[2]))

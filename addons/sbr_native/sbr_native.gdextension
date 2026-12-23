@@ -1,0 +1,12 @@
+[configuration]
+
+entry_symbol = "sbr_native_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://addons/sbr_native/bin/sbr_native.linux.x86_64.so"
+windows.x86_64 = "res://addons/sbr_native/bin/sbr_native.windows.x86_64.dll"
+macos.debug = "res://addons/sbr_native/bin/sbr_native.macos.universal.dylib"
+macos.release = "res://addons/sbr_native/bin/sbr_native.macos.universal.dylib"
