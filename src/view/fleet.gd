@@ -69,6 +69,7 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	look.yaw = yaw + float(p.yaw)
 	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.3, 0.9, w))
 	look.vel = Vector3.ZERO
+	look.room = float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
 	if seat == 0 and r.car != null:
 		var rim := Models.rim(r.model)
 		look.wheel = {"at": (rim[0] as Vector3) - (p.at as Vector3), "tilt": rim[1], "radius": rim[2], "turn": (near[id] as CarView).rim_angle() if near.has(id) else 0.0, "gear": r.car.gear_now()}
@@ -82,7 +83,7 @@ func update(delta: float, cam: Camera3D) -> void:
 	_time += delta
 	var eye := cam.global_position
 	for r: Cars.Row in cars.near_:
-		if not _shut.has(r.id) and not r.riders.is_empty() and Array(_doors(r)).max() > 0.02:
+		if not _shut.has(r.id) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
 	for r: Cars.Row in cars.rows.values():
 		var xf := drawn(r.id)
@@ -178,6 +179,9 @@ func _latches(r: Cars.Row, s: CarSound) -> void:
 func _doors(r: Cars.Row) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(Models.doors(r.model).size())
+	var me := players.mine()
+	if r.windows & Cars.PRIED or me != null and me.mode == Body.Mode.RIDE and me.ride == r.id and me.way_t < 0.0 and me.way_t > -0.9:
+		out[int(Cars.seated(r.model, 0, 1.0).door)] = 1.0
 	for seat: int in r.riders:
 		var peer: int = r.riders[seat]
 		var t := 1.0

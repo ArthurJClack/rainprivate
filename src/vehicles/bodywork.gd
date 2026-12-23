@@ -36,6 +36,7 @@ var _since: Dictionary = {}        # client: car -> s it has been behind
 var _fast: Dictionary = {}         # car -> s the wind has had at its hood
 var _last: Dictionary = {}         # host: car -> ms of the last blow a player reported
 var _turn := 0
+var _rapped: Dictionary = {}       # host: (car, pane) -> blows it has had
 
 
 func setup(p_cars: Node) -> void:
@@ -166,6 +167,29 @@ func shot(at: Vector3, vel: Vector3) -> void:
 		var g := s.pane_at(p, way)
 		if g < 0 or g == Dents.WIND or s.pane(g) != Dents.Pane.GONE:
 			deal(r, Dents.shot(r.model, p, way, g if g >= 0 else 255))
+		return
+
+
+## Host: a fist, an elbow or a bat on a window. A side window goes at the second blow; a windshield only laughs.
+func punched(at: Vector3, vel: Vector3) -> void:
+	if not Net.is_host():
+		return
+	for r in cars.near_:
+		if r.at.distance_squared_to(at) > 16.0:
+			continue
+		var back: Transform3D = r.xf().affine_inverse()
+		var p := back * at
+		var way := (back.basis * vel).normalized()
+		if not Dents.box_of(r.model).grow(0.12).has_point(p):
+			continue
+		var g := shape(r).pane_at(p, way)
+		if g <= Dents.BACK or r.shape.pane(g) == Dents.Pane.GONE:
+			return
+		var key := Vector2i(r.id & 0x7fffffff, g)
+		_rapped[key] = int(_rapped.get(key, 0)) + 1
+		if int(_rapped[key]) >= 2:
+			_rapped.erase(key)
+			deal(r, Dents.shot(r.model, p, way, g))
 		return
 
 

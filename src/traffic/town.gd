@@ -47,6 +47,7 @@ func _ready() -> void:
 		if cars.rows.has(t.id):
 			(cars.rows[t.id] as Cars.Row).honk = traffic.rng.randf_range(0.25, 0.7))
 	cars.hurt.connect(derail)
+	cars.tugged.connect(derail)
 	players.fired.connect(func(_peer: int, _s: Variant, _seen: float) -> void: _shot(_peer))
 	traffic.want = _wanted()
 	_look()
@@ -165,7 +166,7 @@ func _share(r: Cars.Row, t: Traffic.Trip) -> void:
 ## People and cars that aren't traffic.
 func _in_the_way() -> void:
 	traffic.things.clear()
-	for b: Body in players.bodies.values():
+	for b: Body in players.everyone().values():
 		if b.mode == Body.Mode.RIDE:
 			continue
 		var o := Traffic.Thing.new()

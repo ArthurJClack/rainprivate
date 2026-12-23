@@ -17,7 +17,7 @@ a wreck (`src/traffic/driver.gd`).
 
 **Online**: whoever drives the car feels the crash and bends it at once; the host checks the blow, numbers it and sends it to everyone near. The number
 travels with the car, so a machine that missed one, or only just came, sees it is behind and asks for the whole shape (about 750 bytes). Bullets
-are the host's. Shapes are saved with the cars.
+are the host's, and so are fists: a side window goes at the second punch, a windshield never. Shapes are saved with the cars.
 
 **Cost**: a blow under 0.4 ms, once per crash; nothing per frame.
 

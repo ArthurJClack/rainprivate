@@ -792,15 +792,20 @@ func _inside(t: SurfaceTool) -> void:
 		var at: Vector3 = seats[i].at
 		if i >= 2 or int(Models.row(id).seats) == 3:
 			if i == 2 or (i == 0 and int(Models.row(id).seats) == 3):
-				_seat(t, Vector3(0, y, at.z), w * 1.75)
+				# No headrests where the back window comes down too low for them.
+				var z := at.z + 0.42
+				var over := lerpf(float(s.height), float(s.deck[1]), clampf((z - float(s.roof[1])) / maxf(float(s.deck[0]) - float(s.roof[1]), 0.01), 0.0, 1.0))
+				_seat(t, Vector3(0, y, at.z), w * 1.75, over > y + 1.0)
 			continue
 		_seat(t, Vector3(at.x, y, at.z), 0.5)
 
 
-func _seat(t: SurfaceTool, at: Vector3, wide: float) -> void:
+func _seat(t: SurfaceTool, at: Vector3, wide: float, rests: bool = true) -> void:
 	var back := Basis(Vector3.RIGHT, 0.27)
 	_box(t, Vector3(wide, 0.15, 0.5), at + Vector3(0, 0.12, -0.1), SEAT, PLAIN, 0.92, Basis(Vector3.RIGHT, 0.12), 0.3)
 	_box(t, Vector3(wide, 0.6, 0.12), at + Vector3(0, 0.45, 0.245), SEAT, PLAIN, 0.92, back, 0.35)
+	if not rests:
+		return
 	for x: float in ([0.0] if wide < 0.6 else [-wide * 0.3, wide * 0.3]):
 		_box(t, Vector3(0.26, 0.16, 0.09), at + Vector3(x, 0.84, 0.345), SEAT, PLAIN, 0.92, back, 0.35)
 

@@ -29,6 +29,7 @@ const LOOK := 23                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
 const PACKET := 51                 # bytes of what a driver sends
+const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 3                   # ticks between shares
 
@@ -38,6 +39,8 @@ signal appeared(row: Row)
 signal vanished(row: Row)
 signal hit(row: Row, dv: float, at: Vector3)               # a car ran into something; at: world
 signal hurt(row: Row)                                      # host: something ran into a car that was on rails
+signal tugged(row: Row)                                    # host: someone has the driver's door open and the driver by the collar
+signal dragged(row: Row, by: int)                          # host: and out they come
 signal ran_over(person: int, push: Vector3, by: int)       # host
 
 class Row:
@@ -351,10 +354,26 @@ func _physics_process(dt: float) -> void:
 func _seats() -> void:
 	for r: Row in near_:
 		r.riders.clear()
+	var pulled: Dictionary = {}
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
-		if b.mode == Body.Mode.RIDE and rows.has(b.ride):
-			(rows[b.ride] as Row).riders[b.spot] = peer
+		if b.mode != Body.Mode.RIDE or not rows.has(b.ride):
+			continue
+		var r: Row = rows[b.ride]
+		if b.way_t < 0.0:
+			pulled[r.id] = true
+			if r.windows & PRIED == 0:
+				r.windows |= PRIED
+				tugged.emit(r)
+			continue
+		if r.npc:                      # out with them
+			r.npc = false
+			r.pilot = null
+			dragged.emit(r, peer)
+		r.riders[b.spot] = peer
+	for r: Row in near_:
+		if r.windows & PRIED and not pulled.has(r.id):
+			r.windows &= ~PRIED
 	for r: Row in near_:
 		if r.far and int(r.riders.get(0, 0)) in [0, Net.my_peer()]:
 			r.far = false              # they got out: ours again, from where they left it
@@ -723,7 +742,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if r.spin.length() > 0.02:
 		r.q = (Quaternion(r.spin.normalized(), r.spin.length() * late) * r.q).normalized()
 		_set_turn(x, r.q)
-	r.windows = x[17]
+	r.windows = x[17] & ~PRIED
 	r.look = x
 	r.signals = x[16] & (F.LEFT | F.RIGHT)
 
@@ -823,13 +842,14 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 		var list := Models.seats(r.model)
 		var behind := 1.1 if vacant(r.id, 0) else 0.3      # the back seats only when that's clearly what is meant
 		for i in list.size():
-			if not vacant(r.id, i):
+			var taken := i == 0 and r.npc and r.vel.length() < 2.5 and r.windows & PRIED == 0
+			if not vacant(r.id, i) and not taken:
 				continue
 			var out := r.xf() * (list[i].out as Vector3)
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
-				best = {"id": r.id, "seat": i, "door": int(list[i].door), "at": out, "handle": r.xf() * Vector3(float(list[i].side) * float(Models.row(r.model).shape.width) * 0.5, float(Models.row(r.model).shape.belt) - float(Models.row(r.model).shape.ride) - 0.12, (list[i].out as Vector3).z + 0.2)}
+				best = {"id": r.id, "seat": i, "taken": taken, "door": int(list[i].door), "at": out, "handle": r.xf() * Vector3(float(list[i].side) * float(Models.row(r.model).shape.width) * 0.5, float(Models.row(r.model).shape.belt) - float(Models.row(r.model).shape.ride) - 0.12, (list[i].out as Vector3).z + 0.2)}
 	return best
 
 
@@ -844,7 +864,8 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	if r == null:
 		return {}
 	var p := seated(r.model, seat, w)
-	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel}
+	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel,
+		"quick": 1.45 if r.shape != null and r.shape.part(int(p.door)) == Dents.Hang.OFF else 1.0}      # no door to open
 
 
 ## The same in the car's own space.
@@ -873,6 +894,7 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 # ------------------------------------------------------------------------------------------------------- people in the way
 ## Host: whoever a moving car reaches goes flying. Bodies and cars don't push each other: a person weighs next to nothing.
 func _people(dt: float) -> void:
+	var people := players.everyone()
 	for r: Row in near_:
 		for n: int in r.bumped.keys():
 			r.bumped[n] = float(r.bumped[n]) - dt
@@ -883,9 +905,9 @@ func _people(dt: float) -> void:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		var back := r.xf().affine_inverse()
-		for peer: int in players.bodies:
-			var b: Body = players.bodies[peer]
-			if b.mode == Body.Mode.RIDE or b.mode == Body.Mode.DOWN or r.bumped.has(peer):
+		for who: int in people:
+			var b: Body = people[who]
+			if b.mode == Body.Mode.RIDE or b.mode == Body.Mode.DOWN or r.bumped.has(who):
 				continue
 			var at := b.at()
 			if at.distance_squared_to(r.at) > 36.0:
@@ -898,5 +920,5 @@ func _people(dt: float) -> void:
 			var out := (at - r.at) * Vector3(1, 0, 1)
 			if r.vel.dot(out) <= 0.0:
 				continue
-			r.bumped[peer] = 1.0
-			ran_over.emit(Players.id_of(peer), r.vel, Players.id_of(int(r.riders[0])) if r.riders.has(0) else 0)
+			r.bumped[who] = 1.0
+			ran_over.emit(who, r.vel, Players.id_of(int(r.riders[0])) if r.riders.has(0) else 0)

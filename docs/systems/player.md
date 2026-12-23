@@ -30,4 +30,4 @@ Nobody has a face, by design: it is always pixelated, like a censored license pl
 would have eyes, brows and a mouth. Blocks are 8 px at 720p and never finer than a seventh of the head, so walking up shows nothing more.
 `Person.cover_face(zones)`: 1 eyes, 2 mouth and jaw, 3 nothing left to blur, so no mosaic. Every new person model needs the card. Pictures: `tools/shots/people.tscn`.
 
-Not here yet: carrying, doors.
+Ledges, gaps, gates and other people's cars: docs/systems/moves.md.

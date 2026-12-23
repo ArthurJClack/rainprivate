@@ -24,6 +24,9 @@ const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
 const CarHud := preload("res://src/ui/car_hud.gd")
+const Doors := preload("res://src/doors/doors.gd")
+const Gates := preload("res://src/view/gates.gd")
+const Strays := preload("res://src/pop/strays.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -53,6 +56,8 @@ var props: Props
 var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
+var doors: Doors = null            # null: none on this map
+var strays: Strays
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -94,6 +99,13 @@ func _ready() -> void:
 	props.setup(world, players, cars, players.spots.data.get("props", []))
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
+	if not (players.spots.data.get("gates", []) as Array).is_empty():
+		doors = Doors.new()
+		doors.setup(world, players, cars, players.spots.data.gates)
+		add_child(doors)
+	strays = Strays.new()
+	strays.setup(world, players, cars)
+	add_child(strays)
 	scrap = Scrap.new()
 	scrap.setup(world, players, cars)
 	add_child(scrap)
@@ -135,6 +147,12 @@ func _ready() -> void:
 	pieces.things = things
 	pieces.guns = guns
 	world.add_child(pieces)
+	if doors != null:
+		var gates := Gates.new()
+		gates.world = world
+		gates.doors = doors
+		gates.guns = guns
+		world.add_child(gates)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -261,8 +279,12 @@ func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet:
 		return
 	if bullet == null:
 		props.blow(at, -normal * 32.0, Props.BLOW)
+		if material == "glass":
+			cars.bodywork.punched(at, -normal)
 	else:
 		props.blow(at, bullet.vel * bullet.mass * 1.5, bullet.energy())
+		if doors != null:
+			doors.blow(at, bullet.energy())
 		if what == "in" and material in ["glass", "sheet_metal"]:
 			cars.bodywork.shot(at, bullet.vel)
 

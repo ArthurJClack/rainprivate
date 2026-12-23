@@ -178,6 +178,15 @@ func _street() -> void:
 	var before: int = a.shape.number
 	cars.bodywork.shot(a.xf() * Vector3(-0.85, 0.7, 0.4), a.car.basis * Vector3(400, 0, 0))
 	check(a.shape.number == before + 1 and (a.shape.pane(2) == Dents.Pane.GONE or a.shape.pane(3) == Dents.Pane.GONE), "a shot takes a side window")
+	var side: Vector3 = b.xf() * Vector3(-0.85, 0.7, 0.4)
+	var glass: int = b.shape.panes if b.shape != null else 0
+	cars.bodywork.punched(side, b.car.basis * Vector3(5, 0, 0))
+	check((b.shape.panes if b.shape != null else 0) == glass, "one punch and the side window holds")
+	cars.bodywork.punched(side, b.car.basis * Vector3(5, 0, 0))
+	check(b.shape != null and (b.shape.pane(2) == Dents.Pane.GONE or b.shape.pane(3) == Dents.Pane.GONE), "the second goes through")
+	for i in 5:
+		cars.bodywork.punched(b.xf() * Vector3(0, 0.75, -1.0), b.car.basis * Vector3(0, -0.5, 5))
+	check(b.shape.pane(Dents.WIND) != Dents.Pane.GONE, "a windshield doesn't care")
 	cars.bodywork.shot(b.xf() * Vector3(-0.84, float(b.car.wheels[0].radius) - 0.4, b.car.wheels[0].position.z), b.car.basis * Vector3(400, 0, 0))
 	await _physics(200)
 	check(b.car.wheels[0].flat, "and a tire (%.0f psi)" % b.car.wheels[0].psi_cold)

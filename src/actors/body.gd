@@ -9,9 +9,10 @@ const Origin := preload("res://src/world/origin.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Arms := preload("res://src/combat/arms.gd")
+const Moves := preload("res://src/actors/moves.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -47,7 +48,11 @@ const OUT := 99.0                  # stun of someone who won't get up by themsel
 const RISE_FOR := 1.15             # s from the ground to the feet
 const GET_IN := 1.15               # s from the street to the seat
 const GET_OUT := 0.95
+const TUG_FOR := 0.95              # s it takes to pull a driver out
 const BAIL := 4.0                  # m/s: getting out of something faster than this is a fall
+const KICK_FOR := 0.6              # s, the foot lands KICK_AT before the end
+const KICK_AT := 0.3
+const SHOULDER := 5.0              # m/s from which running into a door is trying to break it
 const AIR_FOR := 45.0              # s under water
 
 var world: Origin
@@ -67,7 +72,9 @@ var spot := -1                     # the ladder or seat in use
 var stun := 0.0                    # s of recovering from a hard landing
 var way_t := 1.0                   # 0..1 through a climb
 var way_high := false              # a pull up rather than a vault
-var wall := Vector3.ZERO           # in cover: out of the wall
+var wall := Vector3.ZERO           # in cover or hanging: out of the wall
+var edge := Vector3.ZERO           # what the hands hold when hanging
+var thin := false                  # going sideways through a gap
 var arms := Arms.new()
 var shot: Arms.Shot = null         # what the last step fired
 var aim_yaw := 0.0                 # from barrel() to what the crosshair is on
@@ -81,6 +88,9 @@ var loose: Object = null           # what lies about: src/props/props.gd
 var holds := 0                     # what is carried, its number there + 1
 var toss := 0.0                    # how hard the last thing was let go: 0 put down, 1 thrown
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
+var gates: Object = null           # the doors around: src/doors/doors.gd
+var strike := 0.0                  # s left of a kick
+var again := false                 # going over old commands after a correction: the world has had them already
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
 var gives := Callable()            # host: (body, offer or {}, what went back on the ground or {})
 var _way: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]      # world: from, over, to
@@ -91,7 +101,9 @@ var _hands := 0
 var _air := 0.0                    # s since the ground
 var _jump := 9.0                   # s since jump was pressed
 var _rest := 9.0                   # s since sprinting
-var _away := 0.0                   # s of pulling out of cover
+var _away := 0.0                   # s of pulling out of cover, or of holding on to nothing
+var _push := 0.0                   # s of walking into something
+var _walled := 0                   # what the last step on foot ran into: 1 a wall, 2 square on
 var _shape := CapsuleShape3D.new()
 var _collider := CollisionShape3D.new()
 
@@ -109,6 +121,7 @@ func _init() -> void:
 
 
 func _size() -> void:
+	_shape.radius = Moves.THIN if thin else RADIUS
 	_shape.height = HEIGHT[stance]
 	_collider.position.y = _shape.height * 0.5
 
@@ -172,6 +185,8 @@ func step(c: Cmd) -> void:
 	if stun < OUT:
 		stun = maxf(stun - DT, 0.0)
 	landed = 0.0
+	if strike > 0.0:
+		_kicking()
 	var turn := Basis(Vector3.UP, c.yaw)
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
@@ -198,6 +213,10 @@ func step(c: Cmd) -> void:
 			_get_up()
 		Mode.RIDE:
 			_riding(c, pressed)
+		Mode.HANG:
+			Moves.hang(self, c, wish, pressed)
+	if thin and mode != Mode.GROUND:
+		_slim(false)
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
 	if tried:
 		stamina = maxf(stamina - DT / TIRED, 0.0)
@@ -290,14 +309,25 @@ func _set_stance(want: Stance) -> void:
 	_size()
 
 
+func _slim(on: bool) -> void:
+	if on != thin:
+		thin = on
+		_size()
+
+
 ## Could someone in this stance be here?
 func _room(p: Vector3, s: Stance) -> bool:
+	return _fits(p, RADIUS - 0.04, float(HEIGHT[s]))
+
+
+## Is there space for a body this wide (half) and tall with its feet at p?
+func _fits(p: Vector3, r: float, tall: float) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = RADIUS - 0.04
-	shape.height = maxf(float(HEIGHT[s]) - 0.1, shape.radius * 2.0)
+	shape.radius = r
+	shape.height = maxf(tall - 0.1, r * 2.0)
 	q.shape = shape
-	q.transform = Transform3D(Basis(), world.from_world(p.x, p.y + float(HEIGHT[s]) * 0.5 + 0.06, p.z))
+	q.transform = Transform3D(Basis(), world.from_world(p.x, p.y + tall * 0.5 + 0.06, p.z))
 	q.collision_mask = 1
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
@@ -325,7 +355,14 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		Stance.PRONE: top = PRONE
 	if stun > 0.0:
 		top *= 0.35
-	top *= legs
+	top *= legs if strike <= 0.0 else 0.0
+	var going := wish.normalized() if strong > 0.5 else Vector3.ZERO
+	var into := Vector3.INF
+	if mode == Mode.GROUND and stance != Stance.PRONE and (thin or _walled != 0):
+		into = Moves.gap(self, going) if going != Vector3.ZERO else Vector3.INF
+		_slim(into != Vector3.INF or thin and not _room(at(), stance))
+		if thin:
+			top = minf(top, Moves.THIN_V)
 	if holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
 	var want := wish * top
@@ -338,11 +375,22 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		flat = (flat + wish * AIR_GRIP * DT).limit_length(maxf(flat.length(), JOG * 0.7))
 	velocity.x = flat.x
 	velocity.z = flat.z
-	_face(c, wish if strong > 0.1 else Vector3.ZERO)
+	if thin:
+		if into != Vector3.INF:        # into line with it
+			var aside := (into - at()).limit_length(1.2 * DT) / DT
+			velocity.x += aside.x
+			velocity.z += aside.z
+		if going != Vector3.ZERO:      # sideways, whichever shoulder is nearer
+			var turned := atan2(-going.x, -going.z) + PI * 0.5
+			if cos(turned - yaw) < 0.0:
+				turned += PI
+			yaw = wrapf(lerp_angle(yaw, turned, 1.0 - exp(-16.0 * DT)), -PI, PI)
+	else:
+		_face(c, wish if strong > 0.1 else Vector3.ZERO)
 
 	if pressed & Cmd.B.ENTER and _board():
 		return false
-	if pressed & Cmd.B.USE and _use():
+	if pressed & Cmd.B.USE and strike <= 0.0 and _use():
 		return false
 	if pressed & Cmd.B.COVER and mode == Mode.GROUND and _take_cover(wish):
 		return false
@@ -357,12 +405,22 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 			_jump = 9.0
 	elif mode == Mode.AIR and c.buttons & Cmd.B.JUMP and velocity.y < 1.0 and _over(dir, flat.length(), true):
 		return sprint                  # still holding jump: grab what comes by
+	elif mode == Mode.AIR and stance == Stance.STAND and holds == 0 and (strong > 0.4 or c.buttons & Cmd.B.JUMP) and Moves.catch_ledge(self, dir):
+		return false
+	_push = _push + DT if mode == Mode.GROUND and going != Vector3.ZERO and _walled & 2 else 0.0
+	if mode == Mode.GROUND and stance == Stance.STAND and not thin and stun <= 0.0 and not ready_to_fire() and going != Vector3.ZERO and (sprint or _push > 0.0) \
+			and Moves.run_over(self, going, flat.length(), sprint, _push):
+		return sprint
+	var before := at()
 	velocity.y -= GRAVITY * (FALLING if velocity.y < 0.0 else 1.0) * DT
 	var falling := -velocity.y
 	if mode == Mode.GROUND:
 		_step_up(flat)
 	floor_snap_length = 0.3 if mode == Mode.GROUND else 0.0
 	move_and_slide()
+	if sprint and gates != null and flat.length() > SHOULDER and is_on_wall():
+		_shoulder(going)
+	_walled = 0 if not is_on_wall() else (3 if get_wall_normal().dot(going) < -0.6 else 1)
 	if is_on_floor():
 		if mode == Mode.AIR:
 			landed = falling
@@ -375,6 +433,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		velocity.y = 0.0
 	else:
 		_air = minf(_air + DT, 9.0)
+		if mode == Mode.GROUND and stance == Stance.CROUCH and not sprint and holds == 0 and Moves.lower(self, before, going):
+			return false
 		if mode == Mode.GROUND and _air > 0.05:
 			mode = Mode.AIR
 	if position.y < FLOAT + 0.1 + WATER:
@@ -415,9 +475,10 @@ func _step_up(flat: Vector3) -> void:
 
 # --------------------------------------------------------------------------------------------- over, up and through it
 ## Looks for an edge ahead. Low and thin things are vaulted at the speed you came with, the rest is climbed onto.
-func _over(dir: Vector3, speed: float, grab: bool = false) -> bool:
+## most: only what is lower than this and has ground behind it, for whoever didn't ask.
+func _over(dir: Vector3, speed: float, grab: bool = false, most: float = 0.0) -> bool:
 	var p := at()
-	var reach := REACH + speed * 0.14
+	var reach := REACH + speed * 0.14 if most == 0.0 else 0.28 + speed * 0.09
 	var face := {}
 	for h: float in [0.5, 0.95, 1.4, 1.9]:
 		var from := p + Vector3.UP * h
@@ -435,14 +496,18 @@ func _over(dir: Vector3, speed: float, grab: bool = false) -> bool:
 	if top.is_empty() or (top.normal as Vector3).y < 0.7:
 		return false
 	var h := (top.position as Vector3).y - p.y
+	if most > 0.0 and h > most:
+		return false
 	if h < STEP or h > limit or (grab and h < 0.7) or not _ray(p + Vector3.UP * 0.9, Vector3(p.x, high.y, p.z)).is_empty():
 		return false
 	var crest := Vector3(edge.x, (top.position as Vector3).y, edge.z)
 	# What is behind it? Thin things are gone over, if there is somewhere to come down.
 	var behind := crest + dir * (0.75 + RADIUS)
 	var under := _ray(behind + Vector3.UP * 0.4, behind + Vector3.DOWN * 3.5)
-	var thin := under.is_empty() or (under.position as Vector3).y < crest.y - 0.3
-	if thin and _room(behind + Vector3.UP * 0.04, Stance.CROUCH):
+	var hollow := under.is_empty() or (under.position as Vector3).y < crest.y - 0.3
+	if most > 0.0 and hollow and (under.is_empty() or (under.position as Vector3).y < p.y - Moves.FAR_DOWN):
+		return false
+	if hollow and _room(behind + Vector3.UP * 0.04, Stance.CROUCH):
 		var land := behind
 		if not under.is_empty() and h < VAULT_MAX:
 			land.y = maxf((under.position as Vector3).y + 0.02, crest.y - 0.75)
@@ -505,6 +570,29 @@ func _climb() -> void:
 		_air = 0.0
 
 
+# -------------------------------------------------------------------------------------------------------------- doors
+func _kicking() -> void:
+	var was := strike
+	strike = maxf(strike - DT, 0.0)
+	if mode != Mode.GROUND:
+		strike = 0.0
+	elif was > KICK_AT and strike <= KICK_AT and gates != null and not again:
+		var i := int(gates.call(&"near", at(), forward()))
+		if i >= 0:
+			gates.call(&"strike", i, at(), 1.0)
+
+
+## Run into a door that is locked: it gives, or we do.
+func _shoulder(dir: Vector3) -> void:
+	var i := int(gates.call(&"near", at(), dir, 0.75))
+	if i < 0 or not bool(gates.call(&"locked", i)):
+		return
+	if not again:
+		gates.call(&"strike", i, at(), 1.6)
+	stun = 0.4
+	velocity = -dir * 1.8
+
+
 # ----------------------------------------------------------------------------------------------------- ladders, seats
 ## The one button. What it would do right now is in prompt().
 func _use() -> bool:
@@ -515,6 +603,15 @@ func _use() -> bool:
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
+		return true
+	var g := _gate()
+	if g >= 0:
+		var to: Vector3 = (gates.call(&"handle", g) as Vector3) - at()
+		if bool(gates.call(&"locked", g)):
+			strike = KICK_FOR
+			yaw = atan2(-to.x, -to.z)
+		elif not again:
+			gates.call(&"use", g, at())
 		return true
 	if spots == null:
 		return false
@@ -537,6 +634,10 @@ func _use() -> bool:
 	return true
 
 
+func _gate() -> int:
+	return int(gates.call(&"near", at(), forward())) if gates != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else -1
+
+
 func _in_reach() -> int:
 	return int(loose.call(&"reach_for", at(), forward())) if loose != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else 0
 
@@ -551,6 +652,9 @@ func prompt() -> String:
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
 		return ("TAKE AMMO FOR " if arms.has(o.gun) > 0 and Arms.Guns.row(o.gun).has("mag") else "TAKE ") + name_
+	var g := _gate()
+	if g >= 0:
+		return String(gates.call(&"word", g))
 	if spots == null or not mode in [Mode.GROUND, Mode.AIR, Mode.SWIM]:
 		return ""
 	if spots.ladder(at()) >= 0:
@@ -575,8 +679,11 @@ func choices() -> Array:
 		if mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1
+			var g := _gate()
 			if not o.is_empty():
 				where = o.get("at", Vector3.INF)
+			elif g >= 0:
+				where = gates.call(&"handle", g)
 			elif l >= 0:
 				where = Vector3(float(spots.ladders[l].x), at().y + 1.5, float(spots.ladders[l].z))
 			elif thing != 0:
@@ -585,12 +692,18 @@ func choices() -> Array:
 				var s: Dictionary = spots.seats[spots.seat(at())]
 				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
 		out.append({"act": "use", "text": say, "hold": false, "at": where})
+	if mode == Mode.HANG:
+		out.append({"act": "jump", "text": "CLIMB UP", "hold": false, "at": Vector3.INF})
+		out.append({"act": "crouch", "text": "LET GO", "hold": false, "at": Vector3.INF})
 	if holds != 0:
 		out.append({"act": "fire", "text": "THROW", "hold": false, "at": Vector3.INF})
 	if rides != null and mode in [Mode.GROUND, Mode.COVER] and stun <= 0.0:
 		var d: Dictionary = rides.call(&"door_near", at(), forward())
 		if not d.is_empty():
 			var handle: Vector3 = d.handle
+			if bool(d.get("taken", false)):
+				out.append({"act": "enter", "text": "PULL THEM OUT", "hold": false, "at": handle})
+				return out
 			var wheel := bool(rides.call(&"vacant", int(d.id), 0))
 			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
 			if int(d.seat) == 1 and wheel:
@@ -683,7 +796,7 @@ func _board() -> bool:
 	ride = int(o.id)
 	spot = int(o.seat)
 	mode = Mode.RIDE
-	way_t = 0.0
+	way_t = -1.0 if bool(o.get("taken", false)) else 0.0
 	way_high = false
 	aiming = false
 	velocity = Vector3.ZERO
@@ -701,13 +814,20 @@ func _riding(c: Cmd, pressed: int) -> void:
 	velocity = p.vel
 	put(p.at)
 	yaw = p.yaw
+	if way_t < 0.0:                    # someone sits there and has to come out first
+		way_t = minf(way_t + DT / TUG_FOR, 0.0)
+		if velocity.length() > BAIL:
+			_step_down()               # they put their foot down
+			velocity = Vector3.ZERO
+			stun = 0.4
+		return
 	if way_high:
 		way_t = maxf(way_t - DT / GET_OUT, 0.0)
 		if way_t <= 0.0:
 			_step_down()
 			velocity = p.vel
 	elif way_t < 1.0:
-		way_t = minf(way_t + DT / GET_IN, 1.0)
+		way_t = minf(way_t + DT / GET_IN * float(p.get("quick", 1.0)), 1.0)
 		if way_t >= 1.0 and spot == 1 and c.buttons & Cmd.B.ENTER == 0 and bool(rides.call(&"vacant", ride, 0)):
 			spot = 0                   # nobody at the wheel: slides over. Holding the button means staying a passenger
 			way_t = 0.85
@@ -837,9 +957,9 @@ func snapshot() -> PackedByteArray:
 		b.put_float(v.x)
 		b.put_float(v.y)
 		b.put_float(v.z)
-	for f: float in [yaw, stamina, breath, stun, _air, _jump, _rest]:
+	for f: float in [yaw, stamina, breath, stun, _air, _jump, _rest, _push, strike]:
 		b.put_half(f)
-	b.put_u8(_hands)
+	b.put_u8(_hands | _walled << 5 | int(thin) << 7)
 	b.put_u8(roundi(legs * 100.0))
 	b.put_u16(holds)
 	arms.write(b)
@@ -859,6 +979,14 @@ func snapshot() -> PackedByteArray:
 	elif mode == Mode.RIDE:
 		b.put_float(way_t)
 		b.put_64(ride)
+	elif mode == Mode.HANG:
+		b.put_float(way_t)
+		b.put_float(wall.x)
+		b.put_float(wall.z)
+		b.put_float(edge.x)
+		b.put_float(edge.y)
+		b.put_float(edge.z)
+		b.put_half(_away)
 	return b.data_array
 
 
@@ -869,7 +997,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.RIDE) as Mode
+	mode = mini(head & 15, Mode.HANG) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -884,7 +1012,12 @@ func restore(bytes: PackedByteArray) -> bool:
 	_air = b.get_half()
 	_jump = b.get_half()
 	_rest = b.get_half()
+	_push = b.get_half()
+	strike = b.get_half()
 	_hands = b.get_u8()
+	thin = _hands & 128 != 0
+	_walled = _hands >> 5 & 3
+	_hands &= 7
 	legs = b.get_u8() / 100.0
 	holds = b.get_u16()
 	arms.read(b)
@@ -903,6 +1036,12 @@ func restore(bytes: PackedByteArray) -> bool:
 	elif mode == Mode.RIDE:
 		way_t = b.get_float()
 		ride = b.get_64()
+	elif mode == Mode.HANG:
+		way_t = b.get_float()
+		wall = Vector3(b.get_float(), 0.0, 0.0)
+		wall.z = b.get_float()
+		edge = _vec(b)
+		_away = b.get_half()
 	_collider.disabled = mode == Mode.RIDE
 	_size()
 	return true

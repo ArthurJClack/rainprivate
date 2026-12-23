@@ -16,6 +16,8 @@ const FORE := 0.26
 const ANKLE := 0.08
 const FIST := Vector3(1.0, 0.62, 1.05)
 const SWITCH := 0.16               # s to blend from one kind of movement to the next
+const TUG := 5                     # Players.TUG
+const SITTING := 0.93               # m from the hips to the top of the hair
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
 
 var skel: Skeleton3D
@@ -57,6 +59,7 @@ var _low := 0.0                    # 0 standing .. 1 crouched
 var _sink := 0.0
 var _foot_y := [0.0, 0.0]
 var _lean := 0.0
+var _tugged := 0.0                 # s of pulling a driver out
 var _g: Array[Basis] = []          # bone bases in person space, while posing
 var _at: Array[Vector3] = []       # and where the bones are
 
@@ -196,7 +199,14 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.SWIM: _swim(delta, bool(look.get("under", false)), float(look.pitch))
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
-		Body.Mode.RIDE: _ride(delta, float(look.way), look.get("wheel", {}))
+		Body.Mode.HANG: _hang(delta)
+		Body.Mode.RIDE:
+			if int(look.gesture) == TUG:
+				_tugged += delta
+				_tug(_tugged)
+			else:
+				_tugged = 0.0
+				_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
@@ -213,8 +223,10 @@ func pose(delta: float, look: Dictionary) -> void:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif _swing_t < 1.0 and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	elif int(look.gesture) > 0:
+	elif int(look.gesture) > 0 and int(look.gesture) != TUG:
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
+		_boot(1.0 - float(look.kick))
 	if _held != null:
 		_held.visible = free and not bool(look.get("scoped", false))
 	_spring(delta)
@@ -407,6 +419,34 @@ func _climb(t: float, high: bool) -> void:
 	_leg(1, Vector3(0.2, 0.15 + 0.5 * k, 0.1 - 0.4 * k), -0.4)
 
 
+## From an edge by the hands. Going sideways, one hand after the other.
+func _hang(delta: float) -> void:
+	var speed := absf(_v.x)
+	_phase = fposmod(_phase + _v.x * delta / 0.7, 1.0)
+	var moving := smoothstep(0.1, 0.6, speed)
+	var sway := sin(_phase * TAU) * 0.12 * moving + sin(_time * 1.3) * 0.015
+	_torso(Vector3(sway * 0.5, 0.9, 0.02), Basis(Vector3.BACK, -sway) * Basis(Vector3.RIGHT, 0.06), Basis(Vector3.BACK, -sway * 0.5), Basis(Vector3.RIGHT, -0.05))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var ph := fposmod(_phase + side * 0.5, 1.0)
+		var go := lerpf(0.13, -0.13, ph / 0.65) if ph < 0.65 else lerpf(-0.13, 0.13, smoothstep(0.65, 1.0, ph))
+		var up := sin((ph - 0.65) / 0.35 * PI) * 0.07 if ph > 0.65 else 0.0
+		_arm(side, Vector3(s * 0.23 + go * moving, 1.9 / tall + up * moving, -0.34), Vector3(s * 0.7, -0.6, 0.5))
+		_leg(side, Vector3(s * 0.1 - sway * 1.2, 0.16 + 0.1 * side + 0.05 * sin(_phase * TAU + side * PI) * moving, -0.2), -0.7, Vector3(s * 0.35, 0, -1))
+
+
+## The sole against something at hip height. t: 0 .. 1, it lands halfway.
+func _boot(t: float) -> void:
+	var out := smoothstep(0.15, 0.48, t) * (1.0 - smoothstep(0.62, 1.0, t))
+	var lift := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.7, 1.0, t))
+	var back := 0.28 * out
+	_torso(Vector3(0, 0.92, 0.10 * out), Basis(Vector3.RIGHT, back), Basis(Vector3.RIGHT, back), Basis(Vector3.RIGHT, back * 0.5))
+	_leg(0, Vector3(-0.1, ANKLE, 0.08))
+	_leg(1, Vector3(0.08, lerpf(ANKLE, 0.82, lift), lerpf(-0.05, -0.74, out)), 1.2 * lift, Vector3(0.1, 0.7, -1))
+	_swing(0, 0.8 * lift, 0.5, 0.9)
+	_swing(1, -0.4 * lift, 0.5, 0.9)
+
+
 func _ladder(y: float) -> void:
 	const GAP := 0.32
 	_torso(Vector3(0, 0.93, 0.06), Basis(Vector3.RIGHT, -0.05), Basis(Vector3.RIGHT, -0.05), Basis())
@@ -461,11 +501,26 @@ func _rest(lean: bool) -> void:
 
 ## In a car, or on the way: t 0 stands beside it .. 1 seated. wheel, for whoever drives: {at, tilt, radius, turn, gear}
 ## in our own space.
-func _ride(delta: float, t: float, wheel: Dictionary) -> void:
+## Someone else has them by the collar. t: s since the door flew open.
+func _tug(t: float) -> void:
+	var take := smoothstep(0.12, 0.4, t)
+	var pull := smoothstep(0.45, 0.85, t)
+	var lean := lerpf(-0.55 * take, 0.22, pull)
+	_torso(Vector3(0, 0.9, 0.16 * pull), Basis(Vector3.RIGHT, lean * 0.5), Basis(Vector3.RIGHT, lean), Basis(Vector3.RIGHT, lean))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_arm(side, Vector3(s * 0.2, lerpf(0.95, 1.12, take), lerpf(lerpf(-0.2, -0.72, take), -0.22, pull)), Vector3(s, -0.7, 0.3))
+		_leg(side, Vector3(s * 0.15, ANKLE, 0.24 * pull if side == 0 else -0.28), 0.0, Vector3(s * 0.2, 0, -1))
+
+
+## room: m from the floor to the roof lining. Whoever is too tall for it slides down and leans back.
+func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 	var k := smoothstep(0.3, 0.95, t)
 	var duck := sin(clampf((t - 0.15) / 0.8, 0.0, 1.0) * PI)
-	var lean := lerpf(0.0, 0.16, k) - 0.75 * duck
-	_torso(Vector3(0, lerpf(0.93, 0.25, k), 0.02), Basis(Vector3.RIGHT, lean * 0.6), Basis(Vector3.RIGHT, lean * 0.9), Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
+	var over := maxf(0.25 + SITTING - room, 0.0)
+	var down := minf(over, 0.09)
+	var lean := lerpf(0.0, maxf(0.16, acos(clampf(1.0 - (over - down) / SITTING, 0.85, 1.0))), k) - 0.75 * duck
+	_torso(Vector3(0, lerpf(0.93, 0.25 - down, k), 0.02), Basis(Vector3.RIGHT, lean * 0.6), Basis(Vector3.RIGHT, lean * 0.9), Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		# One leg goes in first.

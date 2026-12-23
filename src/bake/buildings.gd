@@ -679,6 +679,29 @@ func _parking(p: Dictionary, front: Vector3, n: Vector3) -> void:
 	_paint(Vector3(0.16, 1.5, 1.5), Transform3D(turn, sign_at), _lin("1d4e89"), C.BUILDINGS)
 	for e: float in [-1.0, 1.0]:
 		_text(sign_at + right * e * 0.1, right * e, "P", 1.1, Color(1, 1, 1), 2.0, C.BUILDINGS)
+	_fence(on.call(front - n * (deep - 0.25)), n, w, int(p.seed))
+
+
+## Boards across the back of a lot, with a gate to the alley. at: the middle, on the ground.
+func _fence(at: Vector3, n: Vector3, w: float, seed_v: int) -> void:
+	const GATE := 1.2
+	const PANEL := 2.4
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v ^ 0x6a7e
+	var right := Vector3.UP.cross(n)
+	var fits := int((w * 2.0 - GATE) / PANEL)
+	var before := r.randi_range(mini(1, fits), maxi(fits - 1, 0))      # whole panels up to the gate
+	var hinge := -w + before * PANEL
+	var steel := r.randf() < 0.4
+	var yaw := atan2(-right.z, right.x)
+	for i in before + ceili((w - hinge - GATE) / PANEL):
+		var c := -w + PANEL * (i + 0.5) if i < before else hinge + GATE + PANEL * (i - before + 0.5)
+		var over := c + PANEL * 0.5 - w    # the last one overlaps the one before instead of standing out
+		var o := at + right * (c - maxf(over, 0.0)) + n * (0.05 if over > 0.0 else 0.0) + _o
+		src.places.props.append(["sheets" if steel else "boards", snappedf(o.x, 0.001), snappedf(o.y, 0.001), snappedf(o.z, 0.001), snappedf(yaw, 0.001)])
+	var h := at + right * (hinge + 0.02) + _o
+	src.places.gates.append({"kind": "steel_gate" if steel else "board_gate", "x": snappedf(h.x, 0.001), "y": snappedf(h.y, 0.001), "z": snappedf(h.z, 0.001),
+		"yaw": snappedf(yaw, 0.0001), "locked": r.randf() < 0.45})
 
 
 # ------------------------------------------------------------------------------------------------------- pier halls

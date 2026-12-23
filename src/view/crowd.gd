@@ -22,7 +22,7 @@ const ROOM := 1024                 # far people at once
 ## name -> what the pose rules are told
 const CLIPS := {"stand": {}, "stroll": {"vel": 0.8}, "walk": {"vel": 1.5}, "jog": {"vel": 3.6}, "run": {"vel": 6.6}, "crouch": {"stance": 1}, "sneak": {"stance": 1, "vel": 1.6}, "sit": {"mode": Body.Mode.REST},
 	"lean": {"mode": Body.Mode.REST, "lean": true}, "prone": {"stance": 2}, "crawl": {"stance": 2, "vel": 0.8}, "back": {"mode": Body.Mode.RISE, "back": true}, "front": {"mode": Body.Mode.RISE, "back": false},
-	"swim": {"mode": Body.Mode.SWIM, "vel": 2.0}, "ride": {"mode": Body.Mode.RIDE, "way": 1.0}}
+	"hang": {"mode": Body.Mode.HANG}, "swim": {"mode": Body.Mode.SWIM, "vel": 2.0}, "ride": {"mode": Body.Mode.RIDE, "way": 1.0}}
 
 signal made(id: int, p: Person)
 
@@ -167,6 +167,7 @@ static func clip_of(look: Dictionary, speed: float, on_back: bool) -> String:
 		Body.Mode.DOWN: return "back" if on_back else "front"
 		Body.Mode.REST: return "lean" if bool(look.get("lean", false)) else "sit"
 		Body.Mode.SWIM: return "swim"
+		Body.Mode.HANG: return "hang"
 		Body.Mode.RIDE: return "ride"
 	match int(look.stance):
 		Body.Stance.CROUCH: return "sneak" if speed > 0.3 else "crouch"

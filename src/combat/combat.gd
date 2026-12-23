@@ -9,6 +9,7 @@ extends Node
 ## The view listens to the signals. Bullets travel, so a far target has to be led.
 
 const Players := preload("res://src/actors/players.gd")
+const Strays := preload("res://src/pop/strays.gd")
 const Body := preload("res://src/actors/body.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Guns := preload("res://src/combat/guns.gd")
@@ -252,9 +253,17 @@ func _physics_process(_delta: float) -> void:
 func _remember(_dt: float) -> void:
 	if not Net.is_host():
 		return
-	for peer: int in players.bodies:
-		var b: Body = players.bodies[peer]
-		targets.put(Players.id_of(peer), Clock.tick_count, b.at(), b.yaw, Targets.shape_of(b.mode, b.stance))
+	var people := players.everyone()
+	for id: int in targets.ids():
+		if Strays.is_one(id) and not people.has(id):
+			targets.drop(id)
+			wounds.erase(id)
+			_down.erase(id)
+	for id: int in people:
+		var b: Body = people[id]
+		if not wounds.has(id):
+			wounds[id] = Wounds.new()
+		targets.put(id, Clock.tick_count, b.at(), b.yaw, Targets.shape_of(b.mode, b.stance))
 	if range_ != null:
 		for id: int in range_.dummies:
 			var d: Dictionary = range_.dummies[id]
@@ -443,7 +452,7 @@ func _fall(id: int) -> void:
 
 
 func _body(id: int) -> Body:
-	return players.bodies.get(Players.peer_of(id))
+	return players.strays[id] if players.strays.has(id) else players.bodies.get(Players.peer_of(id))
 
 
 ## Host, every step: bleeding, healing, getting up, and walls ahead of far shooters.
@@ -462,6 +471,8 @@ func _care() -> void:
 		if w.down():
 			_report(id, Targets.Zone.CHEST, id, 0.0, w, b.at() if b != null else Vector3.ZERO)
 	for id: int in _down.keys():
+		if players.strays.has(id):
+			continue                   # they don't get another go
 		_down[id] = float(_down[id]) - DT
 		if float(_down[id]) > 0.0:
 			continue

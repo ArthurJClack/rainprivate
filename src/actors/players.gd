@@ -33,6 +33,7 @@ const QUEUE := 24                  # commands a client may be ahead before the o
 const KEEP := 120                  # steps a client can go back
 const SAME := 0.012                # m between the host's result and ours that count as equal
 const SNAP := 1.0                  # m of correction that is shown at once
+const TUG := 5                     # a gesture nobody chooses: pulling a driver out
 const LOOKS := 11                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
 
@@ -42,6 +43,7 @@ var solids: Solids
 var spawns: Array = [{"x": 0.0, "y": 1.0, "z": 0.0, "yaw": 0.0}]
 var read_input := Callable()       # () -> Cmd, for the local player; the view sets it
 var bodies: Dictionary = {}        # player -> Body; only our own on a client
+var strays: Dictionary = {}        # host: id -> Body of people who are nobody's player: src/pop/strays.gd
 var slip := Vector3.ZERO           # what the last corrections still have to give back; the view adds it to our body
 var corrections := 0
 var worst := 0.0                   # m, the biggest correction so far
@@ -102,6 +104,14 @@ func _exit_tree() -> void:
 ## The tick others are drawn at.
 func view_tick() -> float:
 	return Clock.tick_count + Clock.alpha() - (BEHIND if Net.is_host() else maxf(BEHIND, Net.clock.view_delay(2.0 * Clock.DT))) * Clock.TICK_HZ
+
+
+## Everyone with a body here, by id.
+func everyone() -> Dictionary:
+	var out := strays.duplicate()
+	for peer: int in bodies:
+		out[id_of(peer)] = bodies[peer]
+	return out
 
 
 func mine() -> Body:
@@ -258,8 +268,8 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
 	x.encode_u8(3, b.mode | b.stance << 4)
 	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.holds != 0) << 6)
-	x.encode_u8(5, b.gesture)
-	x.encode_u8(6, roundi(b.way_t * 255.0))
+	x.encode_u8(5, (TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else b.gesture) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
+	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
 	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
@@ -309,12 +319,14 @@ func _check(me: Body) -> void:
 	was[2] = me.at()
 	was[3] = me.mode
 	was[4] = me.hands_key()
+	me.again = true
 	for i in range(1, _past.size()):
 		var p: Array = _past[i]
 		me.step(Cmd.unpack(p[1]))
 		p[2] = me.at()
 		p[3] = me.mode
 		p[4] = me.hands_key()
+	me.again = false
 	corrections += 1
 	worst = maxf(worst, off)
 	slip += before - me.at()

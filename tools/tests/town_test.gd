@@ -48,6 +48,9 @@ func _go() -> void:
 	me.put(AT + Vector3(5.0, 0.4, 0))
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 20.0)
 	await get_tree().create_timer(2.0).timeout
+	for r: Cars.Row in cars.rows.values():     # wrecks another test left in the same world
+		if not r.npc and absf(r.at.x - AT.x) < 5.0 and absf(r.at.z - AT.z) < 90.0:
+			cars.remove(r.id)
 	await _stands_in_the_road(me)
 	await _crash(me)
 	_unsaved()

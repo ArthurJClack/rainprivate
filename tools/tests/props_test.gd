@@ -108,7 +108,7 @@ func _on_foot() -> void:
 	check(props.place(5).origin.distance_to(Vector3(-8, 0, 3)) > 0.6 and me.at().z < 3.6, "a trash can can be pushed over (%s, z %.1f)" % [props.place(5).origin, me.at().z])
 	me.put(Vector3(-14, 0.05, 6))
 	await _steps(90)
-	check(me.at().z > 3.2 and props.moved.get(6) == null, "a hydrant can't")
+	check(me.at().z < 2.0 and props.moved.get(6) == null, "a hydrant can't, you go over it (z %.1f)" % me.at().z)
 	cmd.move = Vector2.ZERO
 	# Carrying.
 	me.put(Vector3(0, 0.05, -7.0))

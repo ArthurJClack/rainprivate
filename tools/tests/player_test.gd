@@ -29,7 +29,7 @@ func _ready() -> void:
 	_box(Vector3(40, 1.1, -12), Vector3(6, 2.2, 6))             # a wall to climb onto
 	_box(Vector3(60, 1.75, -11), Vector3(6, 0.5, 6))            # a slab to crouch under, 1.5 m clear
 	_box(Vector3(80, 3.0, -8), Vector3(6, 6.0, 6))              # a block with a ladder
-	_box(Vector3(100, 1.5, -8), Vector3(6, 3.0, 0.3))           # too high to climb
+	_box(Vector3(100, 1.8, -8), Vector3(6, 3.6, 0.3))           # too high to climb
 	_box(Vector3(120, 0.5, -8), Vector3(6, 1.0, 0.5))           # low cover
 	spots.fill({"ladders": [{"x": 80.0, "y": 0.0, "z": -4.9, "top": 6.0, "yaw": 0.0}], "seats": [{"x": 0.0, "y": 0.0, "z": 10.0, "yaw": 0.0}]})
 	b = Body.new()
@@ -107,7 +107,7 @@ func _play() -> void:
 	await run([[70, GO, 0, 0], [1, GO, Cmd.B.JUMP, 0], [70, NO, 0, 0]], Vector3(40, 0.05, -5))
 	check(absf(b.at().y - 2.2) < 0.06, "climbs onto a 2.2 m wall (%.2f)" % b.at().y)
 	await run([[70, GO, 0, 0], [1, GO, Cmd.B.JUMP, 0], [70, GO, 0, 0]], Vector3(100, 0.05, -4))
-	check(b.at().z > -8.0 and b.at().y < 0.05, "but not a 3 m one")
+	check(b.at().z > -8.0 and b.at().y < 0.05, "but not a 3.6 m one")
 	await run([[150, GO, 0, 0]], Vector3(60, 0.05, -5))
 	check(b.at().z > -8.4, "a low slab stops you standing")
 	await run([[90, GO, 0, 1], [40, GO, 0, 0]])

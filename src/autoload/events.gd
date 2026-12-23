@@ -13,6 +13,7 @@ signal entity_spawned(id: int)
 signal entity_removed(id: int)
 # crime and police
 signal crime_seen(crime: Dictionary)
+signal car_taken(car: int, by: int, from: int)
 signal shot_fired(shot: Dictionary)
 signal load_seized(load_id: int, agency: int)
 signal heat_changed(player: int, agency: int, heat: int)

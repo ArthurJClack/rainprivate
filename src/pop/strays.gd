@@ -1,0 +1,175 @@
+extends Node
+## People who have a body of their own though nobody plays them: for now, drivers pulled out of their cars. Host only.
+## They have src/actors/body.gd like everyone, get commands from here instead of a keyboard, and others see them through
+## Game.people like any player. Residents with homes and days come with 1.9 and will take this over.
+
+const Body := preload("res://src/actors/body.gd")
+const Cmd := preload("res://src/actors/cmd.gd")
+const Players := preload("res://src/actors/players.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Origin := preload("res://src/world/origin.gd")
+const Ids := preload("res://src/core/ids.gd")
+const Cost := preload("res://src/core/cost.gd")
+const FIRST := 0x800000            # person numbers from here to twice that are drivers: the car's number says who
+const MOST := 24
+const DOWN_FOR := 1.6              # s on the ground
+const FAR := 75.0                  # m from every player where nobody misses them
+const LIE_FOR := 180.0             # s the dead stay at least
+const DT := 1.0 / 60.0
+
+class Stray:
+	var id := 0
+	var body: Body
+	var from := Vector3.ZERO       # what they run from
+	var way := 0.0                 # yaw
+	var age := 0.0
+	var look := 0.0                # s until they look where they are going again
+	var said: Array = []
+
+var world: Origin
+var players: Players
+var cars: Cars
+var list: Array[Stray] = []
+
+
+## Is this somebody the city sent out, not a player?
+static func is_one(id: int) -> bool:
+	var n := Ids.number_of(id)
+	return Ids.kind_of(id) == Ids.Kind.PERSON and n >= FIRST and n < FIRST * 2
+
+
+## Whose driver they were: they keep the looks they had at the wheel.
+static func car_of(id: int) -> int:
+	return (Ids.Kind.CAR << Ids.SHIFT) | (Ids.number_of(id) - FIRST)
+
+
+static func id_of(car: int) -> int:
+	return (Ids.Kind.PERSON << Ids.SHIFT) | (FIRST + Ids.number_of(car) % FIRST)
+
+
+func setup(p_world: Origin, p_players: Players, p_cars: Cars) -> void:
+	world = p_world
+	players = p_players
+	cars = p_cars
+
+
+func _ready() -> void:
+	process_physics_priority = -10
+	if Net.is_host():
+		cars.dragged.connect(_dragged)
+		Clock.tick.connect(_share)
+
+
+func _exit_tree() -> void:
+	for s in list:
+		players.strays.erase(s.id)
+		s.body.queue_free()
+	list.clear()
+
+
+func _dragged(r: Cars.Row, by: int) -> void:
+	var seat: Dictionary = Cars.Models.seats(r.model)[0]
+	var out := Basis(r.q) * Vector3(float(seat.side), 0, 0.35)
+	var at := r.xf() * (seat.out as Vector3) + out * 0.5 + Vector3.UP * 0.35
+	var id := id_of(r.id)
+	var thief: Body = players.bodies.get(by)
+	Events.post(&"car_taken", [r.id, Players.id_of(by), id])
+	if players.strays.has(id):
+		return
+	while list.size() >= MOST:
+		_drop(0)
+	var s := Stray.new()
+	s.id = id
+	s.from = thief.at() if thief != null else r.at
+	var b := Body.new()
+	s.body = b
+	b.world = world
+	b.spots = players.spots
+	world.add_child(b)
+	b.put(at)
+	b.yaw = atan2(-out.x, -out.z)
+	b.velocity = r.vel
+	b.fall(out * 2.6 + Vector3.UP * 0.8, DOWN_FOR)
+	list.append(s)
+	players.strays[id] = b
+	_tell(s)                           # now, or they are nowhere for a moment
+
+
+func _drop(i: int) -> void:
+	var s := list[i]
+	players.strays.erase(s.id)
+	Game.people.drop(s.id)
+	s.body.queue_free()
+	list.remove_at(i)
+
+
+func _physics_process(_delta: float) -> void:
+	if list.is_empty():
+		return
+	var t0 := Cost.begin()
+	for i in range(list.size() - 1, -1, -1):
+		var s := list[i]
+		var at := s.body.at()
+		s.age += DT
+		var near := INF
+		for b: Body in players.bodies.values():
+			near = minf(near, b.at().distance_to(at))
+		var dead := s.body.stun >= Body.OUT
+		if near > FAR and (not dead or s.age > LIE_FOR) or at.y < -40.0:
+			_drop(i)
+			continue
+		if players.solids != null and not players.solids.want(at.x, at.z):
+			continue                   # no ground under them yet
+		if dead and s.body.is_on_floor() and s.body.velocity.length() < 0.05:
+			continue
+		s.body.step(_mind(s, at))
+	Cost.end(&"strays", t0)
+
+
+## Away from whoever did it, along whatever is open.
+func _mind(s: Stray, at: Vector3) -> Cmd:
+	var c := Cmd.new()
+	c.yaw = s.way
+	if s.body.mode == Body.Mode.DOWN or s.body.mode == Body.Mode.RISE:
+		return c
+	for b: Body in players.bodies.values():
+		if b.at().distance_to(at) < s.from.distance_to(at) and b.mode != Body.Mode.RIDE:
+			s.from = b.at()
+	s.look -= DT
+	if s.look <= 0.0:
+		s.look = 0.35
+		var away := (at - s.from) * Vector3(1, 0, 1)
+		var best := -INF
+		for k in 12:
+			var yaw := TAU * k / 12.0
+			var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
+			var eye := at + Vector3.UP * 1.0
+			var wall := s.body._ray(eye, eye + dir * 6.0)
+			var free: float = 6.0 if wall.is_empty() else ((wall.position as Vector3) - eye).length()
+			var ground := s.body._ray(eye + dir * minf(free * 0.6, 2.5), eye + dir * minf(free * 0.6, 2.5) + Vector3.DOWN * 2.6)
+			var good := minf(free, 6.0) * 0.4 + dir.dot(away.normalized()) * 2.0 + cos(yaw - s.way) * 0.9 - (6.0 if ground.is_empty() else 0.0)
+			if good > best:
+				best = good
+				s.way = yaw
+	c.yaw = s.way
+	c.move = Vector2(0, 1)
+	var scared := s.from.distance_to(at) < 32.0
+	c.buttons = Cmd.B.SPRINT if scared else (0 if s.age < 40.0 else Cmd.B.WALK)
+	return c
+
+
+func _share(_dt: float) -> void:
+	if Clock.tick_count % 2 != 0:
+		return
+	for s in list:
+		_tell(s)
+
+
+func _tell(s: Stray) -> void:
+	var b := s.body
+	var at := b.at()
+	var x := Players.looks(b)
+	if Game.people.has(s.id) and not s.said.is_empty() and s.said[1] == x and (s.said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15:
+		return
+	s.said = [at, x]
+	Game.people.set_motion(s.id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)

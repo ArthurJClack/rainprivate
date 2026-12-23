@@ -9,6 +9,7 @@ const Person := preload("res://src/view/person.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Strays := preload("res://src/pop/strays.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
@@ -21,6 +22,7 @@ var crowd := Crowd.new()
 var shown: Dictionary:              # person id -> Person, those near enough to be one
 	get: return crowd.near
 var _at: Dictionary = {}           # person id -> [where, yaw], smoothed
+var _drove: Dictionary = {}        # car id -> ms its driver was last at the wheel
 
 
 func _ready() -> void:
@@ -65,7 +67,12 @@ func update(delta: float) -> void:
 func _drivers() -> void:
 	for id: int in fleet.near:
 		var r: Cars.Row = fleet.cars.rows.get(id)
-		if r == null or not r.npc:
+		if r == null:
+			continue
+		if r.npc:
+			_drove[id] = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - int(_drove.get(id, -1000)) > 400 or _at.has(Strays.id_of(id)):
+			_drove.erase(id)               # out of the seat, and there on the street
 			continue
 		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3.ZERO, "mode": Body.Mode.RIDE, "stance": 0, "aiming": false,
 			"high": false, "stun": false, "gesture": 0, "way": 1.0, "under": false, "gun": "", "raised": false, "loading": false, "carry": false, "lean": false}
@@ -84,12 +91,14 @@ func count() -> int:
 
 
 static func _outfit(id: int) -> Dictionary:
+	if Strays.is_one(id):
+		return _anyone(Strays.car_of(id))
 	return Person.outfit(Players.peer_of(id))
 
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
-		"high": b.way_high, "stun": b.stun > 0.0, "gesture": b.gesture, "way": b.way_t, "under": b.at().y < Body.FLOAT - 0.35,
+		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else b.gesture, "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
 		"gun": _shown(b.arms.gun()), "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.holds != 0,
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 
@@ -116,7 +125,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var seats: Array = players.spots.seats
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
-		"gesture": x[5], "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
+		"gesture": x[5] & 15, "kick": (x[5] >> 4) / 15.0, "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
 		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
 	if mode == Body.Mode.RIDE and fleet != null:
@@ -125,7 +134,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 
 
 func _name(id: int, n: Person) -> void:
-	if id != Players.id_of(Net.my_peer()) and Ids.kind_of(id) == Ids.Kind.PERSON:
+	if id != Players.id_of(Net.my_peer()) and not Strays.is_one(id) and Ids.kind_of(id) == Ids.Kind.PERSON:
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
