@@ -51,7 +51,7 @@ func drive(dt: float, c: Car, raw: Dictionary) -> void:
 	brake = move_toward(brake, float(raw.brake), dt * (5.0 if float(raw.brake) > brake else 12.0)) if keys else float(raw.brake)
 	# Down at once, up the way a foot lets it up, slowest where it bites.
 	var pedal := float(raw.clutch)
-	clutch = pedal if pedal >= clutch else move_toward(clutch, pedal, dt * (1.1 if clutch < 0.75 and clutch > 0.3 else 3.5))
+	clutch = pedal if pedal >= clutch else move_toward(clutch, pedal, dt * (0.9 if clutch < 0.75 and clutch > 0.08 else 3.5))
 	c.stick = steer
 	c.steer_input = steer
 	c.throttle_input = throttle

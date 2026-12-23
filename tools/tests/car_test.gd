@@ -149,7 +149,7 @@ func _stall() -> void:
 	cars.act("engine")
 	await _steps(90)
 	check(c.drivetrain.running, "starts again")
-	raw.throttle = 0.55
+	raw.throttle = 0.65
 	await _steps(20)
 	raw.clutch = 0.0
 	await _steps(200)
@@ -210,7 +210,9 @@ func _hit_by() -> void:
 	me.rise()
 	var r := cars.add("marquess", 0, Vector3.ZERO, 0.0)
 	var got: Array = []
-	cars.ran_over.connect(func(person: int, push: Vector3, _by: int) -> void: got.append([person, push]))
+	cars.ran_over.connect(func(person: int, push: Vector3, _by: int) -> void:
+		got.append([person, push])
+		me.fall(push, 1.0))      # what src/combat/combat.gd does with it
 	await _steps(10)
 	var p := Pilot.new()
 	p.points = PackedVector3Array([Vector3(0, 0, -10), Vector3(0, 0, -200)])
