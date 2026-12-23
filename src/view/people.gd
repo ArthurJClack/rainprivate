@@ -94,7 +94,7 @@ static func _outfit(id: int) -> Dictionary:
 	if Strays.is_one(id):
 		return _anyone(Strays.car_of(id))
 	if Players.is_city(id):
-		return Person.outfit(Ids.number_of(id) * 13 + 5)
+		return Person.outfit(Person.Outfit.number_of(id))
 	return Person.outfit(Players.peer_of(id))
 
 

@@ -22,7 +22,8 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
   `cars.tscn` of every car, `driving.tscn` of getting in and driving, `props.tscn` of what stands about and breaks, `traffic.tscn` of the traffic,
-  `damage.tscn` of wrecked cars, `moves.tscn` of climbing, gates and carjacking, `city.tscn` of the residents through the day.
+  `damage.tscn` of wrecked cars, `moves.tscn` of climbing, gates and carjacking, `city.tscn` of the residents through the day,
+  `minds.tscn` of talking and holding people up.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - F3 in game: frame time, ms per system, streaming, memory.
@@ -37,5 +38,6 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 1.8c things that move and break (docs/systems/props.md),
 1.6 cars online, crashes too (docs/systems/cars.md). 1.7 traffic (docs/systems/traffic.md).
 1.8d car damage (docs/systems/damage.md). 1.8e climbing, gates, pulling drivers out (docs/systems/moves.md).
-1.9 residents: 300 people with homes, jobs and days (docs/systems/residents.md). Next: 1.10.
+1.9 residents: 300 people with homes, jobs and days (docs/systems/residents.md).
+1.10 what they notice, remember and say (docs/systems/minds.md; E in front of someone). Next: 1.11.
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

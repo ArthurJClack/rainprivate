@@ -30,6 +30,8 @@ const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const ShopSigns := preload("res://src/view/shop_signs.gd")
+const Minds := preload("res://src/pop/minds.gd")
+const Speech := preload("res://src/view/speech.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -63,6 +65,8 @@ var doors: Doors = null            # null: none on this map
 var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
+var minds: Minds = null            # what they notice and say
+var speech: Speech
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -72,6 +76,9 @@ var _riding := false
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
+var _near := 0                     # who we could talk to
+var _near_at := Vector3.ZERO
+var _talk := 0                     # who we are talking to
 var _on := false                   # someone is under the crosshair
 
 
@@ -124,6 +131,9 @@ func _ready() -> void:
 			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
 			residents.town = town
 			add_child(residents)
+			minds = Minds.new()
+			minds.setup(residents, combat, doors, places.get("props", []))
+			add_child(minds)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -176,6 +186,10 @@ func _ready() -> void:
 		shop_signs.residents = residents
 		world.add_child(shop_signs)
 		players.spots.taken = _taken
+		speech = Speech.new()
+		speech.people = people
+		world.add_child(speech)
+		minds.said.connect(speech.say)
 	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
@@ -202,7 +216,10 @@ func _process(delta: float) -> void:
 	var me := players.mine()
 	if me == null:
 		return
-	controls.use_loads = me.prompt() == ""
+	if minds != null:
+		minds.night = sky.night
+		_converse(me)
+	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.update(delta)
 	if controls.riding:
@@ -230,6 +247,8 @@ func _process(delta: float) -> void:
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	people.update(delta)
+	if speech != null:
+		speech.update(delta, cam.position)
 	var own := people.own()
 	cam.shoulder = controls.shoulder
 	if riding:
@@ -257,6 +276,58 @@ func _process(delta: float) -> void:
 	_tell_where(delta)
 
 
+# ---------------------------------------------------------------------------------------------------------- talking
+## Who stands in front of us, and what we say to them. E starts it, then 1 to 5 or the d-pad.
+func _converse(me: Body) -> void:
+	var best := 0
+	var least := Minds.TALK_FAR if _talk != 0 else 2.6
+	if me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
+		var at := me.at()
+		var tick := players.view_tick()
+		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
+		for id: int in people.shown:
+			if not Players.is_city(id) or not Game.people.has(id) or combat.is_down(id):
+				continue
+			var p := Game.people.position(id, tick)
+			var to := Vector3(p[0], p[1], p[2]) - at
+			var d := to.length()
+			if id == _talk and d < Minds.TALK_FAR:
+				d *= 0.4               # stay with whoever it is
+			elif d > 2.6 or (to * Vector3(1, 0, 1)).normalized().dot(dir) < 0.55:
+				continue
+			if d < least:
+				least = d
+				best = id
+				_near_at = Vector3(p[0], p[1] + (1.45 if _talk == 0 else 0.95), p[2])
+	_near = best
+	if _talk != 0 and _near != _talk:
+		_talk = 0
+	controls.talking = _talk != 0
+	if _near == 0:
+		return
+	if _talk == 0:
+		if me.prompt() == "" and Controls.hit("use"):
+			_talk = _near
+			minds.speak(_near, "greet")
+		return
+	for i in range(1, Minds.SAYS.size()):
+		if Controls.hit("say_%d" % i):
+			minds.speak(_near, Minds.SAYS[i])
+
+
+func _talk_prompts(list: Array) -> void:
+	var p := world.from_world(_near_at.x, _near_at.y, _near_at.z)
+	if cam.is_position_behind(p):
+		return
+	var at := cam.unproject_position(p)
+	if _talk == 0:
+		if players.mine().prompt() == "":
+			list.append({"act": "use", "text": "TALK", "hold": false, "at": at})
+		return
+	for i in range(1, Minds.SAYS.size()):
+		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
+
+
 ## Does one of the locals sit there?
 func _taken(seat: int) -> bool:
 	for id: int in Game.people.ids():
@@ -282,7 +353,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster"):
 		controls.slot = 0
@@ -406,6 +477,8 @@ func _tell_car(delta: float, me: Body) -> void:
 				continue
 			c.at = cam.unproject_position(p)
 		list.append(c)
+	if _near != 0:
+		_talk_prompts(list)
 	if r != null and r.car != null:
 		var c := r.car
 		var add := func(act: String, text: String, hold: bool = false) -> void: list.append({"act": act, "text": text, "hold": hold, "at": Vector2.INF})

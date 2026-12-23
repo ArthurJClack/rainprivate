@@ -29,6 +29,8 @@ const HEAR := 55.0                 # m a shot sends people running
 const CLOSES := 450                # ticks without anyone at work before the sign turns
 const TALK := 6                    # gestures nobody else makes: src/view/person.gd
 const SMOKE := 7
+const PHONE := 8
+const HANDS := 9
 
 enum Tier { REAL, LIGHT, ABSTRACT }
 enum M { IN, OUT, WALK, BODY, GONE }
@@ -59,6 +61,10 @@ class Life:
 	var nerve := -1.0              # s until it sinks in what just happened
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
+	# What src/pop/minds.gd has them do:
+	var held := 0.0                # s they stand still for something
+	var gaze := Vector3.INF        # what they look at,
+	var gaze_t := 0.0              #   for that many more s
 	var post := -1                 # the door they are counted at as being at work
 	var gesture := 0
 	var last := 0                  # tick they were moved
@@ -442,6 +448,8 @@ func _rank(l: Life) -> void:
 			_real.append(l)
 	else:
 		_real.erase(l)
+		if l.tier == Tier.ABSTRACT:
+			l.held = 0.0
 		if l.tier == Tier.ABSTRACT and not l.told.is_empty():
 			l.told = []
 			Game.people.drop(l.one.id)
@@ -479,8 +487,13 @@ func _tick(_dt: float) -> void:
 			l.nerve -= dt
 			if l.nerve < 0.0:
 				_flee(l)
-		if l.mode == M.WALK:
+		l.gaze_t -= dt
+		if l.held > 0.0:
+			_stand(l, dt)
+		elif l.mode == M.WALK:
 			_walk(l, dt)
+		if l.gaze_t > 0.0:
+			l.look = l.yaw + clampf(angle_difference(l.yaw, atan2(l.at.x - l.gaze.x, l.at.z - l.gaze.z)), -1.3, 1.3)
 		if out.has(l.one.id):
 			_share(l)
 	if not _news.is_empty():
@@ -495,6 +508,7 @@ func _check(l: Life) -> void:
 		M.GONE:
 			if now >= l.back:
 				l.one = folk.replace(l.one.slot)
+				(Game.state.people.get_or_add("minds", {}) as Dictionary).erase(l.one.slot)
 				(Game.state.people.get_or_add("turns", {}) as Dictionary)[l.one.slot] = l.one.turn
 				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
 				_settle(l)
@@ -508,6 +522,8 @@ func _check(l: Life) -> void:
 			return
 	if l.mode == M.OUT:
 		_rank(l)
+		if l.held > 0.0:
+			return
 	# Several steps can end at once when a day was short.
 	if now < _leaves(l):
 		return
@@ -549,13 +565,40 @@ func _advance(l: Life, m: float) -> void:
 		l.clear = false
 
 
+## Stops them for a while, facing something. false: not in the middle of the road.
+func halt(l: Life, s: float, face: Vector3) -> bool:
+	l.gaze = face
+	l.gaze_t = maxf(l.gaze_t, s)
+	if l.mode == M.BODY or l.scared > 0.0 or l.mode == M.WALK and l.i < l.over.size() and l.over[l.i] != null and l.clear:
+		return false
+	l.held = maxf(l.held, s)
+	return true
+
+
+func let_go(l: Life) -> void:
+	l.held = 0.0
+	l.gesture = 0
+	if l.mode == M.OUT and l.plan[l.k].act == Days.Act.FRONT and float(l.one.traits.restless) > 0.45:
+		l.gesture = SMOKE
+
+
+func _stand(l: Life, dt: float) -> void:
+	l.vel = Vector3.ZERO
+	l.held -= dt
+	if l.seat < 0 and l.gaze != Vector3.INF:
+		l.yaw = lerp_angle(l.yaw, atan2(l.at.x - l.gaze.x, l.at.z - l.gaze.z), 1.0 - exp(-6.0 * dt))
+	l.look = l.yaw
+	if l.held <= 0.0:
+		let_go(l)
+
+
 func _walk(l: Life, dt: float) -> void:
 	if l.i >= l.pts.size() - 1:
 		_arrive(l)
 		return
 	var a := l.pts[l.i]
 	var b := l.pts[l.i + 1]
-	var long := a.distance_to(b)
+	var long := maxf(a.distance_to(b), 0.001)
 	var v := l.one.pace * l.slow
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.scared > 0.0:
@@ -638,6 +681,8 @@ func _mind(l: Life) -> void:
 		if d < see and b.mode != Body.Mode.RIDE:
 			see = d
 			who = b.at()
+	if l.held > 0.0:
+		return
 	if l.mode != M.WALK:
 		var s := l.plan[l.k]
 		if s.act == Days.Act.MEET:
@@ -700,6 +745,8 @@ func scare(at: Vector3, r: float) -> void:
 
 func _flee(l: Life) -> void:
 	l.nerve = -1.0
+	l.held = 0.0
+	l.gesture = 0
 	_work(l, -1)
 	_leave_seat(l)
 	var away := ((l.at - l.fright) * Vector3(1, 0, 1)).normalized()

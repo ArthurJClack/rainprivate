@@ -32,5 +32,7 @@ from the id.
 Tests: `pop` (a whole week: sleep, shops on time, tiers, crosswalks, crowds, flight; `-- near` and `-- ways` for parts), `city` (the real game: shot, run over,
 signs, benches, then a second process with 150 ms and 2% loss). Pictures: `tools/shots/city.tscn`.
 
-Not here yet: what they remember and say (1.10), police (1.11), interiors, so whoever is indoors isn't anywhere you can go (2.6). They own cars but walk;
+What they notice, remember and say: docs/systems/minds.md.
+
+Not here yet: police (1.11), interiors, so whoever is indoors isn't anywhere you can go (2.6). They own cars but walk;
 the traffic is still its own. More people on the street who don't live here come with 2.17.

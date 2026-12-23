@@ -10,8 +10,10 @@ the streamer emit directly.
 | `cell_unloaded` | cell id | Streamer, on this machine only |
 | `origin_shifted` | how far local positions moved | world/origin.gd, on this machine only |
 | `entity_spawned`, `entity_removed` | entity id | the entity registry, through Game |
-| `crime_seen` | crime record (shape comes with 1.10) | nothing yet |
-| `shot_fired` | {by: person id, gun, x, y, z, loud: m it is heard, tick}; host only, melee isn't one | nothing yet (1.8, 1.10) |
+| `crime_seen` | {what, by: person id, witness: person id, desc, car, by_ear, sure, x, y, z, at: game s}; host only | src/pop/minds.gd, once per witness |
+| `crime_reported` | the same, when that witness has got through on the phone | src/pop/minds.gd |
+| `car_taken` | car id, who took it, the driver | src/pop/strays.gd |
+| `shot_fired` | {by: person id, gun, x, y, z, loud: m it is heard, tick}; host only, melee isn't one | src/combat/combat.gd |
 | `load_seized` | load id, agency | nothing yet |
 | `heat_changed` | player, agency, heat 0 to 5 | nothing yet |
-| `money_changed` | player, kind, amount, reason | nothing yet |
+| `money_changed` | player, kind, amount, reason | src/economy/wallet.gd (kind `cash`) |

@@ -17,6 +17,7 @@ var stance := 0
 var first_person := false
 var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
+var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 var riding := false                # in a car: only looking around, and getting out
 var wheel := false                 # held open
 var wheel_at := Vector2.ZERO       # where the pointer is on it, length up to 1
@@ -188,6 +189,6 @@ func command() -> Cmd:
 			c.aim_yaw = atan2(-d.x, -d.z)
 			c.aim_pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	for g in range(1, GESTURES.size()):
-		if held(GESTURES[g]):
+		if held(GESTURES[g]) and not (talking and pad):
 			c.gesture = g
 	return c

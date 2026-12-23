@@ -1,0 +1,15 @@
+{
+	"_schema": "What someone can do in front of people (src/pop/minds.gd). grave = 0 nothing .. 5 a killing: from 1 on it is worth recognizing someone for, from 2 on worth a call to the police. like = what it does to how they feel about you, -1 .. 1. days = game days until it is forgotten. loud = m it draws eyes from (0 = only who happens to look). scare = m people run from it, 0 = they don't.",
+	"met": {"grave": 0, "like": 0.08, "days": 3, "loud": 0, "scare": 0},
+	"chat": {"grave": 0, "like": 0.16, "days": 4, "loud": 0, "scare": 0},
+	"favor": {"grave": 0, "like": 0.4, "days": 6, "loud": 0, "scare": 0},
+	"insult": {"grave": 0, "like": -0.4, "days": 3, "loud": 0, "scare": 0},
+	"gun_out": {"grave": 1, "like": -0.25, "days": 3, "loud": 0, "scare": 0},
+	"threat": {"grave": 2, "like": -0.9, "days": 5, "loud": 7, "scare": 0},
+	"shots": {"grave": 3, "like": -0.6, "days": 5, "loud": 130, "scare": 0},
+	"carjacking": {"grave": 3, "like": -0.6, "days": 6, "loud": 26, "scare": 0},
+	"assault": {"grave": 3, "like": -1.0, "days": 7, "loud": 16, "scare": 14},
+	"hit_and_run": {"grave": 3, "like": -1.0, "days": 7, "loud": 40, "scare": 0},
+	"break_in": {"grave": 2, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
+	"killing": {"grave": 5, "like": -1.0, "days": 14, "loud": 30, "scare": 22}
+}

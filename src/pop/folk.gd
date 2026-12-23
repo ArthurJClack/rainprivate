@@ -97,7 +97,7 @@ func _make(slot: int, turn: int) -> One:
 	o.pace = lerpf(float(_table.walk[0]), float(_table.walk[1]), r.randf()) - maxf(o.age - 60, 0) * 0.02
 	o.late = r.randf_range(-0.5, 0.9)
 	if r.randf() < float(_table.armed):
-		o.gun = "pistol"
+		o.gun = "harbor_9"
 	return o
 
 

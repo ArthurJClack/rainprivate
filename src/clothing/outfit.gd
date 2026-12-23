@@ -1,0 +1,45 @@
+extends RefCounted
+## What someone wears and looks like, from a number: the same number, the same clothes, on every machine. The colors are for
+## src/view/person.gd, the words (`says`) for whoever has to describe them. Layers come with 2.7.
+
+const Ids := preload("res://src/core/ids.gd")
+const NUMBERS := 0xffffff00        # person numbers from here on are players
+const TOPS := {"3f4a3a": "olive", "5a2f2a": "maroon", "2f3d4f": "navy", "6a5a3c": "brown", "3a3a3e": "charcoal", "7a4a2a": "rust", "46585c": "teal", "8a7a55": "khaki"}
+const UNDER := ["b0aca0", "2a2a2c", "6d3a34", "4a5a66"]
+const PANTS := {"2c3444": "blue", "3a3632": "black", "4a4438": "brown", "23262b": "black", "55503f": "green"}
+const SHOES := ["2a211b", "1b1b1d", "54402c", "8a867c"]
+const SKIN := ["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"]
+const HAIR := {"17120e": "black", "35241a": "dark", "5c4028": "brown", "8a6a42": "blond", "6e6a66": "gray", "4a1f12": "red"}
+const HATS := {"2b3a30": "green", "3b2a26": "brown", "26303c": "blue", "6a4a24": "tan", "1e1e20": "black"}
+
+
+static func of(s: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("outfit%d" % s)
+	var says := {}
+	var pick := func(what: String, from: Variant, k: float = 1.5, vivid: float = 1.0) -> Color:
+		var list: Array = (from as Dictionary).keys() if from is Dictionary else from
+		var hex := String(list[r.randi() % list.size()])
+		if from is Dictionary:
+			says[what] = from[hex]
+		var c := Color(hex).srgb_to_linear() * k
+		var grey := c.get_luminance()
+		return Color(grey, grey, grey).lerp(c, vivid)
+	var o := {"top": pick.call("top", TOPS), "under": pick.call("under", UNDER), "pants": pick.call("pants", PANTS), "shoes": pick.call("shoes", SHOES),
+		"skin": pick.call("skin", SKIN, 0.8, 0.6), "hair": pick.call("hair", HAIR, 1.0),
+		"hat": ["", "", "beanie", "cap"][r.randi() % 4], "hat_color": pick.call("hat", HATS),
+		"bulk": r.randf_range(0.9, 1.18), "beard": 1.0 if r.randf() < 0.3 else 0.0, "seed": s}
+	says.hat = "%s %s" % [says.hat, o.hat] if o.hat != "" else ""
+	says.build = "skinny" if float(o.bulk) < 0.97 else ("heavyset" if float(o.bulk) > 1.1 else "average")
+	says.beard = float(o.beard) > 0.5
+	says.face = s
+	o.says = says
+	return o
+
+
+## The number behind what a person wears. Drivers keep theirs when they are pulled out: theirs is made from the car's.
+static func number_of(id: int) -> int:
+	var n := Ids.number_of(id)
+	if n >= NUMBERS:
+		return n - NUMBERS
+	return n * 13 + 5

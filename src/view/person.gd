@@ -11,6 +11,7 @@ const GunMesh := preload("res://src/view/gun_mesh.gd")
 const B := Mesh_.B
 const THIGH := 0.42
 const SHIN := 0.41
+const Outfit := preload("res://src/clothing/outfit.gd")
 const CIG := preload("res://src/view/cigarette.tres")
 const ARM := 0.28
 const FORE := 0.26
@@ -68,17 +69,7 @@ var _at: Array[Vector3] = []       # and where the bones are
 
 ## What someone wears, all from one number. Data-driven wardrobes come with 2.10.
 static func outfit(s: int) -> Dictionary:
-	var r := RandomNumberGenerator.new()
-	r.seed = hash("outfit%d" % s)
-	var pick := func(list: Array, k: float = 1.5, vivid: float = 1.0) -> Color:
-		var c := Color(String(list[r.randi() % list.size()])).srgb_to_linear() * k
-		var grey := c.get_luminance()
-		return Color(grey, grey, grey).lerp(c, vivid)
-	return {"top": pick.call(["3f4a3a", "5a2f2a", "2f3d4f", "6a5a3c", "3a3a3e", "7a4a2a", "46585c", "8a7a55"]), "under": pick.call(["b0aca0", "2a2a2c", "6d3a34", "4a5a66"]),
-		"pants": pick.call(["2c3444", "3a3632", "4a4438", "23262b", "55503f"]), "shoes": pick.call(["2a211b", "1b1b1d", "54402c", "8a867c"]),
-		"skin": pick.call(["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"], 0.8, 0.6), "hair": pick.call(["17120e", "35241a", "5c4028", "8a6a42", "6e6a66", "4a1f12"], 1.0),
-		"hat": ["", "", "beanie", "cap"][r.randi() % 4], "hat_color": pick.call(["2b3a30", "3b2a26", "26303c", "6a4a24", "1e1e20"]),
-		"bulk": r.randf_range(0.9, 1.18), "beard": 1.0 if r.randf() < 0.3 else 0.0, "seed": s}
+	return Outfit.of(s)
 
 
 func dress(o: Dictionary) -> void:
@@ -835,6 +826,11 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 				skel.add_child(_cig)
 			_cig.position = _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.13, -0.035)
 			_cig.rotation.y = 0.35 * up
+		8: _arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.13, -0.04, -0.03), Vector3(0.8, -1, 0.1))      # on the phone
+		9:                             # hands up
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * (0.16 + 0.008 * sin(_time * 17.0 + side)), 0.40, -0.12), Vector3(s, -0.3, 0))
 		3: _arm(1, _at[B.ARM_R] + Vector3(0.02, -0.06, -0.42), Vector3(0.5, -1, 0))
 		4:
 			for side in 2:
