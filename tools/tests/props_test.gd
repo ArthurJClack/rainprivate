@@ -24,7 +24,7 @@ var spilt: Array = []
 func _ready() -> void:
 	Under.wetness = 0.0
 	Game.open_world("props_test", 1)
-	Game.state.props = {}
+	Game.state.props.clear()
 	_go()
 
 
@@ -74,10 +74,6 @@ func _clear() -> void:
 
 
 func _go() -> void:
-	if OS.has_environment("MANY"):
-		await _many()
-		get_tree().quit()
-		return
 	_rows()
 	await _on_foot()
 	await _by_car()
@@ -198,7 +194,7 @@ func _kept() -> void:
 	check(data.moved.size() == was.size() and was.size() >= 6, "what moved is in the save (%d)" % was.size())
 	var things := props.list.duplicate(true)
 	await _clear()
-	Game.state.props = data
+	Game.state.props.assign(data)
 	await _set_up(things)
 	check(props.broken(2) and props.flags(0) & Props.F.LOOSE != 0 and props.place(0).basis.y.y < 0.7, "and is still so after loading")
 	var gone := props.moved.size()
@@ -210,7 +206,7 @@ func _kept() -> void:
 	props._grow_old(Props.PUT_BACK + 1.0)
 	check(gone > 0 and props.moved.is_empty() and not props.broken(2), "much later, with nobody near, it is all back in place")
 	await _clear()
-	Game.state.props = {}
+	Game.state.props.clear()
 
 
 ## Everything at once, for a minute.
@@ -239,8 +235,6 @@ func _many() -> void:
 		props._physics_process(1.0 / 60.0)
 		cost.append((Time.get_ticks_usec() - t0) / 1000.0)
 		await _steps(1)
-		if OS.has_environment("MANY") and n % 100 == 0:
-			print(n, " awake ", props.stirring.size(), " ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " pairs ", Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), " active ", Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))
 		all.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		most = maxi(most, props.stirring.size())
 	var lost := 0

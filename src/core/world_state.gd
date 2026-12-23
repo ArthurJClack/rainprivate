@@ -12,7 +12,7 @@ var ids := Ids.new()
 var entities := Entities.new()
 var rng: Rng
 var save := Save.new()
-var props: Dictionary = {}         # what was moved or broken in the street (src/props/props.gd)
+var props: Dictionary = {}         # what was moved or broken in the street (src/props/props.gd). Always the same dictionary
 var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 
@@ -24,7 +24,8 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("ids", 1, ids.snapshot, ids.restore)
 	save.register_section("entities", 1, entities.snapshot, entities.restore)
 	save.register_section("rng", 1, rng.snapshot, rng.restore)
-	save.register_section("props", 1, func() -> Dictionary: return props.duplicate(true), func(d: Dictionary) -> void: props = d)
+	var p := props                 # not `props` itself: a lambda that holds this object would keep it alive for good
+	save.register_section("props", 1, func() -> Dictionary: return p.duplicate(true), func(d: Dictionary) -> void: p.assign(d))
 	save.register_section("clock", 1, Clock.snapshot, Clock.restore)
 
 

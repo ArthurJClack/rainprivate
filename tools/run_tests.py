@@ -20,8 +20,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
 FIXED_FPS = {"origin": 60, "player": 60}
-# These measure time, so each runs with the machine to itself. The rest run three at once.
-ALONE = {"net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
+# These measure time or host on the game's port, so each runs with the machine to itself. The rest run three at once.
+ALONE = {"join", "car_net", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
 # These compare pictures and need a window (or xvfb on a server); without either they skip that part.
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.

@@ -107,7 +107,7 @@ func _ready() -> void:
 	Clock.tick.connect(_share)
 	if Net.is_host():
 		if Game.state != null:
-			Game.state.props = {"of": list.size(), "moved": moved}
+			Game.state.props.assign({"of": list.size(), "moved": moved})
 		for i: int in moved:
 			_tell(i, Vector3.ZERO)
 	else:
