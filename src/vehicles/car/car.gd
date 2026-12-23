@@ -384,7 +384,7 @@ func step(dt: float) -> void:
 	if not drivetrain.running:
 		throttle = 0.0
 		_caught = 0.0
-	elif _caught < 0.7:
+	elif _caught < 0.7 and not bare:        # ours, not in the recordings
 		# It catches and flares: the idle valve is wide open for a moment, or it would die again at once.
 		if _caught == 0.0:
 			drivetrain.omega_e = maxf(drivetrain.omega_e, drivetrain.idle_rpm * 0.9 * TAU / 60.0)

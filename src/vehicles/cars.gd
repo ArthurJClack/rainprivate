@@ -620,11 +620,12 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 		if r.at.distance_squared_to(at) > 30.0 or r.vel.length() > 3.0 or Basis(r.q).y.y < 0.5:
 			continue
 		var list := Models.seats(r.model)
+		var behind := 1.1 if vacant(r.id, 0) else 0.3      # the back seats only when that's clearly what is meant
 		for i in list.size():
 			if not vacant(r.id, i):
 				continue
 			var out := r.xf() * (list[i].out as Vector3)
-			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else 0.6)      # the back seats only when that's clearly what is meant
+			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
 				best = {"id": r.id, "seat": i, "door": int(list[i].door), "at": out, "handle": r.xf() * Vector3(float(list[i].side) * float(Models.row(r.model).shape.width) * 0.5, float(Models.row(r.model).shape.belt) - float(Models.row(r.model).shape.ride) - 0.12, (list[i].out as Vector3).z + 0.2)}

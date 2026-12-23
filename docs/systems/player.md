@@ -10,7 +10,9 @@
 - `src/view/play.gd` (scene), `controls.gd` (data/controls.json: keys, mouse, pad), `eyes.gd` (camera, both views on the same body), `people.gd` and `person.gd`
   (drawing), `src/ui/foot_hud.gd`.
 
-The use button has one meaning at a time; `Body.prompt()` says which. Add new ones there.
+The use button has one meaning at a time; `Body.prompt()` says which. `Body.choices()` lists everything the buttons would do here, where in the
+world, tap or hold; `src/ui/prompts.gd` draws each at its thing, or on the right edge when it has no place. Add new ones there. The icons come from
+data/controls.json and follow whatever was touched last: keys, Xbox or PlayStation pad.
 
 Online: a client moves at once and sends its commands 30 times a second, eight at a time so a lost packet costs nothing. The host runs the same commands and
 answers 20 times a second with the last one it used and the state after it. The client compares; if it was wrong it goes back and redoes the rest, and the

@@ -4,10 +4,12 @@ extends Node
 
 const Cmd := preload("res://src/actors/cmd.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
+const Controls := preload("res://src/view/controls.gd")
 const AT := Vector3(49.6, 13.4, 118.0)
 ## name -> {car, night, first, back (looking behind), turn (camera), pitch, way (0..1: stop halfway in), steer, throttle, s}
 const SHOTS := {
 	"drive_prompt": {"car": "wren", "way": 0.0, "turn": -1.2, "pitch": -0.25},
+	"drive_menu": {"car": "marquess", "throttle": 0.4, "s": 2.5, "pad": true, "hold": "p_wheel"},
 	"drive_door": {"car": "plover", "way": 0.62, "turn": 2.3, "pitch": -0.12},
 	"drive_get_in": {"car": "kite", "way": 0.38, "turn": 0.9, "pitch": -0.1},
 	"drive_chase": {"car": "sleet", "throttle": 0.7, "s": 4.0},
@@ -87,13 +89,18 @@ func _go() -> void:
 			play.process_mode = Node.PROCESS_MODE_ALWAYS
 			play.cars.process_mode = Node.PROCESS_MODE_PAUSABLE
 			play.players.process_mode = Node.PROCESS_MODE_PAUSABLE
+		Controls.pad = o.get("pad", false)
+		if o.has("hold"):
+			Input.action_press(o.hold)
 		for i in 10:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
 		print("shot %s, %d draws, mode %d way %.2f, %.1f m/s, gear %d" % [s, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), me.mode, me.way_t, row.vel.length(), row.car.gear_now()])
 		if OS.has_environment("SAY"):
-			print("mine %s ours %s frozen %s asleep %s running %s rpm %d sel %d thr %.2f fps %d" % [play.cars.mine(), play.cars.ours(row), row.car.freeze, row.car.asleep, row.car.drivetrain.running, row.car.rpm(), row.car.selector, row.car.throttle_input, Engine.get_frames_per_second()])
+			print("spot %s high %s ride %s row %s vac %s; mine %s ours %s frozen %s asleep %s running %s rpm %d sel %d thr %.2f fps %d" % [me.spot, me.way_high, me.ride, row.id, row.riders, play.cars.mine(), play.cars.ours(row), row.car.freeze, row.car.asleep, row.car.drivetrain.running, row.car.rpm(), row.car.selector, row.car.throttle_input, Engine.get_frames_per_second()])
+		if o.has("hold"):
+			Input.action_release(o.hold)
 		get_tree().paused = false
 		get_viewport().disable_3d = true
 		play.cars.remove(row.id)

@@ -10,4 +10,7 @@ down every number its physics settled on, and drives it for 32 s on a flat pad s
    upkeep has to run every tick (`if not player_controlled` above `_upkeep_dt`).
 3. `python tools/cars/convert.py cars_dump.json` writes `data/car_specs/<id>.json` and `tools/tests/data/car_drives.json`.
 
+`sound_dump.gd.txt` does the same for what an engine sounds like; `python tools/cars/sounds.py <its json>` writes
+`data/car_sounds.json`. `godot --headless --path . res://tools/shots/engines.tscn` renders each to a .wav to listen to.
+
 The name, the look and everything a player reads is ours and lives in `data/cars.json`.

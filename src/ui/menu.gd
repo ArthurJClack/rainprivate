@@ -13,10 +13,12 @@ const ROW := 34.0
 
 const MAIN := [["waterfront", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
-	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["back", "BACK"]]
+	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["back", "BACK"]]
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["back", "BACK"]]
 const HINTS := {
-	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT.",
+	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",
+	"driving/auto_clutch": "WORKS THE PEDAL IN CARS WITH A STICK SHIFT. PICKING GEARS STAYS YOURS: E UP, Q DOWN.",
+	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT.",
 	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
 	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
 	"net/address": "TYPE THE HOST'S ADDRESS, THEN ENTER.",
@@ -162,6 +164,8 @@ func change(by: int) -> void:
 		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), 0.0, 1.0))
 	elif key == "video/textures":
 		Settings.put(key, "low" if String(v) == "high" else "high")
+	elif key == "driving/handling":
+		Settings.put(key, "sim" if String(v) == "arcade" else "arcade")
 	elif key == "video/resolution":
 		var names: Array = Settings.RESOLUTIONS.keys()
 		Settings.put(key, names[posmod(names.find(String(v)) + by, names.size())])

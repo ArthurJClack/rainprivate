@@ -1,0 +1,31 @@
+# Cars
+
+F at a door gets in, F again gets out. Hold it at the passenger side to ride along.
+
+- `data/cars.json`: the twelve models: name, gearbox, seats, colors, and the shape their body is built from. `data/car_specs/`: what the physics
+  needs, `data/car_sounds.json`: what the engine is. Both dumped from Shitbox Rally (tools/cars/README.md).
+- `src/vehicles/car/`: the simulation, ported: engine, clutch, gearbox, diffs, turbo, tires, brakes, aero, fluids, fuel, damage. `native/` there is
+  the same in C++ (`addons/sbr_native`, source in `native/`); the scripts take over where the library is missing or disagrees in its self-test.
+- `src/vehicles/cars.gd`: every car in the world, who simulates it, seats and doors, online. `handling.gd`: the pedals and wheel to the car, Arcade and Sim.
+  `pilot.gd`: a plain driver for tests, until 1.7.
+- View: `drive.gd` (keys and pad), `fleet.gd` (draws them all), `car_mesh.gd` (bodies, from the shape row), `car_view.gd` (one close car: doors, dials, lamps),
+  `chase.gd` (camera, both views), `voices.gd` and `car_sound.gd` (sound), `src/ui/car_hud.gd`.
+
+**The car decides the gearbox.** A manual never changes gear by itself, stalls, and needs the clutch; `driving/auto_clutch` works the pedal and
+nothing else. An automatic has P R N D, creeps and kicks down, and has a manual mode only if the real one would. No setting changes that.
+`driving/handling`: Arcade steadies a slide and keeps ABS and traction control on, Sim is the car as it is.
+
+**A car is a few numbers** (place, turn, look) everywhere on the map and only gets a body near a player (`_near`). Standing ones sleep. Far ones are
+one draw per model (MultiMesh, about 1,000 triangles); within 45 m it is the full mesh with doors, seats and dials.
+
+**Online**: whoever drives works out the physics and sends 50 bytes 30 times a second. The host believes it if they are at the wheel and the car
+could have got there, moves it on by the time the packet took, and passes it on through `Game.cars`. Everyone else sees it about 100 ms in the past. Nobody at the wheel:
+the host's. None of it needs a player on the host's own machine. Two people driving into each other still only feel their own side: 1.6.
+
+**Sound** is made as it plays from the engine's cylinders, firing order, exhaust and revs (no recordings), with echoes off the walls around
+the listener and muffled when something is in between or the windows are up.
+
+Tests: `car_drive` (against numbers recorded in Shitbox), `car` (gearboxes, getting in and out, being hit, a wet slide, laps of the waterfront) and `car_net`
+(two processes, 150 ms, 2% loss). Pictures: `tools/shots/cars.tscn`, `driving.tscn`. `tools/shots/engines.tscn` writes each engine to a .wav.
+
+Not here yet: contact between two players' cars (1.6), traffic (1.7), bodies that bend (1.8d; damage counts already, but doesn't show), locked doors (1.21).

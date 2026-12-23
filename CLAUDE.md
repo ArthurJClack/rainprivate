@@ -20,7 +20,8 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - New system: src/<system>/, tools/tests/<system>_test.gd + .tscn (extend test_base.gd), docs/systems/<system>.md.
 - Models, textures and sounds come in through docs/systems/assets.md and need a credits row.
 - Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
-- On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range.
+- On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
+  `cars.tscn` of every car, `driving.tscn` of getting in and driving.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - F3 in game: frame time, ms per system, streaming, memory.
@@ -28,8 +29,9 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 
 ## Status
 Phase 0 is in (0.1 to 0.12), except two things: 60 fps on real hardware hasn't been measured (run the gate there), and the test road is
-driven by a stand-in car until 1.4 (docs/systems/perf.md).
+driven by a stand-in car (docs/systems/perf.md).
 Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on foot (docs/systems/player.md),
 1.4 guns (docs/systems/combat.md; try them on Pier 42),
-1.8 and 1.8b people, hit reactions, ragdolls, crowds (docs/systems/people.md). 1.5 to 1.7 are cars. Next: 1.8c.
+1.8 and 1.8b people, hit reactions, ragdolls, crowds (docs/systems/people.md). 1.5 cars (docs/systems/cars.md; F at any car door).
+Next: 1.8c, 1.6, 1.7.
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

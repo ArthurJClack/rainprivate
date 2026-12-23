@@ -56,7 +56,7 @@ static func cap(act: String, pad: bool, sony: bool = false) -> String:
 		_caps[act] = [key, joy[0], joy[1]]
 	var c: Array = _caps[act]
 	var on_pad: String = c[2 if sony else 1]
-	return on_pad if pad and on_pad != "" else String(c[0])
+	return on_pad if pad else String(c[0])
 
 
 ## Every frame. items: {act, text, hold, at: where on screen in px, or INF for the list on the right}.
@@ -65,6 +65,8 @@ func tell(delta: float, items: Array) -> void:
 	_items = items
 	var now := {}
 	for i: Dictionary in items:
+		if cap(i.act, Controls.pad, _sony) == "":
+			continue                   # no button for it on this controller
 		var id := String(i.act) + String(i.text)
 		var s: Dictionary = _seen.get(id, {"show": 0.0, "at": i.at})
 		s.show = move_toward(float(s.show), 1.0, delta / 0.12)
