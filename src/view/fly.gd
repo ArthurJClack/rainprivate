@@ -7,6 +7,7 @@ const Placeholder := preload("res://src/world/placeholder_source.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const Mats := preload("res://src/view/materials.gd")
+const Flyers := preload("res://src/view/flyers.gd")
 const STARTS := {"skerrow": [Vector3(-60.0, 34.0, 520.0), -0.2, -0.14]}     # position, yaw, pitch
 
 var world: Origin
@@ -50,9 +51,15 @@ func _ready() -> void:
 		_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_sea.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_sea)
+	if not Net.is_host():
+		look_from(Vector3(float(Net.info.x) + 4.0, float(Net.info.y) + 1.0, float(Net.info.z) + 4.0), _yaw, _pitch)
+	var others := Flyers.new()
+	others.world = world
+	world.add_child(others)
 	_last = world.to_world(cam.position)
 	Streamer.start(world, source)
 	Streamer.set_viewer(Net.my_peer(), _last[0], _last[2])
+	Net.set_view(_last[0], _last[1], _last[2])
 	set_night(false)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -120,6 +127,7 @@ func _process(delta: float) -> void:
 	var p := world.to_world(cam.position)
 	var dt := maxf(delta, 0.001)
 	Streamer.set_viewer(Net.my_peer(), p[0], p[2], (p[0] - _last[0]) / dt, (p[2] - _last[2]) / dt)
+	Net.set_view(p[0], p[1], p[2])
 	_last = p
 
 

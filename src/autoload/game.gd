@@ -4,6 +4,8 @@ extends Node
 const WorldState := preload("res://src/core/world_state.gd")
 const Save := preload("res://src/core/save.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Baker := preload("res://src/bake/baker.gd")
+const Movers := preload("res://src/net/movers.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
 const MENU := "res://scenes/menu.tscn"
 const FLY := "res://scenes/fly.tscn"
@@ -11,6 +13,9 @@ const FLY := "res://scenes/fly.tscn"
 var state: WorldState = null       # null in the menu
 var map := ""                      # the baked map to stream; empty = the placeholder test city
 var overlay: Overlay
+var flyers := Movers.new("flyers") # everyone's camera, until there are bodies (1.3)
+var wanted := ""                   # a host's map that has to be built here before we can go in; the menu does that
+var follow_host := true            # tests that only want the connection turn this off
 var _autosave_in := 0.0
 
 
@@ -19,6 +24,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	overlay = Overlay.new()
 	add_child(overlay)
+	Net.sections.add_movers(flyers)
+	Net.welcomed.connect(_welcomed)
+	Net.player_left.connect(func(peer: int) -> void: Streamer.drop_viewer(peer))
+	Net.ended.connect(func(_why: String) -> void:
+		if state != null and state.remote:
+			to_menu())
 
 
 ## Opens a world: makes its state, loads its save if there is one. The caller puts the scene up.
@@ -43,6 +54,9 @@ func close_world() -> void:
 	if state == null:
 		return
 	state.save.wait()
+	if state.remote:
+		state = null
+		return
 	var err := state.save.save(Save.autosave_path(state.name), state.meta(), true)
 	if err != OK:
 		push_error("world '%s' didn't save: %s" % [state.name, error_string(err)])
@@ -58,6 +72,8 @@ func autosave() -> void:
 
 func to_menu() -> void:
 	close_world()
+	Net.leave()
+	wanted = ""
 	get_tree().change_scene_to_file(MENU)
 
 
@@ -68,8 +84,53 @@ func to_fly(p_map: String) -> void:
 	get_tree().change_scene_to_file(FLY)
 
 
+## Opens the world on screen to others. Returns an Error; Net.last_error says it in words.
+func host() -> int:
+	return Net.host(shared_world())
+
+
+func shared_world() -> Dictionary:
+	return {"world": state.name, "seed": state.rng.world_seed, "map": map, "map_key": Baker.key_of(map) if map != "" else ""}
+
+
+## A host let us in.
+func _welcomed(info: Dictionary) -> void:
+	if not follow_host:
+		return
+	var m := String(info.map)
+	if m != "" and (not Baker.MAPS.has(m) or Baker.key_of(m) != String(info.map_key)):
+		Net.leave()
+		Net.last_error = "the host's map is different from yours"
+		Net.ended.emit(Net.last_error)
+		return
+	if m == "" or Baker.up_to_date(m):
+		enter_shared()
+		return
+	wanted = m
+	var s := get_tree().current_scene
+	if s == null or s.scene_file_path != MENU:
+		close_world()
+		get_tree().change_scene_to_file(MENU)
+
+
+## Into the host's world: nothing gets loaded or saved here, everything comes from the host.
+func enter_shared() -> void:
+	wanted = ""
+	close_world()
+	Events.clear()
+	map = String(Net.info.map)
+	state = WorldState.new(String(Net.info.world), int(Net.info.seed), true)
+	get_tree().change_scene_to_file(FLY)
+	Net.ready_up()
+
+
 func _process(delta: float) -> void:
-	if state != null:
+	if Net.active and Net.is_host() and Streamer.running():
+		for n: int in Net.players:
+			if n != 1 and Net.is_ready(n):
+				var p: Dictionary = Net.players[n]
+				Streamer.set_viewer(n, p.x, p.z)
+	if state != null and not state.remote:
 		state.save.poll()
 		_autosave_in -= delta / maxf(Engine.time_scale, 0.01)
 		if _autosave_in <= 0.0:

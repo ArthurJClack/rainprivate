@@ -1,0 +1,83 @@
+extends RefCounted
+## Named messages that have to arrive: a crime, a purchase, a line of dialogue. State goes through sections instead.
+##
+##   Net.calls.on(&"buy", _on_buy, true)      handler(from_peer: int, data: Variant); true = clients may send it
+##   Net.calls.send(&"buy", {"item": 3})      a client's goes to the host, the host's to everyone or to one peer
+##
+## Data is plain values, never objects. Whatever comes from a client is a request: the handler checks it.
+
+const RATE := 40.0                 # messages a second one client may send, with a burst of twice that
+
+var _net: Node
+var _handlers: Dictionary = {}     # name -> [Callable, from_clients]
+var _by_hash: Dictionary = {}
+var _allowance: Dictionary = {}    # peer -> [tokens, time]
+var refused := 0
+
+
+func _init(net: Node) -> void:
+	_net = net
+
+
+func on(name: StringName, handler: Callable, from_clients: bool = false) -> void:
+	_handlers[name] = [handler, from_clients]
+	var h := _key(name)
+	assert(not _by_hash.has(h) or _by_hash[h] == name, "message %s collides with %s" % [name, _by_hash.get(h)])
+	_by_hash[h] = name
+
+
+func off(name: StringName) -> void:
+	_handlers.erase(name)
+	_by_hash.erase(_key(name))
+
+
+static func _key(name: StringName) -> int:
+	return String(name).hash() & 0xffff
+
+
+## to = 0: everyone (host) or the host (client). Sending to yourself calls the handler, so solo needs no special case.
+func send(name: StringName, data: Variant = null, to: int = 0) -> void:
+	assert(_handlers.has(name), "no message called %s" % name)
+	var me: int = _net.my_peer()
+	if _net.is_host():
+		for peer: int in _net.players:
+			if peer != me and (to == 0 or to == peer):
+				_net.send_call(peer, encode(name, data))
+		if to == 0 or to == me:
+			((_handlers[name] as Array)[0] as Callable).call(me, data)
+	else:
+		_net.send_call(1, encode(name, data))
+
+
+static func encode(name: StringName, data: Variant) -> PackedByteArray:
+	var b := PackedByteArray([0, 0])
+	b.encode_u16(0, _key(name))
+	if data != null:
+		b.append_array(var_to_bytes(data))
+	return b
+
+
+func receive(from: int, bytes: PackedByteArray) -> void:
+	if bytes.size() < 2:
+		return
+	var name: StringName = _by_hash.get(bytes.decode_u16(0), &"")
+	if not _handlers.has(name):
+		refused += 1
+		return
+	var h: Array = _handlers[name]
+	if _net.is_host() and (not bool(h[1]) or not _may(from)):
+		refused += 1
+		return
+	(h[0] as Callable).call(from, bytes_to_var(bytes.slice(2)) if bytes.size() > 2 else null)
+
+
+func _may(peer: int) -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	var a: Array = _allowance.get(peer, [RATE * 2.0, now])
+	var tokens := minf(float(a[0]) + (now - float(a[1])) * RATE, RATE * 2.0)
+	_allowance[peer] = [maxf(tokens - 1.0, 0.0), now]
+	return tokens >= 1.0
+
+
+func forget(peer: int) -> void:
+	_allowance.erase(peer)

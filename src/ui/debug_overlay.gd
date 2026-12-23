@@ -56,7 +56,9 @@ func lines() -> PackedStringArray:
 		out.append("QUEUE %d  BUILDING %d  BUILD %.1f MS" % [Streamer.stats.queued, Streamer.stats.building, Streamer.stats.load_ms])
 	if Game.state != null:
 		out.append("%s  TICK %d  DROPPED %d  ENTITIES %d" % [Clock.text(), Clock.tick_count, Clock.dropped, Game.state.entities.size()])
-	out.append("NET %s" % Net.status())
+	out.append("NET %s" % Net.status().to_upper())
+	if Net.active:
+		out.append_array(Net.meter_lines())
 	return out
 
 

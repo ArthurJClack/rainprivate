@@ -24,4 +24,4 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 
 ## Status
-Phase 0: 0.1 to 0.8 are in (project, core, saves, streaming, floating origin, terrain, roads, cell merging). 0.9 to 0.12 are next.
+Phase 0: 0.1 to 0.9 are in (project, core, saves, streaming, floating origin, terrain, roads, cell merging, networking). 0.10 to 0.12 are next.

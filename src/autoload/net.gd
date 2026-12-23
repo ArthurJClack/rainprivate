@@ -1,21 +1,578 @@
 extends Node
-## Multiplayer session. A stub until package 0.9: always offline with one player, who is the host.
-## Solo is a one-player session, so systems ask these questions from day one and never branch on "single player".
+## The multiplayer session. The host owns the world; solo is a one-player session where you are the host, so systems ask
+## is_host() and my_peer() and never branch on "single player". Players are numbered 1 to 8, the host is 1.
+##
+##   sections   what gets replicated, system by system (src/net/sections.gd, movers.gd)
+##   calls      messages that have to arrive (src/net/rpc.gd)
+##   clock      keeps clients on the host's tick (src/net/clock_sync.gd)
+##   meter      bandwidth, by section and by player
+##
+## Joining: HELLO (version, sections) -> WELCOME (your number, world, map, clock) -> `welcomed`, whoever listens loads the
+## map -> ready_up() -> the host sends every section -> `player_ready`. No loading screen: the world streams in around you.
 
-const LOCAL_PEER := 1
+const Sections := preload("res://src/net/sections.gd")
+const Movers := preload("res://src/net/movers.gd")
+const Calls := preload("res://src/net/rpc.gd")
+const ClockSync := preload("res://src/net/clock_sync.gd")
+const Meter := preload("res://src/net/meter.gd")
+const Interest := preload("res://src/net/interest.gd")
+const SteamLink := preload("res://src/net/steam.gd")
+const Cost := preload("res://src/core/cost.gd")
+const PORT := 27490
+const MAX_PLAYERS := 8
+const PROTOCOL := 1                # raise it when messages change shape
+const SEND_EVERY := 2              # ticks between state packets
+const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
+const BURST := 24000.0             # what a quiet connection may save up
+const PACKET := 1100               # bytes, under any internet path's limit
+const HELLO_WAIT := 10.0           # s a connection may take to say who it is
+
+enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT }
+
+signal welcomed(info: Dictionary)  # client: load this world, then ready_up()
+signal live()                      # client: the first full state is in
+signal player_ready(peer: int)     # host: a client is in the world
+signal player_left(peer: int)
+signal roster_changed()
+signal ended(reason: String)       # the session is over, not by our choice
+
+var active := false                # hosting or joined
+var sections := Sections.new()
+var calls := Calls.new(self)
+var clock := ClockSync.new()
+var meter := Meter.new()
+var players: Dictionary = {}       # number -> {name, link, ready, x, y, z, interest}; link = the transport's id
+var info: Dictionary = {}          # the world being shared: {world, seed, map, map_key}
+var player_name := ""
+var steam: SteamLink = null
+var last_error := ""
+var sim_lag := 0.0                 # s added each way, for tests
+var sim_loss := 0.0                # share of state packets thrown away, for tests
+var _hosting := true
+var _me := 1
+var _joined := false               # client: welcomed
+var _by_link: Dictionary = {}      # link -> number
+var _waiting: Dictionary = {}      # link -> time it connected
+var _credit: Dictionary = {}       # number -> bytes it may still be sent
+var _tick := 0
+var _view := Vector3.ZERO
+var _has_view := false
+var _late_in: Array = []           # [due, link, bytes]
+var _late_out: Array = []          # [due, link, bytes, reliable]
 
 
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 900         # after the sim ticks, before Game closes the frame
+	var api := multiplayer as SceneMultiplayer
+	api.server_relay = false
+	api.peer_packet.connect(_arrived)
+	api.peer_connected.connect(_connected)
+	api.peer_disconnected.connect(_disconnected)
+	api.connected_to_server.connect(_hello)
+	api.connection_failed.connect(func() -> void: _fail("couldn't reach the host"))
+	api.server_disconnected.connect(func() -> void: _fail("the host is gone"))
+
+
+# ---------------------------------------------------------------------------------------------- what systems ask
 func is_host() -> bool:
-	return true
+	return _hosting
 
 
 func my_peer() -> int:
-	return LOCAL_PEER
+	return _me
 
 
 func player_count() -> int:
-	return 1
+	return maxi(players.size(), 1)
+
+
+func is_ready(peer: int) -> bool:
+	return players.has(peer) and bool((players[peer] as Dictionary).ready)
+
+
+## Host: what a player is close enough to hear about. Null for one who isn't here.
+func interest_of(peer: int) -> Interest:
+	return (players[peer] as Dictionary).interest if players.has(peer) else null
+
+
+## Where this machine's player is, in world coordinates, every frame.
+func set_view(x: float, y: float, z: float) -> void:
+	_view = Vector3(x, y, z)
+	_has_view = true
+	if active and _hosting:
+		var p: Dictionary = players[1]
+		p.x = x
+		p.y = y
+		p.z = z
+		(p.interest as Interest).put(x, z)
 
 
 func status() -> String:
-	return "offline, 1 player"
+	if not active:
+		return "offline, 1 player"
+	if _hosting:
+		var line := "hosting, %d player%s" % [player_count(), "" if player_count() == 1 else "s"]
+		for n: int in players:
+			if n != 1:
+				line += "  P%d %.0f KBIT/S" % [n, meter.kbit(n)]
+		return line
+	return "player %d of %d  RTT %.0f MS  JITTER %.0f  OFF %.1f TICKS" % [_me, player_count(), clock.rtt * 1000.0, clock.jitter * 1000.0, clock.error]
+
+
+## For the F3 overlay: every section's share, biggest first.
+func meter_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	var names := meter.out.keys().filter(func(n: Variant) -> bool: return n is String)
+	names.sort_custom(func(a: String, b: String) -> bool: return meter.kbit(a) > meter.kbit(b))
+	for n: String in names.slice(0, 6):
+		out.append("  %s %.1f KBIT/S  PEAK %.1f" % [n, meter.kbit(n), meter.peak_kbit(n)])
+	return out
+
+
+# ------------------------------------------------------------------------------------------------------- sessions
+## Shares the current world. `world`: {world, seed, map, map_key}. Port 0 is the usual one.
+func host(world: Dictionary, port: int = 0) -> int:
+	leave()
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_server(port if port > 0 else PORT, MAX_PLAYERS - 1)
+	if err != OK:
+		last_error = "couldn't host on port %d (%s)" % [port if port > 0 else PORT, error_string(err)]
+		return err
+	info = world
+	_attach(p, true)
+	return OK
+
+
+## "1.2.3.4" or "1.2.3.4:27490". `welcomed` or `ended` follows.
+func join(address: String) -> int:
+	leave()
+	var cut := address.rsplit(":", true, 1) if address.count(":") == 1 else PackedStringArray([address])
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_client(cut[0].strip_edges(), int(cut[1]) if cut.size() > 1 else PORT)
+	if err != OK:
+		last_error = "that address doesn't work (%s)" % error_string(err)
+		return err
+	_attach(p, false)
+	return OK
+
+
+func host_steam(world: Dictionary, friends_only: bool = true) -> bool:
+	leave()
+	if not _steam():
+		return false
+	info = world
+	steam.host(friends_only, MAX_PLAYERS)
+	return true
+
+
+func join_steam(lobby: int) -> bool:
+	leave()
+	if not _steam():
+		return false
+	steam.join(lobby)
+	return true
+
+
+func _steam() -> bool:
+	if steam == null:
+		steam = SteamLink.new()
+		steam.failed.connect(_fail)
+		steam.opened.connect(_attach)
+		steam.invited.connect(join_steam)
+	if not steam.start(version()):
+		last_error = steam.error
+		return false
+	return true
+
+
+static func version() -> String:
+	return "%s/%d" % [ProjectSettings.get_setting("application/config/version"), PROTOCOL]
+
+
+func _attach(p: MultiplayerPeer, hosting: bool) -> void:
+	multiplayer.multiplayer_peer = p
+	active = true
+	_hosting = hosting
+	_me = 1 if hosting else 0
+	_joined = hosting
+	last_error = ""
+	meter = Meter.new()
+	clock = ClockSync.new()
+	_tick = Clock.tick_count
+	if hosting:
+		players[1] = _player(1, _my_name())
+		if _has_view:
+			set_view(_view.x, _view.y, _view.z)
+
+
+func _my_name() -> String:
+	if steam != null and steam.ok:
+		return steam.persona()
+	return player_name if player_name != "" else ("HOST" if _hosting else "PLAYER")
+
+
+static func _player(link: int, called: String) -> Dictionary:
+	return {"name": called, "link": link, "ready": link == 1, "x": 0.0, "y": 0.0, "z": 0.0, "interest": Interest.new()}
+
+
+## Back to a one-player session. Safe to call any time.
+func leave() -> void:
+	if not active and players.is_empty():
+		return
+	for m: Movers in sections.movers.values():
+		for n: int in players:
+			m.drop_viewer(n)
+		if not _hosting:
+			m.clear()
+	for s: Dictionary in sections.plain.values():
+		(s.since as Dictionary).clear()
+	var p := multiplayer.multiplayer_peer
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if p != null and not p is OfflineMultiplayerPeer:
+		p.close()
+	if steam != null:
+		steam.leave()
+	active = false
+	_hosting = true
+	_me = 1
+	_joined = false
+	players.clear()
+	info = {}
+	_by_link.clear()
+	_waiting.clear()
+	_credit.clear()
+	_late_in.clear()
+	_late_out.clear()
+	Clock.rate = 1.0
+	Clock.use_own_day()
+	roster_changed.emit()
+
+
+func _fail(why: String) -> void:
+	var was := active
+	leave()
+	last_error = why
+	if was or why != "":
+		ended.emit(why)
+
+
+func kick(peer: int, why: String) -> void:
+	if _hosting and players.has(peer) and peer != 1:
+		_refuse(int((players[peer] as Dictionary).link), why)
+
+
+# ------------------------------------------------------------------------------------------------------- the wire
+func _send(link: int, op: Op, body: PackedByteArray, reliable: bool, what: Variant) -> void:
+	var bytes := PackedByteArray([op])
+	bytes.append_array(body)
+	if what != null:
+		meter.add(what, bytes.size() + Meter.HEADER)
+	if _hosting and _by_link.has(link):
+		var n: int = _by_link[link]
+		meter.add(n, bytes.size() + Meter.HEADER)
+		_credit[n] = float(_credit.get(n, 0.0)) - bytes.size() - Meter.HEADER
+	if sim_lag > 0.0:
+		_late_out.append([ClockSync.now() + sim_lag, link, bytes, reliable])
+	else:
+		_put(link, bytes, reliable)
+
+
+func _put(link: int, bytes: PackedByteArray, reliable: bool) -> void:
+	if not reliable and sim_loss > 0.0 and randf() < sim_loss:
+		return
+	if link in multiplayer.get_peers():
+		(multiplayer as SceneMultiplayer).send_bytes(bytes, link,
+			MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 1 if reliable else 2)
+
+
+func _arrived(link: int, bytes: PackedByteArray) -> void:
+	if sim_lag > 0.0:
+		_late_in.append([ClockSync.now() + sim_lag, link, bytes])
+	else:
+		_receive(link, bytes)
+
+
+func send_call(peer: int, bytes: PackedByteArray) -> void:
+	if not active:
+		return
+	_send(int((players[peer] as Dictionary).link) if players.has(peer) else 1, Op.CALL, bytes, true, "calls")
+
+
+func _receive(link: int, bytes: PackedByteArray) -> void:
+	if bytes.is_empty():
+		return
+	var op := bytes[0]
+	var body := bytes.slice(1)
+	if _hosting:
+		var n: int = _by_link.get(link, 0)
+		if op == Op.HELLO and n == 0:
+			_on_hello(link, body)
+		elif n == 0:
+			return                     # says nothing we listen to before HELLO
+		elif op == Op.READY:
+			_on_ready(n)
+		elif op == Op.CALL:
+			calls.receive(n, body)
+		elif op == Op.PING and body.size() == 8:
+			var pong := body.duplicate()
+			pong.resize(16)
+			pong.encode_double(8, Clock.tick_count + Clock.alpha())
+			_send(link, Op.PONG, pong, false, "clock")
+		elif op == Op.REPORT:
+			_on_report(n, body)
+	elif link == 1:
+		match op:
+			Op.WELCOME: _on_welcome(body)
+			Op.REFUSE: _fail(body.get_string_from_utf8())
+			Op.ROSTER: _on_roster(body)
+			Op.SNAPSHOT, Op.DELTA: _on_section(body, op == Op.SNAPSHOT)
+			Op.LIVE: live.emit()
+			Op.CALL: calls.receive(1, body)
+			Op.PONG:
+				if body.size() == 16:
+					clock.pong(body.decode_double(0), body.decode_double(8))
+			Op.STATE, Op.AUDIT:
+				var m: Movers = sections.movers.get(sections.name_of(body[0])) if body.size() > 1 else null
+				if m != null and op == Op.STATE:
+					m.read(body.slice(1))
+				elif m != null and body.size() == 11:
+					m.check_audit(body.slice(1))
+
+
+# --------------------------------------------------------------------------------------------------------- joining
+func _connected(link: int) -> void:
+	if _hosting:
+		_waiting[link] = ClockSync.now()
+
+
+func _hello() -> void:
+	_send(1, Op.HELLO, var_to_bytes([version(), sections.fingerprint(), _my_name()]), true, null)
+
+
+func _on_hello(link: int, body: PackedByteArray) -> void:
+	var d: Variant = bytes_to_var(body)
+	if not d is Array or (d as Array).size() != 3 or not d[0] is String or not d[1] is int or not d[2] is String:
+		_refuse(link, "that didn't sound like this game")
+		return
+	if String(d[0]) != version():
+		_refuse(link, "the host runs version %s, you have %s" % [version(), String(d[0]).left(20)])
+		return
+	if int(d[1]) != sections.fingerprint():
+		_refuse(link, "the host's game has other systems in it than yours")
+		return
+	var n := 2
+	while players.has(n):
+		n += 1
+	if n > MAX_PLAYERS:
+		_refuse(link, "the game is full")
+		return
+	_waiting.erase(link)
+	_by_link[link] = n
+	players[n] = _player(link, String(d[2]).strip_edges().left(24))
+	_credit[n] = BURST
+	var hello := info.duplicate()
+	hello.merge({"you": n, "clock": Clock.snapshot(), "x": (players[1] as Dictionary).x, "y": (players[1] as Dictionary).y, "z": (players[1] as Dictionary).z})
+	_send(link, Op.WELCOME, var_to_bytes(hello), true, "join")
+	_share_roster()
+
+
+func _refuse(link: int, why: String) -> void:
+	_send(link, Op.REFUSE, why.to_utf8_buffer(), true, null)
+	# Long enough for the message to get there; a client that got it has left by then.
+	get_tree().create_timer(1.0 + sim_lag).timeout.connect(func() -> void:
+		if active and _hosting and link in multiplayer.get_peers():
+			multiplayer.multiplayer_peer.disconnect_peer(link))
+
+
+func _on_welcome(body: PackedByteArray) -> void:
+	info = bytes_to_var(body)
+	_me = int(info.you)
+	_joined = true
+	Clock.restore(info.clock as Dictionary)
+	welcomed.emit(info)
+
+
+## Client: the world is up, send me everything.
+func ready_up() -> void:
+	if active and not _hosting:
+		_send(1, Op.READY, PackedByteArray(), true, null)
+
+
+func _on_ready(n: int) -> void:
+	var p: Dictionary = players[n]
+	if bool(p.ready):
+		return
+	p.ready = true
+	for s: String in sections.plain:
+		var sec: Dictionary = sections.plain[s]
+		_send_section(n, s, (sec.snapshot as Callable).call(n), true)
+		(sec.since as Dictionary)[n] = Clock.tick_count
+	for m: Movers in sections.movers.values():
+		m.add_viewer(n)
+	_send(int(p.link), Op.LIVE, PackedByteArray(), true, "join")
+	player_ready.emit(n)
+
+
+func _disconnected(link: int) -> void:
+	_waiting.erase(link)
+	if not _by_link.has(link):
+		return
+	var n: int = _by_link[link]
+	_by_link.erase(link)
+	players.erase(n)
+	_credit.erase(n)
+	meter.forget(n)
+	calls.forget(n)
+	for m: Movers in sections.movers.values():
+		m.drop_viewer(n)
+	for s: Dictionary in sections.plain.values():
+		(s.since as Dictionary).erase(n)
+	player_left.emit(n)
+	_share_roster()
+
+
+func _share_roster() -> void:
+	var list: Dictionary = {}
+	for n: int in players:
+		list[n] = (players[n] as Dictionary).name
+	for n: int in players:
+		if n != 1:
+			_send(int((players[n] as Dictionary).link), Op.ROSTER, var_to_bytes(list), true, "join")
+	roster_changed.emit()
+
+
+func _on_roster(body: PackedByteArray) -> void:
+	players.clear()
+	var list: Dictionary = bytes_to_var(body)
+	for n: int in list:
+		players[n] = _player(1 if n == 1 else 0, String(list[n]))
+	roster_changed.emit()
+
+
+# ------------------------------------------------------------------------------------------------------ every frame
+func _process(_delta: float) -> void:
+	if steam != null:
+		steam.poll()
+	if not active:
+		return
+	var t0 := Cost.begin()
+	var now := ClockSync.now()
+	_late(now)
+	if active and _hosting:
+		_host_out()
+		for link: int in _waiting.keys():
+			if now - float(_waiting[link]) > HELLO_WAIT:
+				_waiting.erase(link)
+				multiplayer.multiplayer_peer.disconnect_peer(link)
+	elif active and _joined:
+		_client_out()
+	meter.roll(now)
+	Cost.end(&"net", t0)
+
+
+func _late(now: float) -> void:
+	while not _late_out.is_empty() and float((_late_out[0] as Array)[0]) <= now:
+		var o: Array = _late_out.pop_front()
+		_put(o[1], o[2], o[3])
+	while not _late_in.is_empty() and float((_late_in[0] as Array)[0]) <= now:
+		var i: Array = _late_in.pop_front()
+		_receive(i[1], i[2])
+
+
+func _host_out() -> void:
+	var tick := Clock.tick_count
+	var before := mini(_tick, tick)     # a loaded save can turn the clock back
+	if tick == _tick:
+		return
+	_tick = tick
+	for n: int in _credit:
+		_credit[n] = minf(float(_credit[n]) + (tick - before) * BYTES_PER_S * Clock.DT, BURST)
+	for s: String in sections.plain:
+		var sec: Dictionary = sections.plain[s]
+		var since: Dictionary = sec.since
+		for n: int in since:
+			if (sec.delta as Callable).is_valid() and tick - int(since[n]) >= int(sec.every):
+				var bytes: PackedByteArray = (sec.delta as Callable).call(n, int(since[n]))
+				since[n] = tick
+				if not bytes.is_empty():
+					_send_section(n, s, bytes, false)
+	for name: String in sections.movers:
+		(sections.movers[name] as Movers).update(before, tick)
+	for n: int in players:
+		var p: Dictionary = players[n]
+		if n == 1 or not bool(p.ready):
+			continue
+		if (tick + n) % SEND_EVERY == 0 or tick - before >= SEND_EVERY:
+			for name: String in sections.movers:
+				var room := mini(PACKET, int(_credit[n]) - Meter.HEADER)
+				if room < 64:
+					break
+				var bytes := (sections.movers[name] as Movers).write(n, tick, room)
+				if not bytes.is_empty():
+					_send_numbered(int(p.link), Op.STATE, name, bytes, false)
+		for name: String in sections.movers:
+			var a := (sections.movers[name] as Movers).take_audit(n, tick)
+			if not a.is_empty():
+				_send_numbered(int(p.link), Op.AUDIT, name, a, true)
+
+
+func _send_numbered(link: int, op: Op, name: String, bytes: PackedByteArray, reliable: bool) -> void:
+	var b := PackedByteArray([sections.number(name)])
+	b.append_array(bytes)
+	_send(link, op, b, reliable, name)
+
+
+func _send_section(n: int, name: String, bytes: PackedByteArray, snapshot: bool) -> void:
+	_send_numbered(int((players[n] as Dictionary).link), Op.SNAPSHOT if snapshot else Op.DELTA, name, bytes, true)
+
+
+func _on_section(body: PackedByteArray, snapshot: bool) -> void:
+	var s: Dictionary = sections.plain.get(sections.name_of(body[0]), {}) if not body.is_empty() else {}
+	if not s.is_empty():
+		(s.apply as Callable).call(body.slice(1), snapshot)
+
+
+## Client, 15 times a second: where I am and which state packets arrived.
+func _client_out() -> void:
+	clock.steer()
+	if clock.due():
+		var b := PackedByteArray()
+		b.resize(8)
+		b.encode_double(0, ClockSync.now())
+		_send(1, Op.PING, b, false, "clock")
+	if absi(Clock.tick_count - _tick) < SEND_EVERY:
+		return
+	_tick = Clock.tick_count
+	var b := StreamPeerBuffer.new()
+	b.put_u8(1 if _has_view else 0)
+	b.put_float(_view.x)
+	b.put_float(_view.y)
+	b.put_float(_view.z)
+	for name: String in sections.names():
+		if sections.movers.has(name):
+			b.put_data((sections.movers[name] as Movers).report())
+	_send(1, Op.REPORT, b.data_array, false, "report")
+
+
+func _on_report(n: int, body: PackedByteArray) -> void:
+	var p: Dictionary = players[n]
+	if body.size() != 13 + 8 * sections.movers.size() or not bool(p.ready):
+		return
+	var x := body.decode_float(1)
+	var y := body.decode_float(5)
+	var z := body.decode_float(9)
+	var here := body[0] == 1 and is_finite(x) and is_finite(y) and is_finite(z)
+	if here:
+		p.x = x
+		p.y = y
+		p.z = z
+		(p.interest as Interest).put(x, z)
+	var at := 13
+	for name: String in sections.names():
+		if sections.movers.has(name):
+			var m: Movers = sections.movers[name]
+			if here:
+				m.look_from(n, x, z)
+			m.acknowledge(n, body.decode_u32(at), body.decode_u32(at + 4))
+			at += 8

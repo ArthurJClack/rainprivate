@@ -12,10 +12,13 @@ var ids := Ids.new()
 var entities := Entities.new()
 var rng: Rng
 var save := Save.new()
+var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 
-func _init(p_name: String, p_seed: int) -> void:
+func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	name = p_name
+	remote = p_remote
+	ids.can_mint = not remote
 	rng = Rng.new(p_seed)
 	save.register_section("ids", 1, ids.snapshot, ids.restore)
 	save.register_section("entities", 1, entities.snapshot, entities.restore)
