@@ -1,0 +1,26 @@
+# RAINSHADOW: notes for Claude
+
+An original open-world crime game about smuggling, in the fictional PNW State of Cascara. The title is a working title.
+Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/systems/<system>.md first.
+
+## Rules
+- Sim and view split: src/<system>/ is headless rules, drawing goes in src/view/.
+- Entities by stable id (src/core/ids.gd). Never keep node paths across frames, saves or the network.
+- Content is rows in data/*.json (first key `_schema` describes the row). Adding content must not need code.
+- Systems talk through `Events.post()`, never by calling into each other.
+- Typed GDScript: `var x: float = d.x`, never inferred from a Variant. `preload()` instead of a new `class_name`.
+- 30 Hz sim tick, 60 Hz physics, SI units. Random numbers only from `Game.state.rng.stream("<system>")`.
+- Every system reports its ms through src/core/cost.gd and saves only its own section.
+- Multiplayer from day one: the host owns the state, solo is a one-player session. Send world coordinates.
+- Interactivity and world detail beat visuals when budgets compete. Fun first, no chores.
+- Every name, brand, character and place is original.
+
+## Working
+- `python tools/run_tests.py` runs everything (about 5 minutes, most of it the 10 km streaming run). `... core save` runs just those.
+- New system: src/<system>/, tools/tests/<system>_test.gd + .tscn (extend test_base.gd), docs/systems/<system>.md.
+- Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
+- F3 in game: frame time, ms per system, streaming, memory.
+- `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
+
+## Status
+Phase 0: 0.1 to 0.5 are in (project, core, saves, streaming, floating origin). 0.6 to 0.12 are next.

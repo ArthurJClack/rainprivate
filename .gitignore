@@ -1,0 +1,11 @@
+.godot/
+/build/
+*.import
+*.tmp
+*.pck
+tools/godot_path.txt
+__pycache__/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

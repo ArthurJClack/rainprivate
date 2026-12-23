@@ -1,0 +1,53 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="RAINSHADOW"
+config/description="An open-world crime game about smuggling in the State of Cascara. Working title."
+config/version="0.0.1"
+run/main_scene="res://scenes/menu.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="rainshadow"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/flush_stdout_on_print=true
+boot_splash/bg_color=Color(0.03, 0.04, 0.05, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Events="*res://src/autoload/events.gd"
+Settings="*res://src/autoload/settings.gd"
+Clock="*res://src/autoload/clock.gd"
+Net="*res://src/autoload/net.gd"
+PS2="*res://src/autoload/ps2.gd"
+Retro="*res://src/autoload/retro.gd"
+Streamer="*res://src/autoload/streamer.gd"
+Game="*res://src/autoload/game.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="player"
+3d_physics/layer_3="actors"
+3d_physics/layer_4="hitboxes"
+3d_physics/layer_5="vehicles"
+3d_physics/layer_6="props"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

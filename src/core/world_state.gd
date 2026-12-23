@@ -1,0 +1,30 @@
+extends RefCounted
+## One world's shared state: ids, entities, random streams, and the save file every system adds its section to.
+## Game holds the current one. Tests make their own.
+
+const Ids := preload("res://src/core/ids.gd")
+const Entities := preload("res://src/core/entities.gd")
+const Rng := preload("res://src/core/rng.gd")
+const Save := preload("res://src/core/save.gd")
+
+var name := ""
+var ids := Ids.new()
+var entities := Entities.new()
+var rng: Rng
+var save := Save.new()
+
+
+func _init(p_name: String, p_seed: int) -> void:
+	name = p_name
+	rng = Rng.new(p_seed)
+	save.register_section("ids", 1, ids.snapshot, ids.restore)
+	save.register_section("entities", 1, entities.snapshot, entities.restore)
+	save.register_section("rng", 1, rng.snapshot, rng.restore)
+	save.register_section("clock", 1, Clock.snapshot, Clock.restore)
+
+
+## What save lists show without opening the sections.
+func meta() -> Dictionary:
+	return {"world": name, "seed": rng.world_seed, "game_s": Clock.game_s, "play_s": Clock.play_s,
+		"build": String(ProjectSettings.get_setting("application/config/version")),
+		"saved_at": int(Time.get_unix_time_from_system())}

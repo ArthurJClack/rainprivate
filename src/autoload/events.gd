@@ -1,0 +1,48 @@
+extends Node
+## Global signal bus: systems talk through these, never by calling into each other. Payloads: docs/systems/events.md.
+## emit from sim code with `post()`: it queues, and the Clock delivers everything at the start of the next sim tick,
+## in order. That is the "read it one tick later" rule, and it keeps results independent of system order.
+
+@warning_ignore_start("unused_signal")
+# world
+signal cell_loaded(cell: int, detail: int)
+signal cell_unloaded(cell: int)
+signal origin_shifted(delta: Vector3)
+# entities
+signal entity_spawned(id: int)
+signal entity_removed(id: int)
+# crime and police
+signal crime_seen(crime: Dictionary)
+signal shot_fired(shot: Dictionary)
+signal load_seized(load_id: int, agency: int)
+signal heat_changed(player: int, agency: int, heat: int)
+# economy
+signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)
+@warning_ignore_restore("unused_signal")
+
+var _queue: Array = []
+
+
+func post(event: StringName, args: Array = []) -> void:
+	assert(has_signal(event), "no event called %s" % event)
+	_queue.append([event, args])
+
+
+## Delivers what was queued before this call. Anything a listener posts waits for the next flush.
+func flush() -> void:
+	if _queue.is_empty():
+		return
+	var batch: Array = _queue
+	_queue = []
+	for e: Array in batch:
+		var call_args: Array = [e[0]]
+		call_args.append_array(e[1] as Array)
+		callv(&"emit_signal", call_args)
+
+
+func pending() -> int:
+	return _queue.size()
+
+
+func clear() -> void:
+	_queue.clear()

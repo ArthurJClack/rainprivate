@@ -1,0 +1,147 @@
+extends Control
+## The main menu: the stroke font over a rainy harbor. Only redraws when something changes.
+
+const VFont := preload("res://src/ui/vfont.gd")
+const Cost := preload("res://src/core/cost.gd")
+const INK := Color(0.86, 0.90, 0.90)
+const DIM := Color(0.52, 0.59, 0.61)
+const HOT := Color(1.0, 0.70, 0.34)
+const X := 0.075                   # of the width
+const ROW := 34.0
+
+const MAIN := [["test", "TEST WORLD"], ["options", "OPTIONS"], ["quit", "QUIT"]]
+const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
+	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["back", "BACK"]]
+const HINTS := {"test": "FLY OVER THE STREAMING TEST CITY. PLACEHOLDER BLOCKS, NOT THE REAL MAP."}
+
+var page := &"main"
+var pick := 0
+var _back: ColorRect
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_back = ColorRect.new()
+	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back.show_behind_parent = true
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/render/menu_rain.gdshader")
+	_back.material = m
+	add_child(_back)
+	resized.connect(_fit)
+	_fit()
+
+
+func _fit() -> void:
+	(_back.material as ShaderMaterial).set_shader_parameter("size", size)
+	queue_redraw()
+
+
+func rows() -> Array:
+	return MAIN if page == &"main" else OPTIONS
+
+
+func open(p: StringName) -> void:
+	page = p
+	pick = 0
+	queue_redraw()
+
+
+func _k() -> float:
+	return size.y / 720.0          # the 480p setting shrinks everything with the picture
+
+
+func _row_y(i: int) -> float:
+	return (330.0 + i * ROW) * _k()
+
+
+func _draw() -> void:
+	var t0 := Cost.begin()
+	var k := _k()
+	var x := size.x * X
+	VFont.draw(self, Vector2(x, 150 * k), "RAINSHADOW", 72 * k, INK, maxf(1.0, 5 * k), 8 * k)
+	VFont.draw(self, Vector2(x, 246 * k), "STATE OF CASCARA", 14 * k, DIM, 1.0, 6 * k)
+	var r := rows()
+	for i in r.size():
+		var row: Array = r[i]
+		var hot := i == pick
+		VFont.draw(self, Vector2(x + (14 * k if hot else 0.0), _row_y(i)), String(row[1]), 18 * k, HOT if hot else INK, maxf(1.0, 2 * k))
+		if String(row[0]).contains("/"):
+			VFont.draw(self, Vector2(x + 260 * k, _row_y(i)), value_text(String(row[0])), 18 * k, HOT if hot else DIM, maxf(1.0, 2 * k))
+	var hint := String(HINTS.get(String((r[pick] as Array)[0]), ""))
+	VFont.draw(self, Vector2(x, size.y - 62 * k), hint, 10 * k, DIM)
+	VFont.draw(self, Vector2(x, size.y - 38 * k), "V%s   F3 STATS   F11 FULLSCREEN" % String(ProjectSettings.get_setting("application/config/version")), 10 * k, DIM)
+	Cost.end(&"menu", t0)
+
+
+static func value_text(key: String) -> String:
+	var v: Variant = Settings.value(key)
+	if v is bool:
+		return "ON" if v else "OFF"
+	if v is float:
+		return "%d%%" % roundi(float(v) * 100.0)
+	return String(v).to_upper()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed(&"ui_down", true):
+		_move(1)
+	elif e.is_action_pressed(&"ui_up", true):
+		_move(-1)
+	elif e.is_action_pressed(&"ui_right", true):
+		change(1)
+	elif e.is_action_pressed(&"ui_left", true):
+		change(-1)
+	elif e.is_action_pressed(&"ui_accept"):
+		choose()
+	elif e.is_action_pressed(&"ui_cancel") and page != &"main":
+		open(&"main")
+
+
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		var i := floori(((e as InputEventMouse).position.y - _row_y(0) + 8 * _k()) / (ROW * _k()))
+		if i < 0 or i >= rows().size() or (e as InputEventMouse).position.x > size.x * 0.55:
+			return
+		if i != pick:
+			pick = i
+			queue_redraw()
+		if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			choose()
+
+
+func _move(by: int) -> void:
+	pick = posmod(pick + by, rows().size())
+	queue_redraw()
+
+
+## Left / right on an option.
+func change(by: int) -> void:
+	var key := String((rows()[pick] as Array)[0])
+	if not key.contains("/"):
+		return
+	var v: Variant = Settings.value(key)
+	if v is bool:
+		Settings.put(key, not bool(v))
+	elif v is float:
+		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), 0.0, 1.0))
+	else:
+		var names: Array = Settings.RESOLUTIONS.keys()
+		Settings.put(key, names[posmod(names.find(String(v)) + by, names.size())])
+	queue_redraw()
+
+
+func choose() -> void:
+	match String((rows()[pick] as Array)[0]):
+		"test": Game.to_test_world()
+		"options": open(&"options")
+		"back": open(&"main")
+		"quit": _quit()
+		_: change(1)
+
+
+func _quit() -> void:
+	Game.close_world()
+	get_tree().quit()

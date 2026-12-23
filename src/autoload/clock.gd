@@ -1,0 +1,117 @@
+extends Node
+## Game time and the fixed 30 Hz sim tick. Host-owned: snapshot() goes into saves and the join message.
+## Each tick: time moves on, Events are delivered, then `tick` fires. At most MAX_TICKS a frame; a longer stall
+## drops the debt instead of spiraling.
+
+const TICK_HZ := 30
+const DT := 1.0 / TICK_HZ
+const MAX_TICKS := 3
+const DAY_S := 86400.0
+const DAY_NAMES := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+const START_S := 8.0 * 3600.0      # a new world opens on Monday at 08:00
+
+signal tick(dt: float)
+signal hour_changed(hour: int)
+signal day_changed(day: int)
+
+var tick_count := 0
+var game_s := START_S              # game seconds since Monday 00:00 of the first week
+var play_s := 0.0                  # real seconds this world has been played
+var paused := false
+var dropped := 0                   # ticks skipped after stalls (shown on the F3 overlay)
+var _owed := 0.0
+var _game_per_tick := 1.0
+
+
+func _ready() -> void:
+	process_priority = -100        # before everything that reads the tick
+	Settings.changed.connect(func(_key: String) -> void: _sync())
+	_sync()
+
+
+func _sync() -> void:
+	set_day_minutes(float(Settings.value("game/day_minutes")))
+
+
+func set_day_minutes(real_minutes: float) -> void:
+	_game_per_tick = DAY_S / (maxf(real_minutes, 0.1) * 60.0 * TICK_HZ)
+
+
+## Slow-mo. Engine.time_scale already scales the frame delta, so ticks, physics and animation slow together.
+func set_time_scale(k: float) -> void:
+	Engine.time_scale = clampf(k, 0.05, 10.0)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Runs the ticks that `delta` seconds owe. Returns how many ran.
+func advance(delta: float) -> int:
+	if paused:
+		return 0
+	_owed += delta
+	var n := 0
+	while _owed >= DT - 1e-9 and n < MAX_TICKS:
+		_owed -= DT
+		n += 1
+		_step()
+	if _owed >= DT:
+		dropped += int(_owed / DT)
+		_owed = fmod(_owed, DT)
+	return n
+
+
+func _step() -> void:
+	var h0 := hour()
+	var d0 := day()
+	tick_count += 1
+	play_s += DT
+	game_s += _game_per_tick
+	Events.flush()
+	if hour() != h0 or day() != d0:
+		hour_changed.emit(hour())
+	if day() != d0:
+		day_changed.emit(day())
+	tick.emit(DT)
+
+
+## How far the view is between the last two ticks, 0..1.
+func alpha() -> float:
+	return clampf(_owed / DT, 0.0, 1.0)
+
+
+func day() -> int:
+	return int(game_s / DAY_S)
+
+
+func weekday() -> int:
+	return day() % 7
+
+
+func hour() -> int:
+	return int(fmod(game_s, DAY_S) / 3600.0)
+
+
+func minute() -> int:
+	return int(fmod(game_s, 3600.0) / 60.0)
+
+
+func text() -> String:
+	return "%s %02d:%02d" % [DAY_NAMES[weekday()], hour(), minute()]
+
+
+func reset() -> void:
+	restore({"tick": 0, "game_s": START_S, "play_s": 0.0})
+
+
+func snapshot() -> Dictionary:
+	return {"tick": tick_count, "game_s": game_s, "play_s": play_s}
+
+
+func restore(d: Dictionary) -> void:
+	tick_count = int(d.tick)
+	game_s = float(d.game_s)
+	play_s = float(d.play_s)
+	_owed = 0.0
+	dropped = 0
