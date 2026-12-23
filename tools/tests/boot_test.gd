@@ -8,7 +8,7 @@ const Menu := preload("res://src/ui/menu.gd")
 func _ready() -> void:
 	for n: String in ["Events", "Settings", "Clock", "Net", "PS2", "Retro", "Streamer", "Game"]:
 		check(get_node_or_null("/root/" + n) != null, "autoload %s is missing" % n)
-	check(Net.is_host() and Net.player_count() == 1 and Net.status() == "offline, 1 player", "the Net stub is offline with one player")
+	check(Net.is_host() and Net.player_count() == 1 and Net.status() == "offline, 1 player", "Net starts offline with one player")
 	for key: String in Settings.defaults:
 		check(Settings.value(key) != null, "setting %s has no value" % key)
 

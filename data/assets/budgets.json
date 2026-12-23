@@ -1,0 +1,9 @@
+{
+	"_schema": "What a model of each kind may cost. lod0..lod2 = triangles, density = px per meter [least, most] at lod0, texture = the biggest side in px, collider = needs a -col mesh.",
+	"props": {"lod0": 3000, "lod1": 1000, "lod2": 300, "density": [256, 512], "texture": 1024, "collider": true},
+	"cars": {"lod0": 10000, "lod1": 4000, "lod2": 1200, "density": [256, 512], "texture": 2048, "collider": true},
+	"people": {"lod0": 5000, "lod1": 2000, "lod2": 700, "density": [256, 512], "texture": 1024, "collider": false},
+	"clothing": {"lod0": 2500, "lod1": 1000, "lod2": 350, "density": [256, 512], "texture": 1024, "collider": false},
+	"guns": {"lod0": 4000, "lod1": 1200, "lod2": 300, "density": [512, 1024], "texture": 1024, "collider": true},
+	"buildings": {"lod0": 12000, "lod1": 3000, "lod2": 500, "density": [256, 512], "texture": 2048, "collider": true}
+}

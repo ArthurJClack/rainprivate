@@ -56,7 +56,7 @@ Shot tools render fixed camera positions to PNG for visual review.
 
 ## Data formats
 Rows: one JSON file per table under data/, with a schema comment at the top and a test that loads every row.
-Cells: baked to res://baked/cells/<x>_<z>.res with merged meshes, colliders, prop instances, nav and spawn points.
+Cells: baked to res://baked/<map>/<detail>_<x>_<z>.cell with merged meshes, colliders, prop instances, nav and spawn points.
 Saves: one file per world, a header plus one section per system, each system writes and reads only its own section; versioned with upgrade functions.
 Network: the same per-system sections as the save, sent as snapshots plus deltas.
 

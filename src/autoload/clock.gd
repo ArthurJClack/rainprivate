@@ -18,6 +18,7 @@ var tick_count := 0
 var game_s := START_S              # game seconds since Monday 00:00 of the first week
 var play_s := 0.0                  # real seconds this world has been played
 var paused := false
+var rate := 1.0                    # a client runs a touch fast or slow to stay on the host's tick (net/clock_sync.gd)
 var dropped := 0                   # ticks skipped after stalls (shown on the F3 overlay)
 var _owed := 0.0
 var _game_per_tick := 1.0
@@ -25,11 +26,14 @@ var _game_per_tick := 1.0
 
 func _ready() -> void:
 	process_priority = -100        # before everything that reads the tick
-	Settings.changed.connect(func(_key: String) -> void: _sync())
-	_sync()
+	Settings.changed.connect(func(_key: String) -> void: use_own_day())
+	use_own_day()
 
 
-func _sync() -> void:
+## Day length from this player's settings, unless a host decides it.
+func use_own_day() -> void:
+	if not Net.is_host():
+		return                         # the day is as long as the host says
 	set_day_minutes(float(Settings.value("game/day_minutes")))
 
 
@@ -50,7 +54,7 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> int:
 	if paused:
 		return 0
-	_owed += delta
+	_owed += delta * rate
 	var n := 0
 	while _owed >= DT - 1e-9 and n < MAX_TICKS:
 		_owed -= DT
@@ -101,17 +105,27 @@ func text() -> String:
 	return "%s %02d:%02d" % [DAY_NAMES[weekday()], hour(), minute()]
 
 
+## Skips to another tick without running the ones between: only for a client that is far off the host.
+func jump(ticks: int) -> void:
+	tick_count += ticks
+	game_s += _game_per_tick * ticks
+
+
 func reset() -> void:
+	rate = 1.0
+	use_own_day()
 	restore({"tick": 0, "game_s": START_S, "play_s": 0.0})
 
 
 func snapshot() -> Dictionary:
-	return {"tick": tick_count, "game_s": game_s, "play_s": play_s}
+	return {"tick": tick_count, "game_s": game_s, "play_s": play_s, "per_tick": _game_per_tick}
 
 
 func restore(d: Dictionary) -> void:
 	tick_count = int(d.tick)
 	game_s = float(d.game_s)
 	play_s = float(d.play_s)
+	if not Net.is_host():
+		_game_per_tick = float(d.per_tick)
 	_owed = 0.0
 	dropped = 0

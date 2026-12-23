@@ -1,0 +1,10 @@
+{
+	"_schema": "Road classes. speed in km/h, lanes is per direction, surface is a data/surfaces.json id, drivable false = on foot only, walks = sidewalks where the district is a town, paint = lines on it.",
+	"freeway": {"speed": 100, "lanes": 2, "surface": "tarmac", "drivable": true, "walks": false, "paint": true},
+	"main": {"speed": 55, "lanes": 1, "surface": "tarmac", "drivable": true, "walks": true, "paint": true},
+	"street": {"speed": 40, "lanes": 1, "surface": "tarmac", "drivable": true, "walks": true, "paint": true},
+	"lane": {"speed": 40, "lanes": 1, "surface": "tarmac_washed", "drivable": true, "walks": false, "paint": false},
+	"alley": {"speed": 15, "lanes": 1, "surface": "tarmac_broken", "drivable": true, "walks": false, "paint": false},
+	"dirt": {"speed": 30, "lanes": 1, "surface": "gravel", "drivable": true, "walks": false, "paint": false},
+	"trail": {"speed": 6, "lanes": 0, "surface": "dirt", "drivable": false, "walks": false, "paint": false}
+}

@@ -1,0 +1,227 @@
+extends RefCounted
+## Turns a map's source into res://baked/<map>/: one file per cell and detail level, one per far tile, and a manifest
+## with the hash that peers compare when they join. Runs anywhere: the menu, the command line, a test. Call run() on a
+## thread and read `progress`.
+
+const Cells := preload("res://src/world/cells.gd")
+const MapSource := preload("res://src/bake/map_source.gd")
+const Grid := preload("res://src/bake/ground_grid.gd")
+const Terrain := preload("res://src/bake/terrain_bake.gd")
+const Roads := preload("res://src/bake/road_bake.gd")
+const Structures := preload("res://src/bake/structure_bake.gd")
+const Merge := preload("res://src/bake/cell_merge.gd")
+const TestRoad := preload("res://src/bake/test_road.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
+const CellData := preload("res://src/world/cell_data.gd")
+const Source := preload("res://src/world/cell_source.gd")
+
+const VERSION := 5
+const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
+const TOWN_IDS := ["fathom", "cannery"]
+## map -> its layout file, or the script that makes it up
+const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd"}
+
+var progress := 0.0
+var stage := ""
+var out_dir := ""
+
+
+static func dir_of(map: String) -> String:
+	return ("user://baked/" if OS.has_feature("template") else "res://baked/") + map       # an exported game can't write to res://
+
+
+static func manifest(map: String) -> Dictionary:
+	var p := dir_of(map) + "/manifest.json"
+	if not FileAccess.file_exists(p):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return d if d is Dictionary else {}
+
+
+## What a fresh bake of this map would be called. Two peers with the same key have the same world.
+static func key_of(map: String) -> String:
+	var c := HashingContext.new()
+	c.start(HashingContext.HASH_SHA256)
+	c.update(("%s v%d" % [map, VERSION]).to_utf8_buffer())
+	for f: String in [String(MAPS[map]), "res://data/surfaces.json", "res://data/road_classes.json"]:
+		c.update(FileAccess.get_file_as_bytes(f))
+	return c.finish().hex_encode().left(16)
+
+
+static func up_to_date(map: String) -> bool:
+	return _baked(map) and Textures.packed()
+
+
+static func _baked(map: String) -> bool:
+	return map == "" or String(manifest(map).get("key", "")) == key_of(map)       # the test city needs no bake
+
+
+## A map's raw data, road graph included.
+static func source_of(map: String) -> MapSource:
+	return TestRoad.make(map) if String(MAPS[map]).ends_with(".gd") else MapSource.from_layout(map, String(MAPS[map]))
+
+
+## Bakes whatever is missing. Blocks until done. Returns an Error.
+func run(map: String) -> int:
+	if not Textures.packed():
+		stage = "PACKING TEXTURES"
+		var err := Textures.pack()
+		if err != OK:
+			return err
+	if _baked(map):
+		return OK
+	stage = "READING THE MAP"
+	var src := source_of(map)
+	if src == null:
+		return ERR_PARSE_ERROR
+	return bake(src, dir_of(map), key_of(map))
+
+
+func bake(src: MapSource, dir: String, key: String) -> int:
+	out_dir = dir
+	DirAccess.make_dir_recursive_absolute(dir)
+	# The manifest goes first and comes back last, so a bake that dies halfway is never taken for a finished one.
+	for f: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + f)
+	stage = "SHAPING THE GROUND"
+	progress = 0.02
+	Terrain.prepare()
+	var grid := Grid.new(src)
+	stage = "LAYING ROADS"
+	progress = 0.3
+	var full: Dictionary = {}      # cell -> Merge
+	var low: Dictionary = {}
+	for table: Dictionary in [full, low]:
+		Roads.new(src.graph, table, func(x: float, z: float) -> bool: return String(src.district(x, z).id) in TOWN_IDS).bake()
+	stage = "PUTTING UP BUILDINGS"
+	progress = 0.45
+	var trees := 0
+	for table: Dictionary in [full, low]:
+		var s := Structures.new(grid, table)
+		for i in src.buildings.size():
+			s.building(src.buildings[i], i)
+		for i in src.trees.size():
+			trees += int(s.tree(src.trees[i], i, table == full))
+		for c: PackedVector3Array in src.creeks:
+			s.creek(c)
+		for p: Dictionary in src.ponds:
+			s.pond(p)
+		for p: Dictionary in src.piers:
+			s.pier(p)
+	stage = "WRITING CELLS"
+	progress = 0.6
+	# Far tiles read the low cells' mergers, and writing a low cell closes its merger, so the tiles go first.
+	var tiles: Array = []
+	var jobs: Array = []
+	for tx in grid.tiles.x:
+		for tz in grid.tiles.y:
+			var t := grid.tile0 + Vector2i(tx, tz)
+			tiles.append([t, Source.FAR])
+			for cx in Cells.PER_TILE:
+				for cz in Cells.PER_TILE:
+					var c := t * Cells.PER_TILE + Vector2i(cx, cz)
+					jobs.append([c, Source.FULL])
+					jobs.append([c, Source.LOW])
+	var written: Array = []
+	for batch: Array in [tiles, jobs]:
+		var err := _write_all(batch, grid, full, low, written, tiles.size() + jobs.size())
+		if err != OK:
+			return err
+	written.sort()
+	var f := FileAccess.open(dir + "/manifest.json", FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify({"map": src.name, "key": key, "files": written, "roads": src.graph.edges.size(),
+		"buildings": src.buildings.size(), "trees": trees / 2}))
+	f.close()
+	stage = "DONE"
+	progress = 1.0
+	return OK
+
+
+func _write_all(jobs: Array, grid: Grid, full: Dictionary, low: Dictionary, written: Array, total: int) -> int:
+	var errors: Array = []
+	var lock := Mutex.new()
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		var job: Array = jobs[i]
+		var file := file_name(job[0], int(job[1]))
+		var data := _square(grid, job[0], int(job[1]), full, low)
+		var err := OK if data == null else data.save(out_dir + "/" + file)
+		lock.lock()
+		if err != OK:
+			errors.append(err)
+		elif data != null:
+			written.append(file)
+		progress += 0.38 / total
+		lock.unlock(), jobs.size(), -1, true, "bake cells")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	return OK if errors.is_empty() else int(errors[0])
+
+
+static func file_name(coord: Vector2i, detail: int) -> String:
+	return "%s_%d_%d.cell" % [["", "low", "full", "far"][detail], coord.x, coord.y]
+
+
+## Everything in one square, or null if it is only deep sea.
+static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, low: Dictionary) -> CellData:
+	var d := CellData.new()
+	var size := Cells.TILE if detail == Source.FAR else Cells.SIZE
+	var i0 := int((coord.x * size - grid.x0) / Grid.STEP)
+	var j0 := int((coord.y * size - grid.z0) / Grid.STEP)
+	if detail == Source.FAR:
+		var near := _ground_part(grid, i0, j0, 128, 2)
+		if near.is_empty():
+			return null
+		var far := _ground_part(grid, i0, j0, 128, 3)
+		near.reach = FAR_SPLIT
+		near.margin = 60.0
+		far.begin = FAR_SPLIT
+		d.parts = [near, far]
+		var all := Merge.new()
+		for cx in Cells.PER_TILE:
+			for cz in Cells.PER_TILE:
+				var c := coord * Cells.PER_TILE + Vector2i(cx, cz)
+				if low.has(Cells.pack(c.x, c.y)):
+					_absorb(all, low[Cells.pack(c.x, c.y)], Vector3(cx, 0, cz) * Cells.SIZE)
+		d.parts.append_array(all.commit())
+		return d
+	var ground := _ground_part(grid, i0, j0, 32, 0 if detail == Source.FULL else 1)
+	var m: Merge = (full if detail == Source.FULL else low).get(Cells.pack(coord.x, coord.y))
+	if ground.is_empty() and m == null:
+		return null
+	d.parts = [ground] if not ground.is_empty() else []
+	if detail == Source.FULL:
+		d.ground = Terrain.collider(grid, i0, j0)
+		d.surfaces = Terrain.surfaces(grid, coord.x, coord.y)
+		if m != null:
+			var faces := PackedVector3Array()
+			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks"]:
+				faces.append_array(m.faces(mat))
+			d.solid = faces
+	if m != null:
+		d.parts.append_array(m.commit())
+	return d
+
+
+## A low cell's contents again, shifted into its tile. Only the trees' far shapes and the shells, never small props.
+static func _absorb(into: Merge, from: Merge, by: Vector3) -> void:
+	var xf := Transform3D(Basis(), by)
+	for cls: int in from._slots:
+		if cls == Merge.Class.PROPS:
+			continue
+		for mat: StringName in from._slots[cls]:
+			into.add(mat, cls, Merge.arrays_of(from._slots[cls][mat]), xf)
+	for cls: int in from._copies:
+		if cls == Merge.Class.PROPS:
+			continue
+		for key: StringName in from._copies[cls]:
+			var c: Dictionary = from._copies[cls][key]
+			for t: Transform3D in c.xforms:
+				into.copy(key, cls, c.parts, xf * t)
+
+
+static func _ground_part(grid: Grid, i0: int, j0: int, steps: int, lod: int) -> Dictionary:
+	var a := Terrain.mesh(grid, i0, j0, steps, lod)
+	if a.is_empty():
+		return {}
+	return {"surfaces": [[&"ground", a]], "reach": 0.0, "margin": 0.0, "multi": PackedFloat32Array()}

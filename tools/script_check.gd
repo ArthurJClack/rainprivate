@@ -8,7 +8,8 @@ func _ready() -> void:
 	var bad := 0
 	for p: String in paths:
 		var s: Variant = ResourceLoader.load(p)
-		if s is Shader and not (s as Shader).get_shader_uniform_list().is_empty():
+		# A shader that doesn't parse has no uniforms to list. One that never had any can't be told apart this way.
+		if s is Shader and (not (s as Shader).code.contains("uniform") or not (s as Shader).get_shader_uniform_list().is_empty()):
 			continue
 		if not (s is GDScript) or not (s as GDScript).can_instantiate():
 			bad += 1
