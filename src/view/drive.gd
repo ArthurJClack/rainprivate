@@ -4,7 +4,7 @@ extends RefCounted
 const Controls := preload("res://src/view/controls.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
-const ACTS := ["gear_up", "gear_down", "lights", "left", "right", "hazards", "window", "engine", "siren"]
+const ACTS := ["gear_up", "gear_down", "lights", "signal_left", "signal_right", "hazards", "window", "engine", "siren"]
 
 
 ## Every step, for the car we drive.
@@ -17,4 +17,4 @@ func read(_c: Car) -> Dictionary:
 func press(cars: Cars) -> void:
 	for a: String in ACTS:
 		if Controls.hit(a):
-			cars.act(a)
+			cars.act(a.trim_prefix("signal_"))

@@ -8,6 +8,7 @@ Godot comes from $GODOT, tools/godot_path.txt, the PATH, or a Godot_v4.7* folder
 Full output of each step: build/test_logs/<step>.log. Exit code 0 = all passed.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -76,6 +77,26 @@ def step(name, args, timeout, must_say=None, window=False, cmd=None):
     return ok
 
 
+def twice(pairs):
+    """A key that is in an object twice: the first one would silently be gone."""
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("twice in one object: %s" % sorted({k for k in keys if keys.count(k) > 1}))
+    return dict(pairs)
+
+
+def data_check():
+    ok = True
+    for p in sorted(glob.glob(os.path.join(ROOT, "data", "**", "*.json"), recursive=True)):
+        try:
+            with open(p, encoding="utf-8") as f:
+                json.load(f, object_pairs_hook=twice)
+        except ValueError as e:
+            ok = False
+            print("data           FAIL  %s: %s" % (os.path.relpath(p, ROOT), e), flush=True)
+    return ok
+
+
 def main():
     have = sorted(os.path.basename(p)[:-len("_test.tscn")] for p in glob.glob(os.path.join(ROOT, "tools", "tests", "*_test.tscn"))) + ["gate", "import_check"]
     want = sys.argv[1:] or have
@@ -83,6 +104,7 @@ def main():
     if unknown:
         raise SystemExit("no such test: %s (have: %s)" % (", ".join(unknown), ", ".join(have)))
     bad = 0
+    bad += not data_check()
     step("import", ["--import"], 1800)      # its result says little: the parse check is the judge
     bad += not step("script_check", ["res://tools/script_check.tscn"], 600)
 

@@ -552,7 +552,7 @@ func _tell_car(delta: float, me: Body) -> void:
 		if sky.night and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["left", "LEFT SIGNAL"], ["right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
 				add.call(a[0], a[1])
 			if Cars.Models.row(r.model).shape.has("police"):
 				add.call("siren", "LIGHTS AND SIREN")
