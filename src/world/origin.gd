@@ -6,6 +6,7 @@ extends Node3D
 ## Rules: put world nodes under this one, store and send world coordinates (to_world), never raw node positions.
 ## Anything that remembers a local position across frames listens to `shifted` (or Events.origin_shifted).
 
+const Underfoot := preload("res://src/world/underfoot.gd")
 const SHIFT_AT := 2000.0
 const SNAP := 128.0                # whole cells, so the offset is exact in 32-bit floats too
 
@@ -18,6 +19,7 @@ var focus: Node3D = null           # what to stay close to; null = the current c
 
 func _ready() -> void:
 	process_physics_priority = -100
+	_tell()
 
 
 func _physics_process(_delta: float) -> void:
@@ -35,6 +37,7 @@ func recenter(local: Vector3, at: float = SHIFT_AT) -> bool:
 		return false
 	offset_x += by.x
 	offset_z += by.z
+	_tell()
 	for c: Node in get_children():
 		if c is Node3D:
 			(c as Node3D).position -= by
@@ -42,6 +45,12 @@ func recenter(local: Vector3, at: float = SHIFT_AT) -> bool:
 	shifted.emit(-by)
 	Events.origin_shifted.emit(-by)
 	return true
+
+
+## Puddles and potholes are worked out from world coordinates, by the wheels and by the road shader.
+func _tell() -> void:
+	Underfoot.offset = Vector2(offset_x, offset_z)
+	RenderingServer.global_shader_parameter_set(&"world_offset", Underfoot.offset)
 
 
 ## [x, y, z] in 64-bit world coordinates.

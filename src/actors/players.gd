@@ -294,6 +294,8 @@ func _check(me: Body) -> void:
 		return
 	var was: Array = _past[0]
 	var theirs := Vector3(news.decode_float(8), news.decode_float(12), news.decode_float(16))
+	if news.decode_u8(4) & 15 == Body.Mode.RIDE and int(was[3]) == Body.Mode.RIDE and me.mode == Body.Mode.RIDE and _same_ride(news, me):
+		return                         # carried by a car, and the car has its own way of agreeing (src/vehicles/cars.gd)
 	var off := theirs.distance_to(was[2])
 	if off < SAME and news.decode_u8(4) & 15 == int(was[3]) and _same_arms(news, int(was[4])):
 		return
@@ -318,6 +320,11 @@ func _check(me: Body) -> void:
 
 
 var _probe := Body.new()               # somewhere to unpack a state without touching ours
+
+
+func _same_ride(news: PackedByteArray, me: Body) -> bool:
+	_probe.world = world
+	return _probe.restore(news.slice(4)) and _probe.ride == me.ride and _probe.spot == me.spot and _probe.way_high == me.way_high
 
 
 func _same_arms(news: PackedByteArray, key: int) -> bool:

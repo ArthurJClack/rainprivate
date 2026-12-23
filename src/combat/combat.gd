@@ -376,7 +376,7 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -> void:
 	var b := _body(id)
 	var from := _body(by)
-	if b == null or b.mode in [Body.Mode.DOWN, Body.Mode.LADDER, Body.Mode.CLIMB, Body.Mode.REST]:
+	if b == null or b.mode in [Body.Mode.DOWN, Body.Mode.LADDER, Body.Mode.CLIMB, Body.Mode.REST, Body.Mode.RIDE]:
 		return
 	var dir := (at - from.at()) * Vector3(1, 0, 1) if from != null and from != b else Vector3.ZERO
 	dir = dir.normalized()
@@ -395,6 +395,19 @@ func knock(id: int, push: Vector3, how: float) -> void:
 	var b := _body(id)
 	if b != null and b.mode != Body.Mode.DOWN:
 		b.fall(push, lerpf(float(_react.down[0]), float(_react.down[1]), clampf(how, 0.0, 1.0)))
+
+
+## Host: a car hit someone. push: m/s of the car where it hit them.
+func run_over(id: int, push: Vector3, by: int) -> void:
+	var w: Wounds = wounds.get(id)
+	var b := _body(id)
+	if w == null or w.down() or b == null:
+		return
+	var v := push.length()
+	var amount := maxf(v - 3.0, 0.0) * float(_react.car)
+	w.hurt(Targets.Zone.LEG_L if v < 9.0 else Targets.Zone.CHEST, amount)
+	knock(id, push * 0.75 + Vector3.UP * minf(v * 0.22, 4.0), v / 14.0)
+	_report(id, Targets.Zone.BELLY, by if by != 0 else id, amount, w, b.at())
 
 
 ## Host: to everyone, itself included.

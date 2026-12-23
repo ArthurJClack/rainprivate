@@ -47,6 +47,7 @@ func _make(name: String) -> MapSource:
 	_piers()
 	_stairs()
 	_furniture()
+	_parking()
 	_trees()
 	s.places.spawns = [{"name": "ferry", "x": -226.0, "y": PIER_Y, "z": 118.0, "yaw": -2.2}, {"name": "market", "x": -226.0, "y": PIER_Y, "z": -118.0, "yaw": -1.0}]
 	return s
@@ -559,6 +560,17 @@ func _furniture() -> void:
 			if _to_street(z) > 14.0 and absf(z) < float(d.slice):
 				var k := -1.0 if r.randf() < 0.5 else 1.0
 				_copy("dumpster", Vector3(float(c.alley) + k * 3.3, street_y(float(c.alley)) + LIFT, z), PI * 0.5 * k)
+
+
+## Places along the curbs of the avenues, nose the way the lane goes. Which cars stand there is src/vehicles/cars.gd's.
+func _parking() -> void:
+	for a: Dictionary in d.avenues:
+		for k: float in [-1.0, 1.0]:
+			var z := -float(d.slice) + 5.0
+			while z < float(d.slice) - 5.0:
+				if _to_street(z) > 16.0:
+					s.places.parking.append({"x": float(a.x) + k * (float(a.width) * 0.5 - 1.15), "y": float(a.y), "z": z, "yaw": 0.0 if k > 0.0 else PI})
+				z += 6.6
 
 
 func _to_street(z: float) -> float:

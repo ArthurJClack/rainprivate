@@ -1,4 +1,4 @@
-"""cars_dump.json (tools/cars/dump.gd) -> data/car_specs/<our id>.json and the drives car_test compares with."""
+"""cars_dump.json (tools/cars/dump.gd.txt) -> data/car_specs/<our id>.json and the drives car_test compares with."""
 import json
 import pathlib
 import sys

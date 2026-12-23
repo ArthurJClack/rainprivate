@@ -1,0 +1,679 @@
+extends Node
+## Every car in the world. The host keeps the list; whoever drives one works out its physics and tells the host where it
+## went, the host tells the others, and the host itself does the ones nobody drives. No drawing, no keys: the view gives
+## `read_drive` and calls act().
+##
+##   row        what a car is anywhere on the map: a few numbers, always there on the host
+##   row.car    the simulation (src/vehicles/car/car.gd), only close to a player. On a machine that doesn't do its
+##              physics it is frozen and follows Game.cars, 100 ms in the past like people
+##   riders     come from the bodies (src/actors/body.gd, Mode.RIDE): being in a seat is the body's state, not the car's
+##
+## Works the same with nobody playing on the host's own machine.
+
+const Origin := preload("res://src/world/origin.gd")
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Car := preload("res://src/vehicles/car/car.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Handling := preload("res://src/vehicles/handling.gd")
+const Ids := preload("res://src/core/ids.gd")
+const Cells := preload("res://src/world/cells.gd")
+const Cost := preload("res://src/core/cost.gd")
+const NEAR := 130.0                # m from a player within which a car is simulated
+const KEEP := 160.0
+const REACH := 1.5                 # m to the spot beside a door
+const LOOK := 22                   # bytes of look()
+const PACKET := 48                 # bytes of what a driver sends
+const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
+const OFTEN := 2                   # ticks between shares
+
+enum F { LOW = 1, HIGH = 2, LEFT = 4, RIGHT = 8, BRAKE = 16, REVERSE = 32, HORN = 64, RUNNING = 128 }
+
+signal appeared(row: Row)
+signal vanished(row: Row)
+signal hit(row: Row, dv: float, at: Vector3)               # a car ran into something; at: world
+signal ran_over(person: int, push: Vector3, by: int)       # host
+
+class Row:
+	var id := 0
+	var model := ""
+	var color := 0
+	var at := Vector3.ZERO         # world
+	var q := Quaternion()
+	var vel := Vector3.ZERO
+	var spin := Vector3.ZERO
+	var car: Car = null
+	var kept: Dictionary = {}      # Car.state() from when it was last simulated
+	var riders: Dictionary = {}    # seat -> player
+	var far := false               # host: its driver sits at another machine, which does the physics
+	var look := PackedByteArray()  # the last one, ours or theirs
+	var signals := 0               # F.LEFT, F.RIGHT or both
+	var horn := false
+	var windows := 0               # a bit per seat: down
+	var pilot: Object = null       # host: not a player: something with drive(car, dt)
+	var bumped: Dictionary = {}    # person -> s until this car can hit them again
+	var fresh := 0.0               # s since the driver's machine last said something
+	var spoke := 0                 # tick
+
+	func xf() -> Transform3D:
+		return Transform3D(Basis(q), at)
+
+var world: Origin
+var players: Players
+var rows: Dictionary = {}          # id -> Row
+var read_drive := Callable()       # (Car) -> what the local driver does, see Handling.drive
+var handling := Handling.new()
+var near_: Array = []              # rows with a car
+var refused := 0                   # host: packets nobody believed
+var _turn := 0                     # which rows get looked at this step
+var _step := 0
+var _mine := 0                     # the car we drive
+
+
+func setup(p_world: Origin, p_players: Players) -> void:
+	world = p_world
+	players = p_players
+
+
+func _ready() -> void:
+	process_physics_priority = -8      # after the bodies, before the cars
+	Models.prepare()
+	Net.quick.on(&"drive", _driven, true)
+	Net.calls.on(&"car_state", _state_came, true)
+	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).rides = self)
+	for b: Body in players.bodies.values():
+		b.rides = self
+	if Net.is_host():
+		_open()
+	else:
+		Game.cars.appeared.connect(_came)
+		Game.cars.vanished.connect(_went)
+		for id: int in Game.cars.ids():
+			_came(id)
+	Clock.tick.connect(_share)
+
+
+func _exit_tree() -> void:
+	Net.quick.off(&"drive")
+	Net.calls.off(&"car_state")
+	if Net.is_host():
+		for id: int in rows:
+			_keep(rows[id])
+			Game.cars.drop(id)
+
+
+# ------------------------------------------------------------------------------------------------------------ the list
+## What the save has, or a first set along the curbs.
+func _open() -> void:
+	var st := Game.state
+	var have: Array = st.entities.of_kind(Ids.Kind.CAR)
+	for id: int in have:
+		var s: Dictionary = st.entities.section(id, &"car")
+		if not Models.rows.has(String(s.get("model", ""))):
+			continue
+		var r := Row.new()
+		r.id = id
+		r.model = s.model
+		r.color = int(s.color)
+		r.at = Vector3(float(s.x), float(s.y), float(s.z))
+		r.q = s.q
+		r.kept = s.get("state", {})
+		_add(r)
+	if have.is_empty():
+		_park()
+
+
+func _park() -> void:
+	var rng := Game.state.rng.stream("cars")
+	var bag: Array = []
+	for id: String in Models.ids():
+		for n in int(Models.row(id).parked):
+			bag.append(id)
+	for p: Dictionary in players.spots.data.get("parking", []):
+		if rng.randf() < 0.24:
+			var id: String = bag[rng.randi() % bag.size()]
+			var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
+			var x := float(p.x) + side * (1.0 - float(Models.row(id).shape.width) * 0.5 + rng.randf_range(-0.12, 0.05))
+			add(id, rng.randi() % 16, Vector3(x, float(p.y), float(p.z) + rng.randf_range(-0.4, 0.4)), float(p.yaw) + rng.randf_range(-0.02, 0.02))
+
+
+## Host: a new car standing on the road at `at`.
+func add(model: String, color: int, at: Vector3, yaw: float) -> Row:
+	var r := Row.new()
+	r.id = Game.state.ids.mint(Ids.Kind.CAR)
+	r.model = model
+	r.color = color % (Models.row(model).colors as Array).size()
+	r.at = at + Vector3.UP * float(Models.row(model).shape.ride)
+	r.q = Quaternion(Vector3.UP, yaw)
+	Game.state.entities.add(r.id, Cells.at(at.x, at.z))
+	_add(r)
+	_keep(r)
+	return r
+
+
+func _add(r: Row) -> void:
+	rows[r.id] = r
+	r.look = look(r)
+	if Net.is_host():
+		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, Vector3.ZERO, r.look, 6.0)
+
+
+## Host: gone for good.
+func remove(id: int) -> void:
+	var r: Row = rows.get(id)
+	if r == null:
+		return
+	_drop_car(r)
+	rows.erase(id)
+	Game.cars.drop(id)
+	Game.state.entities.remove(id)
+
+
+## Into the save's hands.
+func _keep(r: Row) -> void:
+	if r.car != null and not r.far:
+		r.kept = r.car.state()
+	if Game.state == null or not Game.state.entities.has(r.id):
+		return
+	var s := Game.state.entities.section(r.id, &"car")
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "state": r.kept}, true)
+	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
+
+
+# ----------------------------------------------------------------------------------------------------- what others see
+## [model, color, turn x3, spin x3, steer, rpm, gear, lever, pedals, flags, windows, riders x4]
+static func look(r: Row) -> PackedByteArray:
+	var x := PackedByteArray()
+	x.resize(LOOK)
+	x[0] = Models.number(r.model)
+	x[1] = r.color
+	var q := r.q if r.q.w >= 0.0 else -r.q
+	for i in 3:
+		x.encode_s16(2 + i * 2, roundi(clampf([q.x, q.y, q.z][i], -1.0, 1.0) * 32767.0))
+		x.encode_s8(8 + i, clampi(roundi(r.spin[i] * 20.0), -127, 127))
+	var c := r.car
+	if c != null:
+		x.encode_s8(11, roundi(clampf(c.steer_input, -1.0, 1.0) * 100.0))
+		x[12] = clampi(roundi(c.rpm() / 40.0), 0, 255)
+		x.encode_s8(13, c.gear_now())
+		x[14] = c.selector
+		x[15] = roundi(clampf(c.throttle_input, 0.0, 1.0) * 15.0) | roundi(clampf(c.brake_input, 0.0, 1.0) * 15.0) << 4
+		x[16] = c.light_mode | r.signals | (F.BRAKE if c.brake_input > 0.03 and c.driven else 0) | (F.REVERSE if c.gear_now() < 0 and c.driven else 0) | (F.HORN if r.horn else 0) | (F.RUNNING if c.drivetrain.running else 0)
+	x[17] = r.windows
+	for s: int in r.riders:
+		if s < 4:
+			x[18 + s] = int(r.riders[s])
+	return x
+
+
+func _read(r: Row, x: PackedByteArray) -> void:
+	r.look = x
+	r.model = Models.id_of(x[0])
+	r.color = x[1]
+	r.q = _turned(x)
+	r.spin = Vector3(x.decode_s8(8), x.decode_s8(9), x.decode_s8(10)) / 20.0
+	r.windows = x[17]
+
+
+static func _turned(x: PackedByteArray) -> Quaternion:
+	var v := Vector3(x.decode_s16(2), x.decode_s16(4), x.decode_s16(6)) / 32767.0
+	return Quaternion(v.x, v.y, v.z, sqrt(maxf(1.0 - v.length_squared(), 0.0))).normalized()
+
+
+func _came(id: int) -> void:
+	var x := Game.cars.extra(id)
+	if rows.has(id) or x.size() != LOOK:
+		return
+	var r := Row.new()
+	r.id = id
+	_read(r, x)
+	var p := Game.cars.position(id, Clock.tick_count)
+	r.at = Vector3(p[0], p[1], p[2])
+	_riders_of(r)
+	rows[id] = r
+
+
+func _went(id: int) -> void:
+	if rows.has(id):
+		_drop_car(rows[id])
+		rows.erase(id)
+
+
+func _riders_of(r: Row) -> void:
+	r.riders.clear()
+	for s in 4:
+		if r.look[18 + s] != 0:
+			r.riders[s] = r.look[18 + s]
+
+
+# ----------------------------------------------------------------------------------------------------------- every step
+func _physics_process(dt: float) -> void:
+	var t0 := Cost.begin()
+	_step += 1
+	if Net.is_host():
+		_seats()
+	var me := players.mine()
+	var drives := me.ride if me != null and me.mode == Body.Mode.RIDE and me.spot == 0 and me.way_t >= 1.0 and not me.way_high and rows.has(me.ride) else 0
+	if drives != _mine:
+		_change(drives)
+	_near(dt)
+	for r: Row in near_:
+		_run(r, dt)
+	if _mine != 0:
+		_drive(dt)
+	if Net.is_host():
+		_people(dt)
+	Cost.end(&"cars", t0)
+
+
+## Host: who sits where, from the bodies.
+func _seats() -> void:
+	for r: Row in near_:
+		r.riders.clear()
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		if b.mode == Body.Mode.RIDE and rows.has(b.ride):
+			(rows[b.ride] as Row).riders[b.spot] = peer
+	for r: Row in near_:
+		if r.far and int(r.riders.get(0, 0)) in [0, Net.my_peer()]:
+			r.far = false              # they got out: ours again, from where they left it
+
+
+## We take the wheel of one car, or let go of it.
+func _change(id: int) -> void:
+	if _mine != 0 and rows.has(_mine):
+		var r: Row = rows[_mine]
+		r.horn = false
+		if r.car != null:
+			r.car.park()
+			if not Net.is_host():
+				Net.calls.send(&"car_state", [r.id, r.car.state()])
+	_mine = id
+	if id == 0:
+		return
+	var r: Row = rows[id]
+	handling = Handling.new()
+	if r.car == null:
+		_make(r)
+	r.car.driven = true
+	r.car.wake()
+	settings()
+	r.car.drivetrain.crank()
+
+
+## How the car we drive behaves, from the player's settings.
+func settings() -> void:
+	var r := mine()
+	if r != null and r.car != null:
+		var sim := String(Settings.value("driving/handling")) == "sim"
+		Handling.apply(r.car, "sim" if sim else "arcade", bool(Settings.value("driving/auto_clutch")), bool(Models.row(r.model).abs))
+
+
+## The car we drive, or null.
+func mine() -> Row:
+	return rows.get(_mine)
+
+
+## The car somebody is in, or null.
+func of(peer: int) -> Row:
+	if peer == Net.my_peer():
+		var me := players.mine()
+		return rows.get(me.ride) if me != null and me.mode == Body.Mode.RIDE else null
+	for r: Row in near_:
+		if r.riders.values().has(peer):
+			return r
+	return null
+
+
+## Cars come to life close to a player, one a step, and go back to being a few numbers.
+func _near(dt: float) -> void:
+	var list: Array = rows.values()
+	var eyes := PackedVector3Array()
+	for b: Body in players.bodies.values():
+		eyes.append(b.at())
+	var made := false
+	for n in mini(ceili(list.size() / 20.0), list.size()):
+		_turn = (_turn + 1) % list.size()
+		var r: Row = list[_turn]
+		var d := INF
+		for e in eyes:
+			d = minf(d, Vector2(e.x - r.at.x, e.z - r.at.z).length())
+		if r.car == null and not made and (d < NEAR or r.pilot != null):
+			_make(r)
+			made = true
+		elif r.car != null and d > KEEP and r.pilot == null and r.id != _mine:
+			_drop_car(r)
+		elif r.car != null and Net.is_host():
+			_keep(r)
+	for r: Row in near_:
+		r.fresh += dt
+
+
+func _make(r: Row) -> void:
+	var c := Car.new()
+	c.name = "Car%d" % Ids.number_of(r.id)
+	c.setup(Models.spec(r.model), Ids.number_of(r.id))
+	c.manual_mode = bool(Models.row(r.model).get("manual_mode", false))
+	c.set_meta(&"material", "sheet_metal")
+	c.set_meta(&"car", r.id)
+	Handling.plain(c, bool(Models.row(r.model).abs))
+	c.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	c.freeze = true
+	world.add_child(c)
+	c.set_physics_process(false)
+	c.put(Transform3D(Basis(r.q), world.from_world(r.at.x, r.at.y, r.at.z)))
+	if not r.kept.is_empty():
+		c.restore(r.kept)
+	c.asleep = true
+	c.impact.connect(func(dv: float, l: Vector3) -> void: hit.emit(r, dv, r.at + Basis(r.q) * (l.normalized() * -1.5)))
+	r.car = c
+	near_.append(r)
+	appeared.emit(r)
+
+
+func _drop_car(r: Row) -> void:
+	if r.car == null:
+		return
+	_keep(r)
+	vanished.emit(r)
+	near_.erase(r)
+	r.car.queue_free()
+	r.car = null
+
+
+## Is its physics ours to do?
+func ours(r: Row) -> bool:
+	return r.id == _mine or (Net.is_host() and not r.far)
+
+
+func _run(r: Row, dt: float) -> void:
+	var c := r.car
+	if ours(r):
+		if r.pilot != null and c.asleep:
+			c.wake()
+		if c.asleep and c.sleeping and not c.freeze:
+			return
+		var p := world.to_world(c.position)
+		if not _ground(p[0], p[2], c.asleep):
+			if not c.freeze:
+				c.freeze = true
+				c.set_physics_process(false)
+			return
+		if c.freeze:
+			if c.asleep and not c.driven and r.pilot == null and r.vel == Vector3.ZERO:
+				c.freeze = false
+				c.sleeping = true
+				c.set_physics_process(true)
+				return
+			_let_loose(r)
+		if r.pilot != null:
+			r.pilot.call(&"drive", c, dt)
+		r.at = Vector3(p[0], p[1], p[2])
+		r.q = c.quaternion
+		r.vel = c.linear_velocity if not c.asleep else Vector3.ZERO
+		r.spin = c.angular_velocity if not c.asleep else Vector3.ZERO
+		return
+	if not c.freeze:
+		c.freeze = true
+		c.set_physics_process(false)
+	_follow(r, c, dt)
+
+
+## From following to being simulated here, with the speed it had.
+func _let_loose(r: Row) -> void:
+	var c := r.car
+	c.freeze = false
+	c.set_physics_process(true)
+	c.wake()
+	c.linear_velocity = r.vel
+	c.angular_velocity = r.spin
+	c._prev_velocity = r.vel
+	c.speed = -r.vel.dot(c.basis.z)
+	c.forget_wheel_momentum()
+	for w in c.wheels:
+		w.omega = c.speed / maxf(w.radius, 0.1)
+
+
+## Someone else's: where the host says it was a moment ago, turning on.
+func _follow(r: Row, c: Car, dt: float) -> void:
+	if not Game.cars.has(r.id):
+		return
+	var tick := players.view_tick()
+	var p := Game.cars.position(r.id, tick)
+	if not Net.is_host():
+		var x := Game.cars.extra(r.id)
+		if x.size() == LOOK and x != r.look:
+			_read(r, x)
+			_riders_of(r)
+			r.fresh = 0.0
+	var vel := Game.cars.velocity(r.id)
+	if not Net.is_host():              # the host already has their latest word
+		r.vel = vel
+		r.at = Vector3(p[0], p[1], p[2])
+	var late := clampf(r.fresh - Players.BEHIND, 0.0, 0.25)
+	var q := (Quaternion(r.spin.normalized(), r.spin.length() * late) * r.q).normalized() if r.spin.length() > 0.02 else r.q
+	var to := world.from_world(p[0], p[1], p[2])
+	var k := 1.0 - exp(-20.0 * dt)
+	c.position = to if c.position.distance_to(to) > 4.0 else c.position.lerp(to, k)
+	c.quaternion = c.quaternion.slerp(q, k)
+	c.speed = -vel.dot(c.basis.z)
+	var x := r.look
+	c.steer_input = x.decode_s8(11) / 100.0
+	c.throttle_input = (x[15] & 15) / 15.0
+	c.brake_input = (x[15] >> 4) / 15.0
+	c.light_mode = x[16] & 3
+	c.drivetrain.running = x[16] & F.RUNNING != 0
+	c.drivetrain.omega_e = x[12] * 40.0 * TAU / 60.0
+	c.drivetrain.gear = x.decode_s8(13)
+	c.selector = x[14] as Car.Sel
+	c.follow(dt)
+
+
+## Is there a road under it? One that moves makes sure of it, wherever the players are looking.
+func _ground(x: float, z: float, still: bool) -> bool:
+	if players.solids == null:
+		return true
+	return players.solids.want(x, z) if Net.is_host() and not still else players.solids.ready_at(x, z)
+
+
+func _drive(dt: float) -> void:
+	var r := mine()
+	if r == null or r.car == null:
+		return
+	var raw: Dictionary = read_drive.call(r.car) if read_drive.is_valid() else {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "keys": false}
+	handling.drive(dt, r.car, raw)
+	r.horn = bool(raw.get("horn", false))
+	r.look = look(r)
+	if not Net.is_host() and _step % 2 == 0:
+		Net.quick.send(&"drive", pack(r))
+
+
+## A press at the wheel: gear_up, gear_down, lights, left, right, hazards, engine, window.
+func act(what: String) -> void:
+	var r := mine()
+	if r == null or r.car == null:
+		return
+	var c := r.car
+	match what:
+		"gear_up": c.shift_up()
+		"gear_down": c.shift_down()
+		"lights": c.light_mode = (c.light_mode + 1) % 3
+		"left": r.signals = F.LEFT if r.signals != F.LEFT else 0
+		"right": r.signals = F.RIGHT if r.signals != F.RIGHT else 0
+		"hazards": r.signals = F.LEFT | F.RIGHT if r.signals != F.LEFT | F.RIGHT else 0
+		"window": r.windows ^= 1
+		"engine":
+			if c.drivetrain.running:
+				c.engine_off()
+			else:
+				c.drivetrain.crank()
+
+
+# --------------------------------------------------------------------------------------------------------- the network
+func pack(r: Row) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(PACKET - LOOK)
+	b.encode_s64(0, r.id)
+	for i in 3:
+		b.encode_float(8 + i * 4, r.at[i])
+		b.encode_half(20 + i * 2, r.vel[i])
+	b.append_array(r.look)
+	return b
+
+
+## Host: a driver says where their car is. Believed if they are in it and it could have got there.
+func _driven(from: int, b: PackedByteArray) -> void:
+	if b.size() != PACKET or not Net.is_host():
+		return
+	var r: Row = rows.get(b.decode_s64(0))
+	if r == null or int(r.riders.get(0, 0)) != from:
+		return
+	var at := Vector3(b.decode_float(8), b.decode_float(12), b.decode_float(16))
+	var vel := Vector3(b.decode_half(20), b.decode_half(22), b.decode_half(24))
+	if not at.is_finite() or not vel.is_finite() or vel.length() > FASTEST:
+		return
+	if at.distance_to(r.at) > 6.0 + FASTEST * minf(r.fresh + 0.05, 2.0):
+		refused += 1
+		return
+	var x := b.slice(PACKET - LOOK)
+	# What a car is and who sits in it isn't the driver's to say.
+	x[0] = Models.number(r.model)
+	x[1] = r.color
+	r.far = true
+	r.fresh = 0.0
+	r.at = at
+	r.vel = vel
+	r.q = _turned(x)
+	r.spin = Vector3(x.decode_s8(8), x.decode_s8(9), x.decode_s8(10)) / 20.0
+	r.windows = x[17]
+	r.look = x
+	r.signals = x[16] & (F.LEFT | F.RIGHT)
+
+
+## Host, 15 times a second: every car that isn't where its last course says.
+func _share(_dt: float) -> void:
+	if not Net.is_host() or Clock.tick_count % OFTEN != 0:
+		return
+	for r: Row in near_:
+		var x := look(r) if not r.far else r.look.duplicate()
+		for s in 4:
+			x[18 + s] = int(r.riders.get(s, 0))
+		r.look = x
+		var on := Game.cars.position(r.id, Clock.tick_count)
+		if _same_look(x, Game.cars.extra(r.id)) and Vector3(on[0], on[1], on[2]).distance_to(r.at) < 0.04 and Game.cars.velocity(r.id).distance_to(r.vel) < 0.25:
+			continue
+		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel if r.vel.length() > 0.05 else Vector3.ZERO, x, 14.0 if r.vel.length() > 1.0 else 6.0)
+
+
+## Close enough that nobody would see it: needles tremble all the time.
+static func _same_look(a: PackedByteArray, b: PackedByteArray) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in LOOK:
+		var d := absi(a[i] - b[i]) if i < 2 or i > 7 else 0
+		if d > (2 if i in [8, 9, 10] else (4 if i in [11, 12] else 0)) and d < 252:
+			return false
+	for i in 3:
+		if absi(a.decode_s16(2 + i * 2) - b.decode_s16(2 + i * 2)) > 60:
+			return false
+	return true
+
+
+## A driver got out at another machine and says what is left in the tank and what broke.
+func _state_came(from: int, d: Array) -> void:
+	if d.size() != 2 or not d[1] is Dictionary or not rows.has(d[0]):
+		return
+	var r: Row = rows[d[0]]
+	if Net.is_host() and int(r.look[18]) != from and int(r.riders.get(0, 0)) != from:
+		return
+	var s: Dictionary = d[1]
+	if not s.has_all(["fluids", "damage", "fuel", "gear", "sel", "running", "rpm", "lights", "wheels"]):
+		return
+	r.kept = s
+	if r.car != null:
+		r.car.restore(s)
+
+
+# ------------------------------------------------------------------------------------------- bodies and cars: see Body
+## The seat whose door is within reach: {id, seat, door, at: beside it} or {}. Not while it rolls.
+func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
+	var best := {}
+	var least := REACH
+	for r: Row in near_:
+		if r.at.distance_squared_to(at) > 30.0 or r.vel.length() > 3.0 or Basis(r.q).y.y < 0.5:
+			continue
+		var list := Models.seats(r.model)
+		for i in list.size():
+			if not vacant(r.id, i):
+				continue
+			var out := r.xf() * (list[i].out as Vector3)
+			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else 0.6)      # the back seats only when that's clearly what is meant
+			if d < least and absf(out.y - at.y) < 1.4:
+				least = d
+				best = {"id": r.id, "seat": i, "door": int(list[i].door), "at": out}
+	return best
+
+
+func vacant(id: int, seat: int) -> bool:
+	var r: Row = rows.get(id)
+	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and (seat != 0 or r.pilot == null)
+
+
+## Someone on their way in or out: w 0 beside the door .. 1 seated. World.
+func place(id: int, seat: int, w: float) -> Dictionary:
+	var r: Row = rows.get(id)
+	if r == null:
+		return {}
+	var list := Models.seats(r.model)
+	var s: Dictionary = list[clampi(seat, 0, list.size() - 1)]
+	var k := smoothstep(0.3, 0.95, w)
+	var yaw := Basis(r.q).get_euler().y
+	return {"at": r.xf() * ((s.out as Vector3).lerp(s.at, k)), "yaw": yaw + float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "vel": r.vel}
+
+
+## The nearest side with room to stand: {seat, at} or {}. room: (world) -> bool.
+func way_out(id: int, seat: int, room: Callable) -> Dictionary:
+	var r: Row = rows.get(id)
+	if r == null:
+		return {}
+	var list := Models.seats(r.model)
+	var other := seat + 1 if seat % 2 == 0 else seat - 1
+	for i: int in [seat, other]:
+		if i < 0 or i >= list.size():
+			continue
+		var p := r.xf() * (list[i].out as Vector3) + Vector3.UP * 0.12
+		if bool(room.call(p)) and (i == seat or vacant(id, i)):
+			return {"seat": i, "at": p}
+	return {}
+
+
+# ------------------------------------------------------------------------------------------------------- people in the way
+## Host: whoever a moving car reaches goes flying. Bodies and cars don't push each other: a person weighs next to nothing.
+func _people(dt: float) -> void:
+	for r: Row in near_:
+		for n: int in r.bumped.keys():
+			r.bumped[n] = float(r.bumped[n]) - dt
+			if float(r.bumped[n]) <= 0.0:
+				r.bumped.erase(n)
+		var v := r.vel.length()
+		if v < 1.6:
+			continue
+		var s: Dictionary = Models.row(r.model).shape
+		var back := r.xf().affine_inverse()
+		for peer: int in players.bodies:
+			var b: Body = players.bodies[peer]
+			if b.mode == Body.Mode.RIDE or b.mode == Body.Mode.DOWN or r.bumped.has(peer):
+				continue
+			var at := b.at()
+			if at.distance_squared_to(r.at) > 36.0:
+				continue
+			var p := back * at
+			var ahead := Basis(r.q).transposed() * r.vel * 0.05
+			if absf(p.x) > float(s.width) * 0.5 + 0.3 or p.z < float(s.nose) - 0.35 + minf(ahead.z, 0.0) or p.z > float(s.back) + 0.35 + maxf(ahead.z, 0.0) or p.y > float(s.height) - float(s.ride) or p.y < -2.0:
+				continue
+			# Only what comes toward them: standing next to a car that leaves is safe.
+			var out := (at - r.at) * Vector3(1, 0, 1)
+			if r.vel.dot(out) <= 0.0:
+				continue
+			r.bumped[peer] = 1.0
+			ran_over.emit(Players.id_of(peer), r.vel, Players.id_of(int(r.riders[0])) if r.riders.has(0) else 0)

@@ -1,5 +1,5 @@
 {
-	"_schema": "Every action on foot. key = physical key names (Godot's), mouse = button numbers (1 left, 2 right, 3 middle, 4 and 5 the wheel up and down, 8 and 9 the side ones), pad = joypad button numbers, axis = [joypad axis, direction].",
+	"_schema": "Every action, on foot and at the wheel (from enter on). key = physical key names (Godot's), mouse = button numbers (1 left, 2 right, 3 middle, 4 and 5 the wheel up and down, 8 and 9 the side ones), pad = joypad button numbers, axis = [joypad axis, direction].",
 	"forward": {"key": ["W"], "axis": [1, -1]},
 	"back": {"key": ["S"], "axis": [1, 1]},
 	"left": {"key": ["A"], "axis": [0, -1]},
@@ -34,5 +34,22 @@
 	"point": {"key": ["8"], "pad": [14]},
 	"thumbs_up": {"key": ["9"], "pad": [12]},
 	"shrug": {"key": ["0"], "pad": [13]},
-	"night": {"key": ["N"]}
+	"night": {"key": ["N"]},
+	"enter": {"key": ["F"], "pad": [3]},
+	"throttle": {"key": ["W", "Up"], "axis": [5, 1]},
+	"brake": {"key": ["S", "Down"], "axis": [4, 1]},
+	"steer_left": {"key": ["A", "Left"], "axis": [0, -1]},
+	"steer_right": {"key": ["D", "Right"], "axis": [0, 1]},
+	"handbrake": {"key": ["Space"], "pad": [10]},
+	"clutch": {"key": ["Shift"], "pad": [9]},
+	"gear_up": {"key": ["E"], "pad": [0]},
+	"gear_down": {"key": ["Q"], "pad": [2]},
+	"horn": {"key": ["G"], "pad": [7]},
+	"lights": {"key": ["L"], "pad": [11]},
+	"left": {"key": ["Z"], "pad": [13]},
+	"right": {"key": ["C"], "pad": [14]},
+	"hazards": {"key": ["X"], "pad": [12]},
+	"window": {"key": ["B"]},
+	"engine": {"key": ["Y"], "pad": [1]},
+	"look_back": {"mouse": [3], "pad": [8]}
 }

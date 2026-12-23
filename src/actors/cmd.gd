@@ -2,7 +2,7 @@ extends RefCounted
 ## What a player asks of their body for one physics step (1/60 s): 13 bytes, the same on the machine that pressed the
 ## buttons and on the host. Always read back from the bytes before use, so both sides step with equal numbers.
 
-enum B { SPRINT = 1, JUMP = 2, USE = 4, COVER = 8, AIM = 16, WALK = 32, FIRST = 64 }
+enum B { SPRINT = 1, JUMP = 2, USE = 4, COVER = 8, AIM = 16, WALK = 32, FIRST = 64, ENTER = 128 }
 enum H { FIRE = 1, RELOAD = 2, DROP = 4 }
 
 const SIZE := 13

@@ -53,3 +53,10 @@ common/physics_interpolation=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/compress_with_gpu=false
+
+[shader_globals]
+
+world_offset={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

@@ -8,6 +8,7 @@ const HOLD := 0.38                 # s of crouch that means prone
 const GESTURES := ["", "wave", "point", "thumbs_up", "shrug"]
 const PAD_SPEED := 2.9             # rad/s at full stick
 
+static var pad := false           # the last thing touched was a controller
 static var _names: PackedStringArray = []
 
 var yaw := 0.0
@@ -56,6 +57,14 @@ static func prepare() -> void:
 			e.axis = int(row.axis[0]) as JoyAxis
 			e.axis_value = float(row.axis[1])
 			InputMap.action_add_event(action, e)
+
+
+## Every input event: which device the prompts talk about.
+static func notice(e: InputEvent) -> void:
+	if e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 4.0):
+		pad = false
+	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.4):
+		pad = true
 
 
 static func held(a: String) -> bool:
@@ -146,7 +155,7 @@ func command() -> Cmd:
 	c.move = Input.get_vector(&"p_left", &"p_right", &"p_back", &"p_forward")
 	c.yaw = yaw
 	c.pitch = pitch
-	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["walk", Cmd.B.WALK]]:
+	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
 		if held(a[0]):
 			c.buttons |= int(a[1])
 	if first_person:

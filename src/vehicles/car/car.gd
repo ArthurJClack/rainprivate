@@ -29,7 +29,7 @@ const PITCH_FRONT := 0.65           # share of it at the front
 const ROLL_K := 0.015               # lift lost per degree of roll
 const PNEU_TRAIL := 0.25            # of the patch length
 const LAYER := 16                   # vehicles
-const MASK := 1 | 2 | 4 | 16 | 32   # the world, people, cars, loose things
+const MASK := 1 | 16 | 32           # the world, cars, loose things. People stop at a car, a car doesn't at people
 
 signal warned(kind: String)
 signal impact(dv: float, local: Vector3)
@@ -149,6 +149,7 @@ var _hit_win := 0.0
 var _hit_dv := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var _steer_was := 0.0
+var _caught := 9.0                  # s since the engine caught
 
 
 ## p_spec: data/car_specs/<id>.json. `rng_seed` decides how its hits break it: the same on every machine.
@@ -382,6 +383,14 @@ func step(dt: float) -> void:
 		drivetrain.crank()
 	if not drivetrain.running:
 		throttle = 0.0
+		_caught = 0.0
+	elif _caught < 0.7:
+		# It catches and flares: the idle valve is wide open for a moment, or it would die again at once.
+		if _caught == 0.0:
+			drivetrain.omega_e = maxf(drivetrain.omega_e, drivetrain.idle_rpm * 0.9 * TAU / 60.0)
+			drivetrain._man = 0.2
+		_caught += dt
+		throttle = maxf(throttle, 0.16 * (1.0 - _caught / 0.7) + 0.02)
 	var clutch := clutch_input
 	if handbrake_input > 0.05 and drivetrain.layout != "FWD" and handbrake_clutch:
 		clutch = maxf(clutch, clampf(handbrake_input * 1.5, 0.0, 1.0))
@@ -541,6 +550,17 @@ func _judge_hits(dt: float, v: Vector3) -> void:
 		_hit_win -= dt
 		if _hit_win <= 0.0:
 			fluids.hit(_hit_dv, _rng)
+
+
+## Moved from outside (src/vehicles/cars.gd): the wheels turn and steer along, nothing is worked out.
+func follow(dt: float) -> void:
+	steer_input = clampf(steer_input, -1.0, 1.0)
+	for w in wheels:
+		w.omega = speed / maxf(w.radius, 0.1)
+		w.spin_angle = fposmod(w.spin_angle + w.omega * dt, TAU)
+		w.steer_angle = -steer_input * _steer_lock if w.front else 0.0
+		w.susp_length = w.max_length - w.comp0
+		w.contact = true
 
 
 ## Set down somewhere, standing still. Local coordinates.

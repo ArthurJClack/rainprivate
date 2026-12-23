@@ -11,7 +11,7 @@ const Cmd := preload("res://src/actors/cmd.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -45,6 +45,9 @@ const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
 const OUT := 99.0                  # stun of someone who won't get up by themselves
 const RISE_FOR := 1.15             # s from the ground to the feet
+const GET_IN := 1.15               # s from the street to the seat
+const GET_OUT := 0.95
+const BAIL := 4.0                  # m/s: getting out of something faster than this is a fall
 const AIR_FOR := 45.0              # s under water
 
 var world: Origin
@@ -72,6 +75,8 @@ var aim_pitch := 0.0
 var health := 100.0                # shown; src/combat/combat.gd keeps the real one on the host
 var landed := 0.0                  # m/s this step's landing had, 0 = none; the host makes it hurt
 var legs := 1.0                    # how well they carry: less with a bullet in one
+var rides: Object = null           # the cars around: src/vehicles/cars.gd
+var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
 var gives := Callable()            # host: (body, offer or {}, what went back on the ground or {})
 var _way: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]      # world: from, over, to
@@ -89,7 +94,7 @@ var _collider := CollisionShape3D.new()
 
 func _init() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 16
 	floor_max_angle = deg_to_rad(48.0)
 	floor_snap_length = 0.3
 	safe_margin = 0.01
@@ -183,6 +188,8 @@ func step(c: Cmd) -> void:
 			_lie()
 		Mode.RISE:
 			_get_up()
+		Mode.RIDE:
+			_riding(c, pressed)
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
 	if tried:
 		stamina = maxf(stamina - DT / TIRED, 0.0)
@@ -194,8 +201,9 @@ func step(c: Cmd) -> void:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
 	else:
 		breath = minf(breath + DT / 4.0, 1.0)
-	if mode == Mode.DOWN or mode == Mode.RISE:
+	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
+	collision_mask = 1 | 16
 	if hands & Cmd.H.DROP and arms.cur != 0 and gives.is_valid():
 		gives.call(self, {}, arms.let_go())
 	shot = arms.step(c, hands, mode in [Mode.GROUND, Mode.AIR, Mode.COVER] and stun <= 0.0, Vector2(velocity.x, velocity.z).length(), stance, mode == Mode.AIR)
@@ -203,7 +211,13 @@ func step(c: Cmd) -> void:
 
 ## Off their feet: for `seconds`, or until someone puts them back up. push: m/s, on top of the speed they had.
 func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
+	if mode == Mode.RIDE:
+		var out: Dictionary = rides.call(&"way_out", ride, spot, _room.bind(Stance.STAND)) if rides != null else {}
+		if not out.is_empty():
+			put(out.at)
+		_step_down()
 	mode = Mode.DOWN
+	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
 	velocity = (velocity + push).limit_length(11.0)
 	_set_stance(Stance.PRONE)
@@ -307,6 +321,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	velocity.z = flat.z
 	_face(c, wish if strong > 0.1 else Vector3.ZERO)
 
+	if pressed & Cmd.B.ENTER and _board():
+		return false
 	if pressed & Cmd.B.USE and _use():
 		return false
 	if pressed & Cmd.B.COVER and mode == Mode.GROUND and _take_cover(wish):
@@ -585,6 +601,70 @@ func _resting(c: Cmd, pressed: int) -> void:
 		put(Vector3(s.x, s.y, s.z) + forward() * (0.75 if String(s.get("kind", "")) != "lean" else -0.1) + Vector3.UP * 0.05)
 
 
+# -------------------------------------------------------------------------------------------------------------- cars
+## Into the car whose door is within reach. Everyone who steps this body comes to the same answer, and the host's counts.
+func _board() -> bool:
+	if rides == null or not mode in [Mode.GROUND, Mode.COVER] or stun > 0.0:
+		return false
+	var o: Dictionary = rides.call(&"door_near", at(), forward())
+	if o.is_empty():
+		return false
+	ride = int(o.id)
+	spot = int(o.seat)
+	mode = Mode.RIDE
+	way_t = 0.0
+	way_high = false
+	aiming = false
+	velocity = Vector3.ZERO
+	_set_stance(Stance.STAND)
+	_collider.disabled = true
+	return true
+
+
+## Carried along. Where to comes from the car.
+func _riding(c: Cmd, pressed: int) -> void:
+	var p: Dictionary = rides.call(&"place", ride, spot, way_t) if rides != null else {}
+	if p.is_empty():
+		_step_down()
+		return
+	velocity = p.vel
+	put(p.at)
+	yaw = p.yaw
+	if way_high:
+		way_t = maxf(way_t - DT / GET_OUT, 0.0)
+		if way_t <= 0.0:
+			_step_down()
+			velocity = p.vel
+	elif way_t < 1.0:
+		way_t = minf(way_t + DT / GET_IN, 1.0)
+		if way_t >= 1.0 and spot == 1 and c.buttons & Cmd.B.ENTER == 0 and bool(rides.call(&"vacant", ride, 0)):
+			spot = 0                   # nobody at the wheel: slides over. Holding the button means staying a passenger
+			way_t = 0.85
+	elif pressed & Cmd.B.ENTER:
+		var out: Dictionary = rides.call(&"way_out", ride, spot, _room.bind(Stance.STAND))
+		if out.is_empty():
+			return                     # both doors are up against something
+		spot = int(out.seat)
+		if velocity.length() > BAIL:
+			var v := velocity
+			put(out.at)
+			_step_down()
+			velocity = v
+			landed = maxf(v.length() * 0.7, 0.0)
+			fall(Vector3.UP * 0.6, 0.6 + v.length() * 0.05)
+		else:
+			way_high = true
+
+
+func _step_down() -> void:
+	mode = Mode.GROUND
+	ride = 0
+	spot = -1
+	way_t = 1.0
+	way_high = false
+	_collider.disabled = false
+
+
 # ------------------------------------------------------------------------------------------------------------- water
 func _into_water() -> void:
 	mode = Mode.SWIM
@@ -699,6 +779,9 @@ func snapshot() -> PackedByteArray:
 		b.put_float(wall.x)
 		b.put_float(wall.z)
 		b.put_half(_away)
+	elif mode == Mode.RIDE:
+		b.put_float(way_t)
+		b.put_64(ride)
 	return b.data_array
 
 
@@ -709,7 +792,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.RISE) as Mode
+	mode = mini(head & 15, Mode.RIDE) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -739,6 +822,10 @@ func restore(bytes: PackedByteArray) -> bool:
 		wall.x = b.get_float()
 		wall.z = b.get_float()
 		_away = b.get_half()
+	elif mode == Mode.RIDE:
+		way_t = b.get_float()
+		ride = b.get_64()
+	_collider.disabled = mode == Mode.RIDE
 	_size()
 	return true
 

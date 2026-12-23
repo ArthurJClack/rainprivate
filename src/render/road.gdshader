@@ -6,6 +6,8 @@ shader_type spatial;
 #include "res://src/render/materials.gdshaderinc"
 
 uniform float wetness = 0.45;
+global uniform vec2 world_offset;
+varying vec2 spot;                     // world, for what the wheels feel: src/world/underfoot.gd has the same formulas
 varying flat float look;
 varying flat float oneway;
 varying flat float stripe;
@@ -16,6 +18,7 @@ void vertex() {
 	stripe = step(4.5, UV2.y) - oneway;
 	look = oneway > 0.5 ? 0.0 : (stripe > 0.5 ? 4.0 : UV2.y);
 	half_w = UV2.x;
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + world_offset;
 }
 
 float line(float x, float at, float w, float px) {
@@ -63,10 +66,10 @@ void fragment() {
 		c = mix(c, c * 0.35, crack * (0.25 + 0.75 * age));
 		// potholes in the old stuff
 		if (age > 0.55) {
-			vec2 hc = floor(UV / 3.2);
+			vec2 hc = mod(floor(spot / 3.2), 256.0);
 			float hh = h21(hc + 21.0);
-			vec2 hp = fract(UV / 3.2) - 0.5 - (vec2(h21(hc + 1.0), h21(hc + 2.0)) - 0.5) * 0.4;
-			float hole = (1.0 - smoothstep(0.10, 0.17, length(hp) + (vnoise(UV * 5.0) - 0.5) * 0.07)) * step(hh, age * 0.16);
+			vec2 hp = fract(spot / 3.2) - 0.5 - (vec2(h21(hc + 1.0), h21(hc + 2.0)) - 0.5) * 0.4;
+			float hole = (1.0 - smoothstep(0.08, 0.17, length(hp) + (wnoise(spot * 5.0) - 0.5) * 0.07)) * step(hh, age * 0.16);
 			c = mix(c, vec3(0.05, 0.043, 0.035) * (0.6 + grain), hole);
 			low = max(low, hole);
 		}
@@ -80,7 +83,7 @@ void fragment() {
 			c = mix(c, vec3(0.42, 0.42, 0.40), max(side, dash) * wear * 0.8);
 		}
 		c = mix(c, vec3(0.40, 0.40, 0.38), stripe * smoothstep(0.22, 0.42, vnoise(UV * 5.0) * 0.6 + blotch * 0.4 + grain * 0.15) * 0.85);
-		low = max(low, smoothstep(0.66, 0.80, vnoise(UV * vec2(0.55, 0.22) + 31.0)) * smoothstep(half_w * 0.2, half_w * 0.9, abs(x)) * step(look, 3.5));
+		low = max(low, smoothstep(0.66, 0.80, wnoise(spot * 0.31 + 31.0)));
 	}
 	
 	float wet = wetness * (loose ? 0.4 : 1.0);

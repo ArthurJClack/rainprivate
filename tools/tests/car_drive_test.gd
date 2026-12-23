@@ -1,6 +1,6 @@
 extends "res://tools/tests/test_base.gd"
 ## The car simulation against the game it came from. First the compiled core against the scripts, number by number. Then
-## all 12 cars drive the same 32 seconds that were written down in Shitbox Rally (tools/cars/dump.gd): flat out, brakes,
+## all 12 cars drive the same 32 seconds that were written down in Shitbox Rally (tools/cars/dump.gd.txt): flat out, brakes,
 ## bends, a handbrake slide, a hard stop. Every car has a flat pad of its own, all at the same time.
 
 const Car := preload("res://src/vehicles/car/car.gd")
