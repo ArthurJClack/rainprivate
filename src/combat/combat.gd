@@ -9,7 +9,6 @@ extends Node
 ## The view listens to the signals. Bullets travel, so a far target has to be led.
 
 const Players := preload("res://src/actors/players.gd")
-const Strays := preload("res://src/pop/strays.gd")
 const Body := preload("res://src/actors/body.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Guns := preload("res://src/combat/guns.gd")
@@ -254,11 +253,15 @@ func _remember(_dt: float) -> void:
 	if not Net.is_host():
 		return
 	var people := players.everyone()
-	for id: int in targets.ids():
-		if Strays.is_one(id) and not people.has(id):
-			targets.drop(id)
-			wounds.erase(id)
-			_down.erase(id)
+	var crowd: Array = players.crowd.call(&"marks") if players.crowd != null else []
+	for m: Array in crowd:
+		targets.put(m[0], Clock.tick_count, m[1], m[2], m[3])
+	if Clock.tick_count % 30 == 0:
+		for id: int in targets.ids():
+			if Players.is_city(id) and not people.has(id) and not (players.crowd != null and bool(players.crowd.call(&"has", id))):
+				targets.drop(id)
+				wounds.erase(id)
+				_down.erase(id)
 	for id: int in people:
 		var b: Body = people[id]
 		if not wounds.has(id):
@@ -383,6 +386,9 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 			hit.emit(id, zone, at, by, amount, -1.0, false)
 		return
 	var w: Wounds = wounds.get(id)
+	if w == null and Players.is_city(id):
+		w = Wounds.new()
+		wounds[id] = w
 	if w == null or w.down():
 		return
 	w.hurt(zone, amount, float(_react.knock_s))
@@ -419,6 +425,9 @@ func knock(id: int, push: Vector3, how: float) -> void:
 func run_over(id: int, push: Vector3, by: int) -> void:
 	var w: Wounds = wounds.get(id)
 	var b := _body(id)
+	if w == null and b != null and Players.is_city(id):
+		w = Wounds.new()
+		wounds[id] = w
 	if w == null or w.down() or b == null:
 		return
 	var v := push.length()
@@ -452,7 +461,11 @@ func _fall(id: int) -> void:
 
 
 func _body(id: int) -> Body:
-	return players.strays[id] if players.strays.has(id) else players.bodies.get(Players.peer_of(id))
+	if players.strays.has(id):
+		return players.strays[id]
+	if Players.is_city(id):            # one of the residents: from here on they need one
+		return players.crowd.call(&"flesh", id) if players.crowd != null else null
+	return players.bodies.get(Players.peer_of(id))
 
 
 ## Host, every step: bleeding, healing, getting up, and walls ahead of far shooters.
@@ -462,7 +475,8 @@ func _care() -> void:
 		if w.down():
 			continue
 		w.step(DT)
-		var b := _body(id)
+		# A resident who has calmed down walks on without a body, and keeps their wounds.
+		var b := _body(id) if not Players.is_city(id) or players.strays.has(id) else null
 		if b != null:
 			if b.landed > float(_react.fall.hurt):
 				_drop_hurts(id, b, w)
@@ -471,7 +485,7 @@ func _care() -> void:
 		if w.down():
 			_report(id, Targets.Zone.CHEST, id, 0.0, w, b.at() if b != null else Vector3.ZERO)
 	for id: int in _down.keys():
-		if players.strays.has(id):
+		if Players.is_city(id):
 			continue                   # they don't get another go
 		_down[id] = float(_down[id]) - DT
 		if float(_down[id]) > 0.0:

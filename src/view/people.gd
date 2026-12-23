@@ -93,6 +93,8 @@ func count() -> int:
 static func _outfit(id: int) -> Dictionary:
 	if Strays.is_one(id):
 		return _anyone(Strays.car_of(id))
+	if Players.is_city(id):
+		return Person.outfit(Ids.number_of(id) * 13 + 5)
 	return Person.outfit(Players.peer_of(id))
 
 
@@ -134,7 +136,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 
 
 func _name(id: int, n: Person) -> void:
-	if id != Players.id_of(Net.my_peer()) and not Strays.is_one(id) and Ids.kind_of(id) == Ids.Kind.PERSON:
+	if id != Players.id_of(Net.my_peer()) and not Players.is_city(id) and Ids.kind_of(id) == Ids.Kind.PERSON:
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

@@ -5,7 +5,7 @@ Everything here is view: it reads where someone is and what they do, and never w
 - `src/view/person_mesh.gd`: the mesh and its 17 bones, made in code. `build_far()` is the cheap one.
 - `src/view/person.gd`: one person. `pose(delta, look)` works the pose out from rules, no clips: planted feet, hands on ladders and guns, sitting, leaning, falling, getting up.
 - `src/view/ragdoll.gd`: someone falling.
-- `src/view/crowd.gd`: who is drawn how, by distance. Everyone goes through it: `begin()`, `show_one(id, look, outfit)`, `finish()`. NPCs (1.9) should too.
+- `src/view/crowd.gd`: who is drawn how, by distance. Everyone goes through it: `begin()`, `show_one(id, look, outfit)`, `finish()`. So do the residents.
 - `src/view/people.gd`: the players, handed to the crowd.
 - `data/anim/reactions.json`: what hits do. Its `_schema` explains each number.
 

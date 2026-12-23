@@ -11,6 +11,7 @@ const GunMesh := preload("res://src/view/gun_mesh.gd")
 const B := Mesh_.B
 const THIGH := 0.42
 const SHIN := 0.41
+const CIG := preload("res://src/view/cigarette.tres")
 const ARM := 0.28
 const FORE := 0.26
 const ANKLE := 0.08
@@ -20,6 +21,7 @@ const TUG := 5                     # Players.TUG
 const SITTING := 0.93               # m from the hips to the top of the hair
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
 
+var _cig: MeshInstance3D = null     # while on a smoke break
 var skel: Skeleton3D
 var face: MeshInstance3D
 var headless := false              # first person: everything but the head
@@ -227,6 +229,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
+	if _cig != null:
+		_cig.visible = int(look.gesture) == 7 and free
 	if _held != null:
 		_held.visible = free and not bool(look.get("scoped", false))
 	_spring(delta)
@@ -817,6 +821,20 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 	match g:
 		1: _arm(1, _at[B.ARM_R] + Vector3(0.24 + sin(_time * 11.0) * 0.12, 0.42, -0.1), Vector3(1, -0.6, 0))
 		2: _arm(1, _at[B.ARM_R] + Basis(Vector3.UP, clampf(yaw, -1.6, 1.6)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 0.56, Vector3(0.4, -1, 0))
+		6:                             # talking, with their hands
+			_arm(1, _at[B.ARM_R] + Vector3(0.10 + 0.07 * sin(_time * 2.3), -0.20 + 0.10 * sin(_time * 3.7), -0.32), Vector3(0.6, -1, 0.2))
+			if sin(_time * 0.9) > 0.1:
+				_arm(0, _at[B.ARM_L] + Vector3(-0.10 - 0.06 * sin(_time * 2.9), -0.24 + 0.08 * sin(_time * 3.1), -0.30), Vector3(-0.6, -1, 0.2))
+		7:                             # a smoke: up for a drag, down for a while
+			var up := smoothstep(0.0, 0.12, fposmod(_time * 0.16, 1.0)) * (1.0 - smoothstep(0.26, 0.4, fposmod(_time * 0.16, 1.0)))
+			_arm(1, (_at[B.ARM_R] + Vector3(0.12, -0.36, -0.2)).lerp(_at[B.HEAD] + Vector3(0.09, -0.08, -0.17), up), Vector3(0.7, -1, 0.1))
+			if _cig == null:
+				_cig = MeshInstance3D.new()
+				_cig.mesh = CIG
+				_cig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				skel.add_child(_cig)
+			_cig.position = _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.13, -0.035)
+			_cig.rotation.y = 0.35 * up
 		3: _arm(1, _at[B.ARM_R] + Vector3(0.02, -0.06, -0.42), Vector3(0.5, -1, 0))
 		4:
 			for side in 2:

@@ -43,6 +43,7 @@ var solids: Solids
 var spawns: Array = [{"x": 0.0, "y": 1.0, "z": 0.0, "yaw": 0.0}]
 var read_input := Callable()       # () -> Cmd, for the local player; the view sets it
 var bodies: Dictionary = {}        # player -> Body; only our own on a client
+var crowd: Object = null           # host: src/pop/residents.gd, the people without a body
 var strays: Dictionary = {}        # host: id -> Body of people who are nobody's player: src/pop/strays.gd
 var slip := Vector3.ZERO           # what the last corrections still have to give back; the view adds it to our body
 var corrections := 0
@@ -57,6 +58,11 @@ var _news := PackedByteArray()     # client: the newest word from the host
 
 static func id_of(peer: int) -> int:
 	return (Ids.Kind.PERSON << Ids.SHIFT) | (NUMBERS + peer)
+
+
+## Someone who lives in the city, or drives through: nobody's player.
+static func is_city(id: int) -> bool:
+	return Ids.kind_of(id) == Ids.Kind.PERSON and Ids.number_of(id) < NUMBERS
 
 
 static func peer_of(id: int) -> int:

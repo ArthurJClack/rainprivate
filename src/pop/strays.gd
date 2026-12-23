@@ -1,7 +1,7 @@
 extends Node
 ## People who have a body of their own though nobody plays them: for now, drivers pulled out of their cars. Host only.
 ## They have src/actors/body.gd like everyone, get commands from here instead of a keyboard, and others see them through
-## Game.people like any player. Residents with homes and days come with 1.9 and will take this over.
+## Game.people like any player. Residents (residents.gd) are lent one while something happens to them.
 
 const Body := preload("res://src/actors/body.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -17,7 +17,11 @@ const FAR := 75.0                  # m from every player where nobody misses the
 const LIE_FOR := 180.0             # s the dead stay at least
 const DT := 1.0 / 60.0
 
+signal calm(id: int, at: Vector3)      # a resident has got over it, and the body is gone
+signal ended(id: int)                  # or never will
+
 class Stray:
+	var lent := false              # a resident: goes back to their day
 	var id := 0
 	var body: Body
 	var from := Vector3.ZERO       # what they run from
@@ -97,10 +101,42 @@ func _dragged(r: Cars.Row, by: int) -> void:
 
 func _drop(i: int) -> void:
 	var s := list[i]
+	var dead := s.body.stun >= Body.OUT
 	players.strays.erase(s.id)
-	Game.people.drop(s.id)
+	if not s.lent or dead:
+		Game.people.drop(s.id)
 	s.body.queue_free()
 	list.remove_at(i)
+	if s.lent:
+		if dead:
+			ended.emit(s.id)
+		else:
+			calm.emit(s.id, s.body.at())
+
+
+## A body for a resident who needs one now, running from `from` once they can.
+func lend(id: int, at: Vector3, yaw: float, vel: Vector3, from: Vector3) -> Body:
+	if players.strays.has(id):
+		return players.strays[id]
+	while list.size() >= MOST:
+		_drop(0)
+	var s := Stray.new()
+	s.id = id
+	s.lent = true
+	s.from = from
+	s.way = yaw
+	var b := Body.new()
+	s.body = b
+	b.world = world
+	b.spots = players.spots
+	world.add_child(b)
+	b.put(at + Vector3.UP * 0.05)
+	b.yaw = yaw
+	b.velocity = vel
+	list.append(s)
+	players.strays[id] = b
+	_tell(s)
+	return b
 
 
 func _physics_process(_delta: float) -> void:
@@ -115,6 +151,9 @@ func _physics_process(_delta: float) -> void:
 		for b: Body in players.bodies.values():
 			near = minf(near, b.at().distance_to(at))
 		var dead := s.body.stun >= Body.OUT
+		if s.lent and not dead and s.age > 7.0 and s.body.mode == Body.Mode.GROUND and s.from.distance_to(at) > 25.0:
+			_drop(i)
+			continue
 		if near > FAR and (not dead or s.age > LIE_FOR) or at.y < -40.0:
 			_drop(i)
 			continue

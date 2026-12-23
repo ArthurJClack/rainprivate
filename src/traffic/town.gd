@@ -175,6 +175,14 @@ func _in_the_way() -> void:
 		o.r = 0.35 if b.mode != Body.Mode.DOWN else 0.7
 		o.person = true
 		traffic.things.append(o)
+	if players.crowd != null:          # who is on a crossing
+		for m: Array in players.crowd.call(&"crossing"):
+			var o := Traffic.Thing.new()
+			o.at = m[0]
+			o.vel = m[1]
+			o.r = 0.35
+			o.person = true
+			traffic.things.append(o)
 	for r: Cars.Row in cars.near_:
 		if r.trip != null:
 			continue

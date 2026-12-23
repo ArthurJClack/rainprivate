@@ -7,6 +7,7 @@ const CELL := 16.0
 var data: Dictionary = {}
 var ladders: Array = []            # {x, y, z, top, yaw}
 var seats: Array = []              # {x, y, z, yaw, kind?: "lean"}
+var taken := Callable()            # (seat) -> does someone sit there who isn't a player? From src/view/play.gd
 var gone := Callable()             # (number) -> was this thing moved or broken? From src/props/props.gd
 var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
 
@@ -57,7 +58,7 @@ func _find(p: Vector3, is_ladder: bool, reach: float) -> int:
 				var low := float(s.y) - (0.8 if is_ladder else 1.0)
 				var high := float(s.top) + 0.3 if is_ladder else float(s.y) + 1.0
 				var d := Vector2(p.x - float(s.x), p.z - float(s.z)).length()
-				if d < least and p.y > low and p.y < high:
+				if d < least and p.y > low and p.y < high and (is_ladder or not taken.is_valid() or not bool(taken.call(int(e[1])))):
 					least = d
 					best = int(e[1])
 	return best

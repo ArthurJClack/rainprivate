@@ -27,6 +27,9 @@ const CarHud := preload("res://src/ui/car_hud.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
+const Residents := preload("res://src/pop/residents.gd")
+const Walks := preload("res://src/pop/walks.gd")
+const ShopSigns := preload("res://src/view/shop_signs.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -58,6 +61,8 @@ var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
 var doors: Doors = null            # null: none on this map
 var strays: Strays
+var residents: Residents = null    # null: nobody lives on this map
+var shop_signs: ShopSigns = null
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -113,6 +118,12 @@ func _ready() -> void:
 		town = Town.new()
 		town.setup(cars, players, players.spots.data.roads)
 		add_child(town)
+		if players.spots.data.has("blocks"):
+			var places := players.spots.data
+			residents = Residents.new()
+			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
+			residents.town = town
+			add_child(residents)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -159,6 +170,12 @@ func _ready() -> void:
 		signals.props = props
 		signals.graph = town.graph
 		world.add_child(signals)
+	if residents != null:
+		shop_signs = ShopSigns.new()
+		shop_signs.world = world
+		shop_signs.residents = residents
+		world.add_child(shop_signs)
+		players.spots.taken = _taken
 	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
@@ -232,10 +249,22 @@ func _process(delta: float) -> void:
 	things.update(delta, cam.position)
 	pieces.update(cam.position)
 	var p := me.at()
+	if shop_signs != null:
+		shop_signs.update(delta, p)
 	hud.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+
+
+## Does one of the locals sit there?
+func _taken(seat: int) -> bool:
+	for id: int in Game.people.ids():
+		if Players.is_city(id):
+			var x := Game.people.extra(id)
+			if x.size() == Players.LOOKS and x[3] & 15 == Body.Mode.REST and x.decode_s16(7) == seat:
+				return true
+	return false
 
 
 # ------------------------------------------------------------------------------------------------------------- guns

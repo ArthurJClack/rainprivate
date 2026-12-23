@@ -1,0 +1,811 @@
+extends Node
+## The 300 people of the district, all day long. Host only; everyone sees them through Game.people like any player, and a
+## client knows from `open` which shops have someone in them.
+##
+## How much one of them costs depends on who is near (m from the closest player):
+##   real      under 80: moves every tick, steps round people, waits for cars, looks at who passes
+##   light     under 400: moves six times a second, waits for lights
+##   abstract  beyond, or indoors: looked at once a second, goes along its way in one go
+## None of them has a body to bump into. Who gets shot, run down or has to jump gets one from src/pop/strays.gd, and comes
+## back here once they have calmed down.
+
+const Folk := preload("res://src/pop/folk.gd")
+const Days := preload("res://src/pop/days.gd")
+const Walks := preload("res://src/pop/walks.gd")
+const Strays := preload("res://src/pop/strays.gd")
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Town := preload("res://src/traffic/town.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Ids := preload("res://src/core/ids.gd")
+const Cost := preload("res://src/core/cost.gd")
+const REAL := 80.0
+const LIGHT := 400.0
+const SLACK := 8.0                 # m past a border before someone changes back
+const EVERY := 5                   # ticks between two moves of a light one
+const RUN := 5.4                   # m/s, scared
+const HEAR := 55.0                 # m a shot sends people running
+const CLOSES := 450                # ticks without anyone at work before the sign turns
+const TALK := 6                    # gestures nobody else makes: src/view/person.gd
+const SMOKE := 7
+
+enum Tier { REAL, LIGHT, ABSTRACT }
+enum M { IN, OUT, WALK, BODY, GONE }
+
+class Life:
+	var one: Folk.One
+	var mode := M.IN
+	var tier := Tier.ABSTRACT
+	var plan: Array[Days.Step] = []
+	var day := 0                   # the day the plan is for
+	var k := 0                     # the step they are at, or on their way to
+	var at := Vector3.ZERO
+	var yaw := 0.0
+	var look := 0.0                # yaw of the head
+	var vel := Vector3.ZERO
+	# On the way:
+	var pts := PackedVector3Array()
+	var over: Array = []           # per stretch: the crossing it is, or null
+	var i := 0                     # which stretch
+	var s := 0.0                   # m along it
+	var clear := false             # may cross this one
+	var wait := 0.0                # s they have stood here
+	var aside := 0.0               # m right of the line, stepping round someone
+	var want := 0.0
+	var slow := 1.0
+	var fled := false              # this way leads away from something, not to the next step
+	var scared := 0.0              # s left of running
+	var nerve := -1.0              # s until it sinks in what just happened
+	var fright := Vector3.ZERO     # where that was
+	var seat := -1
+	var post := -1                 # the door they are counted at as being at work
+	var gesture := 0
+	var last := 0                  # tick they were moved
+	var told: Array = []           # [tick, at, vel, yaw, bytes]
+	var back := 0.0                # GONE: game time someone new comes
+
+signal opened(door: int, on: bool)
+
+var players: Players
+var cars: Cars
+var strays: Strays
+var town: Town = null
+var walks: Walks
+var folk: Folk
+var days: Days
+var lives: Array[Life] = []
+var out: Dictionary = {}           # person id -> Life, everyone on the street
+var open: Dictionary = {}          # door -> true, those with someone at work; the same on a client
+var seats: Dictionary = {}         # seat -> slot
+var stats := {"real": 0, "light": 0, "abstract": 0}
+var _in: Dictionary = {}           # door -> how many are at work there
+var _eyes := PackedVector3Array()
+var _real: Array[Life] = []
+var _round := 0
+var _news: Dictionary = {}         # doors that changed
+var _by_car: Array = []
+
+
+func setup(p_players: Players, p_cars: Cars, p_strays: Strays, p_walks: Walks) -> void:
+	players = p_players
+	cars = p_cars
+	strays = p_strays
+	walks = p_walks
+
+
+func _ready() -> void:
+	Net.calls.on(&"shops", _told_shops)
+	if not Net.is_host():
+		return
+	players.crowd = self
+	strays.calm.connect(_calm)
+	strays.ended.connect(_ended)
+	players.fired.connect(func(peer: int, _s: Variant, _seen: float) -> void:
+		if players.bodies.has(peer):
+			scare((players.bodies[peer] as Body).at(), HEAR))
+	Events.car_taken.connect(func(car: int, _by: int, _from: int) -> void:
+		var r: Cars.Row = cars.rows.get(car)
+		if r != null:
+			scare(r.at, 16.0))
+	Net.player_ready.connect(func(peer: int) -> void:
+		if peer != Net.my_peer():
+			Net.calls.send(&"shops", [open.keys(), []], peer))
+	var kept: Dictionary = Game.state.people
+	folk = Folk.new(walks, Game.state.rng.world_seed, kept.get("turns", {}))
+	days = Days.new(folk)
+	_look()
+	for o in folk.all:
+		lives.append(Life.new())
+		lives[-1].one = o
+	for l in lives:
+		var o := l.one
+		var gone: Dictionary = kept.get("gone", {})
+		if gone.has(o.slot):
+			l.mode = M.GONE
+			l.back = float(gone[o.slot])
+		else:
+			_settle(l)
+	Clock.tick.connect(_tick)
+
+
+func _exit_tree() -> void:
+	Net.calls.off(&"shops")
+	if players.crowd == self:
+		players.crowd = null
+	for l in lives:
+		Game.people.drop(l.one.id)
+
+
+# ---------------------------------------------------------------------------------------------------------- where they are
+## Wherever their day has them right now: after loading, or when someone new comes.
+func _settle(l: Life) -> void:
+	var now := Clock.game_s
+	days.rate = _rate()
+	l.day = Clock.day() - 1
+	l.plan = days.plan(l.one, l.day)
+	if now >= l.plan[-1].until:
+		l.day += 1
+		l.plan = days.plan(l.one, l.day)
+	l.k = 0
+	while l.k < l.plan.size() - 1 and l.plan[l.k + 1].at <= now:
+		l.k += 1
+	var go := _leaves(l)
+	if l.k < l.plan.size() - 1 and now >= go:
+		var from := l.plan[l.k]
+		l.at = days.spot(from)
+		l.k += 1
+		_set_out(l, from)
+		_advance(l, (now - go) / _rate() * l.one.pace)
+	else:
+		_arrive(l)
+
+
+## Game seconds in a real one.
+static func _rate() -> float:
+	return float(Clock.snapshot().per_tick) * Clock.TICK_HZ
+
+
+## When they go on to the next step: at the end of this one, except that nobody leaves home before they have to.
+func _leaves(l: Life) -> float:
+	var s := l.plan[l.k]
+	if l.k >= l.plan.size() - 1:
+		return s.until
+	var n := l.plan[l.k + 1]
+	if n.place == s.place and n.act != Days.Act.FRONT and s.act != Days.Act.FRONT:
+		return maxf(s.until, n.at)
+	if s.act == Days.Act.HOME:
+		return n.at - days.trip(l.one, days.spot(s), days.spot(n))
+	return s.until
+
+
+## Off to step k, from step `was` or, without one, from where they stand.
+func _set_out(l: Life, was: Days.Step = null) -> void:
+	var s := l.plan[l.k]
+	_leave_seat(l)
+	_work(l, -1)
+	if s.act == Days.Act.MEET:
+		_invite(l, s)
+	if s.act == Days.Act.BENCH or s.act == Days.Act.RAIL:
+		if not _seat_free(s.place):
+			s.place = _other_seat(s)
+		seats[s.place] = l.one.slot
+		l.seat = s.place
+	var head := PackedVector3Array()
+	var from := -1
+	if was != null and (Days.indoors(was.act) or was.act == Days.Act.FRONT or was.act == Days.Act.MEET):
+		from = walks.door_at[was.place]
+		if Days.indoors(was.act):
+			head.append_array([walks.before(was.place, -Walks.DEEP), walks.before(was.place, 0.5)])
+		else:
+			head.append(l.at)
+	elif was != null and was.act == Days.Act.STROLL:
+		from = was.place
+		head.append(l.at)
+	elif was != null:
+		from = walks.seat_at[was.place]
+		head.append(l.at)
+	else:
+		from = walks.nearest(l.at)
+		head.append(l.at)
+	var to := -1
+	var tail := PackedVector3Array()
+	match s.act:
+		Days.Act.BENCH, Days.Act.RAIL:
+			to = walks.seat_at[s.place]
+			tail.append(walks.seat(s.place))
+		Days.Act.STROLL: to = s.place
+		Days.Act.FRONT, Days.Act.MEET:
+			to = walks.door_at[s.place]
+			tail.append(_beside(l, s))
+		_:
+			to = walks.door_at[s.place]
+			tail.append_array([walks.before(s.place, 0.5), walks.before(s.place, -Walks.DEEP)])
+	if was != null and was.place == s.place and from == to:
+		_follow(l, head, PackedInt64Array(), tail)     # only out of the door and to the side
+	else:
+		_follow(l, head, walks.route(from, to), tail)
+
+
+func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: PackedVector3Array) -> void:
+	# Everybody keeps a little to one side, always the same, so two who walk together don't walk inside each other.
+	var own := Vector3(fposmod(l.one.slot * 0.618, 1.0) - 0.5, 0, fposmod(l.one.slot * 0.382 + 0.3, 1.0) - 0.5) * 0.5
+	l.pts = head
+	l.over.clear()
+	for k in maxi(head.size() - 1, 0):
+		l.over.append(null)
+	for k in ids.size():
+		if not l.pts.is_empty():
+			l.over.append(walks.crossing(ids[k - 1], ids[k]) if k > 0 else null)
+		l.pts.append(walks.at[ids[k]] + own)
+	for p in tail:
+		l.over.append(null)
+		l.pts.append(p)
+	l.i = 0
+	l.s = 0.0
+	l.clear = false
+	l.wait = 0.0
+	l.slow = 1.0
+	l.gesture = 0
+	l.at = l.pts[0]
+	l.mode = M.WALK
+	l.last = Clock.tick_count
+	if not out.has(l.one.id):
+		out[l.one.id] = l
+		l.aside = 0.0
+		l.want = 0.0
+		l.told = []
+		_rank(l)
+
+
+## They are where step k is.
+func _arrive(l: Life) -> void:
+	if l.fled:                         # out of breath and round the corner: back to what they were doing
+		l.fled = false
+		l.scared = 0.0
+		if Clock.game_s < l.plan[l.k].until or l.k >= l.plan.size() - 1:
+			_set_out(l)
+		else:
+			l.k += 1
+			_set_out(l)
+		return
+	var s := l.plan[l.k]
+	l.vel = Vector3.ZERO
+	l.aside = 0.0
+	l.want = 0.0
+	if Days.indoors(s.act):
+		l.mode = M.IN
+		l.at = walks.door(s.place)
+		_vanish(l)
+		if s.act == Days.Act.WORK:
+			_work(l, s.place)
+		elif s.act != Days.Act.HOME and not open.has(s.place) and Clock.tick_count > 60 and l.k < l.plan.size() - 1:
+			s.until = Clock.game_s         # closed: turned round on the threshold
+		return
+	l.mode = M.OUT
+	match s.act:
+		Days.Act.BENCH, Days.Act.RAIL:
+			l.at = walks.seat(s.place)
+			l.yaw = float(walks.seats[s.place].yaw)
+			l.seat = s.place
+			seats[s.place] = l.one.slot
+		Days.Act.FRONT:
+			l.at = _beside(l, s)
+			l.yaw = float(walks.doors[s.place].yaw) + PI
+			l.gesture = SMOKE if float(l.one.traits.restless) > 0.45 else 0
+			_work(l, s.place)
+		Days.Act.MEET:
+			l.at = _beside(l, s)
+			var along := l.at - walks.before(s.place, 0.7)
+			l.yaw = atan2(along.x, along.z) if along.length() > 2.0 else atan2(-along.x, -along.z)
+		Days.Act.STROLL:
+			s.until = minf(s.until, Clock.game_s + 600.0)
+	l.look = l.yaw
+	if not out.has(l.one.id):
+		out[l.one.id] = l
+		l.told = []
+		_rank(l)
+
+
+## A place to stand by a door: whoever works there right beside it, two who meet a bit further, face to face.
+func _beside(l: Life, s: Days.Step) -> Vector3:
+	var yaw := float(walks.doors[s.place].yaw)
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	if s.act == Days.Act.FRONT:
+		var side := 1.0 if l.one.slot % 2 == 0 else -1.0
+		return walks.before(s.place, 0.5) + right * side * (0.95 + 0.45 * float(l.one.slot / 2 % 2))
+	var first := s.with < 0 or l.one.slot < s.with
+	return walks.before(s.place, 0.7) + right * (1.95 if first else 2.85)
+
+
+func _vanish(l: Life) -> void:
+	if out.erase(l.one.id):
+		_real.erase(l)
+		Game.people.drop(l.one.id)
+	l.told = []
+
+
+# ------------------------------------------------------------------------------------------------------------------ shops
+## They are at work at that door from now on, -1: at none.
+func _work(l: Life, door: int) -> void:
+	for d: int in [l.post, door]:
+		if d >= 0:
+			_in[d] = int(_in.get(d, 0)) + (1 if d == door else -1)
+			_news[d] = Clock.tick_count
+	l.post = door
+
+
+func _open_up() -> void:
+	var on: Array = []
+	var off: Array = []
+	for d: int in _news.keys():
+		var now := int(_in[d]) > 0
+		if not now and Clock.tick_count - int(_news[d]) < CLOSES:
+			continue                   # only on the way out for some air, or back in
+		_news.erase(d)
+		if now != open.has(d):
+			(on if now else off).append(d)
+	if not on.is_empty() or not off.is_empty():
+		Net.calls.send(&"shops", [on, off])
+
+
+func _told_shops(_from: int, x: Array) -> void:
+	for d: int in x[0]:
+		open[d] = true
+		opened.emit(d, true)
+	for d: int in x[1]:
+		open.erase(d)
+		opened.emit(d, false)
+
+
+# ----------------------------------------------------------------------------------------------------------- seats, friends
+func _seat_free(i: int) -> bool:
+	if seats.has(i):
+		return false
+	var p := walks.seat(i)
+	if players.spots != null and players.spots.seats.size() > i and players.spots.seat(p) != i:
+		return false                   # the bench is gone
+	for b: Body in players.bodies.values():
+		if b.mode == Body.Mode.REST and b.spot == i:
+			return false
+	return true
+
+
+func _other_seat(s: Days.Step) -> int:
+	var here := walks.seat(s.place)
+	var kind := String((walks.seats[s.place] as Dictionary).get("kind", ""))
+	var best := s.place
+	var least := INF
+	for i in walks.seats.size():
+		var d := walks.seat(i).distance_to(here)
+		if d < least and walks.seat_at[i] >= 0 and String((walks.seats[i] as Dictionary).get("kind", "")) == kind and _seat_free(i):
+			least = d
+			best = i
+	return best
+
+
+func _leave_seat(l: Life) -> void:
+	if l.seat >= 0:
+		seats.erase(l.seat)
+		l.seat = -1
+
+
+## Calls the friend they mean to see. Whoever sits at home with nothing on comes too.
+func _invite(l: Life, s: Days.Step) -> void:
+	for k: int in ([s.with] if s.with >= 0 else []) + (l.one.knows as Array):
+		var f := lives[k]
+		if f.plan.is_empty() or f.mode != M.IN or f.plan[f.k].act != Days.Act.HOME or f.k == 0 and Clock.game_s < f.plan[0].until - 1800.0:
+			continue
+		var home := f.plan[f.k]
+		if home.until < s.until + 5400.0 or f.k == f.plan.size() - 1 and fposmod(home.until - s.until, 1e9) < 28000.0:
+			continue
+		s.with = k
+		var go := Days.Step.new()
+		go.act = Days.Act.MEET
+		go.place = s.place
+		go.with = l.one.slot
+		go.at = Clock.game_s + days.trip(f.one, walks.door(f.one.home), days.spot(s))
+		go.until = maxf(s.until, go.at + 1500.0)
+		s.until = go.until
+		var again := Days.Step.new()
+		again.act = Days.Act.HOME
+		again.place = f.one.home
+		again.at = go.until
+		again.until = home.until
+		home.until = minf(home.until, Clock.game_s)
+		f.plan.insert(f.k + 1, go)
+		f.plan.insert(f.k + 2, again)
+		return
+	s.with = -1
+
+
+# --------------------------------------------------------------------------------------------------------------- every tick
+func _look() -> void:
+	_eyes.clear()
+	for b: Body in players.bodies.values():
+		_eyes.append(b.at())
+
+
+func _away(p: Vector3) -> float:
+	var d := INF
+	for e in _eyes:
+		d = minf(d, Vector2(e.x - p.x, e.z - p.z).length_squared())
+	return sqrt(d)
+
+
+func _rank(l: Life) -> void:
+	var d := _away(l.at)
+	var was := l.tier
+	l.tier = Tier.REAL if d < REAL + (SLACK if was == Tier.REAL else 0.0) else (Tier.LIGHT if d < LIGHT + (SLACK if was != Tier.ABSTRACT else 0.0) else Tier.ABSTRACT)
+	if l.tier == Tier.REAL:
+		if not _real.has(l):
+			_real.append(l)
+	else:
+		_real.erase(l)
+		if l.tier == Tier.ABSTRACT and not l.told.is_empty():
+			l.told = []
+			Game.people.drop(l.one.id)
+
+
+func _tick(_dt: float) -> void:
+	if Game.state == null:
+		return
+	var t0 := Cost.begin()
+	var tick := Clock.tick_count
+	_look()
+	# Everyone once a second, whatever they do: is it time to go, and how near is a player?
+	var n := ceili(lives.size() / float(Clock.TICK_HZ))
+	for k in n:
+		_round = (_round + 1) % lives.size()
+		_check(lives[_round])
+	if tick % 6 == 0:
+		_by_car.clear()
+		for r: Cars.Row in cars.near_:
+			if r.trip == null and r.vel.length_squared() > 9.0:
+				_by_car.append(r)
+	for l: Life in out.values():
+		if l.mode == M.BODY or l.tier == Tier.ABSTRACT:
+			continue
+		var real := l.tier == Tier.REAL
+		if not real and (tick + l.one.slot) % EVERY != 0:
+			continue
+		var dt := minf((tick - l.last) * Clock.DT, 1.0)
+		l.last = tick
+		if real and (tick + l.one.slot) % EVERY == 0:
+			_mind(l)
+			if l.mode == M.BODY:
+				continue
+		if l.nerve >= 0.0:
+			l.nerve -= dt
+			if l.nerve < 0.0:
+				_flee(l)
+		if l.mode == M.WALK:
+			_walk(l, dt)
+		if out.has(l.one.id):
+			_share(l)
+	if not _news.is_empty():
+		_open_up()
+	Cost.end(&"residents", t0)
+
+
+func _check(l: Life) -> void:
+	var now := Clock.game_s
+	match l.mode:
+		M.BODY: return
+		M.GONE:
+			if now >= l.back:
+				l.one = folk.replace(l.one.slot)
+				(Game.state.people.get_or_add("turns", {}) as Dictionary)[l.one.slot] = l.one.turn
+				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
+				_settle(l)
+			return
+		M.WALK:
+			_rank(l)
+			if l.tier == Tier.ABSTRACT:
+				var s := (Clock.tick_count - l.last) * Clock.DT
+				l.last = Clock.tick_count
+				_advance(l, s * l.one.pace)
+			return
+	if l.mode == M.OUT:
+		_rank(l)
+	# Several steps can end at once when a day was short.
+	if now < _leaves(l):
+		return
+	if l.k >= l.plan.size() - 1:
+		l.day += 1
+		days.rate = _rate()
+		l.plan = days.plan(l.one, l.day)
+		l.k = 0                        # up, but not out of the door yet
+		if now < _leaves(l):
+			return
+	var was := l.plan[l.k]
+	if l.k >= l.plan.size() - 1:
+		return
+	l.k += 1
+	while l.k < l.plan.size() - 1 and l.plan[l.k].until < now + 600.0 and l.plan[l.k].act != Days.Act.WORK:
+		l.k += 1                       # not worth going any more
+	if l.plan[l.k].place == was.place and Days.indoors(was.act) and Days.indoors(l.plan[l.k].act):
+		_work(l, -1)
+		_arrive(l)                     # upstairs, or down
+		return
+	_set_out(l, was)
+
+
+# --------------------------------------------------------------------------------------------------------------- on the way
+## m metres further, whatever stands or drives there.
+func _advance(l: Life, m: float) -> void:
+	while l.mode == M.WALK:
+		if l.i >= l.pts.size() - 1:
+			_arrive(l)
+			return
+		var long := l.pts[l.i].distance_to(l.pts[l.i + 1])
+		if l.s + m < long:
+			l.s += m
+			l.at = l.pts[l.i].lerp(l.pts[l.i + 1], l.s / long)
+			return
+		m -= long - l.s
+		l.i += 1
+		l.s = 0.0
+		l.clear = false
+
+
+func _walk(l: Life, dt: float) -> void:
+	if l.i >= l.pts.size() - 1:
+		_arrive(l)
+		return
+	var a := l.pts[l.i]
+	var b := l.pts[l.i + 1]
+	var long := a.distance_to(b)
+	var v := l.one.pace * l.slow
+	l.scared = maxf(l.scared - dt, 0.0)
+	if l.scared > 0.0:
+		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0)
+	var link: Walks.Link = l.over[l.i]
+	if link != null and l.s <= 0.01 and not l.clear:
+		if l.scared > 0.0 or _may_cross(l, link, long / l.one.pace):
+			l.clear = true
+			l.wait = 0.0
+		else:
+			l.wait += dt
+			v = 0.0
+			l.yaw = lerp_angle(l.yaw, atan2(a.x - b.x, a.z - b.z), minf(dt * 5.0, 1.0))
+			l.look = l.yaw
+	var left := v * dt
+	while left > 0.0 and l.s + left >= long:
+		left -= long - l.s
+		l.i += 1
+		l.s = 0.0
+		l.clear = false
+		if l.i >= l.pts.size() - 1:
+			l.at = b
+			_arrive(l)
+			return
+		a = l.pts[l.i]
+		b = l.pts[l.i + 1]
+		long = maxf(a.distance_to(b), 0.001)
+		if l.over[l.i] != null:        # at the curb: look first
+			left = 0.0
+	l.s += left
+	var dir := (b - a) / long
+	var flat := (dir * Vector3(1, 0, 1)).normalized()
+	l.aside = move_toward(l.aside, l.want if long > 1.2 else l.want * 0.5, dt * 1.1)
+	var to := a + dir * l.s + Vector3(-flat.z, 0, flat.x) * l.aside
+	# Round a corner in a curve, not on the spot.
+	var was := l.at
+	l.at = to if l.at.distance_to(to) > 1.5 or l.tier != Tier.REAL else l.at.lerp(to, 1.0 - exp(-9.0 * dt)) + dir * v * dt * exp(-9.0 * dt)
+	l.vel = dir * v
+	if v > 0.05:
+		var go := (l.at - was) * Vector3(1, 0, 1)
+		var yaw := atan2(-go.x, -go.z) if go.length() > 0.01 else atan2(-flat.x, -flat.z)
+		l.yaw = lerp_angle(l.yaw, yaw, 1.0 - exp(-7.0 * dt))
+		l.look = l.yaw
+
+
+func _may_cross(l: Life, link: Walks.Link, s: float) -> bool:
+	if l.tier == Tier.ABSTRACT:
+		return true
+	if not (walks.graph.nodes[link.node].signal as Dictionary).is_empty():
+		return walks.walk_sign(link, Town.now(), s)
+	if town == null or town.traffic == null:
+		return true
+	# No lights: wait for a gap, and after a while step out where a driver can still stop.
+	var mid := (walks.at[link.a] + walks.at[link.b]) * 0.5
+	for t in town.traffic.trips:
+		if t.v < 1.0 or absf(t.at.x - mid.x) > 60.0 or absf(t.at.z - mid.z) > 60.0:
+			continue
+		var ahead := (mid - t.at).dot(t.dir)
+		if ahead > -2.0 and ahead < (t.v * 3.6 if l.wait < 5.0 else t.v * t.v * 0.2) + 4.0 and absf((mid - t.at).dot(Vector3(-t.dir.z, 0, t.dir.x))) < 6.0:
+			return false
+	return true
+
+
+## Six times a second, near a player: who is in the way, what is coming, who is worth a look.
+func _mind(l: Life) -> void:
+	for r: Cars.Row in _by_car:
+		var to := (l.at - r.at) * Vector3(1, 0, 1)
+		var v := r.vel.length()
+		var way := r.vel * Vector3(1, 0, 1) / maxf(v, 0.1)
+		var ahead := to.dot(way)
+		var off := to.dot(Vector3(-way.z, 0, way.x))
+		if absf(l.at.y - r.at.y) < 3.0 and ahead > -1.0 and ahead < 4.0 + v * 1.0 and absf(off) < float(Models.row(r.model).shape.width) * 0.5 + 0.7:
+			var side := Vector3(-way.z, 0, way.x) * (1.0 if off >= 0.0 else -1.0)
+			flesh(l.one.id, l.at - side * 3.0)
+			return
+	var see := INF
+	var who := Vector3.ZERO
+	for b: Body in players.bodies.values():
+		var d := b.at().distance_to(l.at)
+		if d < see and b.mode != Body.Mode.RIDE:
+			see = d
+			who = b.at()
+	if l.mode != M.WALK:
+		var s := l.plan[l.k]
+		if s.act == Days.Act.MEET:
+			var other: Life = lives[s.with] if s.with >= 0 else null
+			var there := other != null and other.mode == M.OUT and other.plan[other.k].act == Days.Act.MEET and other.at.distance_to(l.at) < 3.0
+			if there:
+				l.yaw = atan2(l.at.x - other.at.x, l.at.z - other.at.z)
+				# One talks, then the other.
+				var turn := int(Clock.tick_count / 110 + mini(l.one.slot, s.with)) % 2 == 0
+				l.gesture = TALK if turn == (l.one.slot < s.with) else 0
+			else:
+				l.gesture = 0
+			l.look = l.yaw
+		elif see < 5.0 and l.seat < 0:
+			l.look = l.yaw + clampf(angle_difference(l.yaw, atan2(l.at.x - who.x, l.at.z - who.z)), -1.2, 1.2)
+		else:
+			l.look = l.yaw
+		return
+	# Round whoever comes the other way or stands there.
+	var dir := l.vel.normalized() if l.vel.length() > 0.1 else Vector3(-sin(l.yaw), 0, -cos(l.yaw))
+	var right := Vector3(-dir.z, 0, dir.x)
+	var goal := 0.0
+	var slow := 1.0
+	var near := 3.2
+	for o in _real:
+		if o == l:
+			continue
+		var by := o.at - l.at
+		if absf(by.x) < 3.2 and absf(by.z) < 3.2:
+			var ahead := by.dot(dir)
+			if ahead > 0.15 and ahead < near:
+				var off := by.dot(right)
+				if absf(off) < 0.62:
+					if o.vel.dot(dir) > 0.5 * l.one.pace:
+						slow = minf(slow, 1.0 if ahead > 1.1 else 0.85)     # behind someone who goes the same way
+						if o.one.pace >= l.one.pace * 0.93:
+							continue
+					near = ahead
+					goal = l.aside + (off - 0.72 if off > -0.06 else off + 0.72)
+	if see < 3.2:
+		var by := who - l.at
+		var ahead := by.dot(dir)
+		var off := by.dot(right)
+		if ahead > 0.1 and absf(off) < 0.7:
+			goal = l.aside + (off - 0.85 if off > 0.0 else off + 0.85)
+			slow = 0.25 if ahead < 0.95 else 0.7
+	l.want = clampf(goal, -1.0, 1.0)
+	l.slow = slow
+
+
+# --------------------------------------------------------------------------------------------------------------- what scares
+## Something bad at a spot: whoever is that near runs, once it has sunk in.
+func scare(at: Vector3, r: float) -> void:
+	for l: Life in out.values():
+		if l.mode != M.BODY and l.tier != Tier.ABSTRACT and l.at.distance_squared_to(at) < r * r:
+			if l.nerve < 0.0 and l.scared < 6.0:
+				l.nerve = 0.12 + l.at.distance_to(at) * 0.012 + 0.35 * float(l.one.traits.brave)
+			l.fright = at
+
+
+func _flee(l: Life) -> void:
+	l.nerve = -1.0
+	_work(l, -1)
+	_leave_seat(l)
+	var away := ((l.at - l.fright) * Vector3(1, 0, 1)).normalized()
+	var best := -1
+	var most := -INF
+	for i in walks.corners:
+		var to := walks.at[i] - l.at
+		var d := absf(to.x) + absf(to.z)
+		if d > 45.0 and d < 170.0:
+			var good := (to * Vector3(1, 0, 1)).normalized().dot(away) * 60.0 - absf(d - 80.0) * 0.3 + (l.one.slot * 7 + i * 13) % 17
+			if good > most:
+				most = good
+				best = i
+	if best < 0:
+		return
+	l.fled = true
+	l.scared = 9.0 + 6.0 * (1.0 - float(l.one.traits.brave))
+	_follow(l, PackedVector3Array([l.at]), walks.route(walks.nearest(l.at + away * 5.0), best), PackedVector3Array())
+
+
+# --------------------------------------------------------------------------------------------------------------- in the flesh
+## Who can be hit: [id, at, yaw, shape as in targets.gd].
+func marks() -> Array:
+	var list: Array = []
+	for l: Life in out.values():
+		if l.mode != M.BODY and l.tier != Tier.ABSTRACT:
+			list.append([l.one.id, l.at, l.yaw, 0 if l.seat < 0 else 1])
+	return list
+
+
+## Who is out in the road: [at, velocity].
+func crossing() -> Array:
+	var list: Array = []
+	for l: Life in out.values():
+		if l.mode == M.WALK and l.clear and l.tier != Tier.ABSTRACT and l.i < l.over.size() and l.over[l.i] != null:
+			list.append([l.at, l.vel])
+	return list
+
+
+func has(id: int) -> bool:
+	return out.has(id)
+
+
+## Gives one of them a body of their own from now on, running from `from`. null: they aren't out there.
+func flesh(id: int, from: Vector3 = Vector3.INF) -> Body:
+	var l: Life = out.get(id)
+	if l == null or l.tier == Tier.ABSTRACT:
+		return null
+	if l.mode == M.BODY:
+		return players.strays.get(id)
+	_work(l, -1)
+	_leave_seat(l)
+	l.mode = M.BODY
+	_real.erase(l)
+	return strays.lend(id, l.at, l.yaw, l.vel, from if from != Vector3.INF else l.at)
+
+
+## strays.gd: they have got over it.
+func _calm(id: int, at: Vector3) -> void:
+	var l: Life = out.get(id)
+	if l == null or l.mode != M.BODY:
+		return
+	l.at = at
+	l.fled = false
+	l.told = []
+	while l.k < l.plan.size() - 1 and l.plan[l.k].until < Clock.game_s + 600.0:
+		l.k += 1
+	_set_out(l)
+	_rank(l)
+
+
+## They didn't. Someone else moves in the morning after next.
+func _ended(id: int) -> void:
+	var l: Life = out.get(id)
+	if l == null:
+		return
+	_vanish(l)
+	l.mode = M.GONE
+	l.back = (Clock.day() + 2) * Days.DAY + 5.0 * Days.H
+	(Game.state.people.get_or_add("gone", {}) as Dictionary)[l.one.slot] = l.back
+
+
+# ------------------------------------------------------------------------------------------------------------ what others see
+## Only what can't be worked out from the last word.
+func _share(l: Life) -> void:
+	if l.mode == M.BODY or l.tier == Tier.ABSTRACT:
+		return
+	var loose := 0.07 if l.tier == Tier.REAL else 0.3
+	var mode := Body.Mode.REST if l.seat >= 0 and l.mode == M.OUT else Body.Mode.GROUND
+	var key := mode | l.gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 8
+	if not l.told.is_empty():
+		var ago := (Clock.tick_count - int(l.told[0])) * Clock.DT
+		if int(l.told[4]) == key and ((l.told[1] as Vector3) + (l.told[2] as Vector3) * ago).distance_squared_to(l.at) < loose * loose \
+				and absf(angle_difference(float(l.told[3]), l.yaw)) < 0.12 and absf(angle_difference(float(l.told[5]), l.look)) < 0.3 \
+				and (l.told[2] as Vector3).distance_squared_to(l.vel) < (0.16 if l.vel != Vector3.ZERO else 0.0001):
+			return
+	l.told = [Clock.tick_count, l.at, l.vel, l.yaw, key, l.look]
+	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat), 3.0 if l.tier == Tier.REAL else 1.0)
+
+
+static func looks(yaw: float, look: float, mode: int, gesture: int, seat: int) -> PackedByteArray:
+	var x := PackedByteArray()
+	x.resize(Players.LOOKS)
+	x.encode_u8(0, roundi(fposmod(yaw, TAU) / TAU * 256.0) & 255)
+	x.encode_u8(1, roundi(fposmod(look, TAU) / TAU * 256.0) & 255)
+	x.encode_u8(3, mode)
+	x.encode_u8(5, gesture)
+	x.encode_s16(7, seat)
+	return x

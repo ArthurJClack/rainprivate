@@ -78,6 +78,7 @@ func bake() -> void:
 	for c: Dictionary in src.copies:
 		_furniture(c)
 	for t: Array in src.street_trees:
+		src.places.blocks.append([snappedf(float(t[0]), 0.01), snappedf(float(t[2]), 0.01), 0.25])
 		_street_tree(t)
 	for l: Dictionary in src.ladders:
 		_ladder(l)
@@ -454,6 +455,7 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 	if brand != "" and p.use in ["cafe", "bar"]:       # tables outside
 		for k: float in [-0.6, 0.6]:
 			var t := at + right * clampf(door_at + k * w, -w + 1.0, w - 1.0) + n * 0.8
+			src.places.blocks.append([snappedf(t.x + _o.x, 0.01), snappedf(t.z + _o.z, 0.01), 0.5])
 			_paint(Vector3(0.7, 0.05, 0.7), Transform3D(turn, t + Vector3.UP * 0.74), IRON * 3.0)
 			_paint(Vector3(0.08, 0.72, 0.08), Transform3D(turn, t + Vector3.UP * 0.36), IRON * 3.0)
 
