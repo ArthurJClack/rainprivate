@@ -4,6 +4,7 @@ extends Control
 const VFont := preload("res://src/ui/vfont.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
+const BuildCheck := preload("res://src/ui/build_check.gd")
 const INK := Color(0.86, 0.90, 0.90)
 const DIM := Color(0.52, 0.59, 0.61)
 const HOT := Color(1.0, 0.70, 0.34)
@@ -46,6 +47,11 @@ func _ready() -> void:
 	_error = Net.last_error.to_upper()
 	Net.last_error = ""
 	_fit()
+	if BuildCheck.wanted() and not get_tree().root.has_node("BuildCheck"):
+		var c := BuildCheck.new()
+		c.name = "BuildCheck"
+		get_tree().root.add_child.call_deferred(c)
+		fly_map.call_deferred(BuildCheck.MAP, false, true)
 
 
 func _fit() -> void:
@@ -89,8 +95,14 @@ func _draw() -> void:
 		VFont.draw(self, Vector2(x, 292 * k), line, 12 * k, HOT)
 	var hint := String(HINTS.get(String((r[pick] as Array)[0]), ""))
 	VFont.draw(self, Vector2(x, size.y - 62 * k), hint, 10 * k, DIM)
-	VFont.draw(self, Vector2(x, size.y - 38 * k), "V%s   F3 STATS   F11 FULLSCREEN" % String(ProjectSettings.get_setting("application/config/version")), 10 * k, DIM)
+	VFont.draw(self, Vector2(x, size.y - 38 * k), "%s   F3 STATS   F11 FULLSCREEN" % version_text(), 10 * k, DIM)
 	Cost.end(&"menu", t0)
+
+
+## The release workflow fills in the build number, so a copy run from the project has none.
+static func version_text() -> String:
+	var build := int(ProjectSettings.get_setting("application/config/build", 0))
+	return "V%s%s" % [String(ProjectSettings.get_setting("application/config/version")), " BUILD %d" % build if build > 0 else ""]
 
 
 static func value_text(key: String) -> String:
