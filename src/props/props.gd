@@ -30,7 +30,7 @@ const PUT_BACK := 1200.0           # s until something is put back where it belo
 const BLOW := 130.0                # J of a fist or a bat
 const G := 9.8
 
-enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8 }
+enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8, AWAY = 16 }      # AWAY: one of the spares, and nowhere right now
 
 signal knocked(i: int, strong: float, at: Vector3)     # m/s it changed speed by; at: world
 signal broke(i: int, at: Vector3, vel: Vector3)
@@ -61,6 +61,7 @@ var home: Array[Transform3D] = []  # world
 var moved: Dictionary = {}         # number -> [at, turn, flags, s since]
 var live: Dictionary = {}          # number -> Live
 var stirring: Dictionary = {}      # numbers of what is on the move
+var spares := 0                    # numbers from here on don't stand anywhere by themselves: src/smuggling/loads.gd
 var _grid: Dictionary = {}         # Vector2i -> [numbers]
 var _cell: PackedVector2Array      # which of those each one is in
 var _guess: Dictionary = {}        # client: number -> [s left, what it was]
@@ -77,7 +78,7 @@ static func prepare() -> void:
 	kinds = rows.keys()
 
 
-func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array) -> void:
+func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array, more: Array = []) -> void:
 	prepare()
 	world = p_world
 	players = p_players
@@ -85,6 +86,9 @@ func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array) -> 
 	for p: Array in places:
 		if rows.has(p[0]):
 			_put_in(p)
+	spares = list.size()
+	for p: Array in more:
+		_put_in(p)
 	if Net.is_host() and Game.state != null and int(Game.state.props.get("of", 0)) == list.size():
 		moved = Game.state.props.moved
 		for i: int in moved:
@@ -153,14 +157,46 @@ func about(at: Vector3, r: float) -> Array:
 
 # ------------------------------------------------------------------------------------------------------- where things are
 func flags(i: int) -> int:
+	var gone := F.AWAY if i >= spares else 0
 	if Net.is_host():
-		return int(moved[i][2]) if moved.has(i) else 0
+		return int(moved[i][2]) if moved.has(i) else gone
 	var f := int(_guess[i][1]) if _guess.has(i) else 0
+	if gone != 0 and not Game.props.has(i + 1):
+		return f | gone
 	return f | (Game.props.extra(i + 1)[6] if Game.props.has(i + 1) else 0)
 
 
 func broken(i: int) -> bool:
-	return flags(i) & F.BROKEN != 0
+	return flags(i) & (F.BROKEN | F.AWAY) != 0
+
+
+## One of the spares comes into the world, or into somebody's hands. Host.
+func lay(i: int, at: Vector3, yaw: float, holder: Body = null) -> void:
+	if live.has(i):
+		_drop(i)
+	moved[i] = [at, Quaternion(Vector3.UP, yaw), 0, 0.0]
+	_sort_in(i, at)
+	_tell(i, Vector3.ZERO)
+	if holder != null:
+		_make(i)
+		holder.holds = i + 1
+
+
+## And out of it again. A client believes it at once for a moment.
+func take_away(i: int) -> void:
+	if live.has(i):
+		var l: Live = live[i]
+		if l.holder != 0:
+			_held.erase(l.holder)
+			if players.bodies.has(l.holder):
+				(players.bodies[l.holder] as Body).holds = 0
+		_drop(i)
+	if not Net.is_host():
+		_guess[i] = [GUESS, F.AWAY]
+		return
+	moved.erase(i)
+	Game.props.drop(i + 1)
+	_sort_in(i, home[i].origin)
 
 
 ## World. As this machine knows it: its own body if it has one, else the last word.
@@ -188,8 +224,12 @@ static func _turned(x: PackedByteArray) -> Quaternion:
 ## Client: the host put it back, or it is too far away to matter.
 func _forget(id: int) -> void:
 	var i := id - 1
-	if live.has(i) and (live[i] as Live).own <= 0.0 and i >= 0:
+	if i < 0 or i >= list.size():
+		return
+	if live.has(i) and (live[i] as Live).own <= 0.0:
 		_drop(i)
+	if not live.has(i):
+		_sort_in(i, home[i].origin)
 
 
 # --------------------------------------------------------------------------------------------------------------- a step
@@ -250,6 +290,10 @@ func _around() -> void:
 			near = near or Vector2(e.x - at.x, e.z - at.z).length() < FAR
 		if not near:
 			_drop(i)
+	if not Net.is_host():              # what the host moved isn't where it was built
+		for id: int in Game.props.ids():
+			if id > 0 and id <= list.size() and not live.has(id - 1):
+				_sort_in(id - 1, _word(id - 1).origin)
 	var n := 0
 	for e: Vector3 in eyes:
 		for i: int in about(e, NEAR):
@@ -686,6 +730,9 @@ func _tell(i: int, vel: Vector3) -> void:
 
 ## Client: over into the host's version.
 func _follow(l: Live, dt: float) -> void:
+	if flags(l.i) & F.AWAY != 0:
+		_drop(l.i)
+		return
 	if broken(l.i):
 		var at := place(l.i) * Vector3(0, l.mid, 0)
 		_drop(l.i)
@@ -734,7 +781,7 @@ func _grow_old(dt: float) -> void:
 		if int(m[2]) & F.JET != 0 and float(m[3]) > float(row_of(i).jet):
 			m[2] = int(m[2]) & ~F.JET
 			_tell(i, Vector3.ZERO)
-		if float(m[3]) < PUT_BACK or live.has(i) and ((live[i] as Live).holder != 0 or not (live[i] as Live).still):
+		if i >= spares or float(m[3]) < PUT_BACK or live.has(i) and ((live[i] as Live).holder != 0 or not (live[i] as Live).still):
 			continue
 		var seen := false
 		for b: Body in players.bodies.values():

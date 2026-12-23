@@ -292,6 +292,10 @@ func _away() -> void:
 ## We drive off in a car, round the blocks, with one of them behind us.
 func _chase() -> void:
 	await _calm()
+	for id: int in play.cars.rows.keys():      # wrecks an earlier test left on this street
+		var o: Cars.Row = play.cars.rows[id]
+		if o.trip == null and absf(o.at.x + 70.0) < 5.0 and absf(o.at.z) < 140.0 and not police.units.any(func(u: Object) -> bool: return u.row == o):
+			play.cars.remove(id)
 	var r: Cars.Row = play.cars.add("plover", 1, Vector3(-72.0, 5.02, 40.0), 0.0)
 	play.town.set_busy(0.25)
 	me.put(r.xf() * Vector3(-1.4, 0.2, 0.0))

@@ -30,9 +30,10 @@ const NEAR := 140.0                # m from a player within which officers get o
 const WATCH := 6                   # ticks between two looks of the same pair of eyes
 const FAR := 75.0                  # m from everyone where nobody misses a body
 const JAIL := 3.0                  # s between the cuffs and the station's door
+const Stops := preload("res://src/police/stops.gd")
 const Case := Book.Case
 
-enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST }
+enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL }
 
 signal told()                      # any machine: `me` changed
 signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
@@ -52,6 +53,7 @@ class Unit:
 	var sat := false               # stopped, but nobody is near enough to get out for
 	var still := 0.0               # s it hasn't got any further on its way
 	var sent := 0.0                # when it was called, s
+	var stop: RefCounted = null    # who they are pulling over: src/police/stops.gd
 	var eyes := 0                  # person in sight from the car
 
 ## What our own player knows about it, on every machine.
@@ -63,8 +65,10 @@ var players: Players
 var combat: Combat
 var minds: Minds
 var residents: Residents
+var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
 var book: Book
 var units: Array[Unit] = []
+var stops := Stops.new()
 var dice: RandomNumberGenerator
 var door := Vector3.INF            # in front of the station
 var door_yaw := 0.0
@@ -111,6 +115,7 @@ func _ready() -> void:
 	if not Net.is_host():
 		return
 	_lines = JSON.parse_string(FileAccess.get_file_as_string(LINES))
+	stops.police = self
 	dice = Game.state.rng.stream("police")
 	book = Book.new(agency, Game.state.police.get_or_add("files", []))
 	_home = _lane_near(door, false)
@@ -138,6 +143,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	stops.police = null
 	Net.quick.off(&"wanted")
 	Net.calls.off(&"heat")
 	Net.calls.off(&"police_note")
@@ -323,6 +329,8 @@ func _watch() -> void:
 				if c != null:
 					_say(e, "stop" if c.level < 3 else "gun")
 			if c == null:
+				if o == null and u.state == S.BEAT:
+					stops.look(u, peer, b, d)
 				continue
 			_spot(c, id, b)
 			_assign(u, c)
@@ -479,6 +487,14 @@ func _arrest(id: int, b: Body) -> void:
 	for i in range(1, b.arms.carried.size()):
 		b.arms.carried[i] = {}
 	b.arms.cur = 0
+	if loads != null:                      # what they had on them, and in the car they came in
+		var l: RefCounted = loads.held(peer)
+		if l != null:
+			Events.post(&"load_seized", [l.id, 0])
+			loads.destroy(l, "seized")
+		for r: Cars.Row in cars.near_:
+			if c != null and loads.manifest.has(r.id) and r.at.distance_to(b.at()) < 30.0 and c.car == {"model": r.model, "color": r.color}:
+				stops.seize(r.id)
 	b.fall(Vector3.ZERO, JAIL + 1.0)
 	_jail[id] = JAIL
 	book.forget(Minds.worn(id))
@@ -700,7 +716,10 @@ func _assign(u: Unit, c: Case) -> void:
 	for k in range(_calls.size() - 1, -1, -1):
 		if _calls[k][0] == c and c.units.size() >= int(agency.cars[c.level - 1]):
 			_calls.remove_at(k)
-	if u.state == S.BEAT:
+	if u.stop != null and u.case != null and u.case.level > 1:      # something worse than a ticket
+		stops.over(u)
+		_go(u, S.BACK)
+	elif u.state == S.BEAT:
 		_go(u, S.RESPOND)
 	elif u.state == S.BACK:
 		_go(u, S.OUT)
@@ -726,7 +745,9 @@ func _go(u: Unit, s: S) -> void:
 	u.there = false
 	if u.row != null:
 		var on := 0
-		if s in [S.RESPOND, S.CHASE]:
+		if s == S.PULL:
+			on = 96
+		elif s in [S.RESPOND, S.CHASE]:
 			on = 96 if u.case != null and (u.case.level >= 2 or s == S.CHASE) else 64
 		elif s in [S.STOP, S.OUT]:
 			on = 64
@@ -835,7 +856,7 @@ func _unit(u: Unit, dt: float) -> void:
 	if u.crew.all(func(o: Officer) -> bool: return o.dead):
 		_lose(u)
 		return
-	if not u.row.riders.is_empty() and u.row.riders.has(0) and u.state in [S.OUT, S.BACK, S.STOP] and u.crew.any(func(o: Officer) -> bool: return o.body != null):
+	if not u.row.riders.is_empty() and u.row.riders.has(0) and u.state in [S.OUT, S.BACK, S.STOP, S.PULL] and u.crew.any(func(o: Officer) -> bool: return o.body != null):
 		_robbed(u)
 	match u.state:
 		S.BEAT:
@@ -857,6 +878,7 @@ func _unit(u: Unit, dt: float) -> void:
 			if u.row.vel.length() < 0.6 and u.t > 0.35 or u.t > 6.0:
 				_get_out(u)
 		S.OUT: _out(u)
+		S.PULL: stops.run(u, dt)
 		S.BACK: _back(u)
 
 
@@ -1202,6 +1224,7 @@ func _robbed(u: Unit) -> void:
 
 ## The car is gone, or everyone in it. The station sends another one in a while.
 func _lose(u: Unit) -> void:
+	u.stop = null
 	if u.case != null:
 		u.case.units.erase(u)
 		if u.case.units.is_empty():

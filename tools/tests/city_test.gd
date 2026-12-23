@@ -177,6 +177,8 @@ func _guest_sees(me: Body) -> void:
 					off.append((all[id] as Vector3).distance_to(them[id]))
 				else:
 					lost += 1
+					if lost == 3:
+						prints("  not with the guest:", id & 0xffffffff, "at", all[id], "host has", Game.people.has(id), "told", folk.out[id].told if folk.out.has(id) else [], "known", Game.people._viewers.values().map(func(v: Object) -> Array: return [v.known.get(id), v.sent.get(id), v.dirty.get(id), v.enter.get(id), v.gone.get(id), v.interest.x, v.interest.z]))
 		for id: int in them:
 			ghosts += int(not all.has(id) and not folk.out.has(id) and not play.players.strays.has(id))
 	check(off.size() > 200 and p95(off) < 0.5, "both see the same people in the same places (%d looks, 95%% within %.2f m)" % [off.size(), p95(off)])

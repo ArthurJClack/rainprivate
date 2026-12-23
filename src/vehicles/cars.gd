@@ -31,6 +31,7 @@ const NPC := 255                   # in place of a player's number: someone else
 const PACKET := 51                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
 const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 the lights on the roof
+const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 3                   # ticks between shares
 
@@ -754,7 +755,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if r.spin.length() > 0.02:
 		r.q = (Quaternion(r.spin.normalized(), r.spin.length() * late) * r.q).normalized()
 		_set_turn(x, r.q)
-	r.windows = x[17] & ~(PRIED if Models.row(r.model).shape.get("police", false) else PRIED | BEACON)
+	r.windows = x[17] & ~(PRIED | BOOT if Models.row(r.model).shape.get("police", false) else PRIED | BOOT | BEACON) | r.windows & BOOT
 	r.look = x
 	r.signals = x[16] & (F.LEFT | F.RIGHT)
 

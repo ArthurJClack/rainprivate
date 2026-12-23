@@ -35,6 +35,10 @@ const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const PoliceHud := preload("res://src/ui/police_hud.gd")
 const Beacons := preload("res://src/view/beacons.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
+const Runs := preload("res://src/smuggling/runs.gd")
+const CargoView := preload("res://src/view/cargo_view.gd")
+const JobHud := preload("res://src/ui/job_hud.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -73,6 +77,10 @@ var police: Police = null
 var police_hud := PoliceHud.new()
 var beacons: Beacons
 var speech: Speech
+var loads: Loads = null            # smuggled goods, and who wants them
+var runs: Runs = null
+var cargo := CargoView.new()
+var job_hud := JobHud.new()
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -114,7 +122,7 @@ func _ready() -> void:
 	cars.read_drive = drive.read
 	add_child(cars)
 	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []))
+	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() if players.spots.data.has("blocks") else [])
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
 	if not (players.spots.data.get("gates", []) as Array).is_empty():
@@ -143,6 +151,14 @@ func _ready() -> void:
 			police = Police.new()
 			police.setup(town, residents, minds, combat)
 			add_child(police)
+			loads = Loads.new()
+			loads.setup(players, props, cars)
+			add_child(loads)
+			runs = Runs.new()
+			runs.setup(town, loads, places.parking)
+			runs.police = police
+			add_child(runs)
+			police.loads = loads
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -159,6 +175,8 @@ func _ready() -> void:
 	beacons.fleet = fleet
 	beacons.police = police
 	world.add_child(beacons)
+	cargo.fleet = fleet
+	cargo.loads = loads
 	people = People.new()
 	people.fleet = fleet
 	people.world = world
@@ -215,6 +233,10 @@ func _ready() -> void:
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)
+	layer.add_child(job_hud)
+	if runs != null:
+		job_hud.runs = runs
+		runs.noted.connect(job_hud.note)
 	layer.add_child(hud)
 	layer.add_child(car_hud)
 	layer.add_child(prompts)
@@ -265,6 +287,8 @@ func _process(delta: float) -> void:
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	beacons.update(delta, cam.position)
+	if loads != null:
+		cargo.update()
 	people.update(delta)
 	if speech != null:
 		speech.update(delta, cam.position)
@@ -327,7 +351,17 @@ func _converse(me: Body) -> void:
 	if _talk == 0:
 		if me.prompt() == "" and Controls.hit("use"):
 			_talk = _near
-			minds.speak(_near, "greet")
+			if Runs.is_one(_near):
+				runs.ask(_near, -1)
+			else:
+				minds.speak(_near, "greet")
+		return
+	if Runs.is_one(_near):
+		for i in runs.options(_near).size():
+			if Controls.hit("say_%d" % (i + 1)):
+				runs.ask(_near, i)
+				_talk = 0
+				return
 		return
 	for i in range(1, Minds.SAYS.size()):
 		if Controls.hit("say_%d" % i):
@@ -342,6 +376,11 @@ func _talk_prompts(list: Array) -> void:
 	if _talk == 0:
 		if players.mine().prompt() == "":
 			list.append({"act": "use", "text": "TALK", "hold": false, "at": at})
+		return
+	if Runs.is_one(_near):
+		var what := runs.options(_near)
+		for i in what.size():
+			list.append({"act": "say_%d" % (i + 1), "text": what[i], "hold": false, "at": at})
 		return
 	for i in range(1, Minds.SAYS.size()):
 		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
@@ -527,6 +566,15 @@ func _tell_car(delta: float, me: Body) -> void:
 	elif controls.riding and _seated > 1.5 and _seated < 7.0:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	prompts.tell(delta, list)
+	if runs != null:
+		var mark := Vector2.INF
+		if not runs.job.is_empty():
+			var g := JobHud.goal(runs.job)
+			var p := world.from_world(g.x, g.y, g.z)
+			if not cam.is_position_behind(p):
+				mark = cam.unproject_position(p)
+				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
+		job_hud.tell(delta, me.at(), mark)
 	car_hud.tell(r)
 
 

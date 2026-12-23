@@ -6,5 +6,11 @@
 	"out": ["Out of the car! Now!", "Engine off! Out!", "Get out of the car!"],
 	"search": ["They can't be far.", "Check the alley.", "See anything?", "Nothing over here.", "Keep looking."],
 	"ask": ["Did you see what happened?", "You there, what did they look like?", "Which way did they go?"],
+	"license": ["License. Engine off, hands on the wheel.", "Know why I stopped you?", "Evening. In a hurry?"],
+	"smell": ["What's that smell? Pop the trunk.", "Something's off in here. I'm looking in the back.", "Stay put. I want to see the back."],
+	"look": ["Mind if I look in the back? That wasn't a question.", "Pop the trunk for me."],
+	"open": ["Let's see what we have.", "What's under here?"],
+	"found": ["Well, well. Out of the car!", "That's not yours, is it? Out!", "You're under arrest. Out of the car!"],
+	"go": ["Drive safe.", "You're free to go. Slow down.", "Get out of here."],
 	"answer": ["It was {desc}!", "I saw {desc}. That way!", "{desc}, I'm pretty sure."]
 }

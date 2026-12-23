@@ -81,9 +81,11 @@ func _ready() -> void:
 	props.spilt.connect(_spilt)
 
 
-func _build(k: Kind) -> void:
+## A row of props.json as meshes: [[mesh, name of its material], ...].
+static func pieces_of(row: Dictionary) -> Array:
+	var out: Array = []
 	var m := Merge.new()
-	for p: Array in k.row.parts:       # [material, size, middle, color, shine, turn about x]
+	for p: Array in row.parts:         # [material, size, middle, color, shine, turn about x]
 		var turn := Basis(Vector3.RIGHT, float(p[5])) if p.size() > 5 else Basis()
 		var c: Array = p[3]
 		m.box(StringName(p[0]), Merge.Class.PROPS, Props._vec(p[1]), Transform3D(turn, Props._vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[4]) if p.size() > 4 else 0.0, 0.0))
@@ -91,7 +93,13 @@ func _build(k: Kind) -> void:
 		for s: Array in part.surfaces:
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
-			k.many.append(_many(mesh, k.all.size(), _material(s[0]), String(s[0]) == "paint" or String(s[0]) == "planks"))
+			out.append([mesh, s[0]])
+	return out
+
+
+func _build(k: Kind) -> void:
+	for p: Array in pieces_of(k.row):
+		k.many.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -192,6 +200,8 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 	k.slot.clear()
 	for i: int in k.all:
 		var h: Vector3 = props.home[i].origin
+		if i >= props.spares and props.broken(i):
+			continue
 		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i)
 		if known:
 			h = props.place(i).origin
@@ -200,7 +210,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		if dx * dx + dz * dz > far:
 			continue
 		var f := props.flags(i) if known or props._guess.has(i) else 0
-		if f & Props.F.BROKEN != 0:
+		if f & (Props.F.BROKEN | Props.F.AWAY) != 0:
 			continue
 		var xf := _local(props.home[i] if not known else props.place(i))
 		if props.live.has(i):

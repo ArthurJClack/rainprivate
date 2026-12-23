@@ -22,3 +22,6 @@ who joins later gets it too. A client moves and breaks what it touches at once a
 Tests: `props` (rules, save, 500 at once) and `props_net` (two processes, 150 ms, 2% loss). Pictures: `tools/shots/props.tscn`.
 
 Not here yet: shop windows, fences, vending machines, payphones and doors (they come with interiors, 2.6), climbing onto what moves, hiding in dumpsters.
+
+**Spares**: `setup(..., more)` takes rows that stand nowhere until `lay(i, at, yaw)` puts one into the world; `take_away(i)` removes it (`F.AWAY`).
+They are never tidied up by age. Smuggled cases are these (docs/systems/smuggling.md).

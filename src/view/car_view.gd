@@ -11,6 +11,7 @@ const DentLook := preload("res://src/view/dent_look.gd")
 const F := Cars.F
 const P := Dents.Part
 const Hang := Dents.Hang
+const BOOT := Cars.BOOT
 const SWING := 1.12                # rad a door opens
 const SPEEDO := 62.6               # m/s at the end of the dial: 140 mph
 const TACHO := 9000.0
@@ -28,6 +29,7 @@ var _lids: Dictionary = {}         # Dents.Part -> the piece
 var _hung: Array = []              # [material, where it sits, is it glass] of everything that dents
 var _plain := ShaderMaterial.new() # wheels and the steering wheel: no dents
 var _seen: Array = [null, 0]       # the dents on it now, and which blow
+var _lid := 0.0                    # how far the trunk is up, 0 .. 1
 var _sway := 0.0                   # rad: how loose things swing, from the car's own movement
 var _sway_v := 0.0
 var _was_v := Vector3.ZERO
@@ -119,7 +121,7 @@ func _hang(delta: float) -> void:
 		var how := _state(p)
 		n.visible = how != Hang.OFF
 		if how != Hang.LOOSE:
-			n.basis = Basis()
+			n.basis = Basis(Vector3.RIGHT, -1.2 * smoothstep(0.0, 1.0, _lid)) if p == P.TRUNK and _lid > 0.001 else Basis()
 			continue
 		match p:
 			P.HOOD: n.basis = Basis(Vector3.RIGHT, 0.13 + 0.16 * fast + rattle + absf(_sway) * 0.2)
@@ -176,6 +178,7 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 	for i in _doors.size():
 		_open[i] = lerpf(_open[i], doors[i] if i < doors.size() else 0.0, 1.0 - exp(-14.0 * delta))
 		_doors[i].rotation.y = float(_parts.doors[i].side) * SWING * _open[i]
+	_lid = move_toward(_lid, 1.0 if row.windows & BOOT else 0.0, delta * 2.6)
 	_hang(delta)
 	_rim.basis = Basis(Vector3.RIGHT, -float(_parts.rim.tilt)) * Basis(Vector3.BACK, -rim_angle())
 	if d < 6.0:

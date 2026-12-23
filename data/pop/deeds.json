@@ -11,5 +11,8 @@
 	"assault": {"grave": 3, "like": -1.0, "days": 7, "loud": 16, "scare": 14},
 	"hit_and_run": {"grave": 3, "like": -1.0, "days": 7, "loud": 40, "scare": 0},
 	"break_in": {"grave": 2, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
+	"evading": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
+	"contraband": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
+	"gunrunning": {"grave": 3, "like": -0.2, "days": 4, "loud": 0, "scare": 0},
 	"killing": {"grave": 5, "like": -1.0, "days": 14, "loud": 30, "scare": 22}
 }

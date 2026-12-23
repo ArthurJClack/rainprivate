@@ -89,6 +89,7 @@ var holds := 0                     # what is carried, its number there + 1
 var toss := 0.0                    # how hard the last thing was let go: 0 put down, 1 thrown
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
+var boots: Object = null           # the trunks around: src/smuggling/loads.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
@@ -596,6 +597,10 @@ func _shoulder(dir: Vector3) -> void:
 # ----------------------------------------------------------------------------------------------------- ladders, seats
 ## The one button. What it would do right now is in prompt().
 func _use() -> bool:
+	var car := int(boots.call(&"near", self)) if boots != null else 0
+	if car != 0:
+		boots.call(&"use", self, car)
+		return true
 	if holds != 0:
 		holds = 0
 		toss = 0.0
@@ -646,6 +651,9 @@ func _in_reach() -> int:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	var car := int(boots.call(&"near", self)) if boots != null else 0
+	if car != 0:
+		return String(boots.call(&"word", self, car))
 	if holds != 0:
 		return "PUT DOWN"
 	var o := _offer()
@@ -676,7 +684,10 @@ func choices() -> Array:
 	if say != "":
 		var where := Vector3.INF
 		var thing := _in_reach()
-		if mode != Mode.REST and holds == 0:
+		var car := int(boots.call(&"near", self)) if boots != null else 0
+		if car != 0:
+			where = boots.call(&"handle", car)
+		elif mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1
 			var g := _gate()

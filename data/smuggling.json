@@ -1,0 +1,30 @@
+{
+	"_schema": "Where goods come in and where they go (src/smuggling/runs.gd). pickup: the skipper's place, where the cases stand (stock = [x, z] of each stack), restock = game hours until there is a new skipper after something happened to the last one. drops: name and [x, z]; the buyer's van stands at a free curb within `within` m of it. van = its model and color. stray = part of the price for goods that aren't from the job. lead = part of the money for whoever took the job when the crew splits by role. lines = what they say.",
+	"pickup": {"name": "PIER 38", "x": -244.0, "y": 3.74, "z": 286.5, "yaw": -1.57, "stock": [[-245.6, 289.2], [-244.8, 289.2], [-244.0, 289.2], [-243.2, 289.2], [-245.6, 290.1], [-244.8, 290.1], [-244.0, 290.1]], "restock": 20},
+	"drops": [
+		{"name": "1ST AND JUNIPER", "x": -74.8, "z": -190.0},
+		{"name": "2ND AND LARCH", "x": 54.9, "z": -380.0},
+		{"name": "3RD AND HEMLOCK", "x": 165.2, "z": -40.0},
+		{"name": "5TH AND MADRONA", "x": 405.1, "z": 105.0},
+		{"name": "4TH AND YEW", "x": 294.9, "z": -300.0}
+	],
+	"within": 62.0,
+	"van": ["packmule", 1],
+	"per_km": 0.28,
+	"stray": 0.6,
+	"lead": 0.4,
+	"lines": {
+		"hello": ["You looking for work? Boat came in.", "Keep your voice down. I've got cases to move.", "Tide's right. You driving?"],
+		"busy": ["You've got a job. Go do it.", "Those cases won't drive themselves."],
+		"none": ["Nothing today. Boat's late.", "All gone. Come back later."],
+		"take": ["Good. They're right there. Don't get pulled over.", "Load it up. Lid shut, lights on, drive like your aunt.", "Buyer's waiting. Don't drop any."],
+		"theft": ["Hey! Those aren't yours!", "Put that back!"],
+		"buyer": ["In the back, quick.", "Van's open. Load it.", "You're late. Put them in the back."],
+		"one": ["Good.", "Keep going.", "Next.", "Nice."],
+		"rough": ["What did you do to this one?", "This one's been through it. I'm paying less."],
+		"off": ["Smells dead. I'm not paying full for that.", "That's been warm too long."],
+		"paid": ["That's all of it. Here.", "Pleasure. You were never here.", "Count it later. Go."],
+		"short": ["That's not all of it. I pay for what's here.", "You're short. Tell the skipper why."],
+		"heat": ["You brought cops?! Lose them first!", "Not with them on you. Get out of here!"]
+	}
+}

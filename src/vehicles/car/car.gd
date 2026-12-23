@@ -143,6 +143,9 @@ var _still := 0.0
 var _g_horiz := 0.0
 var _lat_g := 0.0
 var _starve := 0.0
+var cargo_kg := 0.0                # what lies in the trunk, and where: src/smuggling/loads.gd
+var cargo_at := Vector3.ZERO
+var _com := Vector3.ZERO
 var _mass_t := 0.0
 var _mech_cool := 0.0
 var _hit_win := 0.0
@@ -198,6 +201,7 @@ func setup(p_spec: Dictionary, rng_seed: int = 1) -> void:
 	Hull.build(self, spec.boxes, wheelbase)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = _vec(spec.com)
+	_com = center_of_mass
 	inertia = _vec(spec.inertia)
 	for i in 4:
 		wheels.append(_wheel(spec.front if i < 2 else spec.rear, i))
@@ -521,7 +525,10 @@ func _fuel(dt: float) -> void:
 	_mass_t -= dt
 	if _mass_t <= 0.0:
 		_mass_t = 1.0
-		mass = _dry_mass + fuel_l * 0.74
+		mass = _dry_mass + fuel_l * 0.74 + cargo_kg
+		var com := _com.lerp(cargo_at, cargo_kg / mass)
+		if not com.is_equal_approx(center_of_mass):
+			center_of_mass = com
 
 
 func refuel(liters: float) -> void:
