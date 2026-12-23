@@ -22,6 +22,7 @@ const REACTIONS := "res://data/anim/reactions.json"
 const DT := 1.0 / 60.0
 const SOLID := 1 | 16 | 32         # world, vehicles, props
 const HEAR := 1500.0               # m; nobody further away is told about a shot
+const AHEAD := 2.0                 # ticks a client knows people past what is on screen
 const DOWN_FOR := 5.0              # s a player lies there before they are back at the start. Hospitals come with 2.x
 const LIE_FOR := 300.0             # s a dropped gun stays
 const NEAR := 1.3                  # m to pick something up
@@ -269,7 +270,12 @@ func _see() -> void:
 		if x.size() != Players.LOOKS or id == Players.id_of(Net.my_peer()):
 			continue
 		var p := Game.people.position(id, tick)
-		targets.put(id, tick, Vector3(p[0], p[1], p[2]), x[0] / 256.0 * TAU, Targets.shape_of(x[3] & 15, x[3] >> 4))
+		var yaw := x[0] / 256.0 * TAU
+		var shape := Targets.shape_of(x[3] & 15, x[3] >> 4)
+		targets.put(id, tick, Vector3(p[0], p[1], p[2]), yaw, shape)
+		# And a moment on, for a shot fired before the next look. The next look replaces it.
+		p = Game.people.position(id, tick + AHEAD)
+		targets.put(id, tick + AHEAD, Vector3(p[0], p[1], p[2]), yaw, shape)
 		here[id] = true
 	var me := players.mine()
 	if me != null:

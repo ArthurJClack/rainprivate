@@ -26,7 +26,8 @@ signal fired(peer: int, shot: Arms.Shot, seen: float)      # seen: the tick of t
 signal entered(peer: int)
 signal left(peer: int)
 const NUMBERS := 0xffffff00        # ids no person of the city gets
-const HEAD := 9                    # bytes before the commands: the first one's number, how many, the tick on screen
+const HEAD := 13                   # bytes before the commands: the first one's number, how many, the tick on screen now
+const EACH := Cmd.SIZE + 1         # a command, and how many 1/32 ticks before that it was given
 const RESEND := 8                  # commands in a packet
 const QUEUE := 24                  # commands a client may be ahead before the oldest go
 const KEEP := 120                  # steps a client can go back
@@ -145,13 +146,14 @@ func _physics_process(_delta: float) -> void:
 		if not Net.is_host() and not _news.is_empty():
 			_check(me)
 		if _stands(me):
+			var seen := view_tick()
 			var bytes := ((read_input.call() if read_input.is_valid() else Cmd.new()) as Cmd).pack()
 			me.step(Cmd.unpack(bytes))
 			if me.shot != null:
-				fired.emit(Net.my_peer(), me.shot, view_tick())
+				fired.emit(Net.my_peer(), me.shot, seen)
 			if not Net.is_host():
 				_seq += 1
-				_past.append([_seq, bytes, me.at(), me.mode, me.hands_key()])
+				_past.append([_seq, bytes, me.at(), me.mode, me.hands_key(), seen])
 				if _past.size() > KEEP:
 					_past.pop_front()
 		if not Net.is_host() and _step % 2 == 0:
@@ -180,16 +182,16 @@ func _on_cmds(from: int, b: PackedByteArray) -> void:
 	var h: Dictionary = _in[from]
 	var first := b.decode_u32(0)
 	var n := mini(b.decode_u8(4), RESEND)
-	if b.size() != HEAD + n * Cmd.SIZE:
+	if b.size() != HEAD + n * EACH:
 		return
 	var q: Dictionary = h.queue
-	var seen := b.decode_float(5)
+	var seen := b.decode_double(5)
 	if not is_finite(seen):
 		return
 	for i in n:
 		var seq := first + i
 		if seq >= int(h.next) and seq < int(h.next) + 600 and not q.has(seq):
-			q[seq] = [b.slice(HEAD + i * Cmd.SIZE, HEAD + (i + 1) * Cmd.SIZE), seen]
+			q[seq] = [b.slice(HEAD + i * EACH, HEAD + i * EACH + Cmd.SIZE), seen - b.decode_u8(HEAD + i * EACH + Cmd.SIZE) / 32.0]
 
 
 func _follow(peer: int) -> void:
@@ -269,11 +271,13 @@ func _send_cmds() -> void:
 	var n := mini(_past.size(), RESEND)
 	if n == 0:
 		return
-	var b := PackedByteArray([0, 0, 0, 0, n, 0, 0, 0, 0])
-	b.encode_float(5, view_tick())
+	var b := PackedByteArray([0, 0, 0, 0, n, 0, 0, 0, 0, 0, 0, 0, 0])
+	var now := view_tick()
+	b.encode_double(5, now)   # a float loses the fractions once the world has been up for days
 	b.encode_u32(0, int((_past[_past.size() - n] as Array)[0]))
 	for i in range(_past.size() - n, _past.size()):
 		b.append_array((_past[i] as Array)[1] as PackedByteArray)
+		b.append(clampi(roundi((now - float((_past[i] as Array)[5])) * 32.0), 0, 255))
 	Net.quick.send(&"cmds", b)
 
 
