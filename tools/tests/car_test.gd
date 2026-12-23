@@ -295,8 +295,15 @@ func _laps() -> void:
 		out.append([r, p, 0.0, r.at, 0])
 		n += 1
 	var spent := PackedFloat32Array()
+	var apart := false                 # this is about driving: one that gets shoved wide at a corner says nothing (car_ram has crashes)
 	for i in 60 * 90:
 		await _steps(1)
+		if not apart and out.all(func(o: Array) -> bool: return (o[0] as Cars.Row).car != null):
+			apart = true
+			for a: Array in out:
+				for b: Array in out:
+					if a != b:
+						(a[0] as Cars.Row).car.add_collision_exception_with((b[0] as Cars.Row).car)
 		spent.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		var all := true
 		for o: Array in out:
@@ -310,4 +317,5 @@ func _laps() -> void:
 		var r: Cars.Row = o[0]
 		var p: Pilot = o[1]
 		check(float(o[2]) > 760.0 and p.worst < 5.5, "%s: %.0f m round the block, %.1f m off the line at most, %s, %d shifts by hand, at %.0f %.1f %.0f" % [r.model, o[2], p.worst, r.car.gear_text() if r.car != null else "no car", p.shifts, r.at.x, r.at.y, r.at.z])
+	check(apart, "all of them were simulated")
 	note("12 cars in the city: physics p95 %.2f ms a tick" % p95(spent))
