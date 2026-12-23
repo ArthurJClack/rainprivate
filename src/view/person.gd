@@ -205,7 +205,11 @@ func pose(delta: float, look: Dictionary) -> void:
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	hold(String(look.get("gun", "")))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
-	if gun != "" and free:
+	if bool(look.get("carry", false)) and free:
+		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
+		for side in 2:
+			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
+	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif _swing_t < 1.0 and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))

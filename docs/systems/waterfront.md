@@ -16,7 +16,7 @@ Roads got new edge keys for this (all optional, listed in `src/roads/graph.gd`):
 the decks `portal` and `pier`. The viaduct's lower deck runs north, the upper one south, on at Alder and off at Yew. Its `portal` edges join the
 two ends out of sight, so traffic (1.6) can circulate.
 
-`places.json` lies next to the cells: `doors, ladders, seats, parcels, spawns, lookout`, in world coordinates. That is what the game reads to find a
+`places.json` lies next to the cells: `doors, ladders, seats, parcels, spawns, lookout, parking, props`, in world coordinates. That is what the game reads to find a
 front door or a ladder; read it through `src/actors/spots.gd`. Interiors are package 2.6: until then a door is only a place.
 
 Materials: `facade` (walls), `paint` (solid metal, signs, frames), `glow` (the same shader, but nothing bumps into it), `pool` (lamplight on the

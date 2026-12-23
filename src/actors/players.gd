@@ -151,7 +151,7 @@ func _physics_process(_delta: float) -> void:
 				fired.emit(Net.my_peer(), me.shot, view_tick())
 			if not Net.is_host():
 				_seq += 1
-				_past.append([_seq, bytes, me.at(), me.mode, me.arms.key()])
+				_past.append([_seq, bytes, me.at(), me.mode, me.hands_key()])
 				if _past.size() > KEEP:
 					_past.pop_front()
 		if not Net.is_host() and _step % 2 == 0:
@@ -255,7 +255,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(1, roundi(fposmod(b.look_yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
 	x.encode_u8(3, b.mode | b.stance << 4)
-	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5)
+	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.holds != 0) << 6)
 	x.encode_u8(5, b.gesture)
 	x.encode_u8(6, roundi(b.way_t * 255.0))
 	x.encode_s16(7, b.spot)
@@ -304,13 +304,13 @@ func _check(me: Body) -> void:
 		return
 	was[2] = me.at()
 	was[3] = me.mode
-	was[4] = me.arms.key()
+	was[4] = me.hands_key()
 	for i in range(1, _past.size()):
 		var p: Array = _past[i]
 		me.step(Cmd.unpack(p[1]))
 		p[2] = me.at()
 		p[3] = me.mode
-		p[4] = me.arms.key()
+		p[4] = me.hands_key()
 	corrections += 1
 	worst = maxf(worst, off)
 	slip += before - me.at()
@@ -329,4 +329,4 @@ func _same_ride(news: PackedByteArray, me: Body) -> bool:
 
 func _same_arms(news: PackedByteArray, key: int) -> bool:
 	_probe.world = world
-	return _probe.restore(news.slice(4)) and _probe.arms.key() == key and is_equal_approx(_probe.legs, mine().legs)
+	return _probe.restore(news.slice(4)) and _probe.hands_key() == key and is_equal_approx(_probe.legs, mine().legs)

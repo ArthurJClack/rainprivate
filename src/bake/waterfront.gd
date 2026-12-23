@@ -517,8 +517,18 @@ func _stairs() -> void:
 
 
 func _seat(at: Vector3, yaw: float) -> void:
-	_copy("bench", at, yaw)
-	s.places.seats.append({"x": at.x, "y": at.y, "z": at.z, "yaw": yaw})
+	s.places.seats.append({"x": at.x, "y": at.y, "z": at.z, "yaw": yaw, "prop": s.places.props.size()})
+	_prop("bench", at, yaw)
+
+
+## Something that can be moved or broken: a row of data/props.json. Its place in this list is its number for good, so
+## what is new goes at the end of _furniture, not in between.
+func _prop(kind: String, at: Vector3, yaw: float) -> void:
+	var p: Array = [kind, snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001), snappedf(yaw, 0.001)]
+	if kind == "lamp":                 # how the ground falls away under its light, 11 m either way
+		var x := at.x - 2.1 * sin(yaw)
+		p.append_array([snappedf(street_y(x - 11.0) + LIFT - at.y, 0.001), snappedf(street_y(x + 11.0) + LIFT - at.y, 0.001)])
+	s.places.props.append(p)
 
 
 ## Lamps down every avenue, and what stands about on sidewalks and the promenade.
@@ -533,17 +543,17 @@ func _furniture() -> void:
 			var off := _to_street(z)
 			if off > 13.0:
 				var inside := absf(z) < float(d.slice)
-				_copy("lamp", Vector3(float(a.x) - side, y, z), -PI * 0.5)
-				_copy("lamp", Vector3(float(a.x) + side, y, z + 0.01), PI * 0.5)
+				_prop("lamp", Vector3(float(a.x) - side, y, z), -PI * 0.5)
+				_prop("lamp", Vector3(float(a.x) + side, y, z + 0.01), PI * 0.5)
 				if inside:
 					for k: float in [-1.0, 1.0]:
 						var at := Vector3(float(a.x) + k * side, y, z + r.randf_range(5.0, 11.0))
 						if _to_street(at.z) < 12.0:
 							continue
 						match r.randi() % 6:
-							0: _copy("hydrant", at, 0.0)
-							1: _copy("bin", at, 0.0)
-							2: _copy("newsbox", at, PI * 0.5 * k)
+							0: _prop("hydrant", at, 0.0)
+							1: _prop("bin", at, 0.0)
+							2: _prop("newsbox", at, PI * 0.5 * k)
 							3, 4:
 								if float(a.x) > 100.0:
 									s.street_trees.append([at.x + k * 0.3, y, at.z, r.randf_range(0.5, 0.68)])
@@ -553,13 +563,120 @@ func _furniture() -> void:
 		if _to_street(z) > 10.0:
 			_seat(Vector3(-233.5, PIER_Y, z), PI * 0.5)
 			if j % 2 == 0:
-				_copy("bin", Vector3(-233.4, PIER_Y, z + 2.2), 0.0)
+				_prop("bin", Vector3(-233.4, PIER_Y, z + 2.2), 0.0)
 	for c: Dictionary in d.columns:        # dumpsters down the alleys
 		for j in range(-5, 6):
 			var z := j * 70.0 + r.randf_range(-18.0, 18.0)
 			if _to_street(z) > 14.0 and absf(z) < float(d.slice):
 				var k := -1.0 if r.randf() < 0.5 else 1.0
-				_copy("dumpster", Vector3(float(c.alley) + k * 3.3, street_y(float(c.alley)) + LIFT, z), PI * 0.5 * k)
+				_prop("dumpster", Vector3(float(c.alley) + k * 3.3, street_y(float(c.alley)) + LIFT, z), PI * 0.5 * k)
+				for n in r.randi() % 4:
+					_prop("bag", Vector3(float(c.alley) + k * r.randf_range(2.6, 3.7), street_y(float(c.alley)) + LIFT, z + (1.35 + n * 0.55) * (1.0 if n % 2 == 0 else -1.0)), r.randf() * TAU)
+	_clutter(r)
+
+
+## Everything smaller. Along the avenues in the line the lamps stand in, so nothing blocks a door.
+func _clutter(r: RandomNumberGenerator) -> void:
+	var slice := float(d.slice)
+	for a: Dictionary in d.avenues:
+		var side := float(a.width) * 0.5 + 0.55
+		var y := float(a.y) + LIFT
+		for k: float in [-1.0, 1.0]:
+			var x := float(a.x) + k * side
+			var out := PI * 0.5 * k        # its front to the street
+			var z := -slice + 5.0
+			var n := 0
+			while z < slice - 5.0:
+				if _to_street(z) > 16.0:
+					n += 1
+					if n % 2 == 0 and _free(x, z + 2.9):
+						_prop("meter", Vector3(x, y, z + 2.9), out)
+				z += 6.6
+			z = -slice + 26.0
+			while z < slice - 20.0:
+				var at := Vector3(x + k * 0.9, y, z + r.randf_range(-3.0, 3.0))
+				if _to_street(at.z) > 17.0:
+					match r.randi() % 9:
+						0, 1:
+							if _free(x + k * 1.0, at.z, 2.4):
+								_shelter(Vector3(x + k * 0.85, y, at.z), out)
+						2, 3, 4:
+							if _free(at.x, at.z, 1.6):
+								_cafe(at, r)
+						5:
+							if _free(x, at.z):
+								_prop("mailbox", Vector3(x, y, at.z), out)
+						6:
+							if _free(x, at.z, 0.9):
+								_prop("plant", Vector3(x, y, at.z), 0.0)
+				z += 24.0
+			for st: Dictionary in d.streets:       # where the cross streets come out
+				var sz := float(st.z)
+				if absf(sz) < slice:
+					_prop("stop", Vector3(float(a.x) + k * (side + 0.7), y, sz - k * 7.4), -PI * 0.5 * k)
+	for n in 5:                        # someone is always digging
+		var a: Dictionary = d.avenues[n % d.avenues.size()]
+		var z := (n - 2) * 130.0 + 62.0
+		var x := float(a.x) + 3.0
+		for i in 6:
+			_prop("cone", Vector3(x - 2.0 + i * 0.35, float(a.y), z + 9.0 - i * 2.4), r.randf() * TAU)
+		_prop("barrier", Vector3(x, float(a.y), z - 5.5), 0.0)
+		_prop("barrier", Vector3(x, float(a.y), z + 9.5), 0.0)
+		_prop("barrel", Vector3(x + 0.9, float(a.y), z + 3.0), 0.0)
+	for c: Dictionary in d.columns:        # behind the shops
+		for j in range(-7, 8):
+			var z := j * 52.0 + r.randf_range(-14.0, 14.0)
+			var x := float(c.alley) + (3.3 if r.randf() < 0.5 else -3.3)
+			if _to_street(z) > 15.0 and absf(z) < slice and _free(x, z, 2.2):
+				_heap(Vector3(x, street_y(x) + LIFT, z), r)
+	for p: Dictionary in d.piers:          # and what waits on the quay side of the sheds
+		if String(p.use) in ["warehouse", "market"]:
+			for i in 7:
+				_heap(Vector3(float(d.shore) - 6.0 - r.randf() * 11.0, PIER_Y, float(p.z) + (r.randf() - 0.5) * (float(p.half) * 2.0 - 5.0)), r)
+
+
+## Is there room beside what already stands about?
+func _free(x: float, z: float, room: float = 0.8) -> bool:
+	for p: Array in s.places.props:
+		if absf(float(p[1]) - x) < room and absf(float(p[3]) - z) < room:
+			return false
+	for t: Array in s.street_trees:
+		if absf(float(t[0]) - x) < room and absf(float(t[2]) - z) < room:
+			return false
+	return true
+
+
+func _shelter(at: Vector3, yaw: float) -> void:
+	_prop("shelter", at, yaw)
+	var turn := Basis(Vector3.UP, yaw)
+	for x: float in [-0.85, 0.85]:
+		_prop("pane", at + turn * Vector3(x, 0.45, 0.6), yaw)
+
+
+func _cafe(at: Vector3, r: RandomNumberGenerator) -> void:
+	_prop("table", at, r.randf() * TAU)
+	var turn := r.randf() * TAU
+	for i in 2:
+		var to := Vector3(sin(turn + i * PI), 0, cos(turn + i * PI)) * 0.62
+		_prop("chair", at + to, turn + i * PI + r.randf_range(-0.3, 0.3))
+
+
+func _heap(at: Vector3, r: RandomNumberGenerator) -> void:
+	var yaw := r.randf() * TAU
+	match r.randi() % 4:
+		0:
+			_prop("pallet", at, yaw)
+			_prop("pallet", at + Vector3.UP * 0.147, yaw + r.randf_range(-0.1, 0.1))
+			_prop("box", at + Vector3(0.1, 0.295, 0.05), yaw + 0.3)
+		1:
+			for i in 3:
+				_prop("crate", at + Vector3((i % 2) * 0.72, 0.502 if i == 2 else 0.0, 0.0) + (Vector3(0.3, 0, 0) if i == 2 else Vector3.ZERO), r.randf_range(-0.08, 0.08))
+		2:
+			_prop("barrel", at, yaw)
+			_prop("barrel", at + Vector3(0.2, 0, 0.75), yaw)
+		3:
+			for i in 4:
+				_prop("box", at + Vector3((i % 2) * 0.56, floorf(i * 0.5) * 0.362, 0.0), r.randf_range(-0.12, 0.12))
 
 
 ## Places along the curbs of the avenues, nose the way the lane goes. Which cars stand there is src/vehicles/cars.gd's.

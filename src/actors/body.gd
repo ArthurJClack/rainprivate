@@ -77,6 +77,10 @@ var landed := 0.0                  # m/s this step's landing had, 0 = none; the 
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
+var loose: Object = null           # what lies about: src/props/props.gd
+var holds := 0                     # what is carried, its number there + 1
+var toss := 0.0                    # how hard the last thing was let go: 0 put down, 1 thrown
+var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
 var gives := Callable()            # host: (body, offer or {}, what went back on the ground or {})
 var _way: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]      # world: from, over, to
@@ -162,7 +166,7 @@ func step(c: Cmd) -> void:
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
-	aiming = c.buttons & Cmd.B.AIM != 0 and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
+	aiming = c.buttons & Cmd.B.AIM != 0 and holds == 0 and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	_jump = 0.0 if pressed & Cmd.B.JUMP else minf(_jump + DT, 9.0)
 	if stun < OUT:
@@ -171,6 +175,10 @@ func step(c: Cmd) -> void:
 	var turn := Basis(Vector3.UP, c.yaw)
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
+	wants = Vector3.ZERO
+	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR]:
+		holds = 0
+		toss = 0.0
 	match mode:
 		Mode.GROUND, Mode.AIR:
 			tried = _on_foot(c, wish, pressed)
@@ -204,6 +212,14 @@ func step(c: Cmd) -> void:
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
+	if holds != 0:
+		if hands & (Cmd.H.FIRE | Cmd.H.DROP):
+			toss = 1.0 if hands & Cmd.H.FIRE else 0.0
+			holds = 0
+			arms.cool = maxf(arms.cool, 0.35)      # the hand that threw isn't a fist yet
+		c.hands = 0
+		c.slot = 0
+		hands = 0
 	if hands & Cmd.H.DROP and arms.cur != 0 and gives.is_valid():
 		gives.call(self, {}, arms.let_go())
 	shot = arms.step(c, hands, mode in [Mode.GROUND, Mode.AIR, Mode.COVER] and stun <= 0.0, Vector2(velocity.x, velocity.z).length(), stance, mode == Mode.AIR)
@@ -310,7 +326,10 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	if stun > 0.0:
 		top *= 0.35
 	top *= legs
+	if holds != 0 and loose != null:
+		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
 	var want := wish * top
+	wants = want
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if mode == Mode.GROUND:
 		flat = flat.move_toward(want, (GRIP if want.length() >= flat.length() else BRAKE) * DT)
@@ -489,6 +508,10 @@ func _climb() -> void:
 # ----------------------------------------------------------------------------------------------------- ladders, seats
 ## The one button. What it would do right now is in prompt().
 func _use() -> bool:
+	if holds != 0:
+		holds = 0
+		toss = 0.0
+		return true
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
@@ -496,6 +519,11 @@ func _use() -> bool:
 	if spots == null:
 		return false
 	if _grab_ladder(true):
+		return true
+	var thing := _in_reach()
+	if thing != 0:
+		holds = thing
+		_set_stance(Stance.STAND)
 		return true
 	var i := spots.seat(at())
 	if i < 0 or mode != Mode.GROUND:
@@ -509,10 +537,16 @@ func _use() -> bool:
 	return true
 
 
+func _in_reach() -> int:
+	return int(loose.call(&"reach_for", at(), forward())) if loose != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else 0
+
+
 ## What the use button does here, for the HUD: a word, or nothing.
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	if holds != 0:
+		return "PUT DOWN"
 	var o := _offer()
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
@@ -521,6 +555,9 @@ func prompt() -> String:
 		return ""
 	if spots.ladder(at()) >= 0:
 		return "CLIMB"
+	var thing := _in_reach()
+	if thing != 0:
+		return "PICK UP " + String(loose.call(&"called", thing))
 	var i := spots.seat(at())
 	if i >= 0 and mode == Mode.GROUND:
 		return "LEAN" if String((spots.seats[i] as Dictionary).get("kind", "")) == "lean" else "SIT DOWN"
@@ -534,17 +571,22 @@ func choices() -> Array:
 	var say := prompt()
 	if say != "":
 		var where := Vector3.INF
-		if mode != Mode.REST:
+		var thing := _in_reach()
+		if mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1
 			if not o.is_empty():
 				where = o.get("at", Vector3.INF)
 			elif l >= 0:
 				where = Vector3(float(spots.ladders[l].x), at().y + 1.5, float(spots.ladders[l].z))
+			elif thing != 0:
+				where = loose.call(&"middle", thing)
 			else:
 				var s: Dictionary = spots.seats[spots.seat(at())]
 				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
 		out.append({"act": "use", "text": say, "hold": false, "at": where})
+	if holds != 0:
+		out.append({"act": "fire", "text": "THROW", "hold": false, "at": Vector3.INF})
 	if rides != null and mode in [Mode.GROUND, Mode.COVER] and stun <= 0.0:
 		var d: Dictionary = rides.call(&"door_near", at(), forward())
 		if not d.is_empty():
@@ -780,6 +822,11 @@ func _cover(c: Cmd, wish: Vector3, pressed: int) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------- state
+## A number that is the same when two bodies have the same in their hands.
+func hands_key() -> int:
+	return arms.key() if holds == 0 else hash(Vector2i(arms.key(), holds))
+
+
 func snapshot() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(mode | stance << 4 | int(winded) << 6 | int(way_high) << 7)
@@ -794,6 +841,7 @@ func snapshot() -> PackedByteArray:
 		b.put_half(f)
 	b.put_u8(_hands)
 	b.put_u8(roundi(legs * 100.0))
+	b.put_u16(holds)
 	arms.write(b)
 	if mode == Mode.CLIMB:
 		b.put_float(way_t)
@@ -838,6 +886,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	_rest = b.get_half()
 	_hands = b.get_u8()
 	legs = b.get_u8() / 100.0
+	holds = b.get_u16()
 	arms.read(b)
 	if mode == Mode.CLIMB:
 		way_t = b.get_float()

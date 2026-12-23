@@ -69,7 +69,7 @@ static func _outfit(id: int) -> Dictionary:
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
 		"high": b.way_high, "stun": b.stun > 0.0, "gesture": b.gesture, "way": b.way_t, "under": b.at().y < Body.FLOAT - 0.35,
-		"gun": _shown(b.arms.gun()), "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0,
+		"gun": _shown(b.arms.gun()), "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.holds != 0,
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 
 
@@ -96,7 +96,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5], "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
-		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0,
+		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
 	if mode == Body.Mode.RIDE and fleet != null:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)

@@ -18,7 +18,7 @@ const PLAIN := 1.0                 # alpha of a facade without a layout
 const PARAPET := 0.9
 const IRON := Color(0.035, 0.04, 0.042)
 ## Lamp -> [m its light lands in front of it, half size of the pool, color]
-const POOLS := {"lamp": [-2.1, 11.0, Color(1.0, 0.58, 0.24)], "lamp_low": [0.0, 6.0, Color(1.0, 0.72, 0.42)]}
+const POOLS := {"lamp_low": [0.0, 6.0, Color(1.0, 0.72, 0.42)]}
 const GLASS := Color(0.05, 0.06, 0.065)
 
 static var _styles: Dictionary = {}
@@ -765,10 +765,6 @@ static func _make_kit() -> void:
 			m.box(StringName(b[0]), C.PROPS, b[1], Transform3D(turn, b[2]), b[3], Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
 		_kit[key] = {"parts": m.commit()[0].surfaces, "blocks": blocks}
 	var iron := Color(0.04, 0.055, 0.05)
-	var sodium := Color(1.0, 0.55, 0.18)
-	add.call("lamp", [["paint", Vector3(0.36, 0.7, 0.36), Vector3(0, 0.35, 0), iron], ["paint", Vector3(0.15, 7.2, 0.15), Vector3(0, 3.6, 0), iron],
-		["paint", Vector3(0.09, 0.09, 2.2), Vector3(0, 7.15, -1.05), iron], ["paint", Vector3(0.34, 0.14, 0.75), Vector3(0, 7.1, -2.1), iron],
-		["glow", Vector3(0.26, 0.05, 0.6), Vector3(0, 7.01, -2.1), sodium, 6.0]], [[Vector3(0.3, 7.0, 0.3), Vector3(0, 3.5, 0)]])
 	add.call("lamp_low", [["paint", Vector3(0.1, 3.4, 0.1), Vector3(0, 1.7, 0), iron], ["glow", Vector3(0.3, 0.4, 0.3), Vector3(0, 3.5, 0), Color(1.0, 0.75, 0.45), 5.0],
 		["paint", Vector3(0.4, 0.08, 0.4), Vector3(0, 3.74, 0), iron]], [[Vector3(0.2, 3.4, 0.2), Vector3(0, 1.7, 0)]])
 	var rail: Array = [["paint", Vector3(0.07, 0.06, 3.0), Vector3(0, 1.05, 0), iron], ["paint", Vector3(0.04, 0.04, 3.0), Vector3(0, 0.12, 0), iron]]
@@ -777,23 +773,6 @@ static func _make_kit() -> void:
 	rail.append(["paint", Vector3(0.09, 1.1, 0.09), Vector3(0, 0.55, -1.5), iron])
 	add.call("rail", rail, [[Vector3(0.12, 1.08, 3.0), Vector3(0, 0.54, 0)]])
 	add.call("curb", [["planks", Vector3(0.3, 0.24, 2.8), Vector3(0, 0.2, 0), Color(1.1, 1.0, 0.9)]], [[Vector3(0.3, 0.32, 3.0), Vector3(0, 0.16, 0)]])
-	var bench: Array = []
-	for k in 4:
-		bench.append(["planks", Vector3(1.8, 0.05, 0.11), Vector3(0, 0.45, -0.2 + k * 0.13), Color(1.5, 1.2, 0.9)])
-	for k in 3:
-		bench.append(["planks", Vector3(1.8, 0.11, 0.05), Vector3(0, 0.6 + k * 0.15, 0.27 + k * 0.03), Color(1.5, 1.2, 0.9)])
-	for x: float in [-0.75, 0.75]:
-		bench.append(["paint", Vector3(0.07, 0.45, 0.5), Vector3(x, 0.22, 0), iron])
-		bench.append(["paint", Vector3(0.07, 0.6, 0.06), Vector3(x, 0.7, 0.32), iron])
-	add.call("bench", bench, [[Vector3(1.8, 0.46, 0.55), Vector3(0, 0.23, 0)], [Vector3(1.8, 0.5, 0.1), Vector3(0, 0.7, 0.3)]])
-	var red := Color(0.45, 0.05, 0.03)
-	add.call("hydrant", [["paint", Vector3(0.3, 0.1, 0.3), Vector3(0, 0.05, 0), red], ["paint", Vector3(0.2, 0.6, 0.2), Vector3(0, 0.38, 0), red], ["paint", Vector3(0.26, 0.12, 0.26), Vector3(0, 0.7, 0), red],
-		["paint", Vector3(0.42, 0.13, 0.13), Vector3(0, 0.5, 0), Color(0.5, 0.5, 0.46)]], [[Vector3(0.3, 0.78, 0.3), Vector3(0, 0.39, 0)]])
-	add.call("bin", [["paint", Vector3(0.55, 0.85, 0.55), Vector3(0, 0.45, 0), Color(0.05, 0.11, 0.08)], ["paint", Vector3(0.6, 0.12, 0.6), Vector3(0, 0.95, 0), iron]], [[Vector3(0.56, 1.0, 0.56), Vector3(0, 0.5, 0)]])
-	add.call("newsbox", [["paint", Vector3(0.5, 0.75, 0.42), Vector3(0, 0.72, 0), Color(0.5, 0.33, 0.03)], ["glow", Vector3(0.4, 0.4, 0.02), Vector3(0, 0.82, -0.22), Color(0.3, 0.3, 0.27)],
-		["paint", Vector3(0.12, 0.35, 0.12), Vector3(0, 0.17, 0), iron]], [[Vector3(0.5, 1.1, 0.42), Vector3(0, 0.55, 0)]])
-	add.call("dumpster", [["paint", Vector3(1.9, 1.15, 1.1), Vector3(0, 0.7, 0), Color(0.04, 0.13, 0.09)], ["paint", Vector3(1.94, 0.06, 1.14), Vector3(0, 1.32, 0.02), Color(0.03, 0.03, 0.03), 0.0, 0.07],
-		["paint", Vector3(2.1, 0.14, 0.2), Vector3(0, 0.8, 0), Color(0.04, 0.10, 0.07)]], [[Vector3(1.9, 1.3, 1.1), Vector3(0, 0.65, 0)]])
 
 
 func _furniture(c: Dictionary) -> void:
@@ -801,7 +780,7 @@ func _furniture(c: Dictionary) -> void:
 	var k: Dictionary = _kit[c.key]
 	_at(c.at)
 	var xf := Transform3D(Basis(Vector3.UP, float(c.yaw)), (c.at as Vector3) - _o)
-	_m.copy(StringName(c.key), C.PROPS if c.key != "lamp" else C.BUILDINGS, k.parts, xf)
+	_m.copy(StringName(c.key), C.PROPS, k.parts, xf)
 	if POOLS.has(c.key):
 		_pool(c.at, float(c.yaw), POOLS[c.key])
 	for b: Array in k.blocks:

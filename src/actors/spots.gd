@@ -7,6 +7,7 @@ const CELL := 16.0
 var data: Dictionary = {}
 var ladders: Array = []            # {x, y, z, top, yaw}
 var seats: Array = []              # {x, y, z, yaw, kind?: "lean"}
+var gone := Callable()             # (number) -> was this thing moved or broken? From src/props/props.gd
 var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
 
 
@@ -50,6 +51,8 @@ func _find(p: Vector3, is_ladder: bool, reach: float) -> int:
 			for e: Array in _near.get(Vector2i(x, z), []):
 				if bool(e[0]) != is_ladder:
 					continue
+				if not is_ladder and gone.is_valid() and (seats[int(e[1])] as Dictionary).has("prop") and bool(gone.call(int(seats[int(e[1])].prop))):
+					continue           # the bench isn't there any more
 				var s: Dictionary = (ladders if is_ladder else seats)[int(e[1])]
 				var low := float(s.y) - (0.8 if is_ladder else 1.0)
 				var high := float(s.top) + 0.3 if is_ladder else float(s.y) + 1.0

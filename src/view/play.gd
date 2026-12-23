@@ -19,6 +19,8 @@ const Body := preload("res://src/actors/body.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const GunHud := preload("res://src/ui/gun_hud.gd")
 const Prompts := preload("res://src/ui/prompts.gd")
+const Props := preload("res://src/props/props.gd")
+const Things := preload("res://src/view/things.gd")
 const CarHud := preload("res://src/ui/car_hud.gd")
 const Assist := preload("res://src/view/assist.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -43,6 +45,8 @@ var assist := Assist.new()
 var cars: Cars
 var drive := Drive.new()
 var fleet: Fleet
+var props: Props
+var things: Things
 var chase := Chase.new()
 var prompts := Prompts.new()
 var car_hud := CarHud.new()
@@ -78,6 +82,10 @@ func _ready() -> void:
 	cars.setup(world, players)
 	cars.read_drive = drive.read
 	add_child(cars)
+	props = Props.new()
+	props.setup(world, players, cars, players.spots.data.get("props", []))
+	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
+	add_child(props)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -99,6 +107,12 @@ func _ready() -> void:
 	guns.combat = combat
 	guns.people = people
 	world.add_child(guns)
+	things = Things.new()
+	things.world = world
+	things.props = props
+	things.guns = guns
+	world.add_child(things)
+	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
 	combat.hit.connect(_hit)
@@ -165,6 +179,7 @@ func _process(delta: float) -> void:
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
+	things.update(delta, cam.position)
 	var p := me.at()
 	hud.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
@@ -205,6 +220,16 @@ func _choose(me: Body) -> void:
 				controls.slot = slot
 	if Controls.hit("wheel"):
 		controls.wheel_at = Vector2.ZERO
+
+
+## Whatever a bullet or a fist lands on feels it.
+func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet: Combat.Ballistics.Bullet) -> void:
+	if material == "flesh" or material == "water" or what == "out":
+		return
+	if bullet == null:
+		props.blow(at, -normal * 32.0, Props.BLOW)
+	else:
+		props.blow(at, bullet.vel * bullet.mass * 1.5, bullet.energy())
 
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.

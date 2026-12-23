@@ -1,0 +1,321 @@
+extends Node3D
+## Draws what stands about in the street (src/props/props.gd), one draw per kind and material however many there are, the
+## light under the lamps, the pieces of what broke and the water of torn off hydrants. Child of the floating origin.
+
+const Props := preload("res://src/props/props.gd")
+const Merge := preload("res://src/bake/cell_merge.gd")
+const Materials := preload("res://src/view/materials.gd")
+const GunView := preload("res://src/view/gun_view.gd")
+const Origin := preload("res://src/world/origin.gd")
+const Cost := preload("res://src/core/cost.gd")
+const PIECES := 420
+const PIECE_LIFE := 9.0            # s
+const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
+const NOISE := {"wood": "wood", "sheet_metal": "metal", "glass": "glass", "concrete": "stone", "drywall": "draw"}
+
+class Kind:
+	var id := ""
+	var row: Dictionary
+	var all: PackedInt32Array      # numbers
+	var many: Array[MultiMesh] = []
+	var slot: Dictionary = {}      # number -> place in the MultiMesh
+	var reach := 100.0
+	var pools: MultiMesh = null
+
+class Piece:
+	var at := Vector3.ZERO         # local
+	var v := Vector3.ZERO
+	var turn := Basis()
+	var axis := Vector3.UP
+	var spin := 0.0
+	var size := Vector3.ONE
+	var floor_ := 0.0
+	var age := 99.0
+
+var world: Origin
+var props: Props
+var guns: GunView
+var kinds: Array[Kind] = []
+var by_id: Dictionary = {}
+var pieces: Array[Piece] = []
+var _piece_mm: MultiMesh
+var _next := 0
+var _turn := 0
+var _all := true                   # everything has to be put down again
+var _drip := 0.0
+var _flying := false
+var _dice := RandomNumberGenerator.new()      # looks only
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	Materials.prepare()
+	for id: String in Props.kinds:
+		var k := Kind.new()
+		k.id = id
+		k.row = Props.rows[id]
+		k.reach = float(k.row.reach)
+		for i in props.list.size():
+			if props.list[i][0] == id:
+				k.all.append(i)
+		if not k.all.is_empty():
+			_build(k)
+			kinds.append(k)
+			by_id[id] = k
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	_piece_mm = _many(box, PIECES, Materials.named("paint"), false)
+	_piece_mm.visible_instance_count = PIECES
+	for n in PIECES:
+		pieces.append(Piece.new())
+		_piece_mm.set_instance_transform(n, HIDE)
+	world.shifted.connect(func(by: Vector3) -> void:
+		position = Vector3.ZERO
+		_all = true
+		for p: Piece in pieces:
+			p.at += by
+			p.floor_ += 0.0)
+	props.broke.connect(_broke)
+	props.knocked.connect(_knocked)
+	props.spilt.connect(_spilt)
+
+
+func _build(k: Kind) -> void:
+	var m := Merge.new()
+	for p: Array in k.row.parts:       # [material, size, middle, color, shine, turn about x]
+		var turn := Basis(Vector3.RIGHT, float(p[5])) if p.size() > 5 else Basis()
+		var c: Array = p[3]
+		m.box(StringName(p[0]), Merge.Class.PROPS, Props._vec(p[1]), Transform3D(turn, Props._vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[4]) if p.size() > 4 else 0.0, 0.0))
+	for part: Dictionary in m.commit():
+		for s: Array in part.surfaces:
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
+			k.many.append(_many(mesh, k.all.size(), _material(s[0]), String(s[0]) == "paint" or String(s[0]) == "planks"))
+	if k.row.has("pool"):
+		var quad := ArrayMesh.new()
+		var a: Array = []
+		a.resize(Mesh.ARRAY_MAX)
+		var c: Array = k.row.pool[2]
+		var col := Color(float(c[0]), float(c[1]), float(c[2]))
+		a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1)])
+		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)])
+		a[Mesh.ARRAY_COLOR] = PackedColorArray([col, col, col, col])
+		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		k.pools = _many(quad, k.all.size(), Materials.named("pool"), false)
+
+
+static var _glass: ShaderMaterial
+
+static func _material(n: String) -> Material:
+	if n != "glass":
+		return Materials.named(n)
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = load("res://src/render/car_glass.gdshader")
+		_glass.set_shader_parameter("tint", 0.16)
+	return _glass
+
+
+func _many(mesh: Mesh, n: int, mat: Material, shadow: bool) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = n
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 400, 8000))
+	add_child(node)
+	return mm
+
+
+# -------------------------------------------------------------------------------------------------------------- a frame
+## eye: local.
+func update(delta: float, eye: Vector3) -> void:
+	var t0 := Cost.begin()
+	# One kind a frame goes over its whole list: who is close enough, and where they are by now.
+	for n in (kinds.size() if _all else mini(1, kinds.size())):
+		_turn = (_turn + 1) % kinds.size()
+		_put_down(kinds[_turn], eye)
+	_all = false
+	for i: int in props.stirring:
+		var k: Kind = by_id.get(props.list[i][0])
+		if k != null and k.slot.has(i):
+			var l: Props.Live = props.live.get(i)
+			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _local(props.place(i)))
+	_fly(delta)
+	_spray(delta, eye)
+	Cost.end(&"things", t0)
+
+
+func _local(t: Transform3D) -> Transform3D:
+	return Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
+
+
+func _lay(k: Kind, n: int, xf: Transform3D) -> void:
+	for mm: MultiMesh in k.many:
+		mm.set_instance_transform(n, xf)
+
+
+func _put_down(k: Kind, eye: Vector3) -> void:
+	var n := 0
+	var lit := 0
+	var ex := eye.x + world.offset_x
+	var ez := eye.z + world.offset_z
+	var far := k.reach * k.reach
+	k.slot.clear()
+	for i: int in k.all:
+		var h: Vector3 = props.home[i].origin
+		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i)
+		if known:
+			h = props.place(i).origin
+		var dx := h.x - ex
+		var dz := h.z - ez
+		if dx * dx + dz * dz > far:
+			continue
+		var f := props.flags(i) if known or props._guess.has(i) else 0
+		if f & Props.F.BROKEN != 0:
+			continue
+		var xf := _local(props.home[i] if not known else props.place(i))
+		if props.live.has(i):
+			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
+		_lay(k, n, xf)
+		for mm: MultiMesh in k.many:   # a lamp that fell is dark
+			mm.set_instance_color(n, Color.WHITE if k.pools == null or f & Props.F.LOOSE == 0 else Color(0.06, 0.06, 0.06))
+		k.slot[i] = n
+		n += 1
+		if k.pools != null and f & Props.F.LOOSE == 0:
+			var p: Array = props.list[i]
+			var half := float(k.row.pool[1])
+			var mid := xf * Vector3(0, 0, float(k.row.pool[0]))
+			var a := float(p[5])
+			var b := float(p[6])
+			k.pools.set_instance_transform(lit, Transform3D(Basis(Vector3(half, (b - a) * 0.5, 0), Vector3.UP, Vector3(0, 0, half)), Vector3(mid.x, xf.origin.y + (a + b) * 0.5 + 0.02, mid.z)))
+			k.pools.set_instance_color(lit, Color.WHITE)
+			lit += 1
+	for mm: MultiMesh in k.many:
+		mm.visible_instance_count = n
+	if k.pools != null:
+		k.pools.visible_instance_count = lit
+
+
+# -------------------------------------------------------------------------------------------------------------- pieces
+func _piece(at: Vector3, v: Vector3, size: Vector3, c: Color, floor_: float) -> void:
+	var p := pieces[_next]
+	p.at = at
+	p.v = v
+	p.size = size
+	p.floor_ = floor_ + minf(size.x, minf(size.y, size.z)) * 0.5
+	p.turn = Basis(Vector3(_dice.randf() - 0.5, _dice.randf() - 0.5, _dice.randf() - 0.5).normalized(), _dice.randf() * TAU)
+	p.axis = Vector3(_dice.randf() - 0.5, _dice.randf() - 0.5, _dice.randf() - 0.5).normalized()
+	p.spin = _dice.randf_range(4.0, 16.0)
+	p.age = 0.0
+	_piece_mm.set_instance_color(_next, c)
+	_next = (_next + 1) % PIECES
+	_flying = true
+
+
+func _fly(delta: float) -> void:
+	if not _flying:
+		return
+	_flying = false
+	for n in PIECES:
+		var p := pieces[n]
+		if p.age > PIECE_LIFE:
+			continue
+		p.age += delta
+		_flying = true
+		if p.age > PIECE_LIFE:
+			_piece_mm.set_instance_transform(n, HIDE)
+			continue
+		if p.spin > 0.0 or p.v != Vector3.ZERO:
+			p.v.y -= 11.0 * delta
+			p.at += p.v * delta
+			p.turn = Basis(p.axis, p.spin * delta) * p.turn
+			if p.at.y < p.floor_ and p.v.y < 0.0:
+				p.at.y = p.floor_
+				p.v = Vector3(p.v.x * 0.55, -p.v.y * 0.28, p.v.z * 0.55)
+				p.spin *= 0.5
+				if p.v.length() < 0.6:
+					p.v = Vector3.ZERO
+					p.spin = 0.0
+					p.turn = Basis(Vector3.UP, _dice.randf() * TAU)
+		elif p.age < PIECE_LIFE - 1.0:
+			continue
+		var k := clampf(PIECE_LIFE - p.age, 0.0, 1.0)
+		_piece_mm.set_instance_transform(n, Transform3D(p.turn.scaled_local(p.size * k), p.at))
+
+
+func _ground(at: Vector3) -> float:
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 9.0, 1))
+	return (h.position as Vector3).y if not h.is_empty() else at.y - 1.0
+
+
+func _any() -> Vector3:
+	return Vector3(_dice.randf_range(-1, 1), _dice.randf_range(-1, 1), _dice.randf_range(-1, 1))
+
+
+func _broke(i: int, at: Vector3, vel: Vector3) -> void:
+	var row := props.row_of(i)
+	var here := world.from_world(at.x, at.y, at.z)
+	var floor_ := _ground(here)
+	var glass := String(row.of) == "glass"
+	var c: Array = row.get("bits", [0.3, 0.3, 0.3])
+	var size := Props._vec(row.box[0])
+	var turn := props.home[i].basis
+	for n in int(row.get("pieces", 8)):
+		var off := turn * (Vector3(_dice.randf() - 0.5, _dice.randf() - 0.5, _dice.randf() - 0.5) * size)
+		var s := Vector3(_dice.randf_range(0.05, 0.22), 0.012, _dice.randf_range(0.04, 0.16)) if glass else Vector3(_dice.randf_range(0.12, 0.5) * minf(size.x, 1.2), _dice.randf_range(0.02, 0.06), _dice.randf_range(0.05, 0.12))
+		var shade := _dice.randf_range(0.7, 1.25)
+		_piece(here + off, vel.limit_length(14.0) * _dice.randf_range(0.3, 0.9) + off * 2.0 + _any() * (1.0 if glass else 1.8) + Vector3.UP * _dice.randf_range(0.0, 2.2), s, Color(float(c[0]) * shade, float(c[1]) * shade, float(c[2]) * shade), floor_)
+	_say(row, at, 3.0, 9.0)
+	if glass:
+		guns.sound.say("glass", at, 0.0, 8.0, 0.7)
+	_turn = maxi(kinds.find(by_id[props.list[i][0]]) - 1, 0) if kinds.find(by_id[props.list[i][0]]) > 0 else kinds.size() - 1      # gone the next frame
+
+
+func _knocked(i: int, strong: float, at: Vector3) -> void:
+	_say(props.row_of(i), at, clampf(strong * 2.2 - 14.0, -16.0, 3.0), 5.0)
+
+
+## Bigger things sound lower.
+func _say(row: Dictionary, at: Vector3, db: float, reach: float) -> void:
+	guns.sound.say(String(NOISE.get(row.of, "wood")), at, db, reach, clampf(1.5 - log(float(row.mass)) * 0.17, 0.42, 1.4))
+
+
+## Papers, letters, coins, whatever was in it.
+func _spilt(i: int, at: Vector3) -> void:
+	var row := props.row_of(i)
+	var here := world.from_world(at.x, at.y, at.z)
+	var floor_ := _ground(here)
+	for n in int(row.spill):
+		var coin := row.has("coins")
+		var g := _dice.randf_range(0.4, 0.75)
+		_piece(here + _any() * 0.2, _any() * 1.6 + Vector3.UP * _dice.randf_range(1.0, 3.0), Vector3(0.024, 0.004, 0.024) if coin else Vector3(0.21, 0.006, 0.28) * _dice.randf_range(0.6, 1.2),
+			Color(0.6, 0.58, 0.5) if coin else Color(g, g * 0.97, g * 0.9), floor_)
+	if row.has("coins"):
+		guns.sound.say("case", at, 2.0, 4.0)
+
+
+func _spray(delta: float, eye: Vector3) -> void:
+	_drip += delta
+	if _drip < 1.0 / 40.0:
+		return
+	var beat := _drip
+	_drip = 0.0
+	for i: int in (props.moved.keys() if Net.is_host() else Game.props.ids().map(func(id: int) -> int: return id - 1)):
+		if props.flags(i) & Props.F.JET == 0:
+			continue
+		var at := props.home[i].origin
+		var here := world.from_world(at.x, at.y, at.z)
+		if here.distance_to(eye) > 90.0:
+			continue
+		for n in 3:
+			guns._bit(here + Vector3(_dice.randf_range(-0.05, 0.05), 0.1, _dice.randf_range(-0.05, 0.05)), Vector3(_dice.randf_range(-0.9, 0.9), _dice.randf_range(7.5, 9.5), _dice.randf_range(-0.9, 0.9)), 0.16, 0.5, 1.5, Color(0.55, 0.62, 0.66, 0.55), 0.0, 1.0)
+		if _dice.randf() < beat * 7.0:
+			guns.sound.say("water", at + Vector3.UP, -3.0, 9.0, 0.8)

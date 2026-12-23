@@ -17,6 +17,7 @@ var overlay: Overlay
 var flyers := Movers.new("flyers") # everyone's camera, in the free-camera maps
 var people := Movers.new("people") # everyone's body (src/actors/players.gd)
 var cars := Movers.new("cars")     # every car (src/vehicles/cars.gd)
+var props := Movers.new("props")   # what was moved in the street (src/props/props.gd)
 var on_foot := false               # the world on screen is played, not flown over
 var wanted := ""                   # a host's map that has to be built here before we can go in; the menu does that
 var follow_host := true            # tests that only want the connection turn this off
@@ -31,6 +32,7 @@ func _ready() -> void:
 	Net.sections.add_movers(flyers)
 	Net.sections.add_movers(people)
 	Net.sections.add_movers(cars)
+	Net.sections.add_movers(props)
 	Net.welcomed.connect(_welcomed)
 	Net.player_left.connect(func(peer: int) -> void: Streamer.drop_viewer(peer))
 	Net.ended.connect(func(_why: String) -> void:
