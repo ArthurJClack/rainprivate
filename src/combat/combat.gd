@@ -18,6 +18,7 @@ const Wounds := preload("res://src/combat/wounds.gd")
 const Alley := preload("res://src/combat/range.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
+const REACTIONS := "res://data/anim/reactions.json"
 const DT := 1.0 / 60.0
 const SOLID := 1 | 16 | 32         # world, vehicles, props
 const HEAR := 1500.0               # m; nobody further away is told about a shot
@@ -51,6 +52,7 @@ var ear := Vector3.INF             # where bullets are heard passing, world; the
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
 var _next_drop := 1
+var _react: Dictionary = {}        # data/anim/reactions.json
 
 
 func setup(p_world: Origin, p_players: Players, map: String) -> void:
@@ -58,6 +60,7 @@ func setup(p_world: Origin, p_players: Players, map: String) -> void:
 	players = p_players
 	Guns.prepare()
 	Ballistics.prepare()
+	_react = JSON.parse_string(FileAccess.get_file_as_string(REACTIONS))
 	range_ = Alley.load_map(map)
 
 
@@ -364,8 +367,34 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 	var w: Wounds = wounds.get(id)
 	if w == null or w.down():
 		return
-	w.hurt(zone, amount)
+	w.hurt(zone, amount, float(_react.knock_s))
+	_push(id, zone, amount, w, at, by)
 	_report(id, zone, by, amount, w, at)
+
+
+## Bullets shove, a lot at once throws someone on their back, and a leg shot from under a runner trips them.
+func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -> void:
+	var b := _body(id)
+	var from := _body(by)
+	if b == null or b.mode in [Body.Mode.DOWN, Body.Mode.LADDER, Body.Mode.CLIMB, Body.Mode.REST]:
+		return
+	var dir := (at - from.at()) * Vector3(1, 0, 1) if from != null and from != b else Vector3.ZERO
+	dir = dir.normalized()
+	b.velocity += dir * float(_react.push) * minf(amount / 40.0, 1.6)
+	if w.down() or b.mode == Body.Mode.SWIM:
+		return
+	var leg := zone == Targets.Zone.LEG_L or zone == Targets.Zone.LEG_R
+	var running := Vector2(b.velocity.x, b.velocity.z).length() > float(_react.trip_v)
+	if w.blow() >= float(_react.knock) or (leg and running and w.blow() >= float(_react.trip)):
+		w.spent()
+		knock(id, dir * 2.2 + Vector3.UP * 1.2 if not leg else Vector3.UP * 0.8, amount / 60.0)
+
+
+## Host: off their feet for a moment, alive. For anything that hits people: cars, doors, crowds. how: 0 .. 1.
+func knock(id: int, push: Vector3, how: float) -> void:
+	var b := _body(id)
+	if b != null and b.mode != Body.Mode.DOWN:
+		b.fall(push, lerpf(float(_react.down[0]), float(_react.down[1]), clampf(how, 0.0, 1.0)))
 
 
 ## Host: to everyone, itself included.
@@ -404,6 +433,8 @@ func _care() -> void:
 		w.step(DT)
 		var b := _body(id)
 		if b != null:
+			if b.landed > float(_react.fall.hurt):
+				_drop_hurts(id, b, w)
 			b.health = w.health
 			b.legs = w.legs()
 		if w.down():
@@ -431,6 +462,16 @@ func _care() -> void:
 				gone = true
 		if gone:
 			Net.calls.send(&"drops", drops)
+
+
+func _drop_hurts(id: int, b: Body, w: Wounds) -> void:
+	var over := b.landed - float(_react.fall.hurt)
+	var cost := over * float(_react.fall.cost)
+	w.hurt(Targets.Zone.LEG_L, cost)
+	if not w.down():
+		if b.landed > float(_react.fall.roll):
+			knock(id, Vector3.ZERO, over / 5.0)
+		_report(id, Targets.Zone.LEG_L, id, cost, w, b.at())
 
 
 func _look_ahead() -> void:

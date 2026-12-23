@@ -1,11 +1,12 @@
 extends Node3D
 ## One person on screen: the mesh, the mosaic where a face would be, and a body moved by rules instead of clips. Feet
 ## plant and swing by the distance covered, so they don't slide; hands and feet go where a ladder, an edge or the
-## ground is. Reads a look (see show()) and never writes anything back. Animation clips take over with 1.8.
+## ground is. Reads a look (see show()) and never writes anything back.
 
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const Body := preload("res://src/actors/body.gd")
 const Guns := preload("res://src/combat/guns.gd")
+const Ragdoll := preload("res://src/view/ragdoll.gd")
 const GunMesh := preload("res://src/view/gun_mesh.gd")
 const B := Mesh_.B
 const THIGH := 0.42
@@ -28,8 +29,18 @@ var _sights := 0.0
 var _load := 0.0                   # s into a reload
 var _jolt := 0.0                   # from the last shot
 var _swing_t := 1.0                # through a blow
-var _hurt := Vector3.ZERO          # the push of the last hit, body space
-var _fell := 0.0
+var doll: Ragdoll = null           # while they fall and lie there
+var _off: Array[Vector3] = []      # per bone: how far a hit has thrown it, axis times angle, person space
+var _offv: Array[Vector3] = []
+var _shaken := 0.0                 # s the springs still have to run
+var _push := Vector3.ZERO          # the last hit, for the fall that may come of it: way it pushes, space above us
+var _push_zone := 1
+var _push_s := 0.0                 # s it still counts
+var _hurt_dead := false
+var _turn := 0.0                   # getting up: from how they lay to the way they face
+var _face_up := false
+static var react: Dictionary = {}  # data/anim/reactions.json
+var tall := 1.0                    # height, 1 = 1.80 m
 var _mesh: MeshInstance3D
 var _phase := 0.0
 var _time := 0.0
@@ -64,13 +75,19 @@ static func outfit(s: int) -> Dictionary:
 
 
 func dress(o: Dictionary) -> void:
+	if react.is_empty():
+		react = JSON.parse_string(FileAccess.get_file_as_string("res://data/anim/reactions.json"))
+	_off.resize(B.size())
+	_off.fill(Vector3.ZERO)
+	_offv = _off.duplicate()
+	tall = float(o.get("tall", 1.0))
 	for c: Node in get_children():
 		c.queue_free()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	skel = Mesh_.skeleton()
 	add_child(skel)
 	_mesh = MeshInstance3D.new()
-	_mesh.mesh = Mesh_.build(o)
+	_mesh.mesh = _made(o)
 	_mesh.skin = skel.create_skin_from_rest_transforms()
 	_mesh.material_override = _cloth()
 	skel.add_child(_mesh)
@@ -100,6 +117,16 @@ func dress(o: Dictionary) -> void:
 
 
 static var _shared: ShaderMaterial
+static var _meshes: Dictionary = {}    # outfit -> mesh: whoever walks back into view doesn't get sewn again
+
+
+static func _made(o: Dictionary) -> ArrayMesh:
+	var key := hash(o)
+	if not _meshes.has(key):
+		if _meshes.size() > 96:
+			_meshes.erase(_meshes.keys()[0])
+		_meshes[key] = Mesh_.build(o)
+	return _meshes[key]
 
 
 static func _cloth() -> ShaderMaterial:
@@ -130,6 +157,7 @@ func pose(delta: float, look: Dictionary) -> void:
 	position = look.at
 	var yaw := float(look.yaw)
 	rotation = Vector3(0, yaw, 0)
+	scale = Vector3.ONE * tall
 	var mode := int(look.mode)
 	var stance := int(look.stance)
 	var vel := Basis(Vector3.UP, -yaw) * (look.vel as Vector3)
@@ -138,12 +166,24 @@ func pose(delta: float, look: Dictionary) -> void:
 	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else 0)
 	if mode == Body.Mode.COVER:
 		kind = Body.Mode.GROUND * 3
+	_push_s -= delta
 	if kind != _kind:
+		if mode == Body.Mode.DOWN:
+			_let_go(look)
 		_kind = kind
 		_blend = 0.0
 		_from = _now.duplicate()
 		_from_hips = _hips
-	_blend = minf(_blend + delta / SWITCH, 1.0)
+		if mode == Body.Mode.RISE and doll != null:
+			_lay_there(yaw)
+		if mode != Body.Mode.DOWN:
+			doll = null
+	_blend = minf(_blend + delta / (SWITCH if mode != Body.Mode.RISE else 0.38), 1.0)
+	if mode == Body.Mode.DOWN and doll != null:
+		_lie(delta)
+		return
+	if mode == Body.Mode.RISE:
+		rotation.y = yaw + _turn * (1.0 - smoothstep(0.15, 0.95, float(look.way)))
 	_torso(Vector3(0, 0.95, 0), Basis(), Basis(), Basis())
 	match mode:
 		Body.Mode.AIR: _air()
@@ -151,15 +191,13 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.LADDER: _ladder(float((look.at as Vector3).y))
 		Body.Mode.SWIM: _swim(delta, bool(look.get("under", false)), float(look.pitch))
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
-		Body.Mode.DOWN: _fall(delta)
+		Body.Mode.RISE: _rise(float(look.way))
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
 			else:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	if mode != Body.Mode.DOWN:
-		_fell = 0.0
 	hold(String(look.get("gun", "")))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
 	if gun != "" and free:
@@ -170,7 +208,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	if _held != null:
 		_held.visible = free and not bool(look.get("scoped", false))
-	_hurt *= exp(-7.0 * delta)
+	_spring(delta)
 	_apply()
 
 
@@ -186,8 +224,11 @@ func _apply() -> void:
 		if k < 1.0 and _from.size() > i:
 			q = _from[i].slerp(q, k)
 		_now[i] = q
-		if i == B.CHEST and _hurt.length() > 0.01:
-			q = Quaternion(Basis(Vector3(_hurt.z, 0.0, -_hurt.x).normalized(), _hurt.length() * 0.35)) * q
+		if _shaken > 0.0:
+			var o := _off[i]
+			var turn := o.length()
+			if turn > 0.002:
+				q = Quaternion(((_g[p].inverse() * o) if p >= 0 else o).normalized(), turn) * q
 		skel.set_bone_pose_rotation(i, q)
 
 
@@ -260,13 +301,18 @@ func _head(yaw: float, pitch: float) -> void:
 	_g[B.NECK] = _g[B.CHEST].slerp(_g[B.HEAD], 0.4)
 
 
+## m covered by two steps.
+static func stride(speed: float, low: float) -> float:
+	return lerpf(lerpf(1.0, 1.5, smoothstep(0.4, 1.9, speed)), lerpf(2.35, 3.5, smoothstep(4.0, 7.0, speed)), smoothstep(2.2, 4.6, speed)) * (1.0 - 0.25 * low)
+
+
 ## Standing, walking, running, crouched or not, in any direction.
 func _walk(delta: float, stunned: bool) -> void:
 	var flat := Vector3(_v.x, 0, _v.z)
 	var speed := flat.length()
 	var go := flat / speed if speed > 0.05 else Vector3.FORWARD
 	var run := smoothstep(2.2, 4.6, speed)
-	var cycle := lerpf(lerpf(1.0, 1.5, smoothstep(0.4, 1.9, speed)), lerpf(2.35, 3.5, smoothstep(4.0, 7.0, speed)), run) * (1.0 - 0.25 * _low)
+	var cycle := stride(speed, _low)
 	_phase = fposmod(_phase + speed * delta / cycle, 1.0)
 	var moving := smoothstep(0.12, 0.8, speed)
 	var planted := lerpf(0.62, 0.36, run)
@@ -448,9 +494,149 @@ func swing() -> void:
 	_swing_t = 0.0
 
 
-## dir: the way the hit pushes, in the space above us.
-func flinch(dir: Vector3, strong: float, _zone: int) -> void:
-	_hurt = (basis.transposed() * Vector3(dir.x, 0.0, dir.z)).normalized() * strong
+## dir: the way the hit pushes, in the space above us. strong: 1 = a hit that takes 40 health. The part that was hit is
+## thrown and springs back; the pose underneath goes on.
+func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void:
+	_push = Vector3(dir.x, 0.0, dir.z).normalized() * strong
+	_push_zone = zone
+	_push_s = 0.6
+	_hurt_dead = fatal
+	var d := basis.transposed() * _push
+	for r: Array in (react.jerk as Dictionary)[ZONES[zone]]:
+		var i := Mesh_.NAMES.find(String(r[0]))
+		# What stands up tips the way it's pushed, what hangs swings that way.
+		var lever := Vector3.UP if i <= B.HEAD else Vector3.DOWN
+		_offv[i] = (_offv[i] + lever.cross(d) * float(r[1]) * sqrt(float(react.spring)) * 1.9).limit_length(32.0)
+	_shaken = 1.2
+
+
+func _spring(delta: float) -> void:
+	if _shaken <= 0.0:
+		return
+	_shaken -= delta
+	var left := minf(delta, 0.1)
+	while left > 0.0:
+		var dt := minf(left, 0.0167)
+		left -= dt
+		for i in B.size():
+			if _off[i] != Vector3.ZERO or _offv[i] != Vector3.ZERO:
+				_offv[i] += (-_off[i] * float(react.spring) - _offv[i] * float(react.damp)) * dt
+				_off[i] = (_off[i] + _offv[i] * dt).limit_length(1.1)
+	if _shaken <= 0.0:
+		_off.fill(Vector3.ZERO)
+		_offv.fill(Vector3.ZERO)
+
+
+# ------------------------------------------------------------------------------------------------- falling, getting up
+const ZONES := ["head", "chest", "belly", "arm_l", "arm_r", "leg_l", "leg_r"]
+const HIT_POINTS := {0: [Ragdoll.P.HEAD], 1: [Ragdoll.P.NECK, Ragdoll.P.SH_L, Ragdoll.P.SH_R], 2: [Ragdoll.P.HIPS, Ragdoll.P.HP_L, Ragdoll.P.HP_R], 3: [Ragdoll.P.SH_L, Ragdoll.P.EL_L], 4: [Ragdoll.P.SH_R, Ragdoll.P.EL_R],
+	5: [Ragdoll.P.KN_L, Ragdoll.P.HP_L], 6: [Ragdoll.P.KN_R, Ragdoll.P.HP_R]}
+
+
+## From the pose of this moment into a ragdoll, with the speed they had and the push of whatever did it.
+func _let_go(look: Dictionary) -> void:
+	if _at[B.HIPS] == Vector3.ZERO:
+		_rise(0.0)                     # first seen lying: they lie
+		_hurt_dead = true
+		_push_s = 0.0
+	var here := get_parent_node_3d().global_transform * transform if is_inside_tree() else transform
+	var pts := PackedVector3Array([_at[B.HIPS], _at[B.NECK], _at[B.HEAD] + _g[B.HEAD] * Vector3(0, 0.12, 0), _at[B.ARM_L], _at[B.ARM_R], _at[B.FORE_L], _at[B.FORE_R], _at[B.HAND_L], _at[B.HAND_R],
+		_at[B.THIGH_L], _at[B.THIGH_R], _at[B.SHIN_L], _at[B.SHIN_R], _at[B.FOOT_L], _at[B.FOOT_R]])
+	var push: Dictionary = {}
+	if _push_s > 0.0:
+		for i: int in HIT_POINTS[_push_zone]:
+			push[i] = _push * 2.3 + Vector3.UP * 0.5 * _push.length()
+		push[Ragdoll.P.HEAD] = (push.get(Ragdoll.P.HEAD, Vector3.ZERO) as Vector3) + _push * 0.6
+	# The feet stay behind and the rest goes on: whoever falls while moving falls that way.
+	var speed: Vector3 = (look.vel as Vector3) * Vector3(1, 0, 1)
+	for i: Array in [[Ragdoll.P.AN_L, -0.75], [Ragdoll.P.AN_R, -0.75], [Ragdoll.P.KN_L, -0.4], [Ragdoll.P.KN_R, -0.4], [Ragdoll.P.HEAD, 0.2], [Ragdoll.P.NECK, 0.2]]:
+		push[i[0]] = (push.get(i[0], Vector3.ZERO) as Vector3) + speed * float(i[1])
+	var dead := _hurt_dead and _push_s > 0.0
+	doll = Ragdoll.new()
+	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)
+
+
+## Comes into view from the crowd: in step, and lying the way they lay there.
+func enter(phase: float, on_back: bool) -> void:
+	_phase = phase
+	_face_up = on_back
+
+
+## From the rest pose to where the bone is now, both in our own space.
+func bone(b: int) -> Transform3D:
+	return Transform3D(_g[b], _at[b] - _g[b] * Mesh_.REST[b])
+
+
+func phase() -> float:
+	return _phase
+
+
+func on_back() -> bool:
+	return doll.on_back() if doll != null else _face_up
+
+
+func shift(by: Vector3) -> void:
+	if doll != null:
+		doll.shift(by)
+
+
+func _lie(delta: float) -> void:
+	var up := get_parent_node_3d().global_transform
+	doll.update(delta, get_world_3d().direct_space_state, up * position)
+	doll.bones(_g)
+	var mine := (up * transform).affine_inverse()
+	for i in B.size():
+		_g[i] = mine.basis * _g[i]
+	_at[B.HIPS] = mine * doll.p[Ragdoll.P.HIPS]
+	if _held != null:
+		_held.visible = false
+	hold("")
+	_blend = 1.0
+	_shaken = 0.0
+	_apply()
+
+
+## Turns us to where the doll lies, so that the way up starts from there.
+func _lay_there(yaw: float) -> void:
+	var t := doll.trunk()
+	_face_up = doll.on_back()
+	var way := t.y * Vector3(1, 0, 1)
+	var facing := atan2(-way.x, -way.z) if not _face_up else atan2(way.x, way.z)
+	_turn = angle_difference(yaw, facing)
+	var back := Basis(Vector3.UP, -_turn)
+	_from[B.HIPS] = Quaternion(back) * _from[B.HIPS]
+	_from_hips = back * _from_hips
+
+
+## Seconds of the way up as poses: [when, hips height, hips forward, lean of the trunk (+ = back), feet forward left and
+## right, hands on the ground 0..1].
+const UP_FRONT := [[0.0, 0.15, 0.0, -1.5, -0.8, -0.8, 1.0], [0.3, 0.34, -0.12, -1.15, -0.55, -0.6, 1.0], [0.6, 0.5, -0.05, -0.75, 0.22, -0.42, 0.5], [0.85, 0.8, 0.0, -0.3, 0.12, -0.2, 0.0], [1.0, 0.92, 0.0, 0.0, 0.0, 0.0, 0.0]]
+const UP_BACK := [[0.0, 0.14, 0.0, 1.5, 0.75, 0.7, 0.0], [0.28, 0.14, 0.0, 0.25, 0.6, 0.5, 1.0], [0.55, 0.36, 0.1, -0.7, 0.28, 0.1, 0.8], [0.82, 0.76, 0.02, -0.4, 0.14, -0.08, 0.0], [1.0, 0.92, 0.0, 0.0, 0.0, 0.0, 0.0]]
+
+
+func _rise(t: float) -> void:
+	var keys: Array = UP_BACK if _face_up else UP_FRONT
+	var a: Array = keys[0]
+	var b: Array = keys[-1]
+	for i in keys.size() - 1:
+		if t >= float(keys[i][0]):
+			a = keys[i]
+			b = keys[i + 1]
+	var u := smoothstep(float(a[0]), float(b[0]), t)
+	var k := func(i: int) -> float: return lerpf(float(a[i]), float(b[i]), u)
+	var lean: float = k.call(3)
+	_torso(Vector3(0, k.call(1), -float(k.call(2))), Basis(Vector3.RIGHT, lean * 0.8), Basis(Vector3.RIGHT, lean * 0.95), Basis(Vector3.RIGHT, lean))
+	var hands: float = k.call(6)
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var foot := Vector3(s * 0.12, ANKLE, -float(k.call(4 + side)))
+		_leg(side, foot, -0.5 if foot.z > 0.2 else 0.0, Vector3(s * 0.25, 0.6, -1))
+		_swing(side, 0.3, 0.15, 0.4)
+		if hands > 0.0:
+			var sh := _at[B.ARM_L if side == 0 else B.ARM_R]
+			var rest := _at[B.HAND_L if side == 0 else B.HAND_R]
+			var floor_ := Vector3(sh.x + s * 0.08, 0.05, sh.z + (0.22 if _face_up and t < 0.4 else -0.12))
+			_arm(side, rest.lerp(floor_, hands), Vector3(s, 0.3, 0.6))
 
 
 ## Two hands on a gun: down while walking about, up when it is wanted. The gun goes where the look goes and the arms
@@ -528,18 +714,6 @@ func _punch(delta: float, yaw: float, pitch: float) -> void:
 	var dir := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD
 	_arm(1, _at[B.ARM_R] + Vector3(0.0, -0.12, -0.16).lerp(dir * 0.53 + Vector3(-0.1, 0, 0), out), Vector3(0.6, -0.8, 0.2))
 	_arm(0, _at[B.ARM_L] + Vector3(0.05, -0.02, -0.26), Vector3(-0.6, -1, 0))
-
-
-## Shot down: over backwards and flat. Ragdolls come with 1.8c.
-func _fall(delta: float) -> void:
-	_fell = minf(_fell + delta / 0.55, 1.0)
-	var k := _fell * _fell
-	var b := Basis(Vector3.RIGHT, k * (PI * 0.5 - 0.06))
-	_torso(Vector3(0, lerpf(0.9, 0.13, k), 0.25 * k), b, b * Basis(Vector3.RIGHT, -0.1 * (1.0 - k)), b)
-	for side in 2:
-		var s := -1.0 if side == 0 else 1.0
-		_leg(side, Vector3(s * lerpf(0.1, 0.2 + 0.08 * side, k), lerpf(ANKLE, 0.07, k), lerpf(0.0, -0.55 + 0.12 * side, k)), 0.9 * k, Vector3(s * 0.4, 1, -0.4))
-		_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(s * lerpf(0.15, 0.42, k), lerpf(-0.3, -0.06, k), lerpf(-0.3, 0.12 * s, k)), Vector3(s, 0.2, 0.3))
 
 
 func _gesture(g: int, yaw: float, pitch: float) -> void:

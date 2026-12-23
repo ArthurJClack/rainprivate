@@ -6,18 +6,28 @@ const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Person := preload("res://src/view/person.gd")
+const Crowd := preload("res://src/view/crowd.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
 
 var world: Origin
 var players: Players
 var first := {}                    # what else our own body has to know in first person: {first, eye, scoped}
-var shown: Dictionary = {}         # person id -> Person
-var _names: Dictionary = {}        # person id -> Label3D
+var crowd := Crowd.new()
+var shown: Dictionary:              # person id -> Person, those near enough to be one
+	get: return crowd.near
+var _at: Dictionary = {}           # person id -> [where, yaw], smoothed
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(by: Vector3) -> void:
+		position = Vector3.ZERO        # everyone in here is placed from world coordinates every frame
+		for id: int in _at:
+			_at[id][0] += by
+		crowd.shift(by))
+	add_child(crowd)
+	crowd.made.connect(_name)
 
 
 func own() -> Person:
@@ -29,24 +39,27 @@ func update(delta: float) -> void:
 	var t0 := Cost.begin()
 	var me := players.mine()
 	var my_id := Players.id_of(Net.my_peer())
-	var seen: Dictionary = {}
+	crowd.begin(delta, get_viewport().get_camera_3d())
 	if me != null:
-		seen[my_id] = true
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
 		look.merge(first)
-		_person(my_id).pose(delta, look)
+		crowd.show_one(my_id, look, _outfit, true)
 	var tick := players.view_tick()
 	for id: int in Game.people.ids():
-		if id == my_id:
-			continue
-		seen[id] = true
-		_other(id, tick, delta)
-	for id: int in shown.keys():
-		if not seen.has(id):
-			(shown[id] as Person).queue_free()
-			shown.erase(id)
-			_names.erase(id)
+		if id != my_id:
+			_other(id, tick, delta)
+	for id: int in crowd.finish():
+		_at.erase(id)
 	Cost.end(&"people", t0)
+
+
+## Everyone there is, near or far.
+func count() -> int:
+	return crowd.everyone.size()
+
+
+static func _outfit(id: int) -> Dictionary:
+	return Person.outfit(Players.peer_of(id))
 
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
@@ -66,26 +79,24 @@ func _other(id: int, tick: float, delta: float) -> void:
 	if x.size() != Players.LOOKS:
 		return
 	var to := world.from_world(p[0], p[1], p[2])
-	var n := _person(id)
-	var at: Vector3 = n.position
+	var yaw := x[0] / 256.0 * TAU
+	var was: Array = _at.get_or_add(id, [to, yaw])
+	var at: Vector3 = was[0]
 	at = to if at.distance_to(to) > 3.0 else at.lerp(to, 1.0 - exp(-22.0 * delta))
+	yaw = lerp_angle(float(was[1]), yaw, 1.0 - exp(-16.0 * delta))
+	was[0] = at
+	was[1] = yaw
 	var mode := x[3] & 15
 	var spot := x.decode_s16(7)
 	var seats: Array = players.spots.seats
-	n.pose(delta, {"at": at, "yaw": lerp_angle(n.rotation.y, x[0] / 256.0 * TAU, 1.0 - exp(-16.0 * delta)), "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
+	crowd.show_one(id, {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5], "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
 		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0,
-		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"})
+		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}, _outfit)
 
 
-func _person(id: int) -> Person:
-	if shown.has(id):
-		return shown[id]
-	var n := Person.new()
-	add_child(n)
-	n.dress(Person.outfit(Players.peer_of(id)))
-	shown[id] = n
+func _name(id: int, n: Person) -> void:
 	if id != Players.id_of(Net.my_peer()):
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))
@@ -95,5 +106,3 @@ func _person(id: int) -> Person:
 		l.modulate = Color(1, 1, 1, 0.8)
 		l.visibility_range_end = 40.0
 		n.add_child(l)
-		_names[id] = l
-	return n

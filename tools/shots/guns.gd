@@ -18,6 +18,9 @@ const SPOTS := {
 	"gun_scope": [Vector3(-252.5, 3.8, 0), WEST, 0.0, false, {"gun": "timberline", "buttons": Cmd.B.AIM}, 60],
 	"gun_reload": [Vector3(-252.5, 3.8, 1), WEST - 1.0, -0.05, false, {"gun": "wasp", "hands": H.RELOAD, "spent": true}, 60],
 	"gun_wheel": [Vector3(-252.5, 3.8, 1), WEST, -0.05, false, {"gun": "tillicum_six", "wheel": true, "health": 40.0}, 30],
+	"gun_falling": [Vector3(-258.5, 3.8, -4.5), WEST, -0.12, false, {"gun": "breakwater", "buttons": Cmd.B.AIM, "down": 3}, 30],
+	"gun_lying": [Vector3(-258.5, 3.8, -4.5), WEST, -0.12, false, {"gun": "breakwater", "buttons": Cmd.B.AIM, "down": 14}, 30],
+	"gun_knocked": [Vector3(-256, 3.8, 0), WEST + 0.7, -0.2, false, {"gun": "wasp", "knock": 9}, 30],
 	"gun_wall": [Vector3(43.4, 13.3, 118), 1.2, 0.02, false, {"gun": "wasp", "buttons": Cmd.B.AIM, "hands": H.FIRE}, 40]}
 
 
@@ -73,6 +76,15 @@ func _go() -> void:
 		if o.get("wheel", false):
 			Input.action_press(&"p_wheel")
 		for i in int(d[5]):
+			await get_tree().process_frame
+		var me_id: int = play.players.id_of(1)
+		if o.has("down"):
+			for id: int in play.combat.range_.dummies:
+				play.combat._land(me_id, id, id % 3, play.combat.range_.dummies[id].at + Vector3.UP, 130.0, true, false)
+				await get_tree().process_frame
+		if o.has("knock"):
+			play.combat._land(me_id, me_id, 1, me.at() + Vector3(0, 1, 0), 70.0, true, false)
+		for i in int(o.get("down", 0)) + int(o.get("knock", 0)):
 			await get_tree().process_frame
 		if int(o.get("hands", 0)) == H.FIRE:
 			var c0: int = me.arms.count

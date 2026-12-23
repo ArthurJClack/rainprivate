@@ -19,8 +19,7 @@ view closes the gap softly (more than 1 m: at once). A client can't use more tha
 
 Tests: `player` (a course of boxes, and a replay from a saved state) and `players` (two processes, 150 ms, 2% loss: vault, fall in the sea, swim, agree).
 
-The person on screen is made and moved by code (`person_mesh.gd`, `person.gd`): lofted rings on 17 bones, feet planted by distance covered. It is a stand-in
-until 1.8 brings models and clips.
+The person on screen is made and moved by code (`person_mesh.gd`, `person.gd`): lofted rings on 17 bones, feet planted by distance covered. See people.md.
 
 ## Faces
 
@@ -29,4 +28,4 @@ Nobody has a face, by design: it is always pixelated, like a censored license pl
 would have eyes, brows and a mouth. Blocks are 8 px at 720p and never finer than a seventh of the head, so walking up shows nothing more.
 `Person.cover_face(zones)`: 1 eyes, 2 mouth and jaw, 3 nothing left to blur, so no mosaic. Every new person model needs the card. Pictures: `tools/shots/people.tscn`.
 
-Not here yet: hit reactions, falling damage (a hard landing only slows you for a moment), carrying, doors.
+Not here yet: carrying, doors.

@@ -11,7 +11,7 @@ const Cmd := preload("res://src/actors/cmd.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -43,6 +43,8 @@ const LADDER_V := 2.6
 const LADDER_GAP := 0.42
 const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
+const OUT := 99.0                  # stun of someone who won't get up by themselves
+const RISE_FOR := 1.15             # s from the ground to the feet
 const AIR_FOR := 45.0              # s under water
 
 var world: Origin
@@ -68,6 +70,7 @@ var shot: Arms.Shot = null         # what the last step fired
 var aim_yaw := 0.0                 # from barrel() to what the crosshair is on
 var aim_pitch := 0.0
 var health := 100.0                # shown; src/combat/combat.gd keeps the real one on the host
+var landed := 0.0                  # m/s this step's landing had, 0 = none; the host makes it hurt
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
 var gives := Callable()            # host: (body, offer or {}, what went back on the ground or {})
@@ -157,7 +160,9 @@ func step(c: Cmd) -> void:
 	aiming = c.buttons & Cmd.B.AIM != 0 and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	_jump = 0.0 if pressed & Cmd.B.JUMP else minf(_jump + DT, 9.0)
-	stun = maxf(stun - DT, 0.0)
+	if stun < OUT:
+		stun = maxf(stun - DT, 0.0)
+	landed = 0.0
 	var turn := Basis(Vector3.UP, c.yaw)
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
@@ -176,6 +181,8 @@ func step(c: Cmd) -> void:
 			_cover(c, wish, pressed)
 		Mode.DOWN:
 			_lie()
+		Mode.RISE:
+			_get_up()
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
 	if tried:
 		stamina = maxf(stamina - DT / TIRED, 0.0)
@@ -187,30 +194,57 @@ func step(c: Cmd) -> void:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
 	else:
 		breath = minf(breath + DT / 4.0, 1.0)
-	if mode == Mode.DOWN:
+	if mode == Mode.DOWN or mode == Mode.RISE:
 		return
 	if hands & Cmd.H.DROP and arms.cur != 0 and gives.is_valid():
 		gives.call(self, {}, arms.let_go())
 	shot = arms.step(c, hands, mode in [Mode.GROUND, Mode.AIR, Mode.COVER] and stun <= 0.0, Vector2(velocity.x, velocity.z).length(), stance, mode == Mode.AIR)
 
 
-## Shot down, until someone puts them on their feet again.
-func fall() -> void:
+## Off their feet: for `seconds`, or until someone puts them back up. push: m/s, on top of the speed they had.
+func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	mode = Mode.DOWN
+	stun = seconds
+	velocity = (velocity + push).limit_length(11.0)
 	_set_stance(Stance.PRONE)
 
 
 func rise() -> void:
 	mode = Mode.GROUND
+	stun = 0.0
 	_set_stance(Stance.STAND)
 
 
+## Slides to a stop, wherever that is.
 func _lie() -> void:
-	velocity.x *= 0.88
-	velocity.z *= 0.88
-	velocity.y = maxf(velocity.y - GRAVITY * DT, -20.0) if position.y > FLOAT else 0.0
+	var wet := position.y < FLOAT + WATER
+	if is_on_floor() or wet:
+		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 7.5 * DT)
+		velocity.x = flat.x
+		velocity.z = flat.z
+	velocity.y = maxf(velocity.y - GRAVITY * FALLING * DT, -24.0) if not wet else 0.0
+	floor_snap_length = 0.3 if velocity.y <= 0.0 else 0.0
+	var falling := -velocity.y
+	move_and_slide()
+	if is_on_floor() and falling > 3.0:
+		landed = falling
+	if stun <= 0.0 and (is_on_floor() or wet) and velocity.length() < 0.6:
+		mode = Mode.SWIM if wet else Mode.RISE
+		way_t = 0.0
+		if wet:
+			_set_stance(Stance.STAND)
+
+
+func _get_up() -> void:
+	way_t = minf(way_t + DT / RISE_FOR, 1.0)
+	velocity.x *= 0.8
+	velocity.z *= 0.8
+	velocity.y -= GRAVITY * DT
 	floor_snap_length = 0.3
 	move_and_slide()
+	if way_t >= 1.0:
+		mode = Mode.GROUND
+		_set_stance(Stance.STAND)
 
 
 func _set_stance(want: Stance) -> void:
@@ -295,6 +329,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	floor_snap_length = 0.3 if mode == Mode.GROUND else 0.0
 	move_and_slide()
 	if is_on_floor():
+		if mode == Mode.AIR:
+			landed = falling
 		if mode == Mode.AIR and falling > HARD_LANDING:
 			stun = remap(clampf(falling, HARD_LANDING, 18.0), HARD_LANDING, 18.0, 0.45, 1.6)
 			velocity.x *= 0.3
@@ -657,6 +693,8 @@ func snapshot() -> PackedByteArray:
 			b.put_float(v.x)
 			b.put_float(v.y)
 			b.put_float(v.z)
+	elif mode == Mode.RISE:
+		b.put_float(way_t)
 	elif mode == Mode.COVER:
 		b.put_float(wall.x)
 		b.put_float(wall.z)
@@ -671,7 +709,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.DOWN) as Mode
+	mode = mini(head & 15, Mode.RISE) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -695,6 +733,8 @@ func restore(bytes: PackedByteArray) -> bool:
 		for i in 3:
 			_way[i] = _vec(b)
 		_way_v = _vec(b)
+	elif mode == Mode.RISE:
+		way_t = b.get_float()
 	elif mode == Mode.COVER:
 		wall.x = b.get_float()
 		wall.z = b.get_float()

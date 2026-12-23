@@ -1,0 +1,236 @@
+extends Node3D
+## Draws any number of people for what their distance is worth:
+##   near (30 m): a Person posed every frame, feet on the real ground.
+##   middle (80 m): the same Person, posed 30 times a second, moved every frame.
+##   far (400 m): one draw call for all of them. The poses are baked once from the same rules into a texture of bone
+##     positions, a row per frame; the shader looks its row up.
+## Distances count as seen: through a scope someone 200 m off is near. Nobody changes over in the middle of a step: the
+## phase goes along both ways.
+## Every frame: begin(), show_one() for everyone there is, finish().
+
+const Person := preload("res://src/view/person.gd")
+const Mesh_ := preload("res://src/view/person_mesh.gd")
+const Body := preload("res://src/actors/body.gd")
+const NEAR := 30.0
+const MIDDLE := 80.0
+const FAR := 400.0
+const SLACK := 2.0                 # m past a border before someone changes back
+const FULL_MOST := 24              # posed every frame; the rest of the near ones 30 times a second
+const NEW_MOST := 3                # Persons made in a frame, unless they are close
+const FRAMES := 24
+const ROOM := 1024                 # far people at once
+## name -> what the pose rules are told
+const CLIPS := {"stand": {}, "stroll": {"vel": 0.8}, "walk": {"vel": 1.5}, "jog": {"vel": 3.6}, "run": {"vel": 6.6}, "crouch": {"stance": 1}, "sneak": {"stance": 1, "vel": 1.6}, "sit": {"mode": Body.Mode.REST},
+	"lean": {"mode": Body.Mode.REST, "lean": true}, "prone": {"stance": 2}, "crawl": {"stance": 2, "vel": 0.8}, "back": {"mode": Body.Mode.RISE, "back": true}, "front": {"mode": Body.Mode.RISE, "back": false},
+	"swim": {"mode": Body.Mode.SWIM, "vel": 2.0}}
+
+signal made(id: int, p: Person)
+
+var near: Dictionary = {}          # id -> Person
+var everyone: Dictionary = {}      # id -> its row: {seen, slot, phase, back, owed, full, wear}
+var full := 0                      # posed this frame every way
+var far := 0
+var _eye := Vector3.ZERO
+var _zoom := 1.0
+var _delta := 0.0
+var _frame := 0
+var _new := 0
+var _full_now := 0
+var _far_now := 0
+var _many: MultiMesh
+var _looks: Image                  # row = slot, a texel per piece of clothing
+var _looks_tex: ImageTexture
+var _looks_new := false
+var _free: Array[int] = []
+static var _bones: ImageTexture
+static var _row: Dictionary = {}   # clip -> first row
+
+
+func _ready() -> void:
+	if _bones == null:
+		_bake()
+	_many = MultiMesh.new()
+	_many.transform_format = MultiMesh.TRANSFORM_3D
+	_many.use_custom_data = true
+	_many.use_colors = true            # without them the mesh's own colors come out as 0
+	_many.mesh = Mesh_.build_far()
+	_many.instance_count = ROOM
+	_many.custom_aabb = AABB(Vector3(-600, -300, -600), Vector3(1200, 600, 1200))
+	for i in ROOM:
+		_many.set_instance_color(i, Color.WHITE)
+		_many.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		_free.append(ROOM - 1 - i)
+	_looks = Image.create(8, ROOM, false, Image.FORMAT_RGBAH)
+	_looks_tex = ImageTexture.create_from_image(_looks)
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = _many
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/render/crowd.gdshader")
+	m.set_shader_parameter("bones", _bones)
+	m.set_shader_parameter("looks", _looks_tex)
+	n.material_override = m
+	add_child(n)
+
+
+func begin(delta: float, cam: Camera3D) -> void:
+	_frame += 1
+	_delta = delta
+	_new = 0
+	_full_now = 0
+	_far_now = 0
+	if cam != null:
+		_eye = cam.global_position - global_position
+		_zoom = minf(tan(deg_to_rad(cam.fov) * 0.5) / 0.7, 1.0)
+
+
+## look: what Person.pose() reads. outfit: id -> what they wear, asked once. own: always drawn in full.
+func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) -> void:
+	var me: Dictionary = everyone.get(id, {})
+	if me.is_empty():
+		me = {"slot": -1, "phase": fposmod(id * 0.37, 1.0), "back": true, "owed": 0.0, "wear": outfit.call(id), "full": false}
+		everyone[id] = me
+	me.seen = _frame
+	var at: Vector3 = look.at
+	var away := at.distance_to(_eye) * _zoom if not own else 0.0
+	var p: Person = near.get(id)
+	if away < (MIDDLE if p == null else MIDDLE + SLACK):
+		if p == null and (_new < NEW_MOST or away < 12.0):
+			_new += 1
+			p = Person.new()
+			add_child(p)
+			p.dress(me.wear)
+			p.enter(float(me.phase), bool(me.back))
+			near[id] = p
+			me.owed = 1.0 / 30.0
+			made.emit(id, p)
+		if p != null:
+			_drop_slot(me)
+			me.owed = float(me.owed) + _delta
+			me.full = away < (NEAR + SLACK if bool(me.full) else NEAR) and (_full_now < FULL_MOST or own)
+			if bool(me.full) or float(me.owed) >= 1.0 / 31.0 or (_frame + id) % 2 == 0 and _delta > 1.0 / 90.0:
+				p.pose(float(me.owed), look)
+				me.owed = 0.0
+				_full_now += 1 if bool(me.full) else 0
+			else:
+				p.position = at
+			return
+	if p != null:
+		me.phase = p.phase()
+		me.owed = 0.0
+		me.back = p.on_back()
+		p.queue_free()
+		near.erase(id)
+	if away > FAR:
+		_drop_slot(me)
+		return
+	_far_one(me, look)
+
+
+func _far_one(me: Dictionary, look: Dictionary) -> void:
+	if int(me.slot) < 0:
+		if _free.is_empty():
+			return
+		me.slot = _free.pop_back()
+		var w: Dictionary = me.wear
+		for i in Mesh_.PIECES.size():
+			var piece: String = Mesh_.PIECES[i]
+			if piece == "hat_color" and String(w.get("hat", "")) == "":
+				piece = "hair"
+			_looks.set_pixel(i, me.slot, w.get(piece, Color.BLACK))
+		_looks_new = true
+		me.owed = 1.0
+	_far_now += 1
+	me.owed = float(me.owed) + _delta
+	if (_frame + int(me.slot)) % 2 == 0 and float(me.owed) < 0.03:
+		return                         # 30 times a second is plenty for a dozen pixels
+	var dt := minf(float(me.owed), 0.1)
+	me.owed = 0.0
+	var vel: Vector3 = look.vel
+	var speed := Vector2(vel.x, vel.z).length()
+	var clip := clip_of(look, speed, bool(me.back))
+	var beat := 0.3                    # turns a second of what doesn't go anywhere
+	if speed > 0.3 and int(look.mode) != Body.Mode.DOWN:
+		beat = speed / (Person.stride(speed, 1.0 if int(look.stance) == 1 else 0.0) if int(look.stance) < 2 else 0.9)
+	me.phase = fposmod(float(me.phase) + beat * dt, 1.0)
+	var f := float(me.phase) * FRAMES
+	var row := int(_row[clip])
+	var tall := float((me.wear as Dictionary).get("tall", 1.0))
+	var wide := tall * lerpf(1.0, float((me.wear as Dictionary).get("bulk", 1.0)), 0.7)
+	_many.set_instance_transform(me.slot, Transform3D(Basis(Vector3.UP, float(look.yaw)) * Basis.from_scale(Vector3(wide, tall, wide)), look.at))
+	_many.set_instance_custom_data(me.slot, Color(row + int(f) % FRAMES, row + (int(f) + 1) % FRAMES, fposmod(f, 1.0), me.slot))
+
+
+static func clip_of(look: Dictionary, speed: float, on_back: bool) -> String:
+	match int(look.mode):
+		Body.Mode.DOWN: return "back" if on_back else "front"
+		Body.Mode.REST: return "lean" if bool(look.get("lean", false)) else "sit"
+		Body.Mode.SWIM: return "swim"
+	match int(look.stance):
+		Body.Stance.CROUCH: return "sneak" if speed > 0.3 else "crouch"
+		Body.Stance.PRONE: return "crawl" if speed > 0.2 else "prone"
+	return "stand" if speed < 0.3 else ("stroll" if speed < 1.15 else ("walk" if speed < 2.4 else ("jog" if speed < 5.0 else "run")))
+
+
+## Whoever wasn't shown since begin() is gone. Gives their ids.
+func finish() -> Array:
+	var gone: Array = []
+	for id: int in everyone:
+		var me: Dictionary = everyone[id]
+		if int(me.seen) != _frame:
+			gone.append(id)
+			_drop_slot(me)
+			if near.has(id):
+				(near[id] as Person).queue_free()
+				near.erase(id)
+	for id: int in gone:
+		everyone.erase(id)
+	if _looks_new:
+		_looks_new = false
+		_looks_tex.update(_looks)
+	full = _full_now
+	far = _far_now
+	return gone
+
+
+func shift(by: Vector3) -> void:
+	for p: Person in near.values():
+		p.position += by
+		p.shift(by)
+
+
+func _drop_slot(me: Dictionary) -> void:
+	if int(me.slot) >= 0:
+		_many.set_instance_transform(me.slot, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		_free.append(int(me.slot))
+		me.slot = -1
+
+
+## Every clip once round, by the same rules that pose the near ones. Three texels a bone: the rows of its matrix.
+func _bake() -> void:
+	var p := Person.new()
+	add_child(p)
+	p.dress(Person.outfit(0))
+	var bones := Mesh_.B.size()
+	var img := Image.create(bones * 3, CLIPS.size() * FRAMES, false, Image.FORMAT_RGBAF)
+	var row := 0
+	for clip: String in CLIPS:
+		_row[clip] = row
+		var c: Dictionary = CLIPS[clip]
+		var speed := float(c.get("vel", 0.0))
+		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3(0, 0, -speed), "mode": c.get("mode", 0), "stance": c.get("stance", 0), "aiming": false, "high": false, "stun": false,
+			"gesture": 0, "way": 0.0, "lean": c.get("lean", false)}
+		p.enter(0.0, bool(c.get("back", true)))
+		for i in 60:
+			p.pose(1.0 / 30.0, look)
+		for f in FRAMES:
+			p.enter(float(f) / FRAMES, bool(c.get("back", true)))
+			p.pose(0.0, look)
+			for b in bones:
+				var t := p.bone(b)
+				for k in 3:
+					img.set_pixel(b * 3 + k, row, Color(t.basis.x[k], t.basis.y[k], t.basis.z[k], t.origin[k]))
+			row += 1
+	_bones = ImageTexture.create_from_image(img)
+	p.queue_free()

@@ -20,7 +20,7 @@ var _past: Dictionary = {}         # id -> [[tick, at, yaw, shape], ...] oldest 
 
 
 static func shape_of(mode: int, stance: int) -> int:
-	return 2 if stance == Body.Stance.PRONE or mode == Body.Mode.DOWN else (1 if stance == Body.Stance.CROUCH else 0)
+	return 2 if stance == Body.Stance.PRONE or mode == Body.Mode.DOWN else (1 if stance == Body.Stance.CROUCH or mode == Body.Mode.RISE else 0)
 
 
 func put(id: int, tick: float, at: Vector3, yaw: float, shape: int) -> void:

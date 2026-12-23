@@ -34,6 +34,8 @@ var _l_next := 0
 var _flashes: Array = []           # [person or null, place, direction, size, s left]
 var _on_ground: Dictionary = {}    # drop number -> node
 var _dummies: Dictionary = {}      # id -> Person
+var _from: Dictionary = {}         # who -> where they last shot from, world
+var _up: Dictionary = {}           # dummy -> 0..1 through getting up
 var _states: Dictionary = {}       # person id -> [loading before], for the sounds of hands
 var _dice := RandomNumberGenerator.new()      # looks only
 
@@ -67,6 +69,12 @@ func _ready() -> void:
 	combat.swung.connect(_swung)
 	combat.struck.connect(_struck)
 	combat.hit.connect(_hit)
+	combat.back.connect(func(id: int) -> void:
+		if _dummies.has(id):
+			_up[id] = 0.0)
+	world.shifted.connect(func(by: Vector3) -> void:
+		for p: Person in _dummies.values():
+			p.shift(by))
 	combat.passed.connect(func(at: Vector3, _speed: float) -> void: sound.say("whip", at, -2.0, 3.0))
 	_build_range()
 
@@ -106,6 +114,7 @@ func _shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: 
 		var m := p.muzzle()
 		if m != Vector3.INF:
 			start = m - position
+	_from[id] = from
 	_offs[id] = start - _local(from)
 	sound.shot(gun, from, mine)
 	var g := Guns.row(gun)
@@ -170,11 +179,11 @@ func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, 
 	var p: Person = people.shown.get(id, _dummies.get(id))
 	if p == null:
 		return
-	var from := at
-	var shooter: Person = people.shown.get(by)
-	if shooter != null:
-		from = shooter.position
-	p.flinch((p.position - from).normalized() if shooter != null else Vector3.FORWARD, clampf(took / 40.0, 0.3, 1.5), zone)
+	var way: Vector3 = p.position - _local(_from[by]) if _from.has(by) and by != id else Vector3.ZERO
+	p.flinch(way, clampf(took / 40.0, 0.3, 1.8), zone, health == 0.0)
+	if by == id:
+		var u := world.to_world(p.position)
+		sound.say("blow", Vector3(u[0], u[1], u[2]), 0.0, 4.0, 0.8)
 	if health == 0.0:
 		var w := world.to_world(p.position)
 		sound.say("blow", Vector3(w[0], w[1], w[2]), 0.0, 4.0, 0.7)
@@ -368,5 +377,12 @@ func _pose_dummies(delta: float) -> void:
 	for id: int in _dummies:
 		var d: Dictionary = combat.range_.dummies[id]
 		var p: Person = _dummies[id]
-		p.pose(delta, {"at": _local(d.at), "yaw": d.yaw, "look_yaw": d.yaw, "pitch": 0.0, "vel": Vector3.ZERO, "mode": Person.Body.Mode.DOWN if combat.is_down(id) else Person.Body.Mode.GROUND, "stance": d.shape,
-			"aiming": false, "high": false, "stun": false, "gesture": 0, "way": 0.0})
+		var mode := Person.Body.Mode.DOWN if combat.is_down(id) else Person.Body.Mode.GROUND
+		if _up.has(id):
+			_up[id] = float(_up[id]) + delta / Person.Body.RISE_FOR
+			if float(_up[id]) >= 1.0 or combat.is_down(id):
+				_up.erase(id)
+			else:
+				mode = Person.Body.Mode.RISE
+		p.pose(delta, {"at": _local(d.at), "yaw": d.yaw, "look_yaw": d.yaw, "pitch": 0.0, "vel": Vector3.ZERO, "mode": mode, "stance": d.shape,
+			"aiming": false, "high": false, "stun": false, "gesture": 0, "way": _up.get(id, 0.0)})

@@ -81,6 +81,7 @@ func _host() -> void:
 	await _steps(2)
 	check(me.arms.has("foundry_15") == Arms.Slot.LONG_A, "and gives it")
 	await _alone()
+	await _hard()
 	await _together()
 	Game.to_menu()
 	await get_tree().process_frame
@@ -160,6 +161,57 @@ func _alone() -> void:
 		got = got or play.guns.sound.ready_()
 		await _steps(5)
 	check(got, "the sounds are made")
+
+
+## Knocked over, tripped, dropped from a height.
+func _hard() -> void:
+	var id := Players.id_of(1)
+	var w: Object = play.combat.wounds[id]
+	cmd = Cmd.new()
+	me.put(Vector3(-262, 3.8, 0))
+	await _steps(30)
+	w.mend()
+	play.combat._land(id, id, 1, me.at() + Vector3.UP, 30.0, true, false)
+	await _steps(2)
+	check(me.mode == Body.Mode.GROUND, "one bullet doesn't throw anyone over")
+	for i in 5:
+		play.combat._land(id, id, 1, me.at() + Vector3.UP, 13.0, true, false)
+	await _steps(3)
+	check(me.mode == Body.Mode.DOWN and w.health > 0.0, "a load of buckshot does, alive (%.0f left)" % w.health)
+	var p: Node3D = play.people.own()
+	await _steps(10)
+	check(p.doll != null, "and the body on screen falls by itself")
+	var n := 0
+	while me.mode != Body.Mode.GROUND and n < 400:
+		await get_tree().physics_frame
+		n += 1
+	check(n > 90 and n < 220 and me.stance == Body.Stance.STAND, "up again after %.1f s" % (n / 60.0))
+	w.mend()
+	cmd.move = Vector2(0, 1)
+	cmd.buttons = Cmd.B.SPRINT
+	me.stamina = 1.0
+	await _steps(50)
+	var from := me.at()
+	play.combat._land(id, id, 5, from + Vector3.UP * 0.5, 14.0, true, false)
+	await _steps(2)
+	check(me.mode == Body.Mode.DOWN, "a leg shot trips a runner")
+	cmd = Cmd.new()
+	await _steps(60)
+	var far := Vector2(me.at().x - from.x, me.at().z - from.z).length()
+	check(far > 1.0 and far < 5.5, "who slides on for %.1f m" % far)
+	await _until(func() -> bool: return me.mode == Body.Mode.GROUND, 6.0)
+	for t: Array in [[3.0, 0.0, 0.0], [7.0, 5.0, 60.0], [16.0, 100.0, 200.0]]:
+		w.mend()
+		me.put(Vector3(-262, 3.74 + float(t[0]), 0))
+		await _steps(5)
+		await _until(func() -> bool: return me.is_on_floor(), 4.0)
+		await _steps(3)
+		var lost: float = 100.0 - w.health
+		check(lost >= float(t[1]) and lost <= float(t[2]), "a fall of %.0f m costs %.0f" % [t[0], lost])
+	check(play.combat.is_down(id), "the last one was too far")
+	await _until(func() -> bool: return not play.combat.is_down(id), 8.0)
+	w.mend()
+	await _steps(30)
 
 
 func _together() -> void:

@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 	guns.update(delta)
 	var p := me.at()
 	hud.tell(_use_key, me.prompt(), me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
-	_tell_guns(delta, me, scoped, down)
+	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
 
 
@@ -202,7 +202,7 @@ func _hit(id: int, zone: int, at: Vector3, by: int, _took: float, health: float,
 		if health == 0.0 or not sure or now - int(_sure.get(id, -10000)) > 600:
 			gun_hud.mark(health == 0.0, head)
 			guns.sound.tick("mark_down" if health == 0.0 else "mark", -8.0, 1.25 if head else 1.0)
-	elif id == me_id and sure and people.shown.has(by):
+	elif id == me_id and sure and by != me_id and people.shown.has(by):
 		var d: Vector3 = (people.shown[by] as Node3D).position - people.own().position
 		gun_hud.hurt_from(atan2(-d.x, -d.z))
 		cam.shake = minf(cam.shake + 0.8, 1.6)

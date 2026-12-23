@@ -11,7 +11,11 @@ const REST: Array[Vector3] = [Vector3(0, 0.95, 0), Vector3(0, 1.07, 0), Vector3(
 	Vector3(-0.185, 1.42, 0), Vector3(-0.2, 1.14, 0), Vector3(-0.205, 0.88, 0), Vector3(0.185, 1.42, 0), Vector3(0.2, 1.14, 0), Vector3(0.205, 0.88, 0),
 	Vector3(-0.095, 0.91, 0), Vector3(-0.1, 0.49, 0), Vector3(-0.1, 0.08, 0), Vector3(0.095, 0.91, 0), Vector3(0.1, 0.49, 0), Vector3(0.1, 0.08, 0)]
 const SIDES := 10
+## The far mesh carries no colors of its own but which piece it is, so that one mesh serves everyone.
+const PIECES := ["top", "under", "pants", "shoes", "skin", "hair", "hat_color"]
 
+var _sides := SIDES
+var _far := false
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
@@ -30,6 +34,17 @@ static func skeleton() -> Skeleton3D:
 		s.set_bone_rest(i, Transform3D(Basis(), REST[i] - (REST[PARENT[i]] if PARENT[i] >= 0 else Vector3.ZERO)))
 	s.reset_bone_poses()
 	return s
+
+
+## For src/view/crowd.gd: COLOR = (piece / 8, shade), CUSTOM0 = (bone, other bone, its share), a third of the triangles.
+static func build_far() -> ArrayMesh:
+	var o := {"hat": "beanie", "bulk": 1.0}
+	for i in PIECES.size():
+		o[PIECES[i]] = Color(i / 8.0, 1.0, 0.0)
+	var b := new()
+	b._sides = 5
+	b._far = true
+	return b._build(o)
 
 
 ## outfit: linear colors {top, under, pants, shoes, skin, hair}, hat: "" / "beanie" / "cap", bulk 0.85..1.25.
@@ -115,7 +130,8 @@ func _shoe(x: float, bone: int, c: Color) -> void:
 
 
 ## Skin over a stack of flat ellipses. The order of the rings gives the way out: bottom to top or top to bottom both work.
-func _tube(rings: Array, sides: int = SIDES) -> void:
+func _tube(rings: Array, sides: int = 0) -> void:
+	sides = mini(sides, _sides) if sides > 0 else _sides
 	var up := (rings[rings.size() - 1][0] as Vector3).y > (rings[0][0] as Vector3).y
 	var base := _v.size()
 	var run := 0.0
@@ -151,10 +167,17 @@ func _commit() -> ArrayMesh:
 	a[Mesh.ARRAY_NORMAL] = _n
 	a[Mesh.ARRAY_COLOR] = _c
 	a[Mesh.ARRAY_TEX_UV] = _u
-	a[Mesh.ARRAY_BONES] = _b
-	a[Mesh.ARRAY_WEIGHTS] = _w
+	if _far:
+		var c := PackedFloat32Array()
+		for i in _v.size():
+			c.append_array([float(_b[i * 4]), float(_b[i * 4 + 1]), _w[i * 4 + 1], 0.0])
+		a[Mesh.ARRAY_CUSTOM0] = c
+		a[Mesh.ARRAY_TEX_UV] = null
+	else:
+		a[Mesh.ARRAY_BONES] = _b
+		a[Mesh.ARRAY_WEIGHTS] = _w
 	a[Mesh.ARRAY_INDEX] = _i
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if _far else 0)
 	m.custom_aabb = AABB(Vector3(-1.2, -0.6, -1.2), Vector3(2.4, 3.2, 2.4))
 	return m

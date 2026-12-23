@@ -16,6 +16,8 @@ var bleeding := 0.0                # health a second
 var bad: Dictionary = {}           # zone -> times hit
 var _since := 99.0
 var _bleed_left := 0.0
+var _lately := 0.0                 # health lost in the last blow, which may be nine pellets
+var _lately_for := 0.0
 
 
 func down() -> bool:
@@ -27,19 +29,33 @@ static func harm(zone: int, energy: float) -> float:
 	return sqrt(energy) * PER_ROOT_J * float(ZONE[Targets.ZONES[zone]])
 
 
-func hurt(zone: int, amount: float) -> float:
+## window: s in which hits count as one blow.
+func hurt(zone: int, amount: float, window: float = 0.2) -> float:
 	var z: String = Targets.ZONES[zone]
 	bad[z] = int(bad.get(z, 0)) + 1
 	health = maxf(health - amount, 0.0)
 	worst = maxf(worst - amount * 0.35, 25.0)
 	_since = 0.0
+	_lately = _lately + amount if _lately_for > 0.0 else amount
+	if _lately_for <= 0.0:
+		_lately_for = window
 	if amount > 18.0:
 		bleeding = minf(bleeding + amount * 0.03, 4.0)
 		_bleed_left = BLEED_FOR
 	return amount
 
 
+func blow() -> float:
+	return _lately
+
+
+## They went over: the next blow starts from nothing.
+func spent() -> void:
+	_lately = 0.0
+
+
 func step(dt: float) -> void:
+	_lately_for -= dt
 	if down():
 		return
 	_since += dt

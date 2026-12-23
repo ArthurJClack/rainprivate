@@ -112,7 +112,7 @@ func _guest() -> void:
 	_going = true
 	await _until(func() -> bool: return int(steps[0]) > 640, 20.0)
 	await get_tree().create_timer(0.5).timeout
-	var out := {"steps": steps[0], "corrections": players.corrections, "worst": players.worst, "rtt": Net.clock.rtt, "others": play.people.shown.size() - 1}
+	var out := {"steps": steps[0], "corrections": players.corrections, "worst": players.worst, "rtt": Net.clock.rtt, "others": play.people.count() - 1}
 	# A wrong guess on purpose: put ourselves somewhere else and see the host pull us back.
 	var was := me.at()
 	me.put(was + Vector3(0.8, 0, 0))
