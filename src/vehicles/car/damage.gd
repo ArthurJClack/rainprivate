@@ -103,6 +103,30 @@ func restore(m: Dictionary) -> void:
 	car._twist_look()
 
 
+## As a body shop hands it back: straight wheels, arms and rack.
+func mend() -> void:
+	for i in 4:
+		flat_mm[i] = 0.0
+		arm[i] = 0.0
+		shaft[i] = 1.0
+		var w: Wheel = car.wheels[i]
+		w.rim_bend = 0.0
+		w.bent_toe = 0.0
+		w.bent_camber = 0.0
+		w.leak = 0.0
+		w.psi_cold = maxf(w.psi_cold, 32.0)
+		w.flat = false
+		_apply_arm(i)
+		_apply_flat(i)
+	_apply_shafts()
+	rack = 0.0
+	rack_pull = 0.0
+	shell = 1.0
+	car.twist_scale = 1.0
+	car._twist_look()
+	car.fluids.radiator_leak = 0.0
+
+
 # ------------------------------------------------------------------ per tick
 
 ## After the drivetrain substeps (so this tick's wheel spins and torques are in).

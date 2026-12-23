@@ -13,7 +13,7 @@ const AT := Vector3(49.6, 13.4, 118.0)
 
 var raw := {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "keys": false}
 var cmd := Cmd.new()
-var log_: Array = []                   # [unix time, x, y, z] of the car, as this machine shows it
+var log_: Array = []                   # [unix time, x, y, z, how close to another car] of the car, as this machine shows it
 
 
 func _ready() -> void:
@@ -95,11 +95,12 @@ func _compare(d: Dictionary, car: Cars.Row, b: Body) -> void:
 	check(log_.size() > 100, "the host watched (%d looks)" % log_.size())
 	if there.size() < 10 or log_.size() < 10:
 		return
-	# Two things apart: is it on the line, and how late. The clocks of two machines drift a few hundredths of a second
-	# against each other, which at 18 m/s is half a metre along the road and nothing anyone sees.
+	# Two things apart: is it on the line, and how late. That is one moment on an open road (players.view_tick) and another,
+	# about now, beside other cars, where a crash has to be where the driver sees it (Row.close). Each has to be steady.
 	var off := 0.0
-	var soonest := INF
-	var latest := 0.0
+	var soonest := [INF, INF]
+	var latest := [-INF, -INF]
+	var seen := [0, 0]
 	for k in range(0, log_.size(), 3):
 		var h: Array = log_[k]
 		if float(h[0]) < float(there[0][0]):
@@ -117,12 +118,24 @@ func _compare(d: Dictionary, car: Cars.Row, b: Body) -> void:
 				if a.distance_to(b2) < 0.1:
 					when = -1.0          # under 6 m/s "when" means nothing
 		off = maxf(off, near)
-		if when > 0.0:
-			soonest = minf(soonest, float(h[0]) - when)
-			latest = maxf(latest, float(h[0]) - when)
-	note("%.2f m off the line at worst, %.0f to %.0f ms late" % [off, soonest * 1000.0, latest * 1000.0])
+		var near_by := float(h[4])
+		if when > 0.0 and (near_by == 0.0 or near_by == 1.0):
+			var m := int(near_by)
+			var by := float(h[0]) - when
+			soonest[m] = minf(soonest[m], by)
+			latest[m] = maxf(latest[m], by)
+			seen[m] += 1
+	note("%.2f m off the line at worst" % off)
 	check(off < 0.25, "the host sees it on the same line (%.2f m off at worst)" % off)
-	check(latest < 0.3 and latest - soonest < 0.12, "a steady moment later (%.0f to %.0f ms)" % [soonest * 1000.0, latest * 1000.0])
+	check(seen[0] + seen[1] > 40, "enough looks at speed to tell (%d open road, %d beside others)" % seen)
+	for m in 2:
+		if seen[m] < 5:
+			continue
+		var a: float = soonest[m]
+		var z: float = latest[m]
+		var where: String = ["on an open road", "beside other cars"][m]
+		note("%s: %.0f to %.0f ms late, %d looks" % [where, a * 1000.0, z * 1000.0, seen[m]])
+		check(z < [0.25, 0.12][m] and z - a < 0.1, "a steady moment later %s (%.0f to %.0f ms)" % [where, a * 1000.0, z * 1000.0])
 	var last := Vector3(d.x, d.y, d.z)
 	check(car.at.distance_to(last) < 0.6, "where the car was left is where it stands (%.2f m)" % car.at.distance_to(last))
 	check(not car.far and int(car.riders.get(0, 0)) == 0, "and it's the host's again")
@@ -221,7 +234,7 @@ func _press_enter() -> void:
 
 func _note_down(r: Cars.Row, world: Node) -> void:
 	var p: Array = Array(world.call(&"to_world", r.car.position))
-	log_.append([Time.get_unix_time_from_system(), p[0], p[1], p[2]])
+	log_.append([Time.get_unix_time_from_system(), p[0], p[1], p[2], r.close])
 
 
 func _scene() -> String:

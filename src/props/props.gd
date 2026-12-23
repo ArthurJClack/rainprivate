@@ -6,6 +6,8 @@ extends Node
 ## The host's word counts, but nobody waits for it: whoever walks, drives or shoots into something moves it on their own
 ## machine at once, and what they see runs over into the host's version when they leave it alone.
 ##
+## Parts that came off cars share Game.props too, with much higher numbers: src/vehicles/scrap.gd.
+##
 ## A thing's number is its place in the list, +1 on the network and in Body.holds (0 = nothing).
 
 const Origin := preload("res://src/world/origin.gd")

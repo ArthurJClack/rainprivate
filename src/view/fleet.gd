@@ -12,6 +12,7 @@ const CarView := preload("res://src/view/car_view.gd")
 const Voices := preload("res://src/view/voices.gd")
 const CarSound := preload("res://src/view/car_sound.gd")
 const Cost := preload("res://src/core/cost.gd")
+const DentLook := preload("res://src/view/dent_look.gd")
 const NEAR := 45.0
 const SLACK := 4.0
 const ROOM := 128                  # far cars of one model
@@ -29,6 +30,7 @@ var _shut: Dictionary = {}         # car -> how far its doors were open
 var first := false                 # the camera is at our eyes
 var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
 var _slots: Dictionary = {}        # car -> [model, slot, where, look]
+var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
 
 
@@ -89,6 +91,7 @@ func update(delta: float, cam: Camera3D) -> void:
 		if r.car != null and d < (NEAR if v == null else NEAR + SLACK):
 			if v == null:
 				_free(r.id)
+				_clear(r.id)
 				v = CarView.new()
 				v.setup(r)
 				add_child(v)
@@ -107,6 +110,9 @@ func update(delta: float, cam: Camera3D) -> void:
 	for id: int in _slots.keys():
 		if not cars.rows.has(id):
 			_free(id)
+	for id: int in _wrecks.keys():
+		if not cars.rows.has(id):
+			_clear(id)
 	Cost.end(&"car_view", t0)
 	if voices != null:
 		var t1 := Cost.begin()
@@ -192,7 +198,47 @@ func _doors(r: Cars.Row) -> PackedFloat32Array:
 	return out
 
 
+func _clear(id: int) -> void:
+	if _wrecks.has(id):
+		(_wrecks[id][0] as Node).queue_free()
+		_wrecks.erase(id)
+
+
+## The far mesh with this car's own dents. One draw each, but there are never many.
+func _wreck(r: Cars.Row, xf: Transform3D, bits: int) -> void:
+	var w: Array = _wrecks.get(r.id, [])
+	if w.is_empty():
+		_free(r.id)
+		var n := MeshInstance3D.new()
+		n.mesh = CarMesh.far_of(r.model)
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://src/render/car.gdshader")
+		var c := Models.color(r.model, r.color)
+		mat.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
+		n.material_override = mat
+		add_child(n)
+		w = [n, null, 0, -1]
+		_wrecks[r.id] = w
+	var node: MeshInstance3D = w[0]
+	node.transform = xf
+	var m: ShaderMaterial = node.material_override
+	if w[1] != r.shape or int(w[2]) != r.shape.number:
+		w[1] = r.shape
+		w[2] = r.shape.number
+		DentLook.dress(m, r.shape, DentLook.texture(r.shape))
+		DentLook.out(m, r.shape)
+	if int(w[3]) != bits:
+		w[3] = bits
+		m.set_shader_parameter("lamps", Vector4((bits & 3) * 0.5, (bits >> 2 & 3) * 0.6, bits >> 4 & 1, bits >> 5 & 1))
+		m.set_shader_parameter("more", Vector4(bits >> 6 & 1, 0.0, bits >> 7 & 1, 0.3))
+
+
 func _far(r: Cars.Row, xf: Transform3D) -> void:
+	if r.shape != null and r.shape.number > 0:
+		_wreck(r, xf, _bits(r))
+		return
+	_clear(r.id)
 	var s: Array = _slots.get(r.id, [])
 	var bits := _bits(r)
 	if s.is_empty():

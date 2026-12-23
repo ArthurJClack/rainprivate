@@ -78,6 +78,7 @@ func _host() -> void:
 	# Two guests: the host only passes it on.
 	var from := AT + Vector3.UP * 0.6
 	cars.put(g, from, Quaternion())    # out of the way first
+	cars.bodywork.deal(g, cars.Dents.fix(g.model))
 	await get_tree().create_timer(1.5).timeout
 	var o := cars.add("overlook", 3, _down(GAP), 0.0)
 	cars.put(h, _down(GAP * 2.8) + Vector3.UP * 0.5, Quaternion())
@@ -95,7 +96,7 @@ func _host() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT + "4"))
 	check(d is Dictionary and float(d.most) > 6.0 and Vector3(d.at[0], d.at[1], d.at[2]).distance_to(o.at) < 0.4, "whoever sat in it felt it too (%s)" % str(d))
 	OS.kill(pid2)
-	check(cars.refused == 0 and cars.bumps.refused == 0, "nothing anyone said was refused (%d, %d)" % [cars.refused, cars.bumps.refused])
+	check(cars.refused == 0 and cars.bumps.refused == 0 and cars.bodywork.refused == 0, "nothing anyone said was refused (%d, %d, %d)" % [cars.refused, cars.bumps.refused, cars.bodywork.refused])
 	OS.kill(pid)
 	Game.to_menu()
 	await get_tree().process_frame
@@ -105,6 +106,8 @@ func _host() -> void:
 ## One at the start and the other GAP up the street. The guest's is moved the way the host corrects a driver.
 func _line_up(back: Cars.Row, front: Cars.Row) -> void:
 	raw.brake = 0.0
+	for r: Cars.Row in [back, front]:
+		cars.bodywork.deal(r, cars.Dents.fix(r.model))      # or they would limp into the next one
 	for r: Cars.Row in [back, front]:
 		var at := (AT if r == back else _down(GAP)) + Vector3.UP * 0.6
 		cars.put(r, at, Quaternion())
@@ -155,6 +158,11 @@ func _round(k: int, what: String, hitter: Cars.Row, hit: Cars.Row, throttle: flo
 	note("%s here, %s there" % [_at(ids.find(hit.id)), str(d.b)])
 	check(a < 0.4 and b < 0.4, "both machines have them in the same places (%.2f and %.2f m)" % [a, b])
 	check(hitter.at.distance_to(hit.at) > 3.0, "and not in each other")
+	check(hitter.shape != null and hit.shape != null and _dents(hitter) == String(d.da) and _dents(hit) == String(d.db), "both are dented, and the same on both machines (%s %s, there %s %s)" % [_dents(hitter), _dents(hit), d.da, d.db])
+
+
+static func _dents(r: Cars.Row) -> String:
+	return "as new" if r.shape == null else "%d:%08x" % [r.shape.number, hash([r.shape.grid, r.shape.parts, r.shape.panes, r.shape.lamps]) & 0xffffffff]
 
 
 func _guest() -> void:
@@ -184,6 +192,8 @@ func _guest() -> void:
 					ids[1] = r.id
 		var hitter: Cars.Row = cars.rows[ids[2] if k == 2 else ids[0]]
 		var hit: Cars.Row = cars.rows[[ids[1], ids[2], ids[0], ids[1]][k]]
+		if k == 2:                     # as if it had only just come into view: it has to ask
+			hitter.shape = null
 		var out := {"before": 0.0, "after": 0.0, "other": 0.0}
 		var met := -1.0
 		var t := 0.0
@@ -216,6 +226,8 @@ func _guest() -> void:
 		out.vb = hit.vel.length()
 		out.loose = [hit.loose, hit.struck, hit.firm, hit.close]
 		out.told = cars.bumps.told
+		out.da = _dents(hitter)
+		out.db = _dents(hit)
 		out.taken = cars.bumps.taken
 		var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 		f.store_string(JSON.stringify(out, "", true, true))

@@ -6,7 +6,11 @@ const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
+const Dents := preload("res://src/vehicles/dents.gd")
+const DentLook := preload("res://src/view/dent_look.gd")
 const F := Cars.F
+const P := Dents.Part
+const Hang := Dents.Hang
 const SWING := 1.12                # rad a door opens
 const SPEEDO := 62.6               # m/s at the end of the dial: 140 mph
 const TACHO := 9000.0
@@ -20,19 +24,22 @@ var _wheels: Array[MeshInstance3D] = []
 var _doors: Array[Node3D] = []
 var _open := PackedFloat32Array()
 var _rim: MeshInstance3D
+var _lids: Dictionary = {}         # Dents.Part -> the piece
+var _hung: Array = []              # [material, where it sits, is it glass] of everything that dents
+var _plain := ShaderMaterial.new() # wheels and the steering wheel: no dents
+var _seen: Array = [null, 0]       # the dents on it now, and which blow
+var _sway := 0.0                   # rad: how loose things swing, from the car's own movement
+var _sway_v := 0.0
+var _was_v := Vector3.ZERO
 var _lamps := Vector4(-1, 0, 0, 0)
 var _dash := Vector4(-1, 0, 0, 0)
 var _more := Vector4(-1, 0, 0, 0)
-static var _glass: ShaderMaterial
 
 
 func setup(p_row: Cars.Row) -> void:
 	row = p_row
 	car = row.car
 	_parts = CarMesh.of(row.model)
-	if _glass == null:
-		_glass = ShaderMaterial.new()
-		_glass.shader = preload("res://src/render/car_glass.gdshader")
 	_paint.shader = preload("res://src/render/car.gdshader")
 	var c := Models.color(row.model, row.color)
 	_paint.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
@@ -41,20 +48,93 @@ func setup(p_row: Cars.Row) -> void:
 	_more = Vector4(0, 0, 0, 0.12 + 0.5 * (hash(row.id) & 255) / 255.0)
 	_paint.set_shader_parameter("more", _more)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_plain = _paint.duplicate()
+	_hung.append([_paint, Vector3.ZERO, false])
 	_piece(_parts.body, _paint, self)
-	_piece(_parts.glass, _glass, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_window(_parts.glass, Vector3.ZERO, self)
+	for l: Array in [[P.HOOD, "hood"], [P.TRUNK, "trunk"], [P.FRONT, "front"], [P.REAR, "rear"]]:
+		if _parts.has(l[1]):
+			var o: Dictionary = _parts[l[1]]
+			_lids[l[0]] = _piece(o.mesh, _coat(o.at), self)
+			(_lids[l[0]] as Node3D).position = o.at
 	for d: Dictionary in _parts.doors:
 		var hinge := Node3D.new()
 		hinge.position = d.at
 		add_child(hinge)
-		_piece(d.mesh, _paint, hinge)
-		_piece(d.glass, _glass, hinge).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_piece(d.mesh, _coat(d.at), hinge)
+		_window(d.glass, d.at, hinge)
 		_doors.append(hinge)
 	_open.resize(_doors.size())
 	for i in 4:
-		_wheels.append(_piece(_parts.wheels[i / 2], _paint, self))
-	_rim = _piece(_parts.rim.mesh, _paint, self)
+		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
+	_rim = _piece(_parts.rim.mesh, _plain, self)
 	_rim.position = _parts.rim.at
+
+
+## The paint again, for a piece that sits somewhere else.
+func _coat(at: Vector3) -> ShaderMaterial:
+	var m: ShaderMaterial = _plain.duplicate()
+	_hung.append([m, at, false])
+	return m
+
+
+func _window(mesh: ArrayMesh, at: Vector3, to: Node3D) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/render/car_glass.gdshader")
+	_hung.append([m, at, true])
+	_piece(mesh, m, to).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Its dents, if they changed.
+func _bend() -> void:
+	var s: Dents = row.shape
+	if _seen[0] == s and (s == null or int(_seen[1]) == s.number):
+		return
+	_seen = [s, s.number if s != null else 0]
+	var tex: Texture3D = DentLook.texture(s) if s != null else null
+	for h: Array in _hung:
+		DentLook.dress(h[0], s, tex, h[1])
+		DentLook.holes(h[0], s, Dents.WIND if bool(h[2]) else 255)
+		if bool(h[2]):
+			(h[0] as ShaderMaterial).set_shader_parameter("panes", s.panes if s != null else 0)
+	DentLook.out(_paint, s)
+
+
+func _state(p: int) -> int:
+	return row.shape.part(p) if row.shape != null else Hang.ON
+
+
+## What came loose hangs, swings and rattles; what came off is gone.
+func _hang(delta: float) -> void:
+	var side := clampf((row.vel - _was_v).dot(basis.x) / maxf(delta, 0.001), -25.0, 25.0)
+	_was_v = row.vel
+	_sway_v += (-_sway * 60.0 - _sway_v * 3.0 + side * 1.2) * delta
+	_sway = clampf(_sway + _sway_v * delta, -0.5, 0.5)
+	var fast := clampf(row.vel.length() / 25.0, 0.0, 1.0)
+	var rattle := sin(Time.get_ticks_msec() * 0.031) * 0.02 * fast
+	for p: int in _lids:
+		var n: Node3D = _lids[p]
+		var how := _state(p)
+		n.visible = how != Hang.OFF
+		if how != Hang.LOOSE:
+			n.basis = Basis()
+			continue
+		match p:
+			P.HOOD: n.basis = Basis(Vector3.RIGHT, 0.13 + 0.16 * fast + rattle + absf(_sway) * 0.2)
+			P.TRUNK: n.basis = Basis(Vector3.RIGHT, -0.32 - absf(_sway) * 0.4 - rattle)
+			_:
+				# One end let go.
+				var end := -1.0 if hash(row.id + p) & 1 else 1.0
+				var o: Vector3 = _parts["front" if p == P.FRONT else "rear"].at
+				var pin := Vector3(end * float(Models.row(row.model).shape.width) * 0.42, 0, 0)
+				var turn := Basis(Vector3.BACK, end * (0.13 + rattle + _sway * 0.15))
+				n.transform = Transform3D(turn, o + pin - turn * pin)
+	for i in _doors.size():
+		var how := _state(i)
+		_doors[i].visible = how != Hang.OFF
+		if how == Hang.LOOSE:
+			var s := float(_parts.doors[i].side)
+			_doors[i].rotation.y = s * maxf(SWING * _open[i], clampf(0.16 + _sway * s * 1.6 + rattle, 0.03, 0.9))
 
 
 func _piece(mesh: ArrayMesh, m: Material, to: Node3D) -> MeshInstance3D:
@@ -83,15 +163,18 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 	if more != _more:
 		_more = more
 		_paint.set_shader_parameter("more", more)
+	_bend()
 	_beam(on)
 	for i in 4:
 		var w := car.wheels[i]
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var turn := Basis(Vector3.UP, w.steer_angle) * Basis(Vector3.BACK, deg_to_rad(w.camber + w.bent_camber) * -side) * Basis(Vector3.UP, PI if side < 0.0 else 0.0) * Basis(Vector3.RIGHT, w.spin_angle * -side)
+		var turn := Basis(Vector3.UP, w.steer_angle) * Basis(Vector3.BACK, deg_to_rad(w.camber + w.bent_camber + (w.arm_camber if _state(P.WHEEL0 + i) != Hang.LOOSE else 11.0)) * -side) * Basis(Vector3.UP, PI if side < 0.0 else 0.0) * Basis(Vector3.RIGHT, w.spin_angle * -side)
+		_wheels[i].visible = _state(P.WHEEL0 + i) != Hang.OFF
 		_wheels[i].transform = Transform3D(turn, Vector3(w.position.x, w.position.y - w.susp_length, w.position.z))
 	for i in _doors.size():
 		_open[i] = lerpf(_open[i], doors[i] if i < doors.size() else 0.0, 1.0 - exp(-14.0 * delta))
 		_doors[i].rotation.y = float(_parts.doors[i].side) * SWING * _open[i]
+	_hang(delta)
 	_rim.basis = Basis(Vector3.RIGHT, -float(_parts.rim.tilt)) * Basis(Vector3.BACK, -rim_angle())
 	if d < 6.0:
 		var dash := Vector4(absf(car.speed) / SPEEDO, car.rpm() / TACHO, car.drivetrain.redline / TACHO, car.fuel_l / car.fuel_tank)
@@ -114,7 +197,8 @@ func ajar() -> float:
 
 
 func _beam(on: int) -> void:
-	if on == 0:
+	var dead := row.shape.lamps & 3 if row.shape != null else 0
+	if on == 0 or dead == 3:
 		if beam != null:
 			beam.visible = false
 		return
@@ -126,7 +210,9 @@ func _beam(on: int) -> void:
 		beam.position = Vector3(0, float(Models.row(row.model).shape.hood[0]) - float(Models.row(row.model).shape.ride) - 0.05, float(Models.row(row.model).shape.nose) - 0.05)
 		add_child(beam)
 	beam.visible = true
-	beam.light_energy = 45.0 if on == 1 else 90.0          # it comes in flat: most of it is lost on the road
+	# It comes in flat: most of it is lost on the road.
+	beam.light_energy = (45.0 if on == 1 else 90.0) * (1.0 if dead == 0 else 0.55)
+	beam.position.x = 0.0 if dead == 0 else (0.55 if dead == 1 else -0.55)
 	beam.spot_range = 38.0 if on == 1 else 85.0
 	beam.spot_angle = 40.0 if on == 1 else 28.0
 	beam.rotation.x = -0.10 if on == 1 else -0.03

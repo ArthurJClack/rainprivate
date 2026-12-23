@@ -28,7 +28,7 @@ the listener and muffled when something is in between or the windows are up.
 Tests: `car_drive` (against numbers recorded in Shitbox), `car` (gearboxes, getting in and out, being hit, a wet slide, laps of the waterfront) and `car_net`
 (two processes, 150 ms, 2% loss). Pictures: `tools/shots/cars.tscn`, `driving.tscn`. `tools/shots/engines.tscn` writes each engine to a .wav.
 
-Not here yet: contact between two players' cars (1.6), traffic (1.7), bodies that bend (1.8d; damage counts already, but doesn't show), locked doors (1.21).
+Not here yet: locked doors (1.21).
 
 ## Cars that hit each other online
 `src/vehicles/bumps.gd`. Each machine works out a crash with its own car in it at once:

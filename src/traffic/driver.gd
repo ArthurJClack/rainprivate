@@ -5,6 +5,8 @@ extends RefCounted
 const Ways := preload("res://src/traffic/ways.gd")
 const Pilot := preload("res://src/vehicles/pilot.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
+const Dents := preload("res://src/vehicles/dents.gd")
+const Models := preload("res://src/vehicles/models.gd")
 
 var town                               # src/traffic/town.gd
 var row
@@ -54,7 +56,7 @@ func _plan(c: Car) -> void:
 	_t = 0.0
 	pilot = null
 	wait = 4.0
-	if tries > 3 or c.basis.y.y < 0.6 or not _runs(c):
+	if tries > 3 or c.basis.y.y < 0.6 or not _runs(c) or _done_for():
 		_leave(c)
 		return
 	var ahead: Vector3 = -c.basis.z
@@ -85,6 +87,17 @@ func _plan(c: Car) -> void:
 		m += 6.0
 	if pilot.points.size() < 2:
 		_leave(c)
+
+
+## Would anyone still drive this?
+func _done_for() -> bool:
+	var s: Dents = row.shape
+	if s == null:
+		return false
+	for i in 4:
+		if s.part(Dents.Part.WHEEL0 + i) != Dents.Hang.ON:
+			return true
+	return s.pane(Dents.WIND) == Dents.Pane.GONE or s.moved(Vector3(0, 0.1, float(Models.row(row.model).shape.nose))).z > 0.42
 
 
 static func _runs(c: Car) -> bool:

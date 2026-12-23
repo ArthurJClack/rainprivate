@@ -21,6 +21,8 @@ const GunHud := preload("res://src/ui/gun_hud.gd")
 const Prompts := preload("res://src/ui/prompts.gd")
 const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
+const Scrap := preload("res://src/vehicles/scrap.gd")
+const ScrapView := preload("res://src/view/scrap_view.gd")
 const CarHud := preload("res://src/ui/car_hud.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
@@ -49,6 +51,8 @@ var drive := Drive.new()
 var fleet: Fleet
 var props: Props
 var things: Things
+var scrap: Scrap                   # what came off cars
+var pieces: ScrapView
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -90,6 +94,9 @@ func _ready() -> void:
 	props.setup(world, players, cars, players.spots.data.get("props", []))
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
+	scrap = Scrap.new()
+	scrap.setup(world, players, cars)
+	add_child(scrap)
 	if players.spots.data.has("roads"):
 		town = Town.new()
 		town.setup(cars, players, players.spots.data.roads)
@@ -120,6 +127,14 @@ func _ready() -> void:
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
+	pieces = ScrapView.new()
+	pieces.world = world
+	pieces.players = players
+	pieces.cars = cars
+	pieces.scrap = scrap
+	pieces.things = things
+	pieces.guns = guns
+	world.add_child(pieces)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -197,6 +212,7 @@ func _process(delta: float) -> void:
 		_look(me)
 	guns.update(delta)
 	things.update(delta, cam.position)
+	pieces.update(cam.position)
 	var p := me.at()
 	hud.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
@@ -247,6 +263,8 @@ func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet:
 		props.blow(at, -normal * 32.0, Props.BLOW)
 	else:
 		props.blow(at, bullet.vel * bullet.mass * 1.5, bullet.energy())
+		if what == "in" and material in ["glass", "sheet_metal"]:
+			cars.bodywork.shot(at, bullet.vel)
 
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.

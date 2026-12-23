@@ -353,6 +353,9 @@ static func material_of(h: Dictionary) -> String:
 	var c := h.collider as Object
 	if c == null:
 		return "concrete"
+	if c.has_meta(&"shapes"):
+		var each: Array = c.get_meta(&"shapes")
+		return String(each[int(h.shape)]) if int(h.shape) < each.size() else "sheet_metal"
 	if c.has_meta(&"material"):
 		return String(c.get_meta(&"material"))
 	if not c.has_meta(&"kinds"):

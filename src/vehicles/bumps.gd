@@ -222,6 +222,7 @@ func _take(r, by: int, dv: Vector3, spin: Vector3) -> void:
 	r.car.wake()
 	r.car.linear_velocity += way * rest
 	r.car.angular_velocity += spin * (rest / dv.length())
+	cars.bodywork.told_of(r, r.car.basis.inverse() * (way * rest))
 
 
 ## A loose car's own step: Jolt has it, and it is led to where its machine says it is the more the longer the hit is ago.

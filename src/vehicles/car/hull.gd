@@ -16,13 +16,39 @@ static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
 	var low := INF
 	for c: Dictionary in boxes:
 		low = minf(low, float(c.offset[1]) - float(c.size[1]) * 0.5)
+	var made: Array = []
 	for c: Dictionary in boxes:
 		var size := Vector3(float(c.size[0]), float(c.size[1]), float(c.size[2]) * SHELL_TUCK)
 		var at := Vector3(float(c.offset[0]), float(c.offset[1]) + SHELL_LIFT, float(c.offset[2]))
 		var cs := CollisionShape3D.new()
-		cs.shape = shell_hull(size, at, wheelbase) if at.y - size.y * 0.5 - SHELL_LIFT < low + 0.1 else cabin_hull(size)
+		var lower := at.y - size.y * 0.5 - SHELL_LIFT < low + 0.1
+		cs.shape = shell_hull(size, at, wheelbase) if lower else cabin_hull(size)
+		made.append("sheet_metal" if lower else "glass")
 		cs.position = at
+		cs.set_meta(&"new", (cs.shape as ConvexPolygonShape3D).points)
 		car.add_child(cs)
+	car.set_meta(&"shapes", made)       # what a bullet finds
+
+
+## The hulls as a crash left them. moved(point) -> how far it was pushed; none: as new.
+static func bend(car: Node3D, moved: Callable) -> void:
+	for cs: Node in car.get_children():
+		if not cs is CollisionShape3D or not cs.has_meta(&"new"):
+			continue
+		var at: Vector3 = (cs as CollisionShape3D).position
+		var pts: PackedVector3Array = cs.get_meta(&"new")
+		var most := 0.0
+		var now := pts.duplicate()
+		for i in pts.size():
+			var d: Vector3 = moved.call(pts[i] + at) if moved.is_valid() else Vector3.ZERO
+			now[i] += d
+			most = maxf(most, d.length())
+		if most < 0.03 and not cs.has_meta(&"bent"):
+			continue
+		cs.set_meta(&"bent", true)
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = now
+		(cs as CollisionShape3D).shape = hull
 
 
 ## The lower shell as a convex hull: the stated box (`size` at `off`, body space, front is -z), with

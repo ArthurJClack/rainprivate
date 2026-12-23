@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // 0 paint, 1 plain, 2 metal, 3 headlamp, 4 tail lamp and brake, 5 left and 6 right signal, 7 reversing lamp, 8 the dials
 // (UV over both), 9 third brake lamp, 10 stripes: paint when `stripe` is black.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/dents.gdshaderinc"
 
 uniform vec3 paint = vec3(0.3);
 uniform vec3 stripe = vec3(0.0);
@@ -11,16 +12,25 @@ uniform vec4 lamps = vec4(0.0);         // head, tail, left, right: 0 .. 1, brak
 uniform vec4 more = vec4(0.0);          // reverse, dash light, brake, dirt
 uniform vec4 dials = vec4(0.0);         // speed and revs as a share of the scale, where red starts, fuel
 uniform float wetness = 0.45;
+uniform int dead = 0;                    // lamps that are broken: head left, right, tail left, right
 uniform bool many = false;              // one of a MultiMesh: INSTANCE_CUSTOM = paint, and lamps as bits
 varying flat float what;
 varying flat vec3 coat_;
 varying flat vec4 lit;
 varying flat vec4 extra;
 varying vec3 rest;
+varying float crumpled;
 
 void vertex() {
 	what = UV2.x;
 	rest = VERTEX;
+	crumpled = 0.0;
+	if (dented) {
+		crumpled = dent(VERTEX, NORMAL);
+		// Sheet metal doesn't bend smoothly.
+		vec3 p = rest + part_at;
+		VERTEX += NORMAL * (vnoise(vec2(p.x * 6.0 + p.y * 5.0, p.z * 6.0 - p.y * 4.0)) - 0.5) * 0.13 * crumpled;
+	}
 	coat_ = paint;
 	lit = lamps;
 	extra = more;
@@ -61,6 +71,12 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.4;
 	bool coat = what < 0.5 || what > 9.5;
+	vec3 where = rest + part_at;
+	if (crumpled > 0.02) {                               // creases
+		vec3 f = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		f *= sign(dot(f, NORMAL) + 1e-6);
+		NORMAL = normalize(mix(NORMAL, f, clamp(crumpled * 1.6, 0.0, 0.85)));
+	}
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 		if (coat || what > 1.5) {                    // the inside of a panel: trim
@@ -80,9 +96,23 @@ void fragment() {
 		SPECULAR = 0.62;
 		METALLIC = 0.12 * (1.0 - dirt);
 		c *= 1.0 - 0.2 * drops;
+		// Scraped to the primer, and to the steel where it folded.
+		float along = where.x + where.z;                 // scratches run along, not in blots
+		float marks = (vnoise(vec2(where.y * 42.0, along * 4.0)) - 0.5) * 0.65 + (vnoise(vec2(where.y * 140.0, along * 9.0)) - 0.5) * 0.45 + (vnoise(where.zx * 7.0 + where.y * 9.0) - 0.5) * 0.3;
+		float worn = crumpled * 0.62 + marks * smoothstep(0.03, 0.3, crumpled);
+		float primer = smoothstep(0.46, 0.56, worn);
+		float steel = smoothstep(0.62, 0.72, worn + (vnoise(where.zy * 31.0 + where.x * 19.0) - 0.5) * 0.3);
+		c = mix(c, vec3(0.16, 0.155, 0.15), primer);
+		c = mix(c, vec3(0.30, 0.29, 0.28), steel);
+		rough = mix(rough, 0.62, max(primer, steel));
+		METALLIC = mix(METALLIC, 0.7, steel);
 	} else if (what > 1.5 && what < 2.5) {
 		METALLIC = 0.75;
 		SPECULAR = 0.6;
+	} else if (what < 6.5 && what > 2.5 && ((dead >> ((where.z < 0.0 ? 0 : 2) + (where.x < 0.0 ? 0 : 1))) & 1) == 1) {
+		// Nothing left of it but the bowl and some splinters.
+		c = mix(vec3(0.02), COLOR.rgb * 0.6, step(0.72, vnoise(where.xy * 60.0)));
+		rough = 0.5;
 	} else if (what < 3.5 && what > 2.5) {
 		// A bowl behind ribbed glass.
 		float rib = 0.75 + 0.25 * sin(rest.x * 260.0) * fade(d, 3.0, 12.0);
@@ -106,6 +136,12 @@ void fragment() {
 		rough = 0.5;
 	} else if (what > 8.5) {
 		shine = extra.z * 4.0;
+	}
+	if (hole_count > 0) {
+		float h = hole(where);
+		float ring = 0.011 + 0.004 * vnoise(where.zy * 300.0 + where.x * 200.0);
+		c = mix(c, vec3(0.36), step(h, ring) * step(what, 2.5));
+		c = mix(c, vec3(0.0), step(h, 0.0065));
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

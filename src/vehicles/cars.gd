@@ -20,13 +20,15 @@ const Ids := preload("res://src/core/ids.gd")
 const Cells := preload("res://src/world/cells.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Bumps := preload("res://src/vehicles/bumps.gd")
+const Bodywork := preload("res://src/vehicles/bodywork.gd")
+const Dents := preload("res://src/vehicles/dents.gd")
 const NEAR := 130.0                # m from a player within which a car is simulated
 const KEEP := 160.0
 const REACH := 1.5                 # m to the spot beside a door
-const LOOK := 22                   # bytes of look()
+const LOOK := 23                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
-const PACKET := 50                 # bytes of what a driver sends
+const PACKET := 51                 # bytes of what a driver sends
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 3                   # ticks between shares
 
@@ -50,6 +52,7 @@ class Row:
 	var kept: Dictionary = {}      # Car.state() from when it was last simulated
 	var riders: Dictionary = {}    # seat -> player
 	var far := false               # host: its driver sits at another machine, which does the physics
+	var shape: Dents = null        # its dents, or null: as new
 	var look := PackedByteArray()  # the last one, ours or theirs
 	var signals := 0               # F.LEFT, F.RIGHT or both
 	var horn := false
@@ -80,6 +83,7 @@ var handling := Handling.new()
 var near_: Array = []              # rows with a car
 var refused := 0                   # host: packets nobody believed
 var bumps := Bumps.new()
+var bodywork := Bodywork.new()
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _turn := 0                     # which rows get looked at this step
 var _step := 0
@@ -98,6 +102,7 @@ func _ready() -> void:
 	Net.calls.on(&"car_state", _state_came, true)
 	Net.calls.on(&"car_back", _put_back)
 	bumps.setup(self)
+	bodywork.setup(self)
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).rides = self)
 	for b: Body in players.bodies.values():
 		b.rides = self
@@ -116,6 +121,7 @@ func _exit_tree() -> void:
 	Net.calls.off(&"car_state")
 	Net.calls.off(&"car_back")
 	bumps.close()
+	bodywork.close()
 	if Net.is_host():
 		for id: int in rows:
 			_keep(rows[id])
@@ -142,6 +148,10 @@ func _open() -> void:
 		if not r.kept.is_empty():      # nobody is in it any more
 			r.kept.running = false
 			r.kept.rpm = 0.0
+		if s.get("dents") is PackedByteArray and not (s.dents as PackedByteArray).is_empty():
+			r.shape = Dents.new(r.model)
+			if not r.shape.restore(s.dents):
+				r.shape = null
 		_add(r)
 	if have.is_empty():
 		_park()
@@ -198,6 +208,7 @@ func remove(id: int) -> void:
 	r.pilot = null                 # it knows its car too: neither would ever be let go
 	r.trip = null
 	rows.erase(id)
+	bodywork.forget(id)
 	Game.cars.drop(id)
 	Game.state.entities.remove(id)
 
@@ -211,12 +222,12 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "state": r.kept}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 
 # ----------------------------------------------------------------------------------------------------- what others see
-## [model, color, turn x3, spin x3, steer, rpm, gear, lever, pedals, flags, windows, riders x4]
+## [model, color, turn x3, spin x3, steer, rpm, gear, lever, pedals, flags, windows, riders x4, blows]
 static func look(r: Row) -> PackedByteArray:
 	var x := PackedByteArray()
 	x.resize(LOOK)
@@ -239,6 +250,7 @@ static func look(r: Row) -> PackedByteArray:
 			x[18 + s] = int(r.riders[s])
 	if r.npc and x[18] == 0:
 		x[18] = NPC
+	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
 
@@ -260,6 +272,7 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 	x[15] = (6 if a > 0.3 else (2 if v > 1.0 else 0)) | (8 << 4 if a < -0.6 else 0)
 	x[16] = (1 if night else 0) | r.signals | (F.BRAKE if a < -0.6 or v < 0.1 else 0) | (F.HORN if r.honk > 0.0 else 0) | F.RUNNING
 	x[18] = NPC
+	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
 
@@ -300,6 +313,7 @@ func _went(id: int) -> void:
 	if rows.has(id):
 		_drop_car(rows[id])
 		rows.erase(id)
+		bodywork.forget(id)
 
 
 func _riders_of(r: Row) -> void:
@@ -322,6 +336,7 @@ func _physics_process(dt: float) -> void:
 		_change(drives)
 	_near(dt)
 	bumps.step(dt)
+	bodywork.step(dt)
 	for r: Row in near_:
 		_run(r, dt)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
@@ -478,8 +493,11 @@ func _make(r: Row) -> void:
 		c.engine_off()                 # parked; one that idles never goes to sleep
 		c.park()
 	c.asleep = true
-	c.impact.connect(func(dv: float, l: Vector3) -> void: hit.emit(r, dv, r.at + Basis(r.q) * (l.normalized() * -1.5)))
+	c.impact.connect(func(dv: float, l: Vector3) -> void:
+		hit.emit(r, dv, r.at + Basis(r.q) * (l.normalized() * -1.5))
+		bodywork.felt(r, l))
 	r.car = c
+	bodywork.fit(r)
 	near_.append(r)
 	appeared.emit(r)
 
@@ -720,6 +738,7 @@ func _share(_dt: float) -> void:
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 else 0))
+		x[22] = r.shape.number if r.shape != null else 0
 		r.look = x
 		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at
 		var on := Game.cars.position(r.id, Clock.tick_count)

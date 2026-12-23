@@ -241,6 +241,14 @@ func _piece(at: Vector3, v: Vector3, size: Vector3, c: Color, floor_: float) -> 
 	_flying = true
 
 
+## Glass out of a car: n crumbs from around `at`, going with it. Local.
+func crumbs(at: Vector3, spread: Vector3, v: Vector3, n: int, floor_: float) -> void:
+	for i in n:
+		var off := Vector3(_dice.randf_range(-1, 1), _dice.randf_range(-1, 1), _dice.randf_range(-1, 1))
+		var s := _dice.randf_range(0.008, 0.028)
+		_piece(at + off * spread, v * _dice.randf_range(0.5, 1.0) + off * 1.6 + Vector3.UP * 0.6, Vector3(s, s * 0.6, s), Color(0.34, 0.42, 0.40) * _dice.randf_range(0.7, 1.3), floor_)
+
+
 func _fly(delta: float) -> void:
 	if not _flying:
 		return
@@ -330,7 +338,7 @@ func _spray(delta: float, eye: Vector3) -> void:
 	var beat := _drip
 	_drip = 0.0
 	var shown := 0
-	for i: int in (props.moved.keys() if Net.is_host() else Game.props.ids().map(func(id: int) -> int: return id - 1)):
+	for i: int in (props.moved.keys() if Net.is_host() else Game.props.ids().map(func(id: int) -> int: return id - 1).filter(func(i: int) -> bool: return i < props.list.size())):
 		if props.flags(i) & Props.F.JET == 0:
 			continue
 		var at := props.home[i].origin

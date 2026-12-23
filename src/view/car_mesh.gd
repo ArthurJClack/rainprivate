@@ -6,6 +6,7 @@ extends RefCounted
 ## Worked out in m above the road, minus z forward; _put() moves it down to the car's own zero.
 
 const Models := preload("res://src/vehicles/models.gd")
+const Dents := preload("res://src/vehicles/dents.gd")
 const PAINT := 0.0
 const PLAIN := 1.0
 const METAL := 2.0
@@ -17,6 +18,8 @@ const BACKUP := 7.0
 const DIALS := 8.0
 const THIRD := 9.0
 const STRIPE := 10.0
+const RIM := 0.93                  # how much of its width the hood and the trunk lid take
+const LIP := 0.05                  # m of the body in front of the hood and behind the trunk
 const BLACK := Color(0.012, 0.012, 0.013)
 const TRIM := Color(0.022, 0.022, 0.024)
 const SEAT := Color(0.05, 0.048, 0.045)
@@ -48,7 +51,8 @@ var up_: Array = UP_FULL
 var _group := 0
 
 
-## {body, glass, doors: [{mesh, glass, at, side}], rim: {mesh, at, tilt}, wheels: [mesh front, rear]}
+## {body, glass, doors: [{mesh, glass, at, side}], hood, trunk (or none), front, rear: {mesh, at}, rim: {mesh, at, tilt},
+## wheels: [mesh front, rear]}. at: where the piece turns, in the car's own space.
 static func of(car: String) -> Dictionary:
 	if not _done.has(car):
 		var b := new()
@@ -94,12 +98,26 @@ func _build(car: String) -> Dictionary:
 		_door_bits(t, d)
 		out.doors.append({"mesh": _made(t), "glass": _made(g), "at": _off - Vector3(0, ride, 0), "side": d.side})
 		_off = Vector3.ZERO
+	out.hood = _piece_of(Vector3(0, _shoulder(float(s.cowl[0])), float(s.cowl[0])), _hood)
+	if Dents.trunk(id):
+		out.trunk = _piece_of(Vector3(0, _shoulder(float(s.deck[0])), float(s.deck[0])), _trunk)
+	out.front = _piece_of(Vector3(0, lerpf(_sill(_nose()), _shoulder(_nose()), 0.3), _nose()), _bumper.bind(-1.0))
+	out.rear = _piece_of(Vector3(0, lerpf(_sill(_back()), _shoulder(_back()), 0.3), _back()), _bumper.bind(1.0))
 	for i in 2:
 		var ax: Dictionary = spec.front if i == 0 else spec.rear
 		out.wheels.append(_wheel(float(ax.radius), float(ax.width)))
 	var rim := Models.rim(id)
 	out.rim = {"mesh": _rim(float(rim[2])), "at": rim[0], "tilt": rim[1]}
 	return out
+
+
+## Something that can come off: built around the point `at` it hangs from.
+func _piece_of(at: Vector3, build: Callable) -> Dictionary:
+	_off = at
+	var t := _new_tool()
+	build.call(t)
+	_off = Vector3.ZERO
+	return {"mesh": _made(t), "at": at - Vector3(0, ride, 0)}
 
 
 func _new_tool() -> SurfaceTool:
@@ -296,11 +314,15 @@ func _sides(t: SurfaceTool, only: Array, body: bool) -> void:
 
 ## Hood, trunk lid or bed, roof.
 func _tops(t: SurfaceTool) -> void:
-	_lid(t, _nose(), float(s.cowl[0]) + 0.02, 0.022 if boxy else 0.05)
+	_lid(t, _nose(), float(s.cowl[0]) + 0.02, _crown(-1.0), -1.0)
+	if not low:
+		_bay(t)
 	if s.has("bed"):
 		_bed(t)
 	elif float(s.deck[0]) < _back() - 0.05:
-		_lid(t, float(s.deck[0]) - 0.02, _back(), 0.02)
+		_lid(t, float(s.deck[0]) - 0.02, _back(), 0.02, 1.0 if Dents.trunk(id) else 0.0)
+		if not low and Dents.trunk(id):
+			_boot(t)
 	var r0 := float(s.roof[0])
 	var r1 := float(s.roof[1])
 	_soft()
@@ -312,33 +334,89 @@ func _tops(t: SurfaceTool) -> void:
 			_quad(t, _roof(across[k], a), _roof(across[k + 1], a), _roof(across[k + 1], b), _roof(across[k], b), Vector3.UP, Color.WHITE, STRIPE if bool(s.get("stripes", false)) and absf(across[k] + across[k + 1]) < 0.6 else PAINT)
 
 
-func _lid(t: SurfaceTool, from: float, to: float, crown: float) -> void:
-	_soft()
-	var n := maxi(int((to - from) / (0.5 if low else 0.16)), 2)
-	for i in n:
-		var a := lerpf(from, to, float(i) / n)
-		var b := lerpf(from, to, float(i + 1) / n)
-		for k in across.size() - 1:
-			_quad(t, _top(across[k], a, crown), _top(across[k + 1], a, crown), _top(across[k + 1], b, crown), _top(across[k], b, crown), Vector3.UP, Color.WHITE, STRIPE if bool(s.get("stripes", false)) and absf(across[k] + across[k + 1]) < 0.6 else PAINT)
+func _crown(dir: float) -> float:
+	return (0.022 if boxy else 0.05) if dir < 0.0 else (0.0 if s.has("bed") else 0.02)
 
 
-	if low:
+## The body around the lid at the front (dir -1) or the back (1), or all of it where nothing opens (0).
+func _lid(t: SurfaceTool, from: float, to: float, crown: float, dir: float) -> void:
+	if low or dir == 0.0:
+		_sheet(t, from, to, crown, across)
 		return
-	# The gap around it.
+	_sheet(t, from, to, crown, [-1.0, -RIM - 0.004])
+	_sheet(t, from, to, crown, [RIM + 0.004, 1.0])
+	var inner := across.map(func(u: float) -> float: return u * (RIM + 0.004))
+	if dir < 0.0:
+		_sheet(t, from, from + LIP - 0.004, crown, inner)
+	else:
+		_sheet(t, to - LIP + 0.004, to, crown, inner)
+
+
+func _sheet(t: SurfaceTool, from: float, to: float, crown: float, us: Array) -> void:
+	_soft()
+	var n := maxi(int((to - from) / (0.5 if low else 0.16)), 1 if to - from < 0.1 else 2)
 	for i in n:
 		var a := lerpf(from, to, float(i) / n)
 		var b := lerpf(from, to, float(i + 1) / n)
-		for u: float in [-0.93, 0.93]:
-			var up := Vector3(0, 0.003, 0)
-			_soft()
-			_quad(t, _top(u - 0.005, a, crown) + up, _top(u + 0.005, a, crown) + up, _top(u + 0.005, b, crown) + up, _top(u - 0.005, b, crown) + up, Vector3.UP, BLACK, PLAIN, 0.9)
-	var end := from + 0.05 if from < 0.0 else to - 0.05
+		for k in us.size() - 1:
+			var u0 := float(us[k])
+			var u1 := float(us[k + 1])
+			_quad(t, _top(u0, a, crown), _top(u1, a, crown), _top(u1, b, crown), _top(u0, b, crown), Vector3.UP, Color.WHITE, STRIPE if bool(s.get("stripes", false)) and absf(u0 + u1) < 0.6 else PAINT)
+
+
+func _hood(t: SurfaceTool) -> void:
+	_sheet(t, _nose() + LIP, float(s.cowl[0]) + 0.02, _crown(-1.0), across.map(func(u: float) -> float: return u * RIM))
+	_scoop(t)
+
+
+func _trunk(t: SurfaceTool) -> void:
+	_sheet(t, float(s.deck[0]) - 0.02, _back() - LIP, 0.02, across.map(func(u: float) -> float: return u * RIM))
+	_wing(t)
+
+
+## A tub under a lid: walls from the lid's edge down to y.
+func _tub(t: SurfaceTool, z0: float, z1: float, w: float, y: float, crown: float, color: Color) -> void:
+	for k: float in [-1.0, 1.0]:
+		_soft()
+		_quad(t, Vector3(w * k, y, z0), Vector3(w * k, y, z1), _top(RIM * k, z1, crown), _top(RIM * k, z0, crown), Vector3(-k, 0, 0), color, PLAIN, 0.8)
+	for e: Array in [[z0, 1.0], [z1, -1.0]]:
+		_soft()
+		_quad(t, Vector3(-w, y, e[0]), Vector3(w, y, e[0]), _top(RIM, e[0], crown), _top(-RIM, e[0], crown), Vector3(0, 0, e[1]), color, PLAIN, 0.8)
 	_soft()
-	for k in across.size() - 1:
-		var up := Vector3(0, 0.003, 0)
-		var u0 := float(across[k]) * 0.93
-		var u1 := float(across[k + 1]) * 0.93
-		_quad(t, _top(u0, end - 0.005, crown) + up, _top(u1, end - 0.005, crown) + up, _top(u1, end + 0.005, crown) + up, _top(u0, end + 0.005, crown) + up, Vector3.UP, BLACK, PLAIN, 0.9)
+	_quad(t, Vector3(-w, y, z0), Vector3(w, y, z0), Vector3(w, y, z1), Vector3(-w, y, z1), Vector3.UP, color * 0.7, PLAIN, 0.9)
+
+
+## What is under the hood: an engine, its radiator, battery and boxes.
+func _bay(t: SurfaceTool) -> void:
+	var z0 := _nose() + LIP + 0.03
+	var z1 := float(s.cowl[0]) - 0.03
+	var w := half * 0.60
+	var top := float(s.hood[0])
+	var y := top - 0.40
+	_tub(t, z0, z1, w, y, _crown(-1.0), Color(0.03, 0.03, 0.032))
+	var long := z1 - z0
+	var mid := (z0 + z1) * 0.5 + 0.06
+	var room := top - y - 0.05
+	_box(t, Vector3(w * 1.7, room * 0.9, 0.05), Vector3(0, y + room * 0.47, z0 + 0.07), Color(0.05, 0.05, 0.05), METAL, 0.6)
+	_box(t, Vector3(0.50, room * 0.62, long * 0.52), Vector3(0, y + room * 0.33, mid), Color(0.11, 0.105, 0.10), METAL, 0.6)
+	var red := kind == "coupe"
+	_box(t, Vector3(0.22, 0.07, long * 0.46), Vector3(0.02, y + room * 0.70, mid), Color(0.30, 0.02, 0.015) if red else Color(0.20, 0.20, 0.20), METAL if not red else PLAIN, 0.45)
+	_box(t, Vector3(0.20, 0.09, 0.30), Vector3(-0.24, y + room * 0.62, mid - 0.02), Color(0.32, 0.32, 0.32), METAL, 0.5)
+	_box(t, Vector3(0.24, 0.17, 0.18), Vector3(w * 0.72, y + room * 0.55, z1 - 0.20), Color(0.02, 0.02, 0.022), PLAIN, 0.5)
+	_box(t, Vector3(0.20, 0.03, 0.05), Vector3(w * 0.72, y + room * 0.55 + 0.095, z1 - 0.20), Color(0.4, 0.02, 0.01), PLAIN, 0.5)
+	_box(t, Vector3(0.26, 0.17, 0.24), Vector3(-w * 0.70, y + room * 0.55, z0 + 0.32), Color(0.02, 0.02, 0.022), PLAIN, 0.7)
+	_box(t, Vector3(0.14, 0.16, 0.14), Vector3(w * 0.74, y + room * 0.5, z0 + 0.28), Color(0.45, 0.45, 0.42), PLAIN, 0.6)
+	_box(t, Vector3(0.05, 0.05, long * 0.5), Vector3(0.20, y + room * 0.74, z0 + long * 0.30), Color(0.012, 0.012, 0.012), PLAIN, 0.8, Basis(Vector3.UP, 0.35))
+
+
+func _boot(t: SurfaceTool) -> void:
+	var z0 := float(s.deck[0]) + 0.02
+	var z1 := _back() - LIP - 0.03
+	var w := half * 0.62
+	var y := float(s.tail) - 0.42
+	_tub(t, z0, z1, w, y, 0.02, Color(0.035, 0.034, 0.033))
+	_disc(t, Vector3(0, y + 0.05, (z0 + z1) * 0.5), minf((z1 - z0) * 0.42, 0.29), Vector3.UP, Color(0.02, 0.02, 0.02), PLAIN, 0.95)
+	_disc(t, Vector3(0, y + 0.06, (z0 + z1) * 0.5), minf((z1 - z0) * 0.26, 0.17), Vector3.UP, CHROME * 0.4, METAL, 0.5)
 
 
 func _top(u: float, z: float, crown: float) -> Vector3:
@@ -413,6 +491,11 @@ func _patch(t: SurfaceTool, dir: float, u0: float, u1: float, y0: float, y1: flo
 		_quad(t, _face(dir, e[0], e[1], out), _face(dir, e[2], e[3], out), _face(dir, e[2], e[3], -0.02), _face(dir, e[0], e[1], -0.02), Vector3(signf(float(e[0]) + float(e[2]) - u0 - u1), signf(float(e[1]) + float(e[3]) - y0 - y1), 0), TRIM, PLAIN, 0.6)
 
 
+## Rows of the ends that belong to the bumper.
+func _on_bumper(i: int) -> bool:
+	return up_[i] > 0.05 and up_[i + 1] < 0.5
+
+
 func _ends(t: SurfaceTool) -> void:
 	for dir: float in [-1.0, 1.0]:
 		var z := _nose() if dir < 0.0 else _back()
@@ -422,16 +505,88 @@ func _ends(t: SurfaceTool) -> void:
 		for i in up_.size() - 1:
 			var y0 := lerpf(lo, hi, up_[i])
 			var y1 := lerpf(lo, hi, up_[i + 1])
-			var plastic: bool = (boxy or kind in ["pickup", "van"]) and up_[i] > 0.05 and up_[i + 1] < 0.5
-			for k in across.size() - 1:
-				_quad(t, _face(dir, across[k], y0), _face(dir, across[k + 1], y0), _face(dir, across[k + 1], y1), _face(dir, across[k], y1), Vector3(0, 0, dir), Color.WHITE if not plastic else (CHROME if kind == "pickup" else TRIM), PAINT if not plastic else (METAL if kind == "pickup" else PLAIN), 0.3 if kind == "pickup" else 0.7)
+			if _on_bumper(i) and not low:      # the beam behind it
+				for k in across.size() - 1:
+					_quad(t, _face(dir, across[k], y0, -0.07), _face(dir, across[k + 1], y0, -0.07), _face(dir, across[k + 1], y1, -0.07), _face(dir, across[k], y1, -0.07), Vector3(0, 0, dir), Color(0.07, 0.065, 0.06), METAL, 0.7)
+				continue
+			_row(t, dir, y0, y1, _on_bumper(i))
 		# From the face up to the lid.
 		_soft()
 		for k in across.size() - 1:
-			var crown := (0.022 if boxy else 0.05) if dir < 0.0 else (0.0 if s.has("bed") else 0.02)
+			var crown := _crown(dir)
 			_quad(t, _face(dir, across[k], hi), _face(dir, across[k + 1], hi), _top(across[k + 1], z, crown), _top(across[k], z, crown), Vector3(0, 1, dir * 0.4), Color.WHITE, PAINT)
 	_front(t)
 	_rear(t)
+	if low:
+		_front_low(t)
+		_scoop(t)
+		_wing(t)
+
+
+func _row(t: SurfaceTool, dir: float, y0: float, y1: float, on_bumper: bool) -> void:
+	var look := _coat(on_bumper)
+	for k in across.size() - 1:
+		_quad(t, _face(dir, across[k], y0), _face(dir, across[k + 1], y0), _face(dir, across[k + 1], y1), _face(dir, across[k], y1), Vector3(0, 0, dir), look[0], look[1], look[2])
+
+
+## [color, what, roughness] of the ends: bumpers are painted, black plastic or chrome.
+func _coat(on_bumper: bool) -> Array:
+	if on_bumper and kind == "pickup":
+		return [CHROME, METAL, 0.3]
+	if on_bumper and (boxy or kind == "van"):
+		return [TRIM, PLAIN, 0.7]
+	return [Color.WHITE, PAINT, 0.7]
+
+
+func _bumper(t: SurfaceTool, dir: float) -> void:
+	var z := _nose() if dir < 0.0 else _back()
+	var lo := _sill(z)
+	var hi := _shoulder(z)
+	var look := _coat(true)
+	var y0 := INF
+	var y1 := 0.0
+	_soft()
+	for i in up_.size() - 1:
+		if _on_bumper(i):
+			_row(t, dir, lerpf(lo, hi, up_[i]), lerpf(lo, hi, up_[i + 1]), true)
+			y0 = minf(y0, lerpf(lo, hi, up_[i]))
+			y1 = maxf(y1, lerpf(lo, hi, up_[i + 1]))
+	# Its lips above and below, and a little way round the corners.
+	for y: float in [y0, y1]:
+		_soft()
+		for k in across.size() - 1:
+			_quad(t, _face(dir, across[k], y), _face(dir, across[k + 1], y), _face(dir, across[k + 1], y, -0.06), _face(dir, across[k], y, -0.06), Vector3(0, 1.0 if y == y1 else -1.0, 0), TRIM, PLAIN, 0.7)
+	for side: float in [-1.0, 1.0]:
+		_soft()
+		var out := Vector3(side * 0.007, 0, 0)
+		var b := z - dir * 0.2
+		_quad(t, _side_at(side, z, y0) + out, _side_at(side, b, y0) + out, _side_at(side, b, y1) + out, _side_at(side, z, y1) + out, Vector3(side, 0, 0), look[0], look[1], look[2])
+	if dir < 0.0:
+		_front_low(t)
+
+
+## What sits in the front bumper: the lower grille and the plate.
+func _front_low(t: SurfaceTool) -> void:
+	var lo := _sill(_nose())
+	var tall := _shoulder(_nose()) - lo
+	if not (boxy or kind in ["pickup", "van"]):
+		_patch(t, -1.0, -0.55, 0.55, lo + tall * 0.14, lo + tall * 0.30, BLACK, PLAIN, 0.8, 0.004)
+	_patch(t, -1.0, -0.17, 0.17, lo + tall * 0.46 - 0.13, lo + tall * 0.46, Color(0.55, 0.57, 0.55), PLAIN, 0.5, 0.02)
+
+
+func _scoop(t: SurfaceTool) -> void:
+	if bool(s.get("scoop", false)):
+		var z := _nose()
+		_box(t, Vector3(0.62, 0.075, 0.42), Vector3(0, _shoulder(z + 0.75) + 0.07, z + 0.78), Color.WHITE, PAINT, 0.3)
+		_box(t, Vector3(0.54, 0.05, 0.03), Vector3(0, _shoulder(z + 0.75) + 0.072, z + 0.565), BLACK, PLAIN, 0.9)
+
+
+func _wing(t: SurfaceTool) -> void:
+	if bool(s.get("wing", false)):
+		var z := _back()
+		_box(t, Vector3(half * 1.62, 0.025, 0.24), Vector3(0, float(s.tail) + 0.20, z - 0.12), Color.WHITE, PAINT, 0.3)
+		for k: float in [-0.55, 0.55]:
+			_box(t, Vector3(0.03, 0.2, 0.14), Vector3(k * half, float(s.tail) + 0.1, z - 0.13), BLACK, PLAIN, 0.5)
 
 
 func _front(t: SurfaceTool) -> void:
@@ -462,12 +617,6 @@ func _front(t: SurfaceTool) -> void:
 		for i in bars:
 			var y := lerpf(y0, y1, (i + 1.0) / (bars + 1.0))
 			_patch(t, -1.0, -0.5, 0.5, y - 0.008, y + 0.008, CHROME, METAL, 0.25, 0.018)
-	if not (boxy or kind in ["pickup", "van"]):
-		_patch(t, -1.0, -0.55, 0.55, lo + tall * 0.14, lo + tall * 0.30, BLACK, PLAIN, 0.8, 0.004)
-	_patch(t, -1.0, -0.17, 0.17, lo + tall * 0.36, lo + tall * 0.36 + 0.13, Color(0.55, 0.57, 0.55), PLAIN, 0.5, 0.02)
-	if bool(s.get("scoop", false)):
-		_box(t, Vector3(0.62, 0.075, 0.42), Vector3(0, _shoulder(z + 0.75) + 0.07, z + 0.78), Color.WHITE, PAINT, 0.3)
-		_box(t, Vector3(0.54, 0.05, 0.03), Vector3(0, _shoulder(z + 0.75) + 0.072, z + 0.565), BLACK, PLAIN, 0.9)
 
 
 func _rear(t: SurfaceTool) -> void:
@@ -490,10 +639,6 @@ func _rear(t: SurfaceTool) -> void:
 		# Tailpipe.
 	_disc(t, Vector3(half * 0.55, lo + 0.03, z + 0.09), 0.032, Vector3.BACK, BLACK, PLAIN, 0.9)
 	_patch(t, 1.0, -0.17, 0.17, (y0 + y1) * 0.5 - 0.07, (y0 + y1) * 0.5 + 0.06, Color(0.55, 0.57, 0.55), PLAIN, 0.5, 0.016)
-	if bool(s.get("wing", false)):
-		_box(t, Vector3(half * 1.62, 0.025, 0.24), Vector3(0, float(s.tail) + 0.20, z - 0.12), Color.WHITE, PAINT, 0.3)
-		for k: float in [-0.55, 0.55]:
-			_box(t, Vector3(0.03, 0.2, 0.14), Vector3(k * half, float(s.tail) + 0.1, z - 0.13), BLACK, PLAIN, 0.5)
 
 
 func _disc(t: SurfaceTool, at: Vector3, r: float, n: Vector3, color: Color, what: float, rough: float) -> void:
@@ -558,7 +703,7 @@ func _house(t: SurfaceTool, g: SurfaceTool, door: int) -> void:
 				return p.lerp(q, clampf(float(glass[2]) / room, 0.0, 0.48)) if k == 0 else q.lerp(p, clampf(float(glass[3]) / room, 0.0, 0.48))
 			var VS := [0.03, 0.90] if low else [0.03, 0.33, 0.62, 0.90]
 			for k in VS.size() - 1:
-				_pane(g, inner.call(0, VS[k]), inner.call(1, VS[k]), inner.call(1, VS[k + 1]), inner.call(0, VS[k + 1]), n)
+				_pane(g, inner.call(0, VS[k]), inner.call(1, VS[k]), inner.call(1, VS[k + 1]), inner.call(0, VS[k + 1]), n, 2 + (door if door >= 0 else per * 2 + (0 if side < 0.0 else 1)), Vector2(0, (VS[k] - 0.03) / 0.87), Vector2(1, (VS[k + 1] - 0.03) / 0.87))
 				_quad(t, edge.call(side, a[0], a[1], VS[k]), inner.call(0, VS[k]), inner.call(0, VS[k + 1]), edge.call(side, a[0], a[1], VS[k + 1]), n, TRIM if i > 0 else Color.WHITE, PLAIN if i > 0 else PAINT, 0.4)
 				_quad(t, inner.call(1, VS[k]), edge.call(side, b[0], b[1], VS[k]), edge.call(side, b[0], b[1], VS[k + 1]), inner.call(1, VS[k + 1]), n, TRIM if on_door else Color.WHITE, PLAIN if on_door else PAINT, 0.4)
 			_quad(t, edge.call(side, a[0], a[1], 0.0), edge.call(side, b[0], b[1], 0.0), edge.call(side, b[0], b[1], 0.03), edge.call(side, a[0], a[1], 0.03), n, TRIM, PLAIN, 0.6)
@@ -580,15 +725,16 @@ func _house(t: SurfaceTool, g: SurfaceTool, door: int) -> void:
 			if steep and absf(across[k] + across[k + 1]) < 0.1:
 				_quad(t, p[0], p[1], p[2], p[3], Vector3(0, 0.4, dir), Color.WHITE, PAINT)
 			else:
-				_pane(g, p[0], p[1], p[2], p[3], Vector3(0, 0.4, dir))
+				_pane(g, p[0], p[1], p[2], p[3], Vector3(0, 0.4, dir), 0 if dir < 0.0 else 1, Vector2(across[k] * 0.5 + 0.5, 0), Vector2(across[k + 1] * 0.5 + 0.5, 1))
 	# Wipers, and the lamp in the rear window.
 	for k: float in [-0.42, 0.12]:
 		_box(t, Vector3(0.5, 0.012, 0.012), Vector3(k * half + 0.18, belt + 0.075, float(cowl[0]) + 0.02), BLACK, PLAIN, 0.8, Basis(Vector3.BACK, 0.05))
 	_box(t, Vector3(0.22, 0.03, 0.03), Vector3(0, _edge() - 0.03 if kind in ["wagon", "suv", "van", "hatch", "pickup"] else belt + 0.05, float(s.roof[1]) - 0.02 if kind in ["wagon", "suv", "van", "hatch", "pickup"] else float(deck[0]) - 0.14), RED, THIRD, 0.3)
 
 
-func _pane(g: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
-	_quad(g, a, b, c, d, n, Color(0.016, 0.02, 0.021), PLAIN, 0.08)
+## which: src/vehicles/dents.gd's number of the pane; from, to: which part of it this is, 0 .. 1 each way.
+func _pane(g: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, which: int, from: Vector2, to: Vector2) -> void:
+	_quad(g, a, b, c, d, n, Color(0.016, 0.02, 0.021), PLAIN if low else float(which), 0.08, [from, Vector2(to.x, from.y), to, Vector2(from.x, to.y)])
 
 
 func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
