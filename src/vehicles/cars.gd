@@ -23,7 +23,8 @@ const NEAR := 130.0                # m from a player within which a car is simul
 const KEEP := 160.0
 const REACH := 1.5                 # m to the spot beside a door
 const LOOK := 22                   # bytes of look()
-const PACKET := 48                 # bytes of what a driver sends
+const LATE := 0.4                 # s a driver's word is carried on for
+const PACKET := 50                 # bytes of what a driver sends
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const OFTEN := 2                   # ticks between shares
 
@@ -187,9 +188,8 @@ static func look(r: Row) -> PackedByteArray:
 	x.resize(LOOK)
 	x[0] = Models.number(r.model)
 	x[1] = r.color
-	var q := r.q if r.q.w >= 0.0 else -r.q
+	_set_turn(x, r.q)
 	for i in 3:
-		x.encode_s16(2 + i * 2, roundi(clampf([q.x, q.y, q.z][i], -1.0, 1.0) * 32767.0))
 		x.encode_s8(8 + i, clampi(roundi(r.spin[i] * 20.0), -127, 127))
 	var c := r.car
 	if c != null:
@@ -213,6 +213,12 @@ func _read(r: Row, x: PackedByteArray) -> void:
 	r.q = _turned(x)
 	r.spin = Vector3(x.decode_s8(8), x.decode_s8(9), x.decode_s8(10)) / 20.0
 	r.windows = x[17]
+
+
+static func _set_turn(x: PackedByteArray, to: Quaternion) -> void:
+	var q := to if to.w >= 0.0 else -to
+	for i in 3:
+		x.encode_s16(2 + i * 2, roundi(clampf([q.x, q.y, q.z][i], -1.0, 1.0) * 32767.0))
 
 
 static func _turned(x: PackedByteArray) -> Quaternion:
@@ -517,6 +523,7 @@ func pack(r: Row) -> PackedByteArray:
 	for i in 3:
 		b.encode_float(8 + i * 4, r.at[i])
 		b.encode_half(20 + i * 2, r.vel[i])
+	b.encode_u16(26, int(Net.clock.host_tick() * 64.0) & 0xffff)      # when this was true
 	b.append_array(r.look)
 	return b
 
@@ -535,6 +542,10 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if at.distance_to(r.at) > 6.0 + FASTEST * minf(r.fresh + 0.05, 2.0):
 		refused += 1
 		return
+	# It was there a moment ago: where that takes it by now. Without this every late packet is a jolt.
+	var late := ((int((Clock.tick_count + Clock.alpha()) * 64.0) - b.decode_u16(26)) & 0xffff) / 64.0 * Clock.DT
+	late = late if late < LATE else 0.0
+	at += vel * late
 	var x := b.slice(PACKET - LOOK)
 	# What a car is and who sits in it isn't the driver's to say.
 	x[0] = Models.number(r.model)
@@ -543,8 +554,11 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	r.fresh = 0.0
 	r.at = at
 	r.vel = vel
-	r.q = _turned(x)
 	r.spin = Vector3(x.decode_s8(8), x.decode_s8(9), x.decode_s8(10)) / 20.0
+	r.q = _turned(x)
+	if r.spin.length() > 0.02:
+		r.q = (Quaternion(r.spin.normalized(), r.spin.length() * late) * r.q).normalized()
+		_set_turn(x, r.q)
 	r.windows = x[17]
 	r.look = x
 	r.signals = x[16] & (F.LEFT | F.RIGHT)
@@ -555,14 +569,17 @@ func _share(_dt: float) -> void:
 	if not Net.is_host() or Clock.tick_count % OFTEN != 0:
 		return
 	for r: Row in near_:
+		if not Game.cars.has(r.id):
+			continue
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, 0))
 		r.look = x
+		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at
 		var on := Game.cars.position(r.id, Clock.tick_count)
-		if _same_look(x, Game.cars.extra(r.id)) and Vector3(on[0], on[1], on[2]).distance_to(r.at) < 0.04 and Game.cars.velocity(r.id).distance_to(r.vel) < 0.25:
+		if _same_look(x, Game.cars.extra(r.id)) and Vector3(on[0], on[1], on[2]).distance_to(at) < 0.04 and Game.cars.velocity(r.id).distance_to(r.vel) < 0.25:
 			continue
-		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel if r.vel.length() > 0.05 else Vector3.ZERO, x, 14.0 if r.vel.length() > 1.0 else 6.0)
+		Game.cars.set_motion(r.id, at.x, at.y, at.z, r.vel if r.vel.length() > 0.05 else Vector3.ZERO, x, 14.0 if r.vel.length() > 1.0 else 6.0)
 
 
 ## Close enough that nobody would see it: needles tremble all the time.
