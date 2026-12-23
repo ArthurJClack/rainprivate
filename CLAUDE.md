@@ -33,5 +33,6 @@ driven by a stand-in car (docs/systems/perf.md).
 Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on foot (docs/systems/player.md),
 1.4 guns (docs/systems/combat.md; try them on Pier 42),
 1.8 and 1.8b people, hit reactions, ragdolls, crowds (docs/systems/people.md). 1.5 cars (docs/systems/cars.md; F at any car door),
-1.8c things that move and break (docs/systems/props.md). Next: 1.6, 1.7.
+1.8c things that move and break (docs/systems/props.md),
+1.6 cars online, crashes too (docs/systems/cars.md). Next: 1.7 traffic.
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

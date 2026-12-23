@@ -431,6 +431,11 @@ func clear() -> void:
 	_mask = 0
 
 
+## The tick its newest course is from.
+func since(id: int) -> int:
+	return _latest(id).t0
+
+
 func _latest(id: int) -> Seg:
 	if _segs.has(id):
 		return _segs[id]

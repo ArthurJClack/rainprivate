@@ -69,6 +69,7 @@ func _ready() -> void:
 	for n in PIECES:
 		pieces.append(Piece.new())
 		_piece_mm.set_instance_transform(n, HIDE)
+	_build_jets()
 	world.shifted.connect(func(by: Vector3) -> void:
 		position = Vector3.ZERO
 		_all = true
@@ -104,6 +105,26 @@ func _build(k: Kind) -> void:
 		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		k.pools = _many(quad, k.all.size(), Materials.named("pool"), false)
+
+
+const JET := Vector2(1.5, 5.6)     # m, how wide and how high the water stands
+var _jets: Array[MeshInstance3D] = []
+
+
+## Columns of water, for the nearest few open hydrants.
+func _build_jets() -> void:
+	var quad := QuadMesh.new()
+	quad.size = JET
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://src/render/water_jet.gdshader")
+	for n in 4:
+		var m := MeshInstance3D.new()
+		m.mesh = quad
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_jets.append(m)
 
 
 static var _glass: ShaderMaterial
@@ -308,6 +329,7 @@ func _spray(delta: float, eye: Vector3) -> void:
 		return
 	var beat := _drip
 	_drip = 0.0
+	var shown := 0
 	for i: int in (props.moved.keys() if Net.is_host() else Game.props.ids().map(func(id: int) -> int: return id - 1)):
 		if props.flags(i) & Props.F.JET == 0:
 			continue
@@ -315,7 +337,15 @@ func _spray(delta: float, eye: Vector3) -> void:
 		var here := world.from_world(at.x, at.y, at.z)
 		if here.distance_to(eye) > 90.0:
 			continue
-		for n in 3:
-			guns._bit(here + Vector3(_dice.randf_range(-0.05, 0.05), 0.1, _dice.randf_range(-0.05, 0.05)), Vector3(_dice.randf_range(-0.9, 0.9), _dice.randf_range(7.5, 9.5), _dice.randf_range(-0.9, 0.9)), 0.16, 0.5, 1.5, Color(0.55, 0.62, 0.66, 0.55), 0.0, 1.0)
+		if shown < _jets.size():
+			var jet := _jets[shown]
+			shown += 1
+			jet.visible = true
+			jet.position = here + Vector3.UP * JET.y * 0.5
+		for n in 2:
+			guns._bit(here + Vector3(_dice.randf_range(-0.05, 0.05), 0.1, _dice.randf_range(-0.05, 0.05)), Vector3(_dice.randf_range(-0.9, 0.9), _dice.randf_range(8.5, 10.5), _dice.randf_range(-0.9, 0.9)), _dice.randf_range(0.04, 0.09), 0.0, 1.9, Color(0.62, 0.7, 0.75, 0.9), 0.0, 1.0)
+		guns._bit(here + Vector3(_dice.randf_range(-0.8, 0.8), 0.15, _dice.randf_range(-0.8, 0.8)), Vector3(_dice.randf_range(-1.0, 1.0), 0.6, _dice.randf_range(-1.0, 1.0)), 0.2, 0.9, 0.8, Color(0.6, 0.66, 0.7, 0.4), 0.0, 0.1)
 		if _dice.randf() < beat * 7.0:
 			guns.sound.say("water", at + Vector3.UP, -3.0, 9.0, 0.8)
+	for n in range(shown, _jets.size()):
+		_jets[n].visible = false

@@ -53,12 +53,22 @@ func _host() -> void:
 	var rode := false
 	var low := INF
 	var t0 := Time.get_ticks_msec()
+	var said := 0
+	var was := cars.shares
+	var drove := 0.0
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 60_000:
 		await get_tree().physics_frame
 		rode = rode or int(car.riders.get(0, 0)) == 2
 		low = minf(low, car.at.y)
+		if car.vel.length() > 1.0:
+			drove += 1.0 / 60.0
+			said += cars.shares - was
+		was = cars.shares
 		if car.far and car.car != null:
 			_note_down(car, play.world)
+	var kbit := said * (26 + Cars.LOOK + 1) * 8.0 / 1000.0 / maxf(drove, 0.1)
+	check(kbit < 4.5, "%.1f kbit/s down for a car on the move (%.1f a second)" % [kbit, said / maxf(drove, 0.1)])
+	note("%.1f kbit/s down for a car on the move" % kbit)
 	check(rode, "the host has the guest at the wheel")
 	check(low > AT.y - 12.0, "the car never fell through a world the host doesn't look at")
 	check(cars.refused == 0, "nothing the driver said was refused")

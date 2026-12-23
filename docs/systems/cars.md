@@ -29,3 +29,16 @@ Tests: `car_drive` (against numbers recorded in Shitbox), `car` (gearboxes, gett
 (two processes, 150 ms, 2% loss). Pictures: `tools/shots/cars.tscn`, `driving.tscn`. `tools/shots/engines.tscn` writes each engine to a .wav.
 
 Not here yet: contact between two players' cars (1.6), traffic (1.7), bodies that bend (1.8d; damage counts already, but doesn't show), locked doors (1.21).
+
+## Cars that hit each other online
+`src/vehicles/bumps.gd`. Each machine works out a crash with its own car in it at once:
+
+1. Someone else's car about to touch one of ours comes *loose*: it has its weight and wheels back here, so it isn't a wall.
+2. What our car did to it is sent to whoever drives it (`car_hit`, through the host, who checks that it can be true). They add only what their own
+   machine hasn't given them already.
+3. From a quarter of a second after the last touch it is led back to where its own machine says it is; after 0.9 s it only follows again.
+
+Close to a car of ours (32 m) others are shown where they are now, not 0.1 s ago, or two cars side by side would never touch at the same moment.
+A driver the host doesn't believe ten times in a row is put back (`car_back`).
+A moving car costs each viewer about 3 kbit/s: a new course only when the last one is 5 cm or 1 degree off, needles 4 times a second.
+Tests: `car_net`, and `car_ram` (guest into a parked car, guest and host both ways, guest into guest; 150 ms, 2% loss).
