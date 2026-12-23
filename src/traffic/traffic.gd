@@ -289,6 +289,11 @@ static func _follow(v: float, u: float, gap: float) -> float:
 func _may_enter(t: Trip, line: float, dt: float) -> bool:
 	var p := t.piece
 	var turn := t.turn
+	# Not before the one in front has a turn too: what it can't get to use, it would keep from everyone else.
+	var row: Array[Trip] = _on[p]
+	var i := row.find(t)
+	if i > 0 and not row[i - 1].cleared:
+		return false
 	if t.v < 0.5 and line < 3.5:
 		t.stopped += dt
 	match p.rule:
@@ -303,7 +308,7 @@ func _may_enter(t: Trip, line: float, dt: float) -> bool:
 	var on: Array[Trip] = _on[turn.to]
 	if not on.is_empty():
 		var o := on[on.size() - 1]
-		if o.s - o.length * 0.5 < t.length + GAP + 1.0 and o.v < 3.0:
+		if o.s - o.length * 0.5 + o.v * o.v / (2.0 * EASE) < t.length + GAP + GONE:
 			return false
 	for c in turn.crosses:
 		if int(_held[c]) > 0:

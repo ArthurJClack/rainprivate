@@ -41,7 +41,9 @@ func _go() -> void:
 	play.players.read_input = func() -> Cmd: return cmd
 	cars = play.cars
 	town = play.town
-	check(town != null and town.traffic.trips.size() > 60, "there is traffic (%d cars)" % town.traffic.trips.size())
+	# How much depends on the hour the test happens to run at.
+	var due := town.traffic.want
+	check(due >= 15 and town.traffic.trips.size() >= due * 0.9, "there is traffic (%d cars, %d due)" % [town.traffic.trips.size(), due])
 	var me: Body = play.players.mine()
 	me.put(AT + Vector3(5.0, 0.4, 0))
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 20.0)
@@ -75,6 +77,8 @@ func _stands_in_the_road(me: Body) -> void:
 			rolled = maxf(rolled, absf(r.car.wheels[0].omega))
 		honked = honked or r.look[16] & Cars.F.HORN != 0
 		nearest = minf(nearest, r.at.distance_to(me.at()) - t.length * 0.5)
+	if nearest >= 6.0:
+		note("%s; in the way: %s" % ["at %s v %.1f stuck %.1f turn %s cleared %s side %.1f" % [t.at, t.v, t.stuck, t.piece.turn, t.cleared, t.side], str(town.traffic._first(t, town.traffic.things, t.aside, 14.0))])
 	check(me.mode == Body.Mode.GROUND and nearest > 0.6 and nearest < 6.0, "it stops %.1f m short of us" % nearest)
 	check(r.car != null and rolled > 10.0, "it has a car, and its wheels turned")
 	check(honked, "and honks")

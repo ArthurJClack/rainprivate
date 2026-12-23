@@ -89,6 +89,8 @@ func _host() -> void:
 ## The line the host saw against the line the guest drove, at the one delay that fits best.
 func _compare(d: Dictionary, car: Cars.Row, b: Body) -> void:
 	var there: Array = d.log
+	if String(d.how) != "":
+		note("the guest never got in: " + String(d.how))
 	check(float(d.far) > 60.0, "the guest drove %.0f m, up to %.1f m/s" % [float(d.far), float(d.top)])
 	check(log_.size() > 100, "the host watched (%d looks)" % log_.size())
 	if there.size() < 10 or log_.size() < 10:
@@ -100,6 +102,8 @@ func _compare(d: Dictionary, car: Cars.Row, b: Body) -> void:
 	var latest := 0.0
 	for k in range(0, log_.size(), 3):
 		var h: Array = log_[k]
+		if float(h[0]) < float(there[0][0]):
+			continue                   # still settling where it was put; the guest hadn't begun writing its line down
 		var p := Vector3(h[1], h[2], h[3])
 		var near := INF
 		var when := 0.0
@@ -166,9 +170,10 @@ func _guest() -> void:
 	cars.read_drive = func(_c: Car) -> Dictionary: return raw
 	await _until(func() -> bool: return me.at().distance_to(AT) < 4.0 and Streamer.running() and play.players._stands(me) and Net.clock.synced and cars.rows.has(id), 25.0)
 	await get_tree().create_timer(1.0).timeout
+	var door := cars.door_near(me.at())
 	await _press_enter()
 	await _until(func() -> bool: return cars.mine() != null, 8.0)
-	var out := {"far": 0.0, "top": 0.0, "log": [], "x": 0.0, "y": 0.0, "z": 0.0, "kbits": 0.0}
+	var out := {"how": "" if cars.mine() != null else "door %s, at %s, %s, ride %d, way %.2f, car %s" % [door, me.at(), Body.Mode.keys()[me.mode], me.ride, me.way_t, cars.rows[id].riders if cars.rows.has(id) else "gone"], "far": 0.0, "top": 0.0, "log": [], "x": 0.0, "y": 0.0, "z": 0.0, "kbits": 0.0}
 	var r := cars.mine()
 	if r != null:
 		await get_tree().create_timer(1.0).timeout

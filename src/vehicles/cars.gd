@@ -393,29 +393,48 @@ func of(peer: int) -> Row:
 	return null
 
 
-## Cars come to life close to a player, one a step, and go back to being a few numbers.
+## Cars come to life close to a player, one a step and the closest first, and go back to being a few numbers.
 func _near(dt: float) -> void:
 	var list: Array = rows.values()
 	var eyes := PackedVector3Array()
 	for b: Body in players.bodies.values():
 		eyes.append(b.at())
-	var made := false
+	var wanted := false
 	for n in mini(ceili(list.size() / 20.0), list.size()):
 		_turn = (_turn + 1) % list.size()
 		var r: Row = list[_turn]
-		var d := INF
-		for e in eyes:
-			d = minf(d, Vector2(e.x - r.at.x, e.z - r.at.z).length())
-		if r.car == null and not made and (d < NEAR or r.pilot != null):
-			_make(r)
-			made = true
+		var d := _off(r, eyes)
+		if r.car == null and (d < NEAR or r.pilot != null):
+			wanted = true
 		elif r.car != null and d > KEEP and r.pilot == null and r.id != _mine:
 			_drop_car(r)
 		elif r.car != null and Net.is_host():
 			_keep(r)
+	if wanted:
+		_make_closest(list, eyes)
 	for r: Row in near_:
 		r.fresh += dt
 	_drift(dt)
+
+
+func _make_closest(list: Array, eyes: PackedVector3Array) -> void:
+	var best: Row = null
+	var least := INF
+	for r: Row in list:
+		if r.car != null:
+			continue
+		var d := 0.0 if r.pilot != null else _off(r, eyes)
+		if d < least:
+			least = d
+			best = r
+	_make(best)
+
+
+func _off(r: Row, eyes: PackedVector3Array) -> float:
+	var d := INF
+	for e in eyes:
+		d = minf(d, Vector2(e.x - r.at.x, e.z - r.at.z).length())
+	return d
 
 
 ## Cars too far off to be more than a few numbers still go on. On the host src/traffic/town.gd sees to it.
