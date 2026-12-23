@@ -1,0 +1,60 @@
+extends RefCounted
+## What a body can find around it that isn't plain ground: ladders and places to sit or lean, from the baked map's
+## places.json. The same on every machine. World coordinates; yaw is the way a person there faces.
+
+const CELL := 16.0
+
+var data: Dictionary = {}
+var ladders: Array = []            # {x, y, z, top, yaw}
+var seats: Array = []              # {x, y, z, yaw, kind?: "lean"}
+var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
+
+
+static func load_map(dir: String) -> RefCounted:
+	var s := new()
+	var f := dir + "/places.json"
+	if FileAccess.file_exists(f):
+		s.fill(JSON.parse_string(FileAccess.get_file_as_string(f)))
+	return s
+
+
+func fill(d: Dictionary) -> void:
+	data = d
+	ladders = d.get("ladders", [])
+	seats = d.get("seats", [])
+	_near.clear()
+	for k in 2:
+		var list: Array = ladders if k == 0 else seats
+		for i in list.size():
+			var c := Vector2i(floori(float(list[i].x) / CELL), floori(float(list[i].z) / CELL))
+			if not _near.has(c):
+				_near[c] = []
+			(_near[c] as Array).append([k == 0, i])
+
+
+## The ladder within reach of someone standing at p, or -1.
+func ladder(p: Vector3, reach: float = 1.0) -> int:
+	return _find(p, true, reach)
+
+
+func seat(p: Vector3, reach: float = 1.3) -> int:
+	return _find(p, false, reach)
+
+
+func _find(p: Vector3, is_ladder: bool, reach: float) -> int:
+	var best := -1
+	var least := reach
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	for x in range(c.x - 1, c.x + 2):
+		for z in range(c.y - 1, c.y + 2):
+			for e: Array in _near.get(Vector2i(x, z), []):
+				if bool(e[0]) != is_ladder:
+					continue
+				var s: Dictionary = (ladders if is_ladder else seats)[int(e[1])]
+				var low := float(s.y) - (0.8 if is_ladder else 1.0)
+				var high := float(s.top) + 0.3 if is_ladder else float(s.y) + 1.0
+				var d := Vector2(p.x - float(s.x), p.z - float(s.z)).length()
+				if d < least and p.y > low and p.y < high:
+					least = d
+					best = int(e[1])
+	return best

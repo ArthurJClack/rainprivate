@@ -1,0 +1,285 @@
+extends Node
+## Everyone who plays, on foot. The machine a player sits at moves their body at once; the host moves it again from the
+## same buttons and has the last word.
+##
+##   client, 60 Hz   steps its own body, remembers the command and where it ended up
+##   client, 30 Hz   sends the commands the host hasn't confirmed yet (up to 8, so a lost packet costs nothing)
+##   host, 60 Hz     steps every body with the commands that came in, one a step, at most two when some piled up
+##   host, 20 Hz     tells each client the last command it used and the state after it
+##   client          compares that with what it remembered; if it differs, goes back there and redoes the rest
+##
+## Everybody else sees a body through Game.people, 100 ms in the past (src/view/people.gd).
+
+const Origin := preload("res://src/world/origin.gd")
+const Body := preload("res://src/actors/body.gd")
+const Cmd := preload("res://src/actors/cmd.gd")
+const Spots := preload("res://src/actors/spots.gd")
+const Solids := preload("res://src/world/solids.gd")
+const Baked := preload("res://src/world/baked_source.gd")
+const Ids := preload("res://src/core/ids.gd")
+const Cost := preload("res://src/core/cost.gd")
+const NUMBERS := 0xffffff00        # ids no person of the city gets
+const RESEND := 8                  # commands in a packet
+const QUEUE := 24                  # commands a client may be ahead before the oldest go
+const KEEP := 120                  # steps a client can go back
+const SAME := 0.012                # m between the host's result and ours that count as equal
+const SNAP := 1.0                  # m of correction that is shown at once
+const RATE := 66.0                 # commands a second one client may use up
+
+var world: Origin
+var spots: Spots
+var solids: Solids
+var spawns: Array = [{"x": 0.0, "y": 1.0, "z": 0.0, "yaw": 0.0}]
+var read_input := Callable()       # () -> Cmd, for the local player; the view sets it
+var bodies: Dictionary = {}        # player -> Body; only our own on a client
+var slip := Vector3.ZERO           # what the last corrections still have to give back; the view adds it to our body
+var corrections := 0
+var worst := 0.0                   # m, the biggest correction so far
+var _in: Dictionary = {}           # host: player -> {next, queue: seq -> bytes, may, last}
+var _said: Dictionary = {}         # host: player -> [position, extra] last shared
+var _past: Array = []              # client: [seq, cmd bytes, position after, mode after]
+var _seq := 0
+var _step := 0
+var _news := PackedByteArray()     # client: the newest word from the host
+
+
+static func id_of(peer: int) -> int:
+	return (Ids.Kind.PERSON << Ids.SHIFT) | (NUMBERS + peer)
+
+
+static func peer_of(id: int) -> int:
+	return Ids.number_of(id) - NUMBERS
+
+
+## Before it enters the tree. `source` may be null in tests that bring their own floor.
+func setup(p_world: Origin, p_spots: Spots, source: Baked) -> void:
+	world = p_world
+	spots = p_spots
+	if source != null:
+		solids = Solids.new()
+		solids.world = world
+		solids.source = source
+	var starts: Array = spots.data.get("spawns", [])
+	if not starts.is_empty():
+		spawns = starts
+
+
+func _ready() -> void:
+	process_physics_priority = -10
+	if solids != null:
+		add_child(solids)
+	Net.quick.on(&"cmds", _on_cmds, true)
+	Net.quick.on(&"you", func(_from: int, b: PackedByteArray) -> void: _news = b)
+	Net.player_ready.connect(_enter)
+	Net.player_left.connect(_leave)
+	Clock.tick.connect(_share)
+	if Net.is_host():
+		for n: int in Net.players:
+			if Net.is_ready(n):
+				_enter(n)
+	_enter(Net.my_peer())
+
+
+func _exit_tree() -> void:
+	Net.quick.off(&"cmds")
+	Net.quick.off(&"you")
+	if Net.is_host():
+		for id: int in Game.people.ids():
+			Game.people.drop(id)
+
+
+func mine() -> Body:
+	return bodies.get(Net.my_peer())
+
+
+func _enter(peer: int) -> void:
+	if bodies.has(peer) or world == null:
+		return
+	var b := Body.new()
+	b.name = "Body%d" % peer
+	b.world = world
+	b.spots = spots
+	world.add_child(b)
+	var s: Dictionary = spawns[0]
+	var side := (peer - 1) * 1.1
+	b.yaw = float(s.yaw)
+	b.look_yaw = b.yaw
+	b.put(Vector3(float(s.x) + side * cos(b.yaw), float(s.y) + 0.1, float(s.z) - side * sin(b.yaw)))
+	bodies[peer] = b
+	if Net.is_host() and peer != Net.my_peer():
+		_in[peer] = {"next": 1, "queue": {}, "may": RATE * 0.5, "last": 0, "fresh": false}
+
+
+func _leave(peer: int) -> void:
+	if bodies.has(peer):
+		(bodies[peer] as Body).queue_free()
+		bodies.erase(peer)
+	_in.erase(peer)
+	_said.erase(peer)
+	Game.people.drop(id_of(peer))
+
+
+# ------------------------------------------------------------------------------------------------------- every step
+func _physics_process(_delta: float) -> void:
+	var t0 := Cost.begin()
+	_step += 1
+	var me := mine()
+	if me != null:
+		if not Net.is_host() and not _news.is_empty():
+			_check(me)
+		if _stands(me):
+			var bytes := ((read_input.call() if read_input.is_valid() else Cmd.new()) as Cmd).pack()
+			me.step(Cmd.unpack(bytes))
+			if not Net.is_host():
+				_seq += 1
+				_past.append([_seq, bytes, me.at(), me.mode])
+				if _past.size() > KEEP:
+					_past.pop_front()
+		if not Net.is_host() and _step % 2 == 0:
+			_send_cmds()
+	slip *= exp(-12.0 / 60.0)
+	if slip.length() < 0.001:
+		slip = Vector3.ZERO
+	if Net.is_host():
+		for peer: int in _in:
+			_follow(peer)
+	Cost.end(&"players", t0)
+
+
+## Nobody moves before there is ground under them.
+func _stands(b: Body) -> bool:
+	if solids == null:
+		return true
+	var p := b.at()
+	return solids.ready_at(p.x, p.z)
+
+
+# --------------------------------------------------------------------------------------------------------- the host
+func _on_cmds(from: int, b: PackedByteArray) -> void:
+	if not _in.has(from) or b.size() < 5:
+		return
+	var h: Dictionary = _in[from]
+	var first := b.decode_u32(0)
+	var n := mini(b.decode_u8(4), RESEND)
+	if b.size() != 5 + n * Cmd.SIZE:
+		return
+	var q: Dictionary = h.queue
+	for i in n:
+		var seq := first + i
+		if seq >= int(h.next) and seq < int(h.next) + 600 and not q.has(seq):
+			q[seq] = b.slice(5 + i * Cmd.SIZE, 5 + (i + 1) * Cmd.SIZE)
+
+
+func _follow(peer: int) -> void:
+	var b: Body = bodies[peer]
+	var h: Dictionary = _in[peer]
+	var p := b.at()
+	h.may = minf(float(h.may) + RATE / 60.0, RATE * 0.5)
+	if solids != null and not solids.want(p.x, p.z):
+		return
+	var q: Dictionary = h.queue
+	var steps := 1 if q.size() < 6 else 2
+	while steps > 0 and not q.is_empty() and float(h.may) >= 1.0:
+		steps -= 1
+		if not q.has(h.next):
+			# Eight copies got lost. Skip to what there is.
+			if q.size() < 4:
+				break
+			h.next = q.keys().min()
+		b.step(Cmd.unpack(q[h.next]))
+		q.erase(h.next)
+		h.last = h.next
+		h.next = int(h.next) + 1
+		h.may = float(h.may) - 1.0
+		h.fresh = true
+	while q.size() > QUEUE:
+		h.next = q.keys().min()
+		q.erase(h.next)
+		h.next = int(h.next) + 1
+	if (_step + peer) % 3 == 0 and bool(h.fresh):
+		h.fresh = false
+		var out := PackedByteArray([0, 0, 0, 0])
+		out.encode_u32(0, int(h.last))
+		out.append_array(b.snapshot())
+		Net.quick.send(&"you", out, peer)
+
+
+## 15 times a second: every body into the shared list, if it isn't where its last course says.
+func _share(_dt: float) -> void:
+	if not Net.is_host() or Clock.tick_count % 2 != 0:
+		return
+	for peer: int in bodies:
+		var b: Body = bodies[peer]
+		var at := b.at()
+		var x := looks(b)
+		var id := id_of(peer)
+		if Game.people.has(id):
+			var on := Game.people.position(id, Clock.tick_count)
+			if Vector3(on[0], on[1], on[2]).distance_to(at) < 0.03 and x == _said.get(peer) and Game.people.velocity(id).distance_to(b.velocity) < 0.3:
+				continue
+		_said[peer] = x
+		Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+
+
+## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot].
+static func looks(b: Body) -> PackedByteArray:
+	var x := PackedByteArray()
+	x.resize(10)
+	x.encode_u8(0, roundi(fposmod(b.yaw, TAU) / TAU * 256.0) & 255)
+	x.encode_u8(1, roundi(fposmod(b.look_yaw, TAU) / TAU * 256.0) & 255)
+	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
+	x.encode_u8(3, b.mode | b.stance << 4)
+	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3)
+	x.encode_u8(5, b.gesture)
+	x.encode_u8(6, roundi(b.way_t * 255.0))
+	x.encode_s16(7, b.spot)
+	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
+	return x
+
+
+# ------------------------------------------------------------------------------------------------------- the client
+func _send_cmds() -> void:
+	var n := mini(_past.size(), RESEND)
+	if n == 0:
+		return
+	var b := PackedByteArray([0, 0, 0, 0, n])
+	b.encode_u32(0, int((_past[_past.size() - n] as Array)[0]))
+	for i in range(_past.size() - n, _past.size()):
+		b.append_array((_past[i] as Array)[1] as PackedByteArray)
+	Net.quick.send(&"cmds", b)
+
+
+## The host says where command `seq` left us.
+func _check(me: Body) -> void:
+	var news := _news
+	_news = PackedByteArray()
+	if news.size() < 8:
+		return
+	var seq := news.decode_u32(0)
+	while not _past.is_empty() and int((_past[0] as Array)[0]) < seq:
+		_past.pop_front()
+	if _past.is_empty() or int((_past[0] as Array)[0]) != seq:
+		if _past.is_empty() and seq >= _seq:
+			me.restore(news.slice(4))  # nothing of our own to go by
+		return
+	var was: Array = _past[0]
+	var theirs := Vector3(news.decode_float(8), news.decode_float(12), news.decode_float(16))
+	var off := theirs.distance_to(was[2])
+	if off < SAME and news.decode_u8(4) & 15 == int(was[3]):
+		return
+	var before := me.at()
+	if not me.restore(news.slice(4)):
+		return
+	was[2] = me.at()
+	was[3] = me.mode
+	for i in range(1, _past.size()):
+		var p: Array = _past[i]
+		me.step(Cmd.unpack(p[1]))
+		p[2] = me.at()
+		p[3] = me.mode
+	corrections += 1
+	worst = maxf(worst, off)
+	slip += before - me.at()
+	if slip.length() > SNAP:
+		slip = Vector3.ZERO
+	me.reset_physics_interpolation()

@@ -1,0 +1,50 @@
+{
+	"_schema": "The Port Halloway waterfront, read by src/bake/waterfront.gd. x grows east, z grows south, y up, meters. avenues run north-south at x with street height y; streets run east-west at z; each has a name, a road class and a width. slice = how far north and south the detailed blocks go (|z|), past it the blocks are coarse. columns = the blocks between avenue i and i+1 (the first one starts at `x0`): alley = its x, styles / uses = weights (data/building_styles.json, `_uses`), floors = [lowest, highest], lot = [narrowest, widest] m. special = one lot by block (column, row counted from the north edge of the slice, side w or e) and place in the row. piers: z, length, half width, use, rail. beats: police beat ids by area [x0, z0, x1, z1], first match wins.",
+	"_uses": ["shop", "bar", "cafe", "apartments", "offices", "warehouse", "parking", "hotel"],
+	"seed": 4409,
+	"shore": -240.0, "quay": 3.6, "sea": -8.0, "slice": 420.0, "edge": 700.0, "walk": 3.6,
+	"avenues": [
+		{"name": "Front Street", "x": -210.0, "y": 3.6, "class": "main", "width": 12.0},
+		{"name": "1st Avenue", "x": -70.0, "y": 5.0, "class": "main", "width": 12.0},
+		{"name": "2nd Avenue", "x": 50.0, "y": 13.0, "class": "main", "width": 12.0},
+		{"name": "3rd Avenue", "x": 170.0, "y": 21.5, "class": "main", "width": 12.0},
+		{"name": "4th Avenue", "x": 290.0, "y": 30.0, "class": "main", "width": 12.0},
+		{"name": "5th Avenue", "x": 410.0, "y": 38.5, "class": "main", "width": 12.0}
+	],
+	"streets": [
+		{"name": "Spruce Street", "z": -700.0}, {"name": "Tamarack Street", "z": -560.0},
+		{"name": "Larch Street", "z": -420.0}, {"name": "Yew Street", "z": -280.0}, {"name": "Juniper Street", "z": -140.0},
+		{"name": "Hemlock Street", "z": 0.0}, {"name": "Madrona Street", "z": 140.0}, {"name": "Cedar Street", "z": 280.0},
+		{"name": "Alder Street", "z": 420.0},
+		{"name": "Willow Street", "z": 560.0}, {"name": "Cottonwood Street", "z": 700.0}
+	],
+	"street_width": 10.0, "alley_width": 5.0,
+	"columns": [
+		{"x0": -156.0, "alley": -112.0, "lot": [16.0, 32.0], "floors": [2, 5], "side_floors": [2, 4], "styles": {"brick_warehouse": 5, "wood_shop": 2, "brick_old": 2}, "uses": {"warehouse": 4, "shop": 3, "bar": 3, "cafe": 2, "parking": 1}},
+		{"alley": -10.0, "lot": [12.0, 26.0], "floors": [2, 7], "styles": {"brick_old": 6, "brick_warehouse": 2, "stone_office": 2}, "uses": {"shop": 4, "bar": 3, "cafe": 2, "apartments": 3, "hotel": 1, "parking": 1}},
+		{"alley": 110.0, "lot": [18.0, 38.0], "floors": [5, 14], "styles": {"stone_office": 4, "brick_old": 2, "concrete_office": 3, "glass": 1}, "uses": {"offices": 5, "shop": 3, "cafe": 1, "hotel": 1, "parking": 1}},
+		{"alley": 230.0, "lot": [26.0, 46.0], "floors": [9, 27], "styles": {"glass": 4, "concrete_office": 3, "stone_office": 2}, "uses": {"offices": 6, "hotel": 1, "shop": 1, "parking": 1}},
+		{"alley": 350.0, "lot": [10.0, 22.0], "floors": [2, 6], "styles": {"wood_walkup": 4, "brick_old": 3, "craftsman": 3}, "uses": {"apartments": 7, "shop": 1, "cafe": 1}}
+	],
+	"special": [
+		{"block": [3, 3], "side": "e", "at": 0, "lot": 46.0, "style": "glass", "use": "offices", "floors": 41, "name": "HALYARD TOWER"},
+		{"block": [0, 5], "side": "e", "at": 0, "lot": 18.0, "style": "wood_shop", "use": "shop", "floors": 2, "brand": "corner_stop"}
+	],
+	"piers": [
+		{"name": "Pier 36", "z": 420.0, "length": 130.0, "half": 14.0, "use": "warehouse"},
+		{"name": "Pier 38", "z": 280.0, "length": 150.0, "half": 15.0, "use": "warehouse"},
+		{"name": "Pier 40", "z": 140.0, "length": 180.0, "half": 36.0, "use": "ferry"},
+		{"name": "Pier 42", "z": 0.0, "length": 110.0, "half": 12.0, "use": "open", "rail": true},
+		{"name": "Pier 44", "z": -140.0, "length": 150.0, "half": 24.0, "use": "market"},
+		{"name": "Pier 46", "z": -280.0, "length": 120.0, "half": 22.0, "use": "wheel", "rail": true},
+		{"name": "Pier 48", "z": -420.0, "length": 140.0, "half": 14.0, "use": "warehouse"}
+	],
+	"viaduct": {"x": -172.0, "low": 10.6, "high": 17.6, "end": 740.0, "width": 10.0},
+	"hill": {"x": 560.0, "z": 0.0, "top": 84.0, "rx": 130.0, "rz": 420.0},
+	"beats": [
+		{"id": "ph_piers", "area": [-500.0, -760.0, -200.0, 760.0]},
+		{"id": "ph_waterfront", "area": [-200.0, -760.0, 50.0, 760.0]},
+		{"id": "ph_downtown", "area": [50.0, -760.0, 416.0, 760.0]},
+		{"id": "ph_hollow_hill", "area": [416.0, -1100.0, 1100.0, 1100.0]}
+	]
+}

@@ -1,15 +1,20 @@
 shader_type spatial;
 // Every road. UV = (m right of the center line, m along), UV2 = (half width, look).
-// Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch.
+// Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch, 5 white paint (crosswalks),
+// 6 painted, all lanes one way.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
 
 uniform float wetness = 0.45;
 varying flat float look;
+varying flat float oneway;
+varying flat float stripe;
 varying float half_w;
 
 void vertex() {
-	look = UV2.y;
+	oneway = step(5.5, UV2.y);
+	stripe = step(4.5, UV2.y) - oneway;
+	look = oneway > 0.5 ? 0.0 : (stripe > 0.5 ? 4.0 : UV2.y);
 	half_w = UV2.x;
 }
 
@@ -68,13 +73,16 @@ void fragment() {
 		if (look < 0.5) {
 			// worn paint: yellow in the middle, white at the sides
 			float wear = smoothstep(0.18, 0.5, vnoise(UV * 6.0) * 0.5 + blotch * 0.5 + 0.12);
-			float mid = max(line(x, 0.13, 0.11, px), line(x, -0.13, 0.11, px));
+			float mid = max(line(x, 0.13, 0.11, px), line(x, -0.13, 0.11, px)) * (1.0 - oneway);
+			float dash = line(x, 0.0, 0.12, px) * step(fract(s / 9.0), 0.34) * oneway;
 			float side = line(abs(x), half_w - 0.35, 0.11, px);
 			c = mix(c, vec3(0.42, 0.27, 0.035), mid * wear * 0.85);
-			c = mix(c, vec3(0.42, 0.42, 0.40), side * wear * 0.8);
+			c = mix(c, vec3(0.42, 0.42, 0.40), max(side, dash) * wear * 0.8);
 		}
+		c = mix(c, vec3(0.40, 0.40, 0.38), stripe * smoothstep(0.22, 0.42, vnoise(UV * 5.0) * 0.6 + blotch * 0.4 + grain * 0.15) * 0.85);
 		low = max(low, smoothstep(0.66, 0.80, vnoise(UV * vec2(0.55, 0.22) + 31.0)) * smoothstep(half_w * 0.2, half_w * 0.9, abs(x)) * step(look, 3.5));
 	}
+	
 	float wet = wetness * (loose ? 0.4 : 1.0);
 	float puddle = low * smoothstep(0.1, 0.5, wetness);
 	c *= 1.0 - 0.35 * wet;

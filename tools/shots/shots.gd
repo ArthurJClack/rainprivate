@@ -15,7 +15,16 @@ const VIEWS := {
 	"cannery": ["skerrow", Vector3(420, 40, 480), -0.6, -0.25, false],
 	"junction": ["skerrow", Vector3(80, 40, 330), 0.0, -0.8, false],
 	"wall": ["skerrow", Vector3(-24, 6.2, 372), -0.1, 0.02, false],
-	"woods": ["skerrow", Vector3(-820, 95, -300), 0.7, -0.2, false]}
+	"woods": ["skerrow", Vector3(-820, 95, -300), 0.7, -0.2, false],
+	"port_air": ["waterfront", Vector3(-620, 210, 420), -0.95, -0.32, false],
+	"port_front": ["waterfront", Vector3(-222, 5.5, 60), 0.0, 0.0, false],
+	"port_piers": ["waterfront", Vector3(-520, 40, 120), -1.4, -0.12, false],
+	"port_street": ["waterfront", Vector3(-80, 9, 4), -1.57, 0.05, false],
+	"port_avenue": ["waterfront", Vector3(43.5, 14.9, 122), 0.0, 0.06, false],
+	"port_roofs": ["waterfront", Vector3(100, 75, 330), 0.5, -0.3, false],
+	"port_viaduct": ["waterfront", Vector3(-150, 30, 260), 0.25, -0.2, false],
+	"port_night": ["waterfront", Vector3(43.5, 14.9, 122), 0.12, 0.08, true],
+	"port_night_air": ["waterfront", Vector3(-520, 90, 300), -1.0, -0.2, true]}
 
 
 func _ready() -> void:

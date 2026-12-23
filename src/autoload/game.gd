@@ -9,11 +9,14 @@ const Movers := preload("res://src/net/movers.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
 const MENU := "res://scenes/menu.tscn"
 const FLY := "res://scenes/fly.tscn"
+const PLAY := "res://scenes/play.tscn"
 
 var state: WorldState = null       # null in the menu
 var map := ""                      # the baked map to stream; empty = the placeholder test city
 var overlay: Overlay
-var flyers := Movers.new("flyers") # everyone's camera, until there are bodies (1.3)
+var flyers := Movers.new("flyers") # everyone's camera, in the free-camera maps
+var people := Movers.new("people") # everyone's body (src/actors/players.gd)
+var on_foot := false               # the world on screen is played, not flown over
 var wanted := ""                   # a host's map that has to be built here before we can go in; the menu does that
 var follow_host := true            # tests that only want the connection turn this off
 var _autosave_in := 0.0
@@ -25,6 +28,7 @@ func _ready() -> void:
 	overlay = Overlay.new()
 	add_child(overlay)
 	Net.sections.add_movers(flyers)
+	Net.sections.add_movers(people)
 	Net.welcomed.connect(_welcomed)
 	Net.player_left.connect(func(peer: int) -> void: Streamer.drop_viewer(peer))
 	Net.ended.connect(func(_why: String) -> void:
@@ -80,8 +84,17 @@ func to_menu() -> void:
 ## A free camera over a map. A real map has to be baked first (src/bake/baker.gd; the menu does that).
 func to_fly(p_map: String) -> void:
 	map = p_map
+	on_foot = false
 	open_world("fly_" + (map if map != "" else "test"), 1)
 	get_tree().change_scene_to_file(FLY)
+
+
+## On foot in a map, wherever it says players start.
+func to_play(p_map: String) -> void:
+	map = p_map
+	on_foot = true
+	open_world(map, 1)
+	get_tree().change_scene_to_file(PLAY)
 
 
 ## Opens the world on screen to others. Returns an Error; Net.last_error says it in words.
@@ -90,7 +103,7 @@ func host() -> int:
 
 
 func shared_world() -> Dictionary:
-	return {"world": state.name, "seed": state.rng.world_seed, "map": map, "map_key": Baker.key_of(map) if map != "" else ""}
+	return {"world": state.name, "seed": state.rng.world_seed, "map": map, "on_foot": on_foot, "map_key": Baker.key_of(map) if map != "" else ""}
 
 
 ## A host let us in.
@@ -119,8 +132,9 @@ func enter_shared() -> void:
 	close_world()
 	Events.clear()
 	map = String(Net.info.map)
+	on_foot = bool(Net.info.get("on_foot", false))
 	state = WorldState.new(String(Net.info.world), int(Net.info.seed), true)
-	get_tree().change_scene_to_file(FLY)
+	get_tree().change_scene_to_file(PLAY if on_foot else FLY)
 	Net.ready_up()
 
 

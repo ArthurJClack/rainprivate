@@ -5,10 +5,13 @@ extends RefCounted
 ##
 ## node: {pos, edges: [edge index], dead_end: bool (marked on purpose), signal: {} or {groups: {edge: 0 or 1}, offset}}
 ## edge: {a, b, cls, name, width, speed (m/s), surface, juris, deck, points: PackedVector3Array (a to b), length, lanes: [lane index]}
+## Optional on an edge: oneway (lanes run a to b only), walk (sidewalk width, m), trim_a / trim_b (m the road mesh stops short of the node).
+## deck: "" on the ground, bridge, pier (lies on something built), tunnel, portal (off the edge of the map and back: no mesh)
 ## lane: {edge, dir (1 = a to b), offset (m right of the center line, seen along dir), from, to, next: PackedInt32Array}
 
 const Router := preload("res://src/roads/router.gd")
 const CLASSES := "res://data/road_classes.json"
+const HIDDEN := ["tunnel", "portal"]      # decks nothing is drawn for
 const GREEN_S := 18.0
 const YELLOW_S := 3.0
 const RED_S := 1.5                 # everyone red between phases
@@ -60,7 +63,10 @@ func split_edge(i: int, seg: int, at: Vector3) -> int:
 	var rest := PackedVector3Array([at])
 	rest.append_array(pts.slice(seg + 1))
 	var b := int(e.b)
-	var more := {"name": e.name, "width": e.width, "juris": e.juris, "deck": e.deck}
+	var more := {"name": e.name, "width": e.width, "juris": e.juris, "deck": e.deck, "speed": e.speed, "surface": e.surface}
+	for k: String in ["oneway", "walk"]:
+		if e.has(k):
+			more[k] = e[k]
 	e.points = first
 	e.length = length_of(first)
 	e.b = n
@@ -79,11 +85,12 @@ func finish() -> void:
 		var c: Dictionary = classes()[e.cls]
 		var ids: Array = []
 		var per := int(c.lanes)
-		var lane_w := float(e.width) * 0.5 / maxi(per, 1)
-		for dir: int in [1, -1]:
+		var one: bool = e.get("oneway", false)
+		var lane_w := float(e.width) * (1.0 if one else 0.5) / maxi(per, 1)
+		for dir: int in ([1] if one else [1, -1]):
 			for k in per:
 				ids.append(lanes.size())
-				lanes.append({"edge": i, "dir": dir, "offset": (k + 0.5) * lane_w, "from": int(e.a) if dir > 0 else int(e.b),
+				lanes.append({"edge": i, "dir": dir, "offset": (k + 0.5) * lane_w - (float(e.width) * 0.5 if one else 0.0), "from": int(e.a) if dir > 0 else int(e.b),
 					"to": int(e.b) if dir > 0 else int(e.a), "next": PackedInt32Array()})
 		e.lanes = ids
 	var out_of: Dictionary = {}    # node -> lanes that leave it

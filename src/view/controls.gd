@@ -1,0 +1,113 @@
+extends RefCounted
+## Keys, mouse and pad to a body's commands. The actions come from data/controls.json. Crouch: tap to go down and up,
+## hold it for prone. Sprint while crouched is a crouch-run; jump always stands you up.
+
+const Cmd := preload("res://src/actors/cmd.gd")
+const PATH := "res://data/controls.json"
+const HOLD := 0.38                 # s of crouch that means prone
+const GESTURES := ["", "wave", "point", "thumbs_up", "shrug"]
+const PAD_SPEED := 2.9             # rad/s at full stick
+
+static var _names: PackedStringArray = []
+
+var yaw := 0.0
+var pitch := 0.0
+var stance := 0
+var first_person := false
+var shoulder := 1.0
+var _down := 0.0
+var _gone_prone := false
+
+
+static func prepare() -> void:
+	if not _names.is_empty():
+		return
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	rows.erase("_schema")
+	for a: String in rows:
+		var row: Dictionary = rows[a]
+		var action := StringName("p_" + a)
+		InputMap.add_action(action, 0.2)
+		_names.append(a)
+		for k: String in row.get("key", []):
+			var e := InputEventKey.new()
+			e.physical_keycode = OS.find_keycode_from_string(k)
+			InputMap.action_add_event(action, e)
+		for m: float in row.get("mouse", []):
+			var e := InputEventMouseButton.new()
+			e.button_index = int(m) as MouseButton
+			InputMap.action_add_event(action, e)
+		for p: float in row.get("pad", []):
+			var e := InputEventJoypadButton.new()
+			e.button_index = int(p) as JoyButton
+			InputMap.action_add_event(action, e)
+		if row.has("axis"):
+			var e := InputEventJoypadMotion.new()
+			e.axis = int(row.axis[0]) as JoyAxis
+			e.axis_value = float(row.axis[1])
+			InputMap.action_add_event(action, e)
+
+
+static func held(a: String) -> bool:
+	return Input.is_action_pressed(StringName("p_" + a))
+
+
+static func hit(a: String) -> bool:
+	return Input.is_action_just_pressed(StringName("p_" + a))
+
+
+## The first key of an action, for prompts.
+static func key_of(a: String) -> String:
+	for e: InputEvent in InputMap.action_get_events(StringName("p_" + a)):
+		if e is InputEventKey:
+			return OS.get_keycode_string((e as InputEventKey).physical_keycode).to_upper()
+	return ""
+
+
+func mouse(by: Vector2, zoom: float) -> void:
+	yaw = wrapf(yaw - by.x * 0.0022 * zoom, -PI, PI)
+	pitch = clampf(pitch - by.y * 0.0022 * zoom, -1.45, 1.4)
+
+
+## Every frame.
+func update(delta: float) -> void:
+	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
+	stick *= stick.length()            # finer in the middle
+	yaw = wrapf(yaw - stick.x * PAD_SPEED * delta, -PI, PI)
+	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
+	if hit("view"):
+		first_person = not first_person
+	if hit("shoulder"):
+		shoulder = -shoulder
+	if hit("prone"):
+		stance = 0 if stance == 2 else 2
+	if held("crouch"):
+		_down += delta
+		if _down > HOLD and not _gone_prone:
+			_gone_prone = true
+			stance = 2
+	elif _down > 0.0:
+		if not _gone_prone:
+			stance = 1 if stance == 0 else 0
+		_down = 0.0
+		_gone_prone = false
+
+
+## The command for one physics step.
+func command() -> Cmd:
+	var c := Cmd.new()
+	c.move = Input.get_vector(&"p_left", &"p_right", &"p_back", &"p_forward")
+	c.yaw = yaw
+	c.pitch = pitch
+	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["walk", Cmd.B.WALK]]:
+		if held(a[0]):
+			c.buttons |= int(a[1])
+	if first_person:
+		c.buttons |= Cmd.B.FIRST
+	if stance != 0 and hit("jump"):
+		stance = 0
+	c.stance = stance
+	for g in range(1, GESTURES.size()):
+		if held(GESTURES[g]):
+			c.gesture = g
+	return c

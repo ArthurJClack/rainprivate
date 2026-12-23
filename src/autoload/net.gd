@@ -4,6 +4,7 @@ extends Node
 ##
 ##   sections   what gets replicated, system by system (src/net/sections.gd, movers.gd)
 ##   calls      messages that have to arrive (src/net/rpc.gd)
+##   quick      messages that are worthless when late
 ##   clock      keeps clients on the host's tick (src/net/clock_sync.gd)
 ##   meter      bandwidth, by section and by player
 ##
@@ -20,14 +21,14 @@ const SteamLink := preload("res://src/net/steam.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
-const PROTOCOL := 1                # raise it when messages change shape
+const PROTOCOL := 2                # raise it when messages change shape
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
 const BURST := 24000.0             # what a quiet connection may save up
 const PACKET := 1100               # bytes, under any internet path's limit
 const HELLO_WAIT := 10.0           # s a connection may take to say who it is
 
-enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT }
+enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT, QUICK }
 
 signal welcomed(info: Dictionary)  # client: load this world, then ready_up()
 signal live()                      # client: the first full state is in
@@ -39,6 +40,7 @@ signal ended(reason: String)       # the session is over, not by our choice
 var active := false                # hosting or joined
 var sections := Sections.new()
 var calls := Calls.new(self)
+var quick := Calls.new(self, false, 70.0)
 var clock := ClockSync.new()
 var meter := Meter.new()
 var players: Dictionary = {}       # number -> {name, link, ready, x, y, z, interest}; link = the transport's id
@@ -293,10 +295,10 @@ func _arrived(link: int, bytes: PackedByteArray) -> void:
 		_receive(link, bytes)
 
 
-func send_call(peer: int, bytes: PackedByteArray) -> void:
+func send_call(peer: int, bytes: PackedByteArray, reliable: bool = true) -> void:
 	if not active:
 		return
-	_send(int((players[peer] as Dictionary).link) if players.has(peer) else 1, Op.CALL, bytes, true, "calls")
+	_send(int((players[peer] as Dictionary).link) if players.has(peer) else 1, Op.CALL if reliable else Op.QUICK, bytes, reliable, "calls" if reliable else "quick")
 
 
 func _receive(link: int, bytes: PackedByteArray) -> void:
@@ -314,6 +316,8 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 			_on_ready(n)
 		elif op == Op.CALL:
 			calls.receive(n, body)
+		elif op == Op.QUICK:
+			quick.receive(n, body)
 		elif op == Op.PING and body.size() == 8:
 			var pong := body.duplicate()
 			pong.resize(16)
@@ -329,6 +333,7 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 			Op.SNAPSHOT, Op.DELTA: _on_section(body, op == Op.SNAPSHOT)
 			Op.LIVE: live.emit()
 			Op.CALL: calls.receive(1, body)
+			Op.QUICK: quick.receive(1, body)
 			Op.PONG:
 				if body.size() == 16:
 					clock.pong(body.decode_double(0), body.decode_double(8))
@@ -424,6 +429,7 @@ func _disconnected(link: int) -> void:
 	_credit.erase(n)
 	meter.forget(n)
 	calls.forget(n)
+	quick.forget(n)
 	for m: Movers in sections.movers.values():
 		m.drop_viewer(n)
 	for s: Dictionary in sections.plain.values():

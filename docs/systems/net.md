@@ -12,6 +12,7 @@ GodotSteam addon is in addons/ (not tried yet: the addon isn't in the repository
 - `net/interest.gd`: full ring 150 m, mid ring 400 m (twice a second), 20 m of hysteresis.
 - `net/rpc.gd`: `Net.calls.on(name, handler, from_clients)` and `send()` for messages that must arrive. A client's message is a request:
   the handler checks it. Clients can't send what isn't marked, nor more than 40 a second.
+- `Net.quick`: the same calls, unreliable and bytes only, for things that are worthless when late (a player's commands). 70 a second.
 - `net/clock_sync.gd`: clients run on the host's tick, usually within one. `Net.clock.view_delay()` is how far back to draw others.
 - `net/meter.gd`: bandwidth by section, on F3. The budget is 64 kbit/s a client, saved up to a peak of 256.
 
@@ -21,4 +22,4 @@ A client's `Game.state.remote` is true: nothing gets saved and no ids get minted
 Testing: `Net.sim_lag` and `Net.sim_loss` fake a bad line. `Movers.audit` hashes what a client should see every second and compares.
 net_test runs that with 1,000 entities (`RS_NET_S=120` for longer), join_test goes through the menu's way in with a second process.
 
-Not here yet: predicted bodies (1.3) and host migration.
+Predicted bodies: docs/systems/player.md. Not here yet: host migration.

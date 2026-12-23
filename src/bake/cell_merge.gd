@@ -12,6 +12,7 @@ const REPEAT_MIN := 6                  # fewer copies than this are merged inste
 
 var _slots: Dictionary = {}            # class -> material -> arrays
 var _copies: Dictionary = {}           # class -> key -> {parts, xforms}
+var blocks := PackedVector3Array()     # triangles that stop things but aren't drawn
 
 
 func slot(material: StringName, cls: int) -> Dictionary:
@@ -134,7 +135,7 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 
 
 ## A closed box, `size` across, centered on the transform's origin.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color) -> void:
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
 	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
@@ -144,7 +145,19 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
-		quad(material, cls, p, uv, color)
+		quad(material, cls, p, uv, color, uv2)
+
+
+## An invisible box to bump into, for things drawn as copies.
+func block(size: Vector3, xf: Transform3D) -> void:
+	var h := size * 0.5
+	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
+		var r := u.cross(n)
+		var mid := n * h
+		var w := r * absf(r.dot(h))
+		var t := u * absf(u.dot(h))
+		blocks.append_array([xf * (mid - w - t), xf * (mid - w + t), xf * (mid + w + t), xf * (mid - w - t), xf * (mid + w + t), xf * (mid + w - t)])
 
 
 ## Triangles of one material, for colliders.
