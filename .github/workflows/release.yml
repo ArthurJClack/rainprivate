@@ -3,7 +3,7 @@
 name: release
 on:
   push:
-    branches: [main, claude/project-thread-2g4ar2]
+    branches: [main]
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
 permissions:
