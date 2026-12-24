@@ -2,6 +2,7 @@ extends RefCounted
 ## What our own maps show, gathered from what this machine knows. Police are on it only while we see them (or hear their
 ## siren close by) and for a moment after; nothing here asks the host where anybody is. docs/systems/hud.md
 
+const Theft := preload("res://src/vehicles/security/theft.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Officer := preload("res://src/police/officer.gd")
@@ -31,6 +32,7 @@ var police: Police = null
 var runs: Runs = null
 var crew: Crew = null
 var story: Dictionary = {}         # src/story/intro.gd `me`
+var theft: Theft = null
 var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
@@ -67,6 +69,12 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 			var p := Game.people.position(id, tick)
 			marks.append({"kind": "cop", "at": Vector2(p[0], p[2]), "color": Look.BLUE})
 	var mine := Net.my_peer()
+	if theft != null and theft.my_car != 0:
+		var r: Cars.Row = cars.rows.get(theft.my_car)
+		if r != null:
+			theft.my_at = r.at
+		if theft.my_at != Vector3.INF and me.ride != theft.my_car:
+			marks.append({"kind": "car", "at": Vector2(theft.my_at.x, theft.my_at.z), "color": Look.INK})
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})

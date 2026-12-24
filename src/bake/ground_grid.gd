@@ -8,6 +8,7 @@ const MapSource := preload("res://src/bake/map_source.gd")
 const STEP := 4.0
 const SURF := 2.0
 const SINK := 0.35                 # the ground lies this far under a road, so it can't poke through
+const PIT := 0.5                   # and this far under a floor
 const APRON := 3.4                 # full depth reaches this far past the road's edge (a bit over half a step's diagonal)
 const BLEND := 11.0                # then this far back up or down to the natural ground
 
@@ -38,6 +39,7 @@ func _init(source: MapSource) -> void:
 	sz = int(tiles.y * Cells.TILE / SURF)
 	_sample()
 	_press_roads()
+	_dig()
 	_paint()
 
 
@@ -128,6 +130,16 @@ func _press_roads() -> void:
 	for at in h.size():
 		if gap[at] < APRON + BLEND:
 			h[at] = lerpf(want[at], h[at], smoothstep(APRON, APRON + BLEND, gap[at]))
+
+
+## Out of the rooms that lie deeper than the street at their back. The paving hides the slope of the pit around them.
+func _dig() -> void:
+	for p: Array in src.holes:
+		var r: Rect2 = p[0]
+		var y := float(p[1]) - PIT
+		for j in range(maxi(floori((r.position.y - z0) / STEP), 0), mini(ceili((r.end.y - z0) / STEP), nz - 1) + 1):
+			for i in range(maxi(floori((r.position.x - x0) / STEP), 0), mini(ceili((r.end.x - x0) / STEP), nx - 1) + 1):
+				h[j * nx + i] = minf(h[j * nx + i], y)
 
 
 func _paint() -> void:

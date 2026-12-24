@@ -79,7 +79,7 @@ func _go() -> void:
 
 func play_has_store() -> bool:
 	var p := get_tree().current_scene
-	return p.holdup != null and p.holdup.stores.size() == 1
+	return p.holdup != null and p.holdup.stores.size() >= 1
 
 
 # ------------------------------------------------------------------------------------------------------------------ help

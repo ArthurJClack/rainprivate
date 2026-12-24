@@ -1,0 +1,16 @@
+{
+	"_schema": "What one finds in the places worth a look in a room (`loot` in data/interiors/pieces.json). name = on the button, s = seconds it takes, loud = noise it makes a second (a jog is 0.5). finds = [how often, what, least, most]: what is \"cash\", \"\" (nothing), or the name of a thing worth that much; homes multiply it by the wealth of whoever lives there, shops by 1.",
+	"cabinet": {"name": "BATHROOM CABINET", "s": 2.2, "loud": 0.08, "finds": [[3, "", 0, 0], [3, "PILLS", 15, 60], [1, "RAZOR SET", 20, 45], [1, "GOLD CHAIN", 80, 220]]},
+	"case": {"name": "GLASS CASE", "s": 3.5, "loud": 0.5, "finds": [[3, "WATCH", 60, 380], [3, "RINGS", 90, 420], [2, "CAMERA LENS", 70, 240], [1, "OLD COINS", 40, 500]]},
+	"closet": {"name": "WARDROBE", "s": 3.6, "loud": 0.12, "finds": [[2, "", 0, 0], [2, "LEATHER COAT", 60, 180], [2, "SHOE BOX OF CASH", 60, 340], [1, "FUR HAT", 40, 120], [1, "JEWELRY BOX", 120, 520]]},
+	"crate": {"name": "BOXES", "s": 3.0, "loud": 0.15, "finds": [[2, "", 0, 0], [3, "CARTON OF SMOKES", 40, 110], [3, "CASE OF LIQUOR", 60, 150], [1, "RADIOS", 90, 220]]},
+	"desk": {"name": "DESK", "s": 2.6, "loud": 0.08, "finds": [[3, "", 0, 0], [3, "cash", 10, 80], [1, "FOUNTAIN PEN", 25, 140], [1, "LAPTOP", 150, 420]]},
+	"drawer": {"name": "DRAWER", "s": 2.0, "loud": 0.08, "finds": [[4, "", 0, 0], [4, "cash", 8, 90], [1, "WATCH", 60, 380], [1, "SILVER SPOONS", 50, 190]]},
+	"files": {"name": "FILES", "s": 3.4, "loud": 0.06, "finds": [[4, "", 0, 0], [2, "cash", 20, 120], [1, "STOCK PAPERS", 100, 600]]},
+	"gadget": {"name": "ELECTRONICS", "s": 2.8, "loud": 0.15, "finds": [[3, "TUBE AMP", 90, 320], [3, "RECORD PLAYER", 60, 240], [2, "CAMERA", 80, 360], [1, "OLD GUITAR", 140, 900]]},
+	"jewels": {"name": "DRESSER", "s": 2.6, "loud": 0.08, "finds": [[2, "", 0, 0], [3, "RINGS", 90, 420], [2, "PEARLS", 120, 560], [2, "cash", 20, 160]]},
+	"mail": {"name": "MAILBOXES", "s": 3.0, "loud": 0.2, "finds": [[4, "", 0, 0], [3, "PARCEL", 20, 160], [1, "cash", 20, 60]]},
+	"safe": {"name": "SAFE", "s": 14.0, "loud": 0.3, "finds": [[3, "cash", 300, 1400], [1, "BEARER BONDS", 500, 1800], [1, "GEMS", 400, 1600]]},
+	"table": {"name": "TABLE", "s": 1.2, "loud": 0.03, "finds": [[4, "", 0, 0], [3, "cash", 3, 40], [2, "PHONE", 40, 180], [1, "WATCH", 60, 380]]},
+	"tools": {"name": "TOOLS", "s": 2.4, "loud": 0.2, "finds": [[1, "", 0, 0], [3, "POWER DRILL", 40, 130], [2, "SOCKET SET", 30, 110]]}
+}

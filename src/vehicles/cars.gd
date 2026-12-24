@@ -28,6 +28,8 @@ const NEAR := 130.0                # m from a player within which a car is simul
 const KEEP := 160.0
 const WIDE := 620.0                # m within which one is drawn and moved at all: `about`
 const REACH := 1.5                 # m to the spot beside a door
+const Gear := preload("res://src/vehicles/security/gear.gd")
+const Dossier := preload("res://src/police/dossier.gd")
 const LOOK := 25                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
 const PARKED := 0.24               # share of the curbs that have a car; a map can say `parked`
@@ -86,6 +88,8 @@ class Row:
 	var sec := 0                   # its lock and so on: src/vehicles/security/lock.gd
 	var owner := -1                # host: whose, a slot in src/pop/folk.gd
 	var whose := false             # host: from a curb, and nobody has said yet whose it is
+	var theft: Dictionary = {}     # host: trackers, who reported it, whose it is now: src/vehicles/security/theft.gd
+	var facts: Dictionary = {}     # what everybody may know of that: {app, jam (Clock.play_s), found: [[hide, pulls left], ...]}
 	var close := 0.0               # 0 shown a moment in the past .. 1 where it is now
 	var firm := 1.0                # how tightly it follows; 0 just after it was loose
 
@@ -169,6 +173,9 @@ func _open() -> void:
 		r.sec = int(s.get("sec", 0)) & ~Lock.ALARM
 		r.owner = int(s.get("owner", -1))
 		r.whose = bool(s.get("whose", false))
+		r.theft = s.get("theft", {})
+		if r.theft.has("vin"):
+			Dossier.other[id] = int(r.theft.vin)
 		if not r.kept.is_empty():      # nobody is in it any more
 			r.kept.running = false
 			r.kept.rpm = 0.0
@@ -259,7 +266,7 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "theft": r.theft, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 
@@ -928,7 +935,35 @@ func lock(id: int, b: Body) -> Dictionary:
 	if r == null or r.vel.length() > 3.0 and b.mode != Body.Mode.RIDE:
 		return {}
 	var own := b.keys.has(id)
-	return {"sec": r.sec if r.riders.is_empty() or b.mode == Body.Mode.RIDE else 0, "own": own, "slim": Lock.slim(id, r.sec, b.knack), "click": Lock.click(id), "start": Lock.start(id, r.sec, own, b.knack), "at": r.at, "handle": _handle(r, b.spot)}
+	var tool := Lock.clones(r.sec, b.gear) if not own else {}
+	var jam := maxf(float(r.facts.get("jam", 0.0)) - Clock.play_s, 0.0)
+	if b.mode == Body.Mode.BREAK and b.task == Body.Task.PULL:
+		var bug := _bug(r, b.spot)
+		return {} if bug.is_empty() or not r.riders.is_empty() else {"sec": r.sec, "at": r.at, "handle": bug.at, "pull": float(bug.s) / Gear.QUARTERS}
+	return {"beeps": Gear.beeps(id, tool) if not tool.is_empty() else PackedFloat32Array(), "half": Gear.half(tool, Lock.start(id, r.sec, own, b.knack, b.gear)) if not tool.is_empty() else 0.0, "jam": jam, "app": bool(r.facts.get("app", false)) and r.vel.length() < 0.5,
+		"sec": r.sec if r.riders.is_empty() or b.mode == Body.Mode.RIDE else 0, "own": own, "slim": Lock.slim(id, r.sec, b.knack), "click": Lock.click(id), "start": Lock.start(id, r.sec, own, b.knack, b.gear), "at": r.at, "handle": _handle(r, b.spot)}
+
+
+## The found tracker with that number: {at: world, s, name, left}, {} = not any more.
+func _bug(r: Row, k: int) -> Dictionary:
+	var found: Array = r.facts.get("found", [])
+	if k < 0 or k >= found.size():
+		return {}
+	var hide := String(found[k][0])
+	return {"at": r.xf() * Gear.spot(hide, Models.row(r.model).shape), "s": Gear.pull(hide), "name": String(Gear.bugs().hides[hide].name), "left": int(found[k][1])}
+
+
+## A tracker somebody found, within reach: {id, seat: its number, at, s, name, left}.
+func bug_near(at: Vector3) -> Dictionary:
+	for r: Row in near_:
+		if r.facts.is_empty() or r.at.distance_squared_to(at) > 36.0 or r.vel.length() > 0.5 or not r.riders.is_empty():
+			continue
+		for k in (r.facts.get("found", []) as Array).size():
+			var bug := _bug(r, k)
+			if Vector2((bug.at as Vector3).x - at.x, (bug.at as Vector3).z - at.z).length() < 1.25:
+				bug.merge({"id": r.id, "seat": k})
+				return bug
+	return {}
 
 
 func _handle(r: Row, seat: int) -> Vector3:
@@ -944,16 +979,26 @@ func touch(id: int, what: String, b: Body, seat: int = 0) -> void:
 		return
 	match what:
 		"tried": r.sec |= Lock.TRIED
-		"open": r.sec = r.sec & ~Lock.LOCKED | Lock.TRIED
+		"open":
+			r.sec = r.sec & ~Lock.LOCKED | Lock.TRIED
+			if b.keys.has(id) and r.theft.has("mine"):       # our own: the key is in our pocket already
+				r.sec &= Lock.TIER | Lock.CAM
 		"stuck": r.sec |= Lock.STUCK
 		"smash":
 			r.sec = r.sec & ~Lock.LOCKED | Lock.TRIED
 			_break(r, int(Models.seats(r.model)[seat].door))
 		"start":
 			if r.sec & Lock.COLD == 0:
+				if bool(r.facts.get("app", false)) and b.gear & Gear.PHONE:
+					touched.emit(r, "app", b)
+				return
+			if float(r.facts.get("jam", 0.0)) > Clock.play_s and not b.keys.has(id) and not Lock.wires(r.sec):
 				return
 			if b.keys.has(id):
 				r.sec &= Lock.TIER | Lock.CAM
+			elif not Lock.clones(r.sec, b.gear).is_empty():
+				r.sec &= Lock.TIER | Lock.CAM
+				what = "cloned"
 			elif r.sec & Lock.HOT:
 				r.sec &= ~(Lock.COLD | Lock.KILL)
 			elif r.sec & Lock.VISOR:

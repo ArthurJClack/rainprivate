@@ -7,7 +7,7 @@ const Days := preload("res://src/pop/days.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const TABLE := "res://data/pop/lines.json"
-const DEEDS := {"shots": "was shooting", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "break_in": "kicked a gate in", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
+const DEEDS := {"shots": "was shooting", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "break_in": "kicked a door in", "burglary": "robbed a house", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
 	"killing": "killed somebody", "threat": "was waving a gun in people's faces", "gun_out": "was walking around with a gun"}
 const BLOCK := 85.0                # m
 

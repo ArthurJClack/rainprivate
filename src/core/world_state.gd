@@ -19,6 +19,7 @@ var cash: Dictionary = {}          # what each player character carries (src/eco
 var police: Dictionary = {}        # old cases (src/police/book.gd). The same goes for it
 var smuggling: Dictionary = {}     # who took which job (src/smuggling/runs.gd). The same goes for it
 var stores: Dictionary = {}        # what is in the registers (src/crime/holdup.gd). The same goes for it
+var burgled: Dictionary = {}       # places somebody broke into, until they are over it (src/interiors/burglary.gd). The same goes for it
 var lockers: Dictionary = {}       # what each character keeps at home (src/home/safehouse.gd). The same goes for it
 var bags: Dictionary = {}          # src/items/bags.gd: were the ones that lie about laid out? The same goes for it
 var weather: Dictionary = {}        # src/world/weather.gd. The same goes for it
@@ -51,6 +52,8 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("smuggling", 1, func() -> Dictionary: return g.duplicate(true), func(d: Dictionary) -> void: g.assign(d))
 	var t := stores
 	save.register_section("stores", 1, func() -> Dictionary: return t.duplicate(true), func(d: Dictionary) -> void: t.assign(d))
+	var bu := burgled
+	save.register_section("burgled", 1, func() -> Dictionary: return bu.duplicate(true), func(d: Dictionary) -> void: bu.assign(d))
 	var h := lockers
 	save.register_section("lockers", 1, func() -> Dictionary: return h.duplicate(true), func(d: Dictionary) -> void: h.assign(d))
 	var bg := bags

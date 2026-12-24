@@ -669,6 +669,8 @@ func _say(e: Array, what: String) -> void:
 
 # ------------------------------------------------------------------------------------------------------------- every tick
 func _tick(dt: float) -> void:
+	if not is_inside_tree():           # the world closed during this very tick
+		return
 	if Game.state == null or players.world == null:
 		return
 	var t0 := Cost.begin()

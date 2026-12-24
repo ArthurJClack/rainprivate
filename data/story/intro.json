@@ -4,7 +4,7 @@
 		"wren": {"name": "WREN", "n": 9101},
 		"ike": {"name": "IKE", "n": 9107},
 		"inspector": {"name": "INSPECTOR", "n": 9111, "uniform": true},
-		"mate": {"name": "DECKHAND", "n": 9116}
+		"mate": {"name": "DECKHAND", "n": 9116}, "birdie": {"name": "BIRDIE", "n": 9127}
 	},
 	"cars": {
 		"found": {"model": "estate22", "color": 2, "at": [-452.0, 3.8, 134.6, -1.5708]},

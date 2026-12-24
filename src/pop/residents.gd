@@ -33,6 +33,7 @@ const SMOKE := 7
 const PHONE := 8
 const HANDS := 9
 const BAGGING := 10
+const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
 enum M { IN, OUT, WALK, BODY, GONE }
@@ -63,7 +64,8 @@ class Life:
 	var nerve := -1.0              # s until it sinks in what just happened
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
-	var nook: Array = []           # [door, which place in there (-1 = behind the counter)] in a room one can walk into
+	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
+	var pose := 0                  # in there: 1 sits, 2 lies
 	# What src/pop/minds.gd has them do:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
@@ -271,6 +273,7 @@ func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: Pac
 	l.wait = 0.0
 	l.slow = 1.0
 	l.gesture = 0
+	l.pose = 0
 	l.at = l.pts[0]
 	l.mode = M.WALK
 	l.last = Clock.tick_count
@@ -306,9 +309,13 @@ func _arrive(l: Life) -> void:
 		l.yaw = rooms[s.place].yaw_of(place)
 		l.look = l.yaw
 		l.gesture = 0
+		if s.act == Days.Act.HOME:
+			l.pose = 2 if int(l.nook[1]) >= BEDS else 1
+			if l.pose == 2:
+				l.at.y += 0.62
 		if s.act == Days.Act.WORK:
 			_work(l, s.place)
-		elif not open.has(s.place) and Clock.tick_count > 60 and l.k < l.plan.size() - 1:
+		elif s.act != Days.Act.HOME and not open.has(s.place) and Clock.tick_count > 60 and l.k < l.plan.size() - 1:
 			s.until = Clock.game_s
 		if not out.has(l.one.id):
 			out[l.one.id] = l
@@ -383,9 +390,14 @@ func hurry() -> float:
 ## is seen: they are in the back, as behind every other door.
 func _find_nook(l: Life, s: Days.Step) -> void:
 	l.nook = []
-	if not rooms.has(s.place) or s.act == Days.Act.HOME:
+	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit != 0 or not rooms[s.place].row.has("beds")):
+		return                         # upstairs
+	var row: Dictionary = rooms[s.place].row
+	if s.act == Days.Act.WORK and not row.has("clerk"):
 		return
-	var free := [-1] if s.act == Days.Act.WORK else range((rooms[s.place].row.browse as Array).size())
+	var free := [-1] if s.act == Days.Act.WORK else range((row.browse as Array).size())
+	if s.act == Days.Act.HOME and sleeps(l):
+		free = range(BEDS, BEDS + (row.beds as Array).size())
 	for o in lives:
 		if not o.nook.is_empty() and int(o.nook[0]) == s.place:
 			free.erase(int(o.nook[1]))
@@ -395,7 +407,47 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 
 func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
+	if int(l.nook[1]) >= BEDS:
+		return row.beds[int(l.nook[1]) - BEDS]
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
+
+
+## At home at this hour.
+static func sleeps(l: Life) -> bool:
+	var h := fposmod(Clock.game_s / Days.H - l.one.late, 24.0)
+	return h > 22.8 or h < 6.3
+
+
+## A room is there now (src/interiors/interiors.gd): whoever is behind that door is somewhere in it.
+func let_in(door: int, room: Object) -> void:
+	rooms[door] = room
+	for l in lives:
+		if l.plan.is_empty() or l.plan[l.k].place != door or not Days.indoors(l.plan[l.k].act) or l.fled:
+			continue
+		if l.mode == M.IN:
+			_arrive(l)
+		elif l.mode == M.WALK and l.nook.is_empty():
+			_find_nook(l, l.plan[l.k])
+			if not l.nook.is_empty() and l.i < l.pts.size() - 1:
+				l.pts.remove_at(l.pts.size() - 1)
+				for p in _way_in(l):
+					l.pts.append(p)
+					l.over.append(null)
+				l.over.resize(l.pts.size() - 1)
+
+
+## Nobody is near any more: they are somewhere behind that door again.
+func shut_out(door: int) -> void:
+	for l in lives:
+		if l.nook.is_empty() or int(l.nook[0]) != door:
+			continue
+		l.nook = []
+		l.pose = 0
+		if l.mode == M.OUT:
+			l.mode = M.IN
+			l.at = walks.door(door)
+			_vanish(l)
+	rooms.erase(door)
 
 
 func _way_in(l: Life) -> PackedVector3Array:
@@ -410,7 +462,7 @@ func _way_in(l: Life) -> PackedVector3Array:
 
 ## From where they stand in there to the street, empty for anyone who isn't in such a room.
 func _way_out(l: Life) -> PackedVector3Array:
-	if l.nook.is_empty() or not rooms[l.nook[0]].holds(l.at):
+	if l.nook.is_empty() or not rooms.has(l.nook[0]) or not rooms[l.nook[0]].holds(l.at):
 		return PackedVector3Array()
 	var way := _way_in(l)
 	way.reverse()
@@ -449,6 +501,8 @@ func nerve_of(l: Life, from: Vector3) -> bool:
 # ------------------------------------------------------------------------------------------------------------------ shops
 ## They are at work at that door from now on, -1: at none.
 func _work(l: Life, door: int) -> void:
+	if l.post == door:                 # on another chair in there
+		return
 	for d: int in [l.post, door]:
 		if d >= 0:
 			_in[d] = int(_in.get(d, 0)) + (1 if d == door else -1)
@@ -927,6 +981,7 @@ func flesh(id: int, from: Vector3 = Vector3.INF) -> Body:
 		return players.strays.get(id)
 	_work(l, -1)
 	_leave_seat(l)
+	l.pose = 0
 	l.mode = M.BODY
 	_real.erase(l)
 	return strays.lend(id, l.at, l.yaw, l.vel, from if from != Vector3.INF else l.at)
@@ -943,7 +998,7 @@ func _calm(id: int, at: Vector3) -> void:
 	l.mode = M.WALK
 	for d: int in rooms:
 		if rooms[d].holds(at):
-			l.nook = [d, -1]           # out the way everyone goes
+			l.nook = [d, -1 if rooms[d].row.has("clerk") else 0]           # out the way everyone goes
 	while l.k < l.plan.size() - 1 and l.plan[l.k].until < Clock.game_s + 600.0:
 		l.k += 1
 	_set_out(l)
@@ -967,7 +1022,7 @@ func _share(l: Life) -> void:
 	if l.mode == M.BODY or l.tier == Tier.ABSTRACT:
 		return
 	var loose := 0.07 if l.tier == Tier.REAL else 0.3
-	var mode := Body.Mode.REST if l.seat >= 0 and l.mode == M.OUT else Body.Mode.GROUND
+	var mode := Body.Mode.REST if (l.seat >= 0 or l.pose == 1) and l.mode == M.OUT else (Body.Mode.DOWN if l.pose == 2 else Body.Mode.GROUND)
 	var key := mode | l.gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 8
 	if not l.told.is_empty():
 		var ago := (Clock.tick_count - int(l.told[0])) * Clock.DT

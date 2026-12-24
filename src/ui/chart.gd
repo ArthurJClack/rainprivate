@@ -48,6 +48,9 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 				var side := up.orthogonal()
 				for q: Array in [[6.6, 4.2, Color(0.02, 0.03, 0.03)], [5.4, 3.0, col]]:
 					c.draw_colored_polygon(PackedVector2Array([p + up * q[0] * k + side * q[1] * k, p + up * q[0] * k - side * q[1] * k, p - up * q[0] * k - side * q[1] * k, p - up * q[0] * k + side * q[1] * k]), q[2])
+			"car":
+				c.draw_rect(Rect2(p - Vector2(6.0, 3.6) * k, Vector2(12.0, 7.2) * k), Color(0.02, 0.03, 0.03))
+				c.draw_rect(Rect2(p - Vector2(4.6, 2.2) * k, Vector2(9.2, 4.4) * k), col)
 			"goal":
 				var r := 6.0 * k
 				var d := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])

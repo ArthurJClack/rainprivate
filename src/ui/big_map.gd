@@ -65,6 +65,11 @@ func setup(places: Dictionary, graph: Sheet.Graph) -> void:
 			_shops.append([String(d.name), Vector2(float(d.x), float(d.z)), sin(float(d.yaw)) > 0.3])
 
 
+## One that is no door in a wall.
+func add_shop(what: String, at: Vector3) -> void:
+	_shops.append([what, Vector2(at.x, at.z), true])
+
+
 func open(at: Vector2) -> void:
 	visible = true
 	cross = at

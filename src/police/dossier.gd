@@ -58,9 +58,12 @@ static func same_car(a: Dictionary, b: Dictionary) -> bool:
 	return a.get("model", "") == b.get("model", "?") and int(a.get("color", -1)) == int(b.get("color", -2))      # after a save numbers are floats
 
 
-## What it says on a car, for good: three letters and three digits from its number.
+static var other: Dictionary = {}     # car -> the number its plate is made from now: another VIN, plate and title (src/economy/garage.gd)
+
+
+## What it says on a car, for good unless somebody pays for it: three letters and three digits from its number.
 static func plate(car: int) -> String:
-	var n := (car & 0xffffff) * 7919 % 17576000
+	var n := (int(other.get(car, car)) & 0xffffff) * 7919 % 17576000
 	var a := n / 1000
 	return "%s%s%s %03d" % [char(65 + a / 676), char(65 + a / 26 % 26), char(65 + a % 26), n % 1000]
 

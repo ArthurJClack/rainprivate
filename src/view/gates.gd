@@ -6,37 +6,58 @@ const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const Origin := preload("res://src/world/origin.gd")
-const SEEN := 170.0                # m
+const SEEN := 80.0                 # m, past that a painted one stands in for a front door
+const LOOK := 0.3                  # s
 const NOISE := {"wood": "wood", "sheet_metal": "metal"}
 
 var world: Origin
 var doors: Doors
 var guns: GunView
-var _leaf: Array[Node3D] = []
+var _leaf: Dictionary = {}         # number -> its node
+var _made: Dictionary = {}         # row -> meshes
+var _look := 9.0
 var _jolt: Dictionary = {}         # number -> how much it still shakes in its lock
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	Materials.prepare()
-	var made: Dictionary = {}
-	for d in doors.list:
-		if not made.has(d.row):
-			made[d.row] = _mesh(d.row)
-		var n := Node3D.new()
-		for part: Array in made[d.row]:
-			var m := MeshInstance3D.new()
-			m.mesh = part[0]
-			m.material_override = part[1]
-			m.visibility_range_end = SEEN
-			n.add_child(m)
-		add_child(n)
-		_leaf.append(n)
-	_put()
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
 		_put())
 	doors.went.connect(_went)
+
+
+func _build(i: int) -> void:
+	var d := doors.list[i]
+	if not _made.has(d.row):
+		_made[d.row] = _mesh(d.row)
+	var n := Node3D.new()
+	for part: Array in _made[d.row]:
+		var m := MeshInstance3D.new()
+		m.mesh = part[0]
+		m.material_override = part[1]
+		n.add_child(m)
+	add_child(n)
+	_leaf[i] = n
+	_stand(i)
+
+
+func _stream() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
+	var fresh := 0
+	for i: int in doors.around(eye, SEEN):
+		var d := doors.list[i].at.distance_to(eye)
+		if not _leaf.has(i) and d < (SEEN if doors.fronts.has(i) or not doors.inner.has(i) else 40.0) and fresh < 40:
+			_build(i)
+			fresh += 1
+	for i: int in _leaf.keys():
+		if doors.list[i].at.distance_to(eye) > (SEEN if not doors.inner.has(i) else 40.0) + 8.0:
+			(_leaf[i] as Node3D).queue_free()
+			_leaf.erase(i)
 
 
 static func _mesh(row: Dictionary) -> Array:
@@ -58,13 +79,23 @@ static func _vec(a: Array) -> Vector3:
 
 
 func _put() -> void:
-	for i in _leaf.size():
-		var d := doors.list[i]
-		_leaf[i].transform = Transform3D(Basis(Vector3.UP, d.yaw + d.angle), world.from_world(d.at.x, d.at.y, d.at.z))
+	for i: int in _leaf:
+		_stand(i)
+
+
+func _stand(i: int) -> void:
+	var d := doors.list[i]
+	(_leaf[i] as Node3D).transform = Transform3D(Basis(Vector3.UP, d.yaw + d.angle), world.from_world(d.at.x, d.at.y, d.at.z))
 
 
 func _process(delta: float) -> void:
+	_look += delta
+	if _look > LOOK:
+		_look = 0.0
+		_stream()
 	for i: int in doors._busy:
+		if not _leaf.has(i):
+			continue
 		var d := doors.list[i]
 		var shake := 0.0
 		if _jolt.has(i):
@@ -72,8 +103,9 @@ func _process(delta: float) -> void:
 			shake = sin(float(_jolt[i]) * 70.0) * maxf(float(_jolt[i]), 0.0) * 0.16
 			if float(_jolt[i]) <= 0.0:
 				_jolt.erase(i)
-		var now := _leaf[i].basis.get_euler().y
-		_leaf[i].basis = Basis(Vector3.UP, lerp_angle(now, d.yaw + d.angle, 1.0 - exp(-40.0 * delta)) + shake)
+		var leaf: Node3D = _leaf[i]
+		var now := leaf.basis.get_euler().y
+		leaf.basis = Basis(Vector3.UP, lerp_angle(now, d.yaw + d.angle, 1.0 - exp(-40.0 * delta)) + shake)
 
 
 func _went(i: int, how: String, at: Vector3) -> void:
@@ -83,6 +115,7 @@ func _went(i: int, how: String, at: Vector3) -> void:
 		"open", "shut":
 			guns.sound.say("mag_out", at, -6.0, 3.0, 0.7)
 			guns.sound.say(of, at, -14.0, 3.0, 0.8)
+		"pick": guns.sound.say("mag_in", at, -14.0, 2.0, 1.5)
 		"slam": guns.sound.say(of, at, 0.0, 6.0, 0.62)
 		"kick":
 			_jolt[i] = 0.45

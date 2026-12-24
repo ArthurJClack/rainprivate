@@ -28,6 +28,7 @@ const Dossier := preload("res://src/police/dossier.gd")      # for the plate
 const LEARN := 0.06                # how much better we get with every lock
 
 signal barked(row: Cars.Row)                       # every machine
+signal stolen(row: Cars.Row, by: int)               # host
 signal noted(text: String)                         # every machine: for our own player
 
 class Watch:                       # a car somebody has worked on
@@ -112,6 +113,7 @@ func _give_owner(r: Cars.Row) -> void:
 		if d < NEAR and d + (0.0 if o.car == r.model else 1000.0) < least:
 			least = d + (0.0 if o.car == r.model else 1000.0)
 			best = o
+	r.theft.pay = float(best.pay) if best != null else -1.0
 	if best != null:
 		r.owner = best.slot
 		_owned[best.slot] = r.id
@@ -359,6 +361,7 @@ func _stolen(w: Watch) -> void:
 	if _told.has(w.row.id):
 		return
 	_told[w.row.id] = true
+	stolen.emit(w.row, w.by)
 	var r := w.row
 	var l := owner_of(r)
 	Events.post(&"car_stolen", [r.id, w.by, l.one.id if l != null else 0])

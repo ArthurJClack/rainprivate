@@ -1,0 +1,29 @@
+# Behind the front doors, and burglary (2.6)
+
+Every front door in the city can be opened: about 2,200 rooms, each with its own address, and nearly none on disk. Only ground floors: people who
+live upstairs are upstairs.
+
+- `src/interiors/plan.gd` works a room out from its address (use, name, width, depth, height, seed): static, no nodes, no Game, the same on every
+  machine, about 8 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
+  `pieces.json` every piece of furniture as boxes, with where one stands to use it and what there may be to take. A new kind of shop is a row there.
+- The bake (`buildings.gd`) cuts the front open: a real door, real panes, `places.rooms` with kind "plan", inner doors in `places.gates`, and a hole
+  in the ground below (`map_source.gd` `holes`). Behind the panes a painted picture of the room (`backdrop.gdshader`) that disappears closer than 26 m.
+- `interiors.gd` makes the rooms within 46 m of a player (host: of every player) and drops them at 54 m. It also has the keys: shops are open while
+  somebody works there, homes are locked. `src/view/interior_view.gd` draws them and lights the nearest three.
+- `src/doors/doors.gd` has all doors of the city, with bodies only near players. One can always leave through a front door from inside.
+- `residents.gd` puts whoever is behind that door at a real place once the room is there (`Life.nook`): at work, on a chair in the evening, in bed at night.
+- The corner store (1.13) stays the one made by hand, and every shop with a till can be held up like it.
+
+**Burglary** (`burglary.gd`, all on the host):
+- In: hold USE at a front door to pick it (4.5 s, no noise), tap to kick, or break a window.
+- Alarms, more often where there is money: 24 s to get to the panel and switch it off (5 s), or the siren goes and the police get the address.
+- Noise wakes people: steps, doors, glass, slow for heavy sleepers. Awake and seeing you, they shout and call, run, or shoot. Awake and not seeing you,
+  they phone from the bedroom after a while. Neighbors may hear the loud things. Some homes have a dog.
+- What there is to take: `data/interiors/loot.json`, better in richer homes. Things go to a pawn shop during opening hours, for 45%. Eight fit in pockets, 24 with a
+  bag. A place that was robbed stays so for three days of game time (`burgled` in the save).
+
+**Online**: rooms aren't sent, everyone works out the same. The host sends what changes: doors, alarms, what is taken, dogs.
+
+**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes guest`). Pictures: `res://tools/shots/inside.tscn`.
+
+**Not yet**: upper floors, buying in shops, shoplifting while they are open (2.19), people who get up and come looking.

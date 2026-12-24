@@ -17,6 +17,8 @@ const REACH := 1.25                # m from the leaf
 const FAST := 8.0                  # rad/s of one that is kicked or run open
 const PUT_BACK := 1200.0           # s until one is shut and mended, once nobody is close
 const FAR := 110.0
+const CELL := 16.0
+const SOLID := 60.0                # m from a player within which a door is something one can bump into
 
 enum F { LOCKED = 1, BURST = 2 }   # burst: the lock is gone
 
@@ -30,11 +32,12 @@ class Door:
 	var goal := 0.0
 	var speed := 0.0
 	var flags := 0
-	var was := 0                   # flags as the map has them
+	var was := 0                   # flags as they should be: by the map, or by whoever has the key
+	var map := 0                   # and by the map
 	var lock := 0.0
 	var since := 0.0               # s since anyone touched it
 	var soft := 0.0                # s of a car going through it
-	var body: AnimatableBody3D
+	var body: AnimatableBody3D     # null: nobody near
 
 static var rows: Dictionary = {}
 
@@ -42,8 +45,14 @@ var world: Origin
 var players: Players
 var cars: Cars
 var list: Array[Door] = []
+var fronts: Dictionary = {}        # number -> its room (src/crime/rooms.gd): the street is where its z points
+var inner: Dictionary = {}         # numbers of those between rooms, which nobody sees from the street
 var _busy: Dictionary = {}         # numbers of those that aren't as the map has them
+var open_till: Dictionary = {}     # number -> tick until which a picked one stays open
+var _grid: Dictionary = {}         # Vector2i -> numbers
+var _solid: Dictionary = {}        # numbers of those with a body
 var _age := 0.0
+var _look := 99.0
 
 
 static func prepare() -> void:
@@ -68,9 +77,28 @@ func _put_in(p: Dictionary) -> void:
 	d.at = Vector3(float(p.x), float(p.y), float(p.z))
 	d.yaw = float(p.yaw)
 	d.was = F.LOCKED if bool(p.get("locked", false)) else 0
+	d.map = d.was
 	d.flags = d.was
 	d.lock = float(d.row.lock)
+	var c := Vector2i((Vector2(d.at.x, d.at.z) / CELL).floor())
+	(_grid.get_or_add(c, []) as Array).append(list.size())
 	list.append(d)
+
+
+## The numbers of those around a spot, `far` m at most and some beyond.
+func around(at: Vector3, far: float) -> Array:
+	var a := Vector2i((Vector2(at.x - far, at.z - far) / CELL).floor())
+	var b := Vector2i((Vector2(at.x + far, at.z + far) / CELL).floor())
+	var out: Array = []
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			var here: Variant = _grid.get(Vector2i(x, y))
+			if here != null:
+				out.append_array(here)
+	return out
+
+
+func _build(d: Door) -> void:
 	var size: Array = d.row.size
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(float(size[0]), float(size[1]), maxf(float(size[2]), 0.08))
@@ -83,8 +111,30 @@ func _put_in(p: Dictionary) -> void:
 	d.body.collision_mask = 0
 	d.body.set_meta(&"material", String(d.row.of))
 	d.body.add_child(c)
-	d.body.transform = Transform3D(Basis(Vector3.UP, d.yaw), world.from_world(d.at.x, d.at.y, d.at.z))
+	d.body.transform = Transform3D(Basis(Vector3.UP, d.yaw + d.angle), world.from_world(d.at.x, d.at.y, d.at.z))
 	world.add_child(d.body)
+
+
+## Bodies for the ones near somebody.
+func _stream() -> void:
+	var want: Dictionary = {}
+	for b: Body in players.bodies.values():
+		for i: int in around(b.at(), SOLID):
+			want[i] = true
+	for r: Cars.Row in cars.near_ if cars != null else []:      # one that drives by itself, or is still rolling
+		if r.vel.length_squared() > 4.0:
+			for i: int in around(r.at, 12.0):
+				want[i] = true
+	for i: int in want:
+		if not _solid.has(i):
+			_solid[i] = true
+			_build(list[i])
+	for i: int in _solid.keys():
+		if not want.has(i):
+			_solid.erase(i)
+			list[i].body.queue_free()
+			list[i].body = null
+			list[i].soft = 0.0
 
 
 func _ready() -> void:
@@ -112,8 +162,8 @@ func _exit_tree() -> void:
 	if Net.is_host() and Net.player_ready.is_connected(_welcome):
 		Net.player_ready.disconnect(_welcome)
 	_keep()
-	for d in list:
-		d.body.queue_free()
+	for i: int in _solid:
+		list[i].body.queue_free()
 
 
 func _keep() -> void:
@@ -129,8 +179,10 @@ func _keep() -> void:
 
 func _welcome(peer: int) -> void:
 	if Net.is_host() and peer != Net.my_peer() and Net.is_ready(peer):
-		for i: int in _busy:
-			Net.calls.send(&"door", [i, list[i].goal, FAST, list[i].flags, ""], peer)
+		for i in list.size():
+			var d := list[i]
+			if d.goal != 0.0 or d.flags != d.map or _busy.has(i):
+				Net.calls.send(&"door", [i, d.goal, FAST, d.flags, "key" if d.flags == d.was else ""], peer)
 
 
 # ------------------------------------------------------------------------------------------------------ what bodies ask
@@ -138,7 +190,7 @@ func _welcome(peer: int) -> void:
 func near(at: Vector3, facing: Vector3 = Vector3.ZERO, reach: float = REACH) -> int:
 	var best := -1
 	var least := reach
-	for i in list.size():
+	for i: int in around(at, 3.0):
 		var d := list[i]
 		if absf(d.at.x - at.x) > 3.0 or absf(d.at.z - at.z) > 3.0 or absf(d.at.y - at.y) > 1.2:
 			continue
@@ -156,13 +208,53 @@ func handle(i: int) -> Vector3:
 	return d.at + Basis(Vector3.UP, d.yaw + d.angle) * Vector3(float(d.row.size[0]) - 0.1, 1.05, 0.0)
 
 
+## One that somebody with a key has open isn't, until it falls shut again.
 func locked(i: int) -> bool:
-	return list[i].flags & F.LOCKED != 0
+	return list[i].flags & F.LOCKED != 0 and absf(list[i].goal) < 0.3
+
+
+## The host: whoever has the key turns it. It stays that way as if the map had it so. false: its lock is gone.
+func turn_key(i: int, on: bool) -> bool:
+	var d := list[i]
+	if d.flags & F.BURST != 0 or on and Clock.tick_count < int(open_till.get(i, 0)):
+		return false
+	var flags := F.LOCKED if on else 0
+	d.was = flags
+	if d.flags != flags:
+		_say(i, d.goal, float(d.row.speed), flags, "key")
+	return true
+
+
+## By somebody with a key, or from inside: whatever the lock.
+func let(i: int, at: Vector3) -> void:
+	var d := list[i]
+	if absf(d.goal) < 0.3:
+		_say(i, _away(d, at) * float(d.row.swing), float(d.row.speed), d.flags, "open")
+
+
+## Is that a lock one can work on? Only front doors have one worth it.
+func pickable(i: int) -> bool:
+	return fronts.has(i)
+
+
+## Out of its lock without a noise. The host's word counts.
+func picked(i: int) -> void:
+	if not Net.is_host() or not locked(i):
+		return
+	list[i].since = 0.0
+	open_till[i] = Clock.tick_count + 120 * Clock.TICK_HZ
+	list[i].lock = float(list[i].row.lock)
+	_say(i, list[i].goal, float(list[i].row.speed), list[i].flags & ~F.LOCKED, "pick")
+
+
+## A front door has a knob on that side.
+func from_inside(i: int, at: Vector3) -> bool:
+	return fronts.has(i) and (at - list[i].at).dot(Basis(Vector3.UP, list[i].yaw).z) < 0.0
 
 
 ## What the use button does with it.
-func word(i: int) -> String:
-	if locked(i):
+func word(i: int, at: Vector3 = Vector3.INF) -> String:
+	if locked(i) and not (at != Vector3.INF and from_inside(i, at)):
 		return "KICK IN"
 	return "OPEN" if absf(list[i].goal) < 0.3 else "CLOSE"
 
@@ -171,6 +263,8 @@ func word(i: int) -> String:
 func use(i: int, at: Vector3) -> void:
 	var d := list[i]
 	if locked(i):
+		if from_inside(i, at):
+			_say(i, _away(d, at) * float(d.row.swing), float(d.row.speed), d.flags, "open")
 		return
 	if absf(d.goal) < 0.3:
 		_say(i, _away(d, at) * float(d.row.swing), float(d.row.speed), d.flags, "open")
@@ -224,7 +318,9 @@ func _turn_to(i: int, goal: float, speed: float, flags: int, how: String) -> voi
 	d.flags = flags
 	d.since = 0.0
 	_busy[i] = true
-	if how != "":
+	if how == "key":
+		d.was = flags                  # as it should be, on every machine
+	elif how != "":
 		went.emit(i, how, handle(i))
 
 
@@ -238,15 +334,22 @@ func _physics_process(dt: float) -> void:
 			if Net.is_host() or cars.ours(r):
 				_driven_into(r, dt)
 	_age += dt
+	_look += dt
+	if _look > 0.4:
+		_look = 0.0
+		_stream()
 	for i: int in _busy.keys():
 		var d := list[i]
 		d.since += dt
 		if d.soft > 0.0:
 			d.soft -= dt
-			d.body.collision_layer = 1 if d.soft <= 0.0 else 0
+			if d.body != null:
+				d.body.collision_layer = 1 if d.soft <= 0.0 else 0
 		if d.angle != d.goal:
 			var to := move_toward(d.angle, d.goal, d.speed * dt)
-			if d.soft > 0.0 or absf(d.goal) > 0.3 and d.speed >= FAST or not _in_the_way(d, to):
+			if d.body == null:
+				d.angle = d.goal
+			elif d.soft > 0.0 or absf(d.goal) > 0.3 and d.speed >= FAST or not _in_the_way(d, to):
 				d.angle = to
 				d.body.basis = Basis(Vector3.UP, d.yaw + to)
 		elif Net.is_host():
@@ -285,7 +388,7 @@ func _walked_into(b: Body) -> void:
 	if b.mode != Body.Mode.GROUND or b.wants.length() < 1.0:
 		return
 	var i := near(b.at(), b.wants.normalized(), 0.62)
-	if i < 0 or locked(i):
+	if i < 0 or locked(i) and not from_inside(i, b.at()):
 		return
 	var d := list[i]
 	if absf(d.goal) > 0.3 or absf(d.angle) > 0.5:
@@ -299,7 +402,7 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 	if r.vel.length() < 2.0:
 		return
 	var s: Dictionary = Models.row(r.model).shape
-	for i in list.size():
+	for i: int in around(r.at, 8.0):
 		var d := list[i]
 		if d.at.distance_squared_to(r.at) > 64.0 or d.soft > 0.5 or absf(d.angle) > 1.2:
 			continue
@@ -309,7 +412,8 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 			var p := back * d.at.lerp(handle(i) * Vector3(1, 0, 1) + Vector3(0, d.at.y, 0), k)
 			if absf(p.x) < float(s.width) * 0.5 + 0.1 and p.z > float(s.nose) - 0.1 + minf(go.z, 0.0) and p.z < float(s.back) + 0.1 + maxf(go.z, 0.0):
 				d.soft = 1.2
-				d.body.collision_layer = 0
+				if d.body != null:
+					d.body.collision_layer = 0
 				d.lock = 0.0
 				_say(i, _away(d, r.at) * float(d.row.swing), FAST * 1.4, F.BURST, "burst")
 				break
@@ -319,7 +423,7 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 func blow(at: Vector3, energy: float) -> void:
 	if not Net.is_host():
 		return
-	for i in list.size():
+	for i: int in around(at, 3.0):
 		var d := list[i]
 		if d.at.distance_squared_to(at) < 9.0 and locked(i) and handle(i).distance_to(at) < 0.28:
 			strike(i, at, clampf(energy / 500.0, 0.0, 2.0))

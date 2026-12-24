@@ -131,7 +131,7 @@ func _say(c: Book.Case, who: String, what: String, more: Dictionary = {}, all: b
 	if looks == "" and text.contains("{desc}"):
 		text = String((police._lines.radio_blank as Array)[0])
 	text = text.format(more).format({"what": String((police._lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " "))),
-		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left", "radio_cam", "radio_plate"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
+		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left", "radio_cam", "radio_plate", "radio_tracker"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
 	var from := who if who != "" else ("DISPATCH" if c.force == 0 else "%s DISPATCH" % police.forces[c.force].row.short)
 	said.append([from, text])
 	if said.size() > 40:

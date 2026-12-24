@@ -4,13 +4,13 @@ extends RefCounted
 const Textures := preload("res://src/render/texture_sets.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads", "stripe": "roads"}
-const LIT := ["facade", "paint", "pool"]          # shaders that know about night
+const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
 const PLAIN := {"concrete": "pavement", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",
 	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
-	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "stripe": "res://src/render/road.gdshader"}
+	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader"}
 
 static var _made: Dictionary = {}
 

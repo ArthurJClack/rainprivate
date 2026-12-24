@@ -20,4 +20,4 @@ prop like any other, so the first one to grab it has it.
 
 **Test**: `python tools/run_tests.py holdup` (parts: `-- only room hundred gives freezes fights alone guest`). Pictures: `res://tools/shots/store.tscn`.
 
-**Not yet**: buying things there, the safe (2.x), cameras and guards (2.19), more rooms (2.6).
+**Not yet**: buying things there, the safe (2.x), cameras and guards (2.19), other rooms are docs/systems/interiors.md.

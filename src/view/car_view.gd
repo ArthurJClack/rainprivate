@@ -27,6 +27,7 @@ var _open := PackedFloat32Array()
 var _rim: MeshInstance3D
 var _lids: Dictionary = {}         # Dents.Part -> the piece
 var _hung: Array = []              # [material, where it sits, is it glass] of everything that dents
+var _color := -1
 var _plain := ShaderMaterial.new() # wheels and the steering wheel: no dents
 var _seen: Array = [null, 0]       # the dents on it now, and which blow
 var _lid := 0.0                    # how far the trunk is up, 0 .. 1
@@ -43,8 +44,7 @@ func setup(p_row: Cars.Row) -> void:
 	car = row.car
 	_parts = CarMesh.of(row.model)
 	_paint.shader = preload("res://src/render/car.gdshader")
-	var c := Models.color(row.model, row.color)
-	_paint.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
+	_repaint(_paint)
 	if bool(Models.row(row.model).shape.get("stripes", false)) and row.color % 2 == 0:
 		_paint.set_shader_parameter("stripe", Vector3(0.012, 0.012, 0.013))
 	if Models.row(row.model).shape.has("police"):
@@ -150,9 +150,20 @@ func _piece(mesh: ArrayMesh, m: Material, to: Node3D) -> MeshInstance3D:
 
 
 ## doors: how far each is open, 0 .. 1. glow: it is dark out.
+func _repaint(m: ShaderMaterial) -> void:
+	var c := Models.color(row.model, row.color)
+	m.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
+	_color = row.color
+
+
 func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, time: float) -> void:
 	var d := position.distance_to(eye)
 	var x := row.look
+	if row.color != _color:            # somebody paid for that
+		for h: Array in _hung:
+			if not bool(h[2]):
+				_repaint(h[0])
+		_repaint(_plain)
 	var flags := x[16]
 	var on := flags & 3
 	var blink := 1.0 if fmod(time, 0.72) < 0.38 else 0.0

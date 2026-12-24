@@ -336,6 +336,28 @@ func _shot(b: PackedByteArray) -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------- what is where
+## Wheels that came off.
+func lost_wheels() -> int:
+	var n := 0
+	for p in 4:
+		n += int(part(Part.WHEEL0 + p) == Hang.OFF)
+	return n
+
+
+## 1 as new .. 0 scrap: what a buyer would say.
+func worth() -> float:
+	var bent := 0
+	for i in range(3, grid.size(), 4):
+		bent += grid[i]
+	var k := 1.0 - minf(float(bent) / float(grid.size() / 4) / 255.0 * 4.0, 0.7)
+	for p in 8:
+		k -= 0.04 * int(part(p)) if has_part(p) else 0.0
+	k -= 0.12 * lost_wheels()
+	for p in pane_count():
+		k -= 0.02 * pane(p)
+	return clampf(k - 0.012 * (bullets.size() / 4), 0.0, 1.0)
+
+
 func has_part(p: int) -> bool:
 	return part_of(model, p)
 

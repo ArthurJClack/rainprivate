@@ -64,7 +64,8 @@ var players: Players
 var props: Props
 var doors: Doors
 var police: Node = null
-var stores: Array[Store] = []
+var stores: Array[Store] = []       # the same numbers on every machine
+var active: Array[int] = []        # those whose rooms are there
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}
 var loads: Node = null             # src/smuggling/loads.gd: the money leaves in a bag like any other
@@ -93,11 +94,28 @@ func setup(p_minds: Minds, p_props: Props, p_doors: Doors, rooms: Array[Rooms.Ro
 	props = p_props
 	doors = p_doors
 	loads = p_loads
-	for r in rooms:
-		if r.row.has("clerk"):
+	var first := rooms.filter(func(r: Rooms.Room) -> bool: return r.ready)      # the ones made by hand
+	for r: Rooms.Room in first + rooms.filter(func(q: Rooms.Room) -> bool: return not q.ready):
+		if r.row.has("clerk") or Rooms.kit(r).has("till"):
 			var s := Store.new()
 			s.room = r
+			if r.ready:
+				active.append(stores.size())
 			stores.append(s)
+
+
+## Its room came or went (src/interiors/interiors.gd).
+func streamed(r: Rooms.Room, on: bool) -> void:
+	for i in stores.size():
+		if stores[i].room == r:
+			active.erase(i)
+			if on:
+				active.append(i)
+			elif stores[i].clerk != null:
+				minds.busy.erase(stores[i].clerk)
+				stores[i].clerk = null
+				stores[i].phase = P.QUIET
+			return
 
 
 func _ready() -> void:
@@ -116,7 +134,7 @@ func _ready() -> void:
 				Net.calls.send(&"store_note", ["paid", sum], peer))
 	Clock.tick.connect(_tick)
 	Net.player_ready.connect(func(peer: int) -> void:
-		for i in stores.size():
+		for i in active:
 			Net.calls.send(&"store", _word_of(i), peer))
 	minds.said_to.connect(_shouted)
 	players.fired.connect(_shot)
@@ -151,7 +169,7 @@ func _tick(_dt: float) -> void:
 	if Clock.tick_count % EVERY != 0 or stores.is_empty():
 		return
 	var t0 := Cost.begin()
-	for i in stores.size():
+	for i in active:
 		_run(i)
 	Cost.end(&"holdup", t0)
 
@@ -203,7 +221,7 @@ static func _points_at(b: Body, at: Vector3) -> bool:
 
 ## Residents have no bodies to push a door with.
 func _doors(s: Store) -> void:
-	if doors == null:
+	if doors == null or s.room.kind == "plan":      # interiors.gd does those
 		return
 	for l: Life in residents.out.values():
 		if l.mode == M.WALK and l.tier == Residents.Tier.REAL and l.at.distance_squared_to(s.room.at) < 100.0:
@@ -366,14 +384,16 @@ func _hurry(s: Store) -> void:
 
 
 func _shouted(peer: int, l: Life, what: String) -> void:
-	for s in stores:
+	for i in active:
+		var s := stores[i]
 		if s.clerk == l and what == "threaten" and players.bodies.has(peer):
 			_hurry(s)
 
 
 func _shot(peer: int, _s: Variant, _seen: float) -> void:
 	var b: Body = players.bodies.get(peer)
-	for s in stores:
+	for i in active:
+		var s := stores[i]
 		if b != null and s.phase != P.QUIET and s.room.holds(b.at()):
 			_hurry(s)
 
@@ -381,15 +401,21 @@ func _shot(peer: int, _s: Variant, _seen: float) -> void:
 # ------------------------------------------------------------------------------------------------------------ under the counter
 func _draw_gun(s: Store) -> bool:
 	var l := s.clerk
-	var by := s.by
+	if not fight(l, s.by, String(s.room.row.gun)):
+		return false
+	s.fights = true
+	minds.say(l, minds.talk.line(l.one.slot, "till_gun"))
+	return true
+
+
+## Somebody indoors shoots at whoever has no business there, until those are gone. false: they can't.
+func fight(l: Life, by: int, gun: String) -> bool:
 	var b := residents.flesh(l.one.id, l.at)
 	if b == null:
 		return false
-	s.fights = true
 	minds.busy.erase(l)
-	minds.say(l, minds.talk.line(l.one.slot, "till_gun"))
-	b.arms.take(String(s.room.row.gun), 9, 9)
-	var slot := b.arms.has(String(s.room.row.gun))
+	b.arms.take(gun, 9, 9)
+	var slot := b.arms.has(gun)
 	minds.combat.softer[l.one.id] = 0.4
 	var t := [0.0, 0.0]                # s it has been out, s until the next shot
 	var mind := func(me: Body) -> Cmd:
@@ -418,13 +444,13 @@ func _draw_gun(s: Store) -> bool:
 func near(b: Body) -> int:
 	if b.mode != Body.Mode.GROUND or b.holds != 0 or b.stun > 0.0:
 		return 0
-	for i in stores.size():
+	for i in active:
 		var s := stores[i]
 		if s.room.at.distance_squared_to(b.at()) > 900.0:
 			continue
 		if not _staffed(s) and not s.empty and _off(s.room.spot(s.room.row.register), b) < REACH:
 			return 1 + 4 * i
-		if _off(s.room.spot(s.room.row.safe), b) < 1.2:
+		if s.room.row.has("safe") and _off(s.room.spot(s.room.row.safe), b) < 1.2:
 			return 2 + 4 * i
 	return 0
 
@@ -508,7 +534,7 @@ func _told(_from: int, x: Array) -> void:
 
 ## For the screen: the store a player stands in, or null.
 func at(p: Vector3) -> Store:
-	for s in stores:
-		if s.room.holds(p):
-			return s
+	for i in active:
+		if stores[i].room.holds(p):
+			return stores[i]
 	return null

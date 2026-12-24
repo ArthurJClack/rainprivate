@@ -122,7 +122,8 @@ static func _share(id: String) -> float:
 func _over_doors(doors: Array, insides: Array) -> void:
 	var rooms := {}
 	for r: Rooms.Room in insides:
-		rooms[r.door] = r
+		if r.kind != "plan":
+			rooms[r.door] = r
 	var uses: Dictionary = row.shop.uses
 	for i in doors.size():
 		var d: Dictionary = doors[i]

@@ -18,15 +18,15 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 22
+const VERSION := 23
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "northgate", "stadiums", "port", "hollow_hill", "lakeshore", "greenvale"]
 ## map -> its layout file, or the script that makes it up
 const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd", "waterfront": "res://src/bake/waterfront.gd",
 	"halloway": "res://src/bake/city.gd"}
 ## Data a map reads besides the shared tables
-const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd"],
-	"halloway": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/districts/halloway.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd", "res://src/bake/waterfront.gd"]}
+const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json"],
+	"halloway": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/districts/halloway.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json", "res://src/bake/waterfront.gd"]}
 
 var progress := 0.0
 var stage := ""
@@ -111,6 +111,8 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	stage = "SHAPING THE GROUND"
 	progress = 0.02
 	Terrain.prepare()
+	if not src.parcels.is_empty():
+		src.holes = Buildings.holes(src)
 	var grid := Grid.new(src)
 	stage = "LAYING ROADS"
 	progress = 0.3

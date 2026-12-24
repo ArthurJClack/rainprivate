@@ -8,6 +8,8 @@
 	"friend": ["Hey! Good to see you.", "My favorite stranger.", "Hey, you. All good?"],
 	"cold": ["Don't talk to me.", "We're not doing this.", "Keep walking.", "No. Nope."],
 	"know_you": ["It's you. Stay away from me!", "Oh god. It's them!", "I know you. I know what you did!", "Not you. Not again."],
+	"wakes": ["Hm? Who's there?", "Hello? Is somebody down there?", "What was that?"],
+	"burglar": ["HEY! Get out of my house!", "Who are you? OUT! I'm calling the cops!", "Get out! GET OUT!", "There's somebody in here!"],
 	"my_car": ["HEY! That's my car!", "Get away from my car!", "Hey! I see you! That's mine!"],
 	"no_car": ["Where's my car? WHERE is my car?", "It was right here. I parked it right here!"],
 	"take_key": ["Here! Take the key! Take the car!", "The key, fine, here! It's just a car!"],

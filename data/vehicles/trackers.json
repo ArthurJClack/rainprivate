@@ -1,0 +1,19 @@
+{
+	"_schema": "What tells the owner where a car is (src/vehicles/security/theft.gd). kinds: name; odds per lock tier 0 .. 4; hides = where it can sit. dealer trackers are only in cars whose owner earns less than `under` $ a week: they are paid off by the month. hides: at = [side -1 .. 1, height 0 floor .. 1 belt line, along 0 nose .. 1 tail], s = seconds to pull it, name. every = s between two reports to the police, once the theft is reported. They say nothing before that. forgotten = game hours after which a car that reports and stands alone is fetched back.",
+	"kinds": {
+		"telematics": {"name": "FACTORY TRACKER", "odds": [0, 0, 0, 0.35, 1], "hides": ["dash", "roof"]},
+		"puck": {"name": "GPS PUCK", "odds": [0, 0.04, 0.12, 0.2, 0.25], "hides": ["arch_left", "arch_right", "bumper", "sill"]},
+		"dealer": {"name": "DEALER'S TRACKER", "odds": [0, 0.02, 0.18, 0.22, 0.1], "under": 900, "hides": ["grille", "bumper", "sill"]}
+	},
+	"hides": {
+		"dash": {"name": "DEEP BEHIND THE DASH", "at": [-1, 0.9, 0.36], "s": 60},
+		"roof": {"name": "IN THE ROOF LINING", "at": [1, 1.0, 0.62], "s": 45},
+		"grille": {"name": "BEHIND THE GRILLE", "at": [0.3, 0.4, 0.0], "s": 36},
+		"arch_left": {"name": "IN THE WHEEL ARCH", "at": [-1, 0.3, 0.82], "s": 20},
+		"arch_right": {"name": "IN THE WHEEL ARCH", "at": [1, 0.3, 0.18], "s": 20},
+		"bumper": {"name": "UNDER THE BUMPER", "at": [0.5, 0.15, 1.0], "s": 26},
+		"sill": {"name": "UNDER THE SILL", "at": [1, 0.05, 0.5], "s": 30}
+	},
+	"every": 30.0,
+	"forgotten": 2.0
+}

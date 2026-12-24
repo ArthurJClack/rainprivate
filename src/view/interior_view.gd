@@ -1,0 +1,228 @@
+extends Node3D
+## Draws the rooms of src/interiors/interiors.gd: one mesh each, made on a worker thread, and real lamps in the closest few.
+## Also the dogs in there, the light on the alarm's panel, its beeping and its siren (src/interiors/burglary.gd).
+## Up close only: from further away src/render/backdrop.gdshader paints something behind the windows.
+
+const Interiors := preload("res://src/interiors/interiors.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
+const Merge := preload("res://src/bake/cell_merge.gd")
+const Materials := preload("res://src/view/materials.gd")
+const Origin := preload("res://src/world/origin.gd")
+const Burglary := preload("res://src/interiors/burglary.gd")
+const Pursuit := preload("res://src/view/pursuit_view.gd")
+const Locks := preload("res://src/view/locks_view.gd")
+const Body := preload("res://src/actors/body.gd")
+const LIT := 24.0                  # m from the camera
+const MOST := 3                    # rooms with real lamps
+
+var world: Origin
+var inside: Interiors
+var burglary: Burglary = null
+var _dogs: Dictionary = {}         # Room -> {node, legs, at, t}
+var _panels: Dictionary = {}       # Room -> its light
+var _sirens: Dictionary = {}       # Room -> AudioStreamPlayer3D
+var _beep: AudioStreamPlayer3D
+var _bark: AudioStreamPlayer3D
+var _wail: AudioStreamWAV
+var _time := 0.0
+var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps}
+var _jobs: Dictionary = {}         # Room -> [task, box]
+var _since := 0.0
+
+
+func _ready() -> void:
+	Materials.prepare()
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO
+		for r: Rooms.Room in _shown:
+			_stand(r))
+	inside.came.connect(_came)
+	inside.went.connect(_went)
+	for r: Rooms.Room in inside.live:
+		_came(r)
+	_beep = _speaker(Locks._wav(0.09, Locks._beep), 2.0, 25.0)
+	_bark = _speaker(Locks._wav(0.24, Locks._woof), 4.0, 60.0)
+	_wail = Locks._wav(0.8, func(t: float, _d: RandomNumberGenerator) -> float:
+		return signf(sin(t * TAU * (1050.0 if t < 0.4 else 820.0))) * 0.22 + sin(t * TAU * (1050.0 if t < 0.4 else 820.0)) * 0.4)
+	_wail.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_wail.loop_end = int(0.8 * Locks.RATE)
+	if burglary != null:
+		burglary.woof.connect(func(r: Rooms.Room) -> void:
+			var s := burglary.state(r)
+			var p := s.dog if s != null and s.dog != Vector3.INF else r.at
+			_bark.position = world.from_world(p.x, p.y + 0.6, p.z)
+			_bark.pitch_scale = 0.85 + 0.35 * float(int(r.of.seed) % 7) / 7.0
+			_bark.play())
+
+
+func _speaker(of: AudioStream, unit: float, far: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = of
+	p.bus = &"SFX"
+	p.unit_size = unit
+	p.max_distance = far
+	add_child(p)
+	return p
+
+
+func _exit_tree() -> void:
+	for r: Rooms.Room in _jobs:
+		WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))
+	_jobs.clear()
+
+
+func _came(r: Rooms.Room) -> void:
+	var box := {}
+	var row := r.row
+	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
+		box.room = _surfaces(row.boxes)
+		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
+
+
+func _went(r: Rooms.Room) -> void:
+	if _jobs.has(r):
+		WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))
+		_jobs.erase(r)
+	if _shown.has(r):
+		(_shown[r].node as Node).queue_free()
+		_shown.erase(r)
+	_panels.erase(r)
+	for d: Dictionary in [_dogs, _sirens]:
+		if d.has(r):
+			((d[r].node if d == _dogs else d[r]) as Node).queue_free()
+			d.erase(r)
+
+
+static func _surfaces(boxes: Array) -> Array:
+	var m := Merge.new()
+	for b: Array in boxes:
+		var c: Array = b[3]
+		m.box(StringName(b[0]), Merge.Class.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), Transform3D(Basis(), Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]), 0.0))
+	return m.commit()
+
+
+static func _mesh(parts: Array) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	for part: Dictionary in parts:
+		for s: Array in part.surfaces:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
+			mesh.surface_set_material(mesh.get_surface_count() - 1, Materials.named(s[0]))
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	return n
+
+
+func _stand(r: Rooms.Room) -> void:
+	(_shown[r].node as Node3D).transform = Transform3D(Basis(Vector3.UP, r.yaw), world.from_world(r.at.x, r.at.y, r.at.z))
+
+
+func _process(delta: float) -> void:
+	for r: Rooms.Room in _jobs.keys():
+		if WorkerThreadPool.is_task_completed(int(_jobs[r][0])):
+			WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))
+			var box: Dictionary = _jobs[r][1]
+			_jobs.erase(r)
+			var n := Node3D.new()
+			n.add_child(_mesh(box.room))
+			var bulbs := _mesh(box.lamps)
+			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(bulbs)
+			add_child(n)
+			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": []}
+			_stand(r)
+			break                      # one a frame
+	_time += delta
+	if burglary != null:
+		for r: Rooms.Room in _shown:
+			_guarded(r, delta)
+	_since += delta
+	if _since > 0.2:
+		_since = 0.0
+		_light()
+
+
+## The closest rooms with somebody awake in them get lamps that shine on things.
+func _light() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
+	var close: Array = []
+	for r: Rooms.Room in _shown:
+		var on := inside.lit(r)
+		(_shown[r].bulbs as Node3D).visible = on
+		var mid := r.spot([0.0, 0.0, -float(r.row.size[2]) * 0.5])
+		var d := mid.distance_to(eye)
+		if on and d < LIT:
+			close.append([d, r])
+	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var keep: Dictionary = {}
+	for k in mini(close.size(), MOST):
+		keep[close[k][1]] = true
+	for r: Rooms.Room in _shown:
+		var here: Dictionary = _shown[r]
+		if keep.has(r) and (here.lamps as Array).is_empty():
+			var dim := bool(r.row.get("dim", false))
+			for p: Array in r.row.lights:
+				var l := OmniLight3D.new()
+				l.position = Vector3(p[0], p[1], p[2])
+				l.omni_range = 9.0
+				l.omni_attenuation = 0.9
+				l.light_energy = 1.5 if dim else 2.4
+				l.light_color = Color(1.0, 0.8, 0.58) if dim else Color(1.0, 0.94, 0.84)
+				l.light_specular = 0.1
+				l.shadow_enabled = false
+				(here.node as Node).add_child(l)
+				(here.lamps as Array).append(l)
+		elif not keep.has(r) and not (here.lamps as Array).is_empty():
+			for l: Node in here.lamps:
+				l.queue_free()
+			(here.lamps as Array).clear()
+
+
+## Its alarm and its dog.
+func _guarded(r: Rooms.Room, delta: float) -> void:
+	var s := burglary.state(r)
+	if s == null:
+		return
+	if s.alarm != Burglary.A.NONE and r.row.has("panel"):
+		if not _panels.has(r):
+			var p: Array = r.row.panel
+			var out := Basis(Vector3.UP, float(p[3])) * Vector3(0, 0, 0.03)
+			_panels[r] = Locks._box(_shown[r].node, Vector3(0.03, 0.03, 0.02), Vector3(p[0], p[1] + 0.09, p[2]) + out, Color(1.0, 0.06, 0.03), 4.0)
+		var led: Node3D = _panels[r]
+		var quick := s.alarm == Burglary.A.COUNTS
+		var on := s.alarm == Burglary.A.RINGS or fmod(_time, 0.5 if s.t > 8.0 else 0.25) < 0.12 if s.alarm != Burglary.A.READY else fmod(_time, 2.5) < 0.1
+		if quick and on and not led.visible:
+			var at := r.spot([r.row.panel[0], r.row.panel[1], r.row.panel[2]])
+			_beep.position = world.from_world(at.x, at.y, at.z)
+			_beep.play()
+		led.visible = on and s.alarm != Burglary.A.OFF
+	if s.alarm == Burglary.A.RINGS and not _sirens.has(r):
+		var p := _speaker(_wail, 9.0, 160.0)
+		p.position = world.from_world(r.at.x, r.at.y + 2.6, r.at.z)
+		p.play()
+		_sirens[r] = p
+	elif s.alarm != Burglary.A.RINGS and _sirens.has(r):
+		(_sirens[r] as Node).queue_free()
+		_sirens.erase(r)
+	if s.dog == Vector3.INF:
+		return
+	if not _dogs.has(r):
+		var legs: Array = []
+		var coat: Color = [Color(0.10, 0.07, 0.05), Color(0.22, 0.13, 0.06), Color(0.05, 0.05, 0.055), Color(0.42, 0.36, 0.27)][int(r.of.seed) % 4]
+		var n := Pursuit.dog(coat, false, legs)
+		n.scale = Vector3.ONE * (0.7 + 0.3 * float(int(r.of.seed) % 11) / 10.0)
+		add_child(n)
+		_dogs[r] = {"node": n, "legs": legs, "at": s.dog, "t": 0.0}
+	var d: Dictionary = _dogs[r]
+	var was: Vector3 = d.at
+	d.at = was.lerp(s.dog, clampf(delta * 8.0, 0.0, 1.0))
+	var v := ((d.at as Vector3) - was) / maxf(delta, 0.001)
+	d.t = float(d.t) + v.length() * delta * 7.0
+	var node: Node3D = d.node
+	node.position = world.from_world(d.at.x, d.at.y, d.at.z)
+	if v.length() > 0.4:
+		node.rotation.y = lerp_angle(node.rotation.y, atan2(-v.x, -v.z), clampf(delta * 9.0, 0.0, 1.0))
+	for k in 4:
+		(d.legs[k] as Node3D).rotation.x = sin(float(d.t) + (PI if k in [1, 2] else 0.0)) * clampf(v.length() * 0.25, 0.0, 0.7)

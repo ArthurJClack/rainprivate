@@ -3,6 +3,7 @@ extends RefCounted
 ## taking it needs. Rules and numbers only (data/security.json), the same on every machine. 0 = open, key in it: any car
 ## a player has started, and all traffic.
 
+const Gear := preload("res://src/vehicles/security/gear.gd")
 const PATH := "res://data/security.json"
 const TIER := 7                    # the lowest three bits: 0 .. 4
 const LOCKED := 8
@@ -88,10 +89,13 @@ static func click(id: int) -> float:
 	return lerpf(0.5, 0.82, grain(id, 2))
 
 
-## s of holding the button until it runs, or until we know it won't. own: we have its key.
-static func start(id: int, sec: int, own: bool, knack: float) -> float:
+## s of holding the button until it runs, or until we know it won't. own: we have its key. gear: src/vehicles/security/gear.gd.
+static func start(id: int, sec: int, own: bool, knack: float, gear: int = 0) -> float:
 	if own:
 		return KEY
+	var tool := clones(sec, gear)
+	if not tool.is_empty():
+		return float(tool.s) + (BEND if sec & BAR else 0.0)
 	if sec & HOT and sec & KILL:       # it ran, and died
 		return FIND
 	var more := BEND if sec & BAR else 0.0
@@ -105,12 +109,20 @@ static func wires(sec: int) -> bool:
 	return not (table().tiers[sec & TIER].wire as Array).is_empty()
 
 
+## The gadget that makes a key for it, {} = none of ours, or it needs none.
+static func clones(sec: int, gear: int) -> Dictionary:
+	return {} if gear & (Gear.CLONER | Gear.PRO) == 0 or sec & COLD == 0 or sec & (HOT | VISOR) != 0 or wires(sec) else Gear.cloner(sec & TIER, gear)
+
+
 static func alarmed(sec: int) -> bool:
 	return bool(table().tiers[sec & TIER].alarm) and sec & COLD != 0
 
 
 ## What the button in the driver's seat does, "" = nothing. The second one is what there is to read instead.
-static func word(sec: int, own: bool) -> Array:
+## gear: what we have on us. jam: s its system stays shut after a miss. app: the owner can still switch it off from afar.
+static func word(sec: int, own: bool, gear: int = 0, jam: float = 0.0, app: bool = false) -> Array:
+	if sec & COLD == 0 and app and not own and gear & Gear.PHONE:
+		return ["CUT IT OFF FROM THE OWNER'S PHONE", ""]
 	if sec & COLD == 0:
 		return ["", "WHEEL CLAMP: IT WON'T MOVE" if sec & CLAMP else ""]
 	if own:
@@ -119,6 +131,10 @@ static func word(sec: int, own: bool) -> Array:
 		return ["FIND THE HIDDEN SWITCH", "SOMETHING CUT THE ENGINE"]
 	if sec & VISOR:
 		return ["TAKE THE KEY FROM THE VISOR", "STEERING LOCK" if sec & BAR else ""]
+	if jam > 0.0 and not wires(sec):
+		return ["", "SYSTEM LOCKED FOR %d:%02d" % [int(jam) / 60, int(jam) % 60]]
+	if not clones(sec, gear).is_empty():
+		return ["CLONE THE KEY: LET GO AT EVERY BEEP", ""]
 	if sec & SEEN:
 		return ["", "IMMOBILIZER: NEEDS THE KEY"]
 	return ["BREAK THE BAR, HOT-WIRE IT" if sec & BAR else "HOT-WIRE IT", ""]

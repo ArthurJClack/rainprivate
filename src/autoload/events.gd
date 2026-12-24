@@ -19,6 +19,8 @@ signal story_step(group: int, step: String)
 signal shot_fired(shot: Dictionary)
 signal load_seized(load_id: int, agency: int)
 signal heat_changed(player: int, agency: int, heat: int)
+signal tracker_pulled(car: int, kind: String)
+signal car_sold(car: int, player: int, sum: int)
 signal car_stolen(car: int, by: int, owner: int)
 # economy
 signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)

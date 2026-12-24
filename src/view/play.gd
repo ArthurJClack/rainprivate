@@ -47,7 +47,10 @@ const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
+const Interiors := preload("res://src/interiors/interiors.gd")
+const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
@@ -67,6 +70,8 @@ const Fingerprint := preload("res://src/debug/fingerprint.gd")
 const Tools := preload("res://src/debug/tools.gd")
 const Telemetry := preload("res://src/telemetry/telemetry.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
+const Theft := preload("res://src/vehicles/security/theft.gd")
+const Garage := preload("res://src/economy/garage.gd")
 const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const FAR := 600.0                 # m the crosshair reaches
@@ -103,6 +108,11 @@ var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
 var masks: Masks = null
 var police_hud := hud.police
+var theft_hud := hud.theft
+var theft: Theft = null            # cloners, trackers, cars of one's own
+var garage: Garage = null          # who buys cars
+var _scan_of := 0                  # the car the phone is held on
+var _scan_t := 0.0
 var beacons: Beacons
 var chases: PursuitView = null
 var speech: Speech
@@ -110,6 +120,8 @@ var loads: Loads = null            # smuggled goods, and who wants them
 var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
+var interiors: Interiors = null    # the rooms behind the front doors
+var burglary: Node = null          # going in there uninvited
 var cargo := CargoView.new()
 var job_hud := hud.job
 var weather := Weather.new()
@@ -195,7 +207,13 @@ func _ready() -> void:
 		locks.fleet = fleet
 		security.barked.connect(locks.bark)
 		security.noted.connect(hud.story.note)
+		theft.noted.connect(hud.story.note)
+		theft.scanned.connect(theft_hud.scanned)
+		theft.swept.connect(theft_hud.swept)
+		theft.swept.connect(locks.sweep)
 		world.add_child(locks)
+	if burglary != null:
+		burglary.noted.connect(hud.story.note)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -227,6 +245,12 @@ func _ready() -> void:
 		gates.doors = doors
 		gates.guns = guns
 		world.add_child(gates)
+	if interiors != null:
+		var view := InteriorView.new()
+		view.world = world
+		view.inside = interiors
+		view.burglary = burglary
+		world.add_child(view)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -257,6 +281,7 @@ func _ready() -> void:
 	lookout.police = police
 	lookout.runs = runs
 	lookout.crew = crew
+	lookout.theft = theft
 	hud.cargo.loads = loads
 	if story != null:
 		story.line.connect(hud.story.say)
@@ -269,6 +294,8 @@ func _ready() -> void:
 	hud.small.sheet.places = players.spots.data
 	hud.small.sheet.graph = town.graph if town != null else null
 	hud.big.setup(players.spots.data, town.graph if town != null else null)
+	if garage != null:
+		hud.big.add_shop(String(Garage.table.place.name), garage.place())
 	if police != null:
 		police_hud.police = police
 		police_hud.cameras = cameras
@@ -375,6 +402,9 @@ func _process(delta: float) -> void:
 	if chases != null:
 		chases.update(delta, weather.gloomy)
 		eyes.update(delta, me.at(), Controls.held("focus"))
+		_scan(delta, me)
+		if Controls.hit("call_car") and not controls.riding:
+			Net.calls.send(&"call_car", 0, 1)
 		if Controls.hit("mask"):
 			masks.turn()
 	rooms.update(cam.position)
@@ -412,6 +442,34 @@ func _process(delta: float) -> void:
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+
+
+## The phone held on a car: focus, and the car in the middle of the picture.
+func _scan(delta: float, me: Body) -> void:
+	var best := 0
+	if Controls.held("focus") and not controls.riding:
+		var most := 0.93
+		for r: Cars.Row in cars.near_:
+			if r.at.distance_to(me.at()) > float(Theft.Gear.tools().scan.reach) or r.npc or r.trip != null:
+				continue
+			var to := (world.from_world(r.at.x, r.at.y + 0.3, r.at.z) - cam.position).normalized()
+			var k := to.dot(-cam.global_basis.z)
+			if k > most:
+				most = k
+				best = r.id
+	if best != _scan_of:
+		_scan_of = best
+		_scan_t = 0.0
+	elif best != 0 and _scan_t < 1.0:
+		_scan_t += delta / float(Theft.Gear.tools().scan.s)
+		if _scan_t >= 1.0:
+			Net.calls.send(&"scan_it", best, 1)
+	var wire := []
+	if me.mode == Body.Mode.RIDE and me.wire > 0.0:
+		var l := cars.lock(me.ride, me)
+		if not (l.get("beeps", PackedFloat32Array()) as PackedFloat32Array).is_empty():
+			wire = [me.wire, l.beeps, l.half, me.beeps_now(l)]
+	theft_hud.tell(delta, _scan_t if best != 0 else 0.0, wire)
 
 
 ## Who and what moves through the sea leaves rings and foam.
@@ -480,7 +538,10 @@ func _converse(me: Body) -> void:
 	if _talk == 0:
 		if me.prompt() == "" and Controls.hit("use"):
 			_talk = _near
-			if Cast.is_one(_near):
+			if _near == Garage.id():
+				garage.page = ""
+				garage.ask("hello")
+			elif Cast.is_one(_near):
 				story.ask(_near, -1)
 				if story.options(_near).is_empty():
 					_talk = 0
@@ -488,6 +549,13 @@ func _converse(me: Body) -> void:
 				runs.ask(_near, -1)
 			else:
 				minds.speak(_near, "greet")
+		return
+	if _near == Garage.id():
+		for i in garage.options().size():
+			if Controls.hit("say_%d" % (i + 1)):
+				if not garage.pick(i):
+					_talk = 0
+				return
 		return
 	if Cast.is_one(_near):
 		if not story.options(_near).is_empty() and Controls.hit("say_1"):
@@ -530,10 +598,10 @@ func _talk_prompts(list: Array) -> void:
 	var at := cam.unproject_position(p)
 	if _talk == 0:
 		if players.mine().prompt() == "":
-			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
+			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and _near != Garage.id() and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
 		return
 	if Runs.is_one(_near) or Cast.is_one(_near):
-		var what: Array = runs.options(_near) if Runs.is_one(_near) else story.options(_near)
+		var what: Array = garage.options() if _near == Garage.id() else (runs.options(_near) if Runs.is_one(_near) else story.options(_near))
 		for i in what.size():
 			list.append({"act": "say_%d" % (i + 1), "text": what[i], "hold": false, "at": at})
 		return
@@ -632,6 +700,10 @@ func _doing(me: Body) -> Dictionary:
 	add.call("stick", r != null and r.car != null and r.car.manual())
 	add.call("locked", ground and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("LOCKED")))
 	add.call("cold", r != null and r.car != null and r.car.cold and _seated > 0.0)
+	add.call("beeps", r != null and theft_hud.beeping())
+	add.call("dealer", r != null and theft != null and _seated > 0.0 and r.trip == null and r.id != theft.my_car and me.keys.has(r.id))
+	add.call("garage", garage != null and ground and garage.place().distance_to(me.at()) < 6.0)
+	add.call("own", theft != null and theft.my_car != 0)
 	add.call("ride", controls.riding and r == null and _seated > 0.0)
 	add.call("crash", controls.riding and _hurt_car > 0.0)
 	add.call("dark", r != null and r.car != null and weather.gloomy and r.car.light_mode == 0)
@@ -646,6 +718,13 @@ func _doing(me: Body) -> Dictionary:
 	add.call("wanted", police != null and int(police.me.heat) > 0)
 	add.call("watched", cameras != null and cameras.mine & 3 != 0 and ground)
 	add.call("reader", cameras != null and cameras.mine & 4 != 0 and int(police.me.heat) > 0)
+	if burglary != null and ground:
+		var in_: Variant = burglary.inside.at(me.at())
+		var theirs: bool = in_ != null and burglary.trespasses(Net.my_peer(), in_)
+		add.call("break_in", not theirs and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).contains("PICK")))
+		add.call("panel", theirs and burglary.state(in_) != null and int(burglary.state(in_).alarm) == Burglary.A.COUNTS)
+		add.call("burglar", theirs)
+		add.call("swag", not burglary.mine.is_empty() and not theirs)
 	add.call("map", hud.big.visible)
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
 	_hurt_car -= get_process_delta_time()
@@ -775,7 +854,8 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("gear_down", "REVERSE")
 		elif c.manual() and _seated < 90.0 and g > 0 and g < c.drivetrain.gears.size() and c.rpm() > c.drivetrain.redline * 0.88:
 			add.call("gear_up", "SHIFT UP")
-		var lock := Lock.word(r.sec, me.keys.has(r.id)) if me.spot == 0 else ["", ""]
+		var state := cars.lock(r.id, me)
+		var lock := Lock.word(r.sec, me.keys.has(r.id), me.gear, float(state.get("jam", 0.0)), bool(state.get("app", false))) if me.spot == 0 else ["", ""]
 		if lock[1] != "":
 			add.call("", lock[1])
 		if lock[0] != "" and me.way_t >= 1.0:

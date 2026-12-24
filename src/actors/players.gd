@@ -302,7 +302,9 @@ func _share(_dt: float) -> void:
 ## The gesture, or what else the hands do that is drawn like one.
 static func doing(b: Body) -> int:
 	if b.mode == Body.Mode.BREAK:
-		return [TUG, JIMMY, ELBOW][b.task]
+		return [TUG, JIMMY, ELBOW, JIMMY, WIRES][b.task]
+	if b.pick > 0.0:
+		return JIMMY
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
 
 

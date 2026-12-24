@@ -15,7 +15,7 @@ const Moves := preload("res://src/actors/moves.gd")
 const DT := 1.0 / 60.0
 
 enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK }
-enum Task { HANDLE, SLIM, SMASH }
+enum Task { HANDLE, SLIM, SMASH, RELAY, PULL }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -53,6 +53,7 @@ const GET_IN := 1.15               # s from the street to the seat
 const GET_OUT := 0.95
 const TUG_FOR := 0.95              # s it takes to pull a driver out
 const BAIL := 4.0                  # m/s: getting out of something faster than this is a fall
+const PICK_FOR := 4.5              # s
 const KICK_FOR := 0.6              # s, the foot lands KICK_AT before the end
 const KICK_AT := 0.3
 const SHOULDER := 5.0              # m/s from which running into a door is trying to break it
@@ -77,6 +78,7 @@ var stun := 0.0                    # s of recovering from a hard landing
 var task := Task.HANDLE            # Mode.BREAK: what we do to the car `ride`; way_t is how far that is
 var wire := 0.0                    # 0 .. 1 at the wheel: until it starts
 var keys: Dictionary = {}          # cars whose key we have: src/vehicles/security/security.gd
+var gear := 0                      # gadgets for cars we have on us: src/vehicles/security/gear.gd
 var knack := 0.0                   # 0 .. 1: how good we are with locks
 var way_t := 1.0                   # 0..1 through a climb
 var way_high := false              # a pull up rather than a vault
@@ -100,6 +102,10 @@ var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in 
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
+var spoils: Object = null          # drawers, safes, alarm panels: src/interiors/burglary.gd
+var pick := 0.0                    # 0 .. 1 of a front door's lock
+var _held_door := -1               # the use button is down on this one
+var _held_for := 0.0
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
 var strike := 0.0                  # s left of a kick
@@ -450,6 +456,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	else:
 		_face(c, wish if strong > 0.1 else Vector3.ZERO)
 
+	if _held_door >= 0:
+		_at_lock(c)
 	if pressed & Cmd.B.ENTER and _board():
 		return false
 	if pressed & Cmd.B.USE and strike <= 0.0 and (_use() or _smash()):
@@ -645,10 +653,30 @@ func _kicking() -> void:
 			gates.call(&"strike", i, at(), 1.0)
 
 
+## The button on a locked front door: a tap is a kick, holding it works on the lock without a noise.
+func _at_lock(c: Cmd) -> void:
+	var g := _held_door
+	_held_for += DT
+	if c.buttons & Cmd.B.USE == 0 or _gate() != g or not bool(gates.call(&"locked", g)):
+		if _held_for < 0.3 and _gate() == g and bool(gates.call(&"locked", g)):
+			var to: Vector3 = (gates.call(&"handle", g) as Vector3) - at()
+			yaw = atan2(-to.x, -to.z)
+			strike = KICK_FOR
+		_held_door = -1
+		pick = 0.0
+	elif _held_for > 0.3 and velocity.length() < 0.5:
+		pick = minf(pick + DT / PICK_FOR, 1.0)
+		if pick >= 1.0:
+			_held_door = -1
+			pick = 0.0
+			if not again:
+				gates.call(&"picked", g)
+
+
 ## Run into a door that is locked: it gives, or we do.
 func _shoulder(dir: Vector3) -> void:
 	var i := int(gates.call(&"near", at(), dir, 0.75))
-	if i < 0 or not bool(gates.call(&"locked", i)):
+	if i < 0 or not bool(gates.call(&"locked", i)) or bool(gates.call(&"from_inside", i, at())):
 		return
 	if not again:
 		gates.call(&"strike", i, at(), 1.6)
@@ -659,6 +687,10 @@ func _shoulder(dir: Vector3) -> void:
 # ----------------------------------------------------------------------------------------------------- ladders, seats
 ## The one button. What it would do right now is in prompt().
 func _use() -> bool:
+	var bug := _tracker()
+	if not bug.is_empty():
+		_work_on(bug, Task.PULL)
+		return true
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		boots.call(&"use", self, car)
@@ -675,6 +707,10 @@ func _use() -> bool:
 	if own != 0:
 		home.call(&"use", self, own)
 		return true
+	var spoil := int(spoils.call(&"near", self)) if spoils != null else 0
+	if spoil != 0:
+		spoils.call(&"use", self, spoil)
+		return true
 	var box := int(wires.call(&"near", self)) if wires != null else 0
 	if box != 0:
 		wires.call(&"use", self, box)
@@ -686,9 +722,14 @@ func _use() -> bool:
 	var g := _gate()
 	if g >= 0:
 		var to: Vector3 = (gates.call(&"handle", g) as Vector3) - at()
-		if bool(gates.call(&"locked", g)):
-			strike = KICK_FOR
-			yaw = atan2(-to.x, -to.z)
+		if bool(gates.call(&"locked", g)) and not bool(gates.call(&"from_inside", g, at())):
+			if gates.call(&"pickable", g):
+				_held_door = g
+				_held_for = 0.0
+				yaw = atan2(-to.x, -to.z)
+			else:
+				strike = KICK_FOR
+				yaw = atan2(-to.x, -to.z)
 		elif not again:
 			gates.call(&"use", g, at())
 		return true
@@ -713,8 +754,17 @@ func _use() -> bool:
 	return true
 
 
+## One in a car that somebody found: src/vehicles/cars.gd.
+func _tracker() -> Dictionary:
+	return rides.call(&"bug_near", at()) if rides != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else {}
+
+
+## What we look at before what we face.
 func _gate() -> int:
-	return int(gates.call(&"near", at(), forward())) if gates != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else -1
+	if gates == null or holds != 0 or mode != Mode.GROUND or stun > 0.0:
+		return -1
+	var g := int(gates.call(&"near", at(), Basis(Vector3.UP, look_yaw) * Vector3.FORWARD))
+	return g if g >= 0 else int(gates.call(&"near", at(), forward()))
 
 
 func _in_reach() -> int:
@@ -728,6 +778,9 @@ func _in_reach() -> int:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	var bug := _tracker()
+	if not bug.is_empty():
+		return "PULL THE TRACKER %s" % bug.name
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		return String(boots.call(&"word", self, car))
@@ -739,6 +792,9 @@ func prompt() -> String:
 	var own := int(home.call(&"near", self)) if home != null else 0
 	if own != 0:
 		return String(home.call(&"word", self, own))
+	var spoil := int(spoils.call(&"near", self)) if spoils != null else 0
+	if spoil != 0:
+		return String(spoils.call(&"word", self, spoil))
 	var box := int(wires.call(&"near", self)) if wires != null else 0
 	if box != 0:
 		return String(wires.call(&"word", self, box))
@@ -748,7 +804,7 @@ func prompt() -> String:
 		return ("TAKE AMMO FOR " if arms.has(o.gun) > 0 and Arms.Guns.row(o.gun).has("mag") else "TAKE ") + name_
 	var g := _gate()
 	if g >= 0:
-		return String(gates.call(&"word", g))
+		return String(gates.call(&"word", g, at()))
 	if spots == null or not mode in [Mode.GROUND, Mode.AIR, Mode.SWIM]:
 		return ""
 	if spots.ladder(at()) >= 0:
@@ -770,14 +826,19 @@ func choices() -> Array:
 	if say != "":
 		var where := Vector3.INF
 		var thing := _in_reach()
-		var car := int(boots.call(&"near", self)) if boots != null else 0
+		var bug := _tracker()
+		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() else 0
 		var till := int(tills.call(&"near", self)) if tills != null and car == 0 else 0
-		if car != 0:
+		if not bug.is_empty():
+			where = bug.at
+		elif car != 0:
 			where = boots.call(&"handle", car)
 		elif till != 0:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:
 			where = home.call(&"handle", int(home.call(&"near", self)))
+		elif spoils != null and int(spoils.call(&"near", self)) != 0:
+			where = spoils.call(&"handle", int(spoils.call(&"near", self)))
 		elif holds == 0 and wires != null and int(wires.call(&"near", self)) != 0:
 			where = wires.call(&"handle", int(wires.call(&"near", self)))
 		elif mode != Mode.REST and holds == 0:
@@ -796,6 +857,9 @@ func choices() -> Array:
 				var s: Dictionary = spots.seats[spots.seat(at())]
 				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
 		out.append({"act": "use", "text": say, "hold": false, "at": where})
+		var g := _gate()
+		if g >= 0 and say == "KICK IN" and gates.call(&"pickable", g):
+			out[-1].text = "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
 	if mode == Mode.HANG:
 		out.append({"act": "jump", "text": "CLIMB UP", "hold": false, "at": Vector3.INF})
 		out.append({"act": "crouch", "text": "LET GO", "hold": false, "at": Vector3.INF})
@@ -822,7 +886,9 @@ func choices() -> Array:
 				if holds != 0:
 					out.append({"act": "", "text": "LOCKED", "hold": false, "at": handle})
 					return out
-				if sec & Lock.STUCK == 0:
+				if _talks(sec):
+					out.append({"act": "enter", "text": "RELAY BOX: CATCH THE KEY", "hold": true, "at": handle})
+				elif sec & Lock.STUCK == 0:
 					out.append({"act": "enter", "text": "LOCKED: WORK A SLIM JIM IN", "hold": true, "at": handle})
 				if out.is_empty() or out[0].act != "use":
 					out.append({"act": "use", "text": "SMASH THE WINDOW", "hold": false, "at": handle})
@@ -839,12 +905,22 @@ func choices() -> Array:
 				Task.HANDLE: w = "TRY THE DOOR"
 				Task.SMASH: w = "SMASH THE WINDOW"
 				Task.SLIM: w = "NOW! LET GO" if clicks(l) else "FEEL FOR THE PIN, LET GO WHEN IT CLICKS"
-			out.append({"act": "use" if task == Task.SMASH else "enter", "text": w, "hold": true, "fill": clampf(way_t, 0.0, 1.0), "at": l.handle})
+				Task.RELAY: w = "LISTENING FOR THE KEY"
+				Task.PULL: w = "PULL IT OUT"
+			out.append({"act": "use" if task == Task.SMASH or task == Task.PULL else "enter", "text": w, "hold": true, "fill": clampf(way_t, 0.0, 1.0), "at": l.handle})
 	return out
 
 
 ## The pin gives: this is when to let go.
 ## slack: s before and after that count too. A lost packet makes that much difference between the host and us.
+## At the wheel with a cloner: a beep, this is when to let go.
+func beeps_now(l: Dictionary) -> bool:
+	for t: float in l.get("beeps", PackedFloat32Array()):
+		if wire > t - float(l.half) and wire < t + float(l.half) - 0.0002:
+			return true
+	return false
+
+
 func clicks(l: Dictionary, slack: float = 0.0) -> bool:
 	if mode != Mode.BREAK or task != Task.SLIM or float(l.slim) <= 0.0:
 		return false
@@ -936,6 +1012,9 @@ func _board() -> bool:
 		return false
 	var sec := int(o.get("sec", 0))
 	if sec & Lock.COLD and not keys.has(o.id) and (sec & Lock.LOCKED or sec & Lock.TRIED == 0):
+		if sec & Lock.TRIED and holds == 0 and _talks(sec):
+			_work_on(o, Task.RELAY)
+			return true
 		if sec & Lock.TRIED and (sec & Lock.STUCK or holds != 0):
 			return true                # we know it's locked
 		_work_on(o, Task.SLIM if sec & Lock.TRIED else Task.HANDLE)
@@ -944,6 +1023,11 @@ func _board() -> bool:
 		rides.call(&"touch", int(o.id), "open", self, int(o.seat))
 	_get_in(int(o.id), int(o.seat), -1.0 if bool(o.get("taken", false)) else 0.0)
 	return true
+
+
+## We have the box that carries its key's word to it, and it is a car that listens.
+func _talks(sec: int) -> bool:
+	return gear & Lock.Gear.RELAY != 0 and sec & Lock.TIER >= int(Lock.Gear.row("relay").from)
 
 
 func _get_in(id: int, seat: int, from: float = 0.0) -> void:
@@ -992,7 +1076,7 @@ func _breaking(c: Cmd) -> void:
 	var to: Vector3 = (l.at as Vector3) - at()
 	yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-12.0 * DT))
 	var was := way_t
-	var held := c.buttons & Cmd.B.ENTER != 0
+	var held := c.buttons & (Cmd.B.USE if task == Task.PULL else Cmd.B.ENTER) != 0
 	match task:
 		Task.HANDLE:
 			way_t += DT / Lock.TRY
@@ -1025,6 +1109,20 @@ func _breaking(c: Cmd) -> void:
 				_tell_car("smash")
 			if way_t >= 1.0:
 				_get_in(ride, spot)
+		Task.RELAY:
+			way_t += DT / float(Lock.Gear.row("relay").s)
+			if way_t >= 1.0:
+				_tell_car("relay")
+				_let_be()
+			elif not held:
+				_let_be()
+		Task.PULL:
+			way_t += DT / float(l.pull)
+			if way_t >= 1.0:
+				_tell_car("pull")
+				_let_be()
+			elif not held:
+				_let_be()
 
 
 func _tell_car(what: String) -> void:
@@ -1042,10 +1140,26 @@ func _let_be() -> void:
 ## In the driver's seat of a car that isn't ours: hold the button until it runs.
 func _wire(c: Cmd) -> void:
 	var l: Dictionary = rides.call(&"lock", ride, self)
-	if l.is_empty() or c.buttons & Cmd.B.USE == 0 or String(Lock.word(int(l.sec), bool(l.own))[0]) == "":
-		wire = maxf(wire - DT * 0.25, 0.0) if not l.is_empty() and int(l.sec) & Lock.COLD else 0.0
+	var say := String(Lock.word(int(l.sec), bool(l.own), gear, float(l.jam), bool(l.app))[0]) if not l.is_empty() else ""
+	var beeps: PackedFloat32Array = l.get("beeps", PackedFloat32Array())
+	var half := float(l.get("half", 0.0))
+	if say == "" or c.buttons & Cmd.B.USE == 0:
+		# Letting go in time is what gets a cloner past a beep. What it has stays.
+		var least := 0.0
+		for t in beeps:
+			if say != "" and wire > t - half * 1.15 and wire < t + half:
+				wire = t + half
+			if wire >= t + half - 0.0001:
+				least = t + half
+		wire = maxf(wire - DT * 0.25, least) if say != "" else 0.0
 		return
-	wire += DT / float(l.start)
+	var was := wire
+	wire += DT / float(l.start if int(l.sec) & Lock.COLD else Lock.Gear.row("phone").s)
+	for t in beeps:
+		if was < t + half - 0.0001 and wire >= t + half - 0.0001:
+			wire = 0.0
+			_tell_car("missed")
+			return
 	if wire >= 1.0:
 		wire = 0.0
 		_tell_car("start")
@@ -1307,7 +1421,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	elif mode == Mode.BREAK:
 		way_t = b.get_float()
 		ride = b.get_64()
-		task = mini(b.get_u8(), Task.SMASH) as Task
+		task = mini(b.get_u8(), Task.PULL) as Task
 	elif mode == Mode.HANG:
 		way_t = b.get_float()
 		wall = Vector3(b.get_float(), 0.0, 0.0)

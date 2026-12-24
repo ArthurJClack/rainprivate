@@ -356,40 +356,47 @@ func _run(delta: float) -> void:
 
 ## Nobody has a face here, but it isn't a person.
 func _build_dog() -> void:
-	_dog = Node3D.new()
+	_dog = dog(FUR, true, _legs)
 	add_child(_dog)
+
+
+## It looks along -z. legs: filled with the four hips. vest: it is on duty.
+static func dog(fur: Color, vest: bool, legs: Array) -> Node3D:
+	var out := Node3D.new()
 	var t := SurfaceTool.new()
 	t.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_block(t, Vector3(0.24, 0.30, 0.46), Vector3(0, 0.56, -0.16), FUR)
+	_block(t, Vector3(0.24, 0.30, 0.46), Vector3(0, 0.56, -0.16), fur)
 	_block(t, Vector3(0.20, 0.24, 0.46), Vector3(0, 0.55, 0.24), BLACK)
 	_block(t, Vector3(0.25, 0.10, 0.62), Vector3(0, 0.69, 0.02), BLACK)
-	_block(t, Vector3(0.15, 0.26, 0.18), Vector3(0, 0.77, -0.42), FUR)
-	_block(t, Vector3(0.17, 0.17, 0.20), Vector3(0, 0.91, -0.52), FUR)
+	_block(t, Vector3(0.15, 0.26, 0.18), Vector3(0, 0.77, -0.42), fur)
+	_block(t, Vector3(0.17, 0.17, 0.20), Vector3(0, 0.91, -0.52), fur)
 	_block(t, Vector3(0.085, 0.085, 0.16), Vector3(0, 0.875, -0.69), BLACK)
 	for s: float in [-1.0, 1.0]:
 		_block(t, Vector3(0.05, 0.12, 0.03), Vector3(s * 0.055, 1.04, -0.47), BLACK)
 	_block(t, Vector3(0.06, 0.06, 0.36), Vector3(0, 0.56, 0.62), BLACK)
-	_block(t, Vector3(0.26, 0.16, 0.24), Vector3(0, 0.60, -0.14), Color(0.03, 0.05, 0.10))
+	if vest:
+		_block(t, Vector3(0.26, 0.16, 0.24), Vector3(0, 0.60, -0.14), Color(0.03, 0.05, 0.10))
 	t.generate_normals()
 	var b := MeshInstance3D.new()
 	b.mesh = t.commit()
 	b.material_override = _painted(0.9)
-	_dog.add_child(b)
+	out.add_child(b)
 	for k in 4:
 		var hip := Node3D.new()
 		hip.position = Vector3(-0.09 if k % 2 == 0 else 0.09, 0.50, -0.30 if k < 2 else 0.36)
 		var l := SurfaceTool.new()
 		l.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_block(l, Vector3(0.075, 0.28, 0.10), Vector3(0, -0.12, 0), FUR)
-		_block(l, Vector3(0.05, 0.26, 0.055), Vector3(0, -0.36, 0.01 if k < 2 else 0.04), FUR)
+		_block(l, Vector3(0.075, 0.28, 0.10), Vector3(0, -0.12, 0), fur)
+		_block(l, Vector3(0.05, 0.26, 0.055), Vector3(0, -0.36, 0.01 if k < 2 else 0.04), fur)
 		_block(l, Vector3(0.06, 0.04, 0.10), Vector3(0, -0.48, -0.02), BLACK)
 		l.generate_normals()
 		var m := MeshInstance3D.new()
 		m.mesh = l.commit()
 		m.material_override = _painted(0.9)
 		hip.add_child(m)
-		_dog.add_child(hip)
-		_legs.append(hip)
+		out.add_child(hip)
+		legs.append(hip)
+	return out
 
 
 # ---------------------------------------------------------------------------------------------------------------- shared

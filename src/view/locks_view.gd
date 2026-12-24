@@ -19,6 +19,7 @@ var _time := 0.0
 var _sounds: Dictionary = {}
 var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
+var _pip := 0.0                    # when the sweeper may beep again
 var _was := {"mode": 0, "task": 0, "click": false, "scratch": 0.0, "wire": 0.0}
 static var _mats: Dictionary = {}
 
@@ -27,7 +28,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO)
-	_sounds = {"handle": _wav(0.16, _latch), "scratch": _wav(0.12, _metal), "click": _wav(0.07, _pin), "bark": _wav(0.24, _woof), "spark": _wav(0.05, _zap)}
+	_sounds = {"handle": _wav(0.16, _latch), "scratch": _wav(0.12, _metal), "click": _wav(0.07, _pin), "bark": _wav(0.24, _woof), "spark": _wav(0.05, _zap), "beep": _wav(0.09, _beep), "pip": _wav(0.04, _beep)}
 	for i in 6:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = &"SFX"
@@ -86,11 +87,25 @@ func _hands(delta: float, me: Body) -> void:
 			clicks = not l.is_empty() and me.clicks(l)
 			if clicks and not bool(_was.click):
 				_play("click", at, -2.0)
+	elif me.mode == Body.Mode.RIDE and me.wire > 0.0 and me.beeps_now(fleet.cars.lock(me.ride, me)):
+		clicks = true
+		if not bool(_was.click):
+			_play("beep", at, -4.0)
 	elif me.mode == Body.Mode.RIDE and me.wire > float(_was.wire) and int(me.wire * 14.0) != int(float(_was.wire) * 14.0):
 		_play("spark" if randf() < 0.5 else "scratch", at, -16.0, randf_range(0.8, 1.4))
 	_was.click = clicks
 	_was.wire = me.wire
 	_was.mode = me.mode
+
+
+## The sweeper in our pocket, 0 .. 1.
+func sweep(close: float) -> void:
+	if _time < _pip:
+		return
+	_pip = _time + lerpf(1.1, 0.16, close)
+	var me := fleet.players.mine()
+	if me != null:
+		_play("pip", world.from_world(me.at().x, me.at().y + 1.0, me.at().z), -10.0, 1.0 + close * 0.4)
 
 
 func bark(r: Cars.Row) -> void:
@@ -200,6 +215,10 @@ static func _metal(t: float, d: RandomNumberGenerator) -> float:
 
 static func _pin(t: float, d: RandomNumberGenerator) -> float:
 	return sin(t * 13000.0) * exp(-t * 130.0) * 0.8 + sin(t * 3100.0) * exp(-t * 70.0) * 0.5 + (d.randf() - 0.5) * exp(-t * 400.0)
+
+
+static func _beep(t: float, _d: RandomNumberGenerator) -> float:
+	return (sin(t * 2350.0 * TAU) * 0.5 + signf(sin(t * 2350.0 * TAU)) * 0.12) * smoothstep(0.0, 0.004, t)
 
 
 static func _zap(t: float, d: RandomNumberGenerator) -> float:

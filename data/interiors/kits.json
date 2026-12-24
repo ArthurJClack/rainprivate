@@ -1,0 +1,53 @@
+{
+	"_schema": "How rooms are furnished (src/interiors/plan.gd). colors = names used in pieces.json, linear. palettes = [walls, a, b, cloth, wood], one is picked per room. walls = the pattern on them (see inner.gdshader), else any. gap = m between pieces in a row. goods = what the colored things on a shelf look like. kinds: words = what the sign says (first match wins, a kind without words is what is left), use = the kinds of lot, wall = pieces along the walls, rows = pieces in the middle, more = one of each if there is room, floor = its material and color, till = $ at most, at least, earned per game hour (none: nothing to rob), cols = that many rows at most. counter / behind = what the clerk stands at and in front of, sells = what is bought here (see loot.json).",
+	"colors": {
+		"wood": [0.2, 0.12, 0.065],
+		"dark": [0.03, 0.033, 0.036],
+		"metal": [0.27, 0.28, 0.29],
+		"white": [0.6, 0.59, 0.55],
+		"black": [0.012, 0.012, 0.014],
+		"orange": [0.62, 0.2, 0.03],
+		"brass": [0.42, 0.28, 0.09],
+		"felt": [0.02, 0.16, 0.08],
+		"leaf": [0.035, 0.11, 0.03],
+		"water": [0.25, 0.4, 0.42],
+		"carton": [0.33, 0.21, 0.11],
+		"cold": [0.45, 0.75, 0.85],
+		"warm": [1.0, 0.68, 0.35],
+		"screen": [0.2, 0.4, 0.62],
+		"mirror": [0.35, 0.4, 0.42],
+		"bread": [0.6, 0.3, 0.09]
+	},
+	"palettes": [[[0.62, 0.58, 0.48], [0.05, 0.16, 0.15], [0.45, 0.41, 0.33], [0.1, 0.15, 0.25], [0.2, 0.12, 0.065]], [[0.42, 0.5, 0.46], [0.3, 0.07, 0.05], [0.55, 0.5, 0.4], [0.25, 0.08, 0.06], [0.28, 0.17, 0.09]], [[0.66, 0.62, 0.55], [0.1, 0.13, 0.22], [0.3, 0.32, 0.33], [0.13, 0.2, 0.14], [0.11, 0.065, 0.04]], [[0.5, 0.4, 0.3], [0.12, 0.1, 0.08], [0.5, 0.44, 0.3], [0.3, 0.22, 0.12], [0.32, 0.21, 0.12]], [[0.38, 0.44, 0.5], [0.42, 0.27, 0.06], [0.55, 0.56, 0.55], [0.18, 0.19, 0.21], [0.24, 0.13, 0.07]], [[0.58, 0.45, 0.38], [0.04, 0.09, 0.07], [0.38, 0.2, 0.13], [0.12, 0.06, 0.14], [0.15, 0.09, 0.05]]],
+	"goods": {
+		"mixed": [[0.34, 0.05, 0.04], [0.06, 0.11, 0.25], [0.07, 0.19, 0.11], [0.45, 0.33, 0.1], [0.5, 0.47, 0.4], [0.38, 0.18, 0.06], [0.16, 0.08, 0.15], [0.3, 0.28, 0.24], [0.2, 0.13, 0.08], [0.42, 0.4, 0.34], [0.12, 0.16, 0.18]],
+		"books": [[0.22, 0.05, 0.04], [0.05, 0.09, 0.16], [0.06, 0.12, 0.07], [0.35, 0.27, 0.15], [0.1, 0.07, 0.05], [0.42, 0.38, 0.3]],
+		"bottles": [[0.05, 0.16, 0.05], [0.35, 0.16, 0.03], [0.4, 0.38, 0.32], [0.16, 0.05, 0.03], [0.1, 0.25, 0.28]],
+		"records": [[0.5, 0.12, 0.05], [0.05, 0.05, 0.06], [0.5, 0.45, 0.35], [0.07, 0.2, 0.3], [0.4, 0.3, 0.05]],
+		"boxes": [[0.33, 0.21, 0.11], [0.38, 0.25, 0.14], [0.28, 0.18, 0.1], [0.45, 0.43, 0.38]],
+		"clothes": [[0.1, 0.13, 0.2], [0.3, 0.24, 0.15], [0.2, 0.05, 0.05], [0.09, 0.14, 0.09], [0.4, 0.38, 0.33], [0.05, 0.05, 0.06]],
+		"small": [[0.8, 0.6, 0.2], [0.7, 0.7, 0.72], [0.3, 0.6, 0.7], [0.8, 0.3, 0.3]],
+		"drinks": [[0.5, 0.05, 0.04], [0.05, 0.14, 0.42], [0.06, 0.3, 0.14], [0.62, 0.42, 0.06], [0.6, 0.56, 0.45]],
+		"music": [[0.4, 0.12, 0.04], [0.05, 0.05, 0.06], [0.45, 0.3, 0.12], [0.05, 0.12, 0.25]]
+	},
+	"kinds": {
+		"grocer": {"words": ["GROCERY", "CORNER"], "use": ["shop"], "wall": ["cooler", "cooler", "shelf_wall"], "rows": ["gondola"], "more": ["cartons"], "floor": ["concrete", [0.95, 0.93, 0.88]], "till": [420, 60, 45], "counter": "counter", "behind": "shelf_wall"},
+		"books": {"words": ["BOOKS"], "use": ["shop"], "wall": ["bookcase"], "rows": ["bookcase_low", "table_goods"], "more": ["armchair", "lamp_floor", "plant"], "floor": ["planks", [1.3, 1.05, 0.8]], "till": [210, 30, 18], "counter": "counter", "behind": "bookcase"},
+		"records": {"words": ["RECORDS"], "use": ["shop"], "wall": ["record_bin", "guitars"], "rows": ["record_bin"], "more": ["stereo", "juke"], "floor": ["planks", [0.8, 0.62, 0.5]], "till": [260, 40, 24], "counter": "counter", "behind": "bookcase"},
+		"liquor": {"words": ["LIQUOR", "SMOKES"], "use": ["shop"], "wall": ["bottles", "cooler"], "rows": ["gondola", "bottles"], "more": ["cartons"], "floor": ["concrete", [0.8, 0.76, 0.7]], "till": [640, 90, 70], "counter": "counter", "behind": "bottles"},
+		"pawn": {"words": ["PAWN"], "use": ["shop"], "wall": ["shelf_wall", "guitars", "glass_case"], "rows": ["glass_case"], "more": ["safe", "stereo", "file_cabinet"], "floor": ["planks", [0.95, 0.75, 0.6]], "till": [900, 200, 40], "counter": "glass_case", "behind": "shelf_wall", "buys": true},
+		"clothes": {"words": ["OUTFITTERS", "TAILOR", "SHOES", "SEWING"], "use": ["shop"], "wall": ["rail", "shelf_wall"], "rows": ["rail", "table_goods"], "more": ["plant", "chairs_row"], "floor": ["planks", [1.5, 1.2, 0.95]], "till": [480, 60, 34], "counter": "counter", "behind": "shelf_wall"},
+		"laundry": {"walls": 3, "words": ["LAUNDRY", "SUDS"], "use": ["shop"], "wall": ["washer", "washer", "washer"], "rows": ["washer", "table_goods"], "more": ["chairs_row"], "floor": ["concrete", [0.85, 0.9, 0.92]], "till": [190, 40, 16], "counter": "counter", "behind": "shelf_wall"},
+		"pharmacy": {"walls": 3, "words": ["PHARMACY"], "use": ["shop"], "wall": ["shelf_wall", "shelf_low"], "rows": ["gondola", "shelf_low"], "more": ["chairs_row"], "floor": ["concrete", [1.0, 1.0, 0.98]], "till": [520, 70, 42], "counter": "counter", "behind": "shelf_wall", "shelf_loot": "pills"},
+		"photo": {"words": ["PHOTO"], "use": ["shop"], "wall": ["shelf_low", "shelf_wall"], "rows": ["glass_case"], "more": ["plant", "chairs_row"], "floor": ["planks", [1.1, 0.9, 0.75]], "till": [340, 50, 22], "counter": "glass_case", "behind": "shelf_wall"},
+		"tools": {"words": ["HARDWARE", "TACKLE", "TWINE", "SUPPLY", "NET LOFT"], "use": ["shop"], "wall": ["shelf_wall", "shelf_wall", "workbench"], "rows": ["gondola", "shelf_low"], "more": ["crates", "cartons"], "floor": ["planks", [1.0, 0.8, 0.62]], "till": [460, 60, 32], "counter": "counter", "behind": "shelf_wall"},
+		"shop": {"use": ["shop"], "wall": ["shelf_wall", "shelf_low"], "rows": ["table_goods", "gondola"], "more": ["plant"], "floor": ["planks", [1.2, 0.95, 0.75]], "till": [300, 40, 24], "counter": "counter", "behind": "shelf_wall"},
+		"bakery": {"words": ["BAKERY", "DONUTS", "COFFEE"], "use": ["cafe"], "wall": ["bookcase_low", "plant"], "rows": ["table_small"], "more": ["armchair", "lamp_floor"], "floor": ["planks", [1.4, 1.1, 0.85]], "till": [330, 50, 30], "counter": "pastry_case", "behind": "oven"},
+		"diner": {"use": ["cafe"], "wall": ["booth"], "rows": ["table_small"], "more": ["plant", "juke", "fish_tank"], "floor": ["concrete", [0.9, 0.85, 0.76]], "till": [430, 60, 36], "counter": "counter", "behind": "oven"},
+		"bar": {"use": ["bar"], "wall": ["booth"], "rows": ["table_small", "pool_table"], "more": ["juke", "fish_tank"], "floor": ["planks", [0.7, 0.52, 0.4]], "till": [760, 90, 80], "counter": "bar_counter", "behind": "back_bar", "dim": true},
+		"hotel": {"use": ["hotel"], "wall": ["sofa", "plant", "armchair"], "rows": ["sofa", "coffee_table"], "more": ["fish_tank", "lamp_floor", "bookcase"], "floor": ["planks", [0.9, 0.62, 0.42]], "till": [600, 80, 26], "cols": 3, "gap": 1.5, "counter": "reception", "behind": "mailboxes"},
+		"offices": {"use": ["offices"], "wall": ["file_cabinet", "bookcase", "copier"], "rows": ["desk"], "more": ["plant", "meeting"], "floor": ["concrete", [0.55, 0.58, 0.6]], "counter": "reception", "behind": "bookcase"},
+		"warehouse": {"walls": 0, "use": ["warehouse"], "wall": ["rack_tall", "crates", "pallet_load"], "rows": ["rack_tall", "pallet_load"], "more": ["forklift", "workbench", "crates"], "floor": ["concrete", [0.7, 0.69, 0.66]], "counter": "desk", "behind": "file_cabinet"},
+		"home": {"use": ["apartments", "safehouse"], "wall": [], "rows": [], "more": [], "floor": ["planks", [1.3, 1.0, 0.78]]}
+	}
+}

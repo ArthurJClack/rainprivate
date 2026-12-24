@@ -24,4 +24,6 @@ because a car with someone in it isn't locked.
 
 **Test**: `python tools/run_tests.py lock` (parts: `-- only curbs tools starts extras heard owner theft guest`). Pictures: `res://tools/shots/locks.tscn`.
 
-**Not yet**: key cloners, relay boxes, trackers, the scanner (2.5), taking a clamp off without the key, pickpocketing keys (2.15), plates (2.14).
+Newer cars, trackers and selling them: theft.md.
+
+**Not yet**: taking a clamp off without the key, pickpocketing keys (2.15), plates (2.14).

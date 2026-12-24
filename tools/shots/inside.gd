@@ -1,0 +1,125 @@
+extends Node
+## What is behind the front doors, as the player sees it: build/shots/inside_*.png. Names after -- take just those.
+##   godot --path . res://tools/shots/inside.tscn -- [name ...]
+
+const Cmd := preload("res://src/actors/cmd.gd")
+const Body := preload("res://src/actors/body.gd")
+const Days := preload("res://src/pop/days.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
+const Plan := preload("res://src/interiors/plan.gd")
+## name -> [kind of place, which one, hour, where one stands from the front (x from the door), looking at the back turned by]
+const SHOTS := {
+	"inside_street": ["home", 3, 15.0, [2.0, 5.0], 0.3], "inside_shopfront": ["books", 0, 14.0, [1.5, 4.5], 0.2],
+	"inside_books": ["books", 0, 14.0, [0.0, -1.2], 0.6], "inside_grocer": ["grocer", 1, 14.0, [0.0, -1.2], -0.5], "inside_pawn": ["pawn", 0, 14.0, [0.0, -1.2], 0.6],
+	"inside_bar": ["bar", 0, 21.0, [0.0, -1.2], 0.6], "inside_diner": ["diner", 0, 14.0, [0.0, -1.2], 0.6], "inside_laundry": ["laundry", 0, 14.0, [0.0, -1.2], -0.6],
+	"inside_hotel": ["hotel", 0, 21.0, [0.0, -1.2], 0.6], "inside_office": ["offices", 0, 14.0, [0.0, -1.2], 0.6], "inside_warehouse": ["warehouse", 0, 14.0, [0.0, -1.2], 0.6],
+	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0]}
+
+var play: Node
+
+
+func _ready() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
+	get_tree().current_scene = null
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	Engine.max_fps = 60
+	get_viewport().disable_3d = true
+	Game.to_play("waterfront")
+	Game.state.police.clear()
+	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
+	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
+		await get_tree().process_frame
+	play = get_tree().current_scene
+	play.town.set_busy(0.0)
+	var me: Body = play.players.mine()
+	var cmd := Cmd.new()
+	play.players.read_input = func() -> Cmd: return cmd
+	var want := OS.get_cmdline_user_args()
+	for s: String in SHOTS:
+		if not want.is_empty() and not want.has(s):
+			continue
+		var x: Array = SHOTS[s]
+		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.kind_of(r.of.use, r.of.name) == x[0])
+		if of_kind.is_empty():
+			print("none: ", x[0])
+			continue
+		var r: Rooms.Room = of_kind[int(x[1]) % of_kind.size()]
+		play.weather.hold(float(x[2]))
+		Clock.game_s = 9.0 * Days.DAY + float(x[2]) * Days.H
+		me.put(r.at + Basis(Vector3.UP, r.yaw).z * 3.0 + Vector3.UP * 0.3)
+		for i in 200:
+			await get_tree().process_frame
+			if r.ready and i > 20:
+				break
+		var turn := float(x[4])
+		var spot: Vector3
+		if x[3] is String:
+			_put(r, Days.Act.HOME)
+			var bed: Dictionary = r.row.beds[int(play.residents.lives[5].nook[1]) - 100]
+			var way: Array = bed.way[-1]
+			spot = r.spot([way[0], 0.1, way[1]])
+			var to := r.spot(bed.at) - spot
+			turn = atan2(-to.x, -to.z) - r.yaw
+		else:
+			spot = r.spot([float(r.of.door) + float(x[3][0]), 0.1, x[3][1]])
+			_put(r, Days.Act.HOME if x[0] == "home" else Days.Act.WORK)
+		me.put(spot)
+		await _load()
+		await _aim(cmd, r.yaw + turn)
+		await _wait(0.8)
+		await _take(s)
+	Game.close_world()
+	get_tree().quit()
+
+
+## Somebody who belongs there.
+func _put(r: Rooms.Room, act: int) -> void:
+	var folk: Node = play.residents
+	var l: Object = folk.lives[5]
+	folk._vanish(l)
+	folk._leave_seat(l)
+	folk._work(l, -1)
+	l.nook = []
+	var s := Days.Step.new()
+	s.act = act
+	s.place = r.door
+	s.at = Clock.game_s
+	s.until = Clock.game_s + 5.0 * Days.DAY
+	l.one.unit = 0
+	l.plan = [s, l.plan[-1]] as Array[Days.Step]
+	l.k = 0
+	folk._arrive(l)
+
+
+func _load() -> void:
+	await _wait(1.0)
+	var t0 := Time.get_ticks_msec()
+	while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 60_000:
+		await get_tree().process_frame
+
+
+func _take(s: String) -> void:
+	get_viewport().disable_3d = false
+	Engine.time_scale = 0.05
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
+	Engine.time_scale = 1.0
+	get_viewport().disable_3d = true
+	print(s)
+
+
+func _aim(cmd: Cmd, yaw: float) -> void:
+	cmd.yaw = yaw
+	cmd.aim_yaw = yaw
+	play.controls.yaw = yaw
+	play.controls.pitch = -0.08
+	await _wait(0.4)
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout

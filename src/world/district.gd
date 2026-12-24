@@ -23,6 +23,8 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
+const Burglary := preload("res://src/interiors/burglary.gd")
+const Interiors := preload("res://src/interiors/interiors.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
@@ -32,8 +34,10 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
+const Theft := preload("res://src/vehicles/security/theft.gd")
+const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "security", "loads", "runs", "holdup", "story", "tow"]
+const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "security", "theft", "loads", "runs", "garage", "holdup", "interiors", "burglary", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -55,11 +59,15 @@ var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
 var security: Security = null      # whose the parked cars are, and their locks
+var theft: Theft = null            # cloners, trackers, cars of one's own
+var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
 var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
 var tow := Tow.new()
+var interiors: Interiors = null    # the rooms behind all the other front doors
+var burglary: Burglary = null      # going in there uninvited
 var insides: Array[Rooms.Room] = []
 
 
@@ -124,7 +132,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			residents.weather = weather
 			var inside := Rooms.of(places, doors)
 			for r in inside:
-				residents.rooms[r.door] = r
+				if r.ready:
+					residents.rooms[r.door] = r
 			to.add_child(residents)
 			minds = Minds.new()
 			minds.weather = weather
@@ -139,6 +148,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			security = Security.new()
 			security.setup(cars, minds)
 			to.add_child(security)
+			theft = Theft.new()
+			theft.setup(security, police, places.parking)
+			to.add_child(theft)
 			loads = Loads.new()
 			loads.setup(players, props, cars)
 			to.add_child(loads)
@@ -146,6 +158,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			runs.setup(town, loads, places.parking)
 			runs.police = police
 			to.add_child(runs)
+			garage = Garage.new()
+			garage.setup(town, theft, loads, combat)
+			to.add_child(garage)
 			police.loads = loads
 			if home != null:
 				home.police = police
@@ -153,7 +168,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			holdup.setup(minds, props, doors, inside, loads)
 			holdup.police = police
 			to.add_child(holdup)
-			insides = inside
+			insides = inside.filter(func(r: Rooms.Room) -> bool: return r.ready)
+			if doors != null:
+				interiors = Interiors.new()
+				interiors.setup(world, players, doors, residents, inside)
+				interiors.holdup = holdup
+				to.add_child(interiors)
+				burglary = Burglary.new()
+				burglary.setup(interiors, minds, holdup, props)
+				burglary.police = police
+				to.add_child(burglary)
 			if home != null:
 				story = Intro.new()
 				story.setup(combat, cars, loads, runs, home, police)

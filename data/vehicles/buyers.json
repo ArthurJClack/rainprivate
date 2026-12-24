@@ -1,0 +1,27 @@
+{
+	"_schema": "The garage under the viaduct and who buys cars there (src/economy/garage.gd). place: where Birdie stands: x, y, z, yaw, reach = m within which a car counts as brought. Prices from data/security.json: want = [least, most] share of it for a car on the list, off = for any other one with a plate nobody looks for, parts = for the parts of one that is. calling = share taken off while a tracker is still in it. color = bonus for the color they asked for. wants = how many buyers there are at a time, days = [least, most] each one waits. least = $ any car is worth. work: $ for pulling all trackers, paint, papers (another plate, VIN and title), registering it, and finding one's own car again. names, lines: what is said.",
+	"place": {"name": "LOWTIDE AUTO", "x": -176.0, "y": 4.02, "z": 74.0, "yaw": 1.57, "reach": 15.0},
+	"want": [0.085, 0.13],
+	"off": 0.045,
+	"parts": 0.028,
+	"calling": 0.35,
+	"color": 0.15,
+	"wants": 3,
+	"days": [1.5, 4.0],
+	"least": 60,
+	"work": {"pull": 450, "paint": 260, "papers": 700, "own": 120, "find": 350},
+	"names": ["A TEACHER IN GREENVALE", "SOMEBODY'S NEPHEW", "A DENTIST", "THE FARM UP THE VALLEY", "A COLLECTOR", "A TAXI OUTFIT", "A GUY WITH A BOAT", "TWO SISTERS FROM THE HILL", "A CONTRACTOR", "SOMEONE WHO PAYS CASH"],
+	"lines": {
+		"hello": ["You got something for me?", "Pull it in under the bridge, out of the rain.", "Lowtide Auto. We fix things."],
+		"sold": ["Nice. Never saw you.", "That's a good one. Here.", "It'll be somebody else's by tonight."],
+		"parts": ["Too warm to sell whole. I'll take it apart.", "Hot as a stove. Parts it is."],
+		"full": ["Empty the trunk first. I don't want to know."],
+		"cops": ["You brought police to my shop?! Get out of here!", "Lose them first. Then we talk."],
+		"done": ["There. Like it was never yours.", "All done.", "Good as somebody else's."],
+		"short": ["That's not enough.", "Come back with money."],
+		"gear": ["Careful with that. It's not a toy.", "You didn't get it from me."],
+		"trust": ["I don't know you that well. Bring me a few cars first."],
+		"mine": ["It's yours now. Paper says so."],
+		"wreck": ["That's a wreck. I'll weigh it."]
+	}
+}
