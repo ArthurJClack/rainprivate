@@ -29,5 +29,5 @@ What a body does with its hands, on top of the walking, vaulting and ladders of 
 Tests: `moves` (every move, no clipping), `doors`, `moves_net` (two processes, 150 ms, 2% loss: gate, fence, ledge, gap, driver, drive off).
 Pictures: `tools/shots/moves.tscn`.
 
-Not here yet: locked cars, picks and keys (1.21); drivers who fight back or lock the door; drivers who can be shot at the wheel; taken cars are never
+Locks: docs/systems/security.md. Not here yet: drivers who fight back or lock the door; drivers who can be shot at the wheel; taken cars are never
 cleared away; shop and house doors open with their interiors (2.6).

@@ -312,6 +312,17 @@ func _think_of_calling(l: Life, crime: Dictionary, _known: int) -> void:
 	_calls.append(c)
 
 
+## Someone calls about their own thing, whatever kind of person they are.
+func call_in(l: Life, crime: Dictionary) -> void:
+	if _calls.any(func(c: Call) -> bool: return c.l == l):
+		return
+	var c := Call.new()
+	c.l = l
+	c.crime = crime
+	c.wait = 1.5
+	_calls.append(c)
+
+
 func _phone(c: Call, dt: float) -> bool:
 	var l := c.l
 	if not residents.out.has(l.one.id):        # indoors there is a phone too, unless they are dead

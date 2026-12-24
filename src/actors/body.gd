@@ -5,6 +5,7 @@ extends CharacterBody3D
 ##
 ## Lives under the floating origin (src/world/origin.gd). `position` is the feet, local; everything kept is world.
 
+const Lock := preload("res://src/vehicles/security/lock.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Spots := preload("res://src/actors/spots.gd")
@@ -13,7 +14,8 @@ const Arms := preload("res://src/combat/arms.gd")
 const Moves := preload("res://src/actors/moves.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK }
+enum Task { HANDLE, SLIM, SMASH }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -72,6 +74,10 @@ var first_person := false
 var aiming := false
 var spot := -1                     # the ladder or seat in use
 var stun := 0.0                    # s of recovering from a hard landing
+var task := Task.HANDLE            # Mode.BREAK: what we do to the car `ride`; way_t is how far that is
+var wire := 0.0                    # 0 .. 1 at the wheel: until it starts
+var keys: Dictionary = {}          # cars whose key we have: src/vehicles/security/security.gd
+var knack := 0.0                   # 0 .. 1: how good we are with locks
 var way_t := 1.0                   # 0..1 through a climb
 var way_high := false              # a pull up rather than a vault
 var wall := Vector3.ZERO           # in cover or hanging: out of the wall
@@ -223,6 +229,8 @@ func step(c: Cmd) -> void:
 			_get_up()
 		Mode.RIDE:
 			_riding(c, pressed)
+		Mode.BREAK:
+			_breaking(c)
 		Mode.HANG:
 			Moves.hang(self, c, wish, pressed)
 	if thin and mode != Mode.GROUND:
@@ -293,6 +301,8 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 		if not out.is_empty():
 			put(out.at)
 		_step_down()
+	elif mode == Mode.BREAK:
+		_let_be()
 	mode = Mode.DOWN
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
@@ -434,7 +444,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 
 	if pressed & Cmd.B.ENTER and _board():
 		return false
-	if pressed & Cmd.B.USE and strike <= 0.0 and _use():
+	if pressed & Cmd.B.USE and strike <= 0.0 and (_use() or _smash()):
 		return false
 	if pressed & Cmd.B.COVER and mode == Mode.GROUND and _take_cover(wish):
 		return false
@@ -786,11 +796,42 @@ func choices() -> Array:
 			if bool(d.get("taken", false)):
 				out.append({"act": "enter", "text": "PULL THEM OUT", "hold": false, "at": handle})
 				return out
+			var sec := int(d.get("sec", 0))
+			if sec & Lock.COLD and not keys.has(d.id) and (sec & Lock.LOCKED or sec & Lock.TRIED == 0):
+				if sec & Lock.TRIED == 0:
+					out.append({"act": "enter", "text": "TRY THE DOOR", "hold": false, "at": handle})
+					return out
+				if holds != 0:
+					out.append({"act": "", "text": "LOCKED", "hold": false, "at": handle})
+					return out
+				if sec & Lock.STUCK == 0:
+					out.append({"act": "enter", "text": "LOCKED: WORK A SLIM JIM IN", "hold": true, "at": handle})
+				if out.is_empty() or out[0].act != "use":
+					out.append({"act": "use", "text": "SMASH THE WINDOW", "hold": false, "at": handle})
+				return out
 			var wheel := bool(rides.call(&"vacant", int(d.id), 0))
 			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
 			if int(d.seat) == 1 and wheel:
 				out.append({"act": "enter", "text": "RIDE ALONG", "hold": true, "at": handle})
+	if mode == Mode.BREAK and rides != null:
+		var l: Dictionary = rides.call(&"lock", ride, self)
+		if not l.is_empty():
+			var w := ""
+			match task:
+				Task.HANDLE: w = "TRY THE DOOR"
+				Task.SMASH: w = "SMASH THE WINDOW"
+				Task.SLIM: w = "NOW! LET GO" if clicks(l) else "FEEL FOR THE PIN, LET GO WHEN IT CLICKS"
+			out.append({"act": "use" if task == Task.SMASH else "enter", "text": w, "hold": true, "fill": clampf(way_t, 0.0, 1.0), "at": l.handle})
 	return out
+
+
+## The pin gives: this is when to let go.
+## slack: s before and after that count too. A lost packet makes that much difference between the host and us.
+func clicks(l: Dictionary, slack: float = 0.0) -> bool:
+	if mode != Mode.BREAK or task != Task.SLIM or float(l.slim) <= 0.0:
+		return false
+	var s := (way_t - float(l.click)) * float(l.slim)
+	return s >= -slack and s <= Lock.CLICK + slack
 
 
 func _offer() -> Dictionary:
@@ -875,16 +916,121 @@ func _board() -> bool:
 	var o: Dictionary = rides.call(&"door_near", at(), forward())
 	if o.is_empty():
 		return false
-	ride = int(o.id)
-	spot = int(o.seat)
+	var sec := int(o.get("sec", 0))
+	if sec & Lock.COLD and not keys.has(o.id) and (sec & Lock.LOCKED or sec & Lock.TRIED == 0):
+		if sec & Lock.TRIED and (sec & Lock.STUCK or holds != 0):
+			return true                # we know it's locked
+		_work_on(o, Task.SLIM if sec & Lock.TRIED else Task.HANDLE)
+		return true
+	if sec & Lock.LOCKED and not again:
+		rides.call(&"touch", int(o.id), "open", self, int(o.seat))
+	_get_in(int(o.id), int(o.seat), -1.0 if bool(o.get("taken", false)) else 0.0)
+	return true
+
+
+func _get_in(id: int, seat: int, from: float = 0.0) -> void:
+	ride = id
+	spot = seat
+	wire = 0.0
 	mode = Mode.RIDE
-	way_t = -1.0 if bool(o.get("taken", false)) else 0.0
+	way_t = from
 	way_high = false
 	aiming = false
 	velocity = Vector3.ZERO
 	_set_stance(Stance.STAND)
 	_collider.disabled = true
+
+
+# ------------------------------------------------------------------------------------------------------------- break-ins
+func _work_on(o: Dictionary, what: Task) -> void:
+	ride = int(o.id)
+	spot = int(o.seat)
+	task = what
+	mode = Mode.BREAK
+	way_t = 0.0
+	aiming = false
+	velocity = Vector3.ZERO
+	_set_stance(Stance.STAND)
+
+
+## The window of a car we found locked.
+func _smash() -> bool:
+	if rides == null or not mode in [Mode.GROUND, Mode.COVER] or stun > 0.0 or holds != 0:
+		return false
+	var o: Dictionary = rides.call(&"door_near", at(), forward())
+	if o.is_empty() or int(o.get("sec", 0)) & (Lock.LOCKED | Lock.TRIED) != Lock.LOCKED | Lock.TRIED or keys.has(o.id):
+		return false
+	_work_on(o, Task.SMASH)
 	return true
+
+
+## Beside a car, at its lock. Walking away, being hit or the car leaving ends it.
+func _breaking(c: Cmd) -> void:
+	velocity = Vector3.ZERO
+	var l: Dictionary = rides.call(&"lock", ride, self) if rides != null else {}
+	if l.is_empty() or stun > 0.0 or (l.at as Vector3).distance_to(at()) > 5.0 or c.move.length() > 0.6 and task != Task.SMASH:
+		_let_be()
+		return
+	var to: Vector3 = (l.at as Vector3) - at()
+	yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-12.0 * DT))
+	var was := way_t
+	var held := c.buttons & Cmd.B.ENTER != 0
+	match task:
+		Task.HANDLE:
+			way_t += DT / Lock.TRY
+			if way_t >= 1.0:
+				_tell_car("tried")
+				if int(l.sec) & Lock.LOCKED:
+					_let_be()
+				else:
+					_get_in(ride, spot)
+		Task.SLIM:
+			var s := float(l.slim)
+			if way_t == 0.0:
+				_tell_car("slim")
+			if not held and clicks(l, 0.15):
+				_tell_car("open")
+				_get_in(ride, spot)
+			elif not held:
+				_let_be()
+			else:
+				way_t += DT / (s if s > 0.0 else 5.0)
+				if way_t >= 1.0:
+					if s <= 0.0:
+						_tell_car("stuck")
+						_let_be()
+					else:
+						way_t = Lock.AGAIN     # slipped off it
+		Task.SMASH:
+			way_t += DT / Lock.SMASH
+			if was < Lock.BREAKS and way_t >= Lock.BREAKS:
+				_tell_car("smash")
+			if way_t >= 1.0:
+				_get_in(ride, spot)
+
+
+func _tell_car(what: String) -> void:
+	if not again:
+		rides.call(&"touch", ride, what, self, spot)
+
+
+func _let_be() -> void:
+	mode = Mode.GROUND
+	ride = 0
+	spot = -1
+	way_t = 1.0
+
+
+## In the driver's seat of a car that isn't ours: hold the button until it runs.
+func _wire(c: Cmd) -> void:
+	var l: Dictionary = rides.call(&"lock", ride, self)
+	if l.is_empty() or c.buttons & Cmd.B.USE == 0 or String(Lock.word(int(l.sec), bool(l.own))[0]) == "":
+		wire = maxf(wire - DT * 0.25, 0.0) if not l.is_empty() and int(l.sec) & Lock.COLD else 0.0
+		return
+	wire += DT / float(l.start)
+	if wire >= 1.0:
+		wire = 0.0
+		_tell_car("start")
 
 
 ## Carried along. Where to comes from the car.
@@ -913,7 +1059,10 @@ func _riding(c: Cmd, pressed: int) -> void:
 		if way_t >= 1.0 and spot == 1 and c.buttons & Cmd.B.ENTER == 0 and bool(rides.call(&"vacant", ride, 0)):
 			spot = 0                   # nobody at the wheel: slides over. Holding the button means staying a passenger
 			way_t = 0.85
-	elif pressed & Cmd.B.ENTER:
+	elif pressed & Cmd.B.ENTER == 0:
+		if spot == 0:
+			_wire(c)
+	else:
 		var out: Dictionary = rides.call(&"way_out", ride, spot, _room.bind(Stance.STAND))
 		if out.is_empty():
 			return                     # both doors are up against something
@@ -1073,6 +1222,11 @@ func snapshot() -> PackedByteArray:
 	elif mode == Mode.RIDE:
 		b.put_float(way_t)
 		b.put_64(ride)
+		b.put_float(wire)
+	elif mode == Mode.BREAK:
+		b.put_float(way_t)
+		b.put_64(ride)
+		b.put_u8(task)
 	elif mode == Mode.HANG:
 		b.put_float(way_t)
 		b.put_float(wall.x)
@@ -1091,7 +1245,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.HANG) as Mode
+	mode = mini(head & 15, Mode.BREAK) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -1131,6 +1285,11 @@ func restore(bytes: PackedByteArray) -> bool:
 	elif mode == Mode.RIDE:
 		way_t = b.get_float()
 		ride = b.get_64()
+		wire = b.get_float()
+	elif mode == Mode.BREAK:
+		way_t = b.get_float()
+		ride = b.get_64()
+		task = mini(b.get_u8(), Task.SMASH) as Task
 	elif mode == Mode.HANG:
 		way_t = b.get_float()
 		wall = Vector3(b.get_float(), 0.0, 0.0)

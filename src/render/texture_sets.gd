@@ -151,6 +151,14 @@ static func poll() -> bool:
 	return false
 
 
+## The game is closing: a job nobody waited for would outlive the engine and crash it on the way out.
+static func finish() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+	_made.clear()
+
+
 static func left_out() -> int:
 	return int((_arrays.values()[0] as Array)[2]) if not _arrays.is_empty() else -1
 

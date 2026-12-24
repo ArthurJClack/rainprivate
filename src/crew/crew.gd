@@ -50,12 +50,12 @@ func own() -> Vector3:
 func _asked(peer: int, x: Variant) -> void:
 	if not Net.is_host():
 		return
-	var now := Time.get_ticks_msec()
+	var now := Clock.play_s
 	if x == null:
 		if not marks.erase(peer):
 			return
 	elif x is Vector3 and (x as Vector3).is_finite() and (x as Vector3).length() < FAR:
-		if now - int(_last.get(peer, -100000)) < LEAST * 1000.0:
+		if now - float(_last.get(peer, -100.0)) < LEAST:
 			return
 		_last[peer] = now
 		marks[peer] = x

@@ -23,6 +23,7 @@ var lockers: Dictionary = {}       # what each character keeps at home (src/home
 var bags: Dictionary = {}          # src/items/bags.gd: were the ones that lie about laid out? The same goes for it
 var weather: Dictionary = {}        # src/world/weather.gd. The same goes for it
 var story: Dictionary = {}         # who is where in the first hour (src/story/intro.gd). The same goes for it
+var scratch := false               # a replay's: nothing gets saved
 var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 

@@ -547,7 +547,13 @@ func _bag(g: Group) -> Loads.Load:
 	var l: Loads.Load = loads.all.get(int(g.rec.bag))
 	if l == null:
 		var b: Array = g.step.bag
-		l = loads.make(String(b[0]), Vector3(float(b[1]), float(b[2]), float(b[3])), float(b[4]))
+		var at := Vector3(float(b[1]), float(b[2]), float(b[3]))
+		# Somebody else's may be lying there. Side by side, or we pick up theirs and wonder why nothing happens.
+		for i in 6:
+			if not loads.all.values().any(func(o: Loads.Load) -> bool: return loads.place(o).distance_to(at) < 0.6):
+				break
+			at.x += 0.8
+		l = loads.make(String(b[0]), at, float(b[4]))
 		if l == null:
 			return null
 		for x: Array in b[5]:

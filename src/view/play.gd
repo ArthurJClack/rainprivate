@@ -61,6 +61,13 @@ const Drive := preload("res://src/view/drive.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Voices := preload("res://src/view/voices.gd")
 const Chase := preload("res://src/view/chase.gd")
+const Replay := preload("res://src/core/replay.gd")
+const Fingerprint := preload("res://src/debug/fingerprint.gd")
+const Tools := preload("res://src/debug/tools.gd")
+const Telemetry := preload("res://src/telemetry/telemetry.gd")
+const Security := preload("res://src/vehicles/security/security.gd")
+const LocksView := preload("res://src/view/locks_view.gd")
+const Lock := preload("res://src/vehicles/security/lock.gd")
 const FAR := 600.0                 # m the crosshair reaches
 const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
 
@@ -104,8 +111,12 @@ var weather := Weather.new()
 var rain := Rain.new()
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
+var tools: Tools = null            # F4 to F8, once one of them was pressed
+var telemetry: Telemetry = null    # only with the setting on
 var docks := Docks.new()
 var tow := Tow.new()
+var locks: LocksView = null
+var security: Security = null      # whose the parked cars are, and their locks
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -197,6 +208,9 @@ func _ready() -> void:
 			police = Police.new()
 			police.setup(town, residents, minds, combat)
 			add_child(police)
+			security = Security.new()
+			security.setup(cars, minds)
+			add_child(security)
 			loads = Loads.new()
 			loads.setup(players, props, cars)
 			add_child(loads)
@@ -239,6 +253,13 @@ func _ready() -> void:
 	world.add_child(rain)
 	rooms.world = world
 	world.add_child(rooms)
+	if security != null:
+		locks = LocksView.new()
+		locks.world = world
+		locks.fleet = fleet
+		security.barked.connect(locks.bark)
+		security.noted.connect(hud.story.note)
+		world.add_child(locks)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -328,17 +349,53 @@ func _ready() -> void:
 		holdup.noted.connect(job_hud.note)
 	if home != null:
 		home.noted.connect(job_hud.note)
+	Net.calls.on(&"debug_world", _set_world)
+	if bool(Settings.value("game/telemetry")):
+		telemetry = Telemetry.new()
+		add_child(telemetry)
+		telemetry.setup(self)
+	for a: Array in Game.arms:
+		players.mine().arms.take(a[0], a[1], a[2])
 	_tell_where(0.016)
+	if Replay.now != null:
+		Replay.now.begin(Fingerprint.of.bind(self), func() -> Vector3: return players.mine().at(), _put_back)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## A replay that has drifted.
+func _put_back(at: Vector3) -> void:
+	var me := players.mine()
+	var r := cars.mine()
+	if r != null:
+		cars.put(r, at + r.xf() * Vector3.ZERO - me.at(), r.q)
+	else:
+		me.put(at)
+
+
+func _tools() -> Tools:
+	if tools == null:
+		tools = Tools.new(self)
+		add_child(tools)
+	return tools
+
+
+## F5, by way of a message so a replay has it: [game_s, weather].
+func _set_world(_from: int, x: Array) -> void:
+	Clock.game_s = float(x[0])
+	if String(x[1]) != weather.kind:
+		weather.turn(String(x[1]), true)
+
+
 func _exit_tree() -> void:
+	Net.calls.off(&"debug_world")
 	Controls.away = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _process(delta: float) -> void:
+	if Replay.now != null:
+		Replay.now.asks(cars)
 	if Streamer.stats.swaps > 0:
 		Textures.full()
 	Textures.poll()
@@ -373,6 +430,8 @@ func _process(delta: float) -> void:
 		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
+	if security != null:
+		locks.update(delta)
 	beacons.update(delta, cam.position)
 	rooms.update(cam.position)
 	if loads != null:
@@ -621,6 +680,8 @@ func _doing(me: Body) -> Dictionary:
 	add.call("story", story != null and bool(story.me.get("talk", false)))
 	add.call("drive", r != null and r.car != null and not r.car.manual() and _seated > 0.0)
 	add.call("stick", r != null and r.car != null and r.car.manual())
+	add.call("locked", ground and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("LOCKED")))
+	add.call("cold", r != null and r.car != null and r.car.cold and _seated > 0.0)
 	add.call("ride", controls.riding and r == null and _seated > 0.0)
 	add.call("crash", controls.riding and _hurt_car > 0.0)
 	add.call("dark", r != null and r.car != null and weather.gloomy and r.car.light_mode == 0)
@@ -757,7 +818,12 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("gear_down", "REVERSE")
 		elif c.manual() and _seated < 90.0 and g > 0 and g < c.drivetrain.gears.size() and c.rpm() > c.drivetrain.redline * 0.88:
 			add.call("gear_up", "SHIFT UP")
-		if not c.drivetrain.running and _seated > 2.0:
+		var lock := Lock.word(r.sec, me.keys.has(r.id)) if me.spot == 0 else ["", ""]
+		if lock[1] != "":
+			add.call("", lock[1])
+		if lock[0] != "" and me.way_t >= 1.0:
+			list.append({"act": "use", "text": lock[0], "hold": true, "fill": me.wire, "at": Vector2.INF})
+		if not c.drivetrain.running and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
@@ -852,6 +918,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).keycode in Tools.KEYS:
+		_tools().press((e as InputEventKey).keycode)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV)
 	elif e.is_action_pressed(&"ui_cancel"):

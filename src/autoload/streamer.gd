@@ -10,6 +10,7 @@ extends Node
 const Cells := preload("res://src/world/cells.gd")
 const Source := preload("res://src/world/cell_source.gd")
 const Origin := preload("res://src/world/origin.gd")
+const Replay := preload("res://src/core/replay.gd")
 const Cost := preload("res://src/core/cost.gd")
 
 enum State { UNLOADED, LOADING, LOW, FULL }
@@ -171,6 +172,8 @@ func _process(delta: float) -> void:
 	_collect()
 	_swap_in(t0)
 	_dispatch()
+	if Replay.strict:
+		_all_now()
 	stats.queued = _queue.size()
 	stats.building = _jobs.size()
 	Cost.end(&"streamer", t0)
@@ -289,6 +292,19 @@ func _dispatch() -> void:
 			out.built = source.build(coord, detail)
 			out.ms = (Time.get_ticks_usec() - t) / 1000.0, false, "cell")
 		_jobs.append({"task": task, "rec": rec, "detail": detail, "out": out})
+
+
+## Everything that is wanted, in the order it was asked for, however long it takes.
+func _all_now() -> void:
+	while not _jobs.is_empty():
+		var jobs := _jobs.duplicate()
+		_jobs.clear()
+		for j: Dictionary in jobs:
+			WorkerThreadPool.wait_for_task_completion(int(j.task))
+			_finish(j)
+		_dispatch()
+	while not _trash.is_empty():
+		_free_node(_trash.pop_back())
 
 
 func _collect() -> void:

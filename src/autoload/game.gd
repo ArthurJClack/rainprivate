@@ -6,7 +6,11 @@ const Save := preload("res://src/core/save.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const Movers := preload("res://src/net/movers.gd")
+const Intro := preload("res://src/story/intro.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
+const Replay := preload("res://src/core/replay.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
+const REPLAYS := "user://replays"
 const MENU := "res://scenes/menu.tscn"
 const FLY := "res://scenes/fly.tscn"
 const PLAY := "res://scenes/play.tscn"
@@ -20,8 +24,15 @@ var cars := Movers.new("cars")     # every car (src/vehicles/cars.gd)
 var props := Movers.new("props")   # what was moved in the street (src/props/props.gd)
 var on_foot := false               # the world on screen is played, not flown over
 var wanted := ""                   # a host's map that has to be built here before we can go in; the menu does that
+var record_to := ""                 # where the next session's replay goes; empty = none
+var arms: Array = []               # [[gun, rounds in it, spare], ...] to start with: bots and tests
+var hour := -1.0                   # what time a session that gets recorded begins at; below 0 = whatever it is
 var follow_host := true            # tests that only want the connection turn this off
 var _autosave_in := 0.0
+
+
+func _exit_tree() -> void:
+	Textures.finish()
 
 
 func _ready() -> void:
@@ -45,10 +56,7 @@ func open_world(world: String, world_seed: int) -> void:
 	close_world()
 	Clock.reset()
 	Events.clear()
-	state = WorldState.new(world, world_seed)
-	state.entities.spawned.connect(func(id: int) -> void: Events.post(&"entity_spawned", [id]))
-	state.entities.removed.connect(func(id: int) -> void: Events.post(&"entity_removed", [id]))
-	state.save.finished.connect(_saved)
+	_open(WorldState.new(world, world_seed))
 	var err := state.save.load_newest(Save.autosave_path(world))
 	if err != OK and err != ERR_FILE_NOT_FOUND:
 		push_warning("world '%s' didn't load: %s" % [world, error_string(err)])
@@ -57,12 +65,19 @@ func open_world(world: String, world_seed: int) -> void:
 	_restart_autosave()
 
 
+func _open(s: WorldState) -> void:
+	state = s
+	state.entities.spawned.connect(func(id: int) -> void: Events.post(&"entity_spawned", [id]))
+	state.entities.removed.connect(func(id: int) -> void: Events.post(&"entity_removed", [id]))
+	state.save.finished.connect(_saved)
+
+
 ## Saves and lets go of the world.
 func close_world() -> void:
 	if state == null:
 		return
 	state.save.wait()
-	if state.remote:
+	if state.remote or state.scratch:
 		state = null
 		return
 	var err := state.save.save(Save.autosave_path(state.name), state.meta(), true)
@@ -73,12 +88,13 @@ func close_world() -> void:
 
 ## The timer calls this, and so will safehouse sleep.
 func autosave() -> void:
-	if state != null and Net.is_host():
+	if state != null and Net.is_host() and not state.scratch:
 		state.save.save_async(Save.autosave_path(state.name), state.meta(), true)
 	_restart_autosave()
 
 
 func to_menu() -> void:
+	Replay.stop()
 	close_world()
 	Net.leave()
 	wanted = ""
@@ -97,8 +113,65 @@ func to_fly(p_map: String) -> void:
 func to_play(p_map: String) -> void:
 	map = p_map
 	on_foot = true
+	Replay.stop()
 	open_world(map, 1)
+	if hour >= 0.0:
+		Clock.game_s = floorf(Clock.game_s / Clock.DAY_S) * Clock.DAY_S + hour * 3600.0
+	if record_to == "" and bool(Settings.value("game/replays")) and not Settings.is_test_run():
+		_make_room()
+		record_to = REPLAYS + "/last.replay"
+	if record_to != "":
+		var r := Replay.record(record_to, _head())
+		if r != null:
+			add_child(r)
+		record_to = ""
 	get_tree().change_scene_to_file(PLAY)
+
+
+## The last session and two before it.
+func _make_room() -> void:
+	for i in [1, 0]:
+		var from := REPLAYS + ("/last.replay" if i == 0 else "/last.%d.replay" % i)
+		if FileAccess.file_exists(from):
+			DirAccess.rename_absolute(from, REPLAYS + "/last.%d.replay" % (i + 1))
+
+
+## What has to be the same for the same buttons to do the same things.
+func _head() -> Dictionary:
+	var own := {}
+	for key: String in Settings.defaults:
+		if key.begins_with("game/") or key.begins_with("driving/") or key.begins_with("aim/"):
+			own[key] = Settings.value(key)
+	return {"version": Net.version(), "map": map, "map_key": Baker.key_of(map), "seed": state.rng.world_seed, "strict": Replay.strict, "settings": own,
+		"still": OS.get_environment("RAINSHADOW_STILL"), "intro": Intro.on, "arms": arms, "at": int(Time.get_unix_time_from_system()), "world": Save.encode(state.save.capture(state.meta()))}
+
+
+## Runs a recording. "" or why not.
+func play_back(r: Replay) -> String:
+	if not Baker.MAPS.has(String(r.head.map)) or not Baker.up_to_date(String(r.head.map)):
+		return "the map isn't built here"
+	if String(r.head.map_key) != Baker.key_of(String(r.head.map)):
+		push_warning("replay: made on another version of the map")
+	Replay.stop()
+	close_world()
+	Net.leave()
+	map = String(r.head.map)
+	on_foot = true
+	for key: String in r.head.settings:
+		Settings.lend(key, r.head.settings[key])
+	OS.set_environment("RAINSHADOW_STILL", String(r.head.still))
+	Intro.on = bool(r.head.intro)
+	arms = r.head.get("arms", [])
+	Replay.strict = bool(r.head.strict)
+	Clock.reset()
+	Events.clear()
+	_open(WorldState.new("replay", int(r.head.seed)))
+	state.scratch = true
+	state.save.load_bytes(r.head.world)
+	Replay.now = r
+	add_child(r)
+	get_tree().change_scene_to_file(PLAY)
+	return ""
 
 
 ## Opens the world on screen to others. Returns an Error; Net.last_error says it in words.

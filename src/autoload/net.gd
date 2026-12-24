@@ -18,6 +18,7 @@ const ClockSync := preload("res://src/net/clock_sync.gd")
 const Meter := preload("res://src/net/meter.gd")
 const Interest := preload("res://src/net/interest.gd")
 const SteamLink := preload("res://src/net/steam.gd")
+const Replay := preload("res://src/core/replay.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
@@ -146,6 +147,13 @@ func host(world: Dictionary, port: int = 0) -> int:
 	return OK
 
 
+## A replay of a session others were in: we host, and what they sent comes from the file.
+func pretend(world: Dictionary) -> void:
+	leave()
+	info = world
+	_attach(OfflineMultiplayerPeer.new(), true)
+
+
 ## "1.2.3.4" or "1.2.3.4:27490". `welcomed` or `ended` follows.
 func join(address: String) -> int:
 	leave()
@@ -209,6 +217,8 @@ func _attach(p: MultiplayerPeer, hosting: bool) -> void:
 	clock = ClockSync.new()
 	_tick = Clock.tick_count
 	if hosting:
+		if Replay.now != null:
+			Replay.now.hosted()
 		players[1] = _player(1, _my_name())
 		if _has_view:
 			set_view(_view.x, _view.y, _view.z)
@@ -289,7 +299,12 @@ func _send(link: int, op: Op, body: PackedByteArray, reliable: bool, what: Varia
 func _put(link: int, bytes: PackedByteArray, reliable: bool) -> void:
 	if not reliable and sim_loss > 0.0 and randf() < sim_loss:
 		return
-	if link in multiplayer.get_peers():
+	var p := multiplayer.multiplayer_peer
+	if p is ENetMultiplayerPeer and link in multiplayer.get_peers():      # a line that has just gone is on the list a moment longer
+		var line := (p as ENetMultiplayerPeer).get_peer(link)
+		if line == null or line.get_state() != ENetPacketPeer.STATE_CONNECTED:
+			return
+	if not p is OfflineMultiplayerPeer and link in multiplayer.get_peers():
 		(multiplayer as SceneMultiplayer).send_bytes(bytes, link,
 			MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 1 if reliable else 2)
 
@@ -310,6 +325,8 @@ func send_call(peer: int, bytes: PackedByteArray, reliable: bool = true) -> void
 func _receive(link: int, bytes: PackedByteArray) -> void:
 	if bytes.is_empty():
 		return
+	if Replay.now != null and _hosting:
+		Replay.now.wire(Replay.K.PACKET, link, bytes)
 	var op := bytes[0]
 	var body := bytes.slice(1)
 	if _hosting:
@@ -354,6 +371,8 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 # --------------------------------------------------------------------------------------------------------- joining
 func _connected(link: int) -> void:
 	if _hosting:
+		if Replay.now != null:
+			Replay.now.wire(Replay.K.LINK, link)
 		_waiting[link] = ClockSync.now()
 
 
@@ -426,6 +445,8 @@ func _on_ready(n: int) -> void:
 
 
 func _disconnected(link: int) -> void:
+	if Replay.now != null and _hosting:
+		Replay.now.wire(Replay.K.UNLINK, link)
 	_waiting.erase(link)
 	if not _by_link.has(link):
 		return

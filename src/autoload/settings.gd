@@ -45,6 +45,14 @@ func value(key: String) -> Variant:
 	return _cfg.get_value(p[0], p[1], defaults.get(key))
 
 
+## Another value for as long as this program runs: a replay brings the settings it was made with.
+func lend(key: String, v: Variant) -> void:
+	if value(key) == v:
+		return
+	_persist = false
+	put(key, v)
+
+
 func put(key: String, v: Variant) -> void:
 	assert(defaults.has(key), "unknown setting %s" % key)
 	var p := key.split("/")

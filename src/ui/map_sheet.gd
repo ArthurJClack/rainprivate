@@ -15,6 +15,8 @@ const FAR := 4000.0
 var places: Dictionary = {}
 var graph: Graph = null
 var way := Way.new()
+var heat: RefCounted = null        # src/debug/heat.gd, while F6 shows it
+var heat_kind := ""
 
 
 class Way extends Control:
@@ -65,3 +67,5 @@ func _draw() -> void:
 			draw_polyline(line, ROADS[cls], float(e.width))
 			for q: Vector2 in [line[0], line[-1]]:
 				draw_circle(q, float(e.width) * 0.5, ROADS[cls])
+	if heat != null:
+		heat.call(&"paint", self, heat_kind)

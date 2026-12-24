@@ -3,6 +3,7 @@ extends Node
 ## Each tick: time moves on, Events are delivered, then `tick` fires. At most MAX_TICKS a frame; a longer stall
 ## drops the debt instead of spiraling.
 
+const Replay := preload("res://src/core/replay.gd")
 const TICK_HZ := 30
 const DT := 1.0 / TICK_HZ
 const MAX_TICKS := 3
@@ -59,12 +60,22 @@ func ahead() -> float:
 func advance(delta: float) -> int:
 	if paused:
 		return 0
+	if Replay.now != null and not Replay.now.live:
+		return 0
+	if Replay.playing():
+		var f: Array = Replay.now.frame(0, _owed)
+		_owed = f[1]
+		for i in int(f[0]):
+			_step()
+		return f[0]
 	_owed += delta * rate
 	var n := 0
 	while _owed >= DT - 1e-9 and n < MAX_TICKS:
 		_owed -= DT
 		n += 1
 		_step()
+	if Replay.now != null and not Replay.playing():
+		Replay.now.frame(n, _owed)
 	if _owed >= DT:
 		dropped += int(_owed / DT)
 		_owed = fmod(_owed, DT)

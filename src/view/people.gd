@@ -115,7 +115,7 @@ static func _outfit(id: int) -> Dictionary:
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
-		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else b.gesture, "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
+		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
 		"gun": _shown(b.arms.gun()), "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 

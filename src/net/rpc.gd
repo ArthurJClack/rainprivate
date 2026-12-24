@@ -10,6 +10,8 @@ extends RefCounted
 ## Data is plain values, never objects. Whatever comes from a client is a request: the handler checks it.
 
 
+const Replay := preload("res://src/core/replay.gd")
+
 var _net: Node
 var _handlers: Dictionary = {}     # name -> [Callable, from_clients]
 var _by_hash: Dictionary = {}
@@ -32,6 +34,10 @@ func on(name: StringName, handler: Callable, from_clients: bool = false) -> void
 	_by_hash[h] = name
 
 
+func has(name: StringName) -> bool:
+	return _handlers.has(name)
+
+
 func off(name: StringName) -> void:
 	_handlers.erase(name)
 	_by_hash.erase(_key(name))
@@ -43,6 +49,8 @@ static func _key(name: StringName) -> int:
 
 ## to = 0: everyone (host) or the host (client). Sending to yourself calls the handler, so solo needs no special case.
 func send(name: StringName, data: Variant = null, to: int = 0) -> void:
+	if Replay.now != null:
+		Replay.now.verb(name, data)
 	assert(_handlers.has(name), "no message called %s" % name)
 	var me: int = _net.my_peer()
 	if _net.is_host():
@@ -83,9 +91,9 @@ func receive(from: int, bytes: PackedByteArray) -> void:
 
 
 func _may(peer: int) -> bool:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Clock.tick_count * Clock.DT      # the game's own time, so a replay refuses the same ones
 	var a: Array = _allowance.get(peer, [rate * 2.0, now])
-	var tokens := minf(float(a[0]) + (now - float(a[1])) * rate, rate * 2.0)
+	var tokens := minf(float(a[0]) + maxf(now - float(a[1]), 0.0) * rate, rate * 2.0)
 	_allowance[peer] = [maxf(tokens - 1.0, 0.0), now]
 	return tokens >= 1.0
 

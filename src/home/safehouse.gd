@@ -152,9 +152,9 @@ func use(b: Body, n: int) -> void:
 				Net.calls.send(&"home_note", ["left", sum], peer)
 			_tell(peer)
 		BED:
-			if Time.get_ticks_msec() - int(_rested.get(peer, -100000)) < REST * 1000.0:
+			if Clock.play_s - float(_rested.get(peer, -100.0)) < REST:
 				return
-			_rested[peer] = Time.get_ticks_msec()
+			_rested[peer] = Clock.play_s
 			if police != null and int(police.call(&"heat_of", peer)) > 0:
 				Net.calls.send(&"home_note", ["wanted", 0], peer)
 				return

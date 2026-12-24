@@ -52,6 +52,8 @@ var clutch_input := 0.0
 var ignition := false               # the key held at START
 var selector := Sel.PARK            # automatics and dual clutches; a manual has `drivetrain.gear` alone
 var manual_mode := false            # this automatic lets you pick gears
+var cold := false                  # no key, no wires: it won't start
+var clamped := false               # a clamp on a wheel
 var driven := false                 # someone is at the wheel
 var bare := false                   # the test bench: whoever calls picks the gears of an automatic too
 
@@ -393,7 +395,10 @@ func step(dt: float) -> void:
 		handbrake = 1.0
 	elif selector == Sel.PARK and auto_box:
 		handbrake = maxf(handbrake, 1.0)       # the pawl
-	if not drivetrain.running and (ignition or (throttle_input > 0.02 and on_clutch)):
+	if clamped:                              # it jams against the body: nothing turns
+		handbrake = 1.0
+		brake = 1.0
+	if not cold and not drivetrain.running and (ignition or (throttle_input > 0.02 and on_clutch)):
 		drivetrain.crank()
 	if not drivetrain.running:
 		throttle = 0.0

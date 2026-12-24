@@ -264,9 +264,9 @@ func _claimed(from: int, d: Array) -> void:
 	var b: PackedByteArray = d[1]
 	if r == null:
 		return
-	var now := Time.get_ticks_msec()
+	var now := Clock.play_s
 	var kind := b[0] if b.size() == Dents.BLOW else 255
-	var may: bool = int(r.riders.get(0, 0)) == from and kind in [Dents.Kind.CRASH, Dents.Kind.PART] and now - int(_last.get(r.id, -1000)) > 60
+	var may: bool = int(r.riders.get(0, 0)) == from and kind in [Dents.Kind.CRASH, Dents.Kind.PART] and now - float(_last.get(r.id, -1.0)) > 0.06
 	# Nobody loses more speed than they and the other one had.
 	if not may or kind == Dents.Kind.CRASH and Dents.speed_of(b) > 6.0 + r.fastest * 2.2 + _fastest_by(r):
 		refused += 1

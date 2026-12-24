@@ -110,8 +110,10 @@ func _finish() -> void:
 func load_file(path: String) -> int:
 	report = []
 	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.is_empty():
-		return ERR_FILE_NOT_FOUND
+	return load_bytes(bytes, path) if not bytes.is_empty() else ERR_FILE_NOT_FOUND
+
+
+func load_bytes(bytes: PackedByteArray, path: String = "") -> int:
 	var head := _header(bytes)
 	if head.is_empty():
 		report.append("%s: the header is damaged" % path.get_file())

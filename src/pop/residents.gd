@@ -425,6 +425,18 @@ func _way_out(l: Life) -> PackedVector3Array:
 	return way
 
 
+## Out of the door they are behind and over to `to`, then back to their day. false: they aren't indoors.
+func call_out(l: Life, to: Vector3) -> bool:
+	if l.mode != M.IN or l.plan.is_empty() or not Days.indoors(l.plan[l.k].act):
+		return false
+	var door := l.plan[l.k].place
+	_work(l, -1)
+	l.fled = true
+	l.nook = []
+	_follow(l, PackedVector3Array([walks.before(door, -Walks.DEEP), walks.before(door, 0.5)]), walks.route(walks.door_at[door], walks.nearest(to)), PackedVector3Array([to]))
+	return true
+
+
 ## Gives them a fright they run from. false: not in the middle of something worse.
 func nerve_of(l: Life, from: Vector3) -> bool:
 	if l.mode == M.BODY:

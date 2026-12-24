@@ -10,6 +10,7 @@ extends Node
 ##
 ## Works the same with nobody playing on the host's own machine.
 
+const Replay := preload("res://src/core/replay.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -22,14 +23,15 @@ const Cost := preload("res://src/core/cost.gd")
 const Bumps := preload("res://src/vehicles/bumps.gd")
 const Bodywork := preload("res://src/vehicles/bodywork.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
+const Lock := preload("res://src/vehicles/security/lock.gd")
 const NEAR := 130.0                # m from a player within which a car is simulated
 const KEEP := 160.0
 const REACH := 1.5                 # m to the spot beside a door
-const LOOK := 23                   # bytes of look()
+const LOOK := 25                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
 const PARKED := 0.24               # share of the curbs that have a car
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
-const PACKET := 51                 # bytes of what a driver sends
+const PACKET := 53                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
 const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 the lights on the roof
 const BOOT := 16                   # and another: the trunk stands open
@@ -45,6 +47,8 @@ signal hurt(row: Row)                                      # host: something ran
 signal tugged(row: Row)                                    # host: someone has the driver's door open and the driver by the collar
 signal dragged(row: Row, by: int)                          # host: and out they come
 signal ran_over(person: int, push: Vector3, by: int)       # host
+signal parked(row: Row)                                    # host: a new one stands at a curb, somebody's
+signal touched(row: Row, what: String, by: Body)           # host: tried, slim, stuck, open, smash, start, immobilizer
 
 class Row:
 	var id := 0
@@ -78,6 +82,9 @@ class Row:
 	var loose := 0.0               # s it still has its weight here though it is someone else's: src/vehicles/bumps.gd
 	var struck := 9.0              # s since it touched one of ours while it did
 	var used := -1.0               # host: game time a player was last in it, -1: never
+	var sec := 0                   # its lock and so on: src/vehicles/security/lock.gd
+	var owner := -1                # host: whose, a slot in src/pop/folk.gd
+	var whose := false             # host: from a curb, and nobody has said yet whose it is
 	var close := 0.0               # 0 shown a moment in the past .. 1 where it is now
 	var firm := 1.0                # how tightly it follows; 0 just after it was loose
 
@@ -157,6 +164,9 @@ func _open() -> void:
 		r.q = s.q
 		r.kept = s.get("state", {})
 		r.used = float(s.get("used", -1.0))
+		r.sec = int(s.get("sec", 0)) & ~Lock.ALARM
+		r.owner = int(s.get("owner", -1))
+		r.whose = bool(s.get("whose", false))
 		if not r.kept.is_empty():      # nobody is in it any more
 			r.kept.running = false
 			r.kept.rpm = 0.0
@@ -185,7 +195,10 @@ func park_at(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	var id: String = _bag[rng.randi() % _bag.size()]
 	var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
 	var x := float(p.x) + side * (1.0 - float(Models.row(id).shape.width) * 0.5 + rng.randf_range(-0.12, 0.05))
-	add(id, rng.randi() % 16, Vector3(x, float(p.y), float(p.z) + rng.randf_range(-0.4, 0.4)), float(p.yaw) + rng.randf_range(-0.02, 0.02))
+	var r := add(id, rng.randi() % 16, Vector3(x, float(p.y), float(p.z) + rng.randf_range(-0.4, 0.4)), float(p.yaw) + rng.randf_range(-0.02, 0.02))
+	r.whose = true
+	_keep(r)
+	parked.emit(r)
 
 
 ## Host: a new car standing on the road at `at`.
@@ -239,7 +252,7 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 
@@ -270,6 +283,7 @@ static func look(r: Row) -> PackedByteArray:
 	if r.mate and x[19] == 0:
 		x[19] = NPC
 	x[22] = r.shape.number if r.shape != null else 0
+	x.encode_u16(23, r.sec)
 	return x
 
 
@@ -304,6 +318,7 @@ func _read(r: Row, x: PackedByteArray) -> void:
 	r.q = _turned(x)
 	r.spin = Vector3(x.decode_s8(8), x.decode_s8(9), x.decode_s8(10)) / 20.0
 	r.windows = x[17]
+	r.sec = x.decode_u16(23)
 
 
 static func _set_turn(x: PackedByteArray, to: Quaternion) -> void:
@@ -688,7 +703,17 @@ func _drive(dt: float) -> void:
 	if r == null or r.car == null:
 		return
 	var raw: Dictionary = read_drive.call(r.car) if read_drive.is_valid() else {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "keys": false}
+	if Replay.now != null:
+		raw = Replay.now.drive(raw)
 	handling.drive(dt, r.car, raw)
+	if not Net.is_host() and Game.cars.has(r.id):      # the host says what became of the lock
+		var x := Game.cars.extra(r.id)
+		if x.size() == LOOK:
+			r.sec = x.decode_u16(23)
+	r.car.cold = r.sec & Lock.COLD != 0
+	r.car.clamped = r.sec & Lock.CLAMP != 0
+	if r.car.cold and r.car.drivetrain.running:
+		r.car.engine_off()
 	r.horn = bool(raw.get("horn", false))
 	r.look = look(r)
 	if not Net.is_host() and _step % 2 == 0:
@@ -701,6 +726,8 @@ func act(what: String) -> void:
 	if r == null or r.car == null:
 		return
 	var c := r.car
+	if Replay.now != null:
+		Replay.now.act(what)
 	match what:
 		"gear_up": c.shift_up()
 		"gear_down": c.shift_down()
@@ -715,7 +742,7 @@ func act(what: String) -> void:
 		"engine":
 			if c.drivetrain.running:
 				c.engine_off()
-			else:
+			elif not c.cold:
 				c.drivetrain.crank()
 
 
@@ -758,6 +785,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	# What a car is and who sits in it isn't the driver's to say.
 	x[0] = Models.number(r.model)
 	x[1] = r.color
+	x.encode_u16(23, r.sec)
 	r.far = true
 	r.fresh = 0.0
 	r.at = at
@@ -783,6 +811,7 @@ func _share(_dt: float) -> void:
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 or r.mate and s == 1 else 0))
 		x[22] = r.shape.number if r.shape != null else 0
+		x.encode_u16(23, r.sec)
 		r.look = x
 		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at
 		var on := Game.cars.position(r.id, Clock.tick_count)
@@ -874,8 +903,62 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
-				best = {"id": r.id, "seat": i, "taken": taken, "door": int(list[i].door), "at": out, "handle": r.xf() * Vector3(float(list[i].side) * float(Models.row(r.model).shape.width) * 0.5, float(Models.row(r.model).shape.belt) - float(Models.row(r.model).shape.ride) - 0.12, (list[i].out as Vector3).z + 0.2)}
+				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
 	return best
+
+
+## What a body at the door or at the wheel needs to know of its lock (src/actors/body.gd), {} = it can't go on with it.
+func lock(id: int, b: Body) -> Dictionary:
+	var r: Row = rows.get(id)
+	if r == null or r.vel.length() > 3.0 and b.mode != Body.Mode.RIDE:
+		return {}
+	var own := b.keys.has(id)
+	return {"sec": r.sec if r.riders.is_empty() or b.mode == Body.Mode.RIDE else 0, "own": own, "slim": Lock.slim(id, r.sec, b.knack), "click": Lock.click(id), "start": Lock.start(id, r.sec, own, b.knack), "at": r.at, "handle": _handle(r, b.spot)}
+
+
+func _handle(r: Row, seat: int) -> Vector3:
+	var s: Dictionary = Models.seats(r.model)[clampi(seat, 0, Models.seats(r.model).size() - 1)]
+	var shape: Dictionary = Models.row(r.model).shape
+	return r.xf() * Vector3(float(s.side) * float(shape.width) * 0.5, float(shape.belt) - float(shape.ride) - 0.12, (s.out as Vector3).z + 0.2)
+
+
+## Host: a body did something to it. Clears and sets what that does to the lock; the rest listens to `touched`.
+func touch(id: int, what: String, b: Body, seat: int = 0) -> void:
+	var r: Row = rows.get(id)
+	if r == null or not Net.is_host():
+		return
+	match what:
+		"tried": r.sec |= Lock.TRIED
+		"open": r.sec = r.sec & ~Lock.LOCKED | Lock.TRIED
+		"stuck": r.sec |= Lock.STUCK
+		"smash":
+			r.sec = r.sec & ~Lock.LOCKED | Lock.TRIED
+			_break(r, int(Models.seats(r.model)[seat].door))
+		"start":
+			if r.sec & Lock.COLD == 0:
+				return
+			if b.keys.has(id):
+				r.sec &= Lock.TIER | Lock.CAM
+			elif r.sec & Lock.HOT:
+				r.sec &= ~(Lock.COLD | Lock.KILL)
+			elif r.sec & Lock.VISOR:
+				r.sec &= ~(Lock.COLD | Lock.VISOR | Lock.BAR | Lock.KILL)
+			elif Lock.wires(r.sec):
+				r.sec = r.sec & ~(Lock.COLD | Lock.BAR) | Lock.HOT
+			else:
+				r.sec |= Lock.SEEN
+				what = "immobilizer"
+	touched.emit(r, what, b)
+
+
+## Host: the window of that door.
+func _break(r: Row, door: int) -> void:
+	if bodywork.shape(r).pane(2 + door) == Dents.Pane.GONE:
+		return
+	var s: Dictionary = Models.row(r.model).shape
+	var d: Dictionary = Models.doors(r.model)[door]
+	var at := Vector3(float(d.side) * float(s.width) * 0.48, (float(s.belt) + float(s.height)) * 0.5 - float(s.ride) - 0.05, (float(d.z0) + float(d.z1)) * 0.5)
+	bodywork.deal(r, Dents.shot(r.model, at, Vector3(-float(d.side), 0, 0), 2 + door))
 
 
 func vacant(id: int, seat: int) -> bool:

@@ -14,6 +14,7 @@ the streamer emit directly.
 | `crime_reported` | the same, when that witness has got through on the phone | src/pop/minds.gd |
 | `story_step` | group, step id | a mission log, later |
 | `car_taken` | car id, who took it, the driver | src/pop/strays.gd |
+| `car_stolen` | car id, who drove off in it, whose it was (person id or 0); host only | src/vehicles/security/security.gd |
 | `shot_fired` | {by: person id, gun, x, y, z, loud: m it is heard, tick}; host only, melee isn't one | src/combat/combat.gd |
 | `load_seized` | load id, agency | nothing yet |
 | `load_seized` | the case's id, agency (0 the bureau); host only | src/police/stops.gd, police.gd |

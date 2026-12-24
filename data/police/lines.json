@@ -26,5 +26,5 @@
 	"radio_caught": ["One in custody.", "Got them. We're coming in."],
 	"radio_over": ["They're gone. Go back to your beats.", "Call it. We lost them."],
 	"radio_nothing": ["Nothing here. Clearing the call."],
-	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
+	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "car_break_in": "car break-in", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
 }

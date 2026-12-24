@@ -13,6 +13,7 @@ var done := false
 var at := 0                        # the point it is making for
 var worst := 0.0                   # m off the line so far
 var shifts := 0
+var lever := Callable()          # (what: "gear_up" or "gear_down"): someone whose presses count works it, src/vehicles/cars.gd act()
 var _wait := 0.0
 var _stuck := 0.0
 
@@ -86,20 +87,29 @@ func _gears(c: Car, dt: float) -> void:
 	var d := c.drivetrain
 	if not c.manual():
 		if c.selector != Car.Sel.DRIVE:
-			c.select(Car.Sel.DRIVE)
+			if lever.is_valid():
+				lever.call("gear_up" if c.selector < Car.Sel.DRIVE else "gear_down")
+			else:
+				c.select(Car.Sel.DRIVE)
 		return
 	if d.is_shifting() or _wait > 0.0:
 		return
 	var g := d.gear
 	var up := lerpf(2600.0, d.redline * 0.8, c.throttle_input)
 	if g < 1 or (g < d.gears.size() and c.rpm() > up and c.throttle_input > 0.05 and c.speed > 2.0):
-		if c.shift_up():
-			shifts += 1
+		_shift(c, 1)
 		_wait = 0.6
 	elif g > 1 and c.rpm() < 1500.0:
-		if c.shift_down():
-			shifts += 1
+		_shift(c, -1)
 		_wait = 0.35
+
+
+func _shift(c: Car, by: int) -> void:
+	shifts += 1
+	if lever.is_valid():
+		lever.call("gear_up" if by > 0 else "gear_down")
+	elif not (c.shift_up() if by > 0 else c.shift_down()):
+		shifts -= 1
 
 
 func _next(k: int) -> Vector3:

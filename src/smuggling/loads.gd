@@ -7,6 +7,7 @@ extends Node
 const Props := preload("res://src/props/props.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
+const Lock := preload("res://src/vehicles/security/lock.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
@@ -334,6 +335,8 @@ func near(b: Body, reach: float = REACH) -> int:
 		if r.at.distance_squared_to(at) > 25.0 or r.trip != null or r.npc or r.vel.length() > 0.7 or Basis(r.q).y.y < 0.5:
 			continue
 		if b.holds == 0 and (not manifest.has(r.id) or closed.has(r.id)):
+			continue
+		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not in_the_open(r.model):
 			continue
 		var p := r.xf() * behind(r.model)
 		var d := Vector2(p.x - at.x, p.z - at.z).length()

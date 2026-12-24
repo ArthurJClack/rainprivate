@@ -409,6 +409,13 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 	_report(id, zone, by, amount, w, at)
 
 
+## Host: a dog.
+func bite(id: int, amount: float) -> void:
+	var b := _body(id)
+	if b != null:
+		_land(0, id, Targets.Zone.ARM_L, b.at() + Vector3.UP, amount, true, false)
+
+
 ## Bullets shove, a lot at once throws someone on their back, and a leg shot from under a runner trips them.
 func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -> void:
 	var b := _body(id)

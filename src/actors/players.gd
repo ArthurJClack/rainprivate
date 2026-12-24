@@ -18,6 +18,7 @@ const Solids := preload("res://src/world/solids.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Replay := preload("res://src/core/replay.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const BEHIND := 0.1                # s in the past that others are shown
 const REWIND := 0.3                # s the host goes back at most to judge a shot: what is shown late plus 200 ms of line
@@ -34,6 +35,9 @@ const KEEP := 120                  # steps a client can go back
 const SAME := 0.012                # m between the host's result and ours that count as equal
 const SNAP := 1.0                  # m of correction that is shown at once
 const TUG := 5                     # a gesture nobody chooses: pulling a driver out
+const JIMMY := 11                  # at a lock with a slim jim
+const ELBOW := 12                  # through a window
+const WIRES := 13                  # under the dash
 const LOOKS := 11                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
 
@@ -182,9 +186,11 @@ func _physics_process(_delta: float) -> void:
 	if me != null:
 		if not Net.is_host() and not _news.is_empty():
 			_check(me)
-		if _stands(me):
+		if (_stands(me) if Replay.now == null else Replay.now.stands(_stands(me))):
 			var seen := view_tick()
 			var bytes := ((read_input.call() if read_input.is_valid() else Cmd.new()) as Cmd).pack()
+			if Replay.now != null:
+				bytes = Replay.now.cmd(bytes)
 			me.step(Cmd.unpack(bytes))
 			if me.shot != null:
 				fired.emit(Net.my_peer(), me.shot, seen)
@@ -286,6 +292,13 @@ func _share(_dt: float) -> void:
 		Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
 
 
+## The gesture, or what else the hands do that is drawn like one.
+static func doing(b: Body) -> int:
+	if b.mode == Body.Mode.BREAK:
+		return [TUG, JIMMY, ELBOW][b.task]
+	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
+
+
 ## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun].
 static func looks(b: Body) -> PackedByteArray:
 	var x := PackedByteArray()
@@ -295,7 +308,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
 	x.encode_u8(3, b.mode | b.stance << 4)
 	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.arms_full()) << 6)
-	x.encode_u8(5, (TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else b.gesture) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
+	x.encode_u8(5, doing(b) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
 	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)

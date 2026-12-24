@@ -66,16 +66,20 @@ func tell(delta: float, items: Array) -> void:
 	_items = items
 	var now := {}
 	for i: Dictionary in items:
-		if cap(i.act, Controls.pad, _sony) == "":
+		if i.act != "" and cap(i.act, Controls.pad, _sony) == "":
 			continue                   # no button for it on this controller
 		var id := String(i.act) + String(i.text)
 		var s: Dictionary = _seen.get(id, {"show": 0.0, "at": i.at})
 		s.show = move_toward(float(s.show), 1.0, delta / 0.12)
 		s.at = i.at
 		s.item = i
-		s.cap = cap(i.act, Controls.pad, _sony)
+		s.cap = cap(i.act, Controls.pad, _sony) if i.act != "" else ""
 		s.fill = 0.0
-		if Controls.held(i.act):
+		if i.has("fill"):
+			s.fill = snappedf(float(i.fill), 0.02)
+		elif i.act == "":
+			pass
+		elif Controls.held(i.act):
 			_held[i.act] = float(_held.get(i.act, 0.0)) + delta
 			s.fill = snappedf(clampf(float(_held[i.act]) / HOLD, 0.0, 1.0), 0.05) if bool(i.hold) else 1.0
 		else:
@@ -125,6 +129,8 @@ func _draw() -> void:
 
 
 func _cap_wide(c: String, k: float) -> float:
+	if c == "":                        # only something to read
+		return 0.0
 	return 20.0 * k if c.length() == 1 or c == c.to_lower() else VFont.width(c, 9 * k) + 11 * k
 
 
@@ -144,7 +150,8 @@ func _row(s: Dictionary, at: Vector2, k: float, right: bool) -> void:
 	var h := 20.0 * k
 	draw_rect(Rect2(at - Vector2(3, 2) * k, Vector2(w + 6 * k, h + 4 * k)), Color(DARK, DARK.a * a * 0.75))
 	var down: bool = float(s.fill) > 0.0
-	_cap(c, Rect2(at, Vector2(cw, h)), a, k, down)
+	if c != "":
+		_cap(c, Rect2(at, Vector2(cw, h)), a, k, down)
 	if bool(s.item.hold):
 		var y := at.y + h - 1.5 * k
 		draw_rect(Rect2(at.x, y, cw, 2.5 * k), Color(0, 0, 0, 0.6 * a))

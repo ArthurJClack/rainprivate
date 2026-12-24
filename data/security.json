@@ -1,0 +1,40 @@
+{
+	"_schema": "Locks and what keeps a car from being taken (src/vehicles/security/). cars: per model from data/cars.json the years it was built, first and last, and what it goes for used, $. until: the last model year of tier 1, 2 and 3; a car dearer than `dear` is one tier up. tiers 0 .. 4: slim = s with a slim jim, [quickest, slowest], [] = it finds nothing to pull on; wire = s to hot-wire it, [] = it has an immobilizer; alarm = goes off when the glass goes. extras: how often each turns up, multiplied by the owner's weekly pay / `pay` (never over 0.9), and from which tier on. forget = share of owners who leave it open, visor = share of those who leave the key in it too.",
+	"cars": {
+		"marquess": {"years": [1996, 2008], "price": 4200},
+		"plover": {"years": [1991, 2006], "price": 2600},
+		"wren": {"years": [1988, 1999], "price": 1700},
+		"sleet": {"years": [2002, 2015], "price": 16500},
+		"kite": {"years": [1989, 1998], "price": 9800},
+		"timberline": {"years": [1994, 2011], "price": 7400},
+		"packmule": {"years": [1990, 2009], "price": 3300},
+		"vandal": {"years": [1986, 1992], "price": 11800},
+		"estate22": {"years": [1984, 1993], "price": 2100},
+		"overlook": {"years": [2001, 2014], "price": 9900},
+		"raijin": {"years": [2009, 2020], "price": 68000},
+		"sorano160": {"years": [1974, 1978], "price": 31000},
+		"patrol": {"years": [2004, 2008], "price": 0}
+	},
+	"until": [1998, 2007, 2015],
+	"dear": 30000,
+	"tiers": [
+		{"name": "LEFT OPEN", "slim": [3.0, 4.0], "wire": [5.0, 6.0], "alarm": false},
+		{"name": "OLD LOCK", "slim": [4.0, 8.0], "wire": [5.0, 10.0], "alarm": false},
+		{"name": "ALARM AND IMMOBILIZER", "slim": [], "wire": [], "alarm": true},
+		{"name": "ALARM AND IMMOBILIZER", "slim": [], "wire": [], "alarm": true},
+		{"name": "ALARM, IMMOBILIZER, TRACKER", "slim": [], "wire": [], "alarm": true}
+	],
+	"forget": 0.2,
+	"visor": 0.45,
+	"pay": 1000,
+	"extras": {
+		"bar": {"often": 0.16, "from": 0},
+		"clamp": {"often": 0.03, "from": 0},
+		"kill": {"often": 0.12, "from": 0},
+		"dog": {"often": 0.05, "from": 0},
+		"cam": {"often": 0.14, "from": 2}
+	},
+	"alarm_for": 30.0,
+	"alarm_loud": 75.0,
+	"smash_loud": 48.0
+}

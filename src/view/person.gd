@@ -193,6 +193,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
 		Body.Mode.HANG: _hang(delta)
+		Body.Mode.BREAK: _break_in(int(look.gesture), float(look.way))
 		Body.Mode.RIDE:
 			if int(look.gesture) == TUG:
 				_tugged += delta
@@ -200,6 +201,10 @@ func pose(delta: float, look: Dictionary) -> void:
 			else:
 				_tugged = 0.0
 				_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
+				if int(look.gesture) == 13:            # both hands under the dash
+					for side in 2:
+						var s := -1.0 if side == 0 else 1.0
+						_arm(side, Vector3(s * 0.07 + 0.02 * sin(_time * 7.0 + side), 0.52 + 0.015 * sin(_time * 11.0 + side * 2.0), -0.46), Vector3(s, -0.8, 0.2))
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
@@ -216,7 +221,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif _swing_t < 1.0 and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	elif int(look.gesture) > 0 and int(look.gesture) != TUG:
+	elif int(look.gesture) > 0 and int(look.gesture) != TUG and int(look.gesture) < 11:
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
@@ -508,6 +513,26 @@ func _tug(t: float) -> void:
 		_leg(side, Vector3(s * 0.15, ANKLE, 0.24 * pull if side == 0 else -0.28), 0.0, Vector3(s * 0.2, 0, -1))
 
 
+## At the door of somebody else's car: the handle, a slim jim down the window, an elbow through it.
+func _break_in(what: int, t: float) -> void:
+	if what == 12:
+		var back := smoothstep(0.0, 0.42, t) * (1.0 - smoothstep(0.42, 0.55, t))
+		var hit := smoothstep(0.42, 0.55, t) * (1.0 - smoothstep(0.65, 0.95, t))
+		var turn := Basis(Vector3.UP, 0.7 * back - 0.9 * hit)
+		_torso(Vector3(0, 0.92, -0.05 * hit), Basis(Vector3.UP, 0.25 * back - 0.4 * hit), turn, turn)
+		_arm(0, Vector3(-0.24, 1.15, -0.15), Vector3(-0.8, -0.6, 0.2))
+		_arm(1, Vector3(0.05, 1.32, -0.16 + 0.12 * back - 0.1 * hit), Vector3(0.5, 0.1, -1.0) if hit > back else Vector3(1, -0.2, 0.3))
+	else:
+		var jig := 0.035 * sin(_time * 5.2) if what == 11 else 0.0
+		var pull := sin(clampf(t, 0.0, 1.0) * PI) if what != 11 else 0.0
+		_torso(Vector3(0, 0.9, 0.05 * pull), Basis(Vector3.RIGHT, -0.1), Basis(Vector3.RIGHT, -0.22 if what == 11 else -0.12), Basis(Vector3.RIGHT, -0.25))
+		_arm(1, Vector3(0.12, 1.18 + jig, -0.44) if what == 11 else Vector3(0.12, 0.95, -0.5 + 0.1 * pull), Vector3(1, -0.7, 0.3))
+		_arm(0, Vector3(-0.16, 1.12, -0.42) if what == 11 else Vector3(-0.26, 0.85, -0.05), Vector3(-1, -0.7, 0.3))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_leg(side, Vector3(s * 0.14, ANKLE, 0.12 if side == 0 else -0.14), 0.0, Vector3(s * 0.2, 0, -1))
+
+
 ## room: m from the floor to the roof lining. Whoever is too tall for it slides down and leans back.
 func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 	var k := smoothstep(0.3, 0.95, t)
@@ -537,7 +562,7 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 				_gear = int(wheel.gear)
 				_lever = 0.38 if wheel.has("lever") else 0.0
 			_lever = maxf(_lever - delta, 0.0)
-			if _lever > 0.0:
+			if _lever > 0.0 and wheel.has("lever"):
 				at = at.lerp(wheel.lever, sin(_lever / 0.38 * PI))
 		_arm(side, (_at[B.HIPS] + Vector3(s * 0.13, 0.1, -0.26)).lerp(at, on), Vector3(s * 0.7, -1, 0.3))
 
