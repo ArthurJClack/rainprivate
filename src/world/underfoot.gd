@@ -15,6 +15,7 @@ static var offset := Vector2.ZERO  # world position of local zero (Origin keeps 
 static var wetness := 0.45         # 0 dry .. 1 soaked. These three come from src/world/weather.gd
 static var pools := 0.8            # 0 none .. 1 every puddle full
 static var snow_line := 800.0      # m above the sea: snow from there on up
+static var slick: Dictionary = {}  # half-meter square of the world -> [share of the grip left, height m, m/s one falls from]: src/world/liquids.gd
 static var _of: Dictionary = {}    # collider -> its one surface, or [kinds, place of the solid shape, grid]
 static var _names: PackedStringArray = []
 static var _fine: FastNoiseLite
@@ -64,6 +65,12 @@ static func _look(col: Object) -> Variant:
 	if col.has_meta(&"grid"):
 		return [col.get_meta(&"kinds", PackedByteArray()), col.get_meta(&"solid", -1), col.get_meta(&"grid")]
 	return "concrete" if col is StaticBody3D else "tarmac"
+
+
+## What a puddle of oil leaves of a tire's grip. p: local.
+static func grease(p: Vector3) -> float:
+	var s: Array = slick.get(Vector2i(floori((p.x + offset.x) * 2.0), floori((p.z + offset.y) * 2.0)), [])
+	return float(s[0]) if not s.is_empty() and absf(float(s[1]) - p.y) < 0.4 else 1.0
 
 
 ## Ground a body can lie and slide on, as against something it hits.

@@ -242,6 +242,32 @@ func _add(r: Row) -> void:
 		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, Vector3.ZERO, r.look, 6.0)
 
 
+## Host: a driver of the city's who won't stay in there: out they get.
+func bail(r: Row) -> void:
+	if not r.npc:
+		return
+	if r.trip != null:
+		tugged.emit(r)
+	r.npc = false
+	r.mate = false
+	r.pilot = null
+	dragged.emit(r, 0)
+
+
+## Host: burnt out. It stays a wreck.
+func burn(r: Row) -> void:
+	if r.trip != null:
+		tugged.emit(r)
+	r.color = Models.BURNT
+	r.theft["burnt"] = true
+	r.sec = r.sec & ~(Lock.LOCKED | Lock.ALARM | Lock.VISOR | Lock.HOT) | Lock.COLD
+	r.windows = 0
+	if r.car != null:
+		r.car.damage_engine()
+	r.look = look(r)
+	_keep(r)
+
+
 ## Host: gone for good.
 func remove(id: int) -> void:
 	var r: Row = rows.get(id)

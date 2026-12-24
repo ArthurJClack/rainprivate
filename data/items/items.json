@@ -1,6 +1,7 @@
 {
-	"_schema": "What lies loose in a bag, by the piece. kg and liters each. Cash counts in dollars, mostly twenties. Cases of goods (data/goods.json) go in whole and have their own numbers. text = how the HUD says it, # = how many.",
+	"_schema": "What lies loose in a bag, by the piece. kg and liters each. Cash counts in dollars, mostly twenties. Cases of goods (data/goods.json) go in whole and have their own numbers. text = how the HUD says it, # = how many. Gas goes by the quarter liter.",
 	"cash": {"text": "$#", "kg": 5e-05, "liters": 6e-05},
+	"gas": {"text": "GAS", "kg": 0.18, "liters": 0.25},
 	"brick": {"text": "# PAVING STONES", "kg": 2.5, "liters": 1.1},
 	"tools": {"text": "# TOOLS", "kg": 1.2, "liters": 0.9},
 	"junk": {"text": "JUNK", "kg": 0.8, "liters": 6.0}

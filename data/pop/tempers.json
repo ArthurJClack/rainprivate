@@ -14,7 +14,7 @@
 		"armed": {"brave": 0.62, "near": 26.0, "warn": 1.7, "for": 20.0},
 		"chase": {"brave": 0.7, "near": 24.0, "for": 16.0, "what": ["assault", "carjacking", "robbery", "car_theft", "burglary", "threat", "car_break_in"]},
 		"film": {"social": 0.52, "calm": 0.42, "from": 8.0, "to": 45.0, "for": [7.0, 15.0], "sharp": 3.0, "most": 5},
-		"what": ["shots", "assault", "killing", "carjacking", "robbery", "hit_and_run", "threat", "car_theft", "burglary", "car_break_in"]
+		"what": ["shots", "arson", "explosion", "assault", "killing", "carjacking", "robbery", "hit_and_run", "threat", "car_theft", "burglary", "car_break_in"]
 	},
 	"spat": {"every": 150.0, "calm": 0.42},
 	"panic": {"near": 7.0, "least": 0.8, "waves": 3, "cower": {"brave": 0.24, "calm": 0.55, "near": 16.0}, "for": [4.0, 8.0]},

@@ -86,7 +86,8 @@ func _dragged(r: Cars.Row, by: int) -> void:
 	var at := r.xf() * (seat.out as Vector3) + out * 0.5 + Vector3.UP * 0.35
 	var id := id_of(r.id)
 	var thief: Body = players.bodies.get(by)
-	Events.post(&"car_taken", [r.id, Players.id_of(by), id])
+	if by != 0:
+		Events.post(&"car_taken", [r.id, Players.id_of(by), id])
 	if players.strays.has(id):
 		return
 	while list.size() >= MOST:

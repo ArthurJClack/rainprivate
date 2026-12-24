@@ -282,7 +282,7 @@ func _look(g: Glance) -> void:
 			l.gaze_t = maxf(l.gaze_t, 2.0)
 		how = sees(l, b, g.loud)
 	var near := _where(l).distance_to(g.at)
-	if how <= 0.0 and not (g.loud and Senses.hears(near, Memory.deed(g.what).loud, true) and g.what in ["shots", "killing", "carjacking", "hit_and_run"]):
+	if how <= 0.0 and not (g.loud and Senses.hears(near, Memory.deed(g.what).loud, true) and g.what in ["shots", "killing", "carjacking", "hit_and_run", "explosion"]):
 		return
 	var rec := {"what": g.what, "who": "", "desc": Senses.made_out(worn(g.by), how), "car": {}, "by_ear": how <= 0.0, "x": g.at.x, "z": g.at.z, "at": Clock.game_s, "sure": maxf(how, 0.08), "case": g.case}
 	if (rec.desc as Dictionary).has("face"):

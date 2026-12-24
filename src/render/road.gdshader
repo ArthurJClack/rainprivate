@@ -120,7 +120,7 @@ void fragment() {
 	rough = mix(rough, 0.8, white);
 	ALBEDO = c;
 	ROUGHNESS = mix(rough, 0.07 + 0.16 * air.w, puddle);          // rain breaks the mirror
-	SPECULAR = mix(0.35, 0.5, max(wet, puddle));
+	SPECULAR = mix(mix(0.35, 0.5, wet), 0.27, puddle);          // more, and an overcast sky turns every puddle white
 	AO = m.ao;
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);
 }

@@ -546,6 +546,14 @@ func _fuel(dt: float) -> void:
 			center_of_mass = com
 
 
+func damage_engine() -> void:
+	fluids.wear = 1.0
+	fluids.seized = true
+	drivetrain.seized = true
+	fuel_l = 0.0
+	drivetrain.fuel_out = true
+
+
 func refuel(liters: float) -> void:
 	fuel_l = minf(fuel_l + liters, fuel_tank)
 	drivetrain.fuel_out = fuel_l <= 0.0

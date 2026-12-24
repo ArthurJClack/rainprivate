@@ -27,6 +27,7 @@ const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
+const LiquidView := preload("res://src/view/liquid_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
@@ -102,12 +103,14 @@ var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
 var earth: StashView = null
+var puddles: LiquidView = null
 var doors: Doors = null            # null: none on this map
 var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
 var minds: Minds = null            # what they notice and say
 var left: Node = null              # what lies about: src/core/persist.gd
+var liquids: Node = null           # what is spilled, and fire: src/world/liquids.gd
 var stashes: Node = null           # holes and loose bricks: src/items/stashes.gd
 var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
@@ -256,6 +259,12 @@ func _ready() -> void:
 	pieces.things = things
 	pieces.guns = guns
 	world.add_child(pieces)
+	puddles = LiquidView.new()
+	puddles.world = world
+	puddles.liquids = liquids
+	puddles.guns = guns
+	puddles.people = people
+	world.add_child(puddles)
 	if stashes != null:
 		earth = StashView.new()
 		earth.world = world
@@ -473,6 +482,7 @@ func _process(delta: float) -> void:
 	guns.update(delta)
 	things.update(delta, cam.position)
 	pieces.update(cam.position)
+	puddles.update(delta, cam.position)
 	if earth != null:
 		earth.update()
 	var p := me.at()

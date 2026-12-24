@@ -5,6 +5,7 @@ extends RefCounted
 ## Points are in the car's own space: x right, y up, minus z forward, zero in the middle of the wheelbase, `ride` above
 ## the road.
 
+const BURNT := 255                 # the color of a car that was on fire
 const PATH := "res://data/cars.json"
 const HIP := 0.24                  # m from the floor to the hips of someone sitting
 const CLEAR := {"pickup": 0.42, "suv": 0.36, "van": 0.30}      # m under the sills
@@ -48,6 +49,8 @@ static func spec(id: String) -> Dictionary:
 
 
 static func color(id: String, n: int) -> Color:
+	if n == BURNT:
+		return Color(0.021, 0.018, 0.017)
 	var c: Array = row(id).colors
 	return Color(String(c[n % c.size()])).srgb_to_linear()
 

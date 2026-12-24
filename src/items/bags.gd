@@ -32,6 +32,7 @@ var loads: Node
 var players: Players
 var props: Props
 var cars: Cars
+var fuel: Object = null            # who pours: src/world/liquids.gd
 var first := 0                     # number of our first spare in props.gd
 var stacks: Dictionary = {}        # number -> [[item, count, load id], ...], on every machine
 var _flying: Dictionary = {}       # host: number -> who threw it
@@ -139,6 +140,8 @@ static func count(list: Array, item: String) -> int:
 ## How much more of it goes in.
 static func room_for(kind: String, list: Array, item: String) -> int:
 	var row: Dictionary = rows[kind]
+	if row.has("takes") != (item == "gas"):
+		return 0
 	return maxi(mini(int((float(row.holds) - liters_in(list)) / liters_of(item) + 0.001), int((float(row.most) - kg_in(list)) / kg_of(item) + 0.001)), 0)
 
 
@@ -249,6 +252,8 @@ func inside(id: int) -> String:
 	if list.is_empty():
 		return ""
 	var s: Array = list[-1]
+	if s[0] == "gas":
+		return "POUR, %.0f LITERS LEFT" % (int(s[1]) * 0.25) if fuel == null or not fuel.call(&"tips", id) else "STOP POURING"
 	if goods.has(s[0]):
 		return "TAKE OUT " + String(Props.rows[goods[s[0]].case].name)
 	return ("POCKET " if s[0] == "cash" else "TIP OUT ") + String(items[s[0]].text).replace("#", str(int(s[1])))
@@ -260,6 +265,9 @@ func take_out(b: Body) -> void:
 		return
 	var bag: RefCounted = loads.number(b.holds - 1)
 	if bag == null or (bag.rec.stacks as Array).is_empty():
+		return
+	if fuel != null and String(bag.rec.stacks[-1][0]) == "gas":
+		fuel.call(&"pour", int(players.bodies.find_key(b)), bag)
 		return
 	var s: Array = (bag.rec.stacks as Array).pop_back()
 	weigh(bag)

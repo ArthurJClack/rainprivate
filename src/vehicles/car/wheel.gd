@@ -580,7 +580,7 @@ func cast(space: PhysicsDirectSpaceState3D, exclude: Array[RID], car_up: Vector3
 	if s != surface or _rough < 0.0:
 		surface = s
 		_rough = float(Surfaces.get_def(s).get("rough", 0.0))
-	feature_grip = 1.0
+	feature_grip = 1.0 if Under.slick.is_empty() else Under.grease(contact_point)
 	# Puddles are meters across: looked up again once the tire has moved a hand's width.
 	if surface.begins_with("tarmac"):
 		if _feat_at.distance_squared_to(contact_point) > FEATURE_STEP_SQ:

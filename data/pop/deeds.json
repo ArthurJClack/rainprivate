@@ -7,6 +7,8 @@
 	"bump": {"grave": 0, "like": -0.12, "days": 1, "loud": 0, "scare": 0},
 	"gun_out": {"grave": 1, "like": -0.25, "days": 3, "loud": 0, "scare": 0},
 	"threat": {"grave": 2, "like": -0.9, "days": 5, "loud": 7, "scare": 0},
+	"arson": {"grave": 3, "like": -0.7, "days": 6, "loud": 22, "scare": 0},
+	"explosion": {"grave": 4, "like": -0.8, "days": 8, "loud": 260, "scare": 0},
 	"shots": {"grave": 3, "like": -0.6, "days": 5, "loud": 130, "scare": 0},
 	"carjacking": {"grave": 3, "like": -0.6, "days": 6, "loud": 26, "scare": 0},
 	"assault": {"grave": 3, "like": -1.0, "days": 7, "loud": 16, "scare": 14},

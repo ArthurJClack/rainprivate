@@ -8,6 +8,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Players := preload("res://src/actors/players.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Liquids := preload("res://src/world/liquids.gd")
 const Moving := preload("res://src/world/moving.gd")
 const Props := preload("res://src/props/props.gd")
 const Persist := preload("res://src/core/persist.gd")
@@ -42,7 +43,7 @@ const Theft := preload("res://src/vehicles/security/theft.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -53,6 +54,7 @@ var left: Persist = null           # what lies about
 var combat: Combat = null
 var cars: Cars = null
 var props: Props = null
+var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
 var home: Safehouse = null         # null: this map has none
@@ -226,6 +228,14 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(phone)
 		if story != null:
 			story.phone = phone
+	liquids = Liquids.new()
+	liquids.setup(world, players, combat, cars, props)
+	liquids.loads = loads
+	liquids.minds = minds
+	liquids.residents = residents
+	if loads != null:
+		loads.bags.fuel = liquids
+	to.add_child(liquids)
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

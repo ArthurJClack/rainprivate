@@ -424,6 +424,21 @@ func bite(id: int, amount: float) -> void:
 		_land(0, id, Targets.Zone.ARM_L, b.at() + Vector3.UP, amount, true, false)
 
 
+## Host: fire, or the air of a bang. Vests and helmets don't help. who: whose fire it is, 0 = nobody's.
+func burn(id: int, amount: float, who: int) -> void:
+	var b := _body(id)
+	if b == null or b.stun >= Body.OUT:
+		return
+	var w: Wounds = wounds.get(id)
+	if w == null and Players.is_city(id):
+		w = Wounds.new()
+		wounds[id] = w
+	if w == null or w.down():
+		return
+	w.hurt(Targets.Zone.BELLY, amount)
+	_report(id, Targets.Zone.BELLY, who if who != 0 else id, amount, w, b.at() + Vector3.UP * 0.9)
+
+
 ## Bullets shove, a lot at once throws someone on their back, and a leg shot from under a runner trips them.
 func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -> void:
 	var b := _body(id)

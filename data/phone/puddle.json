@@ -18,6 +18,8 @@
 		"assault": ["fight at {at}, somebody is down", "{desc} just hit someone at {at} for no reason"],
 		"hit_and_run": ["{car} hit a person at {at} and KEPT GOING", "Hit and run at {at}. {car}. Please tell me someone got the plate."],
 		"burglary": ["somebody broke into a place by {at}. {desc}", "Neighborhood watch says there's a burglar around {at}: {desc}"],
+		"arson": ["{at} is on FIRE", "{desc} just lit something at {at} and stood there watching", "I can smell smoke at {at}. big smoke"],
+		"explosion": ["WHAT WAS THAT. {at}. my windows moved", "something just blew up at {at}!!", "Explosion near {at}. Stay away from there."],
 		"any": ["something is going on at {at}. {desc}. minding my own business", "not sure what I just saw at {at} but I didn't like it"]
 	},
 	"police": {

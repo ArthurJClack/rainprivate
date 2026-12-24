@@ -76,7 +76,7 @@ func _press(button: int, hands: int = 0) -> void:
 
 
 func _data() -> void:
-	check(Bags.rows.size() == 9, "nine kinds")
+	check(Bags.rows.size() == 10, "nine kinds and a jerrycan")
 	for k: String in Bags.rows:
 		var row: Dictionary = Bags.rows[k]
 		if not (Bags.Props.rows.has(row.case) and String(row.grip) in ["back", "one", "two"] and float(row.liters) > float(row.holds)):

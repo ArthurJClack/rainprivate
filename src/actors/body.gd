@@ -107,6 +107,7 @@ var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in 
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
 var nooks: Object = null           # holes to dig, loose bricks: src/items/stashes.gd
+var fuel: Object = null            # what is spilled and burns: src/world/liquids.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
 var spoils: Object = null          # drawers, safes, alarm panels: src/interiors/burglary.gd
 var pick := 0.0                    # 0 .. 1 of a front door's lock
@@ -707,6 +708,9 @@ func _use() -> bool:
 	if nook != 0:
 		nooks.call(&"use", self, nook)
 		return true
+	if fuel != null and int(fuel.call(&"near", self)) != 0:
+		fuel.call(&"use", self)
+		return true
 	if holds != 0:
 		holds = 0
 		toss = 0.0
@@ -799,6 +803,8 @@ func prompt() -> String:
 	var nook := int(nooks.call(&"near", self)) if nooks != null else 0
 	if nook != 0:
 		return String(nooks.call(&"word", self, nook))
+	if fuel != null and int(fuel.call(&"near", self)) != 0:
+		return "LIGHT IT"
 	if holds != 0:
 		return "PUT DOWN"
 	var till := int(tills.call(&"near", self)) if tills != null else 0
@@ -851,6 +857,8 @@ func choices() -> Array:
 			where = boots.call(&"handle", car)
 		elif nook != 0:
 			where = nooks.call(&"handle", nook)
+		elif say == "LIGHT IT":
+			where = fuel.call(&"handle", self)
 		elif till != 0:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:

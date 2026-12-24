@@ -143,20 +143,21 @@ func _alone() -> void:
 	hit = play.combat._wall(Vector3(-255, 5, 20), Vector3(-255, -5, 20))
 	check(hit.get("material") == "water", "and the bay of water")
 
-	# Something on the ground.
+	# Something on the ground. The pier may have some left from another day.
+	var lay: int = play.combat.drops.size()
 	cmd.buttons = 0
 	cmd.hands = Cmd.H.DROP
 	await _steps(2)
 	cmd.hands = 0
 	await _steps(4)
-	check(play.combat.drops.size() == 1 and me.arms.has("foundry_15") == 0, "a gun can be put down")
+	check(play.combat.drops.size() == lay + 1 and me.arms.has("foundry_15") == 0, "a gun can be put down")
 	check(me.prompt() == "TAKE FOUNDRY 15", "and lies there")
 	cmd.slot = 0
 	cmd.buttons = Cmd.B.USE
 	await _steps(2)
 	cmd.buttons = 0
 	await _steps(2)
-	check(play.combat.drops.is_empty() and me.arms.has("foundry_15") > 0, "and be taken again")
+	check(play.combat.drops.size() == lay and me.arms.has("foundry_15") > 0, "and be taken again")
 	var got := false
 	for i in 40:
 		got = got or play.guns.sound.ready_()

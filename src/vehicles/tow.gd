@@ -93,7 +93,7 @@ func look() -> void:
 
 ## On its roof, without a wheel or with an engine that is done.
 static func wreck(r: Cars.Row) -> bool:
-	if Basis(r.q).y.y < 0.4:
+	if Basis(r.q).y.y < 0.4 or r.color == Cars.Models.BURNT:
 		return true
 	if r.shape != null and r.shape.lost_wheels() > 0:
 		return true

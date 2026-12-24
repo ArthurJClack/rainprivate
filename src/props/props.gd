@@ -604,6 +604,19 @@ func blow(at: Vector3, push: Vector3, energy: float) -> void:
 		return
 
 
+## Host: a push from no particular point, like the air of a bang. push: N s.
+func shove(i: int, push: Vector3) -> void:
+	var l: Live = live.get(i)
+	if l == null or l.holder != 0:
+		return
+	if _bolted(l):
+		loosen(i)
+		return
+	_touch(l)
+	l.quiet = 2
+	l.body.apply_impulse(push, Vector3(0.05, 0.1, 0))
+
+
 static func _inside(l: Live, p: Vector3, more: float) -> bool:
 	for c: Node in l.body.get_children():
 		var s := (c as CollisionShape3D).shape
