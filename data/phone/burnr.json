@@ -1,0 +1,35 @@
+{
+	"_schema": "Burnr (src/phone/apps/burnr/app.gd). people: numbers that aren't a player's or a resident's: id -> name, have = in the phone from the start, says = when they pick up, options = what one can tell them: [id, text], rings = [least, most] s. lines: what they answer. friend = how much a resident has to like somebody before they hand over their number (src/pop/memory.gd opinion), chats = and how often they have talked by then. tips = the share of friends who warn somebody when they hear who the police look for. keep = texts kept in one thread. fake = false calls to 911 a game day before they stop coming.",
+	"rings": [1.6, 3.4],
+	"friend": 0.18,
+	"chats": 3,
+	"tips": 0.6,
+	"keep": 40,
+	"fake": 2,
+	"people": {
+		"911": {"name": "911", "have": true, "says": "911. What's going on there?", "options": [["shots", "Somebody is shooting"], ["robbery", "A store is being robbed"], ["car_theft", "They're stealing a car"]]},
+		"garage": {"name": "Lowtide Auto", "have": true, "says": "Lowtide. Talk to me.", "options": [["bring", "Bring my car"], ["wants", "What are you buying?"]]},
+		"skipper": {"name": "The Skipper", "have": false, "says": "Not on the phone. Well. Be quick.", "options": [["work", "Got anything to move?"]]}
+	},
+	"lines": {
+		"sent": ["Stay where you are. Somebody is on the way.", "OK. Get somewhere safe. They're coming."],
+		"fake": ["We were just there. Don't call this number for fun.", "It's you again. No."],
+		"bring": ["Give it a minute.", "It's on its way."],
+		"no_car": ["You don't have a car with us. Bring me one and we do the papers."],
+		"wants": ["Right now? {list}. In one piece, please."],
+		"work": ["Boat's in. {list}. You know the pier.", "{list}. Come by, I don't do this over the phone."],
+		"no_work": ["Nothing. I'll text you.", "Quiet week. You'll hear from me."],
+		"new_work": ["Boat came in. {list}. Pier 38.", "{list} on the pier, if you're bored."],
+		"first": ["It's the skipper. Got your number from Ike. You did fine. I'll write when there is something."],
+		"number": ["It's {name}, from earlier! Now you have my number.", "hey, {name} here. saved you as \"seems alright\""],
+		"tip": ["Hey. Cops are asking around about {desc}, near {at}. Isn't that you??", "Heard they look for {desc}. {at}. Lay low.", "ok weird but there are police by {at} looking for {desc}. Tell me that's not you"],
+		"hey": ["Hey! What's up?", "hi you", "At work. What is it?"],
+		"news": ["Did you hear? {news}", "People say {news}", "{news} Wild, right?"],
+		"no_news": ["Nothing going on. For once.", "Quiet here. I like it."],
+		"back": ["ok", "haha", "Can't talk now, later?", "Sure.", "Who isn't?", "You should come by sometime."],
+		"asleep": ["The person you are calling is not available."]
+	},
+	"friend_options": [["news", "What's going on out there?"], ["hey", "Just saying hi"]],
+	"mate_options": [["come", "Come to me"], ["wait", "Wait where you are"], ["cops", "Police here"]],
+	"mate_lines": {"come": "Come to me. I'm at {at}.", "wait": "Wait where you are.", "cops": "Police here, {at}. Stay away."}
+}

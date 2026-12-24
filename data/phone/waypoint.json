@@ -1,0 +1,23 @@
+{
+	"_schema": "Waypoint (src/phone/apps/waypoint/app.gd). finds: what one can look for: id -> label, uses = kinds of lot, words = one of these has to be in the name (none = any). styles: how it picks the way: id -> name, sub = what it says about itself, by = time or length, avoid = class of road -> times as long, readers = the same for streets with a plate reader. near = how many places a list has, far = m.",
+	"near": 14,
+	"far": 4000,
+	"finds": {
+		"food": {"label": "FOOD AND COFFEE", "uses": ["cafe"], "words": []},
+		"bar": {"label": "BARS", "uses": ["bar"], "words": []},
+		"clothes": {"label": "CLOTHES", "uses": ["shop"], "words": ["OUTFITTERS", "TAILOR", "SHOES", "SEWING", "SUPPLY", "HARDWARE"]},
+		"grocer": {"label": "GROCERIES", "uses": ["shop"], "words": ["GROCERY", "CORNER", "LIQUOR"]},
+		"pharmacy": {"label": "PHARMACIES", "uses": ["shop"], "words": ["PHARMACY"]},
+		"pawn": {"label": "PAWN SHOPS", "uses": ["shop"], "words": ["PAWN"]},
+		"bank": {"label": "BANKS", "uses": ["offices"], "words": ["FEDERAL", "TRUST"]},
+		"tools": {"label": "TOOLS AND TACKLE", "uses": ["shop"], "words": ["HARDWARE", "TACKLE", "SUPPLY"]},
+		"books": {"label": "BOOKS AND RECORDS", "uses": ["shop"], "words": ["BOOKS", "RECORDS"]},
+		"bed": {"label": "HOTELS", "uses": ["hotel"], "words": []}
+	},
+	"styles": {
+		"fast": {"name": "FASTEST", "sub": "Whatever gets you there first", "by": "time", "avoid": {}, "readers": 1.0},
+		"short": {"name": "SHORTEST", "sub": "The fewest feet, lights or not", "by": "length", "avoid": {}, "readers": 1.0},
+		"streets": {"name": "NO FREEWAY", "sub": "Stays on city streets", "by": "time", "avoid": {"freeway": 12.0}, "readers": 1.0},
+		"quiet": {"name": "BACK STREETS", "sub": "Around main roads and plate readers", "by": "time", "avoid": {"freeway": 12.0, "main": 4.0}, "readers": 8.0}
+	}
+}

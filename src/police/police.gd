@@ -964,8 +964,12 @@ func _seconds(u: Unit, to: Vector3) -> float:
 	var from: Ways.Piece = t.piece.to if t.piece.turn else (t.turn.to if t.cleared and t.turn != null else t.piece)      # it is going round that corner now
 	if end.is_empty() or from == null:
 		return INF
+	if end[0] == from and from == t.piece and float(end[1]) < t.s + 4.0:      # just behind it: it has to come back down the other side
+		end = _lane_near(to, true, from)
+		if end.is_empty():
+			return INF
 	var sum := 0.0
-	for l in town.graph.route(from.lane, (end[0] as Ways.Piece).lane):
+	for l in _way(from, (end[0] as Ways.Piece).lane):
 		var p: Ways.Piece = town.traffic.ways.by_lane.get(l)
 		if p != null:
 			sum += p.length / (p.speed * 1.5) + 1.5
@@ -1132,6 +1136,29 @@ func _lane_near(at: Vector3, other: bool, but: Ways.Piece = null) -> Array:
 	return best
 
 
+## The lanes from the end of one to the end of another, both included. The map's own way may begin by turning round on the
+## spot, which nothing on the rails can do: then it is round some block.
+func _way(from: Ways.Piece, to: int, deep: int = 0) -> PackedInt32Array:
+	var way := town.graph.route(from.lane, to)
+	var by_lane: Dictionary = town.ways().by_lane
+	if way.size() < 2 or not by_lane.has(way[1]) or by_lane[way[1]].edge != from.edge:
+		return way
+	var best := PackedInt32Array()
+	var least := INF
+	if deep < 3:
+		for t: Ways.Piece in from.next:
+			if t.to == null or t.to.edge == from.edge:
+				continue
+			var on := _way(t.to, to, deep + 1)
+			var s := 0.0
+			for l in on:
+				s += (by_lane[l].length / by_lane[l].speed + 2.0) if by_lane.has(l) else 0.0
+			if not on.is_empty() and s < least:
+				least = s
+				best = PackedInt32Array([from.lane]) + on
+	return best
+
+
 ## The way from where it is on the rails to a spot. False = none.
 func _route(u: Unit, to: Vector3, duty: int) -> bool:
 	var t: Town.Traffic.Trip = u.row.trip
@@ -1152,7 +1179,7 @@ func _route(u: Unit, to: Vector3, duty: int) -> bool:
 			if end.is_empty():
 				return false
 			continue
-		var way := town.graph.route(from.lane, p.lane)
+		var way := _way(from, p.lane)
 		if not way.is_empty():
 			head.append_array(way)
 			u.to = to

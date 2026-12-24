@@ -75,6 +75,7 @@ const Theft := preload("res://src/vehicles/security/theft.gd")
 const Garage := preload("res://src/economy/garage.gd")
 const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
+const Phone := preload("res://src/phone/phone.gd")
 const FAR := 600.0                 # m the crosshair reaches
 const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
 
@@ -113,6 +114,8 @@ var police_hud := hud.police
 var theft_hud := hud.theft
 var theft: Theft = null            # cloners, trackers, cars of one's own
 var garage: Garage = null          # who buys cars
+var phone: Phone = null            # everybody's
+var _way := PackedVector2Array()    # to the mark on the map
 var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
@@ -292,9 +295,18 @@ func _ready() -> void:
 	lookout.crew = crew
 	lookout.theft = theft
 	hud.cargo.loads = loads
+	if phone != null:
+		phone.crew = crew
+		phone.lookout = lookout
+		lookout.cameras = cameras
+		hud.phone.setup(phone)
+		hud.phone.screen.sheet.places = players.spots.data
+		hud.phone.screen.sheet.graph = town.graph if town != null else null
+		people.glass = hud.phone.glass()
 	if story != null:
 		story.line.connect(hud.story.say)
-		story.message.connect(hud.story.got)
+		if phone == null:
+			story.message.connect(hud.story.got)
 		story.noted.connect(hud.story.note)
 		hud.pause.messages = story.messages
 		hud.pause.skip.connect(story.skip)
@@ -449,10 +461,32 @@ func _process(delta: float) -> void:
 	if shop_signs != null:
 		shop_signs.update(delta, p)
 	_tell_map(delta, me)
+	if phone != null:
+		_hold_phone(delta, me)
 	hud.foot.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+
+
+## The phone comes out where there is a hand for it, and goes away where there isn't one any more.
+func _hold_phone(delta: float, me: Body) -> void:
+	var p := hud.phone
+	var can := me.mode in [Body.Mode.GROUND, Body.Mode.REST, Body.Mode.COVER, Body.Mode.RIDE, Body.Mode.AIR] and me.health > 0.0 and me.wire <= 0.0
+	var busy := hud.pause.visible or hud.wardrobe.visible or hud.big.visible
+	phone.money = minds.money if minds != null else 0
+	if p.on():
+		if not can or busy or me.arms_full() or Controls.hit("phone"):
+			p.put_away()
+	elif Controls.hit("phone") and can and not busy and not (Controls.pad and controls.talking):
+		if me.arms_full():
+			hud.story.note("YOUR HANDS ARE FULL")
+		else:
+			p.take()
+	controls.calling = p.calling()
+	p.aside = 250.0 if controls.riding and cars.mine() != null else 0.0
+	var at := me.at()
+	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
 
 
 ## The outer layer off and on, or the wardrobe where there is one.
@@ -535,7 +569,7 @@ func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 func _converse(me: Body) -> void:
 	var best := 0
 	var least := Minds.TALK_FAR if _talk != 0 else 2.6
-	if me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
+	if not Controls.phone and me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
 		var at := me.at()
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
@@ -687,7 +721,7 @@ func _choose(me: Body) -> void:
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
 	var out := hud.pause.visible or hud.wardrobe.visible
-	Controls.away = out
+	Controls.away = out or hud.phone.writing()
 	if DisplayServer.get_name() != "headless":
 		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
 		if Input.mouse_mode != want:
@@ -760,6 +794,8 @@ func _doing(me: Body) -> Dictionary:
 		add.call("burglar", theirs)
 		add.call("swag", not burglary.mine.is_empty() and not theirs)
 	add.call("map", hud.big.visible)
+	add.call("phone", not hud.phone.on() and not hud.phone.shell.fresh().is_empty())
+	add.call("phone_out", hud.phone.on())
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
 	_hurt_car -= get_process_delta_time()
 	_pulled -= get_process_delta_time()
@@ -950,6 +986,7 @@ func _tell_map(delta: float, me: Body) -> void:
 		var line := PackedVector2Array()
 		for p in lookout.way:
 			line.append(Vector2(p.x, p.z))
+		_way = line
 		for s: Control in [hud.small.sheet.way, hud.big.sheet.way]:
 			s.set(&"points", line)
 			s.queue_redraw()
@@ -957,6 +994,7 @@ func _tell_map(delta: float, me: Body) -> void:
 	hud.big.marks = lookout.marks
 	hud.small.head = Chart.clock(Clock.game_s) + "  " + weather.word(at.y)
 	hud.small.street = lookout.street
+	hud.small.turn = lookout.next_turn() if controls.riding and bool(Settings.value("map/turns")) else []
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
 	if hud.small.visible:
 		hud.small.tell(delta, Vector2(at.x, at.z), cam.global_rotation.y, r.vel.length() if r != null else -1.0)

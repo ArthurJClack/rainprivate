@@ -36,9 +36,10 @@ const Clothes := preload("res://src/clothing/clothes.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
+const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "runs", "garage", "holdup", "interiors", "burglary", "story", "tow"]
+const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -70,6 +71,7 @@ var story: Intro = null            # the first hour. Whoever builds this puts it
 var tow := Tow.new()
 var interiors: Interiors = null    # the rooms behind all the other front doors
 var burglary: Burglary = null      # going in there uninvited
+var phone: Phone = null            # everybody's, and what is in them
 var insides: Array[Rooms.Room] = []
 
 
@@ -192,6 +194,13 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if home != null:
 		home.rested.connect(clothes.rested)
 	to.add_child(clothes)
+	if residents != null:
+		phone = Phone.new()
+		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather"]:
+			phone.set(part, get(part))
+		to.add_child(phone)
+		if story != null:
+			story.phone = phone
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

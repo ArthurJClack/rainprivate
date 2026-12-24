@@ -9,6 +9,8 @@ const Body := preload("res://src/actors/body.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Book := preload("res://src/police/book.gd")
+signal spoke(c: Book.Case, from: String, text: String, what: String)      # whoever can hear it or not: src/phone/apps/scancat
+
 const EVERY := 10                  # ticks
 const EAR := 13.0                  # m an officer's radio is heard
 
@@ -134,6 +136,7 @@ func _say(c: Book.Case, who: String, what: String, more: Dictionary = {}, all: b
 		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left", "radio_cam", "radio_plate", "radio_tracker"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
 	var from := who if who != "" else ("DISPATCH" if c.force == 0 else "%s DISPATCH" % police.forces[c.force].row.short)
 	said.append([from, text])
+	spoke.emit(c, from, text, what)
 	if said.size() > 40:
 		said.pop_front()
 	for peer: int in police.players.bodies:

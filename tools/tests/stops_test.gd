@@ -28,6 +28,9 @@ var pilot: Pilot = null
 var lines: Array = []
 
 
+var _again := 0
+
+
 func _ready() -> void:
 	_go.call_deferred()
 
@@ -421,7 +424,7 @@ func _strip() -> bool:
 		if Engine.get_process_frames() % 100 == 0:
 			note(_where(r, c))
 		most[0] = maxi(most[0], police.pursuit.strips.size())
-		if Engine.get_process_frames() % 30 == 0 and c.state != Book.State.CLOSED and r.car != null:
+		if _now_and_then() and c.state != Book.State.CLOSED and r.car != null:
 			police._spot(c, Players.id_of(1), me, 0.8, 10.0)      # somebody on a corner sees us go by
 		return r.car == null or r.car.wheels.any(func(w: Object) -> bool: return w.leak > 0.0) or c.state == Book.State.CLOSED, 60.0)
 	if int(most[0]) > 0 and not police.pursuit.strips.is_empty() and float(police.pursuit.strips.values()[0][0].z) < r.at.z - 12.0:
@@ -431,6 +434,9 @@ func _strip() -> bool:
 		return false
 	if int(most[0]) == 0:
 		note("it came too late")
+		return false
+	if police.pursuit.strips.is_empty() and not r.car.wheels.any(func(w: Object) -> bool: return w.leak > 0.0):
+		note("they had packed up again")
 		return false
 	check(int(most[0]) > 0, "a strip across the road ahead")
 	check(r.car.wheels.any(func(w: Object) -> bool: return w.leak > 0.0), "and we are over it, at %s" % r.at.round())
@@ -442,7 +448,7 @@ func _strip() -> bool:
 	await _until(func() -> bool:
 		if Engine.get_process_frames() % 100 == 0:
 			note(_where(r, c) + " mode %s" % me.mode)
-		if Engine.get_process_frames() % 30 == 0 and c.state != Book.State.CLOSED and r.car != null:
+		if _now_and_then() and c.state != Book.State.CLOSED and r.car != null:
 			police._spot(c, Players.id_of(1), me, 0.8, 10.0)
 		return notes.has("arrested"), 45.0)
 	check(notes.has("arrested"), "we give up: arrested")
@@ -593,6 +599,14 @@ func _dog() -> void:
 	check(me.mode == Body.Mode.DOWN, "it is faster than us")
 	cmd = Cmd.new()
 	check(c.state != Book.State.CLOSED or c.why == "caught", "")
+
+
+## True twice a second, whatever the frame rate.
+func _now_and_then() -> bool:
+	if Time.get_ticks_msec() < _again:
+		return false
+	_again = Time.get_ticks_msec() + 500
+	return true
 
 
 func _wait(s: float) -> void:

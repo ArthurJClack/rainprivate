@@ -3,6 +3,7 @@ extends RefCounted
 
 const Graph := preload("res://src/roads/graph.gd")
 const CORNER := 24.0               # m from a junction that is still "at the corner"
+const TURN_SPEED := 12.0           # m/s that is worth
 const TURN_BACK := 70.0            # m a way that starts against where we are heading counts as longer
 
 
@@ -58,8 +59,8 @@ static func place(g: Graph, at: Vector3) -> String:
 	return own
 
 
-## The way by road, empty if there is none. heading: which way we are going, or zero.
-static func way(g: Graph, from: Vector3, to: Vector3, heading: Vector3 = Vector3.ZERO) -> PackedVector3Array:
+## The way by road, empty if there is none. heading: which way we are going, or zero. how, profile: src/roads/router.gd.
+static func way(g: Graph, from: Vector3, to: Vector3, heading: Vector3 = Vector3.ZERO, how: StringName = &"car", profile: Dictionary = {}) -> PackedVector3Array:
 	var a := nearest(g, from)
 	var b := nearest(g, to)
 	if a.is_empty() or b.is_empty():
@@ -75,23 +76,31 @@ static func way(g: Graph, from: Vector3, to: Vector3, heading: Vector3 = Vector3
 			cost = TURN_BACK
 		if a.edge == b.edge and (float(b.s) - float(a.s)) * dir >= 0.0:
 			var cut := _cut(ea.points, float(a.s), float(b.s))
-			if absf(float(b.s) - float(a.s)) + cost < least:
-				least = absf(float(b.s) - float(a.s)) + cost
+			var takes := absf(float(b.s) - float(a.s)) / float(ea.speed) + cost / TURN_SPEED
+			if takes < least:
+				least = takes
 				best = cut
 			continue
 		for m: int in _sides(g, eb):
-			var lanes := g.route(l, m)
+			var lanes := g.route(l, m, how, profile)
 			if lanes.size() < 2:
 				continue
+			# What it takes, by whoever's idea of a good way it is: the two ends only count for the part we drive.
+			var costs := g.costs(how)
+			var ahead := float(ea.length) - float(a.s) if dir > 0 else float(a.s)
+			var last := float(b.s) if int(g.lanes[m].dir) > 0 else float(eb.length) - float(b.s)
+			var takes := cost / TURN_SPEED + costs[l] * ahead / maxf(float(ea.length), 0.1) + costs[m] * last / maxf(float(eb.length), 0.1)
+			for i in range(1, lanes.size() - 1):
+				takes += costs[lanes[i]]
+			if takes >= least:
+				continue
+			least = takes
 			var pts := _cut(ea.points, float(a.s), float(ea.length) if dir > 0 else 0.0)
 			for i in range(1, lanes.size() - 1):
 				var e := g.edges[int(g.lanes[lanes[i]].edge)]
 				pts.append_array(_cut(e.points, 0.0, float(e.length)) if int(g.lanes[lanes[i]].dir) > 0 else _cut(e.points, float(e.length), 0.0))
 			pts.append_array(_cut(eb.points, 0.0 if int(g.lanes[m].dir) > 0 else float(eb.length), float(b.s)))
-			var long := Graph.length_of(pts) + cost
-			if long < least:
-				least = long
-				best = pts
+			best = pts
 	return best
 
 
@@ -111,6 +120,39 @@ static func progress(pts: PackedVector3Array, at: Vector3) -> Vector2:
 
 
 ## One lane for each way an edge can be driven.
+## Where that way turns off: [[m left to the end there, "LEFT" or "RIGHT" or "SHARP LEFT" .., street], ...], the first one first.
+static func turns(g: Graph, pts: PackedVector3Array) -> Array:
+	var out: Array = []
+	var left := Graph.length_of(pts)
+	for i in range(1, pts.size() - 1):
+		left -= pts[i - 1].distance_to(pts[i])
+		# From a little before to a little after: corners are cut in small steps.
+		var a := _spot(_back(pts, i), 12.0)
+		var b := _spot(pts.slice(i), 12.0)
+		var into := (pts[i] - a) * Vector3(1, 0, 1)
+		var from := (b - pts[i]) * Vector3(1, 0, 1)
+		var by := rad_to_deg(into.signed_angle_to(from, Vector3.UP))
+		if absf(by) < 38.0 or into.length() < 2.0 or from.length() < 2.0:
+			continue
+		var far := street(g, _spot(pts.slice(i), 26.0))
+		if not out.is_empty() and float(out[-1][0]) - left < 24.0:
+			if absf(by) > float(out[-1][3]):
+				out[-1] = [left, _side(by), far, absf(by)]
+			continue
+		out.append([left, _side(by), far, absf(by)])
+	return out.filter(func(t: Array) -> bool: return String(t[2]) != "")
+
+
+static func _side(by: float) -> String:
+	return ("SHARP " if absf(by) > 115.0 else "") + ("LEFT" if by > 0.0 else "RIGHT")
+
+
+static func _back(pts: PackedVector3Array, i: int) -> PackedVector3Array:
+	var out := pts.slice(maxi(i - 12, 0), i + 1)
+	out.reverse()
+	return out
+
+
 static func _sides(g: Graph, e: Dictionary) -> Array:
 	var out := {}
 	for l: int in e.lanes:
@@ -118,6 +160,17 @@ static func _sides(g: Graph, e: Dictionary) -> Array:
 	return out.values()
 
 
+## Where one is after s meters.
+static func _spot(p: PackedVector3Array, s: float) -> Vector3:
+	for i in p.size() - 1:
+		var d := p[i].distance_to(p[i + 1])
+		if s <= d and d > 0.0:
+			return p[i].lerp(p[i + 1], s / d)
+		s -= d
+	return p[-1]
+
+
+## Which way one goes there.
 static func _along(p: PackedVector3Array, s: float) -> Vector3:
 	for i in p.size() - 1:
 		s -= p[i].distance_to(p[i + 1])

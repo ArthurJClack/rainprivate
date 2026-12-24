@@ -59,6 +59,7 @@ const KICK_AT := 0.3
 const SHOULDER := 5.0              # m/s from which running into a door is trying to break it
 const AIR_FOR := 45.0              # s under water
 
+const PHONE := {5: 14, 6: 8}         # what Controls.READS and CALLS look like: src/view/person.gd
 var world: Origin
 var spots: Spots
 var mode: Mode = Mode.GROUND
@@ -70,7 +71,7 @@ var stamina := 1.0
 var breath := 1.0
 var drowned := false               # sits in a car that is full of water: src/vehicles/flood.gd
 var winded := false
-var gesture := 0
+var gesture := 0                   # 1 to 4 as asked for, or what the phone in our hand makes of it
 var first_person := false
 var aiming := false
 var spot := -1                     # the ladder or seat in use
@@ -205,6 +206,8 @@ func step(c: Cmd) -> void:
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
 	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
+	if c.gesture in PHONE and (gesture != 0 or mode in [Mode.RIDE, Mode.AIR]):
+		gesture = PHONE[c.gesture]
 	_jump = 0.0 if pressed & Cmd.B.JUMP else minf(_jump + DT, 9.0)
 	if stun < OUT:
 		stun = maxf(stun - DT, 0.0)

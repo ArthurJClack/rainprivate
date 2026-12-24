@@ -1,0 +1,67 @@
+{
+	"_schema": "Puddle (src/phone/apps/puddle/app.gd): what residents and shops write, out of what really happens. keep = posts on it, sees = how many a phone gets, every = [least, most] game minutes between two posts about nothing much, share = the chance somebody who saw a crime writes about it (times how social they are), late = [least, most] s they take, again = s in which the same case isn't written about by a third one, likes = the most one can get by what it is about, grows = s in which it gets half of them. {what} {at} {desc} {car} {who} are filled in. crime: by what was done, `any` for the rest; weather: when it turns into that; day: by hour of the day [from, to]; job: by the kind of house they work in; shop: what the shops themselves post, by kind of lot; ad = everybody's favorite posts. reply = what residents write under a player's post, by a word in it, `any` for the rest.",
+	"keep": 80,
+	"sees": 40,
+	"every": [14, 40],
+	"share": 1.3,
+	"late": [12, 70],
+	"again": 60,
+	"grows": 240,
+	"likes": {"crime": 90, "police": 60, "weather": 24, "day": 16, "shop": 12, "lost": 30, "player": 20},
+	"crime": {
+		"shots": ["was that GUNSHOTS?? {at}", "shots fired by {at}. staying inside, thanks", "Somebody is shooting near {at}. Stay away from there."],
+		"killing": ["someone was just killed at {at}. I can't stop shaking", "There's a body at {at}. {desc}. If you saw anything, say so.", "{at}. somebody is dead. what is happening to this city"],
+		"robbery": ["store at {at} just got robbed by {desc}. broad daylight. what", "Robbery at {at}!! {desc}", "guy in front of me in line pulled out a gun. {at}. I'm fine. I left my sandwich"],
+		"carjacking": ["just watched {desc} drag somebody out of their car at {at}", "Carjacking, {at}. {desc}. Lock your doors people"],
+		"car_theft": ["pretty sure I just watched a car get stolen at {at}", "{desc} drove off in a car at {at} that was NOT theirs"],
+		"car_break_in": ["somebody is breaking into cars at {at}. {desc}", "broken glass all over {at} again. love this for us"],
+		"assault": ["fight at {at}, somebody is down", "{desc} just hit someone at {at} for no reason"],
+		"hit_and_run": ["{car} hit a person at {at} and KEPT GOING", "Hit and run at {at}. {car}. Please tell me someone got the plate."],
+		"burglary": ["somebody broke into a place by {at}. {desc}", "Neighborhood watch says there's a burglar around {at}: {desc}"],
+		"any": ["something is going on at {at}. {desc}. minding my own business", "not sure what I just saw at {at} but I didn't like it"]
+	},
+	"police": {
+		"chase": ["five police cars just went past {at}. FIVE", "chase going past {at}!!! {car}", "who are they chasing at {at}"],
+		"block": ["they closed the road at {at}. take another way", "roadblock, {at}. been sitting here for ten minutes"],
+		"air": ["helicopter over {at} again. nobody is sleeping tonight"]
+	},
+	"lost": ["Has anyone seen my {car}? It was parked at {at}. Plate {plate}.", "my {car} got STOLEN from {at}. plate {plate}. please share", "{car}, {plate}, gone from {at}. I had groceries in there"],
+	"weather": {
+		"clear": ["the mountain is out", "sun. actual sun. nobody at work is working", "Blue sky. Suspicious."],
+		"overcast": ["gray on gray today", "fifty shades of cloud"],
+		"drizzle": ["it isn't raining, it's just wet out", "an umbrella? in this? tourists"],
+		"rain": ["there goes the washed car", "It's coming down now. Drive like you want to get there.", "rain rain rain rain rain"],
+		"downpour": ["the street is a river", "I got out of the car and I was SOAKED before the door shut", "the gutters on my block gave up"],
+		"fog": ["can't see the water. can't see the street. can't see my coffee", "fog horn has been going since I got up"],
+		"windstorm": ["my trash can is gone. it lives in the bay now", "Power flickered twice. Charging everything.", "hold on to your hats, I mean it"],
+		"snow": ["SNOW", "two flakes and the whole city forgets how to drive", "it's sticking!!! school's off, right??"]
+	},
+	"day": [
+		[5, 9, ["first ferry was packed. of course", "coffee number two and it isn't even seven", "whoever is honking on this street at this hour: I know where you park", "my neighbor practices the trumpet now"]],
+		[9, 14, ["is anybody else just pretending to work", "best sandwich in town is {shop}. don't tell anyone", "there is a seal under the pier and it looked at me like I owe it money", "eleven dollars. for soup.", "gull took my lunch at the waterfront. all of it. the bag too"]],
+		[14, 19, ["who designed the lights on Front Street and are they sorry", "found a glove. left hand. it's on the fence", "Selling nothing, just wanted to say hi", "the bus driver waited for me today. faith restored", "traffic. that's the post"]],
+		[19, 24, ["{shop} is loud tonight and I'm in", "who else hears the trains at night", "trivia night. we came second. there were two teams", "the harbor lights are doing the thing"]],
+		[0, 5, ["can't sleep. counting sirens", "3 AM thoughts: do crabs know", "nothing good is open", "the city is so quiet you can hear the cranes"]]
+	],
+	"job": {
+		"cafe": ["somebody ordered a \"normal coffee\" today and I nearly cried", "we're out of oat milk, be brave"],
+		"shop": ["a man tried to return a hat he was wearing", "customer asked if we have the same thing but different"],
+		"bar": ["last call means LAST call", "cut off my first one of the night, a new record"],
+		"hotel": ["guest in 12 wants a room without the ocean sound", "somebody checked in with a parrot. no further questions"],
+		"warehouse": ["twelve hours of pallets. my back has its own back", "forklift race results are classified"],
+		"offices": ["this meeting could have been silence", "the printer won again"]
+	},
+	"shop": {
+		"cafe": ["Fresh out of the oven right now. Come by!", "Rainy day special: second cup is half off."],
+		"shop": ["New things on the shelves today. Open until six.", "Sale on whatever is left. You know where we are."],
+		"bar": ["Happy hour until it isn't.", "Live music tonight. Well. Dale brought his guitar."]
+	},
+	"reply": {
+		"cops": ["they were just on my street too", "thanks for the warning"],
+		"police": ["they were just on my street too", "thanks for the warning"],
+		"car": ["what do you drive?", "nice car. where do you park it. asking for me"],
+		"rain": ["it's called weather", "welcome to Cascara"],
+		"hello": ["hi!!", "who is this"],
+		"any": ["same", "who asked", "this app is a mistake", "real", "somebody take this person's phone away", "ok but why"]
+	}
+}

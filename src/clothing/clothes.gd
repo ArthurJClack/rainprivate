@@ -441,6 +441,34 @@ func _change_into(d: Dictionary, w: PackedByteArray, want: PackedByteArray) -> v
 			Outfit.put_raw(w, closet.pop_at(k))
 
 
+## For the phone: a piece into the closet, and one out of it.
+func room_for(peer: int) -> bool:
+	return (_of(peer).closet as Array).size() < int(Outfit.shops.closet)
+
+
+func give(peer: int, x: Array) -> void:
+	(_of(peer).closet as Array).append(x.duplicate())
+	_tell(peer)
+
+
+func give_to(key: String, x: Array) -> void:
+	if _all.has(key):
+		(_all[key].closet as Array).append(x.duplicate())
+
+
+func take(peer: int, i: int) -> Array:
+	var closet: Array = _of(peer).closet
+	if i < 0 or i >= closet.size():
+		return []
+	var x: Array = closet.pop_at(i)
+	_tell(peer)
+	return x
+
+
+func tell(peer: int) -> void:
+	_tell(peer)
+
+
 ## The jacket over the arm, or on again. What it caught goes with it, and comes back with it.
 func _outer(d: Dictionary, w: PackedByteArray, id: int, peer: int) -> void:
 	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0]))

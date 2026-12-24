@@ -7,6 +7,7 @@ var _cost: Dictionary = {}         # the same key -> seconds of the one in use; 
 var _lane: Dictionary = {}         # ... and its lane
 var _of_edge: Dictionary = {}      # edge -> its keys
 var _n := 0
+var costs := PackedFloat32Array()  # lane -> s for all of it, for this kind of driver
 var _lanes: Array = []             # the graph's own list; not the graph, which would keep both alive forever
 
 
@@ -14,15 +15,19 @@ func setup(graph: RefCounted, profile: Dictionary) -> void:
 	_lanes = graph.lanes
 	_n = (graph.nodes as Array).size()
 	var avoid: Dictionary = profile.get("avoid", {})
+	var edges: Dictionary = profile.get("edges", {})      # edge -> times as long
+	var short := String(profile.get("by", "time")) == "length"
 	var fastest := 1.0
 	for e: Dictionary in graph.edges:
 		fastest = maxf(fastest, float(e.speed))
 	reserve_space(maxi(_n, 1))
 	for i in _n:
 		add_point(i, (graph.nodes[i].pos as Vector3) / fastest)
+	costs.resize((graph.lanes as Array).size())
 	for l in (graph.lanes as Array).size():
 		var lane: Dictionary = graph.lanes[l]
 		var e: Dictionary = graph.edges[int(lane.edge)]
+		costs[l] = float(e.length) / (fastest if short else float(e.speed)) * maxf(float(avoid.get(e.cls, 1.0)), 1.0) * maxf(float(edges.get(int(lane.edge), 1.0)), 1.0)
 		if (graph.closed as Dictionary).has(int(lane.edge)):
 			continue
 		var from := int(lane.from)
@@ -33,7 +38,7 @@ func setup(graph: RefCounted, profile: Dictionary) -> void:
 		if not _best.has(key):
 			_best[key] = []
 			connect_points(from, to, false)
-		(_best[key] as Array).append([float(e.length) / float(e.speed) * maxf(float(avoid.get(e.cls, 1.0)), 1.0), l])
+		(_best[key] as Array).append([costs[l], l])
 		if not _of_edge.has(int(lane.edge)):
 			_of_edge[int(lane.edge)] = []
 		if not (_of_edge[int(lane.edge)] as Array).has(key):

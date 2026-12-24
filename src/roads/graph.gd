@@ -191,6 +191,11 @@ func route(from_lane: int, to_lane: int, profile_name: StringName = &"car", prof
 	return r.route(from_lane, to_lane)
 
 
+## s for each lane, for whoever routes under that name. After the first route().
+func costs(profile_name: StringName) -> PackedFloat32Array:
+	return (_routers[profile_name] as Router).costs
+
+
 ## Roadwork, roadblocks. Host only; clients get it through snapshot().
 func set_closed(edge: int, on: bool) -> void:
 	if on:

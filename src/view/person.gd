@@ -19,9 +19,12 @@ const ANKLE := 0.08
 const FIST := Vector3(1.0, 0.62, 1.05)
 const SWITCH := 0.16               # s to blend from one kind of movement to the next
 const TUG := 5                     # Players.TUG
+const READS := 14                  # the phone in the hand
 const SITTING := 0.93               # m from the hips to the top of the hair
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
 
+var glass: Texture2D = null         # what is on our own phone
+var _phone: Node3D = null           # in the hand, once it was out
 var _cig: MeshInstance3D = null     # while on a smoke break
 var skel: Skeleton3D
 var face: MeshInstance3D
@@ -290,7 +293,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				_prone(delta)
 			else:
 				_walk(delta, bool(look.stun))
-	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")))
 	_sling(String(look.get("back", "")))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
@@ -302,12 +305,14 @@ func pose(delta: float, look: Dictionary) -> void:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif _swing_t < 1.0 and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	elif int(look.gesture) > 0 and int(look.gesture) != TUG and int(look.gesture) < 11:
+	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) == READS):
 		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
 	if _cig != null:
 		_cig.visible = int(look.gesture) == 7 and free
+	if _phone != null:
+		_phone.visible = int(look.gesture) in [8, READS] and not bool(look.get("carry", false))
 	if _held != null:
 		_held.visible = free and not bool(look.get("scoped", false))
 	_spring(delta)
@@ -924,6 +929,35 @@ func _blow(delta: float, yaw: float, pitch: float) -> Transform3D:
 	return Transform3D(turn * Basis(Vector3.BACK, lerpf(-0.3, 0.7, hit) * (1.0 - home)) * Basis(Vector3.RIGHT, lerpf(lerpf(0.9, -1.7, hit), -0.6, home)), _at[B.CHEST] + turn * at)
 
 
+## at: its middle. turn: its glass faces +z of it.
+func _show_phone(at: Vector3, turn: Basis) -> void:
+	if _phone == null:
+		_phone = Node3D.new()
+		for i in 2:
+			var m := MeshInstance3D.new()
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mat := StandardMaterial3D.new()
+			if i == 0:
+				var box := BoxMesh.new()
+				box.size = Vector3(0.076, 0.150, 0.009)
+				m.mesh = box
+				mat.albedo_color = Color(0.03, 0.032, 0.036)
+				mat.roughness = 0.35
+			else:
+				var pane := QuadMesh.new()
+				pane.size = Vector2(0.069, 0.138)
+				m.mesh = pane
+				m.position.z = 0.0052
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat.albedo_color = Color.WHITE if glass != null else Color(0.42, 0.56, 0.62)
+				mat.albedo_texture = glass
+			m.material_override = mat
+			_phone.add_child(m)
+		skel.add_child(_phone)
+	_phone.position = at
+	_phone.basis = turn
+
+
 func _punch(delta: float, yaw: float, pitch: float) -> void:
 	_swing_t = minf(_swing_t + delta / 0.34, 1.0)
 	var out := sin(smoothstep(0.0, 1.0, _swing_t) * PI)
@@ -950,7 +984,14 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 				skel.add_child(_cig)
 			_cig.position = _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.13, -0.035)
 			_cig.rotation.y = 0.35 * up
-		8: _arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.13, -0.04, -0.03), Vector3(0.8, -1, 0.1))      # on the phone
+		8:                             # on the phone
+			_arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.13, -0.04, -0.03), Vector3(0.8, -1, 0.1))
+			_show_phone(_at[B.HEAD] + _g[B.HEAD] * Vector3(0.105, 0.045, -0.045), _g[B.HEAD] * Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3.BACK, 0.45))
+		READS:                         # reading it
+			var chest := _at[B.HEAD] + _g[B.CHEST] * Vector3(0.05, -0.20, -0.33)
+			_arm(1, chest + Vector3(0.05, -0.10, 0.05), Vector3(0.7, -1, 0.1))
+			var to := (_at[B.HEAD] + Vector3(0, 0.08, -0.06) - chest).normalized()
+			_show_phone(chest, Basis.looking_at(-to, Vector3.UP))
 		9:                             # hands up
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

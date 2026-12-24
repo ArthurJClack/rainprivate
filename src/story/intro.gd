@@ -58,6 +58,7 @@ var loads: Loads
 var runs: Runs
 var home: Safehouse
 var police: Node
+var phone: Node = null             # src/phone/phone.gd: whoever is done with the first hour gets texts
 var room: Rooms.Room
 var me: Dictionary = {}            # our own: {step, goal, at: [] or [x, y, z], car, ike, no}; {} = not in it
 var messages: Array = []           # ours: [who, text]
@@ -250,6 +251,8 @@ func _finish(peer: int) -> void:
 func _messages(peer: int) -> void:
 	for m: Array in table.messages:
 		Net.calls.send(&"story_msg", m, peer)
+		if phone != null:
+			phone.apps.burnr.call(&"once", peer, "s:" + String(m[0]).to_lower(), String(m[0]).capitalize(), String(m[1]))
 
 
 func _got(x: Array) -> void:

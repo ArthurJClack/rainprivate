@@ -16,6 +16,7 @@ var sheet := Sheet.new()
 var marks: Array = []
 var head := ""                     # what stands over it
 var street := ""
+var turn: Array = []               # [m to it, "LEFT", street], at the wheel with a mark on the map
 var _frame := Control.new()        # cuts off what is outside
 var _top := Control.new()
 var _zoom := ON_FOOT
@@ -52,7 +53,8 @@ func tell(delta: float, at: Vector2, yaw: float, speed: float) -> void:
 	_yaw = 0.0 if bool(Settings.value("hud/north_up")) else snappedf(yaw, 0.005)
 	_at = at
 	sheet.show_at(_at, _yaw, _px(), _mid())
-	var now := [r, head, street]
+	var far := 0 if turn.is_empty() else ceili(float(turn[0]) / 10.0) * 10
+	var now := [r, head, street, far, turn.slice(1)]
 	if now != _now:
 		_now = now
 		queue_redraw()
@@ -89,3 +91,14 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position + Vector2(0, -38 * k), Vector2(r.size.x, 38 * k)), Look.DARK)
 	VFont.draw(self, r.position + Vector2(7, -32) * k, head, 9 * k, Look.INK, 1.3 * k)
 	VFont.draw(self, r.position + Vector2(7, -15) * k, VFont.fit(street, 9 * k, r.size.x - 14 * k), 9 * k, Color(Look.INK, 0.75), 1.3 * k)
+	if turn.is_empty():
+		return
+	var feet := float(turn[0]) * 3.281
+	var how := "NOW" if feet < 90.0 else "%d FT" % (ceili(feet / 50.0) * 50) if feet < 1000.0 else "%.1f MI" % (feet / 5280.0)
+	draw_rect(Rect2(r.position + Vector2(0, -78 * k), Vector2(r.size.x, 36 * k)), Look.DARK)
+	var s := -1.0 if String(turn[1]).ends_with("LEFT") else 1.0
+	var a := r.position + Vector2(18, -60) * k
+	draw_polyline(PackedVector2Array([a + Vector2(-s * 5, 12) * k, a + Vector2(-s * 5, -3) * k, a + Vector2(s * 8, -3) * k]), Look.GO, 3.0 * k)
+	draw_polyline(PackedVector2Array([a + Vector2(s * 3, -9) * k, a + Vector2(s * 9, -3) * k, a + Vector2(s * 3, 3) * k]), Look.GO, 3.0 * k)
+	VFont.draw(self, r.position + Vector2(38, -72) * k, how, 10 * k, Look.GO, 1.5 * k)
+	VFont.draw(self, r.position + Vector2(38, -54) * k, VFont.fit(String(turn[2]), 8 * k, r.size.x - 45 * k), 8 * k, Look.INK, 1.2 * k)

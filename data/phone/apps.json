@@ -1,0 +1,9 @@
+{
+	"_schema": "The apps on the phone (src/phone/phone.gd), in the order they lie on its first page. The code of each is src/phone/apps/<id>/app.gd, its words and numbers data/phone/<id>.json. name = under the icon and over its pages; color = its own, for the icon and what can be pressed; icon = strokes on a 10 x 10 grid like the letters of src/ui/vfont.gd, | between strokes, two digits a point; about = one line for its page in HOW DOES THIS WORK.",
+	"waypoint": {"name": "Waypoint", "color": "3fa66b", "icon": "20 70 72 45 59 25 12 20|42 52 53 43 42", "about": "Finds places and the way there."},
+	"burnr": {"name": "Burnr", "color": "e0673c", "icon": "11 81 86 46 28 26 16 11|33 63|35 55", "about": "Texts and calls. Nobody reads along."},
+	"cedar": {"name": "Cedar Federal", "color": "2f8f83", "icon": "18 88|50 13 83 50|24 28|44 48|64 68|84 88", "about": "The bank."},
+	"swapline": {"name": "Swapline", "color": "d9a62b", "icon": "13 83 62|83 64|86 16 35|16 37", "about": "What people in town are getting rid of."},
+	"puddle": {"name": "Puddle", "color": "4b86d8", "icon": "40 25 17 28 58 67 65 40|72 84 86", "about": "What everybody is talking about."},
+	"scancat": {"name": "ScanCat", "color": "8a63c9", "icon": "18 12 35 55 72 78 48 18|34 35|54 55|27 47|47 67", "about": "The police radio, for people who aren't the police."}
+}

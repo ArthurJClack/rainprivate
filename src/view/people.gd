@@ -22,6 +22,7 @@ static var CLEAN := PackedFloat32Array([0, 0, 0, 0])
 const AHEAD := 0.25                # s a course is followed without news
 
 var clothes: Clothes = null         # who changes when
+var glass: Texture2D = null         # what is on our own phone
 var trying := PackedByteArray()    # what our own player holds up in front of a mirror (src/ui/wardrobe.gd)
 var mates: Dictionary = {}         # car -> who sits beside whoever drives it: src/story/intro.gd
 var world: Origin
@@ -64,6 +65,8 @@ func update(delta: float) -> void:
 		if fleet != null and me.mode == Body.Mode.RIDE:
 			fleet.sit(look, me.ride, me.spot, me.way_t)
 		crowd.show_one(my_id, look, _outfit, true)
+		if glass != null and own() != null and own().glass == null:
+			own().glass = glass
 	var tick := players.view_tick()
 	for id: int in Game.people.ids():
 		if id != my_id:

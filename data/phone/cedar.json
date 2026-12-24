@@ -1,0 +1,12 @@
+{
+	"_schema": "Cedar Federal (src/phone/apps/cedar/app.gd, the money itself is src/economy/bank.gd). start = dollars on a new account. branch = words in the name of an office that is one of theirs or a partner, reach = m from its door at which cash goes in and out, hours = [from, to], days = weekdays, Monday = 0. sums = what can be moved with one press. flag = dollars of cash a day that make the bank write a report, more_than = the most one can send another player a day.",
+	"start": 350,
+	"branch": ["FEDERAL", "TRUST"],
+	"reach": 9.0,
+	"hours": [9, 17],
+	"days": [0, 1, 2, 3, 4, 5],
+	"sums": [20, 100, 500, 2000],
+	"flag": 3000,
+	"more_than": 25000,
+	"rows": 30
+}

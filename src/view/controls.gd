@@ -6,9 +6,15 @@ const Cmd := preload("res://src/actors/cmd.gd")
 const PATH := "res://data/controls.json"
 const HOLD := 0.38                 # s of crouch that means prone
 const GESTURES := ["", "wave", "point", "thumbs_up", "shrug"]
+const PHONE_HAS := ["fire", "aim", "next", "last"]
+const PHONE_PAD := ["wave", "point", "thumbs_up", "shrug", "say_1", "say_2", "say_3", "say_4", "lights", "signal_left", "signal_right", "hazards", "gear_up", "engine", "jump", "crouch"]
+const PHONE_KEYS := {"throttle": KEY_UP, "brake": KEY_DOWN, "steer_left": KEY_LEFT, "steer_right": KEY_RIGHT}
+const READS := 5                   # gestures nobody presses a button for: src/actors/body.gd
+const CALLS := 6
 const PAD_SPEED := 2.9             # rad/s at full stick
 
 static var pad := false           # the last thing touched was a controller
+static var phone := false          # it is in our hand: the wheel, the mouse buttons, the arrows and the d-pad are its own
 static var _names: PackedStringArray = []
 
 var yaw := 0.0
@@ -19,6 +25,7 @@ var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 static var away := false           # a menu is open: nothing we press means anything out there
+var calling := false               # the phone is at our ear
 var riding := false                # in a car: only looking around, and getting out
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
 var cross := Vector2.ZERO          # px it moved since last asked
@@ -72,12 +79,31 @@ static func notice(e: InputEvent) -> void:
 		pad = true
 
 
+## The arrows belong to the phone while it is out, and to the car again after that.
+static func arrows(ours: bool) -> void:
+	phone = not ours
+	for a: String in PHONE_KEYS:
+		var act := StringName("p_" + a)
+		if not InputMap.has_action(act):
+			return
+		var e := InputEventKey.new()
+		e.physical_keycode = PHONE_KEYS[a]
+		if not ours:
+			InputMap.action_erase_event(act, e)
+		elif not InputMap.action_has_event(act, e):
+			InputMap.action_add_event(act, e)
+
+
+static func _ours(a: String) -> bool:
+	return not away and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
+
+
 static func held(a: String) -> bool:
-	return not away and Input.is_action_pressed(StringName("p_" + a))
+	return _ours(a) and Input.is_action_pressed(StringName("p_" + a))
 
 
 static func hit(a: String) -> bool:
-	return not away and Input.is_action_just_pressed(StringName("p_" + a))
+	return _ours(a) and Input.is_action_just_pressed(StringName("p_" + a))
 
 
 ## The first key of an action, for prompts.
@@ -111,7 +137,7 @@ func update(delta: float) -> void:
 	if mapping:
 		cross += stick * 700.0 * delta
 		stick = Vector2.ZERO
-	wheel = held("wheel") and not riding and not mapping
+	wheel = held("wheel") and not riding and not mapping and not phone
 	if wheel and stick.length() > 0.3:
 		wheel_at = stick.normalized()
 	if wheel:
@@ -178,6 +204,7 @@ func command() -> Cmd:
 		c.aim_pitch = pitch
 		c.slot = slot
 		c.buttons = (Cmd.B.ENTER if held("enter") else 0) | (Cmd.B.FIRST if first_person else 0)
+		c.gesture = _with_phone()
 		return c
 	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
 		if held(a[0]):
@@ -206,4 +233,13 @@ func command() -> Cmd:
 	for g in range(1, GESTURES.size()):
 		if held(GESTURES[g]) and not (talking and pad):
 			c.gesture = g
+	if phone:
+		c.buttons &= ~(Cmd.B.SPRINT | Cmd.B.AIM)
+		c.slot = 0
+		c.hands = 0
+		c.gesture = _with_phone()
 	return c
+
+
+func _with_phone() -> int:
+	return 0 if not phone else CALLS if calling else READS

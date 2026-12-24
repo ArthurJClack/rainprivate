@@ -1,0 +1,33 @@
+{
+	"_schema": "Swapline (src/phone/apps/swapline/app.gd): things people in town sell each other. ads = how many are up at once, days = [least, most] game days one stays up. clothes and cars = share of them. worn = [least, most] of the new price for clothes, least_pay = what a seller will go down to, as a part of what they ask: from the greedy to the ones who want it gone. car = [least, most] of the price of data/security.json for one with papers, no_title for one without. text: what an ad says, by kind; {what} the thing. sell: how one asks for one's own things: id -> name, k = times what it is worth, h = game hours it takes on average until somebody bites; most = own ads at once; gives_up = game hours after which it comes back. reach = m from the door or the car at which one has it.",
+	"ads": 16,
+	"days": [0.4, 2.2],
+	"cars": 0.3,
+	"worn": [0.35, 0.75],
+	"least_pay": [0.97, 0.68],
+	"car": [0.55, 0.9],
+	"no_title": [0.2, 0.34],
+	"untitled": 0.35,
+	"reach": 3.2,
+	"most": 4,
+	"gives_up": 20.0,
+	"sell": {
+		"gone": {"name": "WANT IT GONE", "k": 0.32, "h": 0.8},
+		"fair": {"name": "FAIR", "k": 0.5, "h": 2.6},
+		"proud": {"name": "KNOW WHAT I'VE GOT", "k": 0.72, "h": 9.0}
+	},
+	"sell_car": {"gone": 0.5, "fair": 0.68, "proud": 0.85},
+	"text": {
+		"clothes": ["Worn twice. Doesn't fit since the winter.", "My ex left this. I want it out of the apartment.", "Good as new. Smoke free home, one cat.", "Bought it for a trip that never happened.", "Too small. You know how dryers are.", "Clearing out the closet, everything has to go.", "Warm. Smells a little like a boat.", "No holds, no trades, no \"is this available\"."],
+		"car": ["Runs. New battery. I just don't drive anymore.", "Clean title, one owner, that's me.", "Moving away, can't take it. My loss, your gain.", "Passed its test in spring. Radio sticks.", "Garage kept. OK, carport kept.", "Selling for my dad. He hasn't been told yet."],
+		"no_title": ["No title, no questions. Cash price, take it as it sits.", "Papers got lost in a flood. Runs great.", "Priced to go TODAY. Don't ask about the paperwork."]
+	},
+	"answers": {
+		"deal": ["Fine. ${n}. Buy it before I think about it.", "OK ${n}, but you come to me.", "${n} works. It's yours."],
+		"no": ["Not for that. I could do ${n}.", "Lowest is ${n}, and that hurts.", "Come on. ${n} and we're good."],
+		"lol": ["lol no", "Is this a joke?", "I'd rather keep it."],
+		"sold": ["It's by the door, {place}. Just take it.", "Left it out front at {place}.", "Bag on the handle at {place}. Enjoy."],
+		"sold_car": ["Keys are in it. {place}.", "It's at the curb, {place}. Be nice to her.", "Parked it at {place}. Not my problem anymore."],
+		"bought": ["Got it, thanks! ${n} is on its way.", "Picked it up. Sent you ${n}.", "Love it. ${n} sent."]
+	}
+}

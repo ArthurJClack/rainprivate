@@ -411,6 +411,19 @@ func make_own(peer: int, r: Cars.Row) -> void:
 	cars._keep(r)
 
 
+## It isn't theirs any more: sold.
+func give_up(key: String) -> void:
+	var r: Cars.Row = cars.rows.get(int((_state.own as Dictionary).get(key, 0)))
+	(_state.own as Dictionary).erase(key)
+	(_state.lost as Dictionary).erase(key)
+	if r != null:
+		r.theft.erase("mine")
+		cars._keep(r)
+	for peer: int in players.bodies:
+		if Wallet.key_of(peer) == key:
+			_tell_own(peer)
+
+
 func call_car(peer: int) -> void:
 	if not Net.is_host() or not players.bodies.has(peer):
 		return

@@ -15,6 +15,7 @@ const Cargo := preload("res://src/ui/cargo_hud.gd")
 const StoryHud := preload("res://src/ui/story_hud.gd")
 const TheftHud := preload("res://src/ui/theft_hud.gd")
 const Hints := preload("res://src/ui/hints.gd")
+const PhoneHud := preload("res://src/ui/phone_hud.gd")
 const Pause := preload("res://src/ui/pause.gd")
 const Wardrobe := preload("res://src/ui/wardrobe.gd")
 const SHOW := ["full", "less", "none"]
@@ -33,13 +34,14 @@ var story := StoryHud.new()
 var theft := TheftHud.new()
 var hints := Hints.new()
 var wardrobe := Wardrobe.new()
+var phone := PhoneHud.new()
 var pause := Pause.new()
 var _bare := false
 
 
 func _ready() -> void:
 	pause.hints = hints
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, big, wardrobe, pause]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, big, phone, wardrobe, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -51,9 +53,9 @@ func apply() -> void:
 	var s := String(Settings.value("hud/show"))
 	for c: Control in [small, cargo, radio]:
 		c.visible = s == "full"
-	for c: Control in [police, job, foot, car, prompts, theft, story, hints]:
+	for c: Control in [police, job, foot, car, prompts, theft, story, hints, phone]:
 		c.visible = s != "none"
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, phone]:
 		c.queue_redraw()
 
 
@@ -68,7 +70,7 @@ func bare(on: bool) -> void:
 	_bare = on
 	apply()
 	if on:
-		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints]:
+		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, phone]:
 			c.visible = false
 
 

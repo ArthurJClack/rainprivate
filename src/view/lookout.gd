@@ -16,6 +16,7 @@ const Streets := preload("res://src/roads/streets.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Chart := preload("res://src/ui/chart.gd")
 const Look := preload("res://src/ui/look.gd")
+const Cameras := preload("res://src/police/cameras.gd")
 const Cost := preload("res://src/core/cost.gd")
 const FAR := 170.0                 # m police are made out from
 const HEARD := 130.0               # m to a siren
@@ -36,6 +37,10 @@ var theft: Theft = null
 var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
+var turns: Array = []              # src/roads/streets.gd turns()
+var cameras: Cameras = null
+var _style := "fast"
+var _styles: Dictionary = {}
 var street := ""
 var _seen: Dictionary = {}         # id -> s when last seen
 var _asks: Array = []              # ids still to look at in this round
@@ -128,6 +133,7 @@ func _find_way(delta: float, me: Body) -> bool:
 		if way.is_empty():
 			return false
 		way = PackedVector3Array()
+		turns = []
 		_goal = Vector3.INF
 		return true
 	if crew != null and to == crew.own() and Vector2(at.x - to.x, at.z - to.z).length() < 12.0:
@@ -137,14 +143,44 @@ func _find_way(delta: float, me: Body) -> bool:
 	_wait = 0.4
 	var p := Streets.progress(way, at) if way.size() > 1 else Vector2(INF, 0)
 	left = p.y
-	if to.distance_to(_goal) < 5.0 and p.x < OFF:
+	if to.distance_to(_goal) < 5.0 and p.x < OFF and _style == String(Settings.value("map/route")):
 		return false
 	_wait = 1.0
 	_goal = to
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
-	way = Streets.way(town.graph, at, to, -Basis(r.q).z if r != null else Vector3.ZERO)
+	var style := String(Settings.value("map/route"))
+	way = Streets.way(town.graph, at, to, -Basis(r.q).z if r != null else Vector3.ZERO, &"car" if style == "fast" else StringName("map_" + style), _profile(style))
+	turns = Streets.turns(town.graph, way)
+	_style = style
 	left = Streets.progress(way, at).y if way.size() > 1 else at.distance_to(to)
 	return true
+
+
+## How the map app was told to pick: data/phone/waypoint.json. Streets with a plate reader count for longer where it says so.
+func _profile(style: String) -> Dictionary:
+	if style == "fast":
+		return {}
+	if _styles.is_empty():
+		_styles = (JSON.parse_string(FileAccess.get_file_as_string("res://data/phone/waypoint.json")) as Dictionary).styles
+	var s: Dictionary = _styles.get(style, {})
+	if s.is_empty() or float(s.readers) <= 1.0 or cameras == null:
+		return s
+	if not s.has("edges"):
+		s.edges = {}
+		for c: Cameras.Cam in cameras.list:
+			if c.kind == Cameras.K.READER:
+				var n := Streets.nearest(town.graph, c.at)
+				if not n.is_empty():
+					s.edges[int(n.edge)] = float(s.readers)
+	return s
+
+
+## The next one on the way: [m to it, "LEFT", street], [] = straight on until the end.
+func next_turn() -> Array:
+	for t: Array in turns:
+		if float(t[0]) < left - 4.0:
+			return [left - float(t[0]), t[1], t[2]]
+	return []
 
 
 ## A few at a time: is there anything between us and them?
