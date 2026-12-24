@@ -54,11 +54,11 @@ $env:RAINSHADOW_SERVER_HOME = ""
 $env:RAINSHADOW_FEED = ""
 $there = "$env:ProgramData\RainshadowServer"
 New-Item -ItemType Directory -Force $there | Out-Null
-Set-Content -NoNewline "$there\feed.txt" "$(([Uri]"$root\feed").AbsoluteUri)/manifest.json"
+[IO.File]::WriteAllText("$there\feed.txt", ([Uri]"$root\feed").AbsoluteUri + "/manifest.json")
 $env:RAINSHADOW_SERVER_HOME = $there
 $i = Start-Process $Exe -ArgumentList "install" -PassThru
-if (-not $i.WaitForExit(120000)) { $i.Kill(); throw "FAIL: installing hangs" }
-if ($i.ExitCode -ne 0) { throw "FAIL: installing ended with $($i.ExitCode)" }
+if (-not $i.WaitForExit(120000)) { $i.Kill(); Get-Content "$there\launcher.log" -ErrorAction SilentlyContinue | Out-Host; throw "FAIL: installing hangs" }
+if ($i.ExitCode -ne 0) { Get-Content "$there\launcher.log" -ErrorAction SilentlyContinue | Out-Host; throw "FAIL: installing ended with $($i.ExitCode)" }
 Until "the service runs the world" 240 { (Order "who") -match "^0 of" }
 $w = Get-CimInstance Win32_Process -Filter "Name='Rainshadow-game.exe'"
 $who = (Invoke-CimMethod -InputObject $w -MethodName GetOwner).User

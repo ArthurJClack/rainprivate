@@ -51,10 +51,10 @@ static class Server
         }
         catch (Exception e)
         {
+            if (Directory.Exists(home))
+                Try(delegate { Launcher.Setup(home); Launcher.Log("server: " + e); });
             if (what == "" || what == "install" || what == "remove")
                 MessageBox.Show(e.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else
-                Try(delegate { Launcher.Log("server: " + e); });
             return 1;
         }
     }

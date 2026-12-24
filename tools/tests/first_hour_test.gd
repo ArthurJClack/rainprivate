@@ -154,6 +154,8 @@ func _ashore() -> bool:
 ## Away from the truck: down Front Street and round some blocks.
 func _escape() -> bool:
 	var r := _ikes()
+	# It waits for whoever drives past its place.
+	await _until(func() -> bool: return story._row(story.groups[0], "repo") != null, 10.0)
 	var t: Cars.Row = story._row(story.groups[0], "repo")
 	check(t != null and t.npc, "the repo truck is up the street")
 	var most := [0.0, INF]
