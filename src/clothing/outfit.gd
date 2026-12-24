@@ -1,15 +1,15 @@
 extends RefCounted
 ## What someone wears and looks like. The body (skin, hair, build, beard) comes from a number, the same on every machine. What
-## they wear is a set: ten slots from the skin out, three bytes each (piece, color, pattern: data/clothing), made from the
+## they wear is a set: twelve slots from the skin out, three bytes each (piece, color, pattern: data/clothing), made from the
 ## same number unless src/clothing/clothes.gd was told something else. `says` is what a witness can tell: only what is on top.
 
 const Ids := preload("res://src/core/ids.gd")
 const NUMBERS := 0xffffff00        # person numbers from here on are players
 const STORY := 0x4000000           # person numbers from here to twice that: src/story/cast.gd
 const DIR := "res://data/clothing/"
-const SLOTS := ["base", "mid", "outer", "armor", "legs", "feet", "head", "eyes", "hands", "extra"]
-enum { BASE, MID, OUTER, ARMOR, LEGS, FEET, HEAD, EYES, HANDS, EXTRA }
-const BYTES := 30                  # of a set
+const SLOTS := ["base", "mid", "outer", "armor", "legs", "feet", "head", "eyes", "hands", "extra", "face", "helmet"]
+enum { BASE, MID, OUTER, ARMOR, LEGS, FEET, HEAD, EYES, HANDS, EXTRA, FACE, HELMET }
+const BYTES := 36                  # of a set
 const PATTERNS := ["plain", "plaid", "stripes", "camo", "knit", "quilted", "hivis", "check", "denim", "leather"]
 const PATTERN_WORDS := {"plaid": "plaid", "stripes": "striped", "camo": "camo", "check": "checked"}
 const SKIN := ["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"]
@@ -81,6 +81,27 @@ static func real(x: Variant) -> bool:
 		return false
 	var p: Dictionary = by_n.get(x[0], {})
 	return not p.is_empty() and (p.colors as Array).has(color_n.get(x[1], "")) and x[2] >= 0 and x[2] < PATTERNS.size() and (p.pats as Array).has(PATTERNS[x[2]])
+
+
+const HEADS := [HEAD, EYES, FACE, HELMET]
+
+static func zones_of(p: Dictionary) -> Array:
+	return p.get("zones", {"head": ["head"], "eyes": ["eyes"]}.get(p.slot, []))
+
+
+## Why that doesn't go with what is on already, "" = it does. x: [piece, color, pattern].
+static func clash(wear: PackedByteArray, x: Array) -> String:
+	var p: Dictionary = by_n[int(x[0])]
+	var slot := SLOTS.find(String(p.slot))
+	if not slot in HEADS or bool(p.get("thin", false)):
+		return ""
+	for i: int in HEADS:
+		var q := at(wear, i)
+		if i == slot or q.is_empty() or bool(q.get("thin", false)):
+			continue
+		if zones_of(p).any(func(z: String) -> bool: return zones_of(q).has(z)):
+			return ("NOT OVER THE %s" if slot == HELMET or slot == FACE and i != HELMET else "NOT UNDER THE %s") % String(q.name)
+	return ""
 
 
 ## "RED PLAID FLANNEL"

@@ -413,6 +413,8 @@ func _compare(c: Cam, x: Dictionary, at: Vector3, now: float) -> void:
 	var plate := String(x.plates[0]) if not (x.plates as Array).is_empty() else ""
 	if (x.desc as Dictionary).is_empty() and plate == "":
 		return
+	if police.identity != null:
+		police.identity.seen(f, x.desc)
 	for case: Book.Case in f.book.cases:
 		if case.state == Book.State.CHASE or not f.book.recognized(case, x.desc, x.car, at, now, plate):
 			continue

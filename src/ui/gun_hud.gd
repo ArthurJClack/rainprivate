@@ -2,6 +2,7 @@ extends Control
 ## What a gun needs on screen: the crosshair as wide as the bullets go, a mark for a hit, ammo, health when it isn't full,
 ## where a hit came from, the wheel, a scope. Redraws on change.
 
+const Masks := preload("res://src/clothing/masks.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -12,6 +13,16 @@ const LOW := Color(1.0, 0.45, 0.25)
 const DARK := Color(0.02, 0.03, 0.03, 0.55)
 const WHEEL := [Arms.Slot.FISTS, Arms.Slot.HAND_A, Arms.Slot.HAND_B, Arms.Slot.MELEE, Arms.Slot.LONG_B, Arms.Slot.LONG_A]      # clockwise from the top
 
+var covers: Array = []:            # what is on the mask button's wheel, [[bit, in place], ...]: src/clothing/masks.gd
+	set(v):
+		if v != covers:
+			covers = v
+			queue_redraw()
+var picks := -1:
+	set(v):
+		if v != picks:
+			picks = v
+			queue_redraw()
 var _now: Dictionary = {}
 var _mark := 0.0                   # s left of the hit mark
 var _mark_down := false
@@ -84,6 +95,8 @@ func _draw() -> void:
 		VFont.draw(self, Vector2(mid.x - VFont.width("YOU'RE DOWN", 30 * k) * 0.5, mid.y - 60 * k), "YOU'RE DOWN", 30 * k, LOW, 2.5 * k)
 	if _now.wheel:
 		_wheel(mid, k)
+	elif not covers.is_empty():
+		_covers(mid, Look.k(self))
 	Cost.end(&"gun_hud", t0)
 
 
@@ -137,6 +150,21 @@ func _edges(bad: float, k: float) -> void:
 	draw_polygon([Vector2(s.x, 0), Vector2(s.x - w, h), Vector2(s.x - w, s.y - h), s], [c, clear, clear, c])
 	draw_polygon([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x - w, h), Vector2(w, h)], [c, c, clear, clear])
 	draw_polygon([Vector2(0, s.y), s, Vector2(s.x - w, s.y - h), Vector2(w, s.y - h)], [c, c, clear, clear])
+
+
+func _covers(mid: Vector2, k: float) -> void:
+	var n := covers.size()
+	for i in n:
+		var a := i * TAU / n - PI * 0.5
+		var on := i == picks
+		draw_arc(mid, 128 * k, a - PI / n + 0.04, a + PI / n - 0.04, 24, Color(0.75, 0.8, 0.78, 0.30) if on else DARK, 72 * k)
+		var at := mid + Vector2.from_angle(a) * 128 * k
+		var t: String = Masks.NAMES[covers[i][0]]
+		VFont.draw(self, at - Vector2(VFont.width(t, 10 * k) * 0.5, 9 * k), t, 10 * k, INK, 1.3 * k)
+		var s := "ON" if bool(covers[i][1]) else "OFF"
+		if int(covers[i][0]) in [Masks.MASK, Masks.VISOR, Masks.HOOD]:
+			s = "UP" if bool(covers[i][1]) != (int(covers[i][0]) == Masks.VISOR) else "DOWN"
+		VFont.draw(self, at + Vector2(-VFont.width(s, 8 * k) * 0.5, 7 * k), s, 8 * k, LOW if bool(covers[i][1]) else Color(INK, 0.6), 1.1 * k)
 
 
 func _wheel(mid: Vector2, k: float) -> void:

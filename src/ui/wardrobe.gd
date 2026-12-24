@@ -4,6 +4,7 @@ extends Control
 ## Left and right change the kind of clothes, up and down the piece. Along the bottom: what it is good for and what a
 ## witness would say. src/clothing/clothes.gd has the last word.
 
+const Masks := preload("res://src/clothing/masks.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
 const Outfit := preload("res://src/clothing/outfit.gd")
@@ -11,7 +12,7 @@ const Clothes := preload("res://src/clothing/clothes.gd")
 const Players := preload("res://src/actors/players.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Cost := preload("res://src/core/cost.gd")
-const NAMES := ["SHIRTS", "SWEATERS", "JACKETS", "ARMOR", "PANTS", "SHOES", "HATS", "GLASSES", "GLOVES", "EXTRAS"]
+const NAMES := ["SHIRTS", "SWEATERS", "JACKETS", "ARMOR", "PANTS", "SHOES", "HATS", "GLASSES", "GLOVES", "EXTRAS", "MASKS", "HELMETS"]
 const SAVED := -1                  # the tab with the outfits
 const ROW := 26.0
 const SHOWN := 11                  # rows at once
@@ -100,8 +101,13 @@ func rows() -> Array:
 		var x: Array = from[i][0]
 		if Outfit.by_n[int(x[0])].slot == Outfit.SLOTS[tab]:
 			var w := now.duplicate()
-			Outfit.put_raw(w, x)
-			out.append(["buy" if place == Clothes.Place.SHOP else "put", i, Outfit.title(x), int(from[i][1]), w])
+			var no := Outfit.clash(now, x)
+			if no == "":
+				Outfit.put_raw(w, x)
+			if place == Clothes.Place.SHOP:
+				out.append(["buy", i, Outfit.title(x), int(from[i][1]), w])
+			else:
+				out.append(["put" if no == "" else "", i, Outfit.title(x) + ("" if no == "" else "  " + no), 0, w])
 	return out
 
 
@@ -250,6 +256,7 @@ func _numbers(w: PackedByteArray, k: float) -> void:
 		y += 19.0 * k
 	var id := Players.id_of(Net.my_peer())
 	var says: Dictionary = Outfit.look(Outfit.number_of(id), w).says
+	Masks.hide(0, says, w)
 	says.erase("face")
 	y += 6.0 * k
 	for l in VFont.wrap("A WITNESS SAYS: " + Memory.words(says).to_upper(), 10 * k, 384 * k):

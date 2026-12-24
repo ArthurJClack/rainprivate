@@ -1,10 +1,12 @@
 {
 	"_schema": "A traffic stop, what is said through the window (src/police/window.gd). start = how suspicious they are to begin with, by reason. bribe = [$ that change hands at least, more when they already suspect something]. says = what the player can answer: words on the prompt, {n} = the bribe. lines = what the officer says, by moment.",
-	"start": {"speeding": 0.1, "lights": 0.1, "lamp": 0.12, "red_light": 0.14, "cargo": 0.45, "look": 0.4, "plate": 0.6},
+	"start": {"speeding": 0.1, "lights": 0.1, "lamp": 0.12, "red_light": 0.14, "cargo": 0.45, "look": 0.4, "plate": 0.6, "mask": 0.35},
 	"bribe": [60, 80],
 	"says": {"papers": "HAND OVER YOUR PAPERS", "talk": "TALK YOUR WAY OUT", "bribe": "SLIP THEM ${n}", "silent": "SAY NOTHING", "let": "GO AHEAD, LOOK", "refuse": "NOT WITHOUT A WARRANT"},
 	"lines": {
 		"license": ["License. Engine off, hands on the wheel.", "Evening. License, please."],
+		"license_mask": ["Interesting thing to drive in. Face and license, please.", "Bit early for a costume. License."],
+		"fake": ["Nice try. The stamp is upside down. Out of the car!", "This person died in March. Hands! Out!"],
 		"license_speeding": ["Know how fast that was? License.", "In a hurry? License, please."],
 		"license_lights": ["You're driving in the dark, you know that? License.", "Forgot your lights? License, please."],
 		"license_lamp": ["You've got a dead headlight. License.", "One of your lights is out. License, please."],

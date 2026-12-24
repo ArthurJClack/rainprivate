@@ -21,6 +21,7 @@ const Cost := preload("res://src/core/cost.gd")
 static var CLEAN := PackedFloat32Array([0, 0, 0, 0])
 const AHEAD := 0.25                # s a course is followed without news
 
+var masks: Masks = null
 var clothes: Clothes = null         # who changes when
 var glass: Texture2D = null         # what is on our own phone
 var trying := PackedByteArray()    # what our own player holds up in front of a mirror (src/ui/wardrobe.gd)
@@ -45,6 +46,8 @@ func _ready() -> void:
 		crowd.shift(by))
 	if clothes != null:
 		clothes.changed.connect(crowd.redress)
+	if masks != null:
+		masks.changed.connect(crowd.redress)
 	add_child(crowd)
 	crowd.made.connect(_name)
 
@@ -74,8 +77,6 @@ func update(delta: float) -> void:
 	if fleet != null:
 		_drivers()
 	for id: int in shown:
-		if not Players.is_city(id):
-			(shown[id] as Person).bandana(Masks.on.has(id))
 		var s: PackedFloat32Array = Clothes.soiled.get(id, CLEAN)
 		(shown[id] as Person).soil(s[0], s[1], s[2], s[3])
 	for id: int in crowd.finish():
@@ -127,8 +128,8 @@ func _outfit(id: int) -> Dictionary:
 	if Cast.is_one(id) and bool(Person.Outfit._cast()[Cast.role_of(id)].get("uniform", false)):
 		return Person.Outfit.uniform(Person.Outfit.number_of(id))
 	if not trying.is_empty() and id == Players.id_of(Net.my_peer()):
-		return Outfit.look(Outfit.number_of(id), trying)
-	return Clothes.look(id)
+		return Masks.dress(id, Outfit.look(Outfit.number_of(id), trying), trying)
+	return Masks.dress(id, Clothes.look(id))
 
 
 ## Our own, in something else for a moment. Empty: in what they wear.

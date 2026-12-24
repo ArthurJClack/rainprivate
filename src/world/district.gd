@@ -37,13 +37,14 @@ const Town := preload("res://src/traffic/town.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const Clothes := preload("res://src/clothing/clothes.gd")
+const Identity := preload("res://src/identity/identity.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -67,6 +68,7 @@ var minds: Minds = null            # what they notice and say
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
+var identity: Identity = null      # who the police think somebody is
 var clothes: Clothes = null        # who wears what
 var security: Security = null      # whose the parked cars are, and their locks
 var theft: Theft = null            # cloners, trackers, cars of one's own
@@ -221,9 +223,13 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if home != null:
 		home.rested.connect(clothes.rested)
 	to.add_child(clothes)
+	identity = Identity.new()
+	for part: String in ["players", "masks", "clothes", "police", "minds", "residents", "interiors", "theft", "weather"]:
+		identity.set(part, get(part))
+	to.add_child(identity)
 	if residents != null:
 		phone = Phone.new()
-		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather"]:
+		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity"]:
 			phone.set(part, get(part))
 		to.add_child(phone)
 		if story != null:

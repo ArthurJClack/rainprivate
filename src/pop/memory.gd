@@ -146,6 +146,8 @@ static func words(desc: Dictionary) -> String:
 		out += ", beard"
 	if desc.has("eyes"):
 		out += ", %s" % desc.eyes
+	if String(desc.get("mask", "")) != "":
+		out += ", %s" % (String(desc.mask) if String(desc.mask) == "hood up" else "a %s on" % desc.mask)
 	if desc.has("bag"):
 		out += ", with %s" % desc.bag
 	if desc.has("blood"):

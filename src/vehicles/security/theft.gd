@@ -14,6 +14,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Residents := preload("res://src/pop/residents.gd")
+const Aliases := preload("res://src/identity/aliases.gd")
 const Dossier := preload("res://src/police/dossier.gd")
 const Book := preload("res://src/police/book.gd")
 const Police := preload("res://src/police/police.gd")
@@ -398,6 +399,7 @@ func make_own(peer: int, r: Cars.Row) -> void:
 	_state.own[key] = r.id
 	(_state.lost as Dictionary).erase(key)
 	r.theft.mine = key
+	r.theft.reg = int(Aliases.of(key).use)      # whose name is on the papers
 	r.theft.erase("app")
 	r.theft.tier = _tier(r)
 	r.owner = -1

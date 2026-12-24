@@ -14,7 +14,6 @@ const Memory := preload("res://src/pop/memory.gd")
 const Talk := preload("res://src/pop/talk.gd")
 const Days := preload("res://src/pop/days.gd")
 const Clothes := preload("res://src/clothing/clothes.gd")
-const Masks := preload("res://src/clothing/masks.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Players := preload("res://src/actors/players.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -59,6 +58,7 @@ var combat: Combat
 var cars: Cars
 var doors: Doors = null
 var memory: Memory
+var strange := Callable()          # peer -> do they hide their face where nobody does: src/identity/identity.gd
 var talk: Talk
 var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
@@ -133,9 +133,6 @@ static func worn(id: int) -> Dictionary:
 	var says := Clothes.says(id)
 	if Bags.carries.has(id):
 		says.bag = Bags.carries[id]
-	if Masks.on.has(id):               # what is behind it can't be told
-		for k: String in Masks.HIDES:
-			says.erase(k)
 	return says
 
 
@@ -453,6 +450,11 @@ func _notice(l: Life) -> void:
 					return
 				if float(l.one.traits.social) > 0.45:
 					say(l, talk.line(l.one.slot, "gun"))
+		elif d < 10.0 and strange.is_valid() and bool(strange.call(peer)) and _may(l, "mask", 45.0) and sees(l, b) > 0.0:
+			l.gaze = b.at()
+			l.gaze_t = 3.5
+			if float(l.one.traits.social) > 0.4:
+				say(l, talk.line(l.one.slot, "masked"))
 		elif d < 12.0 and _may(l, "face%d" % peer, 2.0):
 			_know(l, b, peer, how)
 

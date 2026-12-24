@@ -1,12 +1,12 @@
 # Clothing
 
 `src/clothing/`: `outfit.gd` (what a set of clothes is, and what it looks like in words and numbers), `clothes.gd` (who wears
-what, and what the day does to it), `masks.gd` (the bandana). Drawing: `src/view/person_mesh.gd`, `src/render/person.gdshader`.
+what, and what the day does to it), `masks.gd` (what is over the face: identity.md). Drawing: `src/view/person_mesh.gd`, `src/render/person.gdshader`.
 Screen: `src/ui/wardrobe.gd`. Test: `clothing`. Pictures: `res://tools/shots/clothes.tscn`.
 
 ## A set
-Ten slots from the skin out: base, mid, outer, armor, legs, feet, head, eyes, hands, extra. Three bytes each (piece, color,
-pattern), 30 bytes in all. That is what goes over the network, into the save and into `Outfit.look()`, which makes the parts
+Twelve slots from the skin out: base, mid, outer, armor, legs, feet, head, eyes, hands, extra, face, helmet. Three bytes each (piece, color,
+pattern), 36 bytes in all. That is what goes over the network, into the save and into `Outfit.look()`, which makes the parts
 for the mesh and `says`, the words of a witness.
 
 What somebody wears comes from their number (`Outfit.dressed(number, kit, cold, wet)`) unless `clothes.gd` was told something
@@ -37,4 +37,4 @@ trunk of one's own car the outfits, in an open shop (outfitters, tailors, shoes,
 clothes, pawn shops for armor) today's stock (the same for everybody, new every day). The host
 checks the place, the money and that the piece exists. What is tried on in the screen is only on our own machine.
 
-Not in yet: gloves and fingerprints (2.12), outfits that let one pass as staff (`passes`, 2.12), stolen clothes (2.19).
+Not in yet: gloves and fingerprints, outfits that let one pass as staff (`passes`), stolen clothes (2.19).

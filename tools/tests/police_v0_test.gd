@@ -16,6 +16,8 @@ const Pilot := preload("res://src/vehicles/pilot.gd")
 const Days := preload("res://src/pop/days.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
+const Outfit := preload("res://src/clothing/outfit.gd")
 const OUT := "user://tests/police.json"
 const AT := Vector3(-70, 5.2, 70)              # 1st Avenue, in the middle of a block
 const M := Residents.M
@@ -269,9 +271,19 @@ func _caught() -> void:
 	check(police.units.all(func(u: Object) -> bool: return u.state in [S.LOST, S.POST] or u.row.trip != null and u.row.windows & 96 == 0), "and everyone drives on")
 
 
+## Nothing on the head: a cap is enough for a short look not to give a face (src/clothing/masks.gd).
+func _bare() -> void:
+	var id := Players.id_of(1)
+	var w := Clothes.wear(id).duplicate()
+	for slot in [Outfit.HEAD, Outfit.EYES, Outfit.FACE, Outfit.HELMET]:
+		w[slot * 3] = 0
+	Clothes.sets[id] = w
+
+
 ## Seen, then out of sight and away.
 func _away() -> void:
 	await _calm()
+	_bare()
 	await _robbery()
 	await _until(func() -> bool: return police.heat_of(1) == 2 and bool(police.me.seen), 120.0)
 	check(police.heat_of(1) == 2, "they come and see us")
@@ -442,7 +454,7 @@ func _guest() -> void:
 	me = play.players.mine()
 	var x := {"heat": 0, "lights": false, "officers": 0, "note": "", "door": 999.0, "cuff": 0.0, "seen": false}
 	var t0 := Time.get_ticks_msec()
-	while notes.is_empty() and Time.get_ticks_msec() - t0 < 150_000:
+	while not notes.has("arrested") and Time.get_ticks_msec() - t0 < 150_000:
 		await get_tree().physics_frame
 		if not is_instance_valid(police):      # the host is gone
 			get_tree().quit()
@@ -456,7 +468,7 @@ func _guest() -> void:
 		for id: int in Game.people.ids():
 			n += int(Officer.is_one(id))
 		x.officers = maxi(int(x.officers), n)
-	x.note = notes[0] if not notes.is_empty() else ""
+	x.note = "arrested" if notes.has("arrested") else str(notes)
 	await _wait(4.5)
 	x.door = me.at().distance_to(police.forces[0].door)
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)

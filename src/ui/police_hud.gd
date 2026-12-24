@@ -9,7 +9,8 @@ const INK := Color(0.92, 0.94, 0.92)
 const LOW := Color(1.0, 0.45, 0.25)
 const BLUE := Color(0.42, 0.62, 1.0)
 const DARK := Color(0.02, 0.03, 0.03, 0.55)
-const WORDS := {"arrested": "ARRESTED", "lost": "YOU LOST THEM", "pull": "PULL OVER", "ticket": "YOU'RE FREE TO GO", "warning": "A WARNING", "paid": "THEY SAW NOTHING", "seized": "THEY FOUND IT", "ran": "", "down": ""}
+const WORDS := {"arrested": "ARRESTED", "lost": "YOU LOST THEM", "pull": "PULL OVER", "ticket": "YOU'RE FREE TO GO", "warning": "A WARNING", "paid": "THEY SAW NOTHING", "seized": "THEY FOUND IT", "ran": "", "down": "", "known": "THEY KNOW IT'S YOU", "burned": "THAT NAME IS BURNED", "masked": "SOMEBODY CALLED IT IN"}
+const SUBS := {"burned": "YOUR PAPERS ARE WORTH NOTHING NOW", "masked": "PEOPLE DON'T COVER THEIR FACE IN HERE"}
 
 var police: Node = null            # src/police/police.gd
 var cameras: Node = null           # src/police/cameras.gd
@@ -27,6 +28,10 @@ func _ready() -> void:
 func note(what: String, sum: int) -> void:
 	_note = String(WORDS.get(what, ""))
 	_sub = "THEY TOOK YOUR GUNS%s" % (" AND A $%d FINE" % sum if sum > 0 else "") if what == "arrested" else ({"ticket": "$%d TICKET", "paid": "$%d LIGHTER"}[what] % sum if what in ["ticket", "paid"] and sum > 0 else "")
+	if SUBS.has(what):
+		_sub = SUBS[what]
+	elif what == "known" and police != null and sum < police.forces.size():
+		_sub = "%s HAS YOUR FACE" % String(police.forces[sum].row.short).to_upper()
 	_left = 4.5 if what == "arrested" else 3.0
 	queue_redraw()
 
@@ -89,7 +94,7 @@ func _known(k: float) -> void:
 		var list: Array = a[2]
 		var h := 9.0 * k
 		var rows := maxi(list.size(), 1) + 2
-		var t := "%s KNOWS" % a[0]
+		var t := ("%s KNOWS YOU" if a.size() > 5 and bool(a[5]) else "%s: UNKNOWN SUSPECT") % a[0]
 		var why := "FOR %s" % String(a[3]).to_upper()
 		var helps := String(a[4]).to_upper()
 		var many := (_now[5] as Array).size() > 1

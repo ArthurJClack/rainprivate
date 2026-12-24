@@ -1,6 +1,6 @@
 extends Node
 ## Who wears what, and what the day does to it. The host keeps every player's clothes, closet and six saved outfits with
-## the world, and says what somebody has on when it changes (a set, 30 bytes). Residents dress themselves: which kit and
+## the world, and says what somebody has on when it changes (a set, 36 bytes). Residents dress themselves: which kit and
 ## for what weather is one byte each. How wet, dirty, bloody and torn people are goes out once a second.
 ##
 ##   rain -> wet -> cold -> breath comes back slower. A dry layer, a roof and time help.
@@ -11,6 +11,7 @@ extends Node
 ## Everyone who has to know what a person looks like asks says() or look() here. docs/systems/clothing.md
 
 const Outfit := preload("res://src/clothing/outfit.gd")
+const Masks := preload("res://src/clothing/masks.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Residents := preload("res://src/pop/residents.gd")
@@ -38,6 +39,7 @@ enum Place { NONE, HOME, TRUNK, SHOP }
 enum { WET, DIRT, BLOOD, TORN }
 
 signal changed(id: int)            # somebody looks different
+signal refitted(id: int, before: PackedByteArray)      # host: a player wears something else
 signal noted(text: String)         # for our own player
 
 static var sets: Dictionary = {}   # person id -> what they have on (Outfit), players
@@ -66,6 +68,7 @@ func _init() -> void:
 	kits = {}
 	soiled = {}
 	_looks = {}
+	Masks.wear = wear
 
 
 func setup(p_players: Players, p_combat: Combat, p_den: Rooms.Room) -> void:
@@ -136,6 +139,7 @@ static func says(id: int) -> Dictionary:
 	var out: Dictionary = (look(id).says as Dictionary).duplicate()
 	if soil_of(id, BLOOD) >= SHOWS:
 		out.blood = "blood on it"
+	Masks.hide(id, out)
 	return out
 
 
@@ -245,7 +249,7 @@ func _of(peer: int) -> Dictionary:
 	if not _all.has(key):
 		var id := Players.id_of(peer)
 		var have: Array = []           # one starts with little, but with something else to put on
-		for s: Array in [["hoodie", "black"], ["rain_shell", "olive"], ["jeans", "black"], ["cap", "navy"], ["beanie", "gray"], ["work_gloves", "brown"]]:
+		for s: Array in [["hoodie", "black"], ["rain_shell", "olive"], ["jeans", "black"], ["cap", "navy"], ["beanie", "gray"], ["work_gloves", "brown"], ["bandana", "red"]]:
 			var p: Dictionary = Outfit.pieces[s[0]]
 			var c := String(s[1]) if (p.colors as Array).has(s[1]) else String(p.colors[0])
 			have.append([int(p.n), int(Outfit.colors[c][0]), Outfit.PATTERNS.find(p.pats[0])])
@@ -263,7 +267,11 @@ static func _whole(d: Dictionary) -> void:
 	d.wear = Array(_checked(w))
 	d.closet = (d.closet as Array).map(func(x: Array) -> Array: return x.map(func(v: float) -> int: return int(v))).filter(Outfit.real)
 	d.off = (d.off as Array).map(func(v: float) -> int: return int(v))
-	d.saved = (d.saved as Array).map(func(x: Array) -> Array: return x.map(func(v: float) -> int: return int(v)))
+	d.saved = (d.saved as Array).map(func(x: Array) -> Array:
+		var s := x.map(func(v: float) -> int: return int(v))
+		while not s.is_empty() and s.size() < Outfit.BYTES:      # from before there were masks
+			s.append(0)
+		return s)
 
 
 static func _checked(w: PackedByteArray) -> PackedByteArray:
@@ -310,7 +318,9 @@ func _tell(peer: int) -> void:
 	var id := Players.id_of(peer)
 	var w := PackedByteArray(d.wear)
 	if sets.get(id) != w:
+		var before: PackedByteArray = sets.get(id, PackedByteArray())
 		_wear(id, w)
+		refitted.emit(id, before)
 		for p: int in players.bodies:
 			if p != Net.my_peer() and Net.is_ready(p):
 				Net.calls.send(&"worn", [id, w], p)
@@ -378,6 +388,10 @@ func _asked(from: int, x: Variant) -> void:
 		"put":
 			if where == Place.TRUNK or n < 0 or n >= closet.size():
 				return
+			var no := Outfit.clash(w, closet[n])
+			if no != "":
+				note(from, no)
+				return
 			var p: Array = closet.pop_at(n)
 			_swap(d, w, p)
 		"strip":
@@ -396,7 +410,10 @@ func _asked(from: int, x: Variant) -> void:
 			if not Wallet.pay(from, int(list[n][1]), &"clothes"):
 				note(from, "THAT IS $%d, AND YOU HAVE $%d" % [int(list[n][1]), Wallet.has(from)])
 				return
-			_swap(d, w, list[n][0])
+			if Outfit.clash(w, list[n][0]) == "":
+				_swap(d, w, list[n][0])
+			else:                          # it goes home in a bag
+				closet.append((list[n][0] as Array).duplicate())
 		"save":
 			if where != Place.HOME or n < 0 or n >= (d.saved as Array).size():
 				return
@@ -437,7 +454,7 @@ func _change_into(d: Dictionary, w: PackedByteArray, want: PackedByteArray) -> v
 		d.off = []
 	for i in Outfit.SLOTS.size():
 		var k := closet.find([int(want[i * 3]), int(want[i * 3 + 1]), int(want[i * 3 + 2])])
-		if k >= 0:
+		if k >= 0 and Outfit.clash(w, closet[k]) == "":
 			Outfit.put_raw(w, closet.pop_at(k))
 
 
@@ -574,7 +591,9 @@ func stops(id: int, zone: int) -> float:
 	if w.is_empty():
 		return 0.0
 	match zone:
-		Combat.Targets.Zone.HEAD: return Outfit.number(w, Outfit.HEAD, "stops", 0.0)
+		Combat.Targets.Zone.HEAD:
+			var bits := int(Masks.on.get(id, 0))
+			return maxf(Outfit.number(w, Outfit.HEAD, "stops", 0.0), maxf(Outfit.number(w, Outfit.HELMET, "stops", 0.0) if bits & Masks.HELMET else 0.0, Outfit.number(w, Outfit.FACE, "stops", 0.0) if bits & Masks.MASK else 0.0))
 		Combat.Targets.Zone.CHEST, Combat.Targets.Zone.BELLY: return Outfit.number(w, Outfit.ARMOR, "stops", 0.0)
 	return 0.0
 

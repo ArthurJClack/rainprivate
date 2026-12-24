@@ -5,7 +5,7 @@ render_mode cull_disabled, shadows_disabled;
 // blocks; each block looks where its middle would hit the head and takes the color a face has there, averaged.
 // Blocks are 8 px at 720p, and never finer than a seventh of the head, so walking up close shows nothing more.
 //
-// The mesh is a -1..1 quad under the head bone. cover: 1 eyes, 2 mouth and jaw (src/actors: face-cover zones); 3 = all.
+// The mesh is a -1..1 quad under the head bone. cover: 1 eyes, 2 mouth and jaw (src/clothing/masks.gd); 3 = all; 4 = and only what looks out of a helmet.
 
 uniform vec3 skin = vec3(0.30, 0.17, 0.10);       // linear, like the clothes
 uniform vec3 hair = vec3(0.01, 0.007, 0.005);
@@ -64,6 +64,9 @@ vec4 look(vec2 q, out vec3 n) {
 		return vec4(0.0);
 	}
 	if ((cover & 1) != 0 && h.y > -0.08 || (cover & 2) != 0 && h.y <= -0.08) {
+		return vec4(0.0);
+	}
+	if ((cover & 4) != 0 && (h.y > 0.30 || abs(h.x) > 0.60)) {      // the edge of a helmet
 		return vec4(0.0);
 	}
 	float x = abs(h.x);

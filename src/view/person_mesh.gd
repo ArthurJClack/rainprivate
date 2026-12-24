@@ -203,7 +203,8 @@ func _build(o: Dictionary) -> ArrayMesh:
 	_tube(rings)
 	var hat := String(o.get("hat", ""))
 	_pat = int(parts.head[2]) if parts.has("head") else 0
-	_hair(hair, hat, Color(o.get("hat_color", _dark(top)), 1.0 if hat != "hard" else 0.0))
+	if not bool(o.get("bald", false)):  # under a helmet or a hood
+		_hair(hair, hat, Color(o.get("hat_color", _dark(top)), 1.0 if hat != "hard" else 0.0))
 	_pat = 0
 	if parts.has("eyes"):
 		_glasses(Color(parts.eyes[1], 0.0), parts.eyes[0] == "dark")

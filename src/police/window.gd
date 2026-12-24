@@ -26,6 +26,7 @@ var cause := false                 # they may search without asking
 var smell := 0.0                   # 0 .. 1 how much there is to notice
 var loaded := false                # is there something to find
 var hot := false                   # the car is reported stolen, and it shows once the papers are run
+var fake := 1.0                    # how good their papers are, 1 = their own
 var wanted := false                # so is the driver
 var search := 0.0                  # 0 .. 1, how often this agency wants to see the trunk for no reason
 var priors := 0
@@ -54,6 +55,7 @@ func begin(x: Dictionary, p_dice: RandomNumberGenerator) -> void:
 	priors = int(x.get("priors", 0))
 	corrupt = float(x.get("corrupt", 0.0))
 	wanted = bool(x.get("wanted", false))
+	fake = float(x.get("papers", 1.0))
 	search = float(x.get("search", 0.0))
 	dog_near = bool(x.get("dog", true))
 	mood = dice.randf_range(0.15, 0.9)
@@ -86,6 +88,12 @@ func answer(what: String) -> bool:
 		match what:
 			"papers":
 				suspicion -= 0.08
+				if fake < 1.0 and dice.randf() > fake:
+					crime = "false_papers"
+					_finish("arrest", "fake")
+					return true
+				if fake < 1.0:         # somebody nobody is looking for
+					wanted = false
 				_judge()
 				return true
 			"talk":

@@ -1,0 +1,15 @@
+{
+	"_schema": "Fake papers (src/identity/aliases.gd). tiers: price = dollars from the account, passes = how likely an officer believes them, hours = game hours until they are done, note = what they look like. most = how many names somebody can have. slow = s an agency needs until it has run a plate. suspicion: who asks somebody with a covered face to show it, by kind of place: asks = s until they say so, calls = s until they call it in (0 = never), least = how much of the face has to be covered. festival: weekday (Monday = 0) and hours when masks are nothing special.",
+	"tiers": {
+		"copy": {"name": "Copy-shop job", "price": 350, "passes": 0.5, "hours": 2, "note": "Laminated. The photo is a little crooked."},
+		"good": {"name": "Good work", "price": 1600, "passes": 0.85, "hours": 10, "note": "Right plastic, right stamp, wrong person."},
+		"real": {"name": "The real thing", "price": 6200, "passes": 0.98, "hours": 30, "note": "Printed where the real ones are printed."}
+	},
+	"most": 4,
+	"slow": [45, 100],
+	"suspicion": {
+		"bank": {"asks": 1.5, "calls": 9, "least": 0.5},
+		"shop": {"asks": 3, "calls": 24, "least": 0.75}
+	},
+	"festival": {"day": 5, "from": 17, "to": 26}
+}

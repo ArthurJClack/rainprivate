@@ -18,7 +18,7 @@ with distance and through a car window, at night never less than about half. It 
 - Somebody who fits an open case moves the search there and gives it half its time back. Nobody has eyes on them because of it: no chase, no cuffs.
 - Somebody who fits a file, days later, with a warrant of 2 or more: the case is open again. New clothes and cars go into the file.
 
-**A covered face** is `src/clothing/masks.gd`: K pulls a bandana up. `Minds.worn` leaves out the face and the beard, for witnesses, officers and cameras alike;
+**A covered face** is `src/clothing/masks.gd`: K pulls a mask up (identity.md). `Minds.worn` leaves out the face and the beard, for witnesses, officers and cameras alike;
 the jacket, the build and the car stay. Kinds of masks, helmets and what people think of them are 2.12.
 
 **On screen**: the HUD says which kind has us. Holding N draws the ground every camera within 75 m looks at, up to the first wall

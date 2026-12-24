@@ -1,0 +1,8 @@
+{
+	"_schema": "Nobody (src/phone/apps/nobody/app.gd): what each agency has on us, and other names to go by. The papers themselves are in data/identity/aliases.json. tip = what would help, by what gives us away.",
+	"tip": {
+		"wears": "Your bare face in those clothes puts your name on it. Change before you take anything off.",
+		"plate": "Your own car's plate is in there. They are looking up the name behind it.",
+		"known": "They have your face. Keep it covered around them, or get it over with."
+	}
+}

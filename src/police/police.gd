@@ -33,6 +33,7 @@ const WATCH := 6                   # ticks between two looks of the same pair of
 const FAR := 75.0                  # m from everyone where nobody misses a body
 const LET_GO := 15                 # steps without a hand on them before cuffs count for nothing
 const JAIL := 3.0                  # s between the cuffs and the station's door
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
 const Pursuit := preload("res://src/police/pursuit.gd")
@@ -86,6 +87,7 @@ var players: Players
 var combat: Combat
 var minds: Minds
 var residents: Residents
+var identity: Node = null         # src/identity/identity.gd: who they think somebody is
 var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
 var units: Array[Unit] = []
 var stops := Stops.new()
@@ -490,6 +492,8 @@ func _pick_out(f: Force, id: int, b: Body, how: float, d: float) -> Case:
 			return c
 	if gun and d < 30.0:
 		return _witness(f, "gun_out", id, b, b.at(), 0, how)
+	if identity != null:
+		identity.seen(f, says)
 	var old := f.book.on_file(says, car, tag)
 	if not old.is_empty() and int(old.warrant) == 1 and b.mode == Body.Mode.RIDE:
 		return null                    # a little thing: that is said through the window
@@ -623,6 +627,8 @@ func _arrest(id: int, b: Body, f: Force) -> void:
 	var sum := 0
 	var peer := Players.peer_of(id)
 	var c := f.book.case_of(id)
+	if identity != null:
+		identity.caught(id)
 	var before := f.book.forget(Minds.worn(id), Clock.game_s) - 1
 	if c != null:
 		sum = mini(int(f.book.by_level("fine", c.level) * (1.0 + 0.5 * mini(before, 4))), Wallet.has(peer))
@@ -799,10 +805,10 @@ func about(peer: int) -> Array:
 		if c == null:
 			continue
 		var list: Array = []
-		for k: String in ["face", "top", "pants", "blood", "hat", "bag", "build", "hair", "beard"]:
-			if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k == "hat" and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
+		for k: String in ["face", "top", "pants", "blood", "hat", "mask", "bag", "build", "hair", "beard"]:
+			if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k in ["hat", "mask"] and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
 				continue
-			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
+			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "mask": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
 			var w := Memory.wearing(c.desc).trim_prefix("a ").trim_prefix("an ") if k == "top" else String(c.desc[k]) if k != "face" and k != "beard" else ""
 			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat)])
 		if not c.car.is_empty():
@@ -810,7 +816,7 @@ func about(peer: int) -> Array:
 		if not c.plates.is_empty():
 			list.append(["plate " + String(c.plates[-1]), c.plates.has(tag)])
 		var what := String((_lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " ")))
-		out.append([String(f.row.short), c.level, list, what if c.from == "" else "%s, from %s" % [what, c.from], _helps(f, c, id, b, car, tag)])
+		out.append([String(f.row.short), c.level, list, what if c.from == "" else "%s, from %s" % [what, c.from], _helps(f, c, id, b, car, tag), c.desc.get("face", 0) == int(Clothes.look(id).says.face)])
 	out.sort_custom(func(x: Array, y: Array) -> bool: return int(x[1]) > int(y[1]))
 	return out
 
@@ -820,7 +826,7 @@ func _helps(f: Force, c: Case, id: int, b: Body, car: Dictionary, tag: String) -
 	if not c.suspects.has(id):         # they don't know us, we only look like it
 		if not car.is_empty() and (c.car == car or c.plates.has(tag)):
 			return "get out of that car"
-		return "look different"
+		return "look different" if c.desc.has("face") else "hide your face and lose the jacket"
 	if f.book.by_level("past", c.level) < 5000.0 and forces.size() > 1 and c.state == Book.State.CHASE and c.out != Vector3.INF:
 		return "%s more and they turn back" % Radio.feet(maxf(f.book.by_level("past", c.level) - c.last.distance_to(c.out), 0.0))
 	if now() - float(_saw.get(id, -99.0)) < 2.5:

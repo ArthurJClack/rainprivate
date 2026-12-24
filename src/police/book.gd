@@ -13,6 +13,8 @@ const MOST := 6                    # heat goes from 1 to this
 const FIT := 3                     # things that have to be right for a stranger to be taken for the one they want
 const FIT_NEAR := 2                # that is enough close to where it happened, soon after
 
+const LINKS := 3.0 * Memory.DAY      # game s after which nobody remembers what a stranger wore
+
 enum State { OPEN, CHASE, SEARCH, CLOSED }
 
 class Case:
@@ -266,6 +268,36 @@ func on_file(says: Dictionary, in_car: Dictionary, plate: String = "") -> Dictio
 		if int(f.warrant) > 0 and Dossier.fits(f, says, in_car, plate) >= Dossier.SURE and (best.is_empty() or int(f.warrant) > int(best.warrant)):
 			best = f
 	return best
+
+
+## Somebody shows a face in the clothes of someone they have no name for: now they have. True when that happened.
+func link(says: Dictionary, game_s: float) -> bool:
+	if not says.has("face"):
+		return false
+	var any := false
+	var top: Variant = says.get("top")
+	for i in range(files.size() - 1, -1, -1):
+		var f: Dictionary = files[i]
+		if f.face != 0 or f.outfits.is_empty() or f.outfits.size() == 1 and f.outfits[0].get("top") != top:      # asked for every pair of eyes
+			continue
+		if int(f.warrant) > 0 and game_s - float(f.at) < LINKS and Dossier.wears(f, says):
+			name_file(f, int(says.face))
+			any = true
+	for c in cases:
+		if not c.desc.has("face") and Dossier.wears({"looks": c.desc, "outfits": [c.desc]}, says):
+			c.desc.face = says.face
+			any = true
+	return any
+
+
+## That file is about them. If there is one with that face already it is one file from now on.
+func name_file(f: Dictionary, face: int) -> void:
+	for o: Dictionary in files:
+		if o != f and int(o.face) == face:
+			Dossier.join(o, f)
+			files.erase(f)
+			return
+	f.face = face
 
 
 ## An old case comes back to life: somebody was recognized.

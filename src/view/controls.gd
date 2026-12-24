@@ -30,6 +30,8 @@ var riding := false                # in a car: only looking around, and getting 
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
 var cross := Vector2.ZERO          # px it moved since last asked
 var wheel := false                 # held open
+var masking := false               # the mask button is held: the same wheel, for what is over our face
+var _mask_for := 0.0
 var wheel_at := Vector2.ZERO       # where the pointer is on it, length up to 1
 var target := Vector3.INF          # world: what the crosshair is on
 var barrel := Callable()           # () -> where our bullets start, world
@@ -120,7 +122,7 @@ func mouse(by: Vector2, zoom: float) -> void:
 	if mapping:
 		cross += by
 		return
-	if wheel:
+	if wheel or masking:
 		wheel_at = (wheel_at + by * 0.012).limit_length(1.0)
 		return
 	yaw = wrapf(yaw - by.x * 0.0022 * zoom, -PI, PI)
@@ -138,9 +140,14 @@ func update(delta: float) -> void:
 		cross += stick * 700.0 * delta
 		stick = Vector2.ZERO
 	wheel = held("wheel") and not riding and not mapping and not phone
-	if wheel and stick.length() > 0.3:
+	if held("mask") and not mapping and not phone:
+		if _mask_for == 0.0:
+			wheel_at = Vector2.ZERO
+		_mask_for += delta
+		masking = _mask_for > 0.22
+	if (wheel or masking) and stick.length() > 0.3:
 		wheel_at = stick.normalized()
-	if wheel:
+	if wheel or masking:
 		stick = Vector2.ZERO
 	stick *= 1.0 - help.z
 	if stick != Vector2.ZERO:
@@ -186,6 +193,17 @@ func _recoil(delta: float) -> void:
 	_owe -= back
 	yaw = wrapf(yaw - now.x + back.x, -PI, PI)
 	pitch = clampf(pitch + now.y - back.y, -1.45, 1.4)
+
+
+## The mask button came up again: -2 = not now, -1 = that was a tap (or nothing was picked), else the place on its wheel.
+func mask_let_go(places: int) -> int:
+	if _mask_for == 0.0 or held("mask"):
+		return -2
+	var was := masking
+	masking = false
+	_mask_for = 0.0
+	var at := wheel_slot(places) if was else -1
+	return at if at >= 0 or not was else -2
 
 
 ## Which place on the wheel the pointer is at, or -1 in the middle. Clockwise from the top.

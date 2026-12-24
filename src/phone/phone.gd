@@ -44,6 +44,7 @@ var clothes: Clothes = null
 var cameras: Cameras = null
 var home: Safehouse = null
 var weather: Weather = null
+var identity: Node = null          # src/identity/identity.gd
 var apps: Dictionary = {}          # id -> its app
 var money := 0                     # our own cash, for what a page says
 var crew: Node = null              # src/crew/crew.gd, where somebody plays: marks on the map

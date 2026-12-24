@@ -1,12 +1,12 @@
 {
 	"_schema": "Who sells clothes, and which (src/clothing/clothes.gd): the first whose `names` has a word of the shop's name; any other shop has none. slots = only for those (all). tags = pieces with one of those; k = times the price; stock = how many things hang there, `saved` = how many outfits one can keep, closet = how many pieces.",
-	"stock": 24,
+	"stock": 30,
 	"saved": 6,
 	"closet": 80,
-	"outdoor": {"names": ["OUTFITTERS"], "tags": ["outdoor", "street"], "k": 1.0},
+	"outdoor": {"names": ["OUTFITTERS"], "tags": ["outdoor", "street", "moto"], "k": 1.0},
 	"work": {"names": ["SUPPLY", "HARDWARE"], "tags": ["work"], "k": 0.85},
 	"shoes": {"names": ["SHOES"], "tags": ["outdoor", "work", "street", "smart", "sport"], "slots": ["feet"], "k": 0.95},
 	"smart": {"names": ["TAILOR"], "tags": ["smart"], "k": 1.6},
-	"vintage": {"names": ["SEWING"], "tags": ["street", "smart", "sport"], "k": 0.55},
-	"pawn": {"names": ["PAWN"], "tags": ["armor"], "k": 1.0}
+	"vintage": {"names": ["SEWING"], "tags": ["street", "smart", "sport", "party"], "k": 0.55},
+	"pawn": {"names": ["PAWN"], "tags": ["armor", "disguise", "moto"], "k": 1.0}
 }

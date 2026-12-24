@@ -42,6 +42,7 @@ const Police := preload("res://src/police/police.gd")
 const Beacons := preload("res://src/view/beacons.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const CamerasView := preload("res://src/view/cameras_view.gd")
+const Identity := preload("res://src/identity/identity.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Clothes := preload("res://src/clothing/clothes.gd")
 const PursuitView := preload("res://src/view/pursuit_view.gd")
@@ -116,6 +117,7 @@ var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
+var identity: Identity = null
 var masks: Masks = null
 var clothes: Clothes = null        # who wears what
 var police_hud := hud.police
@@ -234,6 +236,7 @@ func _ready() -> void:
 	people.world = world
 	people.players = players
 	people.clothes = clothes
+	people.masks = masks
 	hud.wardrobe.clothes = clothes
 	hud.wardrobe.tried.connect(people.try_on)
 	clothes.noted.connect(hud.story.note)
@@ -451,8 +454,7 @@ func _process(delta: float) -> void:
 		_scan(delta, me)
 		if Controls.hit("call_car") and not controls.riding:
 			Net.calls.send(&"call_car", 0, 1)
-		if Controls.hit("mask"):
-			masks.turn()
+		_cover()
 	_dress(me)
 	rooms.update(cam.position)
 	if loads != null:
@@ -515,6 +517,20 @@ func _hold_phone(delta: float, me: Body) -> void:
 	p.aside = 250.0 if controls.riding and cars.mine() != null else 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
+
+
+## A tap of the mask button turns the mask or the visor, held it is a wheel of everything there is to pull over a head.
+func _cover() -> void:
+	var id := Players.id_of(Net.my_peer())
+	var bits := int(Masks.on.get(id, 0))
+	var list := Masks.choices(Clothes.wear(id), bits) if controls.masking or Controls.held("mask") or Input.is_action_just_released(&"p_mask") else []
+	var pick := controls.mask_let_go(maxi(list.size(), 1))
+	if pick == -1:
+		masks.tap()
+	elif pick >= 0 and pick < list.size():
+		masks.turn(list[pick][0])
+	hud.gun.covers = list if controls.masking else []
+	hud.gun.picks = controls.wheel_slot(maxi(list.size(), 1)) if controls.masking else -1
 
 
 ## The outer layer off and on, or the wardrobe where there is one.
@@ -810,6 +826,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("wanted", police != null and int(police.me.heat) > 0)
 	add.call("watched", cameras != null and cameras.mine & 3 != 0 and ground)
 	add.call("wardrobe", ground and clothes.place(me) != Clothes.Place.NONE)
+	add.call("masked", ground and Masks.cover(Players.id_of(Net.my_peer())) >= Masks.HIDDEN)
 	add.call("soaked", ground and Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.WET) > 0.5)
 	add.call("bloody", Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.BLOOD) >= Clothes.SHOWS)
 	add.call("long_gun", ground and me.back != "")

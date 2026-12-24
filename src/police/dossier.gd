@@ -55,6 +55,37 @@ static func fits(f: Dictionary, says: Dictionary, car: Dictionary, plate: String
 	return n
 
 
+## Would somebody who sees that bare face say: that's the one? The same build, jacket and pants, and nothing that speaks
+## against it. A hat, a bag or a mask can be put away, a jacket is what gives people up.
+static func wears(f: Dictionary, says: Dictionary) -> bool:
+	var fits := false
+	for o: Dictionary in f.outfits:
+		if o.has("top") and o.top == says.get("top", 0) and o.has("pants") and o.pants == says.get("pants", 0) and o.get("coat", says.get("coat")) == says.get("coat"):
+			fits = true
+			break
+	if not fits:
+		return false
+	for k: String in BODY:
+		if says.has(k) and (f.looks as Dictionary).has(k) and says[k] != f.looks[k]:
+			return false
+	return true
+
+
+## Two files that turn out to be about one person: all of b goes into a.
+static func join(a: Dictionary, b: Dictionary) -> void:
+	for k: String in ["outfits", "cars", "plates", "with", "crimes"]:
+		for x: Variant in b[k]:
+			if not (a[k] as Array).has(x):
+				(a[k] as Array).append(x)
+		var most: int = CRIMES if k == "crimes" else CARS
+		if (a[k] as Array).size() > most:
+			a[k] = (a[k] as Array).slice(-most)
+	(a.looks as Dictionary).merge(b.looks)
+	a.warrant = maxi(int(a.warrant), int(b.warrant))
+	a.priors = maxi(int(a.priors), int(b.priors))
+	a.at = maxf(float(a.at), float(b.at))
+
+
 static func same_car(a: Dictionary, b: Dictionary) -> bool:
 	return a.get("model", "") == b.get("model", "?") and int(a.get("color", -1)) == int(b.get("color", -2))      # after a save numbers are floats
 

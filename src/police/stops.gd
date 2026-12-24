@@ -13,6 +13,7 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
+const Aliases := preload("res://src/identity/aliases.gd")
 const AtWindow := preload("res://src/police/window.gd")
 const Graph := preload("res://src/roads/graph.gd")
 const REST := 240.0                # s until the same driver may be stopped again
@@ -70,6 +71,8 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "red_light"
 	elif police.dice.randf() < 0.06 and _like(u.force, Senses.made_out(Minds.worn(Players.id_of(peer)), 0.5)):
 		why = "look"
+	elif police.identity != null and police.identity.strange.has(peer) and police.dice.randf() < 0.12:
+		why = "mask"
 	elif v > 4.0 and r.shape != null and r.shape.lamps & 3 != 0 and police.dice.randf() < (0.3 if police.minds.weather != null and police.minds.weather.gloomy else 0.04):
 		why = "lamp"
 	if why != "":
@@ -202,7 +205,9 @@ func _open(u: RefCounted, s: Stop, r: Cars.Row) -> void:
 	for g: Dictionary in book.files:
 		if (g.plates as Array).has(tag) and (g.crimes as Array).any(func(c: Dictionary) -> bool: return c.what in ["car_theft", "carjacking"]):
 			x.hot = true
-	x.priors = int(book.file_of(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}).get("priors", 0))
+	var alias := Aliases.used(Wallet.key_of(s.peer))
+	x.papers = Aliases.passes(alias)
+	x.priors = 0 if not alias.is_empty() else int(book.file_of(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}).get("priors", 0))
 	s.win = AtWindow.new()
 	s.win.begin(x, police.dice)
 
@@ -242,7 +247,7 @@ func _goes_on(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
 				what = seize(r.id)
 				for p: int in r.riders.values():
 					police._note(Players.id_of(p), "seized", 0)
-			elif not f.is_empty():
+			elif not f.is_empty() and what != "false_papers":
 				what = String(u.force.book.reopen(f, r.at, police.now()).what)
 			_case(u, s, b, r, what if what != "" else "evading")
 
