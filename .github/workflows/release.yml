@@ -53,8 +53,10 @@ jobs:
           Godot res://tools/bake.tscn "--" waterfront
           Godot --export-release Windows build/windows/Rainshadow-game.exe
           Get-ChildItem build\windows
-      - name: Build Rainshadow.exe
-        run: tools\launcher\build.ps1
+      - name: Build Rainshadow.exe and RainshadowServer.exe
+        run: |
+          tools\launcher\build.ps1
+          tools\server\build.ps1
       - name: Test Rainshadow.exe with the real game
         timeout-minutes: 12
         run: |
@@ -62,6 +64,9 @@ jobs:
           $log = Get-Content "$env:APPDATA\rainshadow\logs\godot.log" -Raw
           Write-Host $log
           if ($log -notmatch "BUILD_CHECK OK" -or $log -match "(?m)^(SCRIPT ERROR|ERROR|USER ERROR)") { throw "the exported game has errors" }
+      - name: Test RainshadowServer.exe with the real game
+        timeout-minutes: 15
+        run: tools\server\test.ps1 build\launcher\RainshadowServer.exe build\launcher\Rainshadow.exe build\windows
       - name: Publish
         if: github.ref == 'refs/heads/main'
         env:
@@ -69,7 +74,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $tag = "build-${{ github.run_number }}"
-          python tools\launcher\package.py ${{ github.run_number }} "https://github.com/${{ github.repository }}/releases/download/$tag" build\windows build\launcher\Rainshadow.exe build\release
+          python tools\launcher\package.py ${{ github.run_number }} "https://github.com/${{ github.repository }}/releases/download/$tag" build\windows build\launcher\Rainshadow.exe build\release build\launcher\RainshadowServer.exe
           if ($LASTEXITCODE -ne 0) { throw "packaging failed" }
           # A draft first, so nobody can catch a release with half its files.
           gh release create $tag --draft --target ${{ github.sha }} --title "Build ${{ github.run_number }}" --notes "Download Rainshadow.exe and open it. It keeps itself up to date." (Get-ChildItem build\release).FullName

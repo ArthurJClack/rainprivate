@@ -9,6 +9,8 @@ const OWNER := "?"                 # whoever the world belongs to, alone or with
 static func key_of(peer: int) -> String:
 	if peer == 1:
 		return OWNER
+	if bool(Net.info.get("dedicated", false)):       # a server's players keep their number
+		return "c%d" % peer
 	var name := String((Net.players.get(peer, {}) as Dictionary).get("name", "?")).replace(OWNER, "_")
 	var same := 0
 	for n: int in Net.players:

@@ -20,25 +20,21 @@ using System.Windows.Forms;
 static class Launcher
 {
     // Raise this when this file changes: older copies then replace themselves. tools/launcher/package.py reads it.
-    public const int Version = 1;
+    public const int Version = 1;          // of Rainshadow.exe alone: tools/server/Server.cs has its own
     const string Feed = "https://github.com/ArthurJClack/rainprivate/releases/latest/download/manifest.json";
-    const string GameExe = "Rainshadow-game.exe";
+    internal const string GameExe = "Rainshadow-game.exe";
 
-    static string home, builds;
+    internal static string home, builds;
     static bool quiet;          // the release workflow: no message boxes, wait for the game and pass on its exit code
-    static Splash splash;
+    static Splash splash;       // null in the server's program, which uses the same code to stay up to date
     static int exitCode = 0;
 
     [STAThread]
     static int Main(string[] args)
     {
-        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;     // TLS 1.2
-        home = Environment.GetEnvironmentVariable("RAINSHADOW_HOME");
-        if (string.IsNullOrEmpty(home))
-            home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rainshadow");
-        builds = Path.Combine(home, "builds");
+        string own = Environment.GetEnvironmentVariable("RAINSHADOW_HOME");
+        Setup(string.IsNullOrEmpty(own) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rainshadow") : own);
         quiet = Environment.GetEnvironmentVariable("RAINSHADOW_QUIET") == "1";
-        Directory.CreateDirectory(builds);
 
         Application.EnableVisualStyles();
         splash = new Splash();
@@ -103,7 +99,7 @@ static class Launcher
     // ------------------------------------------------------------------------------------------------- updating
     static bool Update(string[] args)
     {
-        splash.Say("Checking for updates", -1);
+        Say("Checking for updates", -1);
         string text = Encoding.UTF8.GetString(Fetch(FeedUrl()));
         var m = Parse(text);
 
@@ -113,7 +109,7 @@ static class Launcher
             File.WriteAllText(Path.Combine(home, "feed.txt"), (string)moved);
 
         var launcher = (Dictionary<string, object>)m["launcher"];
-        if (Convert.ToInt32(launcher["version"]) > Version)
+        if (splash != null && Convert.ToInt32(launcher["version"]) > Version)
         {
             try
             {
@@ -167,6 +163,31 @@ static class Launcher
         return false;
     }
 
+    internal static void Setup(string where)
+    {
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;     // TLS 1.2
+        home = where;
+        builds = Path.Combine(home, "builds");
+        Directory.CreateDirectory(builds);
+    }
+
+    static void Say(string what, int pct)
+    {
+        if (splash != null)
+            splash.Say(what, pct);
+    }
+
+    /// The number of the newest build there is.
+    internal static int Newest()
+    {
+        return Convert.ToInt32(Parse(Encoding.UTF8.GetString(Fetch(FeedUrl())))["build"]);
+    }
+
+    internal static void Refresh()
+    {
+        Update(new string[0]);
+    }
+
     static string FeedUrl()
     {
         string test = Environment.GetEnvironmentVariable("RAINSHADOW_FEED");
@@ -177,7 +198,7 @@ static class Launcher
     }
 
     /// The folder of the build to play, or null. A build only counts once all of it is there.
-    static string Installed()
+    internal static string Installed()
     {
         string f = Path.Combine(home, "current.txt");
         if (!File.Exists(f))
@@ -279,7 +300,7 @@ static class Launcher
                 {
                     both.Write(buf, 0, n);
                     if (total > 0)
-                        splash.Say(string.Format("Downloading  {0} of {1} MB", (got + net.Count) >> 20, Math.Max(1, total >> 20)), (int)((got + net.Count) * 100 / total));
+                        Say(string.Format("Downloading  {0} of {1} MB", (got + net.Count) >> 20, Math.Max(1, total >> 20)), (int)((got + net.Count) * 100 / total));
                 }
                 both.FlushFinalBlock();
             }
@@ -328,7 +349,7 @@ static class Launcher
         return s.ToString();
     }
 
-    static void Log(string line)
+    internal static void Log(string line)
     {
         try
         {

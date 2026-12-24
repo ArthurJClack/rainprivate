@@ -1,6 +1,6 @@
 """Turns an exported build into what Rainshadow.exe downloads: a .gz per file and manifest.json.
 
-    python tools/launcher/package.py <build number> <url the files will be at> <exported folder> <Rainshadow.exe> <out folder>
+    python tools/launcher/package.py <build number> <url the files will be at> <exported folder> <Rainshadow.exe> <out folder> [RainshadowServer.exe]
 """
 import gzip
 import hashlib
@@ -23,7 +23,7 @@ def pack(path, url, out):
 
 
 def main():
-    build, url, game, launcher, out = sys.argv[1:]
+    build, url, game, launcher, out = sys.argv[1:6]
     os.makedirs(out, exist_ok=True)
     source = open(os.path.join(HERE, "Launcher.cs"), encoding="utf-8").read()
     row = pack(launcher, url, out)
@@ -32,6 +32,8 @@ def main():
     with open(os.path.join(out, "manifest.json"), "w") as f:
         json.dump(m, f, indent=1)
     shutil.copy(launcher, os.path.join(out, "Rainshadow.exe"))
+    for more in sys.argv[6:]:
+        shutil.copy(more, out)
     print("build %s: %.1f MB to download" % (build, sum(f["download"] for f in m["files"]) / 1e6))
 
 

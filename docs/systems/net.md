@@ -1,7 +1,7 @@
 # Networking
 
 The host owns the world; clients send what they do and get told what changed. Solo is a session of one, so systems ask `Net.is_host()`
-and `Net.my_peer()` (1 to 8, the host is 1) and never check for single player. ENet by address (port 27490) or Steam lobbies when the
+and `Net.my_peer()` (1 to 8, the host is 1; on the world server 2 to 250 and nobody is 1, docs/systems/server.md) and never check for single player. ENet by address (port 27490) or Steam lobbies when the
 GodotSteam addon is in addons/ (not tried yet: the addon isn't in the repository).
 
 - `net/sections.gd`: how a system replicates. `Net.sections.add(name, {snapshot, delta, apply, hz})` for things that change now and then

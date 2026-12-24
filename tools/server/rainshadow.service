@@ -1,0 +1,24 @@
+# For a rented Linux machine. The exported Linux game in /opt/rainshadow, a user called rainshadow, then
+#   cp rainshadow.service /etc/systemd/system/ && systemctl enable --now rainshadow
+# Orders: nc 127.0.0.1 27491 on that machine, or through ssh -L 27491:127.0.0.1:27491.
+[Unit]
+Description=Rainshadow world server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rainshadow
+StateDirectory=rainshadow
+Environment=XDG_DATA_HOME=/var/lib/rainshadow
+ExecStart=/opt/rainshadow/rainshadow.x86_64 --headless -- --server --world /var/lib/rainshadow/world
+ExecStop=/bin/sh -c 'printf "stop\n" | nc -q 5 127.0.0.1 27491; sleep 5'
+Restart=on-failure
+RestartSec=2
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

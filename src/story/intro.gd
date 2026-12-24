@@ -50,6 +50,7 @@ signal noted(text: String)         # any machine
 static var table: Dictionary = {}
 static var on := false             # does a new player start on the ferry? The menu says so; tests and pictures start in the room
 
+var placed := Callable()           # a server's: (peer) -> they already stand where they left
 var players: Players
 var cars: Cars
 var combat: Combat
@@ -164,7 +165,8 @@ func _arrive(peer: int) -> void:
 	var key := Wallet.key_of(peer)
 	var g := group_of(key)
 	if g != null:
-		_put(g, peer)                  # where they left off
+		if not (placed.is_valid() and bool(placed.call(peer))):
+			_put(g, peer)              # where they left off
 		return
 	if _finished().has(key):
 		_messages(peer)

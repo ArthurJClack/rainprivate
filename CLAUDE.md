@@ -27,6 +27,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
+- The world server: `godot --headless --path . res://scenes/server.tscn -- --world <folder>`.
 - F3 in game: frame time, ms per system, streaming, memory.
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 
@@ -51,5 +52,6 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 1.18 bags: carry, sling, throw, pack (docs/systems/bags.md).
 1.19 the first hour: ferry, Wren and Ike, hints, pause menu (docs/systems/story.md). 
 1.20 replays, bots, debug keys F4 to F8 (docs/systems/playtest.md). 
-1.21 locked cars: slim jims, windows, wires, alarms, owners (docs/systems/security.md; test `lock`). Next: 1.22.
+1.21 locked cars: slim jims, windows, wires, alarms, owners (docs/systems/security.md; test `lock`).
+1.22 the always-on world server: accounts, journal, console, Windows service (docs/systems/server.md; test `server`). Phase 1 is done. Next: Phase 2.
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

@@ -20,6 +20,7 @@ var cars: Cars
 var players: Players
 var loads: Loads = null
 var home := Vector3.INF
+var spare := Callable()            # (car id) -> true: leave it where it is
 var towed := 0                     # for tests
 var brought := 0
 var _want := 0                     # cars at the curbs
@@ -71,7 +72,7 @@ func look() -> void:
 		if r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
 			r.used = Clock.game_s
 		elif r.used >= 0.0:
-			if r.trip == null and not r.keep and not r.npc and (home == Vector3.INF or r.at.distance_to(home) > OURS) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
+			if r.trip == null and not r.keep and not r.npc and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
 				left.append(r)
 		elif r.trip == null and not r.keep and r.pilot == null:
 			idle += 1

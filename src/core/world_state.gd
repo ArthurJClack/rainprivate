@@ -23,7 +23,9 @@ var lockers: Dictionary = {}       # what each character keeps at home (src/home
 var bags: Dictionary = {}          # src/items/bags.gd: were the ones that lie about laid out? The same goes for it
 var weather: Dictionary = {}        # src/world/weather.gd. The same goes for it
 var story: Dictionary = {}         # who is where in the first hour (src/story/intro.gd). The same goes for it
-var scratch := false               # a replay's: nothing gets saved
+var characters: Dictionary = {}    # a server's: number -> where they are and what they carry (src/server/roll.gd). The same goes for it
+var accounts: Dictionary = {}      # a server's: whose they are. The same goes for it
+var scratch := false               # a replay's, or a server's, which has its own way: nothing gets saved
 var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 
@@ -57,6 +59,10 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("story", 1, func() -> Dictionary: return sy.duplicate(true), func(d: Dictionary) -> void: sy.assign(d))
 	var w := weather
 	save.register_section("weather", 1, func() -> Dictionary: return w.duplicate(true), func(d: Dictionary) -> void: w.assign(d))
+	var ch := characters
+	save.register_section("characters", 1, func() -> Dictionary: return ch.duplicate(true), func(d: Dictionary) -> void: ch.assign(d))
+	var ac := accounts
+	save.register_section("accounts", 1, func() -> Dictionary: return ac.duplicate(true), func(d: Dictionary) -> void: ac.assign(d))
 	save.register_section("clock", 1, Clock.snapshot, Clock.restore)
 
 

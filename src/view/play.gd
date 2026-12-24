@@ -8,7 +8,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const SeaView := preload("res://src/view/sea_view.gd")
 const SkyView := preload("res://src/view/sky.gd")
-const Spots := preload("res://src/actors/spots.gd")
+const District := preload("res://src/world/district.gd")
 const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -33,19 +33,16 @@ const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
-const Walks := preload("res://src/pop/walks.gd")
 const ShopSigns := preload("res://src/view/shop_signs.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const Beacons := preload("res://src/view/beacons.gd")
-const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
-const Rooms := preload("res://src/crime/rooms.gd")
 const RoomView := preload("res://src/view/rooms.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
@@ -113,8 +110,8 @@ var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
-var docks := Docks.new()
-var tow := Tow.new()
+var docks: Docks = null
+var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
 var town: Town = null              # null: a map without streets
@@ -146,95 +143,17 @@ func _ready() -> void:
 	cam.make_current()
 	var source := Baked.new(Baker.dir_of(Game.map))
 	Streamer.start(world, source)
-	players = Players.new()
-	players.setup(world, Spots.load_map(Baker.dir_of(Game.map)), source)
-	players.read_input = controls.command
-	var den := Safehouse.find(Rooms.of(players.spots.data, null))
-	if den != null and Net.is_host():
-		players.spawns = [Safehouse.start(den)]
-	if not Net.is_host():
-		# Next to the host, wherever they are.
-		players.spawns = [{"x": float(Net.info.x), "y": float(Net.info.y), "z": float(Net.info.z), "yaw": 0.0}]
-	add_child(players)
+	var d := District.new()
+	d.read_input = controls.command
+	d.read_drive = drive.read
+	d.build(self, world, weather, source)
+	for part: String in District.PARTS:
+		set(part, d.get(part))
+	rooms.rooms = d.insides
 	controls.yaw = players.mine().yaw
-	combat = Combat.new()
-	combat.setup(world, players, Game.map)
-	add_child(combat)
-	cars = Cars.new()
-	cars.setup(world, players)
-	cars.read_drive = drive.read
-	add_child(cars)
-	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else [])
-	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
-	add_child(props)
-	if not (players.spots.data.get("gates", []) as Array).is_empty():
-		doors = Doors.new()
-		doors.setup(world, players, cars, players.spots.data.gates)
-		add_child(doors)
-	docks.setup(world, players.spots.data.get("docks", []))
-	add_child(docks)
+	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
-	if den != null:
-		home = Safehouse.new()
-		home.setup(players, combat, den)
-		add_child(home)
-	strays = Strays.new()
-	strays.setup(world, players, cars)
-	add_child(strays)
-	scrap = Scrap.new()
-	scrap.setup(world, players, cars)
-	add_child(scrap)
-	if players.spots.data.has("roads"):
-		town = Town.new()
-		town.setup(cars, players, players.spots.data.roads)
-		town.weather = weather
-		add_child(town)
-		if players.spots.data.has("blocks"):
-			var places := players.spots.data
-			residents = Residents.new()
-			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
-			residents.town = town
-			residents.weather = weather
-			var inside := Rooms.of(places, doors)
-			for r in inside:
-				residents.rooms[r.door] = r
-			add_child(residents)
-			minds = Minds.new()
-			minds.weather = weather
-			minds.setup(residents, combat, doors, places.get("props", []))
-			add_child(minds)
-			police = Police.new()
-			police.setup(town, residents, minds, combat)
-			add_child(police)
-			security = Security.new()
-			security.setup(cars, minds)
-			add_child(security)
-			loads = Loads.new()
-			loads.setup(players, props, cars)
-			add_child(loads)
-			runs = Runs.new()
-			runs.setup(town, loads, places.parking)
-			runs.police = police
-			add_child(runs)
-			police.loads = loads
-			if home != null:
-				home.police = police
-			holdup = Holdup.new()
-			holdup.setup(minds, props, doors, inside, loads)
-			holdup.police = police
-			add_child(holdup)
-			rooms.rooms = inside
-			if home != null:
-				story = Intro.new()
-				story.setup(combat, cars, loads, runs, home, police)
-	tow.setup(cars, players)
-	tow.loads = loads
-	tow.home = den.at if den != null else Vector3.INF
-	add_child(tow)
-	cars.ran_over.connect(combat.run_over)
-	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
 	fleet = Fleet.new()
 	fleet.world = world
@@ -350,6 +269,7 @@ func _ready() -> void:
 	if home != null:
 		home.noted.connect(job_hud.note)
 	Net.calls.on(&"debug_world", _set_world)
+	Net.calls.on(&"notice", func(_from: int, text: String) -> void: hud.story.note(text))
 	if bool(Settings.value("game/telemetry")):
 		telemetry = Telemetry.new()
 		add_child(telemetry)
@@ -389,6 +309,7 @@ func _set_world(_from: int, x: Array) -> void:
 
 func _exit_tree() -> void:
 	Net.calls.off(&"debug_world")
+	Net.calls.off(&"notice")
 	Controls.away = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

@@ -1,0 +1,149 @@
+extends RefCounted
+## Everything that runs in a district, in the order it has to be made, without a picture or a player at the keyboard: the
+## game's scene (src/view/play.gd) and the server (src/server/server.gd) build the same one. No rules in here.
+
+const Origin := preload("res://src/world/origin.gd")
+const Baked := preload("res://src/world/baked_source.gd")
+const Baker := preload("res://src/bake/baker.gd")
+const Spots := preload("res://src/actors/spots.gd")
+const Players := preload("res://src/actors/players.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Props := preload("res://src/props/props.gd")
+const Scrap := preload("res://src/vehicles/scrap.gd")
+const Docks := preload("res://src/world/docks.gd")
+const Doors := preload("res://src/doors/doors.gd")
+const Strays := preload("res://src/pop/strays.gd")
+const Residents := preload("res://src/pop/residents.gd")
+const Walks := preload("res://src/pop/walks.gd")
+const Minds := preload("res://src/pop/minds.gd")
+const Police := preload("res://src/police/police.gd")
+const Bags := preload("res://src/items/bags.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
+const Runs := preload("res://src/smuggling/runs.gd")
+const Holdup := preload("res://src/crime/holdup.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
+const Weather := preload("res://src/world/weather.gd")
+const Safehouse := preload("res://src/home/safehouse.gd")
+const Intro := preload("res://src/story/intro.gd")
+const Tow := preload("res://src/vehicles/tow.gd")
+const Town := preload("res://src/traffic/town.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Security := preload("res://src/vehicles/security/security.gd")
+## What build() makes, by name; play.gd has a variable for each.
+const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "security", "loads", "runs", "holdup", "story", "tow"]
+
+var world: Origin
+var weather: Weather
+var read_input := Callable()       # what our own player presses, empty = there is none
+var read_drive := Callable()
+var players: Players = null
+var combat: Combat = null
+var cars: Cars = null
+var props: Props = null
+var doors: Doors = null            # null: none on this map
+var docks := Docks.new()
+var home: Safehouse = null         # null: this map has none
+var strays: Strays = null
+var scrap: Scrap = null                 # what came off cars
+var town: Town = null              # null: a map without streets
+var residents: Residents = null    # null: nobody lives on this map
+var minds: Minds = null            # what they notice and say
+var police: Police = null
+var security: Security = null      # whose the parked cars are, and their locks
+var loads: Loads = null            # smuggled goods, and who wants them
+var runs: Runs = null
+var holdup: Holdup = null          # stores and who robs them
+var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
+var tow := Tow.new()
+var insides: Array[Rooms.Room] = []
+
+
+## Into `to`, one after the other. `world` and `weather` are in the tree already.
+func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void:
+	world = p_world
+	weather = p_weather
+	players = Players.new()
+	players.setup(world, Spots.load_map(Baker.dir_of(Game.map)), source)
+	players.read_input = read_input
+	var den := Safehouse.find(Rooms.of(players.spots.data, null))
+	if den != null and Net.is_host():
+		players.spawns = [Safehouse.start(den)]
+	if not Net.is_host():
+		# Next to the host, wherever they are.
+		players.spawns = [{"x": float(Net.info.x), "y": float(Net.info.y), "z": float(Net.info.z), "yaw": float(Net.info.get("yaw", 0.0))}]
+	to.add_child(players)
+	combat = Combat.new()
+	combat.setup(world, players, Game.map)
+	to.add_child(combat)
+	cars = Cars.new()
+	cars.setup(world, players)
+	cars.read_drive = read_drive
+	to.add_child(cars)
+	props = Props.new()
+	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else [])
+	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
+	to.add_child(props)
+	if not (players.spots.data.get("gates", []) as Array).is_empty():
+		doors = Doors.new()
+		doors.setup(world, players, cars, players.spots.data.gates)
+		to.add_child(doors)
+	docks.setup(world, players.spots.data.get("docks", []))
+	to.add_child(docks)
+	if den != null:
+		home = Safehouse.new()
+		home.setup(players, combat, den)
+		to.add_child(home)
+	strays = Strays.new()
+	strays.setup(world, players, cars)
+	to.add_child(strays)
+	scrap = Scrap.new()
+	scrap.setup(world, players, cars)
+	to.add_child(scrap)
+	if players.spots.data.has("roads"):
+		town = Town.new()
+		town.setup(cars, players, players.spots.data.roads)
+		town.weather = weather
+		to.add_child(town)
+		if players.spots.data.has("blocks"):
+			var places := players.spots.data
+			residents = Residents.new()
+			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
+			residents.town = town
+			residents.weather = weather
+			var inside := Rooms.of(places, doors)
+			for r in inside:
+				residents.rooms[r.door] = r
+			to.add_child(residents)
+			minds = Minds.new()
+			minds.weather = weather
+			minds.setup(residents, combat, doors, places.get("props", []))
+			to.add_child(minds)
+			police = Police.new()
+			police.setup(town, residents, minds, combat)
+			to.add_child(police)
+			security = Security.new()
+			security.setup(cars, minds)
+			to.add_child(security)
+			loads = Loads.new()
+			loads.setup(players, props, cars)
+			to.add_child(loads)
+			runs = Runs.new()
+			runs.setup(town, loads, places.parking)
+			runs.police = police
+			to.add_child(runs)
+			police.loads = loads
+			if home != null:
+				home.police = police
+			holdup = Holdup.new()
+			holdup.setup(minds, props, doors, inside, loads)
+			holdup.police = police
+			to.add_child(holdup)
+			insides = inside
+			if home != null:
+				story = Intro.new()
+				story.setup(combat, cars, loads, runs, home, police)
+	tow.setup(cars, players)
+	tow.loads = loads
+	tow.home = den.at if den != null else Vector3.INF
+	to.add_child(tow)
+	cars.ran_over.connect(combat.run_over)

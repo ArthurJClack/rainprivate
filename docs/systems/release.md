@@ -12,6 +12,7 @@ build they have. It doesn't run `tools/run_tests.py`, so do that before pushing.
   Everything sits in `%LOCALAPPDATA%\Rainshadow`, `launcher.log` included. Saves are elsewhere (`%APPDATA%\rainshadow`).
 - Changed the launcher? Raise `Version` in it, and older copies replace themselves.
 - `tools/launcher/test.ps1` runs it against a feed on disk. Windows only.
+- `RainshadowServer.exe`, the world server's program, uses Launcher.cs to stay up to date and is tested the same way: docs/systems/server.md.
 - `Rainshadow-game.exe -- --check` (src/ui/build_check.gd) opens the waterfront and prints `BUILD_CHECK OK`.
 - Exported games can't compress textures. `addons/raw_files` puts `baked/materials/` in the build, so bake before exporting.
   Maps are built on the player's machine the first time, in `user://baked/`.

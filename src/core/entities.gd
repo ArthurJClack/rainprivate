@@ -59,6 +59,10 @@ func in_cell(cell: int) -> Array:
 	return (_by_cell.get(cell, {}) as Dictionary).keys()
 
 
+func all() -> Array:
+	return _ents.keys()
+
+
 func size() -> int:
 	return _ents.size()
 

@@ -49,6 +49,7 @@ var read_input := Callable()       # () -> Cmd, for the local player; the view s
 var bodies: Dictionary = {}        # player -> Body; only our own on a client
 var crowd: Object = null           # host: src/pop/residents.gd, the people without a body
 var strays: Dictionary = {}        # host: id -> Body of people who are nobody's player: src/pop/strays.gd
+var start_of := Callable()         # a server's: (peer) -> {x, y, z, yaw}, where they left off
 var slip := Vector3.ZERO           # what the last corrections still have to give back; the view adds it to our body
 var corrections := 0
 var worst := 0.0                   # m, the biggest correction so far
@@ -99,7 +100,8 @@ func _ready() -> void:
 		for n: int in Net.players:
 			if Net.is_ready(n):
 				_enter(n)
-	_enter(Net.my_peer())
+	if not Net.dedicated:
+		_enter(Net.my_peer())
 
 
 func _exit_tree() -> void:
@@ -137,12 +139,17 @@ func _enter(peer: int) -> void:
 	b.spots = spots
 	world.add_child(b)
 	var s: Dictionary = spawns[0]
-	var side := (peer - 1) * 1.1
+	var side := (peer - 1) * 1.1 if not bool(Net.info.get("dedicated", false)) else 0.0
 	b.yaw = float(s.yaw)
 	b.look_yaw = b.yaw
 	b.put(Vector3(float(s.x) + side * cos(b.yaw), float(s.y) + 0.1, float(s.z) - side * sin(b.yaw)))
 	if Net.is_host() and peer != Net.my_peer() and mine() != null:
 		b.put(_beside(mine(), b))
+	if start_of.is_valid():
+		var at: Dictionary = start_of.call(peer)
+		b.put(Vector3(float(at.x), float(at.y), float(at.z)))
+		b.yaw = float(at.yaw)
+		b.look_yaw = b.yaw
 	bodies[peer] = b
 	if Net.is_host() and peer != Net.my_peer():
 		_in[peer] = {"next": 1, "queue": {}, "may": RATE * 0.5, "last": 0, "fresh": false}

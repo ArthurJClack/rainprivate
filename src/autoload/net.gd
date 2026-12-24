@@ -19,14 +19,16 @@ const Meter := preload("res://src/net/meter.gd")
 const Interest := preload("res://src/net/interest.gd")
 const SteamLink := preload("res://src/net/steam.gd")
 const Replay := preload("res://src/core/replay.gd")
+const Identity := preload("res://src/server/identity.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
-const PROTOCOL := 5                # raise it when messages change shape
+const PROTOCOL := 6                # raise it when messages change shape
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
 const BURST := 24000.0             # what a quiet connection may save up
 const PACKET := 1100               # bytes, under any internet path's limit
+const NOWHERE := -1                 # the link of someone whose line broke off
 const HELLO_WAIT := 10.0           # s a connection may take to say who it is
 
 enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT, QUICK }
@@ -36,6 +38,7 @@ signal live()                      # client: the first full state is in
 signal player_ready(peer: int)     # host: a client is in the world
 signal player_left(peer: int)
 signal roster_changed()
+signal lost(peer: int)             # server: their line is gone, their body stays for `linger` s
 signal ended(reason: String)       # the session is over, not by our choice
 
 var active := false                # hosting or joined
@@ -47,6 +50,12 @@ var meter := Meter.new()
 var players: Dictionary = {}       # number -> {name, link, ready, x, y, z, interest}; link = the transport's id
 var info: Dictionary = {}          # the world being shared: {world, seed, map, map_key}
 var player_name := ""
+var secret := ""                   # who we are to a server: made once, kept with the settings (src/server/identity.gd)
+var character := 0                 # which of our characters there
+var password := ""
+var dedicated := false             # a server: hosting, and nobody at its keyboard. We are number 0 then
+var gate := Callable()             # server: (hello: Dictionary) -> {n, name, x, y, z} or {refuse}
+var linger := 0.0                  # s a body stays when its line breaks off
 var steam: SteamLink = null
 var last_error := ""
 var sim_lag := 0.0                 # s added each way, for tests
@@ -103,7 +112,7 @@ func interest_of(peer: int) -> Interest:
 func set_view(x: float, y: float, z: float) -> void:
 	_view = Vector3(x, y, z)
 	_has_view = true
-	if active and _hosting:
+	if active and _hosting and not dedicated:
 		var p: Dictionary = players[1]
 		p.x = x
 		p.y = y
@@ -147,6 +156,23 @@ func host(world: Dictionary, port: int = 0) -> int:
 	return OK
 
 
+## The one world everybody is in, without a player of our own. `asks` decides who gets in, and as which number: a character
+## keeps its number for good, so whatever was written down about them is still about them (src/server/server.gd).
+func serve(world: Dictionary, port: int, most: int, asks: Callable) -> int:
+	leave()
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_server(port if port > 0 else default_port(), most)
+	if err != OK:
+		last_error = "couldn't open port %d (%s)" % [port, error_string(err)]
+		return err
+	info = world
+	info["dedicated"] = true
+	gate = asks
+	dedicated = true
+	_attach(p, true)
+	return OK
+
+
 ## A replay of a session others were in: we host, and what they sent comes from the file.
 func pretend(world: Dictionary) -> void:
 	leave()
@@ -163,6 +189,11 @@ func join(address: String) -> int:
 	if err != OK:
 		last_error = "that address doesn't work (%s)" % error_string(err)
 		return err
+	if secret == "":
+		secret = Identity.secret()
+	if not Settings.is_test_run():
+		password = String(Settings.value("net/password"))
+		character = int(Settings.value("net/character")) - 1
 	_attach(p, false)
 	return OK
 
@@ -210,7 +241,7 @@ func _attach(p: MultiplayerPeer, hosting: bool) -> void:
 	multiplayer.multiplayer_peer = p
 	active = true
 	_hosting = hosting
-	_me = 1 if hosting else 0
+	_me = 1 if hosting and not dedicated else 0
 	_joined = hosting
 	last_error = ""
 	meter = Meter.new()
@@ -219,7 +250,8 @@ func _attach(p: MultiplayerPeer, hosting: bool) -> void:
 	if hosting:
 		if Replay.now != null:
 			Replay.now.hosted()
-		players[1] = _player(1, _my_name())
+		if not dedicated:
+			players[1] = _player(1, _my_name())
 		if _has_view:
 			set_view(_view.x, _view.y, _view.z)
 
@@ -252,6 +284,8 @@ func leave() -> void:
 	if steam != null:
 		steam.leave()
 	active = false
+	dedicated = false
+	gate = Callable()
 	_hosting = true
 	_me = 1
 	_joined = false
@@ -276,7 +310,7 @@ func _fail(why: String) -> void:
 
 
 func kick(peer: int, why: String) -> void:
-	if _hosting and players.has(peer) and peer != 1:
+	if _hosting and players.has(peer) and peer != my_peer():
 		_refuse(int((players[peer] as Dictionary).link), why)
 
 
@@ -377,12 +411,12 @@ func _connected(link: int) -> void:
 
 
 func _hello() -> void:
-	_send(1, Op.HELLO, var_to_bytes([version(), sections.fingerprint(), _my_name()]), true, null)
+	_send(1, Op.HELLO, var_to_bytes([version(), sections.fingerprint(), _my_name(), secret, character, password]), true, null)
 
 
 func _on_hello(link: int, body: PackedByteArray) -> void:
 	var d: Variant = bytes_to_var(body)
-	if not d is Array or (d as Array).size() != 3 or not d[0] is String or not d[1] is int or not d[2] is String:
+	if not d is Array or (d as Array).size() != 6 or not d[0] is String or not d[1] is int or not d[2] is String or not d[3] is String or not d[4] is int or not d[5] is String:
 		_refuse(link, "that didn't sound like this game")
 		return
 	if String(d[0]) != version():
@@ -391,18 +425,34 @@ func _on_hello(link: int, body: PackedByteArray) -> void:
 	if int(d[1]) != sections.fingerprint():
 		_refuse(link, "the host's game has other systems in it than yours")
 		return
+	var called := String(d[2]).strip_edges().left(24)
 	var n := 2
-	while players.has(n):
-		n += 1
-	if n > MAX_PLAYERS:
-		_refuse(link, "the game is full")
-		return
+	var at: Dictionary = players.get(1, {})
+	if gate.is_valid():
+		at = gate.call({"name": called, "secret": String(d[3]).left(128), "character": int(d[4]), "password": String(d[5]).left(64), "link": link})
+		if at.has("refuse"):
+			_refuse(link, String(at.refuse))
+			return
+		n = int(at.n)
+		called = String(at.name)
+		if players.has(n):                 # the same one again: the old line is dead, or in another room
+			var old := int((players[n] as Dictionary).link)
+			if _by_link.has(old):
+				_refuse(old, "you came in from somewhere else")
+				_by_link.erase(old)
+			_gone(n)
+	else:
+		while players.has(n):
+			n += 1
+		if n > MAX_PLAYERS:
+			_refuse(link, "the game is full")
+			return
 	_waiting.erase(link)
 	_by_link[link] = n
-	players[n] = _player(link, String(d[2]).strip_edges().left(24))
+	players[n] = _player(link, called)
 	_credit[n] = BURST
 	var hello := info.duplicate()
-	hello.merge({"you": n, "clock": Clock.snapshot(), "x": (players[1] as Dictionary).x, "y": (players[1] as Dictionary).y, "z": (players[1] as Dictionary).z})
+	hello.merge({"you": n, "clock": Clock.snapshot(), "x": float(at.x), "y": float(at.y), "z": float(at.z), "yaw": float(at.get("yaw", 0.0))})
 	_send(link, Op.WELCOME, var_to_bytes(hello), true, "join")
 	_share_roster()
 
@@ -452,7 +502,19 @@ func _disconnected(link: int) -> void:
 		return
 	var n: int = _by_link[link]
 	_by_link.erase(link)
-	players.erase(n)
+	var p: Dictionary = players[n]
+	if linger > 0.0 and bool(p.ready):
+		p.link = NOWHERE
+		p.ready = false
+		p.until = ClockSync.now() + linger
+		_deaf(n)
+		lost.emit(n)
+		return
+	_gone(n)
+
+
+## Nobody is told anything on this line any more.
+func _deaf(n: int) -> void:
 	_credit.erase(n)
 	meter.forget(n)
 	calls.forget(n)
@@ -461,6 +523,11 @@ func _disconnected(link: int) -> void:
 		m.drop_viewer(n)
 	for s: Dictionary in sections.plain.values():
 		(s.since as Dictionary).erase(n)
+
+
+func _gone(n: int) -> void:
+	_deaf(n)
+	players.erase(n)
 	player_left.emit(n)
 	_share_roster()
 
@@ -498,6 +565,10 @@ func _process(_delta: float) -> void:
 			if now - float(_waiting[link]) > HELLO_WAIT:
 				_waiting.erase(link)
 				multiplayer.multiplayer_peer.disconnect_peer(link)
+		if linger > 0.0:
+			for n: int in players.keys():
+				if int((players[n] as Dictionary).link) == NOWHERE and now > float((players[n] as Dictionary).until):
+					_gone(n)
 	elif active and _joined:
 		_client_out()
 	meter.roll(now)
@@ -519,7 +590,7 @@ func _host_out() -> void:
 	if tick == _tick:
 		return
 	_tick = tick
-	for n: int in _credit:
+	for n: int in _credit.keys():
 		_credit[n] = minf(float(_credit[n]) + (tick - before) * BYTES_PER_S * Clock.DT, BURST)
 	for s: String in sections.plain:
 		var sec: Dictionary = sections.plain[s]

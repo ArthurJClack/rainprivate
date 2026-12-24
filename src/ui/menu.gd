@@ -7,6 +7,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const BuildCheck := preload("res://src/ui/build_check.gd")
+const Server := preload("res://src/server/server.gd")
 const Intro := preload("res://src/story/intro.gd")
 const INK := Color(0.86, 0.90, 0.90)
 const DIM := Color(0.52, 0.59, 0.61)
@@ -17,7 +18,8 @@ const ROW := 34.0
 const MAIN := [["waterfront", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
 	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["back", "BACK"]]
-const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["back", "BACK"]]
+const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["net/password", "PASSWORD"], ["net/character", "CHARACTER"], ["back", "BACK"]]
+const TYPED := ["net/address", "net/password"]
 const HINTS := {
 	"hud/show": "FULL, LESS (NO MAP, CLOCK, CARGO OR RADIO) OR NONE. U CHANGES IT IN THE GAME.",
 	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",
@@ -27,7 +29,9 @@ const HINTS := {
 	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT, M MAP, U HUD.",
 	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
 	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
-	"net/address": "TYPE THE HOST'S ADDRESS, THEN ENTER.",
+	"net/address": "TYPE THE ADDRESS OF A FRIEND'S GAME OR OF A SERVER, THEN ENTER.",
+	"net/password": "TYPE IT IF THE SERVER WANTS ONE.",
+	"net/character": "ON A SERVER YOU HAVE ROOM FOR TWO PEOPLE. EACH STAYS WHERE YOU LEFT THEM.",
 	"skerrow": "FLY OVER THE TEST ISLAND. THE FIRST TIME, IT GETS BUILT FROM ITS MAP DATA, WHICH TAKES A MOMENT.",
 	"test": "FLY OVER THE STREAMING TEST CITY. PLACEHOLDER BLOCKS, NOT THE REAL MAP."}
 
@@ -52,9 +56,12 @@ func _ready() -> void:
 	add_child(_back)
 	resized.connect(_fit)
 	Net.ended.connect(_net_said)
-	_error = Net.last_error.to_upper()
+	_error = words(Net.last_error) if Net.last_error != "" else ""
 	Net.last_error = ""
 	_fit()
+	if Server.wanted():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/server.tscn")
+		return
 	if BuildCheck.wanted() and not get_tree().root.has_node("BuildCheck"):
 		var c := BuildCheck.new()
 		c.name = "BuildCheck"
@@ -122,6 +129,8 @@ static func value_text(key: String) -> String:
 	var v: Variant = Settings.value(key)
 	if v is bool:
 		return "ON" if v else "OFF"
+	if key == "net/character":
+		return str(int(v))
 	if v is float:
 		return "%d%%" % roundi(float(v) * 100.0)
 	return String(v).to_upper()
@@ -130,7 +139,12 @@ static func value_text(key: String) -> String:
 func _unhandled_input(e: InputEvent) -> void:
 	if _baker != null:
 		return
-	if String((rows()[pick] as Array)[0]) == "net/address" and _type(e):
+	if Game.back_to != "" and e.is_action_pressed(&"ui_cancel"):
+		Game.stop_waiting()
+		_error = ""
+		queue_redraw()
+		return
+	if String((rows()[pick] as Array)[0]) in TYPED and _type(e):
 		return
 	if e.is_action_pressed(&"ui_down", true):
 		_move(1)
@@ -175,6 +189,8 @@ func change(by: int) -> void:
 		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), Look.LEAST, Look.MOST))
 	elif key == "hud/show":
 		Settings.put(key, Hud.SHOW[posmod(Hud.SHOW.find(String(v)) + by, Hud.SHOW.size())])
+	elif key == "net/character":
+		Settings.put(key, 3.0 - float(v))
 	elif v is float:
 		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), 0.0, 1.0))
 	elif key == "video/textures":
@@ -197,7 +213,7 @@ func choose() -> void:
 		"multi": open(&"multi")
 		"host": fly_map("skerrow", true)
 		"host_test": fly_map("", true)
-		"net/address": _join()
+		"net/address", "net/password": _join()
 		"back": open(&"main")
 		"quit": _quit()
 		_: change(1)
@@ -240,14 +256,25 @@ func _open(map: String, share: bool, on_foot: bool) -> void:
 func _join() -> void:
 	_error = "CONNECTING"
 	queue_redraw()
-	if Net.join(String(Settings.value("net/address"))) != OK:
+	if Game.join(String(Settings.value("net/address"))) != OK:
 		_net_said(Net.last_error)
 
 
 func _net_said(why: String) -> void:
-	_error = why.to_upper()
+	_error = words(why)
 	Net.last_error = ""
 	queue_redraw()
+
+
+## Why the line went, or what we are waiting for.
+static func words(why: String) -> String:
+	if why.begins_with("RESTART") or Game.back_to != "" and Game.line == 0:
+		return "THE WORLD IS RESTARTING. YOU GO BACK IN BY YOURSELF, ESC STOPS THAT"
+	if why.begins_with("QUEUE") or Game.line > 0:
+		return "THE WORLD IS FULL. YOU ARE NUMBER %d IN LINE, ESC GETS OUT OF IT" % maxi(Game.line, int(why))
+	if why.begins_with("PASSWORD"):
+		return "THIS WORLD WANTS A PASSWORD. TYPE IT ABOVE"
+	return why.to_upper()
 
 
 ## A host's map that isn't built here yet.
@@ -258,19 +285,22 @@ func _process(_delta: float) -> void:
 		Game.enter_shared()
 
 
-## Typing on the JOIN row. True if the key was text.
+## Typing on the JOIN rows. True if the key was text.
 func _type(e: InputEvent) -> bool:
 	var k := e as InputEventKey
 	if k == null or not k.is_pressed():
 		return false
-	var s := String(Settings.value("net/address"))
+	var key := String((rows()[pick] as Array)[0])
+	var s := String(Settings.value(key))
 	if k.keycode == KEY_BACKSPACE:
 		s = s.left(-1)
-	elif k.unicode > 32 and (char(k.unicode).is_valid_int() or char(k.unicode).to_lower() in "abcdefghijklmnopqrstuvwxyz.:-") and s.length() < 60:
+	elif key == "net/password" and k.unicode > 32 and k.unicode < 127 and s.length() < 40:
+		s += char(k.unicode)
+	elif key == "net/address" and k.unicode > 32 and (char(k.unicode).is_valid_int() or char(k.unicode).to_lower() in "abcdefghijklmnopqrstuvwxyz.:-") and s.length() < 60:
 		s += char(k.unicode)
 	else:
 		return false
-	Settings.put("net/address", s)
+	Settings.put(key, s)
 	queue_redraw()
 	return true
 

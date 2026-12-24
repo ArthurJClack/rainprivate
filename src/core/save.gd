@@ -132,23 +132,41 @@ func load_bytes(bytes: PackedByteArray, path: String = "") -> int:
 		if packed.size() != size or _md5(packed) != (row.md5 as PackedByteArray) or int(row.raw) > MAX_RAW:
 			report.append("%s: damaged, skipped" % name)
 			continue
-		var s: Dictionary = _sections[name]
-		var data: Variant = bytes_to_var(packed.decompress(int(row.raw), FileAccess.COMPRESSION_ZSTD))
-		var v := int(row.version)
-		if v > int(s.version):
-			report.append("%s: written by a newer build (v%d), skipped" % [name, v])
-			continue
-		if v < int(s.version) and not (s.upgrade as Callable).is_valid():
-			report.append("%s: no upgrade from v%d, skipped" % [name, v])
-			continue
-		while v < int(s.version):
-			data = (s.upgrade as Callable).call(v, data)
-			v += 1
-		(s.read as Callable).call(data)
+		take_in(name, int(row.version), bytes_to_var(packed.decompress(int(row.raw), FileAccess.COMPRESSION_ZSTD)))
 	for name: String in _sections:
 		if not seen.has(name):
 			report.append("%s: not in this save, starts fresh" % name)
 	return OK
+
+
+## One section from outside, brought up to date first.
+func take_in(name: String, v: int, data: Variant) -> void:
+	if not _sections.has(name):
+		report.append("%s: no system reads this section" % name)
+		return
+	var s: Dictionary = _sections[name]
+	if v > int(s.version):
+		report.append("%s: written by a newer build (v%d), skipped" % [name, v])
+		return
+	if v < int(s.version) and not (s.upgrade as Callable).is_valid():
+		report.append("%s: no upgrade from v%d, skipped" % [name, v])
+		return
+	while v < int(s.version):
+		data = (s.upgrade as Callable).call(v, data)
+		v += 1
+	(s.read as Callable).call(data)
+
+
+func sections() -> Array:
+	return _sections.keys()
+
+
+func version_of(name: String) -> int:
+	return _sections[name].version
+
+
+func writer_of(name: String) -> Callable:
+	return _sections[name].write
 
 
 ## The newest file of a rotated save that still opens: path, then path's older copies. OK if one loaded.

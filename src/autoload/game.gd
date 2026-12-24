@@ -10,6 +10,8 @@ const Intro := preload("res://src/story/intro.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
 const Replay := preload("res://src/core/replay.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
+const ASK_EVERY := 4.0             # s between two tries at a server that restarts or is full
+const COME_BACK := 600.0           # s until we stop
 const REPLAYS := "user://replays"
 const MENU := "res://scenes/menu.tscn"
 const FLY := "res://scenes/fly.tscn"
@@ -27,7 +29,13 @@ var wanted := ""                   # a host's map that has to be built here befo
 var record_to := ""                 # where the next session's replay goes; empty = none
 var arms: Array = []               # [[gun, rounds in it, spare], ...] to start with: bots and tests
 var hour := -1.0                   # what time a session that gets recorded begins at; below 0 = whatever it is
+var _last := ""                    # the address we joined last
+var _on_server := false
 var follow_host := true            # tests that only want the connection turn this off
+var back_to := ""                  # a server that said to come again: its address, until we are in or give up
+var line := 0                      # our place in front of a full server, 0 = not waiting
+var _again_in := 0.0
+var _give_up := 0.0
 var _autosave_in := 0.0
 
 
@@ -46,9 +54,11 @@ func _ready() -> void:
 	Net.sections.add_movers(props)
 	Net.welcomed.connect(_welcomed)
 	Net.player_left.connect(func(peer: int) -> void: Streamer.drop_viewer(peer))
-	Net.ended.connect(func(_why: String) -> void:
+	Net.ended.connect(func(why: String) -> void:
 		if state != null and state.remote:
-			to_menu())
+			to_menu()
+			Net.last_error = why
+		_line_gone(why))
 
 
 ## Opens a world: makes its state, loads its save if there is one. The caller puts the scene up.
@@ -146,6 +156,19 @@ func _head() -> Dictionary:
 		"still": OS.get_environment("RAINSHADOW_STILL"), "intro": Intro.on, "arms": arms, "at": int(Time.get_unix_time_from_system()), "world": Save.encode(state.save.capture(state.meta()))}
 
 
+## A server's world: src/server/server.gd puts itself up. OK, ERR_FILE_NOT_FOUND = a new one, or why it can't be read.
+func open_server(p_map: String, journal: Object) -> int:
+	map = p_map
+	on_foot = true
+	Replay.stop()
+	close_world()
+	Clock.reset()
+	Events.clear()
+	_open(WorldState.new(p_map, 1))
+	state.scratch = true
+	return journal.load_into(state)
+
+
 ## Runs a recording. "" or why not.
 func play_back(r: Replay) -> String:
 	if not Baker.MAPS.has(String(r.head.map)) or not Baker.up_to_date(String(r.head.map)):
@@ -183,8 +206,52 @@ func shared_world() -> Dictionary:
 	return {"world": state.name, "seed": state.rng.world_seed, "map": map, "on_foot": on_foot, "map_key": Baker.key_of(map) if map != "" else ""}
 
 
+## The way into somebody else's world.
+func join(address: String) -> int:
+	back_to = ""
+	line = 0
+	_last = address
+	return Net.join(address)
+
+
+func stop_waiting() -> void:
+	back_to = ""
+	line = 0
+
+
+## A server that restarts, or is full, wants us to try again, and we do.
+func _line_gone(why: String) -> void:
+	var server := _on_server
+	_on_server = false
+	if why.begins_with("RESTART") or server and why == "the host is gone":
+		back_to = _last
+		line = 0
+		_give_up = COME_BACK
+	elif why.begins_with("QUEUE "):
+		back_to = _last
+		line = int(why.trim_prefix("QUEUE "))
+		_give_up = COME_BACK
+	elif back_to != "" and not why.begins_with("couldn't reach"):
+		stop_waiting()                 # it answered, with something else
+	_again_in = ASK_EVERY
+
+
+func _wait_for_it(delta: float) -> void:
+	if back_to == "" or Net.active:
+		return
+	_give_up -= delta
+	_again_in -= delta
+	if _give_up <= 0.0:
+		stop_waiting()
+	elif _again_in <= 0.0:
+		_again_in = ASK_EVERY
+		Net.join(back_to)
+
+
 ## A host let us in.
 func _welcomed(info: Dictionary) -> void:
+	stop_waiting()
+	_on_server = bool(info.get("dedicated", false))
 	if not follow_host:
 		return
 	var m := String(info.map)
@@ -221,11 +288,12 @@ func _process(delta: float) -> void:
 			if n != 1 and Net.is_ready(n):
 				var p: Dictionary = Net.players[n]
 				Streamer.set_viewer(n, p.x, p.z)
-	if state != null and not state.remote:
+	if state != null and not state.remote and not Net.dedicated:
 		state.save.poll()
 		_autosave_in -= delta / maxf(Engine.time_scale, 0.01)
 		if _autosave_in <= 0.0:
 			autosave()
+	_wait_for_it(delta)
 	Cost.frame_end()
 
 
