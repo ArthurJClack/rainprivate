@@ -24,7 +24,7 @@ func tell(car: int, model: String) -> void:
 	if loads != null and car != 0 and loads.manifest.has(car):
 		var sum := {}
 		for x: Array in loads.manifest[car]:
-			var s: Array = sum.get_or_add(String(Loads.rows[x[0]].name), [0, 1.0])
+			var s: Array = sum.get_or_add(String(Loads.row_of(x[0]).name), [0, 1.0])
 			s[0] = int(s[0]) + 1
 			s[1] = minf(float(s[1]), float(x[1]))
 		var list: Array = []

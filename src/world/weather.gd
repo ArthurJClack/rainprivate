@@ -6,6 +6,7 @@ extends Node
 ## through those in src/pop/senses.gd, shaders through global uniforms.
 
 const Underfoot := preload("res://src/world/underfoot.gd")
+const Sea := preload("res://src/world/sea.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PATH := "res://data/weather.json"
@@ -216,6 +217,7 @@ func _tick(_dt: float) -> void:
 		wet = lerpf(wet, _goal.wet, 0.06)
 		pools = lerpf(pools, _goal.pools, 0.06)
 		snow_line = lerpf(snow_line, _goal.snow_line, 0.06)
+	Sea.set_to(Clock.tick_count * Clock.DT, Clock.game_s, float(values.wind), from_deg)
 	if Clock.tick_count % 5 == 0:
 		_apply()
 	Cost.end(&"weather", t0)

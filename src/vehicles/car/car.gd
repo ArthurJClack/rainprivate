@@ -213,6 +213,16 @@ func setup(p_spec: Dictionary, rng_seed: int = 1) -> void:
 		selector = Sel.PARK
 
 
+## All of the car's boxes in one, its own space.
+func body_box() -> AABB:
+	var out := AABB()
+	for b: Dictionary in spec.boxes:
+		var size := _vec(b.size)
+		var one := AABB(_vec(b.offset) - size * 0.5, size)
+		out = one if out.size == Vector3.ZERO else out.merge(one)
+	return out
+
+
 static func _vec(a: Array) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 

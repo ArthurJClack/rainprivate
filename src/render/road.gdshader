@@ -91,8 +91,24 @@ void fragment() {
 		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools, wnoise(spot * 0.31 + 31.0)));
 	}
 	
+	// Rain runs off along the curb, downhill, and takes a while to stop.
+	float gutter = 0.0;
+	float run = max(air.w, pools * 0.55);
+	if (look < 2.5 && stripe < 0.5 && run > 0.02) {
+		float off = half_w - abs(x);
+		float wide = 0.16 + 0.34 * run;
+		float g = dFdx(high) * dFdx(s) + dFdy(high) * dFdy(s);
+		float down = g > 0.004 * (dFdx(s) * dFdx(s) + dFdy(s) * dFdy(s)) ? 1.0 : -1.0;
+		float t = mod(TIME, 512.0) * down;
+		float ripple = vnoise(vec2(off * 14.0, s * 1.6 + t * 1.9)) * 0.6 + vnoise(vec2(off * 30.0, s * 5.0 + t * 2.6)) * 0.4;
+		gutter = (1.0 - smoothstep(wide * 0.6, wide, off + (ripple - 0.5) * 0.12)) * smoothstep(0.02, 0.2, run);
+		low = max(low, gutter);
+		m.bump += vec2(ripple - 0.5, 0.0) * gutter * near * 0.4;
+		c = mix(c, vec3(0.30, 0.31, 0.30), gutter * near * smoothstep(0.66, 0.85, ripple) * 0.5 * run);
+	}
+
 	float wet = wetness * (loose ? 0.4 : 1.0);
-	float puddle = low * smoothstep(0.0, 0.3, pools);
+	float puddle = max(low * smoothstep(0.0, 0.3, pools), gutter * 0.85);
 	c *= 1.0 - 0.35 * wet;
 	rough = mix(rough, 0.55, wet);
 	c = mix(c, c * 0.5, puddle);
@@ -106,5 +122,5 @@ void fragment() {
 	ROUGHNESS = mix(rough, 0.07 + 0.16 * air.w, puddle);          // rain breaks the mirror
 	SPECULAR = mix(0.35, 0.5, max(wet, puddle));
 	AO = m.ao;
-	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle), VERTEX, UV, 0.8);
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);
 }

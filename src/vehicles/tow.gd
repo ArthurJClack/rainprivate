@@ -7,6 +7,7 @@ extends Node
 const Cars := preload("res://src/vehicles/cars.gd")
 const Players := preload("res://src/actors/players.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
+const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const EVERY := 60                  # ticks
 const AFTER := 24.0 * 3600.0       # game s
@@ -49,17 +50,24 @@ func _tick(_dt: float) -> void:
 	Cost.end(&"tow", t0)
 
 
-func _alone(at: Vector3) -> bool:
+func _off(at: Vector3) -> float:
+	var least := INF
 	for b: Object in players.bodies.values():
-		if (b.at() as Vector3).distance_to(at) < FAR:
-			return false
-	return true
+		least = minf(least, (b.at() as Vector3).distance_to(at))
+	return least
+
+
+func _alone(at: Vector3) -> bool:
+	return _off(at) >= FAR
 
 
 func look() -> void:
 	var left: Array = []
 	var idle := 0
+	var sunk: Array[int] = []
 	for r: Cars.Row in cars.rows.values():
+		if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
+			sunk.append(r.id)              # to the bottom of the bay
 		if r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
 			r.used = Clock.game_s
 		elif r.used >= 0.0:
@@ -67,9 +75,13 @@ func look() -> void:
 				left.append(r)
 		elif r.trip == null and not r.keep and r.pilot == null:
 			idle += 1
+	for id in sunk:
+		cars.remove(id)
 	left.sort_custom(func(a: Cars.Row, b: Cars.Row) -> bool: return a.used < b.used)
 	for k in left.size():
 		var r: Cars.Row = left[k]
+		if sunk.has(r.id):
+			continue
 		if Clock.game_s - r.used > (SOON if left.size() - k > MOST else AFTER) and _alone(r.at):
 			cars.remove(r.id)
 			towed += 1

@@ -506,6 +506,9 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 	var right := Vector3.UP.cross(n)
 	var bands := maxi(roundi(w * 2.0 / 0.8), 2)
+	# Something to stop the rain, and what falls from above.
+	var slope := (n * 1.27 + Vector3.DOWN * 0.55).normalized()
+	_m.block(Vector3(w * 2.0, 0.06, 1.38), Transform3D(Basis(right, slope.cross(right), slope), at + n * 0.715 + Vector3.DOWN * 0.31))
 	for k in bands:
 		var a := right * (-w + 2.0 * w * k / bands)
 		var b := right * (-w + 2.0 * w * (k + 1) / bands)

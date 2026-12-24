@@ -2,6 +2,7 @@ extends Node
 ## Smuggled goods: data/goods.json. A load is one case, an entity of the world with its goods, its condition and where it
 ## is: on the ground or in somebody's hands (then it is one of src/props/props.gd's spares and moves like any crate), or in a
 ## car. The host decides who got it; everyone knows what lies in which car, because it weighs that car down.
+## Bags (data/items/bags.json) are loads too, with something in them: what is special about those is in src/items/bags.gd.
 
 const Props := preload("res://src/props/props.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -10,6 +11,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cells := preload("res://src/world/cells.gd")
+const Bags := preload("res://src/items/bags.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/goods.json"
 const EACH := 16                   # cases of one kind there can be at once
@@ -19,6 +21,7 @@ const OPEN_FOR := 2.2              # s a lid stays up after the last hand was in
 signal stowed(l: Load, car: int, peer: int)            # host
 signal taken(l: Load, peer: int)                       # host: picked up, from the ground or out of a car
 signal lost(l: Load, why: String)                      # host: it is no more
+signal thrown_in(l: Load, car: int)                    # host: a bag flew into it
 signal shifted(car: int)                               # any machine: what lies in that car changed
 
 class Load:
@@ -32,6 +35,7 @@ static var rows: Dictionary = {}
 var players: Players
 var props: Props
 var cars: Cars
+var bags: Bags = null
 var all: Dictionary = {}           # host: id -> Load
 var manifest: Dictionary = {}      # car -> [[goods, cond], ...], on every machine
 var _by_n: Dictionary = {}         # host: number -> Load
@@ -56,14 +60,22 @@ static func spares() -> Array:
 	return out
 
 
+## Goods or a bag: its row.
+static func row_of(what: String) -> Dictionary:
+	return rows[what] if rows.has(what) else Bags.rows[what]
+
+
 func setup(p_players: Players, p_props: Props, p_cars: Cars) -> void:
 	prepare()
+	bags = Bags.new()
+	bags.setup(self, p_players, p_props, p_cars)
 	players = p_players
 	props = p_props
 	cars = p_cars
 
 
 func _ready() -> void:
+	add_child(bags)
 	Net.calls.on(&"cargo", func(_from: int, x: Array) -> void:
 		_load_up(int(x[0]), x[1]))
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).boots = self)
@@ -92,14 +104,14 @@ func _ready() -> void:
 		l.rec = Game.state.entities.section(id, &"load")
 		l.goods = String(l.rec.get("goods", ""))
 		l.n = int(l.rec.get("n", -1))
-		var fine := rows.has(l.goods) and l.n >= props.spares and l.n < props.list.size() and not _by_n.has(l.n)
-		if not fine or (not cars.rows.has(int(l.rec.car)) if int(l.rec.car) != 0 else not props.moved.has(l.n) or props.broken(l.n)):
+		var fine := (rows.has(l.goods) or Bags.rows.has(l.goods)) and l.n >= props.spares and l.n < props.list.size() and not _by_n.has(l.n)
+		if not fine or (not cars.rows.has(int(l.rec.car)) if int(l.rec.car) != 0 else int(l.rec.get("bag", 0)) == 0 and (not props.moved.has(l.n) or props.broken(l.n))):
 			Game.state.entities.remove(id)
 			continue
 		all[id] = l
 		_by_n[l.n] = l
 	for i: int in props.moved.keys():
-		if i >= props.spares and (not _by_n.has(i) or int((_by_n[i] as Load).rec.car) != 0):
+		if i >= props.spares and _goods(i + 1) != "" and (not _by_n.has(i) or int((_by_n[i] as Load).rec.car) != 0):
 			props.take_away(i)
 	for l: Load in all.values():
 		if int(l.rec.car) != 0:
@@ -120,8 +132,9 @@ func _welcome(peer: int) -> void:
 # ------------------------------------------------------------------------------------------------------------- one load
 ## A new case somewhere. null: there are too many of them already.
 func make(goods: String, at: Vector3, yaw: float) -> Load:
-	var first := props.spares + rows.keys().find(goods) * EACH
-	for n in range(first, first + EACH):
+	var bag := Bags.rows.has(goods)
+	var first := bags.first + Bags.rows.keys().find(goods) * Bags.EACH if bag else props.spares + rows.keys().find(goods) * EACH
+	for n in range(first, first + (Bags.EACH if bag else EACH)):
 		if _by_n.has(n) or _gone.any(func(g: Array) -> bool: return g[0] == n):
 			continue
 		var l := Load.new()
@@ -131,6 +144,9 @@ func make(goods: String, at: Vector3, yaw: float) -> Load:
 		Game.state.entities.add(l.id, Cells.at(at.x, at.z))
 		l.rec = Game.state.entities.section(l.id, &"load")
 		l.rec.merge({"goods": goods, "n": n, "cond": 1.0, "run": 0, "stock": false, "car": 0, "made": Clock.game_s, "by": ""}, true)
+		if bag:
+			l.rec.stacks = []
+			bags.weigh(l)
 		all[l.id] = l
 		_by_n[n] = l
 		props.lay(n, at, yaw)
@@ -143,6 +159,9 @@ func destroy(l: Load, why: String) -> void:
 		return
 	all.erase(l.id)
 	_by_n.erase(l.n)
+	for s: Array in l.rec.get("stacks", []):       # what is in it goes with it
+		if all.has(int(s[2])):
+			destroy(all[int(s[2])], why)
 	Game.state.entities.remove(l.id)
 	var car := int(l.rec.car)
 	if car != 0:
@@ -156,12 +175,12 @@ func destroy(l: Load, why: String) -> void:
 
 func _shake(l: Load, dv: float) -> void:
 	if dv > 0.0:
-		l.rec.cond = maxf(float(l.rec.cond) - dv * 0.06 * float(rows[l.goods].frail), 0.1)
+		l.rec.cond = maxf(float(l.rec.cond) - dv * 0.06 * float(row_of(l.goods).get("frail", 0.0)), 0.1)
 
 
 ## 0 .. 1: what the time out of the water has left of it.
 static func fresh(l: Load) -> float:
-	var h := float(rows[l.goods].fresh)
+	var h := float(row_of(l.goods).get("fresh", 0.0))
 	if h <= 0.0 or bool(l.rec.stock):
 		return 1.0
 	return clampf(2.0 - (Clock.game_s - float(l.rec.made)) / (h * 3600.0), 0.15, 1.0)
@@ -174,6 +193,8 @@ static func quality(l: Load) -> float:
 
 ## Where it is, world.
 func place(l: Load) -> Vector3:
+	if int(l.rec.get("bag", 0)) != 0 and all.has(int(l.rec.bag)):
+		return place(all[int(l.rec.bag)])
 	var r: Cars.Row = cars.rows.get(int(l.rec.car))
 	return r.at if r != null else props.place(l.n).origin
 
@@ -192,7 +213,17 @@ func aboard(car: int) -> Array[Load]:
 	var out: Array[Load] = []
 	if manifest.has(car):
 		for l: Load in all.values():
-			if int(l.rec.car) == car:
+			if int(l.rec.car) == car and not Bags.rows.has(l.goods):
+				out.append(l)
+	return out
+
+
+## And the bags in there.
+func bags_in(car: int) -> Array[Load]:
+	var out: Array[Load] = []
+	if manifest.has(car):
+		for l: Load in all.values():
+			if int(l.rec.car) == car and Bags.rows.has(l.goods):
 				out.append(l)
 	return out
 
@@ -200,14 +231,14 @@ func aboard(car: int) -> Array[Load]:
 func used(car: int) -> float:
 	var sum := 0.0
 	for x: Array in manifest.get(car, []):
-		sum += float(rows[x[0]].liters)
+		sum += float(row_of(x[0]).liters)
 	return sum
 
 
 func weight(car: int) -> float:
 	var sum := 0.0
 	for x: Array in manifest.get(car, []):
-		sum += float(Props.rows[rows[x[0]].case].mass)
+		sum += float(Props.rows[row_of(x[0]).case].mass) + (float(x[2]) if x.size() > 2 else 0.0)
 	return sum
 
 
@@ -232,7 +263,7 @@ func _list(car: int) -> Array:
 	var out: Array = []
 	for l: Load in all.values():
 		if int(l.rec.car) == car:
-			out.append([l.goods, snappedf(quality(l), 0.01)])
+			out.append([l.goods, snappedf(quality(l), 0.01)] if not Bags.rows.has(l.goods) else [l.goods, 1.0, snappedf(Bags.kg_in(l.rec.stacks), 0.01), snappedf(Bags.smell(l.goods, l.rec.stacks), 0.01)])
 	return out
 
 
@@ -255,7 +286,11 @@ func _say(car: int) -> void:
 
 func _weigh(r: Cars.Row) -> void:
 	if r != null and r.car != null:
-		r.car.cargo_kg = weight(r.id)
+		var kg := weight(r.id)
+		if absf(kg - r.car.cargo_kg) > 0.5:
+			r.car.wake()               # the springs give
+			r.car._mass_t = 0.0
+		r.car.cargo_kg = kg
 		r.car.cargo_at = middle_of(r.model)
 
 
@@ -282,15 +317,19 @@ var closed: Dictionary = {}        # cars nobody but its owner takes anything ou
 
 
 ## The car whose trunk is within reach, or 0: something in the hands and room for it, or empty hands and something in there.
-func near(b: Body) -> int:
+func near(b: Body, reach: float = REACH) -> int:
 	if b.mode != Body.Mode.GROUND or b.stun > 0.0:
 		return 0
 	var goods := _goods(b.holds)
 	if b.holds != 0 and goods == "":
 		return 0
+	if rows.has(goods):                # a case, and an open bag at their feet
+		var bag := bags.open_near(b, goods)
+		if bag >= 0:
+			return -bag - 1
 	var at := b.at()
 	var best := 0
-	var least := REACH
+	var least := reach
 	for r: Cars.Row in cars.near_:
 		if r.at.distance_squared_to(at) > 25.0 or r.trip != null or r.npc or r.vel.length() > 0.7 or Basis(r.q).y.y < 0.5:
 			continue
@@ -305,18 +344,22 @@ func near(b: Body) -> int:
 
 
 func word(b: Body, car: int) -> String:
+	if car < 0:
+		return "PUT IN THE " + String(Bags.rows[_goods(-car)].name)
 	if b.holds == 0:
-		return "TAKE OUT " + String(Props.rows[rows[(manifest[car] as Array)[-1][0]].case].name)
+		return "TAKE OUT " + String(Props.rows[row_of((manifest[car] as Array)[-1][0]).case].name)
 	var r: Cars.Row = cars.rows[car]
 	var part := "THE BED" if in_the_open(r.model) else ("THE VAN" if Models.row(r.model).shape.has("cargo") else "THE TRUNK")
 	return "PUT IN " + part if fits_in(_goods(b.holds), car) else "NO ROOM IN " + part
 
 
 func fits_in(goods: String, car: int) -> bool:
-	return used(car) + float(rows[goods].liters) <= float(Models.row((cars.rows[car] as Cars.Row).model).get("room", 300))
+	return used(car) + float(row_of(goods).liters) <= float(Models.row((cars.rows[car] as Cars.Row).model).get("room", 300))
 
 
 func handle(car: int) -> Vector3:
+	if car < 0:
+		return props.middle(-car)
 	var r: Cars.Row = cars.rows[car]
 	return r.xf() * (middle_of(r.model) * Vector3(1, 1, 0) + Vector3(0, 0.3, float(Models.row(r.model).shape.back)))
 
@@ -324,6 +367,9 @@ func handle(car: int) -> Vector3:
 ## USE at a trunk. The host does it; a client only lets go of what it held, and hears about the rest.
 func use(b: Body, car: int) -> void:
 	var goods := _goods(b.holds)
+	if car < 0:
+		bags.fill(b, -car - 1)
+		return
 	if goods != "":
 		if not fits_in(goods, car):
 			return
@@ -336,7 +382,7 @@ func use(b: Body, car: int) -> void:
 			elif not Net.is_host():
 				props.take_away(n)
 	elif Net.is_host() and not b.again:
-		var list := aboard(car)
+		var list := aboard(car) + bags_in(car)
 		if not list.is_empty():
 			take_out(list[-1], b)
 
@@ -345,9 +391,29 @@ func _peer_of(b: Body) -> int:
 	return int(players.bodies.find_key(b)) if players.bodies.values().has(b) else 0
 
 
+# Bags, for Body: src/items/bags.gd.
+func grip(id: int) -> String:
+	return String((Bags.rows.get(_goods(id), {}) as Dictionary).get("grip", ""))
+
+
+func slow(b: Body) -> float:
+	return bags.slow(b)
+
+
+func open(b: Body) -> void:
+	bags.take_out(b)
+
+
+func inside(id: int) -> String:
+	return bags.inside(id)
+
+
 ## What a number in somebody's hands is, "" for anything that isn't ours. Every machine knows: the spares lie in order.
 func _goods(holds: int) -> String:
-	var k := holds - 1 - props.spares
+	var k := holds - 1 - bags.first
+	if holds != 0 and k >= 0 and k < Bags.rows.size() * Bags.EACH:
+		return String(Bags.rows.keys()[k / Bags.EACH])
+	k = holds - 1 - props.spares
 	return String(rows.keys()[k / EACH]) if holds != 0 and k >= 0 and k < rows.size() * EACH else ""
 
 
@@ -363,14 +429,17 @@ func _tick(dt: float) -> void:
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
 		var n := b.holds - 1 if b.holds > props.spares else -1
-		if n != int(_hands.get(peer, -1)):
+		var had := int(_hands.get(peer, -1))
+		if n < 0 and had >= 0 and b.mode == Body.Mode.RIDE and _by_n.has(had) and Bags.rows.has((_by_n[had] as Load).goods) and cars.rows.has(b.ride) and fits_in((_by_n[had] as Load).goods, b.ride):
+			put_in(_by_n[had], b.ride, peer)       # it comes along
+		if n != had:
 			_hands[peer] = n
 			if _by_n.has(n):
 				var l: Load = _by_n[n]
 				taken.emit(l, peer)
 		if n >= 0 and Clock.tick_count % 6 == 0:
-			var car := near(b)
-			if car != 0:
+			var car := near(b, REACH if rows.has(_goods(b.holds)) else 4.0)       # a bag can be thrown in
+			if car > 0:
 				_lids[car] = maxf(float(_lids.get(car, 0.0)), 0.6)
 	for car: int in _lids.keys():
 		_lids[car] = float(_lids[car]) - dt
@@ -391,7 +460,7 @@ func _tick(dt: float) -> void:
 				l.rec.car = 0
 				manifest.erase(car)
 				destroy(l, "gone")
-			elif car == 0 and props.broken(l.n):
+			elif car == 0 and int(l.rec.get("bag", 0)) == 0 and props.broken(l.n):
 				destroy(l, "broken")       # in the bay
 	Cost.end(&"smuggling", t0)
 

@@ -6,6 +6,7 @@ extends Node
 ## what they could make out from there, whoever only hears it knows no more than that. Each witness is a `crime_seen` event,
 ## each one who gets through on the phone a `crime_reported`. A witness who is held at gunpoint, scared off or paid doesn't call.
 
+const Bags := preload("res://src/items/bags.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Senses := preload("res://src/pop/senses.gd")
@@ -127,7 +128,11 @@ static func who(id: int) -> String:
 
 ## What a player looks like, as words. Out of a car window that is less: made_out() gets less detail for them.
 static func worn(id: int) -> Dictionary:
-	return Outfit.of(Outfit.number_of(id)).says
+	var says: Dictionary = Outfit.of(Outfit.number_of(id)).says
+	if Bags.carries.has(id):
+		says = says.duplicate()
+		says.bag = Bags.carries[id]
+	return says
 
 
 func _where(l: Life) -> Vector3:

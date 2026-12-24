@@ -137,9 +137,9 @@ func meter_lines() -> PackedStringArray:
 func host(world: Dictionary, port: int = 0) -> int:
 	leave()
 	var p := ENetMultiplayerPeer.new()
-	var err := p.create_server(port if port > 0 else PORT, MAX_PLAYERS - 1)
+	var err := p.create_server(port if port > 0 else default_port(), MAX_PLAYERS - 1)
 	if err != OK:
-		last_error = "couldn't host on port %d (%s)" % [port if port > 0 else PORT, error_string(err)]
+		last_error = "couldn't host on port %d (%s)" % [port if port > 0 else default_port(), error_string(err)]
 		return err
 	info = world
 	_attach(p, true)
@@ -151,7 +151,7 @@ func join(address: String) -> int:
 	leave()
 	var cut := address.rsplit(":", true, 1) if address.count(":") == 1 else PackedStringArray([address])
 	var p := ENetMultiplayerPeer.new()
-	var err := p.create_client(cut[0].strip_edges(), int(cut[1]) if cut.size() > 1 else PORT)
+	var err := p.create_client(cut[0].strip_edges(), int(cut[1]) if cut.size() > 1 else default_port())
 	if err != OK:
 		last_error = "that address doesn't work (%s)" % error_string(err)
 		return err
@@ -186,6 +186,12 @@ func _steam() -> bool:
 		last_error = steam.error
 		return false
 	return true
+
+
+## RAINSHADOW_PORT in the environment: two copies of the tests on one machine keep out of each other's way.
+static func default_port() -> int:
+	var own := OS.get_environment("RAINSHADOW_PORT")
+	return int(own) if own.is_valid_int() else PORT
 
 
 static func version() -> String:

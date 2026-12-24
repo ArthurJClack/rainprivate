@@ -3,6 +3,7 @@ extends Node3D
 ## length, wheel spin dynamics and lockable brakes. The node itself sits at the suspension mount;
 ## the visual model is moved along the strut.
 
+const Sea := preload("res://src/world/sea.gd")
 const TIRE_CURVE := preload("res://src/vehicles/car/tire_curve.gd")
 const NATIVE := preload("res://src/vehicles/car/native/native.gd")
 const NL := preload("res://src/vehicles/car/native/layout.gd")
@@ -588,6 +589,8 @@ func cast(space: PhysicsDirectSpaceState3D, exclude: Array[RID], car_up: Vector3
 		feature_water = _feat_water
 	else:
 		feature_water = 0.0
+	if contact_point.y < Sea.level + Sea.rough:
+		feature_water = maxf(feature_water, Sea.height(contact_point.x + Under.offset.x, contact_point.z + Under.offset.y) - contact_point.y)
 	var dist := best_eff
 	var sd := Surfaces.get_def(surface)
 	var ld_def: Dictionary

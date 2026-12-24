@@ -93,6 +93,7 @@ var near_: Array = []              # rows with a car
 var refused := 0                   # host: packets nobody believed
 var bumps := Bumps.new()
 var bodywork := Bodywork.new()
+var flood: RefCounted = load("res://src/vehicles/flood.gd").new()      # in the water
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _turn := 0                     # which rows get looked at this step
 var _step := 0
@@ -361,6 +362,8 @@ func _physics_process(dt: float) -> void:
 	for r: Row in near_:
 		_run(r, dt)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
+		if r.at.y < 7.0:
+			flood.call(&"step", r, world.offset_x, world.offset_z, dt, players.bodies)
 	if _mine != 0:
 		_drive(dt)
 	if Net.is_host():

@@ -5,6 +5,7 @@ extends CharacterBody3D
 ##
 ## Lives under the floating origin (src/world/origin.gd). `position` is the feet, local; everything kept is world.
 
+const Sea := preload("res://src/world/sea.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -38,10 +39,10 @@ const REACH := 0.95                # m to something to climb, and more at speed
 const VAULT_MAX := 1.35            # m gone over in one motion
 const CLIMB_MAX := 2.45            # m that hands can reach from the ground
 const HARD_LANDING := 10.5         # m/s
-const WATER := 0.0                 # sea level; tides come with 1.17
 const FLOAT := -1.38               # feet when treading water
 const LADDER_V := 2.6
 const LADDER_GAP := 0.42
+const HOIST := 26.0                # kg on the back with which nobody pulls themselves up a wall
 const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
 const OUT := 99.0                  # stun of someone who won't get up by themselves
@@ -64,6 +65,7 @@ var look_yaw := 0.0
 var look_pitch := 0.0
 var stamina := 1.0
 var breath := 1.0
+var drowned := false               # sits in a car that is full of water: src/vehicles/flood.gd
 var winded := false
 var gesture := 0
 var first_person := false
@@ -86,6 +88,7 @@ var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
 var loose: Object = null           # what lies about: src/props/props.gd
 var holds := 0                     # what is carried, its number there + 1
+var slung := 0                     # what hangs on the back, the same way
 var toss := 0.0                    # how hard the last thing was let go: 0 put down, 1 thrown
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
@@ -182,7 +185,8 @@ func step(c: Cmd) -> void:
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
-	aiming = c.buttons & Cmd.B.AIM != 0 and holds == 0 and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
+	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
+	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	_jump = 0.0 if pressed & Cmd.B.JUMP else minf(_jump + DT, 9.0)
 	if stun < OUT:
@@ -196,6 +200,9 @@ func step(c: Cmd) -> void:
 	wants = Vector3.ZERO
 	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR]:
 		holds = 0
+		toss = 0.0
+	if slung != 0 and health <= 0.0:
+		slung = 0
 		toss = 0.0
 	match mode:
 		Mode.GROUND, Mode.AIR:
@@ -222,29 +229,61 @@ func step(c: Cmd) -> void:
 		_slim(false)
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
 	if tried:
-		stamina = maxf(stamina - DT / TIRED, 0.0)
+		stamina = maxf(stamina - DT / TIRED * (1.0 + burden() / 35.0), 0.0)
 		winded = winded or stamina <= 0.0
 	elif _rest > 0.5:
 		stamina = minf(stamina + DT / REST_FOR, 1.0)
 		winded = winded and stamina < 0.3
-	if at().y < FLOAT - 0.35 and mode == Mode.SWIM:
+	if mode == Mode.SWIM and at().y < FLOAT - 0.35 + water() or mode == Mode.RIDE and drowned:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
 	else:
 		breath = minf(breath + DT / 4.0, 1.0)
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
+	if hands & Cmd.H.SLING and boots != null:
+		_sling()
 	if holds != 0:
-		if hands & (Cmd.H.FIRE | Cmd.H.DROP):
+		var grip := _grip(holds)
+		if hands & Cmd.H.DROP or hands & Cmd.H.FIRE and not aiming:
 			toss = 1.0 if hands & Cmd.H.FIRE else 0.0
 			holds = 0
 			arms.cool = maxf(arms.cool, 0.35)      # the hand that threw isn't a fist yet
-		c.hands = 0
-		c.slot = 0
-		hands = 0
+		elif hands & Cmd.H.RELOAD and grip != "" and not aiming:
+			boots.call(&"open", self)
+		if not aiming:
+			c.hands = 0
+			hands = 0
+		if not one:
+			c.slot = 0
 	if hands & Cmd.H.DROP and arms.cur != 0 and gives.is_valid():
 		gives.call(self, {}, arms.let_go())
 	shot = arms.step(c, hands, mode in [Mode.GROUND, Mode.AIR, Mode.COVER] and stun <= 0.0, Vector2(velocity.x, velocity.z).length(), stance, mode == Mode.AIR)
+
+
+## How a thing is carried: "back", "one", "two" for bags (data/items/bags.json), "" for anything else.
+func _grip(id: int) -> String:
+	return String(boots.call(&"grip", id)) if boots != null and id != 0 else ""
+
+
+## Something in front of them that takes both arms?
+func arms_full() -> bool:
+	return holds != 0 and _grip(holds) != "one"
+
+
+## From the hands to the back and the other way round.
+func _sling() -> void:
+	if holds != 0 and _grip(holds) != "back":
+		return
+	var was := slung
+	slung = holds
+	holds = was
+	toss = 0.0
+
+
+## kg in the hands and on the back.
+func burden() -> float:
+	return float(loose.call(&"weight", holds)) + float(loose.call(&"weight", slung)) if loose != null and (holds != 0 or slung != 0) else 0.0
 
 
 ## Off their feet: for `seconds`, or until someone puts them back up. push: m/s, on top of the speed they had.
@@ -269,7 +308,7 @@ func rise() -> void:
 
 ## Slides to a stop, wherever that is.
 func _lie() -> void:
-	var wet := position.y < FLOAT + WATER
+	var wet := position.y < FLOAT + water()
 	if is_on_floor() or wet:
 		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 7.5 * DT)
 		velocity.x = flat.x
@@ -366,7 +405,9 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		_slim(into != Vector3.INF or thin and not _room(at(), stance))
 		if thin:
 			top = minf(top, Moves.THIN_V)
-	if holds != 0 and loose != null:
+	if (holds != 0 or slung != 0) and boots != null:
+		top *= float(boots.call(&"slow", self))
+	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
 	var want := wish * top
 	wants = want
@@ -408,7 +449,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 			_jump = 9.0
 	elif mode == Mode.AIR and c.buttons & Cmd.B.JUMP and velocity.y < 1.0 and _over(dir, flat.length(), true):
 		return sprint                  # still holding jump: grab what comes by
-	elif mode == Mode.AIR and stance == Stance.STAND and holds == 0 and (strong > 0.4 or c.buttons & Cmd.B.JUMP) and Moves.catch_ledge(self, dir):
+	elif mode == Mode.AIR and stance == Stance.STAND and holds == 0 and burden() < HOIST and (strong > 0.4 or c.buttons & Cmd.B.JUMP) and Moves.catch_ledge(self, dir):
 		return false
 	_push = _push + DT if mode == Mode.GROUND and going != Vector3.ZERO and _walled & 2 else 0.0
 	if mode == Mode.GROUND and stance == Stance.STAND and not thin and stun <= 0.0 and not ready_to_fire() and going != Vector3.ZERO and (sprint or _push > 0.0) \
@@ -440,7 +481,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 			return false
 		if mode == Mode.GROUND and _air > 0.05:
 			mode = Mode.AIR
-	if position.y < FLOAT + 0.1 + WATER:
+	if position.y < FLOAT + 0.1 + water():
 		_into_water()
 	elif c.move.y > 0.5 and spots != null and is_on_wall():
 		_grab_ladder(false)
@@ -656,8 +697,8 @@ func _gate() -> int:
 func _in_reach() -> int:
 	if loose == null or holds != 0 or mode != Mode.GROUND or stun > 0.0:
 		return 0
-	var i := int(loose.call(&"reach_for", at(), forward()))
-	return i if i != 0 else int(loose.call(&"reach_for", at(), (aim_dir() * Vector3(1, 0, 1)).normalized()))      # looking at it will do
+	var i := int(loose.call(&"reach_for", at(), (aim_dir() * Vector3(1, 0, 1)).normalized()))      # what we look at before what we face
+	return i if i != 0 else int(loose.call(&"reach_for", at(), forward()))
 
 
 ## What the use button does here, for the HUD: a word, or nothing.
@@ -732,6 +773,12 @@ func choices() -> Array:
 		out.append({"act": "crouch", "text": "LET GO", "hold": false, "at": Vector3.INF})
 	if holds != 0:
 		out.append({"act": "fire", "text": "THROW", "hold": false, "at": Vector3.INF})
+		if boots != null:
+			var inside := String(boots.call(&"inside", holds))
+			if inside != "":
+				out.append({"act": "reload", "text": inside, "hold": false, "at": Vector3.INF})
+			if _grip(holds) == "back":
+				out.append({"act": "sling", "text": "SLING", "hold": false, "at": Vector3.INF})
 	if rides != null and mode in [Mode.GROUND, Mode.COVER] and stun <= 0.0:
 		var d: Dictionary = rides.call(&"door_near", at(), forward())
 		if not d.is_empty():
@@ -806,7 +853,7 @@ func _ladder(c: Cmd, pressed: int) -> void:
 		p.y = float(l.top) - 1.0
 	if p.y < float(l.y):
 		p.y = float(l.y)
-		mode = Mode.SWIM if p.y < WATER - 1.0 else Mode.GROUND
+		mode = Mode.SWIM if p.y < water() - 1.0 else Mode.GROUND
 	put(p)
 
 
@@ -892,6 +939,12 @@ func _step_down() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------- water
+## m: the top of the water where we are.
+func water() -> float:
+	var p := at()
+	return Sea.height(p.x, p.z) if p.y < 6.0 else Sea.level
+
+
 func _into_water() -> void:
 	mode = Mode.SWIM
 	velocity.y = maxf(velocity.y, -5.0) * 0.6
@@ -900,7 +953,8 @@ func _into_water() -> void:
 
 func _swim(c: Cmd, wish: Vector3) -> void:
 	var p := at()
-	var under := p.y < WATER + FLOAT - 0.25
+	var top := water() + FLOAT
+	var under := p.y < top - 0.25
 	var fast := c.buttons & Cmd.B.SPRINT != 0 and not winded
 	var want := wish * (3.0 if fast else 1.9)
 	# Diving: crouch goes down, jump goes up, and under water you swim where you look.
@@ -911,7 +965,11 @@ func _swim(c: Cmd, wish: Vector3) -> void:
 	elif under:
 		want.y = sin(c.pitch) * c.move.y * 2.0 + 0.25
 	else:
-		want.y = clampf((WATER + FLOAT - p.y) * 4.0, -2.0, 2.0)
+		want.y = clampf((top - p.y) * 5.5, -3.0, 3.0)
+	if slung != 0:                     # a heavy bag wants to go down, and takes its owner along
+		want.y -= clampf((burden() - 9.0) * 0.16, 0.0, 2.8) * (1.0 if under else 0.55)
+	var flow := Sea.current(p.x, p.z)
+	want += Vector3(flow.x, 0.0, flow.y)
 	velocity = velocity.lerp(want, 1.0 - exp(-3.5 * DT))
 	_face(c, wish if wish.length() > 0.1 else Vector3.ZERO)
 	if _jump < BUFFER and not under:
@@ -921,7 +979,7 @@ func _swim(c: Cmd, wish: Vector3) -> void:
 		return
 	floor_snap_length = 0.0
 	move_and_slide()
-	if position.y > FLOAT + WATER + 0.25 or (is_on_floor() and position.y > FLOAT + WATER + 0.05):
+	if position.y > top + 0.35 or (is_on_floor() and position.y > top + 0.05):
 		mode = Mode.GROUND if is_on_floor() else Mode.AIR
 
 
@@ -979,7 +1037,7 @@ func _cover(c: Cmd, wish: Vector3, pressed: int) -> void:
 # ------------------------------------------------------------------------------------------------------------- state
 ## A number that is the same when two bodies have the same in their hands.
 func hands_key() -> int:
-	return arms.key() if holds == 0 else hash(Vector2i(arms.key(), holds))
+	return arms.key() if holds == 0 and slung == 0 else hash(Vector3i(arms.key(), holds, slung))
 
 
 func snapshot() -> PackedByteArray:
@@ -994,9 +1052,10 @@ func snapshot() -> PackedByteArray:
 		b.put_float(v.z)
 	for f: float in [yaw, stamina, breath, stun, _air, _jump, _rest, _push, strike]:
 		b.put_half(f)
-	b.put_u8(_hands | _walled << 5 | int(thin) << 7)
+	b.put_u8(_hands & 15 | _walled << 5 | int(thin) << 7)
 	b.put_u8(roundi(legs * 100.0))
 	b.put_u16(holds)
+	b.put_u16(slung)
 	arms.write(b)
 	if mode == Mode.CLIMB:
 		b.put_float(way_t)
@@ -1052,9 +1111,10 @@ func restore(bytes: PackedByteArray) -> bool:
 	_hands = b.get_u8()
 	thin = _hands & 128 != 0
 	_walled = _hands >> 5 & 3
-	_hands &= 7
+	_hands &= 15
 	legs = b.get_u8() / 100.0
 	holds = b.get_u16()
+	slung = b.get_u16()
 	arms.read(b)
 	if mode == Mode.CLIMB:
 		way_t = b.get_float()

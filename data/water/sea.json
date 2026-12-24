@@ -1,0 +1,20 @@
+{
+	"_schema": "The sea (src/world/sea.gd). tide = the parts it is made of: [m either way, game hours from one high water to the next, game hours the first one comes after Monday 00:00]; mean = m of the middle between them. bands = the waves, longest first: long = m from crest to crest, turn = degrees off the wind's usual course, wind = m/s it takes to raise them fully, high = m from trough to crest then, floor = the share of it that is there without any wind. The first `felt` of them move what floats, the rest is only seen. usual = where the wind mostly comes from, degrees. stream = how fast the tide runs: m/s at its fastest and the course of the flood in degrees (0 = north, 90 = east). maps = by map: calm = [x, share, x, share], how much of the waves is left near the quay and further out (x in m); streams = narrows and rivers: [x, z, x, z, m wide, m/s, tidal 0 or 1], from the first point to the second.",
+	"mean": 0.0,
+	"tide": [[1.25, 12.42, 3.1], [0.45, 23.93, 7.0], [0.12, 12.0, 1.0]],
+	"usual": 235.0,
+	"felt": 4,
+	"bands": [
+		{"long": 41.0, "turn": -14.0, "wind": 22.0, "high": 0.62, "floor": 0.06},
+		{"long": 23.0, "turn": 21.0, "wind": 17.0, "high": 0.58, "floor": 0.05},
+		{"long": 13.7, "turn": -37.0, "wind": 11.0, "high": 0.38, "floor": 0.08},
+		{"long": 7.9, "turn": 44.0, "wind": 7.0, "high": 0.2, "floor": 0.12},
+		{"long": 4.3, "turn": 3.0, "wind": 5.0, "high": 0.1, "floor": 0.15},
+		{"long": 2.3, "turn": -58.0, "wind": 4.0, "high": 0.05, "floor": 0.2}
+	],
+	"stream": [0.45, 168.0],
+	"maps": {
+		"waterfront": {"calm": [-250.0, 0.35, -560.0, 1.0], "streams": []},
+		"skerrow": {"calm": [0.0, 1.0, 1.0, 1.0], "streams": []}
+	}
+}

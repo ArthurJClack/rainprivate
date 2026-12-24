@@ -7,7 +7,7 @@ const MIDDLE := deg_to_rad(38.0)   # to either side: looking at it
 const EDGE := deg_to_rad(98.0)     # to either side: out of the corner of an eye
 const LAMP := 11.0                 # m a street lamp helps
 ## How much detail (0 .. 1) it takes to tell each thing about someone.
-const NEEDS := {"top": 0.05, "build": 0.10, "hat": 0.18, "pants": 0.25, "hair": 0.42, "beard": 0.7, "face": 0.82}
+const NEEDS := {"top": 0.05, "build": 0.10, "hat": 0.18, "bag": 0.15, "pants": 0.25, "hair": 0.42, "beard": 0.7, "face": 0.82}
 
 
 static var air := 1.0               # what is left of FAR in this weather (src/world/weather.gd)

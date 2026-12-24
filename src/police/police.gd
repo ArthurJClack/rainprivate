@@ -526,6 +526,10 @@ func _arrest(id: int, b: Body) -> void:
 		b.arms.carried[i] = {}
 	b.arms.cur = 0
 	if loads != null:                      # what they had on them, and in the car they came in
+		var bag: RefCounted = loads.number(b.slung - 1) if b.slung != 0 else null
+		b.slung = 0
+		if bag != null:
+			loads.destroy(bag, "seized")
 		var l: RefCounted = loads.held(peer)
 		if l != null:
 			Events.post(&"load_seized", [l.id, 0])
@@ -660,10 +664,10 @@ func about(peer: int) -> Array:
 		return []
 	var looks := Minds.worn(id)
 	var out: Array = []
-	for k: String in ["face", "top", "pants", "hat", "build", "hair", "beard"]:
+	for k: String in ["face", "top", "pants", "hat", "bag", "build", "hair", "beard"]:
 		if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k == "hat" and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
 			continue
-		var t: String = {"face": "your face", "top": "%s jacket", "pants": "%s jeans", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard"}[k]
+		var t: String = {"face": "your face", "top": "%s jacket", "pants": "%s jeans", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
 		out.append([t % c.desc[k] if t.contains("%s") else t, looks.get(k) == c.desc[k]])
 	if not c.car.is_empty():
 		out.append([Radio.car_words(c.car), c.car == _car_of(players.bodies[peer])])

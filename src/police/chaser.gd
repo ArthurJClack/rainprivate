@@ -37,6 +37,8 @@ func follow(trail: PackedVector3Array, from: Vector3) -> void:
 		if trail[i].distance_to(last) > 3.5:
 			p.append(trail[i])
 			last = trail[i]
+	if p.size() < 2 and not trail.is_empty() and trail[-1].distance_to(from) > 3.5:
+		p.append(trail[-1])            # past all of it but the end
 	pilot.points = p
 	pilot.at = 1
 	pilot.done = p.size() < 2

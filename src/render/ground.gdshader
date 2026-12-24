@@ -5,6 +5,7 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
+#include "res://src/render/tide.gdshaderinc"
 
 global uniform float wetness;
 varying vec3 wp;
@@ -55,8 +56,12 @@ void fragment() {
 	vec3 c = m.color * (0.34 + 0.26 * big);
 	c = mix(c, c * vec3(1.18, 1.02, 0.80), UV.x * smoothstep(0.45, 0.75, big) * 0.7);       // dry patches in the grass
 	float white = snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
-	ALBEDO = mix(c * (1.0 - 0.25 * wetness), SNOW * (0.8 + 0.2 * m.height), white);
-	ROUGHNESS = mix(m.rough, 0.85, white);
+	float soaked = 0.0;
+	if (wp.y < sea.y + 0.8) {
+		c = mix(c, tidal(c, wp.y, big, soaked), 0.7);
+	}
+	ALBEDO = mix(c * (1.0 - 0.25 * max(wetness, soaked)), SNOW * (0.8 + 0.2 * m.height), white);
+	ROUGHNESS = mix(mix(m.rough, 0.6, soaked), 0.85, white);
 	SPECULAR = 0.2;
 	AO = m.ao;
 	NORMAL = bumped(NORMAL, vec2(m.bump.x, -m.bump.y), VERTEX, vec2(wp.x, -wp.z), 1.0);

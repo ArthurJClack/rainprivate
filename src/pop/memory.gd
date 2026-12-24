@@ -143,4 +143,6 @@ static func words(desc: Dictionary) -> String:
 		out += ", %s hair" % desc.hair
 	if desc.has("beard") and bool(desc.beard):
 		out += ", beard"
+	if desc.has("bag"):
+		out += ", with %s" % desc.bag
 	return out

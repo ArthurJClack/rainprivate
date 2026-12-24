@@ -213,6 +213,10 @@ func _robs(r: Cars.Row) -> void:
 	var had := Wallet.has(1)
 	await _face(store.room.spot(store.room.row.bag))
 	await _press(Cmd.B.USE)
+	await _wait(0.4)
+	cmd.hands = Cmd.H.RELOAD            # out of the bag, into the pocket
+	await _wait(0.1)
+	cmd.hands = 0
 	await _until(func() -> bool: return Wallet.has(1) > had, 2.0)
 	check(Wallet.has(1) > had, "$%d from the register" % (Wallet.has(1) - had))
 	await _same("after the store")

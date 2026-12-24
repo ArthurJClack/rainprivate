@@ -24,7 +24,6 @@ const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Life := Residents.Life
 const M := Residents.M
-const BAGS := 6                    # bags of money there can be at once
 const EVERY := 3                   # ticks between two looks
 const DT := EVERY / 30.0
 const COVER := 2.6                 # s after which someone who isn't aimed at any more dares something
@@ -68,16 +67,7 @@ var police: Node = null
 var stores: Array[Store] = []
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}
-var _bags: Dictionary = {}         # number of the prop -> $ in it
-var _first := 0                    # number of our first bag
-
-
-## The rows props.gd keeps for us.
-static func spares() -> Array:
-	var out: Array = []
-	for k in BAGS:
-		out.append(["cashbag", 0.0, -400.0, 0.0, 0.0])
-	return out
+var loads: Node = null             # src/smuggling/loads.gd: the money leaves in a bag like any other
 
 
 ## How likely someone with such a nature does what: [comply, freeze, resist], adds up to 1.
@@ -96,13 +86,13 @@ static func react(traits: Dictionary, roll: float) -> How:
 	return How.FREEZE if roll < float(o[2]) + float(o[1]) else How.COMPLY
 
 
-func setup(p_minds: Minds, p_props: Props, p_doors: Doors, rooms: Array[Rooms.Room], first: int) -> void:
+func setup(p_minds: Minds, p_props: Props, p_doors: Doors, rooms: Array[Rooms.Room], p_loads: Node) -> void:
 	minds = p_minds
 	residents = minds.residents
 	players = residents.players
 	props = p_props
 	doors = p_doors
-	_first = first
+	loads = p_loads
 	for r in rooms:
 		if r.row.has("clerk"):
 			var s := Store.new()
@@ -120,9 +110,10 @@ func _ready() -> void:
 		return
 	dice = Game.state.rng.stream("holdup")
 	_state = Game.state.stores
-	for i in range(_first, _first + BAGS):
-		if props.moved.has(i):
-			props.take_away(i)
+	if loads != null:
+		loads.bags.pocketed.connect(func(peer: int, sum: int, by: String) -> void:
+			if by == "store":
+				Net.calls.send(&"store_note", ["paid", sum], peer))
 	Clock.tick.connect(_tick)
 	Net.player_ready.connect(func(peer: int) -> void:
 		for i in stores.size():
@@ -162,17 +153,6 @@ func _tick(_dt: float) -> void:
 	var t0 := Cost.begin()
 	for i in stores.size():
 		_run(i)
-	for n: int in _bags.keys():
-		for peer: int in players.bodies:
-			var b: Body = players.bodies[peer]
-			if b.holds == n + 1:           # whoever has it in their hands has it
-				var sum := int(_bags[n])
-				_bags.erase(n)
-				props.take_away(n)
-				b.holds = 0
-				Wallet.change(peer, sum, &"robbery")
-				Net.calls.send(&"store_note", ["paid", sum], peer)
-				break
 	Cost.end(&"holdup", t0)
 
 
@@ -338,11 +318,10 @@ func _press(s: Store) -> void:
 func _lay_bag(i: int) -> void:
 	var s := stores[i]
 	_to(s, P.BAG)
-	for n in range(_first, _first + BAGS):
-		if not _bags.has(n):
-			_bags[n] = _emptied(i)
-			props.lay(n, s.room.spot(s.room.row.bag), s.room.yaw + 0.4)
-			break
+	var l: RefCounted = loads.make("sack", s.room.spot(s.room.row.bag), s.room.yaw + 0.4) if loads != null else null
+	if l != null:
+		l.rec.by = "store"
+		loads.bags.put_in(l, "cash", _emptied(i))
 	minds.say(s.clerk, minds.talk.line(s.clerk.one.slot, "till_done"))
 
 

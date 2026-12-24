@@ -8,6 +8,7 @@ extends Node
 ##
 ## The view listens to the signals. Bullets travel, so a far target has to be led.
 
+const Sea := preload("res://src/world/sea.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Arms := preload("res://src/combat/arms.gd")
@@ -20,6 +21,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const REACTIONS := "res://data/anim/reactions.json"
 const DT := 1.0 / 60.0
+const DROWN := 11.0                # health a second under water without air
 const SOLID := 1 | 16 | 32         # world, vehicles, props
 const HEAR := 1500.0               # m; nobody further away is told about a shot
 const AHEAD := 2.0                 # ticks a client knows people past what is on screen
@@ -365,8 +367,8 @@ func _wall(from: Vector3, to: Vector3, but: Array[RID] = []) -> Dictionary:
 	if not h.is_empty():
 		var p: Vector3 = h.position
 		out = {"at": Vector3(p.x + world.offset_x, p.y, p.z + world.offset_z), "normal": h.normal, "material": material_of(h)}
-	if from.y > 0.0 and to.y < 0.0 and (out.is_empty() or (out.at as Vector3).y < 0.0):
-		out = {"at": from.lerp(to, from.y / (from.y - to.y)), "normal": Vector3.UP, "material": "water"}
+	if from.y > Sea.level and to.y < Sea.level and (out.is_empty() or (out.at as Vector3).y < Sea.level):
+		out = {"at": from.lerp(to, (from.y - Sea.level) / (from.y - to.y)), "normal": Vector3.UP, "material": "water"}
 	return out
 
 
@@ -491,6 +493,8 @@ func _care() -> void:
 		if b != null:
 			if b.landed > float(_react.fall.hurt):
 				_drop_hurts(id, b, w)
+			if b.breath <= 0.0 and (b.drowned or b.mode == Body.Mode.SWIM and b.at().y < b.water() - 1.9):
+				w.health -= DROWN * DT
 			b.health = w.health
 			b.legs = w.legs()
 		if w.down():

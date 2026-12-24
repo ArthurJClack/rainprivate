@@ -88,7 +88,7 @@ func learn(c: Case, crime: Dictionary) -> void:
 ## Could two descriptions be of one person? Nothing that both have may differ.
 static func same(a: Dictionary, b: Dictionary) -> bool:
 	for k: String in a:
-		if b.has(k) and a[k] != b[k]:
+		if b.has(k) and a[k] != b[k] and k != "bag":      # a bag can be put down
 			return false
 	return true
 
@@ -101,6 +101,8 @@ static func fits(wanted: Dictionary, car: Dictionary, says: Dictionary, in_car: 
 	for k: String in says:
 		if wanted.has(k):
 			if wanted[k] != says[k]:
+				if k == "bag":         # put down, or another one
+					continue
 				return -1
 			n += 1
 	if not car.is_empty() and car == in_car:

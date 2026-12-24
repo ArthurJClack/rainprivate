@@ -1,0 +1,12 @@
+{
+	"_schema": "What one carries things in (src/items/bags.gd, src/smuggling/loads.gd). case = its row in data/props.json, liters = room it takes in a car, holds = liters that go in, most = kg it carries, grip = how it is carried: back (B slings it), one (at the side, leaves a hand for a pistol) or two (in both arms), slow = share of the speed lost per 10 kg, seal = 0 .. 1 how much of a smell stays inside, seen = what a witness says they had with them.",
+	"duffel": {"name": "DUFFEL BAG", "case": "duffel", "liters": 110, "holds": 100, "most": 45, "grip": "back", "slow": 0.08, "seal": 0.35, "seen": "a duffel bag"},
+	"backpack": {"name": "BACKPACK", "case": "backpack", "liters": 45, "holds": 38, "most": 25, "grip": "back", "slow": 0.06, "seal": 0.4, "seen": "a backpack"},
+	"gymbag": {"name": "GYM BAG", "case": "gymbag", "liters": 50, "holds": 42, "most": 22, "grip": "one", "slow": 0.1, "seal": 0.3, "seen": "a gym bag"},
+	"garbage": {"name": "GARBAGE BAG", "case": "garbage", "liters": 75, "holds": 70, "most": 20, "grip": "one", "slow": 0.12, "seal": 0.1, "seen": "a garbage bag"},
+	"briefcase": {"name": "BRIEFCASE", "case": "briefcase", "liters": 16, "holds": 12, "most": 14, "grip": "one", "slow": 0.07, "seal": 0.8, "seen": "a briefcase"},
+	"icebox": {"name": "COOLER", "case": "icebox", "liters": 75, "holds": 62, "most": 40, "grip": "two", "slow": 0.13, "seal": 0.7, "seen": "a cooler"},
+	"guitar": {"name": "GUITAR CASE", "case": "guitar", "liters": 95, "holds": 70, "most": 25, "grip": "back", "slow": 0.07, "seal": 0.6, "seen": "a guitar case"},
+	"tray": {"name": "CASH TRAY", "case": "tray", "liters": 8, "holds": 4, "most": 6, "grip": "two", "slow": 0.05, "seal": 0, "seen": "a cash tray"},
+	"sack": {"name": "BAG OF CASH", "case": "cashbag", "liters": 18, "holds": 14, "most": 12, "grip": "one", "slow": 0.07, "seal": 0.1, "seen": "a canvas bag"}
+}

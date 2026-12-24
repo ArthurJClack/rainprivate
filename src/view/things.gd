@@ -259,6 +259,13 @@ func crumbs(at: Vector3, spread: Vector3, v: Vector3, n: int, floor_: float) -> 
 		_piece(at + off * spread, v * _dice.randf_range(0.5, 1.0) + off * 1.6 + Vector3.UP * 0.6, Vector3(s, s * 0.6, s), Color(0.34, 0.42, 0.40) * _dice.randf_range(0.7, 1.3), floor_)
 
 
+## Notes out of a bag somebody shot. at: local.
+func notes(at: Vector3, sum: int, floor_: float) -> void:
+	for i in clampi(sum / 6, 5, 26):
+		var off := Vector3(_dice.randf_range(-1, 1), _dice.randf_range(-0.2, 1), _dice.randf_range(-1, 1))
+		_piece(at + off * 0.12, off * 1.9 + Vector3.UP * 1.6, Vector3(0.13, 0.004, 0.06), Color(0.30, 0.40, 0.27) * _dice.randf_range(0.8, 1.25), floor_)
+
+
 func _fly(delta: float) -> void:
 	if not _flying:
 		return

@@ -63,6 +63,11 @@ func has(id: String) -> int:
 	return 0
 
 
+## Is what is in this place, if anything, a pistol?
+func one_handed(slot: int) -> bool:
+	return slot != 0 and String(Guns.row(String((carried[slot] as Dictionary).get("gun", ""))).get("slot", "")) == "hand"
+
+
 ## Puts a gun away on them. One they already have only gives its ammo. If its places are full it takes the place of the
 ## one in hand, if that is its kind, or of the first. Returns [slot, what had to go or {}].
 func take(id: String, mag: int = -1, spare: int = -1) -> Array:

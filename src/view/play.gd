@@ -6,6 +6,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
+const SeaView := preload("res://src/view/sea_view.gd")
 const SkyView := preload("res://src/view/sky.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -26,6 +27,8 @@ const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
+const Sea := preload("res://src/world/sea.gd")
+const Docks := preload("res://src/world/docks.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -36,6 +39,7 @@ const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const Beacons := preload("res://src/view/beacons.gd")
+const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
@@ -60,6 +64,7 @@ const SCOPED := 0.5                # a gun that narrows the view more than this 
 
 var world: Origin
 var sky: SkyView
+var sea := SeaView.new()
 var players: Players
 var people: People
 var controls := Controls.new()
@@ -96,6 +101,7 @@ var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
 var home: Safehouse = null         # null: this map has none
+var docks := Docks.new()
 var tow := Tow.new()
 var town: Town = null              # null: a map without streets
 var signals: Signals
@@ -114,9 +120,10 @@ var _on := false                   # someone is under the crosshair
 
 func _ready() -> void:
 	Controls.prepare()
-	sky = SkyView.new()
+	sky = SkyView.new(true, false)
 	add_child(sky)
 	add_child(weather)
+	Sea.open(Game.map, Baker.dir_of(Game.map))
 	world = Origin.new()
 	add_child(world)
 	world.add_child(cam)
@@ -142,13 +149,17 @@ func _ready() -> void:
 	cars.read_drive = drive.read
 	add_child(cars)
 	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Holdup.spares() if players.spots.data.has("blocks") else [])
+	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else [])
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	add_child(props)
 	if not (players.spots.data.get("gates", []) as Array).is_empty():
 		doors = Doors.new()
 		doors.setup(world, players, cars, players.spots.data.gates)
 		add_child(doors)
+	docks.setup(world, players.spots.data.get("docks", []))
+	add_child(docks)
+	add_child(sea)
+	sea.show_docks(world, docks)
 	if den != null:
 		home = Safehouse.new()
 		home.setup(players, combat, den)
@@ -192,7 +203,7 @@ func _ready() -> void:
 			if home != null:
 				home.police = police
 			holdup = Holdup.new()
-			holdup.setup(minds, props, doors, inside, props.spares + Loads.rows.size() * Loads.EACH)
+			holdup.setup(minds, props, doors, inside, loads)
 			holdup.police = police
 			add_child(holdup)
 			rooms.rooms = inside
@@ -291,6 +302,9 @@ func _ready() -> void:
 		police.heard.connect(hud.radio.hear)
 	if runs != null:
 		job_hud.runs = runs
+		loads.bags.torn.connect(func(at: Vector3, sum: int) -> void:
+			var p := world.from_world(at.x, at.y, at.z)
+			things.notes(p, sum, p.y - 0.12))
 		runs.noted.connect(job_hud.note)
 		holdup.noted.connect(job_hud.note)
 	if home != null:
@@ -358,6 +372,8 @@ func _process(delta: float) -> void:
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
 	sky.follow(cam.position)
+	_stir()
+	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
 	if not controls.riding:
 		_look(me)
@@ -374,16 +390,32 @@ func _process(delta: float) -> void:
 	_tell_where(delta)
 
 
+## Who and what moves through the sea leaves rings and foam.
+func _stir() -> void:
+	for id: int in players.bodies:
+		var b: Body = players.bodies[id]
+		var at := b.at()
+		if at.y < Sea.level + 0.4:
+			var v := Vector2(b.velocity.x, b.velocity.z).length()
+			if at.y > Sea.level - 2.6:
+				sea.stir(at, 1.3, clampf(0.15 + v * 0.3, 0.0, 0.9))
+	for id: int in cars.rows:
+		var r: Cars.Row = cars.rows[id]
+		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0:
+			sea.stir(r.at, 4.2, clampf(0.25 + r.vel.length() * 0.1, 0.0, 1.0))
+
+
 ## Rain and snow, but none in the car we sit in.
 func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
+	var eye := get_viewport().get_camera_3d().position
 	if riding:
 		var r: Cars.Row = cars.rows[me.ride]
 		var shape: Dictionary = Cars.Models.row(r.model).shape
 		var size := Vector3(float(shape.width), float(shape.height), float(shape.back) - float(shape.nose))
 		var xf := fleet.drawn(me.ride)
-		rain.update(delta, weather, cam.position, sky.tone, xf * Transform3D(Basis.IDENTITY, Vector3.UP * size.y * 0.5), size * 0.5, first)
+		rain.update(delta, weather, eye, sky.tone, xf * Transform3D(Basis.IDENTITY, Vector3.UP * size.y * 0.5), size * 0.5, first)
 	else:
-		rain.update(delta, weather, cam.position, sky.tone)
+		rain.update(delta, weather, eye, sky.tone)
 
 
 # ---------------------------------------------------------------------------------------------------------- talking

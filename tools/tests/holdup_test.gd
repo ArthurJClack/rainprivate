@@ -302,7 +302,7 @@ func _gives() -> void:
 	check(store.filled == part and store.phase == Holdup.P.FILL, "nobody works without being covered (%.2f)" % part)
 	_aim(true)
 	await _until(func() -> bool: return store.phase == Holdup.P.BAG, 12.0)
-	check(store.phase == Holdup.P.BAG and holdup._bags.size() == 1, "the bag is on the counter")
+	check(store.phase == Holdup.P.BAG and _sacks().size() == 1, "the bag is on the counter")
 	_aim(false)
 	await _wait(0.4)
 	var had := Wallet.has(1)
@@ -312,9 +312,15 @@ func _gives() -> void:
 	cmd.buttons = Cmd.B.USE
 	await _wait(0.15)
 	cmd.buttons = 0
+	await _until(func() -> bool: return me.holds != 0, 2.0)
+	await _wait(0.3)
+	check(Wallet.has(1) == had and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("POCKET $")), "it is in our hand, money and all")
+	cmd.hands = Cmd.H.RELOAD
+	await _wait(0.1)
+	cmd.hands = 0
 	await _until(func() -> bool: return Wallet.has(1) > had, 2.0)
 	check(absi(Wallet.has(1) - had - sum) < 12 and notes.has(["paid", Wallet.has(1) - had]), "we take it: $%d of $%d ('%s')" % [Wallet.has(1) - had, sum, says])
-	check(holdup._bags.is_empty() and holdup.till(0) < 5, "and the till is empty")
+	check(_sacks().is_empty() and holdup.till(0) < 5, "and the till is empty")
 	check(calls.is_empty(), "nobody has called yet")
 	me.put(store.room.spot([20.0, 0.1, 5.0]))
 	await _until(func() -> bool: return store.phase == Holdup.P.QUIET, 12.0)
@@ -422,7 +428,7 @@ func _guest_sees() -> void:
 	var t0 := Time.get_ticks_msec()
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 60_000:
 		await get_tree().physics_frame
-	note("host: %s, %d%%, bags %s, the guest at %s holds %d" % [Holdup.P.keys()[store.phase], store.filled * 100.0, holdup._bags, b.at(), b.holds])
+	note("host: %s, %d%%, bags %s, the guest at %s holds %d" % [Holdup.P.keys()[store.phase], store.filled * 100.0, _sacks(), b.at(), b.holds])
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
 	OS.kill(pid)
 	if not x is Dictionary:
@@ -432,6 +438,11 @@ func _guest_sees() -> void:
 	check(bool(x.hands) and bool(x.bagging), "the guest sees the hands go up and the bag being filled")
 	check(int(x.paid) > 0 and Wallet.has(2) == had + int(x.paid), "and takes the bag: $%d" % int(x.paid))
 	check(notes.is_empty(), "it is theirs, not ours")
+
+
+## What bags of the store there are, by what is in them.
+func _sacks() -> Array:
+	return play.loads.bags._all().filter(func(l: Object) -> bool: return l.rec.by == "store").map(func(l: Object) -> Array: return l.rec.stacks)
 
 
 func _guest() -> void:
@@ -457,6 +468,10 @@ func _guest() -> void:
 	cmd.buttons = Cmd.B.USE
 	await _wait(0.15)
 	cmd.buttons = 0
+	await _wait(1.0)
+	cmd.hands = Cmd.H.RELOAD
+	await _wait(0.15)
+	cmd.hands = 0
 	await _until(func() -> bool: return not notes.is_empty(), 4.0)
 	x.paid = notes[0][1] if not notes.is_empty() else 0
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)

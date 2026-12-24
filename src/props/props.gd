@@ -15,6 +15,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Afloat := preload("res://src/world/afloat.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/props.json"
 const LAYER := 32
@@ -29,12 +30,14 @@ const GUESS := 1.2                 # s a client believes something broke without
 const PUT_BACK := 1200.0           # s until something is put back where it belongs, once nobody is close
 const BLOW := 130.0                # J of a fist or a bat
 const G := 9.8
+const LIFT := {"wood": 1.9, "drywall": 2.0}      # how much the water carries of it, against its weight, where the row has no `floats`
 
 enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8, AWAY = 16 }      # AWAY: one of the spares, and nowhere right now
 
 signal knocked(i: int, strong: float, at: Vector3)     # m/s it changed speed by; at: world
 signal broke(i: int, at: Vector3, vel: Vector3)
 signal spilt(i: int, at: Vector3)
+signal struck(i: int, at: Vector3, energy: float)      # a bullet or a blow, J
 
 class Live:
 	var i := 0
@@ -49,6 +52,7 @@ class Live:
 	var mid := 0.4                 # m from the ground to the middle
 	var woke := 0                  # step
 	var still := true
+	var lift := 0.35               # over 1: it floats
 
 static var rows: Dictionary = {}
 static var kinds: Array = []
@@ -65,7 +69,10 @@ var spares := 0                    # numbers from here on don't stand anywhere b
 var _grid: Dictionary = {}         # Vector2i -> [numbers]
 var _cell: PackedVector2Array      # which of those each one is in
 var _guess: Dictionary = {}        # client: number -> [s left, what it was]
-var _held: Dictionary = {}         # player -> number they carried last step
+var heavy: Dictionary = {}         # number -> kg on top of its own: what is in a bag. src/items/bags.gd
+var lob := Callable()              # (number, body, m/s) -> how to throw it so that it gets there, or INF: src/items/bags.gd
+var let_by: Dictionary = {}        # number -> [who threw or dropped it last, step]
+var _held: Dictionary = {}         # number -> who carried it last step
 var _step := 0
 var _age := 0.0
 
@@ -187,9 +194,8 @@ func take_away(i: int) -> void:
 	if live.has(i):
 		var l: Live = live[i]
 		if l.holder != 0:
-			_held.erase(l.holder)
-			if players.bodies.has(l.holder):
-				(players.bodies[l.holder] as Body).holds = 0
+			_held.erase(i)
+			_out_of_hands(i, l.holder)
 		_drop(i)
 	if not Net.is_host():
 		_guess[i] = [GUESS, F.AWAY]
@@ -197,6 +203,14 @@ func take_away(i: int) -> void:
 	moved.erase(i)
 	Game.props.drop(i + 1)
 	_sort_in(i, home[i].origin)
+
+
+func _out_of_hands(i: int, peer: int) -> void:
+	var b: Body = players.bodies.get(peer)
+	if b != null and b.holds == i + 1:
+		b.holds = 0
+	if b != null and b.slung == i + 1:
+		b.slung = 0
 
 
 ## World. As this machine knows it: its own body if it has one, else the last word.
@@ -314,7 +328,7 @@ func _make(i: int) -> Live:
 	l.row = row_of(i)
 	var b := RigidBody3D.new()
 	l.body = b
-	b.mass = float(l.row.mass)
+	b.mass = weight(i + 1)
 	b.set_meta(&"material", String(l.row.of))
 	b.set_meta(&"prop", i)
 	b.physics_material_override = _stuff()
@@ -337,7 +351,9 @@ func _make(i: int) -> Live:
 	var at := _word(i)
 	b.transform = Transform3D(at.basis, world.from_world(at.origin.x, at.origin.y, at.origin.z))
 	b.freeze = _bolted(l) or not Net.is_host()
-	b.sleeping = true
+	b.sleeping = not (moved.has(i) and Afloat.maybe(at.origin.y))
+	l.still = b.sleeping
+	l.lift = float(l.row.get("floats", LIFT.get(String(l.row.of), 0.35))) * sqrt(float(l.row.mass) / b.mass)      # the fuller, the deeper
 	live[i] = l
 	_layers(l)
 	world.add_child(b)
@@ -411,6 +427,8 @@ func _own(l: Live, dt: float) -> bool:
 	stirring[l.i] = true
 	var at := place(l.i)
 	_sort_in(l.i, at.origin)
+	if Afloat.maybe(at.origin.y):
+		Afloat.push(b, world.offset_x, world.offset_z, Vector3(0, l.mid, 0), maxf(l.mid, 0.08), l.lift, dt)
 	# A blow is a change of speed that nothing else explains.
 	var dv := (v - l.was + Vector3.UP * G * dt).length()
 	l.was = v
@@ -483,8 +501,8 @@ func smash(i: int, vel: Vector3) -> void:
 	_mark(i, F.BROKEN, at, vel)
 	if live.has(i):
 		var l: Live = live[i]
-		if l.holder != 0 and players.bodies.has(l.holder):
-			(players.bodies[l.holder] as Body).holds = 0
+		if l.holder != 0:
+			_out_of_hands(i, l.holder)
 		at.origin = at * Vector3(0, l.mid, 0)
 		_drop(i)
 	broke.emit(i, at.origin, vel)
@@ -574,6 +592,7 @@ func blow(at: Vector3, push: Vector3, energy: float) -> void:
 		var p := l.body.transform.affine_inverse() * world.from_world(at.x, at.y, at.z)
 		if not _inside(l, p, 0.06):
 			continue
+		struck.emit(i, at, energy)
 		if float(l.row.break) > 0.0 and energy > float(l.row.break):
 			smash(i, push / float(l.row.mass))
 		elif not _bolted(l):
@@ -638,45 +657,72 @@ func called(id: int) -> String:
 
 
 func weight(id: int) -> float:
-	return float(row_of(id - 1).mass) if id > 0 and id <= list.size() else 0.0
+	return float(row_of(id - 1).mass) + float(heavy.get(id - 1, 0.0)) if id > 0 and id <= list.size() else 0.0
 
 
 func middle(id: int) -> Vector3:
 	return place(id - 1) * Vector3(0, float((live[id - 1] as Live).mid) if live.has(id - 1) else 0.3, 0)
 
 
+## Its load changed: every machine is told, src/smuggling/loads.gd.
+func load_up(i: int, kg: float) -> void:
+	heavy[i] = kg
+	if live.has(i):
+		(live[i] as Live).body.mass = weight(i + 1)
+
+
 func _carry() -> void:
-	for peer: int in _held.keys():
-		if not players.bodies.has(peer) or (players.bodies[peer] as Body).holds != int(_held[peer]) + 1:
-			_let_go(peer, int(_held[peer]))
-			_held.erase(peer)
+	for i: int in _held.keys():
+		var b: Body = players.bodies.get(int(_held[i]))
+		if b == null or b.holds != i + 1 and b.slung != i + 1:
+			_let_go(int(_held[i]), i)
+			_held.erase(i)
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
-		if b.holds == 0 or not (Net.is_host() or peer == Net.my_peer()):
+		if not (Net.is_host() or peer == Net.my_peer()):
 			continue
-		var i := b.holds - 1
-		var l: Live = live.get(i)
-		if l == null or l.holder != 0 and l.holder != peer or broken(i):
-			if Net.is_host() or l == null:
-				b.holds = 0            # somebody else was quicker
-			continue
-		if l.holder == 0:
-			l.holder = peer
-			_held[peer] = i
-			l.body.freeze = true
-			_layers(l)
-		l.own = OWN
-		l.still = false
-		var side := _lie(l)
-		var to := b.at() + b.forward() * (0.34 + l.half * 0.7) + Vector3.UP * (b.eye() - 0.62)
-		var turn := Basis(Vector3.UP, b.yaw) * side
-		to -= turn * Vector3(0, l.mid, 0)
-		var local := world.from_world(to.x, to.y, to.z)
-		l.body.position = local if l.body.position.distance_to(local) > 2.0 else l.body.position.lerp(local, 0.35)
-		l.body.quaternion = l.body.quaternion.slerp(turn.get_rotation_quaternion(), 0.25)
-		_sort_in(i, to)
-		if Net.is_host():
-			_keep(l)
+		if b.holds != 0:
+			_bear(peer, b, b.holds - 1, false)
+		if b.slung != 0:
+			_bear(peer, b, b.slung - 1, true)
+
+
+func _bear(peer: int, b: Body, i: int, back: bool) -> void:
+	var l: Live = live.get(i)
+	if l == null and back and Net.is_host() and moved.has(i) and not broken(i):
+		l = _make(i)                   # back in the world with a bag on
+	if l == null or l.holder != 0 and l.holder != peer or broken(i):
+		if Net.is_host() or l == null:
+			if back:
+				b.slung = 0            # somebody else was quicker
+			else:
+				b.holds = 0
+		return
+	if l.holder == 0:
+		l.holder = peer
+		l.body.freeze = true
+		_layers(l)
+	_held[i] = peer
+	l.own = OWN
+	l.still = false
+	var side := _lie(l)
+	var to := b.at() + b.forward() * (0.34 + l.half * 0.7) + Vector3.UP * (b.eye() - 0.62)
+	var right := b.forward().cross(Vector3.UP)
+	if back:                           # flat against it, the long way across or up
+		var long := l.half > l.mid * 1.6
+		side = Basis(Vector3.BACK, 0.95) * Basis(Vector3.RIGHT, -PI * 0.5) if long and l.mid < 0.1 else (Basis(Vector3.BACK, 0.5) if long else Basis(Vector3.UP, PI))
+		to = b.at() - b.forward() * (0.25 if not long else 0.29) + Vector3.UP * (b.eye() - 0.40)
+	elif String(b.boots.call(&"grip", i + 1) if b.boots != null else "") == "one":
+		side = Basis(Vector3.UP, PI * 0.5)
+		to = b.at() - right * 0.36 + Vector3.UP * (b.eye() - 0.92 - l.mid)
+	var turn := Basis(Vector3.UP, b.yaw) * side
+	to -= turn * Vector3(0, l.mid, 0)
+	var local := world.from_world(to.x, to.y, to.z)
+	l.body.position = local if l.body.position.distance_to(local) > 2.0 else l.body.position.lerp(local, 0.35 if not back else 0.8)
+	l.body.quaternion = l.body.quaternion.slerp(turn.get_rotation_quaternion(), 0.25 if not back else 0.7)
+	_sort_in(i, to)
+	if Net.is_host():
+		_keep(l)
 
 
 ## Long flat things are carried on edge.
@@ -695,9 +741,16 @@ func _let_go(peer: int, i: int) -> void:
 	_touch(l)
 	_layers(l)
 	var b: Body = players.bodies.get(peer)
+	let_by[i] = [peer, _step]
 	if b != null:
 		var toss := b.toss
-		l.body.linear_velocity = b.velocity * Vector3(1, 0, 1) + (b.aim_dir() * 0.95 + Vector3.UP * 0.3) * toss * clampf(13.0 - float(l.row.mass) * 0.32, 5.0, 12.0) if toss > 0.0 else b.velocity * 0.5
+		var hard := clampf(13.0 - weight(i + 1) * 0.32, 4.0, 12.0)
+		l.body.linear_velocity = b.velocity * Vector3(1, 0, 1) + (b.aim_dir() * 0.95 + Vector3.UP * 0.3) * toss * hard if toss > 0.0 else b.velocity * 0.5
+		if toss > 0.0 and lob.is_valid():
+			var v: Vector3 = lob.call(i, b, hard)
+			if v != Vector3.INF:
+				l.body.linear_velocity = v
+				l.body.angular_damp = 6.0
 		l.body.angular_velocity = b.forward().cross(Vector3.UP) * -3.0 * toss
 		l.was = l.body.linear_velocity
 

@@ -49,7 +49,7 @@ func _pile(id: int, list: Array) -> Node3D:
 	for i in list.size():
 		var goods := String(list[i][0])
 		if not _meshes.has(goods):
-			_meshes[goods] = Things.pieces_of(Props.rows[Loads.rows[goods].case])
+			_meshes[goods] = Things.pieces_of(Props.rows[Loads.row_of(goods).case])
 		var level := i / (deep * 2)
 		if level > (3 if van else (1 if bed else 0)):
 			break

@@ -33,7 +33,8 @@ var _due := 0.0
 var _plain: Weather = null         # a day or a night without weather, for flying about
 
 
-func _init(with_sea: bool = true) -> void:
+## open: hills on the horizon. pond: a plain sheet for the sea, where src/view/sea_view.gd does not draw it.
+func _init(open: bool = true, pond: bool = open) -> void:
 	Mats.prepare()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_sun = DirectionalLight3D.new()
@@ -58,7 +59,7 @@ func _init(with_sea: bool = true) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	if with_sea:
+	if pond:
 		_sea = MeshInstance3D.new()
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(30000.0, 30000.0)
@@ -66,6 +67,7 @@ func _init(with_sea: bool = true) -> void:
 		_sea.material_override = Mats.named("water")
 		_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_sea)
+	if open:
 		_hills = MeshInstance3D.new()
 		_hills.mesh = _mountains()
 		var m := ShaderMaterial.new()
@@ -217,6 +219,7 @@ static func _rgb(c: Color) -> Vector3:
 func follow(at: Vector3) -> void:
 	if _sea != null:
 		_sea.position = Vector3(at.x, 0.0, at.z)
+	if _hills != null:
 		_hills.position = Vector3(at.x, 0.0, at.z)
 		_dome.position = Vector3(at.x, 0.0, at.z)
 

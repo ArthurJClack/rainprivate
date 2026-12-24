@@ -17,7 +17,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 18
+const VERSION := 19
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront"]
 ## map -> its layout file, or the script that makes it up
@@ -146,6 +146,11 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	src.places.roads = src.graph.to_data()
 	places.store_string(JSON.stringify(src.places))
 	places.close()
+	var bed := FileAccess.open(dir + "/sea.bin", FileAccess.WRITE)
+	if bed == null:
+		return FileAccess.get_open_error()
+	bed.store_var(_bed(src))
+	bed.close()
 	var f := FileAccess.open(dir + "/manifest.json", FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
@@ -155,6 +160,20 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	stage = "DONE"
 	progress = 1.0
 	return OK
+
+
+## The shape of the bottom for src/world/sea.gd: a quarter of a million points at most.
+static func _bed(src: MapSource) -> Dictionary:
+	var wide := maxf(src.nx - 1, src.nz - 1) * src.cell
+	var cell := maxf(src.cell, wide / 500.0)
+	var w := int((src.nx - 1) * src.cell / cell) + 1
+	var h := int((src.nz - 1) * src.cell / cell) + 1
+	var y := PackedFloat32Array()
+	y.resize(w * h)
+	for j in h:
+		for i in w:
+			y[j * w + i] = src.height(src.x0 + minf(i * cell, wide - 0.01), src.z0 + minf(j * cell, wide - 0.01))
+	return {"x0": src.x0, "z0": src.z0, "w": w, "h": h, "cell": cell, "y": y}
 
 
 func _write_all(jobs: Array, grid: Grid, full: Dictionary, low: Dictionary, written: Array, total: int) -> int:

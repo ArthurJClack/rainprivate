@@ -188,7 +188,7 @@ func notices(r: Cars.Row) -> float:
 		return 1.0
 	var clean := 1.0
 	for x: Array in police.loads.manifest[r.id]:
-		clean *= 1.0 - float(Loads.rows[x[0]].smell)
+		clean *= 1.0 - (float(x[3]) if x.size() > 3 else float(Loads.rows[x[0]].smell))
 	return 1.0 - clean
 
 
@@ -243,6 +243,14 @@ func seize(car: int) -> String:
 			what = String(row.deed)
 		Events.post(&"load_seized", [l.id, 0])
 		police.loads.destroy(l, "seized")
+	for l: Loads.Load in police.loads.bags_in(car):          # a bag with nothing wrong in it is just a bag
+		var bad: Dictionary = Loads.Bags.worst(l.rec.stacks)
+		if not bad.is_empty():
+			if int(bad.level) > worst:
+				worst = int(bad.level)
+				what = String(bad.deed)
+			Events.post(&"load_seized", [l.id, 0])
+			police.loads.destroy(l, "seized")
 	return what
 
 

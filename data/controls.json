@@ -21,6 +21,7 @@
 	"fire": {"mouse": [1], "axis": [5, 1]},
 	"reload": {"key": ["R"]},
 	"drop": {"key": ["G"]},
+	"sling": {"key": ["B"]},
 	"wheel": {"key": ["Tab"], "pad": [9]},
 	"next": {"mouse": [5]},
 	"last": {"mouse": [4]},

@@ -50,6 +50,11 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## s the picture is past the last tick.
+func ahead() -> float:
+	return clampf(_owed, 0.0, DT)
+
+
 ## Runs the ticks that `delta` seconds owe. Returns how many ran.
 func advance(delta: float) -> int:
 	if paused:

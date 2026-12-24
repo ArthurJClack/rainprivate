@@ -397,6 +397,8 @@ func _take(peer: int, o: Array) -> void:
 
 # --------------------------------------------------------------------------------------------------------- cases on the move
 func _taken(l: Loads.Load, peer: int) -> void:
+	if not Loads.rows.has(l.goods):
+		return                         # a bag
 	var key := Wallet.key_of(peer)
 	l.rec.by = key
 	if bool(l.rec.stock):              # one of theirs still stands there: any of the same will do
@@ -422,6 +424,8 @@ func _taken(l: Loads.Load, peer: int) -> void:
 
 ## In the buyer's van it counts.
 func _stowed(l: Loads.Load, car: int, peer: int) -> void:
+	if not Loads.rows.has(l.goods):
+		return
 	for r: Dictionary in runs:
 		if int(r.van) != car:
 			continue

@@ -3,6 +3,7 @@ extends Node3D
 ## a frame keep a map of 32 x 32 m, so it stays dry under a roof. Child of the floating origin. docs/systems/weather.md
 
 const Weather := preload("res://src/world/weather.gd")
+const Underfoot := preload("res://src/world/underfoot.gd")
 const Origin := preload("res://src/world/origin.gd")
 const RainSound := preload("res://src/view/rain_sound.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -12,6 +13,8 @@ const ABOVE := 40.0                # m over the camera a roof still counts
 const BELOW := 30.0
 const DROPS := 9000
 const RINGS := 700
+const EDGES := 48                  # places it drips from
+const DRIPS := 1400
 const NOTHING := -1000.0
 
 var world: Origin
@@ -26,6 +29,10 @@ var _drops: MeshInstance3D
 var _rings: MeshInstance3D
 var _fall: ShaderMaterial
 var _land: ShaderMaterial
+var _drips: MeshInstance3D
+var _drip: ShaderMaterial
+var _edges: Array = []             # [x, y, z, runs along z, y below], in the world
+var _scan := 0
 var _fallen := Vector3.ZERO
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -43,6 +50,8 @@ func _ready() -> void:
 	_land = _material("res://src/render/splash.gdshader")
 	_drops = _shower(DROPS, _fall)
 	_rings = _shower(RINGS, _land)
+	_drip = _material("res://src/render/drip.gdshader")
+	_drips = _shower(DRIPS, _drip)
 	add_child(sound)
 
 
@@ -94,8 +103,9 @@ func update(delta: float, w: Weather, eye: Vector3, tone: Color, car := Transfor
 	var rain: float = w.values.rain
 	var falls := rain > 0.02
 	_drops.visible = falls
-	if falls:
+	if falls or Underfoot.wetness > 0.35:
 		_look_up(eye)
+	if falls:
 		var at := world.to_world(eye)
 		var snow := float(at[1]) > w.snow_line and float(at[1]) > float(w.values.cold)
 		var a := deg_to_rad(w.from_deg)
@@ -123,8 +133,80 @@ func update(delta: float, w: Weather, eye: Vector3, tone: Color, car := Transfor
 	else:
 		_rings.visible = false
 		under_roof = false
+	_run_off(eye, w, tone, falls)
 	sound.update(delta, rain if falls else 0.0, w.values.wind, under_roof, inside)
 	Cost.end(&"rain", t0)
+
+
+## Where a roof ends, water comes off it, a while longer than it rains. A few squares a frame are looked at for an edge.
+func _run_off(eye: Vector3, w: Weather, tone: Color, falls: bool) -> void:
+	var amount := maxf(float(w.values.rain) * 1.2 if falls and _rings.visible else 0.0, clampf((Underfoot.wetness - 0.35) * 0.5, 0.0, 0.3))
+	_drips.visible = amount > 0.02 and not _edges.is_empty()
+	if amount <= 0.02:
+		_edges.clear()
+		return
+	var off := world.to_world(Vector3.ZERO)
+	var ox := int(off[0])
+	var oz := int(off[2])
+	for i in range(_edges.size() - 1, -1, -1):
+		var e: Array = _edges[i]
+		if absf(float(e[0]) - ox - eye.x) > 15.0 or absf(float(e[2]) - oz - eye.z) > 15.0:
+			_edges.remove_at(i)
+	for n in 24:
+		_scan = (_scan + 1) % (28 * 28)
+		if _edges.size() >= EDGES:
+			break
+		var x := floori(eye.x) - 14 + _scan % 28
+		var z := floori(eye.z) - 14 + _scan / 28
+		var a := _height(x, z, ox, oz)
+		if a == NOTHING:
+			continue
+		for along in 2:
+			var b := _height(x + 1 - along, z + along, ox, oz)
+			if b == NOTHING or absf(a - b) < 1.6 or maxf(a, b) > eye.y + 9.0 or minf(a, b) > eye.y + 2.0:
+				continue
+			var from := Vector3(x + 0.5, 0, z + 0.5)
+			var to := from + (Vector3.BACK if along == 1 else Vector3.RIGHT)
+			_edge(from if a > b else to, to if a > b else from, maxf(a, b), minf(a, b), 1.0 - along, ox, oz)
+	if _drips.visible:
+		var at := PackedVector4Array()
+		var below := PackedFloat32Array()
+		at.resize(EDGES)
+		below.resize(EDGES)
+		below.fill(NOTHING)
+		for i in _edges.size():
+			var e: Array = _edges[i]
+			at[i] = Vector4(float(e[0]) - ox, e[1], float(e[2]) - oz, e[3])
+			below[i] = e[4]
+		_drip.set_shader_parameter("edges", at)
+		_drip.set_shader_parameter("lands", below)
+		_drip.set_shader_parameter("amount", clampf(amount, 0.0, 1.0))
+		_drip.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b))
+
+
+func _height(x: int, z: int, ox: int, oz: int) -> float:
+	var i := posmod(z, SIDE) * SIDE + posmod(x, SIDE)
+	return _heights[i] if _whose[i] == Vector2i(x + ox, z + oz) else NOTHING
+
+
+## Exactly where the roof ends between two squares.
+func _edge(on: Vector3, out: Vector3, high: float, low: float, runs: float, ox: int, oz: int) -> void:
+	for e: Array in _edges:
+		if absf(float(e[0]) - ox - on.x) < 1.1 and absf(float(e[2]) - oz - on.z) < 1.1 and is_equal_approx(float(e[3]), runs) \
+				and absf((float(e[2]) - oz - on.z) if runs > 0.5 else (float(e[0]) - ox - on.x)) < 0.3:
+			return
+	var space := get_world_3d().direct_space_state
+	for k in 4:
+		var mid := (on + out) * 0.5
+		_ray.from = Vector3(mid.x, high + 0.5, mid.z)
+		_ray.to = Vector3(mid.x, low - 0.5, mid.z)
+		var hit := space.intersect_ray(_ray)
+		if not hit.is_empty() and (hit.position as Vector3).y > high - 0.4:
+			on = mid
+		else:
+			out = mid
+	if _edges.size() < EDGES:
+		_edges.append([out.x + ox, high - 0.06, out.z + oz, runs, low])
 
 
 ## How high the first thing under the sky is, over the squares near the camera: new ones first, then round and round.

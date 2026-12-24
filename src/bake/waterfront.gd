@@ -17,6 +17,7 @@ const FLAT := 12.0                 # m either side of an avenue that stay level
 const ALLEY_FLAT := 6.0
 const LIFT := 0.14                 # sidewalks and lots above the street
 const PIER_Y := 3.74
+const LOW := -3.6                 # how far down ladders go: the lowest water, and a swimmer under it
 const PALE := Color(0.75, 0.74, 0.70)
 const STEEL := Color(0.16, 0.19, 0.20)
 
@@ -45,6 +46,7 @@ func _make(name: String) -> MapSource:
 	_quay()
 	_viaduct()
 	_piers()
+	_cove()
 	_stairs()
 	_furniture()
 	_parking()
@@ -109,6 +111,10 @@ func _land() -> void:
 				# A shelf by the quay, then down to where nothing needs a floor.
 				y = lerpf(float(d.sea), -26.0, smoothstep(shore - 190.0, shore - 420.0, x)) + n
 				id = ids.mud
+				var b := _beach(x, z)
+				if b > y:
+					y = b
+					id = ids.sand if b > -0.55 + n * 0.6 else ids.mud
 			elif x > last:
 				y = _hill(x, z, flat, n)
 				id = ids.forest_floor if n > 0.02 and _hill_at(x, z) < 0.93 else ids.grass
@@ -117,6 +123,17 @@ func _land() -> void:
 				id = ids.forest_floor if n > -0.1 else ids.grass
 			s.heights[j * s.nx + i] = y
 			s.splat[j * s.nx + i] = id
+
+
+## m the ground stands at in the cove between two piers: a slope the tide goes up and down, -INF away from it.
+func _beach(x: float, z: float) -> float:
+	var c: Dictionary = d.cove
+	var to_side := float(c.half) - absf(z - float(c.z))
+	if to_side < -30.0:
+		return -INF
+	var out := float(d.shore) - x
+	var y := float(c.top) - out / float(c.slope)
+	return y - 9.0 * smoothstep(8.0, -30.0, to_side) - 5.0 * smoothstep(float(c.long), float(c.long) + 40.0, out)
 
 
 ## 0 at the foot of Hollow Hill, 1 on the flat top.
@@ -382,15 +399,61 @@ func _quay() -> void:
 	var k := 0
 	while z < end - 2.0:
 		var mid := z + 1.5
-		if not _on_pier(mid):
+		if not _on_pier(mid) and not _way_down(mid):
 			if k % 14 != 7:            # a gap where a ladder comes up
 				_copy("rail", Vector3(x + 0.35, PIER_Y, mid), 0.0)
 			if k % 14 in [1, 4, 10, 13]:
 				s.places.seats.append({"x": x + 0.82, "y": PIER_Y, "z": mid, "yaw": PI * 0.5, "kind": "lean"})
-			if k % 14 == 7:
-				_ladder(Vector3(x - 0.72, -1.6, mid), PIER_Y, Vector3.RIGHT)
+			if k % 14 == 7 and _beach(x - 0.72, mid) < 0.0:      # not into the sand
+				_ladder(Vector3(x - 0.72, LOW, mid), PIER_Y, Vector3.RIGHT)
 		z += 3.0
 		k += 1
+
+
+## Where the railing leaves a gap: the stairs to the beach and the gangway of the floating dock.
+func _way_down(z: float) -> bool:
+	if absf(z - float(d.cove.stairs)) < 2.6:
+		return true
+	for k: Dictionary in d.docks:
+		if absf(z - float(k.z)) < 1.6:
+			return true
+	return false
+
+
+## Steps from the promenade to the sand, driftwood on it, and the floating docks: src/world/docks.gd moves those.
+func _cove() -> void:
+	var c: Dictionary = d.cove
+	var x := float(d.shore) - 0.7
+	var z := float(c.stairs)
+	var top := PIER_Y
+	var foot := float(c.top) - 0.6
+	var steps := ceili((top - foot) / 0.18)
+	for i in steps:
+		var y := top - 0.18 * (i + 1)
+		_box("concrete", Vector3(0.34, 1.6, 4.0), Vector3(x - 0.3 * i - 0.15, y - 0.8, z), Color(0.85, 0.84, 0.8))
+	for k: float in [-1.0, 1.0]:
+		_box("concrete", Vector3(0.3 * steps + 0.4, 2.6, 0.3), Vector3(x - 0.15 * steps, top - 1.7, z + k * 2.15), Color(0.8, 0.8, 0.76))
+	var r := RandomNumberGenerator.new()
+	r.seed = Rng.mix(int(d.seed), "driftwood")
+	for i in 16:                       # where the highest water leaves it, and a few further down
+		var out := r.randf_range(1.5, 9.0) if i < 12 else r.randf_range(12.0, 24.0)
+		var at := Vector3(float(d.shore) - out, 0.0, float(c.z) + r.randf_range(-1.0, 1.0) * (float(c.half) - 6.0))
+		if absf(at.z - z) < 4.0:
+			continue
+		var fat := r.randf_range(0.22, 0.6)
+		at.y = _beach(at.x, at.z) + fat * 0.3
+		_box("planks", Vector3(r.randf_range(2.0, 7.0), fat, fat), at, Color(1.5, 1.45, 1.35), Basis(Vector3.UP, PI * 0.5 + r.randf_range(-0.5, 0.5)))
+	for k: Dictionary in d.docks:      # what holds the floats in place, and lets them go up and down
+		var from := float(k.x)
+		var n := int(float(k.long) / 11.0) + 1
+		for i in n:
+			for side: float in [-1.0, 1.0]:
+				var p := Vector3(from - 2.0 - i * 11.0, -2.6, float(k.z) + side * (float(k.wide) * 0.5 + 0.28))
+				if side > 0.0 and (k.fingers as Array).any(func(f: Array) -> bool: return absf(float(f[0]) - p.x) < 1.4):
+					p.x += 2.0
+				_box("planks", Vector3(0.36, 13.6, 0.36), p, Color(1.0, 0.95, 0.85))
+				_box("paint", Vector3(0.42, 0.12, 0.42), p + Vector3.UP * 6.84, Color(0.5, 0.5, 0.47))
+	s.places.docks = d.docks
 
 
 func _on_pier(z: float) -> bool:
@@ -444,8 +507,8 @@ func _piers() -> void:
 				else:
 					_copy("curb", Vector3(x - 0.5, PIER_Y, z + k * (half - 0.3)), PI * 0.5)
 			x -= 3.0
-		_ladder(Vector3((x0 + x1) * 0.5, -1.6, z + half + 0.25), PIER_Y, Vector3.FORWARD)
-		_ladder(Vector3(x1 - 0.25, -1.6, z), PIER_Y, Vector3.RIGHT)
+		_ladder(Vector3((x0 + x1) * 0.5, LOW, z + half + 0.25), PIER_Y, Vector3.FORWARD)
+		_ladder(Vector3(x1 - 0.25, LOW, z), PIER_Y, Vector3.RIGHT)
 		match String(p.use):
 			"warehouse": _shed(p, x0 - 22.0, x1 + 10.0, half - 4.5, 7.5, "metal", String(p.name).to_upper(), false)
 			"market": _shed(p, x0 - 8.0, x1 + 26.0, half - 6.0, 8.5, "siding", "HALLOWAY FISH MARKET", true)

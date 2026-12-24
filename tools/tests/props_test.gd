@@ -2,6 +2,7 @@ extends "res://tools/tests/test_base.gd"
 ## Things in the street: pushing, driving into, breaking, tearing off, carrying, throwing, saving. Then 500 of them
 ## knocked about for a while, with what that costs.
 
+const Sea := preload("res://src/world/sea.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Spots := preload("res://src/actors/spots.gd")
@@ -36,6 +37,7 @@ func _steps(n: int) -> void:
 
 ## A flat pad with these things on it.
 func _set_up(things: Array) -> void:
+	Sea.level = -50.0                  # the floor is at 0 here, and dry
 	world = Origin.new()
 	add_child(world)
 	world.focus = Node3D.new()
