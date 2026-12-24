@@ -24,6 +24,7 @@ const NEAR := 450.0                # m between an owner's doors and their car, a
 const CARES := 160.0               # m from which an owner comes running
 const SMELLS := 2.6                # m, a dog
 const BITE := 14.0
+const Dossier := preload("res://src/police/dossier.gd")      # for the plate
 const LEARN := 0.06                # how much better we get with every lock
 
 signal barked(row: Cars.Row)                       # every machine
@@ -349,7 +350,7 @@ func _comes(l: Life, w: Watch) -> bool:
 func _crime(w: Watch, rec: Dictionary, l: Life) -> Dictionary:
 	var c := rec.duplicate(true)
 	c.merge({"what": "car_theft", "by": w.by, "witness": l.one.id if l != null else 0, "x": w.at.x, "y": w.at.y, "z": w.at.z, "at": Clock.game_s, "case": 0, "by_ear": false, "sure": float(rec.get("sure", 0.5)),
-		"car": {"model": w.row.model, "color": w.row.color}}, true)
+		"car": {"model": w.row.model, "color": w.row.color}, "plates": [Dossier.plate(w.row.id)]}, true)
 	return c
 
 
@@ -400,4 +401,4 @@ func _due() -> void:
 		var l: Life = residents.lives[int(t.owner)] if int(t.owner) >= 0 else null
 		if l != null and residents.out.has(l.one.id) and l.mode != M.BODY:
 			_say(l, "no_car")
-		Events.post(&"crime_reported", [{"what": "car_theft", "who": "", "desc": t.desc, "car": t.car, "by_ear": false, "x": t.x, "y": t.y, "z": t.z, "at": Clock.game_s, "sure": 0.6, "case": 0, "by": 0, "witness": l.one.id if l != null else 0}])
+		Events.post(&"crime_reported", [{"what": "car_theft", "who": "", "desc": t.desc, "car": t.car, "plates": [Dossier.plate(int(t.row))], "by_ear": false, "x": t.x, "y": t.y, "z": t.z, "at": Clock.game_s, "sure": 0.6, "case": 0, "by": 0, "witness": l.one.id if l != null else 0}])

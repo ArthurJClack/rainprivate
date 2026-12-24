@@ -310,6 +310,12 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	_set_stance(Stance.PRONE)
 
 
+## Wedged between two cars nobody gets any faster, and it isn't a long drop once they are out.
+func _really_falls() -> void:
+	if velocity.y < 0.0 and not is_on_floor():
+		velocity.y = maxf(velocity.y, minf(get_real_velocity().y, 0.0) - 1.0)
+
+
 func rise() -> void:
 	mode = Mode.GROUND
 	stun = 0.0
@@ -327,6 +333,7 @@ func _lie() -> void:
 	floor_snap_length = 0.3 if velocity.y <= 0.0 else 0.0
 	var falling := -velocity.y
 	move_and_slide()
+	_really_falls()
 	if is_on_floor() and falling > 3.0:
 		landed = falling
 	if stun <= 0.0 and (is_on_floor() or wet) and velocity.length() < 0.6:
@@ -472,6 +479,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		_step_up(flat)
 	floor_snap_length = 0.3 if mode == Mode.GROUND else 0.0
 	move_and_slide()
+	_really_falls()
 	if sprint and gates != null and flat.length() > SHOULDER and is_on_wall():
 		_shoulder(going)
 	_walled = 0 if not is_on_wall() else (3 if get_wall_normal().dot(going) < -0.6 else 1)

@@ -14,6 +14,7 @@
 	"car_break_in": {"grave": 2, "like": -0.5, "days": 4, "loud": 4, "scare": 0},
 	"car_theft": {"grave": 2, "like": -0.8, "days": 6, "loud": 4, "scare": 0},
 	"evading": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
+	"bribery": {"grave": 1, "like": 0, "days": 3, "loud": 0, "scare": 0},
 	"contraband": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"gunrunning": {"grave": 3, "like": -0.2, "days": 4, "loud": 0, "scare": 0},
 	"robbery": {"grave": 3, "like": -1.0, "days": 8, "loud": 9, "scare": 0},

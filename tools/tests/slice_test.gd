@@ -112,7 +112,7 @@ func _runs_it(r: Cars.Row) -> void:
 	var seen := {"stop": false, "chase": false, "most": 0}
 	var chase_from := [0]
 	var look := func(_dt: float) -> void:
-		seen.stop = bool(seen.stop) or u.stop != null
+		seen.stop = bool(seen.stop) or police.units.any(func(x: Police.Unit) -> bool: return x.stop != null)      # any patrol on the way may be first
 		seen.most = maxi(int(seen.most), police.heat_of(1))
 		if not bool(seen.chase) and police.units.any(func(x: Police.Unit) -> bool: return x.state == S.CHASE):
 			seen.chase = true
@@ -121,7 +121,9 @@ func _runs_it(r: Cars.Row) -> void:
 	_clear_road(way, 60)               # nobody dawdles in front of us on the first stretch
 	var fast := [0.0]
 	Clock.tick.connect(func(_dt: float) -> void: fast[0] = maxf(fast[0], r.vel.length()) if is_instance_valid(r) else 0.0)
-	await _drive(r, way, 23.0, 100.0, func() -> bool: return bool(seen.chase) and police.heat_of(1) == 0 and (Clock.tick_count - int(chase_from[0])) * Clock.DT > 12.0)
+	await _drive(r, way, 23.0, 100.0, func() -> bool: 
+		var t := (Clock.tick_count - int(chase_from[0])) * Clock.DT
+		return bool(seen.chase) and (t > 12.0 and police.heat_of(1) == 0 or t > 25.0))      # much longer and they box us in: stops_test's business
 	Clock.tick.disconnect(look)
 	check(bool(seen.stop) and notes.any(func(x: Array) -> bool: return x[0] == "pull"), "they want us to pull over")
 	check(bool(seen.chase) and int(seen.most) > 0, "we don't, and it is a chase (heat %d)" % int(seen.most))
@@ -147,16 +149,25 @@ func _delivers(r: Cars.Row) -> void:
 		return
 	var van: Cars.Row = play.cars.rows[int(runs.runs[0].van)]
 	notes.clear()
-	# Wherever the chase left us, on a corner or nose to nose with a patrol car: from the lane next to it.
+	# Wherever the chase left us, maybe nose to nose with a patrol car: from a lane a few blocks south of the van.
 	for u in police.units:
-		if u.row != null and u.row.at.distance_to(r.at) < 60.0 and u.row.trip != null:
-			play.town.traffic.remove(u.row.trip)
-			play.cars.remove(u.id)
-	var lane: Array = police._lane_near(r.at, false)
+		if not u.post.is_empty():
+			continue
+		u.ask = 1e9                    # nobody new from the station either
+		if u.row != null:
+			for o in u.crew:
+				police._take_away(o)
+			if u.row.trip != null:
+				play.town.traffic.remove(u.row.trip)
+			var id := u.id
+			police._lose(u)
+			play.cars.remove(id)
+			u.ask = 1e9
+	var lane: Array = police._lane_near(Vector3(-67, 5, 300), false)
 	var on: Array = lane[0].at(float(lane[1]))
 	play.cars.put(r, (on[0] as Vector3) + Vector3.UP * (float(Cars.Models.row(r.model).shape.ride) + 0.15), Quaternion(Vector3.UP, atan2(-(on[1] as Vector3).x, -(on[1] as Vector3).z)))
 	await _wait(1.0)
-	var way := _streets(r.at, [Vector3(-67, 0, 440), Vector3(-67, 0, 100), Vector3(-67, 0, van.at.z)])
+	var way := _streets(r.at, [Vector3(-67, 0, 100), Vector3(-67, 0, van.at.z)])
 	_clear_road(way, way.size())
 	play.town.set_busy(0.0)
 	await _drive(r, way, 13.0, 100.0, func() -> bool: return r.at.distance_to(van.at) < 16.0)

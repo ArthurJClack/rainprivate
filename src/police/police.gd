@@ -34,11 +34,13 @@ const FAR := 75.0                  # m from everyone where nobody misses a body
 const JAIL := 3.0                  # s between the cuffs and the station's door
 const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
+const Pursuit := preload("res://src/police/pursuit.gd")
+const AtWindow := preload("res://src/police/window.gd")
 const Case := Book.Case
 const Force := Agencies.Force
 const READS := 24.0                # m at which an officer can read a plate
 
-enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST }
+enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST, HOLD }
 
 signal told()                      # any machine: `me` changed
 signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
@@ -65,6 +67,7 @@ class Unit:
 	var nr := 1                    # of its agency's cars
 	var force: Force = null        # whose it is
 	var off := false               # its shift is over
+	var hold: Dictionary = {}      # where it was sent up the road, and what for: src/police/pursuit.gd
 	var post: Dictionary = {}      # the curb it watches the road from, for one that doesn't drive about
 
 ## What our own player knows about it, on every machine.
@@ -85,8 +88,10 @@ var residents: Residents
 var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
 var units: Array[Unit] = []
 var stops := Stops.new()
+var pursuit := Pursuit.new()
 var radio := Radio.new()
 var knows: Array = []              # on every machine: what each agency has on us, [[its short name, heat, [[words, does it still fit], ...], for what, what helps], ...]
+var window: Array = []             # on every machine: what we can answer the officer at our window, [[words' keys], $ of a bribe], or []
 var mates: Dictionary = {}         # on every machine: peer -> the worst heat of everyone else in the crew who has any
 var _told: Dictionary = {}         # host: peer -> what they were told of that
 var _told_mates: Dictionary = {}
@@ -121,6 +126,7 @@ static func now() -> float:
 
 func _ready() -> void:
 	process_physics_priority = -10
+	pursuit.police = self
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Agencies.TABLE))
 	agencies.setup(table, Game.map, Game.state.police if Net.is_host() else {}, town.graph)
 	for i in residents.walks.doors.size():
@@ -140,9 +146,18 @@ func _ready() -> void:
 		told.emit())
 	Net.calls.on(&"radio", func(_from: int, x: Array) -> void: heard.emit(String(x[0]), String(x[1])))
 	Net.calls.on(&"police_note", func(_from: int, x: Array) -> void: noted.emit(String(x[0]), int(x[1])))
+	Net.calls.on(&"window", func(_from: int, x: Array) -> void: window = x if x.size() == 2 and not (x[0] as Array).is_empty() else [])
+	Net.calls.on(&"window_say", func(from: int, x: Variant) -> void:
+		if Net.is_host() and x is String:
+			stops.say(from, x), true)
+	Net.calls.on(&"strips", func(_from: int, x: Dictionary) -> void: pursuit.strips = x.duplicate())
+	Net.quick.on(&"air", pursuit.see_air)
+	Net.quick.on(&"hound", pursuit.see_dog)
 	if not Net.is_host():
 		return
 	_lines = JSON.parse_string(FileAccess.get_file_as_string(LINES))
+	for k: String in AtWindow.rows().lines:
+		_lines["window_" + k] = AtWindow.rows().lines[k]
 	stops.police = self
 	radio.police = self
 	dice = Game.state.rng.stream("police")
@@ -158,6 +173,9 @@ func _ready() -> void:
 		for u in units:
 			if u.row != null and u.row.trip == t:
 				u.there = true)
+	players.entered.connect(func(peer: int) -> void:
+		if not pursuit.strips.is_empty():
+			Net.calls.send(&"strips", pursuit.strips, peer))
 	players.left.connect(func(peer: int) -> void:
 		_told.erase(peer)
 		_told_mates.erase(peer)
@@ -197,7 +215,13 @@ func _exit_tree() -> void:
 	agencies.police = null
 	stops.police = null
 	radio.police = null
+	pursuit.leave()
 	Net.quick.off(&"wanted")
+	Net.quick.off(&"air")
+	Net.quick.off(&"hound")
+	Net.calls.off(&"window")
+	Net.calls.off(&"window_say")
+	Net.calls.off(&"strips")
 	Net.calls.off(&"heat")
 	Net.calls.off(&"police_note")
 	Net.calls.off(&"knows")
@@ -355,9 +379,7 @@ func _car_of(b: Body) -> Dictionary:
 
 ## What it says on a car, for good: three letters and three digits from its number.
 static func plate(car: int) -> String:
-	var n := (car & 0xffffff) * 7919 % 17576000
-	var a := n / 1000
-	return "%s%s%s %03d" % [char(65 + a / 676), char(65 + a / 26 % 26), char(65 + a % 26), n % 1000]
+	return Dossier.plate(car)
 
 
 func plate_of(b: Body) -> String:
@@ -459,6 +481,8 @@ func _pick_out(f: Force, id: int, b: Body, how: float, d: float) -> Case:
 	if gun and d < 30.0:
 		return _witness(f, "gun_out", id, b, b.at(), 0, how)
 	var old := f.book.on_file(says, car, tag)
+	if not old.is_empty() and int(old.warrant) == 1 and b.mode == Body.Mode.RIDE:
+		return null                    # a little thing: that is said through the window
 	return f.book.reopen(old, b.at(), t) if not old.is_empty() else null
 
 
@@ -660,7 +684,12 @@ func _tick(dt: float) -> void:
 		var b: Body = players.bodies[peer]
 		var id := Players.id_of(peer)
 		var quiet := not b.arms.armed() and Vector2(b.velocity.x, b.velocity.z).length() < 0.4 and b.mode == Body.Mode.GROUND
-		_calm[id] = float(_calm.get(id, 0.0)) + dt if quiet else 0.0
+		if quiet:
+			_calm[id] = float(_calm.get(id, 0.0)) + dt
+		elif b.mode == Body.Mode.RIDE and b.velocity.length() < 0.5 and not b.aiming:
+			_calm[id] = float(_calm.get(id, 0.0)) + dt * 0.4      # hands on the wheel: it takes a moment longer to believe
+		elif b.arms.armed() or not b.mode in [Body.Mode.DOWN, Body.Mode.RISE]:      # on the ground is no reason to start shooting again
+			_calm[id] = 0.0
 	for id: int in _jail.keys():
 		_jail[id] = float(_jail[id]) - dt
 		if float(_jail[id]) <= 0.0:
@@ -689,6 +718,7 @@ func _tick(dt: float) -> void:
 			_end(c, true)
 	for u in units:
 		_unit(u, dt)
+	pursuit.tick(dt)
 	for k in range(_fallen.size() - 1, -1, -1):
 		var f: Array = _fallen[k]
 		f[2] = float(f[2]) + dt
@@ -955,6 +985,8 @@ func _assign(u: Unit, c: Case) -> void:
 		_go(u, S.BACK)
 	elif u.state in [S.BEAT, S.POST]:
 		_go(u, S.RESPOND)
+	elif u.state == S.HOLD:
+		pursuit.done(u)
 	elif u.state == S.BACK:
 		_go(u, S.OUT)
 
@@ -964,6 +996,8 @@ func _end(c: Case, keep: bool) -> void:
 		u.case = null
 		if u.state in [S.OUT, S.STOP]:
 			_go(u, S.BACK)
+		elif u.state == S.HOLD:
+			pursuit.done(u)
 		elif u.state in [S.RESPOND, S.CHASE]:
 			_drive_on(u)
 	c.units.clear()
@@ -979,8 +1013,8 @@ func _go(u: Unit, s: S) -> void:
 	u.there = false
 	if u.row != null:
 		var on := 0
-		if s == S.PULL:
-			on = 96
+		if s in [S.PULL, S.HOLD]:
+			on = 96 if s == S.PULL else 64
 		elif s in [S.RESPOND, S.CHASE]:
 			on = 96 if u.case != null and (u.case.level >= 2 or s == S.CHASE) else 64
 		elif s in [S.STOP, S.OUT]:
@@ -1181,6 +1215,7 @@ func _unit(u: Unit, dt: float) -> void:
 				_get_out(u)
 		S.OUT: _out(u)
 		S.PULL: stops.run(u, dt)
+		S.HOLD: pursuit.hold(u, dt)
 		S.BACK: _back(u)
 
 
@@ -1214,19 +1249,19 @@ func _off_rails(u: Unit) -> void:
 
 func _respond(u: Unit) -> void:
 	var c := u.case
+	var who := _nearest_suspect(u)
+	if who != null and who.mode == Body.Mode.RIDE:
+		var v := who.velocity.length()
+		var d := who.at().distance_to(u.row.at)
+		if d < 60.0 and (u.eyes != 0 or d < 25.0 or u.row.trip == null) and v > 2.0:
+			_go(u, S.CHASE)
+			return
 	if u.row.trip == null:
 		if u.row.at.distance_to(c.last) < 45.0:
 			_stop(u)
 		else:
 			_off_rails(u)
 		return
-	var who := _nearest_suspect(u)
-	if who != null and who.mode == Body.Mode.RIDE:
-		var v := who.velocity.length()
-		var d := who.at().distance_to(u.row.at)
-		if d < 60.0 and (u.eyes != 0 or d < 25.0) and v > 2.0:
-			_go(u, S.CHASE)
-			return
 	if u.there or who != null and who.at().distance_to(u.row.at) < 24.0 or who == null and Vector2(u.row.at.x - c.last.x, u.row.at.z - c.last.z).length() < 16.0:
 		_stop(u)
 		return
@@ -1270,8 +1305,18 @@ func _chaser(u: Unit) -> Chaser:
 	if u.chaser == null or u.row.pilot != u.chaser:
 		u.chaser = Chaser.new()
 		u.chaser.setup(cars.world)
+		u.chaser.walkers = _on_foot
 		u.row.pilot = u.chaser
 	return u.chaser
+
+
+## Where everyone is who could get under a police car.
+func _on_foot() -> Array:
+	var out: Array = []
+	for b: Body in players.everyone().values():
+		if b.mode != Body.Mode.RIDE:
+			out.append(b.at())
+	return out
 
 
 func _stop(u: Unit) -> void:
@@ -1281,6 +1326,9 @@ func _stop(u: Unit) -> void:
 
 func _chase(u: Unit, _dt: float) -> void:
 	var c := u.case
+	if u.row.car == null and u.t > 2.0:    # left so far behind that nobody sees it: back on the rails, and round another way
+		_drive_on(u)
+		return
 	var x := _chaser(u)
 	x.halt = false
 	var b := _nearest_suspect(u)
@@ -1296,10 +1344,11 @@ func _chase(u: Unit, _dt: float) -> void:
 			if d < 32.0:
 				_stop(u)
 				return
-		elif v < 1.0 and d < 15.0 and u.t > 1.5:
+		elif v < 1.0 and d < 20.0 and u.t > 1.5:
 			_stop(u)
 			return
-		if b.mode == Body.Mode.RIDE and now() - float(_saw.get(id, -99.0)) < 1.0 and u.eyes == id:
+		if b.mode == Body.Mode.RIDE and now() - float(_saw.get(id, -99.0)) < 1.0 and (u.eyes == id or d < 60.0):      # or the car in front has them, and says so
+			x.prey = cars.rows.get(b.ride)
 			x.lead = b.at()
 			x.lead_v = b.velocity
 	if u.ask <= 0.0 and x._back <= 0.0:
@@ -1544,6 +1593,7 @@ func _robbed(u: Unit) -> void:
 func _lose(u: Unit) -> void:
 	u.force.lost.append(now())
 	u.stop = null
+	pursuit.gone(u)
 	if u.case != null:
 		u.case.units.erase(u)
 		if u.case.units.is_empty():
@@ -1570,6 +1620,7 @@ func _lose(u: Unit) -> void:
 
 # ---------------------------------------------------------------------------------------------------------------- on foot
 func _physics_process(_delta: float) -> void:
+	pursuit.bite()
 	if not Net.is_host() or units.is_empty():
 		return
 	var t0 := Cost.begin()

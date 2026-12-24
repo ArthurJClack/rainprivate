@@ -36,6 +36,7 @@ var _still := 0.0                  # s without getting on
 var _was := Vector3.ZERO
 var _hop := 0.0
 var _grab := 0.0                   # s until the next tackle
+var _by_car := 0.0                 # s beside a car that stands, with someone in it
 var _aside := 0.0
 
 
@@ -109,7 +110,9 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 	c.yaw = atan2(-to.x, -to.z)
 	if b.mode == Body.Mode.RIDE:
 		# To their door, and out with them.
-		if d > 2.6:
+		# Up against a wall or another police car: after a while over the hood, through a window.
+		_by_car = _by_car + DT if d < 7.0 and b.velocity.length() < 1.0 else 0.0
+		if d > 2.6 + clampf((_by_car - 4.0) * 0.4, 0.0, 3.0):
 			_steer(c, at, them, true)
 		else:
 			police.at_door(self, t, DT)

@@ -10,7 +10,9 @@ the host.
 | `src/police/book.gd` | what one agency knows: its open cases, no world needed |
 | `src/police/dossier.gd` | its file on one suspect: a plain dictionary, saved |
 | `src/police/police.gd` | the cars and officers on the street, of every agency |
-| `src/police/stops.gd`, `radio.gd`, `officer.gd`, `chaser.gd` | traffic stops, what goes over the radio, one officer, driving after someone |
+| `src/police/stops.gd`, `window.gd` | traffic stops: why, the walk up, the search; what is said through the window (rules only) |
+| `src/police/pursuit.gd` | a chase as a whole: who boxes, who goes ahead with spikes, the helicopter, the dog, when to let go |
+| `src/police/radio.gd`, `officer.gd`, `chaser.gd` | what goes over the radio, one officer, one car driving after someone |
 
 **Turf** goes by the `juris` of the nearest road; beside or under a freeway it is that of the streets around. A call goes to whoever polices
 the place. A State Patrol car that sees something works it itself.
@@ -55,9 +57,45 @@ out and run the rest. A lost car is replaced from the station 90 s later, away f
 | CHASE | off the rails after someone it sees (`chaser.gd`), more cars at higher heat |
 | STOP, OUT | the officers get out (`officer.gd`): run after them, look around, ask people who saw it |
 | BACK | get in and drive on |
+| HOLD | sent up the road with spikes, across it as a block, or to a corner of the search area |
 | LOST | its officers are down, its car was taken, or its shift is over |
 | POST | parked at a curb and watching the road: the State Patrol's by the ramp up to Route 9 |
 | PULL | behind somebody with the lights on |
+
+## A traffic stop
+
+Reasons (`stops.gd` `look`): too fast for the road, no lights in the dark, a dead headlight, over the line at red, a load in plain view, a plate on file,
+or two things of a description that is out. The driver pulls over within 13 s or it is a chase. An officer walks up, says why, and the driver answers with 1 to 4
+(`window` to their machine, `window_say` back):
+
+| Asked | Answers |
+|---|---|
+| papers | hand them over, talk, slip a bill in between, say nothing |
+| "mind if I look in the back?" | let them, or refuse |
+
+The officer has a mood and a suspicion, 0 to 1. The reason, priors, silence and bad jokes raise the suspicion, and that is what makes them ask to look. They may
+look without asking when they smell something or see it. A refusal ends it, unless there is a dog (agencies with `dog` in their ladder): 92% right about a load, 5%
+wrong about nothing. A bribe works `corrupt` times 1.6 less the suspicion, otherwise it is a crime. Papers have a name and the plate is run: a warrant or a stolen car ends it.
+Nobody is asked twice within 4 minutes. With nothing in the car it takes about 30 s.
+
+## A chase
+
+What an agency may use at which heat is its `ladder`, what it won't do is its `policy`.
+
+| | |
+|---|---|
+| follow | behind, and a nudge |
+| box | one passes and gets in front, then two come alongside, and the front one slows to nothing. On a freeway that is the rolling roadblock |
+| pit | out from behind, up to the rear wheel, and over. Between `pit[0]` and `pit[1]` m/s, `pit[2]` on a freeway |
+| spikes, block | whoever is free and can be up the road first really drives there. A strip lies across for 40 s and is pulled in behind them |
+| perimeter | out of sight: cars at the corners around the place |
+| heli | from 1.3 km away, 260 s of fuel, not in fog, storm or heavy rain. Sees 190 m, less in the dark, and nothing under a roof. Its light finds the hidden |
+| dog | after somebody on foot, along the way they ran, 8.6 m/s. A wall stops it |
+
+The city calls a chase off at heat 1 or 2 in heavy rain, or above 30 m/s off the freeway. The State Patrol only for heat 1. The sheriff never.
+Cars behind the first one keep off its bumper. A car left so far behind that it isn't simulated goes back on the rails. Sitting still in the car for 2 s counts as giving up.
+
+**Online**: `strips` when they change (every machine flattens the tires of the cars it simulates), `air` 24 bytes and `hound` 17 bytes at 10 Hz while there is one.
 
 In a car that is wanted, everyone in it has the heat. Losing them: out of sight and out of
 the search area for 14, 24 or 38 s, or 70 to 170 s of hiding inside it. **Arrest**: close to an officer for 2.2 s, then the station door, a fine from the cash
@@ -68,9 +106,9 @@ officers and lights travel like every other car and person (person numbers 0x100
 
 T in a patrol car works the lights and siren.
 
-Tests: `book` (no world), `police_v0` (a carjacking with and without a witness, response time, arrest, escape, chase, guns, a guest with lag;
+Tests: `stops` (200 stops through the rules, one for real, a chase that ends each way; `-- only pit`), `book` (no world), `police_v0` (a carjacking with and without a witness, response time, arrest, escape, chase, guns, a guest with lag;
 `-- only seen caught` runs parts). Cost: 0.05 to 0.1 ms a frame, officers 0.3 at most.
 
-`agencies` (turf, handoffs, the crime center, a deputy in Greenvale). Pictures: `tools/shots/police.tscn`, `agencies.tscn`.
+`agencies` (turf, handoffs, the crime center, a deputy in Greenvale). Pictures: `tools/shots/police.tscn`, `agencies.tscn`, `chases.tscn`.
 
-Not here yet: swapping plates (2.14), roadblocks (2.3), the inside of the stations.
+Not here yet: swapping plates (2.14), the inside of the stations.

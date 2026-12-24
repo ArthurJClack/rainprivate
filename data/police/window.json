@@ -1,0 +1,30 @@
+{
+	"_schema": "A traffic stop, what is said through the window (src/police/window.gd). start = how suspicious they are to begin with, by reason. bribe = [$ that change hands at least, more when they already suspect something]. says = what the player can answer: words on the prompt, {n} = the bribe. lines = what the officer says, by moment.",
+	"start": {"speeding": 0.1, "lights": 0.1, "lamp": 0.12, "red_light": 0.14, "cargo": 0.45, "look": 0.4, "plate": 0.6},
+	"bribe": [60, 80],
+	"says": {"papers": "HAND OVER YOUR PAPERS", "talk": "TALK YOUR WAY OUT", "bribe": "SLIP THEM ${n}", "silent": "SAY NOTHING", "let": "GO AHEAD, LOOK", "refuse": "NOT WITHOUT A WARRANT"},
+	"lines": {
+		"license": ["License. Engine off, hands on the wheel.", "Evening. License, please."],
+		"license_speeding": ["Know how fast that was? License.", "In a hurry? License, please."],
+		"license_lights": ["You're driving in the dark, you know that? License.", "Forgot your lights? License, please."],
+		"license_lamp": ["You've got a dead headlight. License.", "One of your lights is out. License, please."],
+		"license_red_light": ["That light was red. License.", "Red means stop where I'm from. License."],
+		"license_cargo": ["What's that in the back? License first.", "Interesting load. License."],
+		"license_look": ["You look like somebody we want to talk to. License.", "Funny. You fit a description. License."],
+		"license_plate": ["Your plate came up on my list. Hands where I can see them. License."],
+		"charmed": ["Ha. All right. Papers, and we're done.", "I've heard worse. Still need the license."],
+		"annoyed": ["Save it. License.", "I didn't ask for a story."],
+		"bribed": ["I didn't see anything. Drive.", "Must have been the wind. Off you go."],
+		"insulted": ["Did you just try to buy me? Out of the car!", "Wrong officer. Out!"],
+		"stolen": ["This car's reported stolen. Out! Now!", "That's not your car. Hands! Out of the car!"],
+		"wanted": ["There's a warrant out for you. Out of the car!", "Your name came back with a list. Hands! Out!"],
+		"smell": ["What's that smell? I'm opening the trunk.", "Something's off in here. I'm looking in the back."],
+		"look": ["Mind if I look in the back?", "You wouldn't mind popping the trunk for me?"],
+		"open": ["Let's see what we have.", "What's under here?"],
+		"dog": ["Then we'll let the dog decide. Stay put.", "Fine. My partner has four legs. Wait here."],
+		"alert": ["Good boy. That's all I need. Opening it up.", "The dog says yes."],
+		"clean": ["Nothing. Sorry about the wait.", "All clean. Drive safe."],
+		"found": ["Well, well. Out of the car!", "That's not yours, is it? Out!"],
+		"go": ["Drive safe.", "You're free to go. Slow down.", "Get out of here."]
+	}
+}

@@ -38,6 +38,7 @@ const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const Beacons := preload("res://src/view/beacons.gd")
+const PursuitView := preload("res://src/view/pursuit_view.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
@@ -97,6 +98,7 @@ var minds: Minds = null            # what they notice and say
 var police: Police = null
 var police_hud := hud.police
 var beacons: Beacons
+var chases: PursuitView = null
 var speech: Speech
 var loads: Loads = null            # smuggled goods, and who wants them
 var runs: Runs = null
@@ -168,6 +170,11 @@ func _ready() -> void:
 	beacons.fleet = fleet
 	beacons.police = police
 	world.add_child(beacons)
+	if police != null:
+		chases = PursuitView.new()
+		chases.world = world
+		chases.police = police
+		world.add_child(chases)
 	rain.world = world
 	world.add_child(rain)
 	rooms.world = world
@@ -354,6 +361,8 @@ func _process(delta: float) -> void:
 	if security != null:
 		locks.update(delta)
 	beacons.update(delta, cam.position)
+	if chases != null:
+		chases.update(delta, weather.gloomy)
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
@@ -445,7 +454,13 @@ func _converse(me: Body) -> void:
 	_near = best
 	if _talk != 0 and _near != _talk:
 		_talk = 0
-	controls.talking = _talk != 0
+	controls.talking = _talk != 0 or police != null and not police.window.is_empty()
+	if police != null and not police.window.is_empty():
+		for i in (police.window[0] as Array).size():
+			if Controls.hit("say_%d" % (i + 1)):
+				Net.calls.send(&"window_say", String(police.window[0][i]), 0 if not Net.is_host() else Net.my_peer())
+				police.window = []
+				break
 	if _near == 0:
 		return
 	if _talk == 0:
@@ -613,6 +628,7 @@ func _doing(me: Body) -> Dictionary:
 	var s := holdup.at(me.at()) if holdup != null else null
 	add.call("rob", s != null and s.by == Net.my_peer() and s.phase in [Holdup.P.FROZEN, Holdup.P.FILL])
 	add.call("pulled", _pulled > 0.0)
+	add.call("window", police != null and not police.window.is_empty())
 	add.call("wanted", police != null and int(police.me.heat) > 0)
 	add.call("map", hud.big.visible)
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
@@ -729,6 +745,10 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append(c)
 	if _near != 0:
 		_talk_prompts(list)
+	if police != null and not police.window.is_empty():
+		var says: Dictionary = Police.AtWindow.rows().says
+		for i in (police.window[0] as Array).size():
+			list.append({"act": "say_%d" % (i + 1), "text": String(says[police.window[0][i]]).format({"n": int(police.window[1])}), "hold": false, "at": Vector2.INF})
 	if r != null and r.car != null:
 		var c := r.car
 		var add := func(act: String, text: String, hold: bool = false) -> void: list.append({"act": act, "text": text, "hold": hold, "at": Vector2.INF})

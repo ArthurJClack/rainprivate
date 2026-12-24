@@ -2,6 +2,7 @@ extends "res://tools/tests/test_base.gd"
 ## Locked cars in the real district (src/vehicles/security/): every way in on every tier, alarms, owners, thefts, keys,
 ## and a guest with 150 ms who breaks in. `-- only <part ...>` runs just those.
 
+const Save := preload("res://src/core/save.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -40,6 +41,8 @@ func _go() -> void:
 	if not Baker.up_to_date("waterfront"):
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	_rolls()
+	for i in Save.KEEP:                # not the one another test has driven half the cars out of
+		DirAccess.remove_absolute(Save.older(Save.autosave_path("waterfront"), i))
 	Game.to_play("waterfront")
 	Game.state.people.clear()
 	Clock.game_s = (floorf(Clock.game_s / Days.DAY) + 1.0) * Days.DAY + 12.0 * Days.H

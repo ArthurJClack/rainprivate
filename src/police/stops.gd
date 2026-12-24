@@ -13,6 +13,8 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
+const AtWindow := preload("res://src/police/window.gd")
+const Graph := preload("res://src/roads/graph.gd")
 const REST := 240.0                # s until the same driver may be stopped again
 const GIVE := 13.0                 # s someone has to slow down
 
@@ -28,10 +30,16 @@ class Stop:
 	var trail := PackedVector3Array()
 	var ask := 0.0
 	var looks := false             # the lid is up
+	var win: AtWindow = null         # what is said, once somebody stands there
+	var said := ""                 # the last line of it
+	var told := []                 # what the driver was last asked
 
 var police: Node
 var stops := 0                     # for tests
 var spared: Dictionary = {}        # peers nobody stops: src/story/intro.gd
+var mood := -1.0                   # for tests: every officer's, 0 .. 1
+var ends: Dictionary = {}          # for tests: how a stop ended -> how often
+var _red: Dictionary = {}          # peer -> [node, edge, tick]: at a red light just now
 var _fast: Dictionary = {}         # peer -> s over the limit in front of an officer
 var _rest: Dictionary = {}         # person -> s, police.now(), when they may be stopped again
 
@@ -56,8 +64,56 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "lights"
 	elif police.loads != null and Loads.in_the_open(r.model) and police.loads.manifest.has(r.id) and police.dice.randf() < float(a.curious):
 		why = "cargo"
+	elif d < police.READS + 6.0 and not u.force.book.on_file({}, {}, police.plate(r.id)).is_empty():
+		why = "plate"
+	elif _ran_red(peer, r):
+		why = "red_light"
+	elif police.dice.randf() < 0.06 and _like(u.force, Senses.made_out(Minds.worn(Players.id_of(peer)), 0.5)):
+		why = "look"
+	elif v > 4.0 and r.shape != null and r.shape.lamps & 3 != 0 and police.dice.randf() < (0.3 if police.minds.weather != null and police.minds.weather.gloomy else 0.04):
+		why = "lamp"
 	if why != "":
 		begin(u, peer, r, why)
+
+
+## Over the line while it was red, and not after a stop.
+func _ran_red(peer: int, r: Cars.Row) -> bool:
+	var g: RefCounted = police.town.graph
+	var t: float = police.now()
+	var v := Vector2(r.vel.x, r.vel.z).length()
+	var was: Array = _red.get(peer, [])
+	if not was.is_empty():
+		var there: Vector3 = g.nodes[int(was[0])].pos
+		if Vector2(r.at.x - there.x, r.at.z - there.z).length() < 7.5:
+			_red.erase(peer)
+			return v > 5.0 and t - float(was[2]) < 4.0 and g.light(int(was[0]), int(was[1]), t) == Graph.Light.RED
+	var on := Streets.nearest(g, r.at)
+	if on.is_empty() or v < 1.0:
+		return false
+	var e: Dictionary = g.edges[int(on.edge)]
+	var n: int = int(e.b) if r.vel.dot(g.heading(int(on.edge), int(e.b))) < 0.0 else int(e.a)
+	var to: Vector3 = g.nodes[n].pos
+	var d := Vector2(r.at.x - to.x, r.at.z - to.z).length()
+	if d > 9.0 and d < 24.0:
+		if g.light(n, int(on.edge), t) == Graph.Light.RED:
+			_red[peer] = [n, int(on.edge), t]
+		else:
+			_red.erase(peer)
+	return false
+
+
+## Two things of a description that is out on the radio, and nothing that speaks against it.
+func _like(f: RefCounted, says: Dictionary) -> bool:
+	for c: RefCounted in f.book.cases:
+		if c.level < 2:
+			continue
+		var same := 0
+		for k: String in ["top", "pants", "hat", "hair", "bag"]:
+			if c.desc.has(k) and says.has(k) and String(c.desc[k]) != "":
+				same += 1 if c.desc[k] == says[k] else -5
+		if same >= 2:
+			return true
+	return false
 
 
 func begin(u: RefCounted, peer: int, r: Cars.Row, why: String) -> void:
@@ -76,6 +132,7 @@ func begin(u: RefCounted, peer: int, r: Cars.Row, why: String) -> void:
 func over(u: RefCounted) -> void:
 	if u.stop != null:
 		_rest[Players.id_of(u.stop.peer)] = police.now() + REST
+		_ask(u.stop, [])
 	u.stop = null
 
 
@@ -111,22 +168,98 @@ func run(u: RefCounted, dt: float) -> void:
 			if _at(o, r.xf() * ((seat.out as Vector3) + Vector3(float(seat.side) * 0.1, 0, -0.15))) or s.t > 16.0:
 				_to(s, Phase.ASK)
 				_face(o, at)
-				police._say([null, o], "license")
+				_open(u, s, r)
 		Phase.ASK:
 			_face(o, at)
-			if s.t > 4.5:
-				_decide(u, s, o, b, r)
+			s.win.pass_time(dt)
+			_goes_on(u, s, o, b, r)
 		Phase.SEARCH:
 			if not s.looks:
 				if _at(o, r.xf() * Loads.behind(r.model)) or s.t > 12.0:
 					s.looks = true
 					s.t = 0.0
-					police._say([null, o], "open")
 			else:
 				_face(o, at)
-				police.loads.open_lid(r.id, 0.8)
+				if police.loads != null:
+					police.loads.open_lid(r.id, 0.8)
 				if s.t > 3.5:
-					_found(u, s, o, b, r)
+					s.win.loaded = _holds(r.id)
+					s.win.searched()
+					_goes_on(u, s, o, b, r)
+
+
+## An officer bends down to the window.
+func _open(u: RefCounted, s: Stop, r: Cars.Row) -> void:
+	var book: RefCounted = u.force.book
+	var tag: String = police.plate(r.id)
+	var x := {"why": s.why, "smell": notices(r), "loaded": _holds(r.id), "open": Loads.in_the_open(r.model), "corrupt": float(u.force.row.stops.get("corrupt", 0.0)),
+		"search": float(u.force.row.stops.search), "dog": police.pursuit.has(u.force, "dog"), "mood": mood}
+	# Papers have a name on them, and the plate is run while they wait.
+	var f: Dictionary = book.on_file(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}, tag)
+	x.wanted = not f.is_empty()
+	for c: RefCounted in book.cases:
+		x.hot = bool(x.get("hot", false)) or c.what in ["car_theft", "carjacking"] and c.plates.has(tag)
+	for g: Dictionary in book.files:
+		if (g.plates as Array).has(tag) and (g.crimes as Array).any(func(c: Dictionary) -> bool: return c.what in ["car_theft", "carjacking"]):
+			x.hot = true
+	x.priors = int(book.file_of(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}).get("priors", 0))
+	s.win = AtWindow.new()
+	s.win.begin(x, police.dice)
+
+
+## What the driver answers, from wherever they sit.
+func say(peer: int, what: String) -> void:
+	for u: RefCounted in police.units:
+		if u.stop != null and u.stop.peer == peer and u.stop.phase == Phase.ASK and u.stop.win.options(Wallet.has(peer)).has(what):
+			u.stop.win.answer(what)
+
+
+## Says what there is to say, asks what there is to ask, and does what was decided.
+func _goes_on(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
+	var w := s.win
+	if w.said != s.said:
+		s.said = w.said
+		police._say([null, o], "window_" + w.said)
+	# Not in the middle of a sentence.
+	_ask(s, [w.options(Wallet.has(s.peer)), w.bribe] if s.phase == Phase.ASK and w.t > 1.2 and w.end == "" else [])
+	if w.step == AtWindow.Step.SEARCH and s.phase == Phase.ASK:
+		_to(s, Phase.SEARCH)
+		o.goal = Vector3.INF
+	if w.end == "":
+		return
+	ends[w.end] = int(ends.get(w.end, 0)) + 1
+	match w.end:
+		"warning":
+			_free(u, s, 0, "warning")
+		"ticket":
+			_free(u, s, int(u.force.row.stops.ticket.get(s.why, 0)), "ticket")
+		"paid":
+			_free(u, s, w.bribe, "paid")
+		"arrest":
+			var f: Dictionary = u.force.book.on_file(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}, police.plate(r.id))
+			var what: String = w.crime
+			if s.phase == Phase.SEARCH:
+				what = seize(r.id)
+				for p: int in r.riders.values():
+					police._note(Players.id_of(p), "seized", 0)
+			elif not f.is_empty():
+				what = String(u.force.book.reopen(f, r.at, police.now()).what)
+			_case(u, s, b, r, what if what != "" else "evading")
+
+
+func _ask(s: Stop, what: Array) -> void:
+	if s.told != what:
+		s.told = what
+		Net.calls.send(&"window", what, s.peer)
+
+
+func _free(u: RefCounted, s: Stop, sum: int, note: String) -> void:
+	sum = mini(sum, Wallet.has(s.peer))
+	if sum > 0:
+		Wallet.change(s.peer, -sum, &"bribe" if note == "paid" else &"ticket")
+	police._note(Players.id_of(s.peer), note, sum)
+	over(u)
+	police._go(u, police.S.BACK)
 
 
 func _to(s: Stop, p: Phase) -> void:
@@ -194,42 +327,11 @@ func notices(r: Cars.Row) -> float:
 	return 1.0 - clean
 
 
-func _decide(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
-	var id := Players.id_of(s.peer)
-	# Somebody they have been looking for?
-	var f: Dictionary = u.force.book.on_file(Senses.made_out(Minds.worn(id), 1.0), {}, police.plate(r.id))
-	if not f.is_empty():
-		var c: RefCounted = u.force.book.reopen(f, r.at, police.now())
-		_case(u, s, b, r, c.what)
-		return
-	var random := float(u.force.row.stops.search)
-	if police.dice.randf() < maxf(notices(r), random):
-		police._say([null, o], "smell" if notices(r) > random else "look")
-		_to(s, Phase.SEARCH)
-		o.goal = Vector3.INF
-		return
-	_ticket(u, s, o)
-
-
-func _ticket(u: RefCounted, s: Stop, o: Officer) -> void:
-	var sum := mini(int(u.force.row.stops.ticket.get(s.why, 0)), Wallet.has(s.peer))
-	if sum > 0:
-		Wallet.change(s.peer, -sum, &"ticket")
-	police._note(Players.id_of(s.peer), "ticket", sum)
-	police._say([null, o], "go")
-	over(u)
-	police._go(u, police.S.BACK)
-
-
-func _found(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
-	var what: String = seize(r.id)
-	if what == "":
-		_ticket(u, s, o)
-		return
-	police._say([null, o], "found")
-	for p: int in r.riders.values():
-		police._note(Players.id_of(p), "seized", 0)
-	_case(u, s, b, r, what)
+## Is there anything in it they would take?
+func _holds(car: int) -> bool:
+	if police.loads == null:
+		return false
+	return not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
 
 
 ## Everything in that car is evidence from now on. What it was for, or "" if there was nothing.

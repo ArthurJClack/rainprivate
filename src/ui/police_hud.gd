@@ -9,7 +9,7 @@ const INK := Color(0.92, 0.94, 0.92)
 const LOW := Color(1.0, 0.45, 0.25)
 const BLUE := Color(0.42, 0.62, 1.0)
 const DARK := Color(0.02, 0.03, 0.03, 0.55)
-const WORDS := {"arrested": "ARRESTED", "lost": "YOU LOST THEM", "pull": "PULL OVER", "ticket": "YOU'RE FREE TO GO", "seized": "THEY FOUND IT", "ran": "", "down": ""}
+const WORDS := {"arrested": "ARRESTED", "lost": "YOU LOST THEM", "pull": "PULL OVER", "ticket": "YOU'RE FREE TO GO", "warning": "A WARNING", "paid": "THEY SAW NOTHING", "seized": "THEY FOUND IT", "ran": "", "down": ""}
 
 var police: Node = null            # src/police/police.gd
 var _now: Array = []
@@ -25,7 +25,7 @@ func _ready() -> void:
 
 func note(what: String, sum: int) -> void:
 	_note = String(WORDS.get(what, ""))
-	_sub = "THEY TOOK YOUR GUNS%s" % (" AND A $%d FINE" % sum if sum > 0 else "") if what == "arrested" else ("$%d TICKET" % sum if what == "ticket" and sum > 0 else "")
+	_sub = "THEY TOOK YOUR GUNS%s" % (" AND A $%d FINE" % sum if sum > 0 else "") if what == "arrested" else ({"ticket": "$%d TICKET", "paid": "$%d LIGHTER"}[what] % sum if what in ["ticket", "paid"] and sum > 0 else "")
 	_left = 4.5 if what == "arrested" else 3.0
 	queue_redraw()
 

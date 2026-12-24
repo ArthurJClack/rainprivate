@@ -184,7 +184,14 @@ func _post() -> void:
 		await _until(func() -> bool: return u.stop == null or u.crew.any(func(o: Object) -> bool: return o.body != null), 25.0)
 		check(u.crew.any(func(o: Object) -> bool: return o.body != null), "a trooper walks up")
 		var had := Wallet.has(1)
-		await _until(func() -> bool: return u.stop == null, 40.0)
+		police.stops.mood = 0.0            # nor charm
+		if u.stop.win != null:
+			u.stop.win.mood = 0.0
+		await _until(func() -> bool:
+			if not police.window.is_empty() and police.window[0].has("papers"):
+				Net.calls.send(&"window_say", "papers")
+			return u.stop == null, 40.0)
+		police.stops.mood = -1.0
 		check(Wallet.has(1) == had - 90, "a state ticket is $90 (%d -> %d)" % [had, Wallet.has(1)])
 	play.cars.read_drive = play.drive.read
 	play.cars.remove(r.id)             # or we would sit in its way

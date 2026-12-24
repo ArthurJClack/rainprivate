@@ -326,6 +326,12 @@ func _pull(r: Cars.Row, why: String) -> Object:
 	return u
 
 
+## Says that at the window, if it is one of the things to say just now.
+func _answer(what: String) -> void:
+	if not police.window.is_empty() and (police.window[0] as Array).has(what):
+		Net.calls.send(&"window_say", what)
+
+
 ## Stopped with nothing in the car.
 func _ticket() -> void:
 	_clear()
@@ -345,7 +351,11 @@ func _ticket() -> void:
 		police.stops.begin(u, 1, r, "speeding")
 	await _until(func() -> bool: return u.stop != null and u.stop.phase == Stops.Phase.ASK, 50.0)
 	check(u.stop != null and u.stop.phase == Stops.Phase.ASK, "someone comes to the window (%s)" % ["" if u.stop == null else Stops.Phase.keys()[u.stop.phase]])
-	await _until(func() -> bool: return u.stop == null, 15.0)
+	police.stops.mood = 0.0
+	await _until(func() -> bool:
+		_answer("papers")
+		return u.stop == null, 15.0)
+	police.stops.mood = -1.0
 	check(Wallet.has(1) == had - 45, "a ticket, $%d" % (had - Wallet.has(1)))
 	check(police.heat_of(1) == 0, "and nothing more")
 	await _until(func() -> bool: return u.state == S.BEAT, 25.0)
@@ -371,6 +381,8 @@ func _found() -> void:
 	var u := await _pull(r, "speeding")
 	var lid := [false]
 	await _until(func() -> bool:
+		_answer("papers")
+		_answer("let")
 		lid[0] = lid[0] or r.windows & Cars.BOOT != 0
 		return seized > 0, 60.0)
 	(police.agency.stops as Dictionary)["search"] = 0.08
