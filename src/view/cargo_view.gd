@@ -40,6 +40,9 @@ func _pile(id: int, list: Array) -> Node3D:
 	var model := (fleet.cars.rows[id] as Cars.Row).model
 	var s: Dictionary = Models.row(model).shape
 	var ride := float(s.ride)
+	if s.has("bike"):                  # shut away in the boxes
+		(fleet.near[id] as Node3D).add_child(n)
+		return n
 	var bed := s.has("bed")
 	var van := s.has("cargo")
 	var back := (float(s.bed[1]) if bed else float(s.back)) - 0.42

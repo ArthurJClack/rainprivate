@@ -51,6 +51,7 @@ class Trip:
 	var path := PackedInt32Array() # lanes it takes, for those who know where they are going
 	var goal := -1.0               # m along the last of them where it stops, -1: it drives on
 	var round_ := 0.0              # s it still goes round something its own way, with lights
+	var gives := 0.0               # s it keeps right for a bike that comes past between the lanes
 	var pulled := 0.0              # s it stays over to the right for someone with lights
 	var told: Array = []           # [tick, at, velocity, heading, turn rate, flags]: src/traffic/town.gd's
 
@@ -60,6 +61,7 @@ class Thing:                       # what isn't traffic and can be in the way
 	var vel := Vector3.ZERO
 	var r := 0.5
 	var person := false
+	var bike := false              # with someone on it who would like to get by
 
 signal came(t: Trip)
 signal left(t: Trip)
@@ -351,6 +353,10 @@ func _move(t: Trip, dt: float) -> void:
 		if not p.turn and t.aside <= 0.0:
 			t.aside = -0.45 if t.pulled > 0.0 else 0.0
 			top = minf(top, 2.2)
+	elif t.gives > 0.0:
+		t.gives -= dt
+		if not p.turn and t.aside <= 0.0:
+			t.aside = -0.42 if t.gives > 0.0 else 0.0
 	# Slower for the turn that comes.
 	var left_ := p.length - t.s
 	if not p.turn and t.turn != null and t.turn.speed < top:
@@ -574,10 +580,13 @@ func _look_out(t: Trip, v: float, dt: float) -> float:
 	for o in things:
 		if absf(o.at.x - t.at.x) < far + 6.0 and absf(o.at.z - t.at.z) < far + 6.0 and absf(o.at.y - t.at.y) < 2.5:
 			near.append(o)
+	for o in near:
+		if o.bike and t.gives < 0.6 and _splits(t, o):
+			t.gives = 1.6
 	var hit := _first(t, near, t.aside, far) if not near.is_empty() else []
 	if hit.is_empty():
 		t.stuck = maxf(t.stuck - dt * 2.0, 0.0)
-		if t.aside != 0.0 and t.duty != 2 and t.pulled <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near):
+		if t.aside != 0.0 and t.duty != 2 and t.pulled <= 0.0 and t.gives <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near):
 			t.aside = 0.0
 		return PULL
 	var o: Thing = hit[1]
@@ -591,6 +600,14 @@ func _look_out(t: Trip, v: float, dt: float) -> float:
 		if t.stuck > (5.0 if t.duty != 2 else 1.2):
 			_go_round(t, near)
 	return _follow(v, u, gap)
+
+
+## A bike coming up from behind, faster than we are, on the side of the center line.
+static func _splits(t: Trip, o: Thing) -> bool:
+	var off := o.at - t.at
+	var along := off.dot(t.dir)
+	var left_ := off.x * t.dir.z - off.z * t.dir.x
+	return along < t.length * 0.5 and along > -28.0 and left_ > 0.7 and left_ < 3.6 and o.vel.dot(t.dir) > t.v + 1.0
 
 
 ## The first thing on its path, `side` m left of the line: [m ahead, thing] or [].

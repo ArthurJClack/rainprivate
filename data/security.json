@@ -1,5 +1,5 @@
 {
-	"_schema": "Locks and what keeps a car from being taken (src/vehicles/security/). cars: per model from data/cars.json the years it was built, first and last, and what it goes for used, $. until: the last model year of tier 1, 2 and 3; a car dearer than `dear` is one tier up. tiers 0 .. 4: slim = s with a slim jim, [quickest, slowest], [] = it finds nothing to pull on; wire = s to hot-wire it, [] = it has an immobilizer; alarm = goes off when the glass goes. extras: how often each turns up, multiplied by the owner's weekly pay / `pay` (never over 0.9), and from which tier on. forget = share of owners who leave it open, visor = share of those who leave the key in it too.",
+	"_schema": "Locks and what keeps a car from being taken (src/vehicles/security/). cars: per model from data/cars.json and data/bikes.json the years it was built, first and last, and what it goes for used, $. until: the last model year of tier 1, 2 and 3; a car dearer than `dear` is one tier up. tiers 0 .. 4: slim = s with a slim jim, [quickest, slowest], [] = it finds nothing to pull on; wire = s to hot-wire it, [] = it has an immobilizer; alarm = goes off when the glass goes. extras: how often each turns up, multiplied by the owner's weekly pay / `pay` (never over 0.9), and from which tier on. forget = share of owners who leave it open, visor = share of those who leave the key in it too. Bikes: tier 5 is what is pedaled; fork = share of the others with the bars locked, disc = share with a lock on the brake disc.",
 	"cars": {
 		"marquess": {"years": [1996, 2008], "price": 4200},
 		"plover": {"years": [1991, 2006], "price": 2600},
@@ -13,7 +13,26 @@
 		"overlook": {"years": [2001, 2014], "price": 9900},
 		"raijin": {"years": [2009, 2020], "price": 68000},
 		"sorano160": {"years": [1974, 1978], "price": 31000},
-		"patrol": {"years": [2004, 2008], "price": 0}
+		"patrol": {"years": [2004, 2008], "price": 0},
+		"shrike6": {"years": [2005, 2019], "price": 6400},
+		"stray7": {"years": [2003, 2021], "price": 4900},
+		"longshore": {"years": [1998, 2016], "price": 7900},
+		"trailhead": {"years": [2008, 2021], "price": 11800},
+		"mudlark": {"years": [2004, 2020], "price": 3200},
+		"billygoat": {"years": [2010, 2021], "price": 4100},
+		"sidewinder": {"years": [2006, 2019], "price": 4600},
+		"pier800": {"years": [1974, 1981], "price": 8800},
+		"gull150": {"years": [2002, 2020], "price": 1900},
+		"teacup": {"years": [1976, 1986], "price": 1100},
+		"volt": {"years": [2017, 2021], "price": 13900},
+		"patrolbike": {"years": [2008, 2016], "price": 0},
+		"rainline": {"years": [2012, 2021], "price": 1800},
+		"rootline": {"years": [2008, 2020], "price": 700},
+		"scree": {"years": [2015, 2021], "price": 3400},
+		"curbhop": {"years": [1999, 2018], "price": 320},
+		"packhorse": {"years": [2018, 2021], "price": 4800},
+		"onegear": {"years": [2006, 2020], "price": 450},
+		"skim": {"years": [2018, 2021], "price": 390}
 	},
 	"until": [1998, 2007, 2015],
 	"dear": 30000,
@@ -22,9 +41,12 @@
 		{"name": "OLD LOCK", "slim": [4.0, 8.0], "wire": [5.0, 10.0], "alarm": false},
 		{"name": "ALARM AND IMMOBILIZER", "slim": [], "wire": [], "alarm": true},
 		{"name": "ALARM AND IMMOBILIZER", "slim": [], "wire": [], "alarm": true},
-		{"name": "ALARM, IMMOBILIZER, TRACKER", "slim": [], "wire": [], "alarm": true}
+		{"name": "ALARM, IMMOBILIZER, TRACKER", "slim": [], "wire": [], "alarm": true},
+		{"name": "CABLE LOCK", "slim": [], "wire": [2.5, 6.0], "alarm": false}
 	],
 	"forget": 0.2,
+	"fork": 0.6,
+	"disc": 0.12,
 	"visor": 0.45,
 	"pay": 1000,
 	"extras": {

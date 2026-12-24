@@ -42,6 +42,9 @@ var _box := Vector3.ZERO
 var _peak := 200.0
 var _throttle := 0.0
 var _slow := 0.0
+var _push := ""                    # on two wheels: none, electric or legs (data/bikes.json)
+var _pawl := 0.0
+var _belled := false
 
 
 func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
@@ -53,6 +56,7 @@ func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
 	car = row.car
 	full = p_full
 	_d = rows[row.model]
+	_push = String(Models.row(row.model).bike.push) if Models.bike(row.model) else ""
 	_s = _d.sound
 	_e.resize(18)
 	_p = PackedFloat32Array(_d.pipes)
@@ -167,6 +171,8 @@ func _run(delta: float) -> void:
 	_p[7] = float((_d.pipes as Array)[7]) * 0.8
 	_pipe.put(_p, 34)
 	var alive := dt.running or rpm > 60.0
+	if _push in ["electric", "legs"]:
+		alive = false
 	_pipe.gain = pow(db_to_linear(float(_s.get("loud", 0.0))), 0.4) if alive else 0.0
 	if _bay != null:
 		v[5] = 1.0
@@ -235,6 +241,13 @@ func _rest(delta: float) -> void:
 		var straight := 1.0 if dt.box_kind in ["dog", "seq"] or g < 0 else 0.1
 		_gear.put(PackedFloat32Array([into * float(TEETH[clampi(absi(g), 0, TEETH.size() - 1)]), into, clampf(dt.clutch_torque / _peak, -1.5, 1.5), straight, out / maxf(dt.final_drive, 0.01) * 41.0, out, out if String(dt.layout) != "FWD" else 0.0]))
 		_gear.gain = 0.5 if out > 1.0 else 0.0
+		if _push == "electric":        # the motor sings
+			var turns := absf(car.speed) * 1.2
+			_gear.put(PackedFloat32Array([turns * 24.0, turns, 0.25 + 0.9 * _throttle, 0.55, turns * 41.0, turns, 0.0]))
+			_gear.gain = 0.35 if turns > 0.6 else 0.0
+		elif _push == "legs":
+			_gear.gain = 0.0
+			_coast(delta)
 	# Pads on discs, water off the tires, the horn, a pump.
 	var rub := car.brake_input * clampf(absf(car.speed) / 20.0, 0.0, 1.0)
 	var churn := 0.0
@@ -243,6 +256,12 @@ func _rest(delta: float) -> void:
 	# Old pads sing in the last few m/s.
 	_slow = lerpf(_slow, car.brake_input * smoothstep(4.5, 2.0, absf(car.speed)) * smoothstep(0.2, 0.8, absf(car.speed)) if bool(_d.old) else 0.0, 1.0 - exp(-10.0 * delta))
 	var horn := row.look[16] & Cars.F.HORN != 0
+	if _push == "legs":                # a bell
+		if horn and not _belled:
+			_body.at = Vector3(0.1, 0.5, -0.4)
+			_body.trigger(Hit.PING, 0.6, 0.55)
+		_belled = horn
+		horn = false
 	_x[0] = rub * 0.5
 	_x[1] = absf(car.speed) * 0.5
 	_x[2] = _slow * 0.35
@@ -255,6 +274,17 @@ func _rest(delta: float) -> void:
 	_chassis.put(_x)
 	_chassis.gain = 1.0 if horn or rub > 0.003 or churn > 0.003 or _x[5] > 0.0 or _slow > 0.003 else 0.0
 	_body.gain = 0.9
+
+
+## The freewheel ticks when nobody pedals.
+func _coast(delta: float) -> void:
+	if _throttle > 0.05 or absf(car.speed) < 1.0 or bool(Models.row(row.model).shape.get("fixed", false)):
+		return
+	_pawl += delta * minf(absf(car.speed) * 4.0, 24.0)
+	if _pawl >= 1.0:
+		_pawl = fmod(_pawl, 1.0)
+		_body.at = Vector3(0.0, -0.1, 0.5)
+		_body.trigger(Hit.TICK, 0.16, 0.7)
 
 
 # --------------------------------------------------------------------------------------------------------- things that happen

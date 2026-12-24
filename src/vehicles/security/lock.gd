@@ -3,9 +3,11 @@ extends RefCounted
 ## taking it needs. Rules and numbers only (data/security.json), the same on every machine. 0 = open, key in it: any car
 ## a player has started, and all traffic.
 
+const Models := preload("res://src/vehicles/models.gd")
 const Gear := preload("res://src/vehicles/security/gear.gd")
 const PATH := "res://data/security.json"
-const TIER := 7                    # the lowest three bits: 0 .. 4
+const TIER := 7                    # the lowest three bits: 0 .. 4, and
+const CABLE := 5                   #   a bicycle, through the wheel and round a post
 const LOCKED := 8
 const VISOR := 16                  # the key lies in the sun visor
 const COLD := 32                   # it won't start without a key or some wires
@@ -59,6 +61,17 @@ static func roll(model: String, careless: float, pay: float, dice: RandomNumberG
 	var y: Array = _row(model).years
 	var t := tier_of(model, dice.randi_range(int(y[0]), int(y[1])))
 	var sec := COLD | LOCKED
+	if Models.bike(model):             # nothing to open: the fork locks, or a disc does
+		if careless > 1.0 - float(table().forget) * 0.6:
+			return 0
+		if Models.pedal(model):
+			return COLD | TRIED | CABLE
+		sec = COLD | TRIED
+		if dice.randf() < float(table().fork):
+			sec |= BAR
+		if dice.randf() < float(table().disc):
+			sec |= CLAMP
+		return sec | mini(t, 2 if t < 4 else 4)
 	if careless > 1.0 - float(table().forget):
 		sec &= ~LOCKED
 		if dice.randf() < float(table().visor):
@@ -137,4 +150,6 @@ static func word(sec: int, own: bool, gear: int = 0, jam: float = 0.0, app: bool
 		return ["CLONE THE KEY: LET GO AT EVERY BEEP", ""]
 	if sec & SEEN:
 		return ["", "IMMOBILIZER: NEEDS THE KEY"]
+	if sec & TIER == CABLE:
+		return ["WORK THE CABLE LOCK OPEN", ""]
 	return ["BREAK THE BAR, HOT-WIRE IT" if sec & BAR else "HOT-WIRE IT", ""]

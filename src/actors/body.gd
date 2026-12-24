@@ -920,6 +920,9 @@ func choices() -> Array:
 					out.append({"act": "use", "text": "SMASH THE WINDOW", "hold": false, "at": handle})
 				return out
 			var wheel := bool(rides.call(&"vacant", int(d.id), 0))
+			if d.has("bike"):
+				out.append({"act": "enter", "text": String(d.bike) if wheel else "GET ON", "hold": false, "at": handle})
+				return out
 			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
 			if int(d.seat) == 1 and wheel:
 				out.append({"act": "enter", "text": "RIDE ALONG", "hold": true, "at": handle})

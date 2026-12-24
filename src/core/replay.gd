@@ -19,14 +19,15 @@ enum Mode { RECORD, PLAY }
 enum K { CMD = 1, DRIVE = 2, FRAME = 3, VERB = 4, ACT = 5, PACKET = 6, LINK = 7, UNLINK = 8, MARK = 9, HOST = 10, STAND = 11, END = 12 }
 
 const MAGIC := 0x52505352          # "RSPR"
-const FORMAT := 1
+const FORMAT := 2
 const REC_MARK := 60               # steps between two marks
 const REC_ALL := 10                # every so many marks everything is looked at, not just who is where
 const FLUSH := 300                 # steps between writing to disk
 const FAR := 0.6                   # m off its mark at which a loose playback puts us back
 const VERBS := {&"say": true, &"job_do": true, &"story_do": true, &"mark": true, &"debug_world": true}      # what the view asks for by message
-const DRIVE := ["steer", "throttle", "brake", "handbrake", "clutch"]
-const FLAGS := ["horn", "start", "keys"]
+const DRIVE := ["steer", "throttle", "brake", "handbrake", "clutch", "reach"]
+const FLAGS := ["horn", "start", "keys", "hop"]
+const DROVE := 13                  # bytes of both
 
 static var now: Me = null
 static var strict := false
@@ -168,7 +169,7 @@ func _take(kinds: Array) -> Dictionary:
 		_next = {"kind": _data.get_u8(), "step": _data.get_u32()}
 		match int(_next.kind):
 			K.CMD: _next.bytes = _data.get_data(13)[1]
-			K.DRIVE: _next.bytes = _data.get_data(11)[1]
+			K.DRIVE: _next.bytes = _data.get_data(DROVE)[1]
 			K.FRAME:
 				_next.n = _data.get_u8()
 				_next.owed = _data.get_double()
@@ -229,11 +230,11 @@ func cmd(b: PackedByteArray) -> PackedByteArray:
 func drive(raw: Dictionary) -> Dictionary:
 	if mode == Mode.RECORD:
 		var b := PackedByteArray()
-		b.resize(11)
+		b.resize(DROVE)
 		for i in DRIVE.size():
 			b.encode_s16(i * 2, clampi(roundi(float(raw.get(DRIVE[i], 0.0)) * 32767.0), -32767, 32767))
 		for i in FLAGS.size():
-			b[10] |= int(bool(raw.get(FLAGS[i], false))) << i
+			b[DROVE - 1] |= int(bool(raw.get(FLAGS[i], false))) << i
 		if b != _drive:
 			_drive = b
 			_rec(K.DRIVE)
@@ -244,9 +245,9 @@ func drive(raw: Dictionary) -> Dictionary:
 			_drive = r.bytes
 	var out := {}
 	for i in DRIVE.size():
-		out[DRIVE[i]] = _drive.decode_s16(i * 2) / 32767.0 if _drive.size() == 11 else 0.0
+		out[DRIVE[i]] = _drive.decode_s16(i * 2) / 32767.0 if _drive.size() == DROVE else 0.0
 	for i in FLAGS.size():
-		out[FLAGS[i]] = _drive.size() == 11 and _drive[10] >> i & 1 == 1
+		out[FLAGS[i]] = _drive.size() == DROVE and _drive[DROVE - 1] >> i & 1 == 1
 	return out
 
 

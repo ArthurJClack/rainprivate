@@ -129,6 +129,27 @@ func _build(r: Cars.Row) -> Dictionary:
 	var o := {"sec": r.sec, "node": n, "up": float((_on.get(r.id, {}) as Dictionary).get("up", 0.0))}
 	var s: Dictionary = Models.row(r.model).shape
 	var ride := float(s.ride)
+	if s.has("bike"):                  # a lamp by the dials, a lock through the front disc
+		if r.sec & Lock.COLD and r.sec & Lock.TIER >= 2 and r.sec & Lock.TIER != Lock.CABLE:
+			o.led = _box(n, Vector3(0.016, 0.016, 0.016), Vector3(-0.05, float(s.bars[1]) - ride - 0.02, float(s.bars[0]) - 0.05), Color(1.0, 0.05, 0.03), 5.0)
+		var hub: Dictionary = Models.spec(r.model).front
+		if r.sec & Lock.CLAMP:
+			var on := Vector3(-0.075, float(hub.radius) - ride - 0.09, float(hub.position[2]) + 0.09)
+			_box(n, Vector3(0.07, 0.055, 0.085), on, Color(0.55, 0.36, 0.02))
+			_box(n, Vector3(0.05, 0.02, 0.03), on + Vector3(-0.015, 0.035, 0), Color(0.05, 0.05, 0.05))
+		if r.sec & Lock.TIER == Lock.CABLE:
+			var ring := MeshInstance3D.new()
+			var t := TorusMesh.new()
+			t.inner_radius = 0.115
+			t.outer_radius = 0.133
+			t.rings = 14
+			t.ring_segments = 5
+			ring.mesh = t
+			ring.material_override = _box(n, Vector3(0.035, 0.06, 0.03), Vector3(0.12, float(hub.radius) - ride - 0.02, float(hub.position[2]) + 0.12), Color(0.04, 0.04, 0.045)).material_override
+			ring.position = Vector3(0, float(hub.radius) - ride + 0.02, float(hub.position[2]) + float(hub.radius) * 0.72)
+			ring.rotation = Vector3(0, 0, 0.12)
+			n.add_child(ring)
+		return o
 	var cowl := Vector3(0, float(s.cowl[1]) - ride, float(s.cowl[0]))
 	if r.sec & Lock.COLD and r.sec & Lock.TIER >= 2:
 		o.led = _box(n, Vector3(0.022, 0.022, 0.022), cowl + Vector3(-0.28, 0.03, 0.22), Color(1.0, 0.05, 0.03), 5.0)

@@ -3,6 +3,7 @@ extends Node3D
 ## how high it sounds.   godot --headless --path . res://tools/shots/engines.tscn
 
 const Voices := preload("res://src/view/voices.gd")
+const Models := preload("res://src/vehicles/models.gd")
 const RATE := 44100
 const S := 6.0
 
@@ -11,11 +12,14 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/car_sounds.json"))
 	rows.erase("_schema")
+	var only := OS.get_cmdline_user_args()
 	for id: String in rows:
 		var d: Dictionary = rows[id]
-		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
-		var red := float(spec.drive.redline)
-		var idle := float(spec.drive.idle_rpm)
+		if Models.bike(id) and String(Models.row(id).bike.push) != "none" or not only.is_empty() and not only.has(id):
+			continue
+		var drive: Dictionary = Models.spec(id).drive
+		var red := float(drive.redline)
+		var idle := float(drive.idle_rpm)
 		var s: Object = ClassDB.instantiate(&"SbrSynthStream")
 		s.call(&"set_kind", 0)
 		s.call(&"set_rate", float(RATE))

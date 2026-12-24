@@ -9,6 +9,8 @@ const Body := preload("res://src/actors/body.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
 const CarView := preload("res://src/view/car_view.gd")
+const BikeView := preload("res://src/view/bike_view.gd")
+const BikeMesh := preload("res://src/view/bike_mesh.gd")
 const Voices := preload("res://src/view/voices.gd")
 const CarSound := preload("res://src/view/car_sound.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -65,6 +67,9 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	if r == null:
 		return
 	var xf := drawn(id)
+	if Models.bike(r.model):
+		_straddle(look, r, xf, seat, w)
+		return
 	var p := Cars.seated(r.model, seat, w)
 	var yaw := xf.basis.get_euler().y
 	look.at = xf * (p.at as Vector3)
@@ -79,13 +84,48 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 			look.wheel.lever = Vector3(-(p.at as Vector3).x, 0.40, -0.375)
 
 
+## The same on two wheels. look.bike: where hands and feet go, in their own space.
+func _straddle(look: Dictionary, r: Cars.Row, xf: Transform3D, seat: int, w: float) -> void:
+	var on := Cars.astride(xf, r.model, seat, w)
+	var yaw := Cars.upright(xf, r.model).basis.get_euler().y
+	look.at = on.at
+	look.yaw = on.yaw
+	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.5, 1.0, float(on.k)))
+	look.vel = Vector3.ZERO
+	var s: Dictionary = Models.row(r.model).shape
+	var sit_: Vector3 = Models.seats(r.model)[seat].at
+	var up := Vector3(0, float(s.ride), 0) + sit_
+	var turn := Basis()
+	var b := {"k": on.k, "seat": seat, "tuck": deg_to_rad(float(s.tuck)), "stands": bool(s.get("stand", false)), "ground": -up.y, "slow": r.vel.length() < 1.1, "reach": 0.0, "lean": 0.0}
+	if near.has(r.id) and r.car is Cars.Bike:
+		var v: BikeView = near[r.id]
+		var p := BikeMesh.parts_of(r.model)
+		turn = Basis(p.axis as Vector3, -v.rim_angle())
+		b.lean = (r.car as Cars.Bike).lean
+		b.reach = (r.car as Cars.Bike).reach
+		if p.has("cranks"):
+			var feet: Array = []
+			for k: float in [-1.0, 1.0]:
+				feet.append((p.crank as Vector3) + Basis(Vector3.RIGHT, -v.crank_at) * Vector3(k * 0.125, -k * 0.17, 0) - sit_)
+			b.feet = feet
+	var hands: Array = []
+	var pin := BikeMesh.parts_of(r.model).head as Vector3
+	for k: float in [-1.0, 1.0]:
+		var grip := Vector3(k * (float(s.bars[2]) - 0.05), float(s.bars[1]) - float(s.ride), float(s.bars[0]))
+		hands.append(pin + turn * (grip - pin) - sit_)
+	b.hands = hands
+	if not b.has("feet"):
+		b.feet = [Vector3(-float(s.pegs[2]), float(s.pegs[1]), float(s.pegs[0])) - up, Vector3(float(s.pegs[2]), float(s.pegs[1]), float(s.pegs[0])) - up]
+	look.bike = b
+
+
 ## Every frame, before the people: they sit in what is drawn here.
 func update(delta: float, cam: Camera3D) -> void:
 	var t0 := Cost.begin()
 	_time += delta
 	var eye := cam.global_position
 	for r: Cars.Row in cars.near_:
-		if not _shut.has(r.id) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
+		if not _shut.has(r.id) and not Models.bike(r.model) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
 	_turn += 1
 	for r: Cars.Row in cars.about.values():
@@ -99,7 +139,7 @@ func update(delta: float, cam: Camera3D) -> void:
 			if v == null:
 				_free(r.id)
 				_clear(r.id)
-				v = CarView.new()
+				v = CarView.new() if not Models.bike(r.model) else BikeView.new()
 				v.setup(r)
 				add_child(v)
 				near[r.id] = v
@@ -185,6 +225,8 @@ func _latches(r: Cars.Row, s: CarSound) -> void:
 func _doors(r: Cars.Row) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(Models.doors(r.model).size())
+	if out.is_empty():
+		return out
 	var me := players.mine()
 	if r.windows & Cars.PRIED or me != null and me.mode == Body.Mode.RIDE and me.ride == r.id and me.way_t < 0.0 and me.way_t > -0.9:
 		out[int(Cars.seated(r.model, 0, 1.0).door)] = 1.0
@@ -253,11 +295,15 @@ func _far(r: Cars.Row, xf: Transform3D) -> void:
 	_clear(r.id)
 	var s: Array = _slots.get(r.id, [])
 	var bits := _bits(r)
+	var kind := r.model + ("+" if Models.bike(r.model) and (r.npc or not r.riders.is_empty()) else "")
+	if not s.is_empty() and s[0] != kind:      # someone got on, or off
+		_free(r.id)
+		s = []
 	if s.is_empty():
-		var m := _batch(r.model)
+		var m := _batch(kind)
 		if (m.free as Array).is_empty():
 			return
-		s = [r.model, (m.free as Array).pop_back(), Vector3.INF, -1]
+		s = [kind, (m.free as Array).pop_back(), Vector3.INF, -1]
 		_slots[r.id] = s
 	var mesh: MultiMesh = _many[s[0]].mesh
 	if (s[2] as Vector3).distance_squared_to(xf.origin) > 0.0001:
@@ -293,7 +339,9 @@ func _batch(model: String) -> Dictionary:
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_custom_data = true
 	m.use_colors = true                # without them the mesh's own colors come out as 0
-	m.mesh = CarMesh.far_of(model)
+	var ridden := model.ends_with("+")
+	var id := model.trim_suffix("+")
+	m.mesh = CarMesh.far_of(id) if not Models.bike(id) else BikeMesh.far_bike(id, ridden)
 	m.instance_count = ROOM
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
 	var free: Array = []
@@ -306,7 +354,7 @@ func _batch(model: String) -> Dictionary:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://src/render/car.gdshader")
-	if Models.row(model).shape.has("police"):
+	if Models.row(id).shape.has("police"):
 		mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 	mat.set_shader_parameter("many", true)
 	n.material_override = mat

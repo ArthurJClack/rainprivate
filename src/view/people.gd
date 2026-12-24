@@ -105,13 +105,27 @@ func _drivers() -> void:
 			fleet.sit(one, id, seat, 1.0)
 			one.look_yaw = one.yaw
 			if seat == 1 and not ours:
-				crowd.show_one(int(mates.get(id, id)), one, _outfit if mates.has(id) else _anyone)
+				crowd.show_one(int(mates.get(id, id)), one, _outfit if mates.has(id) else _someone)
 			else:
-				crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _anyone if not ours else _outfit)
+				crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _someone if not ours else _outfit)
 
 
-static func _anyone(id: int) -> Dictionary:
-	return Person.outfit(Ids.number_of(id) * 7 + 11)
+## Whoever belongs to a car of the traffic. On two wheels with something on the head.
+func _someone(id: int) -> Dictionary:
+	var n := Ids.number_of(id) * 7 + 11
+	var r: Cars.Row = fleet.cars.rows.get(id)
+	if r == null or not Cars.Models.bike(r.model):
+		return Person.outfit(n)
+	var wear := Outfit.dressed(n).duplicate()
+	Outfit.take_off(wear, Outfit.HEAD)
+	Outfit.take_off(wear, Outfit.FACE)
+	var kind := String(Cars.Models.row(r.model).kind)
+	var what := "bike_helmet" if Cars.Models.pedal(r.model) else ("open_face" if kind in ["scooter", "moped", "cruiser", "cafe racer"] and n % 3 != 0 else ("full_face" if n % 2 == 0 else "full_face_clear"))
+	if what != "open_face" and what != "bike_helmet":
+		Outfit.take_off(wear, Outfit.EYES)
+	var colors: Array = Outfit.pieces[what].colors
+	Outfit.put(wear, what, colors[(n / 7) % colors.size()])
+	return Masks.dress(0, Outfit.look(n, wear), wear)
 
 
 ## Everyone there is, near or far.
@@ -121,7 +135,7 @@ func count() -> int:
 
 func _outfit(id: int) -> Dictionary:
 	if Strays.is_one(id):
-		return _anyone(Strays.car_of(id))
+		return _someone(Strays.car_of(id))
 	if Officer.is_one(id):
 		var r: Cars.Row = fleet.cars.rows.get(Officer.car_of(id)) if fleet != null else null
 		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST, WEARS[clampi(r.color, 0, 2)] if r != null else "city")

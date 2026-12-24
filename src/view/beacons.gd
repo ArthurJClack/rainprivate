@@ -91,11 +91,12 @@ func update(delta: float, eye: Vector3) -> void:
 		var f := flash(_time + float(r.id & 7) * 0.13)
 		var y := float(s.height) - float(s.ride) + 0.09
 		var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
+		var wide := 0.42 if not s.has("bike") else 0.24
 		var size := 0.9 + d * 0.012        # still a dot from far away
 		for k in 2:
 			var n: MeshInstance3D = o[["left", "right"][k]]
 			n.visible = f[k] > 0.0
-			n.position = xf * Vector3(0.42 if k == 1 else -0.42, y, z)
+			n.position = xf * Vector3(wide if k == 1 else -wide, y, z)
 			n.scale = Vector3.ONE * size
 		if d < LIT:
 			near.append([d, xf * Vector3(0, y + 0.5, z), f])

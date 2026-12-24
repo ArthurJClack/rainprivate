@@ -1,17 +1,22 @@
 extends RefCounted
-## Every car there is (data/cars.json) and its physics (data/car_specs/), and where its seats and doors are. The number
-## of a model is its place in the file: it goes over the network, so rows are only ever appended.
+## Every car there is (data/cars.json) and its physics (data/car_specs/), everything on two wheels (data/bikes.json, whose
+## physics src/vehicles/bike/spec.gd makes), and where seats and doors are. The number of a model is its place in the file,
+## bikes count from 100: it goes over the network, so rows are only ever appended.
 ##
 ## Points are in the car's own space: x right, y up, minus z forward, zero in the middle of the wheelbase, `ride` above
 ## the road.
 
 const BURNT := 255                 # the color of a car that was on fire
 const PATH := "res://data/cars.json"
+const BIKES := "res://data/bikes.json"
+const BikeSpec := preload("res://src/vehicles/bike/spec.gd")
+const TWO := 100                    # the number of the first bike
 const HIP := 0.24                  # m from the floor to the hips of someone sitting
 const CLEAR := {"pickup": 0.42, "suv": 0.36, "van": 0.30}      # m under the sills
 
 static var rows: Dictionary = {}
 static var _ids: PackedStringArray = []
+static var _bikes: PackedStringArray = []
 static var _specs: Dictionary = {}
 static var _seats: Dictionary = {}
 
@@ -22,18 +27,42 @@ static func prepare() -> void:
 	rows = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	rows.erase("_schema")
 	_ids = PackedStringArray(rows.keys())
+	var two: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BIKES))
+	two.erase("_schema")
+	_bikes = PackedStringArray(two.keys())
+	for id: String in two:             # what they don't have, for whoever asks every model for it
+		var s: Dictionary = two[id].shape
+		s.merge({"doors": [], "cowl": [float(s.bars[0]), s.belt], "deck": [float(s.seat[0]), s.belt], "roof": [float(s.bars[0]), float(s.seat[0])]})
+	rows.merge(two)
 
 
+## The cars.
 static func ids() -> PackedStringArray:
 	prepare()
 	return _ids
 
 
+static func bikes() -> PackedStringArray:
+	prepare()
+	return _bikes
+
+
+static func bike(id: String) -> bool:
+	return bikes().has(id)
+
+
+## One that is pedaled, or as good as: no key, no engine.
+static func pedal(id: String) -> bool:
+	return bike(id) and int(row(id).bike.get("plate", 1)) == 0
+
+
 static func number(id: String) -> int:
-	return ids().find(id)
+	return TWO + _bikes.find(id) if bike(id) else ids().find(id)
 
 
 static func id_of(n: int) -> String:
+	if n >= TWO and n < TWO + bikes().size():
+		return _bikes[n - TWO]
 	return _ids[n] if n >= 0 and n < ids().size() else _ids[0]
 
 
@@ -44,7 +73,7 @@ static func row(id: String) -> Dictionary:
 
 static func spec(id: String) -> Dictionary:
 	if not _specs.has(id):
-		_specs[id] = JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
+		_specs[id] = BikeSpec.build(row(id)) if bike(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
 	return _specs[id]
 
 
@@ -86,6 +115,9 @@ static func seats(id: String) -> Array:
 		return _seats[id]
 	var r := row(id)
 	var s: Dictionary = r.shape
+	if bike(id):
+		_seats[id] = _saddle(r)
+		return _seats[id]
 	var d: Array = s.doors
 	var y := floor_of(id) - float(s.ride)
 	var half := float(s.width) * 0.5
@@ -103,6 +135,19 @@ static func seats(id: String) -> Array:
 		var stand := lerpf(float(d[int(p[2])]), float(d[int(p[2]) + 1]), 0.6)
 		out.append({"at": Vector3(side * half * 0.43, y, float(p[1])), "out": Vector3(side * (half + 0.45), -float(s.ride), stand), "door": door, "side": side})
 	_seats[id] = out
+	return out
+
+
+## The rider gets on from the left. The one behind them, or an empty place, from the right.
+static func _saddle(r: Dictionary) -> Array:
+	var s: Dictionary = r.shape
+	var ride := float(s.ride)
+	var stands := bool(s.get("stand", false))
+	var at := Vector3(0, (float(s.pegs[1]) if stands else float(s.seat[1]) - HIP) - ride, float(s.seat[0]) - (0.0 if stands else 0.05))
+	var beside := Vector3(float(s.width) * 0.3 + 0.42, -ride, float(s.seat[0]))
+	var out: Array = [{"at": at, "out": beside * Vector3(-1, 1, 1), "door": 0, "side": -1}]
+	if int(r.seats) > 1:
+		out.append({"at": at + Vector3(0, 0.05, 0.31), "out": beside + Vector3(0, 0, 0.3), "door": 0, "side": 1})
 	return out
 
 

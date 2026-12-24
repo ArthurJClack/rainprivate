@@ -15,6 +15,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
+const Bike := preload("res://src/vehicles/bike/bike.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Handling := preload("res://src/vehicles/handling.gd")
 const Ids := preload("res://src/core/ids.gd")
@@ -39,6 +40,8 @@ const PRIED := 128                 # a bit of Row.windows: the driver's door is 
 const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 the lights on the roof
 const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
+const BIKES := 0.3                 # and of a bike, for every one that has a car
+const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
 enum F { LOW = 1, HIGH = 2, LEFT = 4, RIGHT = 8, BRAKE = 16, REVERSE = 32, HORN = 64, RUNNING = 128 }
@@ -49,6 +52,7 @@ signal hit(row: Row, dv: float, at: Vector3)               # a car ran into some
 signal hurt(row: Row)                                      # host: something ran into a car that was on rails
 signal tugged(row: Row)                                    # host: someone has the driver's door open and the driver by the collar
 signal dragged(row: Row, by: int)                          # host: and out they come
+signal came_off(row: Row, who: int, vel: Vector3, why: String)      # host: a person came off a bike; who: a player's number, 0: whoever the city had on it
 signal ran_over(person: int, push: Vector3, by: int)       # host
 signal parked(row: Row)                                    # host: a new one stands at a curb, somebody's
 signal touched(row: Row, what: String, by: Body)           # host: tried, slim, stuck, open, smash, start, immobilizer
@@ -77,6 +81,7 @@ class Row:
 	var keep := false              # somebody works with it: town.gd doesn't clear it away
 	var honk := 0.0                # s they still lean on the horn
 	var moved := 0.0               # s since `at` was true, for cars nothing works out every step
+	var tilt := 0.0                # rad a bike on rails leans
 	var bumped: Dictionary = {}    # person -> s until this car can hit them again
 	var fresh := 0.0               # s since the driver's machine last said something
 	var spoke := 0                 # tick
@@ -125,6 +130,7 @@ func _ready() -> void:
 	Net.quick.on(&"drive", _driven, true)
 	Net.calls.on(&"car_state", _state_came, true)
 	Net.calls.on(&"car_back", _put_back)
+	Net.calls.on(&"came_off", _claims_off, true)
 	bumps.setup(self)
 	bodywork.setup(self)
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).rides = self)
@@ -144,6 +150,7 @@ func _exit_tree() -> void:
 	Net.quick.off(&"drive")
 	Net.calls.off(&"car_state")
 	Net.calls.off(&"car_back")
+	Net.calls.off(&"came_off")
 	bumps.close()
 	bodywork.close()
 	if Net.is_host():
@@ -187,6 +194,9 @@ func _open() -> void:
 	if have.is_empty() or bool(st.props.get("park", false)):
 		st.props.erase("park")
 		_park()
+	if not bool(st.props.get("bikes", false)):
+		st.props["bikes"] = true
+		_park_bikes()
 
 
 func _park() -> void:
@@ -212,6 +222,36 @@ func park_at(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	parked.emit(r)
 
 
+## Between the cars, and up on the sidewalk what is pedaled. A world from before there were any gets them too.
+func _park_bikes() -> void:
+	var rng := Game.state.rng.stream("bikes")
+	var bag: Array = []
+	for id: String in Models.bikes():
+		for n in int(Models.row(id).parked):
+			bag.append(id)
+	var share := float(players.spots.data.get("parked", PARKED)) * BIKES
+	var taken := PackedVector2Array()
+	for r: Row in rows.values():
+		taken.append(Vector2(r.at.x, r.at.z))
+	for p: Dictionary in players.spots.data.get("parking", []):
+		if rng.randf() >= share:
+			continue
+		var id: String = bag[rng.randi() % bag.size()]
+		var walk := Models.pedal(id)
+		var here := Vector2(float(p.x), float(p.z))
+		var full := false
+		for t in taken:
+			full = full or t.distance_squared_to(here) < 36.0
+		if full and not walk:
+			continue
+		var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
+		var at := Vector3(here.x + side * (1.75 if walk else 0.45), float(p.y) + (0.16 if walk else 0.0), here.y + rng.randf_range(-1.5, 1.5))
+		var r := add(id, rng.randi() % 16, at, float(p.yaw) + rng.randf_range(-0.15, 0.15))
+		r.whose = true
+		_keep(r)
+		parked.emit(r)
+
+
 ## Host: a new car standing on the road at `at`.
 func add(model: String, color: int, at: Vector3, yaw: float) -> Row:
 	var r := Row.new()
@@ -219,7 +259,7 @@ func add(model: String, color: int, at: Vector3, yaw: float) -> Row:
 	r.model = model
 	r.color = color % (Models.row(model).colors as Array).size()
 	r.at = at + Vector3.UP * float(Models.row(model).shape.ride)
-	r.q = Quaternion(Vector3.UP, yaw)
+	r.q = Quaternion(Vector3.UP, yaw) * (Quaternion(Vector3.FORWARD, Bike.STAND) if Models.bike(model) else Quaternion.IDENTITY)
 	Game.state.entities.add(r.id, Cells.at(at.x, at.z))
 	_add(r)
 	_keep(r)
@@ -251,6 +291,9 @@ func bail(r: Row) -> void:
 	r.npc = false
 	r.mate = false
 	r.pilot = null
+	if r.car is Bike:
+		(r.car as Bike).downed = true
+		(r.car as Bike).driven = false
 	dragged.emit(r, 0)
 
 
@@ -338,6 +381,8 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 		x.encode_s8(8 + i, clampi(roundi(r.spin[i] * 20.0), -127, 127))
 	var v := r.vel.length()
 	x.encode_s8(11, clampi(roundi(-atan(bend * 2.6) / 0.6 * 100.0), -100, 100))
+	if Models.bike(r.model):
+		x.encode_s8(11, 0)
 	var gear := clampi(1 + int(v / 6.5), 1, 5)
 	x[12] = roundi((850.0 + maxf(v - (gear - 1) * 4.6, 0.0) * 210.0 + (300.0 if a > 0.5 else 0.0)) / 40.0)
 	x.encode_s8(13, gear)
@@ -579,9 +624,16 @@ func _drift(dt: float) -> void:
 
 
 func _make(r: Row) -> void:
-	var c := Car.new()
+	var c: Car
+	if Models.bike(r.model):
+		var b := Bike.new()
+		b.setup_row(Models.row(r.model), Ids.number_of(r.id))
+		b.threw.connect(func(why: String, vel: Vector3) -> void: _threw(r, why, vel))
+		c = b
+	else:
+		c = Car.new()
+		c.setup(Models.spec(r.model), Ids.number_of(r.id))
 	c.name = "Car%d" % Ids.number_of(r.id)
-	c.setup(Models.spec(r.model), Ids.number_of(r.id))
 	c.manual_mode = bool(Models.row(r.model).get("manual_mode", false))
 	c.set_meta(&"material", "sheet_metal")
 	c.set_meta(&"car", r.id)
@@ -624,6 +676,8 @@ func ours(r: Row) -> bool:
 func _run(r: Row, dt: float) -> void:
 	var c := r.car
 	r.honk -= dt
+	if c is Bike:
+		(c as Bike).people = maxi(r.riders.size(), int(r.npc)) + int(r.mate)
 	if ours(r):
 		if r.pilot != null and c.asleep:
 			c.wake()
@@ -939,19 +993,23 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 	var best := {}
 	var least := REACH
 	for r: Row in near_:
-		if r.at.distance_squared_to(at) > 30.0 or r.vel.length() > 3.0 or Basis(r.q).y.y < 0.5:
+		if r.at.distance_squared_to(at) > 30.0 or r.vel.length() > 3.0 or Basis(r.q).y.y < 0.5 and not Models.bike(r.model):
 			continue
 		var list := Models.seats(r.model)
+		var lies := Models.bike(r.model) and Basis(r.q).y.y < 0.6
+		var frame := r.xf() if not Models.bike(r.model) else flat(r)
 		var behind := 1.1 if vacant(r.id, 0) else 0.3      # the back seats only when that's clearly what is meant
 		for i in list.size():
 			var taken := i == 0 and r.npc and r.vel.length() < 2.5 and r.windows & PRIED == 0
 			if not vacant(r.id, i) and not taken:
 				continue
-			var out := r.xf() * (list[i].out as Vector3)
+			var out := frame * (list[i].out as Vector3)
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
 				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
+				if Models.bike(r.model):
+					best["bike"] = "PICK IT UP" if lies else "RIDE"
 	return best
 
 
@@ -992,7 +1050,23 @@ func bug_near(at: Vector3) -> Dictionary:
 	return {}
 
 
+## A bike where it stands, held upright.
+static func flat(r: Row) -> Transform3D:
+	return upright(r.xf(), r.model)
+
+
+static func upright(xf: Transform3D, model: String) -> Transform3D:
+	var ahead := xf.basis.z * Vector3(-1, 0, -1)
+	var at := xf.origin
+	if xf.basis.y.y < 0.6:             # lying down its middle is lower
+		at.y += float(Models.row(model).shape.ride) - 0.25
+	return Transform3D(Basis.looking_at(ahead.normalized() if ahead.length() > 0.1 else Vector3.FORWARD), at)
+
+
 func _handle(r: Row, seat: int) -> Vector3:
+	if Models.bike(r.model):
+		var b: Array = Models.row(r.model).shape.bars
+		return r.xf() * Vector3(0, float(b[1]) - float(Models.row(r.model).shape.ride) - 0.1, float(b[0]) + 0.1)
 	var s: Dictionary = Models.seats(r.model)[clampi(seat, 0, Models.seats(r.model).size() - 1)]
 	var shape: Dictionary = Models.row(r.model).shape
 	return r.xf() * Vector3(float(s.side) * float(shape.width) * 0.5, float(shape.belt) - float(shape.ride) - 0.12, (s.out as Vector3).z + 0.2)
@@ -1030,7 +1104,7 @@ func touch(id: int, what: String, b: Body, seat: int = 0) -> void:
 			elif r.sec & Lock.VISOR:
 				r.sec &= ~(Lock.COLD | Lock.VISOR | Lock.BAR | Lock.KILL)
 			elif Lock.wires(r.sec):
-				r.sec = r.sec & ~(Lock.COLD | Lock.BAR) | Lock.HOT
+				r.sec = r.sec & ~(Lock.COLD | Lock.BAR) | (Lock.HOT if r.sec & Lock.TIER != Lock.CABLE else 0)
 			else:
 				r.sec |= Lock.SEEN
 				what = "immobilizer"
@@ -1058,8 +1132,19 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	if r == null:
 		return {}
 	var p := seated(r.model, seat, w)
+	if Models.bike(r.model):
+		var on := astride(r.xf(), r.model, seat, w)
+		return {"at": on.at, "yaw": on.yaw, "vel": r.vel, "quick": 1.0}
 	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel,
 		"quick": 1.45 if r.shape != null and r.shape.part(int(p.door)) == Dents.Hang.OFF else 1.0}      # no door to open
+
+
+## The same on a bike that stands, leans or lies at xf: up with it first, then a leg over. k: how far they are, as w.
+static func astride(xf: Transform3D, model: String, seat: int, w: float) -> Dictionary:
+	var stands := upright(xf, model)
+	var k := w * smoothstep(0.75, 0.97, xf.basis.y.y) if w < 0.98 or xf.basis.y.y < 0.35 else w
+	var p := seated(model, seat, k)
+	return {"at": (stands * (p.at as Vector3)).lerp(xf * (p.at as Vector3), smoothstep(0.5, 1.0, k)), "yaw": stands.basis.get_euler().y + float(p.yaw), "k": k}
 
 
 ## The same in the car's own space.
@@ -1079,10 +1164,49 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 	for i: int in [seat, other]:
 		if i < 0 or i >= list.size():
 			continue
-		var p := r.xf() * (list[i].out as Vector3) + Vector3.UP * 0.12
+		var p := (r.xf() if not Models.bike(r.model) else flat(r)) * (list[i].out as Vector3) + Vector3.UP * 0.12
 		if bool(room.call(p)) and (i == seat or vacant(id, i)):
 			return {"seat": i, "at": p}
 	return {}
+
+
+# ------------------------------------------------------------------------------------------------------------ off a bike
+## Whoever works out a bike's physics saw its rider come off.
+func _threw(r: Row, why: String, vel: Vector3) -> void:
+	if not Net.is_host():
+		Net.calls.send(&"came_off", [r.id, why, vel])
+		return
+	_off_with(r, why, vel)
+
+
+func _claims_off(from: int, d: Array) -> void:
+	if not Net.is_host() or d.size() != 3 or not d[0] is int or not d[1] is String or not d[2] is Vector3:
+		return
+	var r: Row = rows.get(d[0])
+	var vel: Vector3 = d[2]
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) or not vel.is_finite() or vel.length() > r.fastest + OFF:
+		refused += 1
+		return
+	if r.car is Bike:
+		(r.car as Bike).downed = true
+	_off_with(r, String(d[1]), vel)
+
+
+## Host: everyone who was on it.
+func _off_with(r: Row, why: String, vel: Vector3) -> void:
+	for seat: int in r.riders.keys():
+		came_off.emit(r, int(r.riders[seat]), vel, why)
+	if r.npc:
+		r.vel = vel
+		bail(r)
+		came_off.emit(r, 0, vel, why)
+
+
+## Host: something ran into it, and it was no more than numbers till now.
+func knock_over(r: Row) -> void:
+	if r.car != null:
+		r.car.driven = false
+	_off_with(r, "hit", r.vel * 0.8 + Vector3.UP * 1.6)
 
 
 # ------------------------------------------------------------------------------------------------------- people in the way
@@ -1095,9 +1219,10 @@ func _people(dt: float) -> void:
 			if float(r.bumped[n]) <= 0.0:
 				r.bumped.erase(n)
 		var v := r.vel.length()
-		if v < 1.6:
+		if v < 1.6 or r.car is Bike and (r.car as Bike).downed and v < 4.0:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
+		var heavy := 1.0 if not r.car is Bike else clampf(r.car.mass / 420.0, 0.3, 0.8)
 		var back := r.xf().affine_inverse()
 		for who: int in people:
 			var b: Body = people[who]
@@ -1115,4 +1240,4 @@ func _people(dt: float) -> void:
 			if r.vel.dot(out) <= 0.0:
 				continue
 			r.bumped[who] = 1.0
-			ran_over.emit(who, r.vel, Players.id_of(int(r.riders[0])) if r.riders.has(0) else 0)
+			ran_over.emit(who, r.vel * heavy, Players.id_of(int(r.riders[0])) if r.riders.has(0) else 0)

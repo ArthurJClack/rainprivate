@@ -49,13 +49,19 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	var wobble := Basis(Vector3.BACK, sin(cam.shake * 31.0) * cam.shake * 0.014) * Basis(Vector3.RIGHT, sin(cam.shake * 23.0) * cam.shake * 0.010)
 	if first:
 		var at: Vector3 = (Models.seats(model)[seat] as Dictionary).at
+		var eye := Vector3(0, EYE, -0.04)
+		var held := xf.basis.orthonormalized()
+		if Models.bike(model):         # bent over the bars, and the head leans less than the bike
+			var a := deg_to_rad(float(Models.row(model).shape.tuck)) if seat == 0 else 0.1
+			eye = Vector3(0, 0.32 + 0.66 * cos(a), -0.66 * sin(a) + 0.04) if not bool(Models.row(model).shape.get("stand", false)) else Vector3(0, 1.62, -0.12)
+			held = held.slerp(Basis.looking_at(ahead), 0.4)
 		# The head lags behind what the car does.
 		var pull := xf.basis.transposed() * (vel - _v) / maxf(delta, 0.001)
 		_v = vel
 		_shift = _shift.lerp((-pull * 0.004).limit_length(0.05), e.call(7.0))
 		var look := angle_difference(car_yaw, controls.yaw) + (PI * 0.93 if back else 0.0)
-		cam.basis = xf.basis.orthonormalized() * Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, controls.pitch) * wobble
-		cam.position = xf * (at + Vector3(0, EYE, -0.04) + _shift)
+		cam.basis = held * Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, controls.pitch) * wobble
+		cam.position = xf * (at + eye + _shift)
 		cam.fov = lerpf(cam.fov, Eyes.FOV + 6.0, e.call(10.0))
 		return
 	_v = vel

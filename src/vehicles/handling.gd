@@ -3,6 +3,7 @@ extends RefCounted
 ## gearbox a car has: that is the car's (docs/systems/cars.md).
 
 const Car := preload("res://src/vehicles/car/car.gd")
+const Bike := preload("res://src/vehicles/bike/bike.gd")
 ## grip: x the tires'. tc_room: how much wheelspin the help lets through, 1 = as much as the tires use.
 const PRESETS := {
 	"arcade": {"grip": 1.15, "esc": "sport", "steer_help": 0.85, "abs_on": true, "tc_on": true, "tc_room": 2.2, "auto_reverse": true, "allow_stall": false, "clutch_assist": true, "breaks": false},
@@ -44,6 +45,9 @@ func drive(dt: float, c: Car, raw: Dictionary) -> void:
 		var rate := lerpf(3.6, 1.7, smoothstep(4.0, 35.0, v))
 		if s == 0.0 or signf(s) != signf(steer):
 			rate *= 1.9
+		if c is Bike:                  # its rider is quicker than a steering wheel, and leans less at speed by themselves
+			top = 1.0
+			rate = maxf(rate, 2.6)
 		steer = move_toward(steer, s * top, rate * dt)
 	else:
 		steer = move_toward(steer, signf(s) * pow(absf(s), 1.45), 7.0 * dt)
@@ -58,4 +62,7 @@ func drive(dt: float, c: Car, raw: Dictionary) -> void:
 	c.brake_input = brake
 	c.handbrake_input = float(raw.handbrake)
 	c.clutch_input = clutch
+	if c is Bike:
+		(c as Bike).reach_input = float(raw.get("reach", 0.0))
+		(c as Bike).hop_input = bool(raw.get("hop", false))
 	c.ignition = bool(raw.get("start", false))

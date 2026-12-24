@@ -12,7 +12,14 @@ func read(_c: Car) -> Dictionary:
 	if Controls.away:                  # foot off everything, hands stay on the wheel
 		return {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "horn": false, "start": false, "keys": true}
 	return {"steer": Input.get_axis(&"p_steer_left", &"p_steer_right"), "throttle": Input.get_action_strength(&"p_throttle"), "brake": Input.get_action_strength(&"p_brake"),
-		"handbrake": Input.get_action_strength(&"p_handbrake"), "clutch": Input.get_action_strength(&"p_clutch"), "horn": Controls.held("horn"), "start": Controls.held("engine"), "keys": not Controls.pad}
+		"handbrake": Input.get_action_strength(&"p_handbrake"), "clutch": Input.get_action_strength(&"p_clutch"), "horn": Controls.held("horn"), "start": Controls.held("engine"), "keys": not Controls.pad,
+		"reach": _reach(), "hop": Controls.held("hop")}
+
+
+## The weight on a bike. The stick has to mean it: the same one steers.
+static func _reach() -> float:
+	var x := Input.get_axis(&"p_lean_back", &"p_lean_forward")
+	return x if not Controls.pad else signf(x) * clampf((absf(x) - 0.55) / 0.4, 0.0, 1.0)
 
 
 ## Every frame.

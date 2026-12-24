@@ -83,7 +83,7 @@ func _wear(r, dt: float) -> void:
 # ------------------------------------------------------------------------------------------------------------- a crash
 ## A car of ours changed speed by `l` (its own space) in one step.
 func felt(r, l: Vector3) -> void:
-	if r.car == null or not cars.ours(r):      # it was put away in the middle of a step
+	if r.car == null or not cars.ours(r) or Models.bike(r.model):      # it was put away in the middle of a step
 		return
 	var st := PhysicsServer3D.body_get_direct_state(r.car.get_rid())
 	var back: Transform3D = r.car.transform.affine_inverse()
@@ -107,6 +107,8 @@ func felt(r, l: Vector3) -> void:
 
 ## The same for a hit another machine worked out: nothing touches here.
 func told_of(r, l: Vector3) -> void:
+	if Models.bike(r.model):
+		return
 	var c: Crash = _open.get(r.id)
 	if c == null:
 		c = Crash.new()
@@ -156,7 +158,7 @@ func shot(at: Vector3, vel: Vector3) -> void:
 	if not Net.is_host():
 		return
 	for r in cars.near_:
-		if r.at.distance_squared_to(at) > 16.0:
+		if r.at.distance_squared_to(at) > 16.0 or Models.bike(r.model):
 			continue
 		var back: Transform3D = r.xf().affine_inverse()
 		var p := back * at
@@ -175,7 +177,7 @@ func punched(at: Vector3, vel: Vector3) -> void:
 	if not Net.is_host():
 		return
 	for r in cars.near_:
-		if r.at.distance_squared_to(at) > 16.0:
+		if r.at.distance_squared_to(at) > 16.0 or Models.bike(r.model):
 			continue
 		var back: Transform3D = r.xf().affine_inverse()
 		var p := back * at
@@ -202,6 +204,8 @@ func shape(r) -> Dents:
 
 ## A blow to a car that is ours to judge.
 func deal(r, b: PackedByteArray) -> void:
+	if Models.bike(r.model):           # nothing on it to bend: it lies there or it rides
+		return
 	if Net.is_host():
 		_rule(r, b)
 		return
@@ -262,7 +266,7 @@ func _claimed(from: int, d: Array) -> void:
 		return
 	var r = cars.rows.get(d[0])
 	var b: PackedByteArray = d[1]
-	if r == null:
+	if r == null or Models.bike(r.model):
 		return
 	var now := Clock.play_s
 	var kind := b[0] if b.size() == Dents.BLOW else 255
@@ -362,7 +366,7 @@ func _ask(r) -> void:
 
 ## The simulated car follows its bodywork: what can touch things is as short as it looks, and a missing wheel is missed.
 func fit(r) -> void:
-	if r.car == null:
+	if r.car == null or Models.bike(r.model):
 		return
 	var s: Dents = r.shape
 	var c = r.car

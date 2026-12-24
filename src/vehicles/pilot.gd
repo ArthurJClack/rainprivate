@@ -3,6 +3,7 @@ extends RefCounted
 ## way a person would. Give it to a row's `pilot` (src/vehicles/cars.gd) or call drive() yourself.
 
 const Car := preload("res://src/vehicles/car/car.gd")
+const Bike := preload("res://src/vehicles/bike/bike.gd")
 
 var points := PackedVector3Array() # world
 var world: Node3D                  # src/world/origin.gd, or null when local is world
@@ -54,6 +55,8 @@ func drive(c: Car, dt: float) -> void:
 	var l := c.global_transform.basis.transposed() * (aim - _flat(p))
 	var bend := 2.0 * l.x / maxf(l.length_squared(), 1.0)
 	c.steer_input = clampf(atan(bend * c.wheelbase) / c._steer_lock * 1.15, -1.0, 1.0)
+	if c is Bike:
+		c.steer_input = (c as Bike).stick_for(bend)
 	c.stick = c.steer_input
 	# As fast as the bends within braking distance allow.
 	var want := top

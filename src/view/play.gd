@@ -804,8 +804,12 @@ func _doing(me: Body) -> Dictionary:
 	add.call("swim", me.mode == Body.Mode.SWIM)
 	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
 	add.call("story", story != null and bool(story.me.get("talk", false)))
-	add.call("drive", r != null and r.car != null and not r.car.manual() and _seated > 0.0)
-	add.call("stick", r != null and r.car != null and r.car.manual())
+	var two := r != null and Cars.Models.bike(r.model)
+	add.call("drive", r != null and r.car != null and not two and not r.car.manual() and _seated > 0.0)
+	add.call("bike", two and r.car != null and _seated > 0.0)
+	add.call("bike_lean", two and r.car != null and _seated > 14.0 and r.vel.length() > 6.0)
+	add.call("pedal", two and r.car != null and _seated > 8.0 and Cars.Models.pedal(r.model) and not (r.car as Cars.Bike).row.shape.has("stand"))
+	add.call("stick", r != null and r.car != null and r.car.manual() and not (two and Cars.Models.pedal(r.model)))
 	add.call("locked", ground and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("LOCKED")))
 	add.call("cold", r != null and r.car != null and r.car.cold and _seated > 0.0)
 	add.call("beeps", r != null and theft_hud.beeping())
@@ -982,21 +986,24 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("", lock[1])
 		if lock[0] != "" and me.way_t >= 1.0:
 			list.append({"act": "use", "text": lock[0], "hold": true, "fill": me.wire, "at": Vector2.INF})
-		if not c.drivetrain.running and _seated > 2.0 and r.sec & Lock.COLD == 0:
+		var bike := Cars.Models.bike(r.model)
+		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
-				add.call(a[0], a[1])
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
+					continue
+				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
 			if Cars.Models.row(r.model).shape.has("police"):
 				add.call("siren", "LIGHTS AND SIREN")
-			if not c.manual():
+			if not c.manual() and not bike:
 				add.call("gear_up", "LEVER UP")
 				add.call("gear_down", "LEVER DOWN")
-			add.call("enter", "GET OUT")
+			add.call("enter", "GET OUT" if not bike else "GET OFF")
 		elif _seated > 1.0 and _seated < 7.0:
-			add.call("enter", "GET OUT")
+			add.call("enter", "GET OUT" if not bike else "GET OFF")
 			add.call("wheel", "MORE", true)
 	elif controls.riding and _seated > 1.5 and _seated < 7.0:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})

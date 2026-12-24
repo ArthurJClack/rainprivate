@@ -378,7 +378,7 @@ func step(dt: float) -> void:
 	var brake := brake_input
 	var handbrake := handbrake_input
 	if driven and steer_help > 0.0:
-		steering.help(dt, self)
+		_help(dt)
 	if driven and not (drivetrain.running or not _power_steering):
 		# The pump stopped with the engine: slow going at the rim.
 		steer_input = move_toward(_steer_was, steer_input, dt * lerpf(1.1, 6.0, smoothstep(2.0, 20.0, absf(speed))))
@@ -469,6 +469,10 @@ func step(dt: float) -> void:
 	_judge_hits(dt, v)
 	_prev_velocity = v
 	_rest(dt, v)
+
+
+func _help(dt: float) -> void:
+	steering.help(dt, self)
 
 
 ## Parked, engine off and still for a second: asleep until something bumps it.

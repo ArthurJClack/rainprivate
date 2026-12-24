@@ -224,7 +224,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		home.rested.connect(clothes.rested)
 	to.add_child(clothes)
 	identity = Identity.new()
-	for part: String in ["players", "masks", "clothes", "police", "minds", "residents", "interiors", "theft", "weather"]:
+	for part: String in ["cars", "players", "masks", "clothes", "police", "minds", "residents", "interiors", "theft", "weather"]:
 		identity.set(part, get(part))
 	to.add_child(identity)
 	if residents != null:
@@ -247,3 +247,4 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	tow.home = den.at if den != null else Vector3.INF
 	to.add_child(tow)
 	cars.ran_over.connect(combat.run_over)
+	cars.came_off.connect(combat.came_off)

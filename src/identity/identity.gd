@@ -37,6 +37,7 @@ const KNOCKED := 0.45              # how often a fall costs somebody their mask
 
 signal told(peer: int)             # host: what somebody's phone says about them is old
 
+var cars: Cars = null
 var players: Players
 var masks: Masks
 var clothes: Clothes
@@ -52,6 +53,7 @@ var _known: Dictionary = {}        # peer -> [does agency n know their face]
 var _runs: Dictionary = {}         # "agency plate" -> police.now() when the name behind it comes back
 var _since: Dictionary = {}        # peer -> [room, s in there with a covered face, asked, called]
 var _fell: Dictionary = {}         # peer -> off their feet already
+var _rides: Dictionary = {}        # peer -> the bike they are on
 
 
 func _ready() -> void:
@@ -316,6 +318,27 @@ func _off(peer: int) -> void:
 		clothes.note(peer, "YOUR FACE IS SHOWING")
 
 
+## The helmet goes on with the first leg over a bike. It stays on until somebody takes it off.
+func _mount(peer: int, b: Body) -> void:
+	var r: Cars.Row = cars.rows.get(b.ride) if b.mode == Body.Mode.RIDE and cars != null and not b.way_high else null
+	if r == null or not Cars.Models.bike(r.model):
+		_rides.erase(peer)
+		return
+	if int(_rides.get(peer, 0)) == r.id or b.way_t < 0.5:
+		return
+	_rides[peer] = r.id
+	var id := Players.id_of(peer)
+	var w := Clothes.wear(id)
+	var bits := int(Masks.on.get(id, 0))
+	if w.size() != Outfit.BYTES or bits & Masks.HELMET:
+		return
+	var no := Masks.can(w, bits, Masks.HELMET)
+	if no == "":
+		masks.put(id, Masks.turned(bits, Masks.HELMET))
+	elif not Cars.Models.pedal(r.model):
+		clothes.note(peer, no)
+
+
 func _tick(_dt: float) -> void:
 	var t0 := Cost.begin()
 	var k := 0
@@ -325,6 +348,8 @@ func _tick(_dt: float) -> void:
 		if down and not bool(_fell.get(peer, false)) and dice.randf() < KNOCKED:
 			_off(peer)
 		_fell[peer] = down
+		if b.mode == Body.Mode.RIDE or _rides.has(peer):
+			_mount(peer, b)
 		k += 1
 		if (Clock.tick_count + k) % 15 == 0 and minds != null:
 			_notice(peer, 0.5)

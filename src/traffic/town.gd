@@ -131,6 +131,9 @@ func _dress(r: Cars.Row, t: Traffic.Trip) -> void:
 	r.trip = t
 	r.at = t.at + Vector3.UP * float(Models.row(t.model).shape.ride)
 	r.q = Basis.looking_at(t.dir).get_rotation_quaternion()
+	if Models.bike(t.model):
+		r.tilt = lerpf(r.tilt, clampf(-atan(t.v * t.v * t.bend / 9.81), -0.7, 0.7), 0.35)
+		r.q = r.q * Quaternion(Vector3.FORWARD, r.tilt)
 	r.vel = t.dir * t.v
 	r.spin = Vector3.UP * t.bend * t.v
 	r.signals = Cars.F.LEFT if t.signals < 0 else (Cars.F.RIGHT if t.signals > 0 else 0)
@@ -176,12 +179,13 @@ func _share(r: Cars.Row, t: Traffic.Trip) -> void:
 		var ago := (Clock.tick_count - int(t.told[0])) * Clock.DT
 		var loose := 0.1 if t.close else 0.25
 		due = ((t.told[1] as Vector3) + (t.told[2] as Vector3) * ago).distance_squared_to(r.at) > loose * loose
+		due = due or absf(r.tilt - float(t.told[6])) > 0.07
 		due = due or absf(angle_difference(float(t.told[3]) + float(t.told[4]) * minf(ago, 0.25), yaw)) > (0.035 if t.close else 0.08)
 	if due or t.close:
 		r.look = cars.trip_look(r, t.a, t.bend, night)
 	if due:
 		var vel := r.vel if t.v > 0.05 else Vector3.ZERO
-		t.told = [Clock.tick_count, r.at, vel, yaw, r.spin.y, flags]
+		t.told = [Clock.tick_count, r.at, vel, yaw, r.spin.y, flags, r.tilt]
 		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, vel, r.look, 5.0)
 
 
@@ -218,6 +222,7 @@ func _in_the_way() -> void:
 		var z := float(s.nose) + half
 		var end := float(s.back) - half
 		var n := maxi(ceili((end - z) / 1.3), 1)
+		var two := Models.bike(r.model)
 		var list: Array[Traffic.Thing] = []
 		for k in n + 1:                # a row of circles
 			var o := Traffic.Thing.new()
@@ -225,6 +230,7 @@ func _in_the_way() -> void:
 			o.at = r.xf() * Vector3(0, -float(s.ride), lerpf(z, end, float(k) / n))
 			o.vel = r.vel * Vector3(1, 0, 1)
 			o.r = half
+			o.bike = two and k == 0
 			list.append(o)
 		traffic.things.append_array(list)
 		# One parked by the curb is in nobody's way.
@@ -274,6 +280,10 @@ func derail(r: Cars.Row) -> void:
 	r.trip = null
 	traffic.remove(t)
 	traffic.scare(r.at, 14.0)
+	if Models.bike(r.model) and r.windows & Cars.PRIED == 0:      # nobody stays on one through that
+		wrecks.append(r)
+		cars.knock_over(r)
+		return
 	var d := Driver.new()
 	d.setup(self, r)
 	r.pilot = d

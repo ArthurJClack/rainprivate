@@ -40,6 +40,7 @@ var _load := 0.0                   # s into a reload
 var _jolt := 0.0                   # from the last shot
 var _swing_t := 1.0                # through a blow
 var doll: Ragdoll = null           # while they fall and lie there
+var _foot := 0.0                   # on a bike: 1 = one on the ground
 var _off: Array[Vector3] = []      # per bone: how far a hit has thrown it, axis times angle, person space
 var _offv: Array[Vector3] = []
 var _shaken := 0.0                 # s the springs still have to run
@@ -244,8 +245,11 @@ func pose(delta: float, look: Dictionary) -> void:
 				_tug(_tugged)
 			else:
 				_tugged = 0.0
-				_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
-				if int(look.gesture) == 13:            # both hands under the dash
+				if look.has("bike"):
+					_astride(delta, look.bike)
+				else:
+					_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
+				if int(look.gesture) == 13 and not look.has("bike"):            # both hands under the dash
 					for side in 2:
 						var s := -1.0 if side == 0 else 1.0
 						_arm(side, Vector3(s * 0.07 + 0.02 * sin(_time * 7.0 + side), 0.52 + 0.015 * sin(_time * 11.0 + side * 2.0), -0.46), Vector3(s, -0.8, 0.2))
@@ -614,6 +618,52 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 			if _lever > 0.0 and wheel.has("lever"):
 				at = at.lerp(wheel.lever, sin(_lever / 0.38 * PI))
 		_arm(side, (_at[B.HIPS] + Vector3(s * 0.13, 0.1, -0.26)).lerp(at, on), Vector3(s * 0.7, -1, 0.3))
+
+
+## On a bike, or getting on. b: src/view/fleet.gd _straddle().
+func _astride(delta: float, b: Dictionary) -> void:
+	var k := smoothstep(0.35, 1.0, float(b.k))
+	var stands := bool(b.stands)
+	var behind := int(b.seat) > 0
+	_foot = move_toward(_foot, 1.0 if bool(b.slow) and not behind and not stands else 0.0, delta * 4.5)
+	var pedals := absf((b.feet[0] as Vector3).y - (b.feet[1] as Vector3).y) > 0.001
+	var reach := float(b.reach)
+	var up := 0.12 if pedals and absf(reach) > 0.3 else 0.0      # out of the saddle
+	var hips := Vector3(0.05 * float(b.lean), (0.90 if stands else 0.33) + up, 0.02 + (-0.10 if stands else 0.0) - reach * (0.16 if not stands else 0.06))
+	hips = Vector3(0, 0.93, 0.02).lerp(hips, k)
+	var tuck := float(b.tuck) * (1.0 - 0.25 * _foot) + 0.12 * reach
+	if behind:
+		tuck = 0.12
+	# As far down as the arms need to get there.
+	var hands: Array = b.hands
+	var far := ((hands[0] as Vector3) + (hands[1] as Vector3)) * 0.5
+	for i in 8:
+		var arm := Vector3(0, hips.y + cos(tuck) * 0.47, hips.z - sin(tuck) * 0.47)
+		if behind or arm.distance_to(Vector3(0, far.y, far.z)) < 0.47 or tuck > 1.15:
+			break
+		tuck += 0.06
+	var a := lerpf(0.25 * sin(k * PI), tuck, k)
+	var roll := Basis(Vector3.BACK, 0.25 * float(b.lean) * k)
+	_torso(hips, roll * Basis(Vector3.RIGHT, -a * 0.55), roll * Basis(Vector3.RIGHT, -a * 0.95), roll * Basis(Vector3.RIGHT, -a * 1.08 + 0.01 * sin(_time * 1.5)))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var peg: Vector3 = b.feet[side]
+		if behind:
+			peg = Vector3(s * 0.20, peg.y + 0.06, (b.feet[side] as Vector3).z * 0.3 + 0.06)
+		if stands:
+			peg = Vector3(s * 0.04, 0.0, -0.10 if side == 0 else 0.13)
+		var foot := peg + Vector3(s * 0.02, ANKLE + 0.02 if not stands else ANKLE, 0.06)
+		if side == 0:
+			foot = foot.lerp(Vector3(-0.27, float(b.ground) + ANKLE + 0.27 * absf(sin(minf(float(b.lean), 0.0))) * 0.5, -0.06), smoothstep(0.0, 1.0, _foot))
+		var u := smoothstep(0.35, 0.95, float(b.k)) if side == 1 else smoothstep(0.6, 1.0, float(b.k))
+		foot = Vector3(s * 0.11, ANKLE, 0.0).lerp(foot, u)
+		foot += Vector3(0, 0.55, 0.30) * sin(u * PI) * (1.0 if side == 1 and not stands else 0.1)      # over the back
+		_leg(side, foot, 0.12 * u, Vector3(s * (0.22 if not pedals else 0.05), 0.35, -1.0))
+		if behind:
+			_arm(side, _at[B.HIPS] + Vector3(s * lerpf(0.2, 0.10, k), 0.14, -0.30 * k), Vector3(s, -0.5, 0.3))
+			continue
+		var on := smoothstep(0.0, 0.35, float(b.k))
+		_arm(side, (_at[B.HIPS] + Vector3(s * 0.2, -0.05, -0.05)).lerp((hands[side] as Vector3) + Vector3(0, 0.02, 0.02), on), Vector3(s * 0.8, -0.55, 0.35))
 
 
 func _prone(delta: float) -> void:

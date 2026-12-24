@@ -22,6 +22,8 @@ func _ready() -> void:
 
 ## What the lever shows.
 static func gear(c: Car) -> String:
+	if c is Cars.Bike:
+		return c.gear_text()
 	var g := c.gear_now()
 	if c.manual():
 		return "R" if g < 0 else ("N" if g == 0 else str(g))

@@ -98,6 +98,7 @@ func _ready() -> void:
 		Net.player_ready.connect(_welcome)
 		combat.hit.connect(_hurt)
 		combat.armor = stops
+		combat.helmet = _crash
 		if residents != null:
 			_dress_them()
 
@@ -596,6 +597,14 @@ func stops(id: int, zone: int) -> float:
 			return maxf(Outfit.number(w, Outfit.HEAD, "stops", 0.0), maxf(Outfit.number(w, Outfit.HELMET, "stops", 0.0) if bits & Masks.HELMET else 0.0, Outfit.number(w, Outfit.FACE, "stops", 0.0) if bits & Masks.MASK else 0.0))
 		Combat.Targets.Zone.CHEST, Combat.Targets.Zone.BELLY: return Outfit.number(w, Outfit.ARMOR, "stops", 0.0)
 	return 0.0
+
+
+## The share of a fall their helmet takes. Whoever the city puts on a bike has one.
+func _crash(id: int) -> float:
+	var w: PackedByteArray = sets.get(id, PackedByteArray())
+	if w.is_empty():
+		return 0.7 if Players.is_city(id) else 0.0
+	return Outfit.number(w, Outfit.HELMET, "crash", 0.0) if int(Masks.on.get(id, 0)) & Masks.HELMET else 0.0
 
 
 ## To everyone, when it is worth it.

@@ -46,6 +46,7 @@ class Flight:
 	var done: Dictionary = {}      # ids it already went through, and the shooter
 
 var armor := Callable()             # host: (person, zone) -> the share of a hit that stays outside: src/clothing/clothes.gd
+var helmet := Callable()            # (person) -> share of a fall that what is on their head takes
 var softer: Dictionary = {}         # host: person -> how much of their guns' harm players take, for fights that last
 var world: Origin
 var players: Players
@@ -478,6 +479,32 @@ func run_over(id: int, push: Vector3, by: int) -> void:
 	w.hurt(Targets.Zone.LEG_L if v < 9.0 else Targets.Zone.CHEST, amount)
 	knock(id, push * 0.75 + Vector3.UP * minf(v * 0.22, 4.0), v / 14.0)
 	_report(id, Targets.Zone.BELLY, by if by != 0 else id, amount, w, b.at())
+
+
+## Host: someone came off a bike at `vel`. A slide costs skin; what stops them costs more, and most of it the head,
+## unless there is a helmet on it.
+func came_off(row: RefCounted, who: int, vel: Vector3, why: String) -> void:
+	var id := Players.id_of(who) if who != 0 else preload("res://src/pop/strays.gd").id_of(int(row.get("id")))
+	var b := _body(id)
+	if b == null or b.stun >= Body.OUT:
+		return
+	if who != 0:
+		b.velocity = vel
+		b.fall(Vector3.ZERO, lerpf(float(_react.down[0]), float(_react.down[1]) + 0.8, clampf(vel.length() / 22.0, 0.0, 1.0)))
+	var w: Wounds = wounds.get(id)
+	if w == null and Players.is_city(id):
+		w = Wounds.new()
+		wounds[id] = w
+	if w == null or w.down():
+		return
+	var o: Dictionary = _react.off
+	var amount := maxf(vel.length() - float(o.from), 0.0) * float(o.cost) * float(o[why])
+	if amount < 1.0:
+		return
+	var head := amount * float(o.head) * (1.0 - (float(helmet.call(id)) if helmet.is_valid() else 0.0))
+	w.hurt(Targets.Zone.LEG_L if why != "over" else Targets.Zone.ARM_L, amount * (1.0 - float(o.head)))
+	w.hurt(Targets.Zone.HEAD, head)
+	_report(id, Targets.Zone.HEAD if head > amount * 0.3 else Targets.Zone.LEG_L, id, amount * (1.0 - float(o.head)) + head, w, b.at())
 
 
 ## Host: to everyone, itself included.
