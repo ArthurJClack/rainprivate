@@ -1,0 +1,62 @@
+{
+	"_schema": "The first hour, played by src/story/intro.gd, a step after the other. cast: who is in it; n = their number in clothing/outfit.gd, uniform = in one. cars: model, color, where it stands (x y z yaw). A step: do = reach (be within r of it), talk (over when all is said), drive (someone at the wheel of `car`), lose (the car from `chaser` is off our back), rest (the bed), fetch (`bag` lies in the safehouse), run (paid for a job), side (rob the store, do another run, or tell Wren no), over. goal = the line on screen. at = [x, y, z] or in = [x, z] in the safehouse's own meters. start = where someone wakes up who comes back here. back = the step to go on from when it goes wrong. lines = [who, text]. here = who stands where during it: [x, y, z, yaw], or [x, z, face] in the safehouse. stop = only once `car` stands. alarm = that car's goes off. wave = who waves until someone comes over. ride = Ike sits next to the driver.",
+	"cast": {
+		"wren": {"name": "WREN", "n": 9101},
+		"ike": {"name": "IKE", "n": 9107},
+		"inspector": {"name": "INSPECTOR", "n": 9111, "uniform": true},
+		"mate": {"name": "DECKHAND", "n": 9116}
+	},
+	"cars": {
+		"found": {"model": "estate22", "color": 2, "at": [-452.0, 3.8, 134.6, -1.5708]},
+		"ikes": {"model": "marquess", "color": 3, "at": [-214.85, 3.62, 119.6, 3.14159]},
+		"repo": {"model": "timberline", "color": 0, "at": [-212.6, 3.62, 36.0, 3.14159], "fast": 21.0}
+	},
+	"steps": [
+		{"id": "deck", "do": "reach", "goal": "SEE WHAT THE ALARM IS ABOUT", "at": [-457.5, 3.74, 134.2], "r": 6.0, "start": [-481.0, 3.8, 136.5, -1.5708], "alarm": "found",
+			"here": {"inspector": [-456.0, 3.76, 135.6, -1.2], "wren": [-456.4, 3.76, 132.6, -0.6], "mate": [-449.0, 3.76, 131.8, 0.9]},
+			"lines": [["mate", "Somebody shut that car up! We've been tied up ten minutes!"]]},
+		{"id": "found", "do": "talk", "goal": "HEAR THEM OUT", "start": [-462.0, 3.8, 134.6, -1.5708], "at": [-457.5, 3.74, 134.2],
+			"here": {"inspector": [-456.0, 3.76, 135.6, -1.2], "wren": [-456.4, 3.76, 132.6, -0.6], "mate": [-449.0, 3.76, 131.8, 0.9]},
+			"lines": [["inspector", "Forty cartons under a false floor. Whose car is this?"], ["wren", "I tie up the boat. I don't own the cars."], ["inspector", "Your deck, your watch, your name on the sheet."],
+				["wren", "So ask who drove it on!"], ["inspector", "Nobody did, says the sheet. Hand in the vest, Calloway. You're done here."], ["wren", "Eleven years. Great. You, passenger. You saw all that?"],
+				["wren", "There's a room behind the wood shop on Front Street. Nobody uses it. Meet me there, I need someone who saw this."]]},
+		{"id": "ashore", "do": "reach", "goal": "GET OFF THE BOAT", "wave": "ike", "at": [-219.5, 3.74, 119.0], "r": 7.0, "start": [-462.0, 3.8, 134.6, -1.5708],
+			"here": {"ike": [-217.6, 3.76, 117.6, 1.2], "inspector": [-456.0, 3.76, 135.6, 0.4]}, "lines": []},
+		{"id": "ike", "do": "talk", "goal": "TALK TO THE ONE WAVING AT YOU", "wave": "ike", "at": [-219.5, 3.74, 119.0], "start": [-221.5, 3.8, 121.0, -1.0], "car": "ikes", "chaser": "repo",
+			"here": {"ike": [-217.6, 3.76, 117.6, 1.2]},
+			"lines": [["ike", "Hey! Hey, you. Can you drive?"], ["ike", "Bad hand, long story. See that truck up the street? He's here for my car."], ["ike", "Get in. Drive. I'll tell you about it when he's gone."]]},
+		{"id": "wheel", "do": "drive", "goal": "GET IN AND DRIVE", "at": [-214.85, 4.4, 119.6], "start": [-221.5, 3.8, 121.0, -1.0], "car": "ikes", "chaser": "repo",
+			"here": {}, "ride": true, "lines": []},
+		{"id": "repo", "do": "lose", "goal": "LOSE THE REPO TRUCK", "start": [-221.5, 3.8, 121.0, -1.0], "back": "wheel", "car": "ikes", "chaser": "repo", "ride": true,
+			"lines": [["ike", "Go go go! Any way he isn't!"], ["ike", "I missed two payments. Two! To Augie Pell, who counts to one."], ["ike", "Cut through the side streets, that thing turns like a barn."]]},
+		{"id": "room", "do": "reach", "goal": "TAKE IKE TO THE ROOM ON FRONT STREET", "in": [0.5, 6.0], "r": 52.0, "stop": true, "start": [-221.5, 3.8, 121.0, -1.0], "car": "ikes", "ride": true,
+			"lines": [["ike", "He's gone. You drive like someone with nothing to lose. I like that."], ["ike", "I'm Ike. I build things into cars. Floors, mostly."], ["ike", "You got somewhere we can stop? Somewhere quiet?"]]},
+		{"id": "shout", "do": "talk", "goal": "SEE WHO'S IN THE ROOM", "in": [1.4, -2.6], "r": 4.5, "car": "ikes", "start": [-160.5, 4.3, 153.0, -1.5708],
+			"here": {"wren": [3.0, -3.4, 0.6], "ike": [0.6, -1.7, -2.6]},
+			"lines": [["wren", "You made it. Who's this?"], ["ike", "Ike. Nice place. Smells like glue."], ["wren", "They found a load on my boat. Green estate, false floor."], ["ike", "...Hinged at the back? Felt on the underside?"],
+				["wren", "How would you know that?"], ["ike", "I built that floor."], ["wren", "YOU built it? I lost my job over that floor!"], ["ike", "I built it! I didn't fill it! Somebody paid cash and never said a name!"],
+				["wren", "Then you're going to help me find that somebody. Both of you are."]]},
+		{"id": "bed", "do": "rest", "goal": "REST AT THE BED. IT SAVES THE GAME", "start": [-160.5, 4.3, 153.0, -1.5708], "car": "ikes",
+			"here": {"wren": [3.0, -3.4, 0.6], "ike": [0.6, -1.7, -2.6]}, "lines": [["wren", "Sit down a minute. The bed's yours, I'm not sleeping here."]]},
+		{"id": "ask", "do": "talk", "goal": "", "start": [-160.5, 4.3, 153.0, -1.5708], "car": "ikes", "in": [1.4, -2.6], "r": 5.5,
+			"here": {"wren": [3.0, -3.4, 0.6], "ike": [0.6, -1.7, -2.6]},
+			"lines": [["ike", "First thing. I left a duffel by the fish market, on the promenade. My tools."], ["ike", "Take my car. Bring the bag here, we keep things in this room from now on."]]},
+		{"id": "stash", "do": "fetch", "goal": "BRING IKE'S DUFFEL TO THE ROOM", "bag": ["duffel", -228.0, 3.95, -121.0, 0.4, [["tools", 1], ["junk", 6]]], "start": [-160.5, 4.3, 153.0, -1.5708], "car": "ikes", "pays": 100,
+			"here": {"wren": [3.0, -3.4, 0.6], "ike": [0.6, -1.7, -2.6]}, "lines": []},
+		{"id": "short", "do": "run", "goal": "SEE THE SKIPPER ON PIER 38", "at": [-247.0, 3.74, 286.5], "start": [-160.5, 4.3, 153.0, -1.5708], "car": "ikes", "offer": ["smokes", 2, 260, 0],
+			"here": {"wren": [3.0, -3.4, 0.6], "ike": [0.6, -1.7, -2.6]},
+			"lines": [["ike", "There she is. Here's a hundred for the trouble."], ["wren", "I know a skipper on Pier 38. Two cases, up the hill, no questions."], ["ike", "Lid shut, and don't race. They pull people over for that."]]},
+		{"id": "side", "do": "side", "goal": "THE CORNER STORE, ANOTHER RUN, OR TELL WREN NO", "in": [3.4, 2.4], "start": [-160.5, 4.3, 153.0, -1.5708],
+			"here": {"wren": [3.4, 2.4, 3.1]},
+			"lines": [["wren", "That went fine. We could use more than fine."], ["wren", "The corner store on 1st has a full register and one clerk. Or do another run. Or neither. I won't push."]]},
+		{"id": "over", "do": "over", "goal": "", "lines": []}
+	],
+	"no": "I'LL STAY CLEAN",
+	"remind": {"wren": ["Go on. I'm not going anywhere.", "We need money before we need answers."], "ike": ["You still here?", "Mind the clutch. Kidding, it's an automatic."], "inspector": ["Move along, please."], "mate": ["Don't look at me, I just work here."]},
+	"caught": "HE GOT THE CAR. ONCE MORE",
+	"messages": [
+		["WREN", "I asked around. That green car came through the port gate, not the street. Somebody at the terminal waved it on. I'm going to find out who."],
+		["AUGIE PELL", "Tell Ike the truck was a courtesy. Tell him I know about the room. He has until the end of the month."],
+		["UNKNOWN NUMBER", "You did two cases without a dent. I pay better than the skipper. When you want to talk, be on Pier 42 after dark."]
+	]
+}

@@ -38,6 +38,7 @@ enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST }
 
 signal told()                      # any machine: `me` changed
 signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
+signal freed(id: int)              # host: out of the station
 signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
 
 class Unit:
@@ -737,6 +738,7 @@ func _let_out(id: int) -> void:
 	b.yaw = door_yaw
 	if combat.wounds.has(id):
 		(combat.wounds[id] as Combat.Wounds).mend()
+	freed.emit(id)
 
 
 ## m from the closest player.

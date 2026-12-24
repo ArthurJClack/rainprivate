@@ -1,0 +1,40 @@
+{
+	"_schema": "Help, one line at a time (src/ui/hints.gd). hints: name of the thing one just did for the first time -> text ({act} = the button for it, data/controls.json), most = how often it is shown at most, page = the page in the pause menu it opens, done = buttons that show it has sunk in, then it goes away. pages: title and lines of text, on the pause menu under HOW DOES THIS WORK once one of their hints came up.",
+	"hints": {
+		"walk": {"text": "{sprint} RUNS, {crouch} CROUCHES, {jump} CLIMBS WHAT IS IN THE WAY", "most": 2, "page": "foot", "done": ["sprint"]},
+		"hang": {"text": "{jump} PULLS YOU UP, {crouch} LETS GO", "most": 2, "page": "foot", "done": ["jump", "crouch"]},
+		"cover": {"text": "MOVE ALONG THE WALL, {aim} LEANS OUT, {cover} STEPS AWAY", "most": 2, "page": "guns", "done": ["aim"]},
+		"swim": {"text": "{crouch} DIVES, {jump} COMES UP. HEAVY THINGS PULL YOU DOWN", "most": 2, "page": "water", "done": ["crouch"]},
+		"talk": {"text": "{say_1} TO {say_5} PICK WHAT YOU SAY. PEOPLE REMEMBER IT", "most": 2, "page": "people", "done": ["say_1", "say_2", "say_3", "say_4"]},
+		"story": {"text": "{use} GOES ON WHEN YOU HAVE HEARD ENOUGH", "most": 1, "page": "people", "done": ["use"]},
+		"drive": {"text": "{throttle} GOES, {brake} STOPS AND BACKS UP, {handbrake} IS THE HANDBRAKE", "most": 3, "page": "cars", "done": ["handbrake"]},
+		"stick": {"text": "THIS ONE HAS A STICK SHIFT: {gear_up} UP, {gear_down} DOWN", "most": 3, "page": "cars", "done": ["gear_up"]},
+		"ride": {"text": "THE MOUSE LOOKS AROUND, {view} CHANGES THE VIEW, {enter} GETS OUT", "most": 1, "page": "cars", "done": ["enter", "view"]},
+		"crash": {"text": "DAMAGE IS REAL. A BENT WHEEL PULLS, AND A HOLE IN THE RADIATOR COOKS THE ENGINE", "most": 2, "page": "damage", "done": []},
+		"dark": {"text": "{lights} FOR LIGHTS. THE POLICE STOP CARS WITHOUT", "most": 2, "page": "weather", "done": ["lights"]},
+		"carry": {"text": "{use} PUTS IT DOWN, {fire} THROWS IT. HEAVY THINGS SLOW YOU", "most": 2, "page": "bags", "done": ["use", "fire"]},
+		"bag": {"text": "{sling} PUTS IT ON YOUR BACK AND TAKES IT OFF. SMALL THINGS GO INSIDE", "most": 3, "page": "bags", "done": ["sling"]},
+		"job": {"text": "CASES GO IN A TRUNK OR A BED. TIME AND CRASHES COST YOU MONEY", "most": 2, "page": "smuggling", "done": []},
+		"gun": {"text": "{aim} AIMS, {reload} RELOADS, {holster} PUTS IT AWAY. PEOPLE NOTICE A GUN", "most": 3, "page": "guns", "done": ["holster", "reload"]},
+		"rob": {"text": "KEEP IT POINTED AT THEM UNTIL THE BAG IS FULL. SOMEBODY MAY HAVE CALLED ALREADY", "most": 2, "page": "store", "done": []},
+		"pulled": {"text": "STOP AND WAIT FOR THEM TO WALK UP. OR DON'T, AND IT IS A CHASE", "most": 2, "page": "police", "done": []},
+		"wanted": {"text": "GET OUT OF THEIR SIGHT, THEN OUT OF THE BLUE CIRCLE", "most": 3, "page": "police", "done": []},
+		"map": {"text": "{fire} PUTS A MARK WITH A ROUTE TO IT, {aim} TAKES IT AWAY", "most": 2, "page": "map", "done": ["fire"]},
+		"home": {"text": "THE BED MAKES YOU WELL AND SAVES. THE LOCKER KEEPS GUNS AND CASH", "most": 2, "page": "home", "done": ["use"]}
+	},
+	"pages": {
+		"foot": {"title": "ON FOOT", "lines": ["Walk into a wall, a fence or a truck bed and press jump: you get over whatever two arms can reach.", "Sprinting costs breath. The bar shows only when it is going down.", "Crouch once to stay low, hold it to lie flat. Both make you harder to see and to hit.", "Falls hurt from about two floors up. Rolling out of a moving car hurts more the faster it goes."]},
+		"cars": {"title": "CARS", "lines": ["Each car has its own gearbox. Automatics shift for you, sticks don't. The clutch works itself unless you turn that off in the options.", "Hold the wheel button in a car for everything it has: lights, signals, windows, horn.", "Get in on the far side and you slide over to the wheel. Hold the button to stay a passenger.", "Wet roads take grip away, standing water takes more, snow takes most of it."]},
+		"damage": {"title": "WHAT CRASHES DO", "lines": ["Metal bends where it was hit. Doors, hoods and bumpers come loose and come off.", "A hit at a corner bends the wheel: the car pulls that way. A hit in front can hole the radiator.", "An engine without water runs hot, loses power and quits after a while.", "Cars left lying around get towed after a day, unless they stand at your door."]},
+		"guns": {"title": "GUNS", "lines": ["A gun in your hand is something people call about. Put it away and most of them calm down.", "Bullets drop, slow down and go through thin things. A car door is not cover, an engine block is.", "Lean around corners from cover instead of standing up.", "Being shot in the leg slows you down. Rest at a bed and you are well again."]},
+		"people": {"title": "PEOPLE", "lines": ["Three hundred people live here. They have homes, jobs and a day, and they know each other.", "They remember what you did, what you wore, and tell others. Being kind gets around too.", "Anyone who sees a crime may call it in. It takes them a moment to get the phone out."]},
+		"police": {"title": "THE POLICE", "lines": ["They only know what somebody saw: a car, a jacket, a bag. Change what they look for and they stop finding it.", "The blue circle is where they are looking. Out of it and out of sight, it dies down.", "At a stop they look at you, and smell what is in the car. More cases smell more.", "Caught means a fine, and they keep the guns and the goods."]},
+		"smuggling": {"title": "RUNS", "lines": ["The skipper on Pier 38 has cases. Pick a job, load them, drive them to the buyer's van.", "Smokes are easy. Geoduck spoils. Pistols get you arrested.", "Open beds show what is in them. A trunk doesn't.", "Whoever carries a case or rides along gets a share."]},
+		"bags": {"title": "BAGS", "lines": ["Nine kinds, by how much goes in and how you carry it. A heavy one slows you and drags you under in water.", "Look at a friend and throw: they catch it. An open car window or a truck bed works too.", "A bag that gets shot spills. If it was cash, it is all over the street.", "People remember what you carried. A guitar case is less odd than a duffel."]},
+		"store": {"title": "THE CORNER STORE", "lines": ["Point a gun at the clerk. Most give in, some freeze, a few reach under the counter.", "It takes time to fill the bag. Keep them covered.", "The register fills up again as people buy things. Somebody else may be in line.", "The bag is a bag: carry it, throw it, or empty it into your pocket."]},
+		"home": {"title": "THE ROOM", "lines": ["Rest at the bed: you are well again and the game is saved. Not with the police behind you.", "The locker is yours alone, whoever else uses the room.", "What you leave in the room stays there. So does a car at the door."]},
+		"map": {"title": "THE MAP", "lines": ["The small one turns with you. The options can keep north up.", "Set a mark on the big one and the way there is drawn on both.", "Police show up only while you can see or hear them."]},
+		"water": {"title": "THE SOUND", "lines": ["The tide goes up and down about ten feet, twice a day. Most of the beach by Pier 44 is only there when it is out.", "Ladders on every pier lead out of the water.", "Currents run along the piers when the tide turns. Cars float for a minute, then they don't.", "Wood and coolers float. Money doesn't."]},
+		"weather": {"title": "RAIN AND DARK", "lines": ["It rains a lot. Puddles stay a while after it stops.", "Fog and night hide you from people and from the police.", "Drive without lights in the dark and somebody will want a word."]}
+	}
+}

@@ -880,7 +880,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 
 func vacant(id: int, seat: int) -> bool:
 	var r: Row = rows.get(id)
-	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null)
+	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null) and not (seat == 1 and r.mate)
 
 
 ## Someone on their way in or out: w 0 beside the door .. 1 seated. World.

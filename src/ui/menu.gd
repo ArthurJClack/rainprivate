@@ -7,6 +7,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const BuildCheck := preload("res://src/ui/build_check.gd")
+const Intro := preload("res://src/story/intro.gd")
 const INK := Color(0.86, 0.90, 0.90)
 const DIM := Color(0.52, 0.59, 0.61)
 const HOT := Color(1.0, 0.70, 0.34)
@@ -228,6 +229,7 @@ func _build(map: String) -> bool:
 
 func _open(map: String, share: bool, on_foot: bool) -> void:
 	if on_foot:
+		Intro.on = true
 		Game.to_play(map)
 	else:
 		Game.to_fly(map)

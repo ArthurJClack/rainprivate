@@ -18,6 +18,7 @@ const REST := 4.0                  # s between two naps
 
 enum { NONE, BED, GUNS, CASH }
 
+signal rested(peer: int)           # host
 signal noted(what: String, sum: int)      # our own player: rested, left, took
 
 var players: Players
@@ -160,3 +161,4 @@ func use(b: Body, n: int) -> void:
 			combat.nurse(Players.id_of(peer))
 			Game.autosave()
 			Net.calls.send(&"home_note", ["rested", 0], peer)
+			rested.emit(peer)

@@ -3,13 +3,16 @@ extends RefCounted
 ## What money is beyond that (banks, dirty and clean) comes with 2.20 and 3.5.
 
 const START := 240
+const OWNER := "?"                 # whoever the world belongs to, alone or with friends in it: the same pockets either way
 
 
 static func key_of(peer: int) -> String:
-	var name := String((Net.players.get(peer, {}) as Dictionary).get("name", "?"))
+	if peer == 1:
+		return OWNER
+	var name := String((Net.players.get(peer, {}) as Dictionary).get("name", "?")).replace(OWNER, "_")
 	var same := 0
 	for n: int in Net.players:
-		same += int(n < peer and String((Net.players[n] as Dictionary).get("name", "?")) == name)
+		same += int(n < peer and String((Net.players[n] as Dictionary).get("name", "?")).replace(OWNER, "_") == name)
 	return name if same == 0 else "%s#%d" % [name, same + 1]
 
 

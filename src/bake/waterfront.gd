@@ -54,6 +54,7 @@ func _make(name: String) -> MapSource:
 	s.places.land = [[float(d.shore), -4000.0, 4000.0, 4000.0]]      # for the maps: the ground first, then what stands in the water
 	for p: Dictionary in d.piers:
 		s.places.land.append([float(d.shore) - 0.6 - float(p.length), float(p.z) - float(p.half), float(d.shore), float(p.z) + float(p.half)])
+	s.places.land.append([-493.0, 128.7, -421.0, 151.3])             # the ferry
 	s.places.spawns = [{"name": "ferry", "x": -226.0, "y": PIER_Y, "z": 118.0, "yaw": -2.2}, {"name": "market", "x": -226.0, "y": PIER_Y, "z": -118.0, "yaw": -1.0}]
 	return s
 
@@ -508,7 +509,7 @@ func _piers() -> void:
 					_copy("curb", Vector3(x - 0.5, PIER_Y, z + k * (half - 0.3)), PI * 0.5)
 			x -= 3.0
 		_ladder(Vector3((x0 + x1) * 0.5, LOW, z + half + 0.25), PIER_Y, Vector3.FORWARD)
-		_ladder(Vector3(x1 - 0.25, LOW, z), PIER_Y, Vector3.RIGHT)
+		_ladder(Vector3(x1 - 0.25, LOW, z + (20.0 if String(p.use) == "ferry" else 0.0)), PIER_Y, Vector3.RIGHT)      # not behind the boat
 		match String(p.use):
 			"warehouse": _shed(p, x0 - 22.0, x1 + 10.0, half - 4.5, 7.5, "metal", String(p.name).to_upper(), false)
 			"market": _shed(p, x0 - 8.0, x1 + 26.0, half - 6.0, 8.5, "siding", "HALLOWAY FISH MARKET", true)
@@ -532,6 +533,77 @@ func _terminal(z: float) -> void:
 	for k: float in [-1.0, 1.0]:       # dolphins the boat leans on
 		for n in 3:
 			_box("planks", Vector3(1.6, 16.0, 1.6), Vector3(-426.0 - n * 16.0, -2.0, z + k * (13.0 + n)), Color.WHITE)
+	_ferry(z)
+
+
+## The Caldera, tied up at the end of Pier 40: a car deck level with the pier, open at both ends, stairs at the stern and a
+## cabin for the passengers on top. She doesn't sail yet (4.11), so she is part of the pier.
+func _ferry(z: float) -> void:
+	const BOW := -421.4
+	const STERN := -493.0
+	const HALF_W := 11.3
+	const UP := 5.4                    # from the car deck to the one above
+	var hull := Color(0.045, 0.16, 0.13)
+	var white := Color(0.52, 0.55, 0.53)
+	var plate := Vector2(3.0, 4.0)     # painted steel
+	var y := PIER_Y
+	var mid := (BOW + STERN) * 0.5
+	var long := BOW - STERN
+	_box("paint", Vector3(long - 9.0, 7.0, HALF_W * 2.0), Vector3(mid, y - 3.56, z), hull)
+	for k: float in [-1.0, 1.0]:       # both ends get narrower
+		_box("paint", Vector3(4.5, 6.6, HALF_W * 2.0 - 3.0), Vector3(mid + k * (long * 0.5 - 2.3), y - 3.36, z), hull)
+	_box("facade", Vector3(long - 9.0, 0.35, HALF_W * 2.0 + 0.3), Vector3(mid, y - 0.62, z), white, Basis(), Merge.Class.ALWAYS, plate)
+	_box("concrete", Vector3(long, 0.1, HALF_W * 2.0 - 0.1), Vector3(mid, y - 0.03, z), Color(0.17, 0.18, 0.18))
+	_box("paint", Vector3(2.6, 0.12, 9.0), Vector3(BOW + 0.7, y - 0.02, z), Color(0.35, 0.28, 0.05))      # the plate over the gap
+	for lane: float in [-7.6, -3.2, 3.2, 7.6]:
+		_box("paint", Vector3(long - 14.0, 0.02, 0.12), Vector3(mid, y + 0.02, z + lane), Color(0.62, 0.52, 0.12))
+	# The sides of the car deck: a bulwark, posts, and what the deck above rests on.
+	var a := STERN + 8.6
+	var b := BOW - 4.0
+	for k: float in [-1.0, 1.0]:
+		var side := z + k * (HALF_W - 0.15)
+		_box("facade", Vector3(b - a, 1.25, 0.3), Vector3((a + b) * 0.5, y + 0.62, side), white, Basis(), Merge.Class.ALWAYS, plate)
+		_box("facade", Vector3(b - a, 1.3, 0.3), Vector3((a + b) * 0.5, y + UP - 0.9, side), white, Basis(), Merge.Class.ALWAYS, plate)
+		for n in 11:
+			_box("facade", Vector3(1.0, UP - 0.2, 0.34), Vector3(lerpf(a + 0.5, b - 0.5, n / 10.0), y + UP * 0.5, side), white, Basis(), Merge.Class.ALWAYS, plate)
+		for n in 4:                    # the open stern: rails
+			_box("paint", Vector3(0.12, 1.1, 0.12), Vector3(STERN + 0.6 + n * 2.6, y + 0.55, side), white)
+		_box("paint", Vector3(8.4, 0.1, 0.1), Vector3(STERN + 4.4, y + 1.1, side), white)
+		_box("paint", Vector3(8.4, 0.08, 0.08), Vector3(STERN + 4.4, y + 0.55, side), white)
+	for h: float in [0.55, 1.05]:
+		_box("paint", Vector3(0.08, 0.08, HALF_W * 2.0 - 3.0), Vector3(STERN + 0.4, y + h, z), white)
+	_box("facade", Vector3(22.0, UP - 0.2, 2.2), Vector3(mid + 2.0, y + UP * 0.5 - 0.1, z), white, Basis(), Merge.Class.ALWAYS, plate)             # engine casing
+	_box("facade", Vector3(b - a + 0.6, 0.3, HALF_W * 2.0 + 0.2), Vector3((a + b) * 0.5, y + UP - 0.15, z), white, Basis(), Merge.Class.ALWAYS, plate)
+	for n in 7:
+		for k: float in [-5.4, 5.4]:
+			_box("glow", Vector3(1.8, 0.06, 0.3), Vector3(lerpf(a + 4.0, b - 4.0, n / 6.0), y + UP - 0.34, z + k), Color(0.85, 0.95, 0.9), Basis(), Merge.Class.ALWAYS, Vector2(2.2, 0))
+	# Stairs up from the stern.
+	for n in 28:
+		_box("paint", Vector3(0.34, 0.06, 1.5), Vector3(STERN + 1.0 + n * 0.275, y + (n + 1) * UP / 28.0 - 0.03, z + 7.6), Color(0.16, 0.18, 0.18))
+	for k: float in [-0.8, 0.8]:
+		_box("paint", Vector3(9.4, 0.12, 0.06), Vector3(STERN + 4.75, y + UP * 0.5 + 1.0, z + 7.6 + k), white, Basis(Vector3.BACK, atan2(UP, 7.7)))
+	# Above: a cabin with windows all round, a walk around it, a wheelhouse at each end, the funnel.
+	var top := y + UP
+	_box("facade", Vector3(42.0, 2.9, 15.0), Vector3(mid + 2.0, top + 1.45, z), white, Basis(), Merge.Class.ALWAYS, plate)
+	_box("glow", Vector3(38.0, 0.95, 15.06), Vector3(mid + 2.0, top + 1.65, z), Color(0.9, 0.8, 0.55), Basis(), Merge.Class.ALWAYS, Vector2(0.7, 0))
+	for n in 13:
+		_box("facade", Vector3(0.35, 1.0, 15.14), Vector3(mid + 2.0 - 18.6 + n * 3.1, top + 1.65, z), white, Basis(), Merge.Class.ALWAYS, plate)
+	_box("paint", Vector3(45.0, 0.22, 18.0), Vector3(mid + 2.0, top + 3.0, z), Color(0.32, 0.35, 0.34))
+	for k: float in [-1.0, 1.0]:
+		var x := mid + 2.0 + k * 17.0
+		_box("facade", Vector3(5.0, 2.7, 9.0), Vector3(x, top + 4.45, z), white, Basis(), Merge.Class.ALWAYS, plate)
+		_box("glow", Vector3(5.06, 0.9, 9.06), Vector3(x, top + 4.75, z), Color(0.35, 0.55, 0.55), Basis(), Merge.Class.ALWAYS, Vector2(0.35, 0))
+		_box("paint", Vector3(5.8, 0.2, 10.0), Vector3(x, top + 5.9, z), hull)
+		for m in 17:
+			_box("paint", Vector3(0.08, 1.05, 0.08), Vector3(lerpf(a, b, m / 16.0), top + 0.52, z + k * (HALF_W - 0.2)), white)
+		for h: float in [0.55, 1.05]:
+			_box("paint", Vector3(b - a, 0.07, 0.07), Vector3((a + b) * 0.5, top + h, z + k * (HALF_W - 0.2)), white)
+	for h: float in [0.55, 1.05]:      # across the bow end; the stern end leaves room for the stairs
+		_box("paint", Vector3(0.07, 0.07, HALF_W * 2.0), Vector3(b, top + h, z), white)
+		_box("paint", Vector3(0.07, 0.07, HALF_W + 6.6), Vector3(a, top + h, z - (HALF_W - 6.6) * 0.5), white)
+	_box("paint", Vector3(4.2, 5.2, 3.0), Vector3(mid + 2.0, top + 5.6, z), hull)
+	_box("paint", Vector3(4.3, 0.8, 3.1), Vector3(mid + 2.0, top + 7.2, z), Color(0.6, 0.42, 0.06))
+	_box("paint", Vector3(0.2, 6.0, 0.2), Vector3(mid + 12.0, top + 6.0, z), STEEL)
 
 
 func _wheel(foot: Vector3) -> void:
@@ -785,6 +857,8 @@ func _parking() -> void:
 				if _to_street(z) > 16.0:
 					s.places.parking.append({"x": float(a.x) + k * (float(a.width) * 0.5 - 1.15), "y": float(a.y), "z": z, "yaw": 0.0 if k > 0.0 else PI})
 				z += 6.6
+	for p: Vector2 in [Vector2(-438.0, 5.4), Vector2(-447.0, 5.4), Vector2(-456.0, 5.4), Vector2(-438.0, -5.4), Vector2(-466.0, 9.2)]:
+		s.places.parking.append({"x": p.x, "y": PIER_Y + 0.02, "z": 140.0 + p.y, "yaw": -PI * 0.5})      # aboard the ferry
 
 
 func _to_street(z: float) -> float:

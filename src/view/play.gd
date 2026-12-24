@@ -50,6 +50,8 @@ const RoomView := preload("res://src/view/rooms.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
+const Intro := preload("res://src/story/intro.gd")
+const Cast := preload("res://src/story/cast.gd")
 const Tow := preload("res://src/vehicles/tow.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
@@ -101,6 +103,7 @@ var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
 var home: Safehouse = null         # null: this map has none
+var story: Intro = null            # the first hour
 var docks := Docks.new()
 var tow := Tow.new()
 var town: Town = null              # null: a map without streets
@@ -114,6 +117,8 @@ var _had: Array = []               # what was carried last frame, to draw what i
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
 var _near := 0                     # who we could talk to
 var _near_at := Vector3.ZERO
+var _hurt_car := 0.0               # s since a crash that counts, down to 0
+var _pulled := 0.0                 # s, the same since a patrol car wanted us to stop
 var _talk := 0                     # who we are talking to
 var _on := false                   # someone is under the crosshair
 
@@ -207,6 +212,9 @@ func _ready() -> void:
 			holdup.police = police
 			add_child(holdup)
 			rooms.rooms = inside
+			if home != null:
+				story = Intro.new()
+				story.setup(combat, cars, loads, runs, home, police)
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF
@@ -293,12 +301,23 @@ func _ready() -> void:
 	lookout.runs = runs
 	lookout.crew = crew
 	hud.cargo.loads = loads
+	if story != null:
+		story.line.connect(hud.story.say)
+		story.message.connect(hud.story.got)
+		story.noted.connect(hud.story.note)
+		hud.pause.messages = story.messages
+		hud.pause.skip.connect(story.skip)
+		add_child(story)
+	hud.pause.leave.connect(Game.to_menu)
 	hud.small.sheet.places = players.spots.data
 	hud.small.sheet.graph = town.graph if town != null else null
 	hud.big.setup(players.spots.data, town.graph if town != null else null)
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)
+		police.noted.connect(func(what: String, _sum: int) -> void:
+			if what == "pull":
+				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
 	if runs != null:
 		job_hud.runs = runs
@@ -315,6 +334,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Controls.away = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -327,6 +347,7 @@ func _process(delta: float) -> void:
 		return
 	if minds != null:
 		_converse(me)
+	_tell_story(delta, me)
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.update(delta)
@@ -450,10 +471,19 @@ func _converse(me: Body) -> void:
 	if _talk == 0:
 		if me.prompt() == "" and Controls.hit("use"):
 			_talk = _near
-			if Runs.is_one(_near):
+			if Cast.is_one(_near):
+				story.ask(_near, -1)
+				if story.options(_near).is_empty():
+					_talk = 0
+			elif Runs.is_one(_near):
 				runs.ask(_near, -1)
 			else:
 				minds.speak(_near, "greet")
+		return
+	if Cast.is_one(_near):
+		if not story.options(_near).is_empty() and Controls.hit("say_1"):
+			story.ask(_near, 0)
+			_talk = 0
 		return
 	if Runs.is_one(_near):
 		for i in runs.options(_near).size():
@@ -491,10 +521,10 @@ func _talk_prompts(list: Array) -> void:
 	var at := cam.unproject_position(p)
 	if _talk == 0:
 		if players.mine().prompt() == "":
-			list.append({"act": "use", "text": "TALK", "hold": false, "at": at})
+			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
 		return
-	if Runs.is_one(_near):
-		var what := runs.options(_near)
+	if Runs.is_one(_near) or Cast.is_one(_near):
+		var what: Array = runs.options(_near) if Runs.is_one(_near) else story.options(_near)
 		for i in what.size():
 			list.append({"act": "say_%d" % (i + 1), "text": what[i], "hold": false, "at": at})
 		return
@@ -547,6 +577,68 @@ func _choose(me: Body) -> void:
 		controls.wheel_at = Vector2.ZERO
 
 
+## The first hour on screen, and help with what is being done for the first time.
+func _tell_story(delta: float, me: Body) -> void:
+	var out := hud.pause.visible
+	Controls.away = out
+	if DisplayServer.get_name() != "headless":
+		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode != want:
+			Input.mouse_mode = want
+	if story != null:
+		var mark := Vector2.INF
+		var g := lookout.story_at()
+		var busy := runs != null and not runs.job.is_empty()
+		lookout.story = story.me
+		hud.pause.skips = not story.me.is_empty()
+		people.mates.clear()
+		if int(story.me.get("car", 0)) != 0:
+			people.mates[int(story.me.car)] = int(story.me.ike)
+		if g != Vector3.INF and not busy:
+			var p := world.from_world(g.x, g.y + 1.2, g.z)
+			if not cam.is_position_behind(p):
+				mark = cam.unproject_position(p)
+				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
+		var at := me.at()
+		hud.story.tell(delta, story.me if not busy else {}, at, mark)
+	if not out:
+		hud.hints.watch(delta, _doing(me))
+
+
+## What goes on right now, by the names data/hints.json has a line for.
+func _doing(me: Body) -> Dictionary:
+	var out := {}
+	var add := func(what: String, yes: bool) -> void:
+		if yes:
+			out[what] = true
+	var ground := me.mode == Body.Mode.GROUND
+	var r := cars.mine()
+	add.call("walk", ground and Vector2(me.velocity.x, me.velocity.z).length() > 1.0)
+	add.call("hang", me.mode == Body.Mode.HANG)
+	add.call("cover", me.mode == Body.Mode.COVER)
+	add.call("swim", me.mode == Body.Mode.SWIM)
+	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
+	add.call("story", story != null and bool(story.me.get("talk", false)))
+	add.call("drive", r != null and r.car != null and not r.car.manual() and _seated > 0.0)
+	add.call("stick", r != null and r.car != null and r.car.manual())
+	add.call("ride", controls.riding and r == null and _seated > 0.0)
+	add.call("crash", controls.riding and _hurt_car > 0.0)
+	add.call("dark", r != null and r.car != null and weather.gloomy and r.car.light_mode == 0)
+	add.call("carry", me.holds != 0 and loads != null)
+	add.call("bag", me.holds != 0 and me._grip(me.holds) == "back")
+	add.call("job", runs != null and not runs.job.is_empty())
+	add.call("gun", ground and me.arms.armed())
+	var s := holdup.at(me.at()) if holdup != null else null
+	add.call("rob", s != null and s.by == Net.my_peer() and s.phase in [Holdup.P.FROZEN, Holdup.P.FILL])
+	add.call("pulled", _pulled > 0.0)
+	add.call("wanted", police != null and int(police.me.heat) > 0)
+	add.call("map", hud.big.visible)
+	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
+	_hurt_car -= get_process_delta_time()
+	_pulled -= get_process_delta_time()
+	return out
+
+
 ## Whatever a bullet or a fist lands on feels it.
 func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet: Combat.Ballistics.Bullet) -> void:
 	if material == "flesh" or material == "water" or what == "out":
@@ -595,6 +687,8 @@ func _look(me: Body) -> void:
 func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 	if r.id == players.mine().ride and dv > 1.0:
 		cam.shake = minf(cam.shake + dv * 0.18, 1.6)
+		if dv > 4.0:
+			_hurt_car = 5.0
 
 
 func _fired(peer: int, s: Arms.Shot, _seen: float) -> void:
@@ -764,4 +858,5 @@ func _unhandled_input(e: InputEvent) -> void:
 		if hud.big.visible:
 			hud.big.shut()
 		else:
-			Game.to_menu()
+			hud.pause.open()
+			get_viewport().set_input_as_handled()

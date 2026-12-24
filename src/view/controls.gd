@@ -18,6 +18,7 @@ var first_person := false
 var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
+static var away := false           # a menu is open: nothing we press means anything out there
 var riding := false                # in a car: only looking around, and getting out
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
 var cross := Vector2.ZERO          # px it moved since last asked
@@ -72,11 +73,11 @@ static func notice(e: InputEvent) -> void:
 
 
 static func held(a: String) -> bool:
-	return Input.is_action_pressed(StringName("p_" + a))
+	return not away and Input.is_action_pressed(StringName("p_" + a))
 
 
 static func hit(a: String) -> bool:
-	return Input.is_action_just_pressed(StringName("p_" + a))
+	return not away and Input.is_action_just_pressed(StringName("p_" + a))
 
 
 ## The first key of an action, for prompts.
@@ -88,6 +89,8 @@ static func key_of(a: String) -> String:
 
 
 func mouse(by: Vector2, zoom: float) -> void:
+	if away:
+		return
 	if mapping:
 		cross += by
 		return
@@ -102,6 +105,8 @@ func mouse(by: Vector2, zoom: float) -> void:
 ## Every frame.
 func update(delta: float) -> void:
 	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
+	if away:
+		stick = Vector2.ZERO
 	stick *= stick.length()            # finer in the middle
 	if mapping:
 		cross += stick * 700.0 * delta
@@ -165,7 +170,7 @@ func wheel_slot(places: int) -> int:
 ## The command for one physics step.
 func command() -> Cmd:
 	var c := Cmd.new()
-	c.move = Input.get_vector(&"p_left", &"p_right", &"p_back", &"p_forward")
+	c.move = Input.get_vector(&"p_left", &"p_right", &"p_back", &"p_forward") if not away else Vector2.ZERO
 	c.yaw = yaw
 	c.pitch = pitch
 	if riding:
@@ -189,7 +194,7 @@ func command() -> Cmd:
 		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP], ["sling", Cmd.H.SLING]]:
 			if held(a[0]):
 				c.hands |= int(a[1])
-		if use_loads and Input.is_joy_button_pressed(0, JOY_BUTTON_X):
+		if use_loads and not away and Input.is_joy_button_pressed(0, JOY_BUTTON_X):
 			c.hands |= Cmd.H.RELOAD
 	c.aim_yaw = yaw
 	c.aim_pitch = pitch

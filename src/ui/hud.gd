@@ -12,6 +12,9 @@ const Minimap := preload("res://src/ui/minimap.gd")
 const BigMap := preload("res://src/ui/big_map.gd")
 const Radio := preload("res://src/ui/radio_hud.gd")
 const Cargo := preload("res://src/ui/cargo_hud.gd")
+const StoryHud := preload("res://src/ui/story_hud.gd")
+const Hints := preload("res://src/ui/hints.gd")
+const Pause := preload("res://src/ui/pause.gd")
 const SHOW := ["full", "less", "none"]
 
 var gun := Gun.new()
@@ -24,10 +27,14 @@ var radio := Radio.new()
 var small := Minimap.new()
 var prompts := Prompts.new()
 var big := BigMap.new()
+var story := StoryHud.new()
+var hints := Hints.new()
+var pause := Pause.new()
 
 
 func _ready() -> void:
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, big]:
+	pause.hints = hints
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, story, hints, big, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -39,9 +46,9 @@ func apply() -> void:
 	var s := String(Settings.value("hud/show"))
 	for c: Control in [small, cargo, radio]:
 		c.visible = s == "full"
-	for c: Control in [police, job, foot, car, prompts]:
+	for c: Control in [police, job, foot, car, prompts, story, hints]:
 		c.visible = s != "none"
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, story, hints]:
 		c.queue_redraw()
 
 

@@ -12,6 +12,7 @@ the streamer emit directly.
 | `entity_spawned`, `entity_removed` | entity id | the entity registry, through Game |
 | `crime_seen` | {what, by: person id, witness: person id, desc, car, by_ear, sure, x, y, z, at: game s}; host only | src/pop/minds.gd, once per witness |
 | `crime_reported` | the same, when that witness has got through on the phone | src/pop/minds.gd |
+| `story_step` | group, step id | a mission log, later |
 | `car_taken` | car id, who took it, the driver | src/pop/strays.gd |
 | `shot_fired` | {by: person id, gun, x, y, z, loud: m it is heard, tick}; host only, melee isn't one | src/combat/combat.gd |
 | `load_seized` | load id, agency | nothing yet |

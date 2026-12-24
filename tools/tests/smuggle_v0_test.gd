@@ -248,9 +248,11 @@ func _run() -> void:
 	await _wait(1.5)
 	check(r.car.mass > empty + 20.0, "the car is heavier (%.0f -> %.0f kg)" % [empty, r.car.mass])
 	var van: Cars.Row = play.cars.rows[int(runs.runs[0].van)]
-	for id: int in play.cars.rows.keys():      # what earlier runs of the tests left standing in that street
+	for id: int in play.cars.rows.keys():      # what earlier runs of the tests left standing on the way
 		var o: Cars.Row = play.cars.rows[id]
-		if o != van and o != r and o.trip == null and o.at.x > -74.0 and o.at.x < -60.0 and o.at.z < 0.0 and o.at.z > van.at.z - 5.0:
+		var hill := o.at.x > -74.0 and o.at.x < -60.0 and o.at.z < 0.0 and o.at.z > van.at.z - 5.0
+		var front := o.at.x > -211.5 and o.at.x < -202.0 and o.at.z > 0.0 and o.at.z < 290.0
+		if o != van and o != r and o.trip == null and (hill or front):
 			play.cars.remove(id)
 	var stop_z := van.at.z + 17.0
 	var there := await _drive(r, [[-226, 284.5], [-214, 282], [-207, 270], [-207, 20], [-204, 8], [-196, 3], [-84, 3], [-73, 0], [-67, -8], [-67, stop_z + 20], [-67, stop_z]], 14.0, 110.0)

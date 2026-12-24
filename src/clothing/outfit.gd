@@ -4,6 +4,7 @@ extends RefCounted
 
 const Ids := preload("res://src/core/ids.gd")
 const NUMBERS := 0xffffff00        # person numbers from here on are players
+const STORY := 0x4000000           # person numbers from here to twice that: src/story/cast.gd
 const TOPS := {"3f4a3a": "olive", "5a2f2a": "maroon", "2f3d4f": "navy", "6a5a3c": "brown", "3a3a3e": "charcoal", "7a4a2a": "rust", "46585c": "teal", "8a7a55": "khaki"}
 const UNDER := ["b0aca0", "2a2a2c", "6d3a34", "4a5a66"]
 const PANTS := {"2c3444": "blue", "3a3632": "black", "4a4438": "brown", "23262b": "black", "55503f": "green"}
@@ -11,6 +12,8 @@ const SHOES := ["2a211b", "1b1b1d", "54402c", "8a867c"]
 const SKIN := ["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"]
 const HAIR := {"17120e": "black", "35241a": "dark", "5c4028": "brown", "8a6a42": "blond", "6e6a66": "gray", "4a1f12": "red"}
 const HATS := {"2b3a30": "green", "3b2a26": "brown", "26303c": "blue", "6a4a24": "tan", "1e1e20": "black"}
+
+static var _story: Array = []
 
 
 static func of(s: int) -> Dictionary:
@@ -49,9 +52,17 @@ static func uniform(s: int) -> Dictionary:
 	return o
 
 
+static func _cast() -> Array:
+	if _story.is_empty():
+		_story = (JSON.parse_string(FileAccess.get_file_as_string("res://data/story/intro.json")).cast as Dictionary).values()
+	return _story
+
+
 ## The number behind what a person wears. Drivers keep theirs when they are pulled out: theirs is made from the car's.
 static func number_of(id: int) -> int:
 	var n := Ids.number_of(id)
 	if n >= NUMBERS:
 		return n - NUMBERS
+	if n >= STORY and n < STORY * 2:
+		return int(_cast()[n % 8].n)
 	return n * 13 + 5

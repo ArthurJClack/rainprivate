@@ -20,9 +20,9 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
-FIXED_FPS = {"origin": 60, "player": 60, "moves": 60, "doors": 60, "car": 60}
+FIXED_FPS = {"first_hour": 60, "origin": 60, "player": 60, "moves": 60, "doors": 60, "car": 60}
 # These measure time or host on the game's port, so each runs with the machine to itself. The rest run three at once.
-ALONE = {"join", "home", "slice", "city", "minds", "police_v0", "smuggle_v0", "holdup", "hud", "weather", "water", "bags", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
+ALONE = {"join", "home", "slice", "city", "minds", "police_v0", "smuggle_v0", "holdup", "hud", "weather", "water", "bags", "first_hour", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
 # These compare pictures and need a window (or xvfb on a server); without either they skip that part.
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.

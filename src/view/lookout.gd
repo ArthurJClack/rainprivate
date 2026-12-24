@@ -30,6 +30,7 @@ var town: Town = null
 var police: Police = null
 var runs: Runs = null
 var crew: Crew = null
+var story: Dictionary = {}         # src/story/intro.gd `me`
 var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
@@ -69,6 +70,9 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
+	elif story_at() != Vector3.INF:
+		var g := story_at()
+		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
 	if crew != null:
 		for peer: int in crew.marks:
 			var m: Vector3 = crew.marks[peer]
@@ -99,7 +103,12 @@ func goal() -> Vector3:
 		return crew.own()
 	if runs != null and not runs.job.is_empty():
 		return JobHud.goal(runs.job)
-	return Vector3.INF
+	return story_at()
+
+
+func story_at() -> Vector3:
+	var a: Array = story.get("at", [])
+	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() == 3 and String(story.goal) != "" else Vector3.INF
 
 
 func _find_way(delta: float, me: Body) -> bool:

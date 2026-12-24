@@ -23,6 +23,7 @@ const NEAR := 2.8                  # m to talk
 const DT := 1.0 / 60.0
 
 signal told()                      # any machine: `job` or `offers` changed
+signal settled(peers: Array)       # host: the buyer paid them
 signal noted(what: String, sum: int)      # any machine: done, short, over
 
 class Contact:
@@ -284,6 +285,23 @@ func _offer() -> void:
 	_state["offers"] = list
 
 
+## This one on top of the list, and a skipper to ask, for a first job: src/story/intro.gd. Asked again and again.
+func offer_first(o: Array) -> void:
+	_state["skipper"] = minf(float(_state.get("skipper", 0.0)), Clock.game_s + 300.0)
+	var list: Array = _state.get("offers", [])
+	if skipper() == null or skipper().leaves or not list.is_empty() and list[0][0] == o[0] and int(list[0][1]) == int(o[1]):
+		return
+	var have := 0
+	for l: Loads.Load in loads.all.values():
+		have += int(l.goods == o[0] and bool(l.rec.stock))
+	if have < int(o[1]):
+		return
+	var drop := int(o[3])
+	while runs.any(func(r: Dictionary) -> bool: return int(r.drop) == drop) and drop < (table.drops as Array).size() - 1:
+		drop += 1
+	_state["offers"] = [[o[0], int(o[1]), int(o[2]), drop]] + list
+
+
 # --------------------------------------------------------------------------------------------------------------- the van
 ## A free curb near there that nobody can see right now.
 func _curb(d: Dictionary) -> Dictionary:
@@ -468,6 +486,7 @@ func _settle(c: Contact, peer: int) -> void:
 		var part: int = share(sum, here, r)[p]
 		Wallet.change(p, part, &"smuggling")
 		_note(p, "paid", part)
+	settled.emit(here)
 	say(c, "paid" if int(r.done) >= int(r.n) else "short", 0.0)
 	runs.erase(r)
 	c.leaves = true

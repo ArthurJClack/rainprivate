@@ -10,11 +10,13 @@ const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Strays := preload("res://src/pop/strays.gd")
+const Cast := preload("res://src/story/cast.gd")
 const Officer := preload("res://src/police/officer.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const AHEAD := 0.25                # s a course is followed without news
 
+var mates: Dictionary = {}         # car -> who sits beside whoever drives it: src/story/intro.gd
 var world: Origin
 var players: Players
 var fleet: Fleet = null            # the cars, for whoever sits in one
@@ -72,17 +74,22 @@ func _drivers() -> void:
 			continue
 		if r.npc:
 			_drove[id] = Time.get_ticks_msec()
+		elif r.mate:
+			pass                           # one of us drives, someone else sits beside
 		elif Time.get_ticks_msec() - int(_drove.get(id, -1000)) > 400 or _at.has(Strays.id_of(id)):
 			_drove.erase(id)               # out of the seat, and there on the street
 			continue
 		var look := {"at": Vector3.ZERO, "yaw": 0.0, "look_yaw": 0.0, "pitch": 0.0, "vel": Vector3.ZERO, "mode": Body.Mode.RIDE, "stance": 0, "aiming": false,
 			"high": false, "stun": false, "gesture": 0, "way": 1.0, "under": false, "gun": "", "raised": false, "loading": false, "carry": false, "lean": false}
 		var ours := bool(Cars.Models.row(r.model).shape.get("police", false))
-		for seat in 1 + int(r.mate):
+		for seat in range(int(not r.npc and r.mate), 1 + int(r.mate)):
 			var one := look if seat == 0 else look.duplicate()
 			fleet.sit(one, id, seat, 1.0)
 			one.look_yaw = one.yaw
-			crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _anyone if not ours else _outfit)
+			if seat == 1 and not ours:
+				crowd.show_one(int(mates.get(id, id)), one, _outfit if mates.has(id) else _anyone)
+			else:
+				crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _anyone if not ours else _outfit)
 
 
 static func _anyone(id: int) -> Dictionary:
@@ -99,6 +106,8 @@ static func _outfit(id: int) -> Dictionary:
 		return _anyone(Strays.car_of(id))
 	if Officer.is_one(id):
 		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST)
+	if Cast.is_one(id) and bool(Person.Outfit._cast()[Cast.role_of(id)].get("uniform", false)):
+		return Person.Outfit.uniform(Person.Outfit.number_of(id))
 	if Players.is_city(id):
 		return Person.outfit(Person.Outfit.number_of(id))
 	return Person.outfit(Players.peer_of(id))

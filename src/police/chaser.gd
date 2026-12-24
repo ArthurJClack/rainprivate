@@ -10,6 +10,7 @@ var pilot := Pilot.new()
 var halt := false                  # stand on the brakes
 var lead := Vector3.INF            # where they are now, INF = out of sight
 var lead_v := Vector3.ZERO
+var fast := FAST                   # m/s, this one
 var stuck := 0.0                   # s it has been going nowhere
 var tries := 0
 var _back := 0.0                   # s it still reverses
@@ -73,9 +74,9 @@ func drive(c: Car, dt: float) -> void:
 			pilot.points = PackedVector3Array([at, to, to + (to - at).normalized() * 14.0])
 			pilot.at = 1
 			pilot.done = false
-		pilot.top = minf(lead_v.length() + 5.0, FAST)
+		pilot.top = minf(lead_v.length() + 5.0, fast)
 	else:
-		pilot.top = FAST
+		pilot.top = fast
 	pilot.drive(c, dt)
 	if not close and pilot.done:
 		_stand(c, dt)
