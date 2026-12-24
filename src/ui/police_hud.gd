@@ -3,6 +3,7 @@ extends Control
 ## are going, and what just happened. Redraws on change.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Cost := preload("res://src/core/cost.gd")
 const INK := Color(0.92, 0.94, 0.92)
 const LOW := Color(1.0, 0.45, 0.25)
@@ -38,7 +39,7 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	var m: Dictionary = police.me
 	var blink := bool(m.seen) or fmod(Time.get_ticks_msec() / 1000.0, 0.9) < 0.55
-	var now := [int(m.heat), bool(m.seen), blink, snappedf(float(m.cuff), 0.05), snappedf(float(m.left), 0.05)]
+	var now := [int(m.heat), bool(m.seen), blink, snappedf(float(m.cuff), 0.05), snappedf(float(m.left), 0.05), police.knows]
 	if now != _now:
 		_now = now
 		queue_redraw()
@@ -48,9 +49,10 @@ func _draw() -> void:
 	if _now.is_empty():
 		return
 	var t0 := Cost.begin()
-	var k := size.y / 720.0
+	var k := Look.k(self)
 	var heat := int(_now[0])
 	if heat > 0:
+		_known(k)
 		var x := size.x - 40 * k
 		var y := 40 * k
 		for i in 3:
@@ -74,6 +76,34 @@ func _draw() -> void:
 		if _sub != "":
 			VFont.draw(self, Vector2((size.x - VFont.width(_sub, 13 * k)) * 0.5, y + 46 * k), _sub, 13 * k, INK, 1.5 * k)
 	Cost.end(&"hud", t0)
+
+
+## Who is looking and what they go by, under the shields: what still fits us is bright, what we have changed since is crossed out.
+func _known(k: float) -> void:
+	var y := 96.0 * k
+	var right := size.x - 26.0 * k
+	for a: Array in _now[5]:
+		var list: Array = a[2]
+		var h := 9.0 * k
+		var rows := maxi(list.size(), 1)
+		var t := "%s KNOWS" % a[0]
+		var wide := VFont.width(t, h)
+		for r: Array in list:
+			wide = maxf(wide, VFont.width(String(r[0]), h))
+		draw_rect(Rect2(right - wide - 10 * k, y - 7 * k, wide + 18 * k, (22 + rows * 15) * k), DARK)
+		VFont.draw(self, Vector2(right - VFont.width(t, h), y), t, h, BLUE, 1.3 * k)
+		y += 17 * k
+		if list.is_empty():
+			VFont.draw(self, Vector2(right - VFont.width("NOTHING YET", h), y), "NOTHING YET", h, Color(INK, 0.7), 1.3 * k)
+			y += 15 * k
+		for r: Array in list:
+			var w := VFont.width(String(r[0]), h)
+			var fits := bool(r[1])
+			VFont.draw(self, Vector2(right - w, y), String(r[0]), h, INK if fits else Color(INK, 0.45), 1.3 * k)
+			if not fits:
+				draw_line(Vector2(right - w - 2 * k, y + h * 0.5), Vector2(right + 2 * k, y + h * 0.5), Color(INK, 0.6), 1.3 * k)
+			y += 15 * k
+		y += 12 * k
 
 
 func _shield(at: Vector2, r: float, on: bool, lit: bool) -> void:

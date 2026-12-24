@@ -1,5 +1,5 @@
 {
-	"_schema": "What officers call out (src/police/police.gd): situation -> lines. answer = what a witness tells them, {desc} is who they saw.",
+	"_schema": "What officers call out (src/police/police.gd): situation -> lines. answer = what a witness tells them, {desc} is who they saw. radio_* = what goes over the radio (src/police/radio.gd): {what} from radio_words, {at} the corner, {dir} the way they go.",
 	"stop": ["Police! Stop right there!", "Hey! You! Stop!", "Bureau police! Hands where I can see them!", "Stop! Don't make me run!"],
 	"gun": ["Drop it! Drop the gun!", "Gun! Get down!", "Put it down, now!"],
 	"cuff": ["Hands behind your back.", "Don't move. You're done.", "Hold still."],
@@ -12,5 +12,19 @@
 	"open": ["Let's see what we have.", "What's under here?"],
 	"found": ["Well, well. Out of the car!", "That's not yours, is it? Out!", "You're under arrest. Out of the car!"],
 	"go": ["Drive safe.", "You're free to go. Slow down.", "Get out of here."],
-	"answer": ["It was {desc}!", "I saw {desc}. That way!", "{desc}, I'm pretty sure."]
+	"answer": ["It was {desc}!", "I saw {desc}. That way!", "{desc}, I'm pretty sure."],
+	"radio_call": ["{what} at {at}. Who's close?", "Got a {what} call, {at}.", "Caller says {what}, {at}."],
+	"radio_worse": ["Be advised, it's a {what} now. {at}."],
+	"radio_going": ["On my way.", "Copy, I'll take it.", "Rolling."],
+	"radio_there": ["I'm here. Taking a look.", "On scene."],
+	"radio_looks": ["They're looking for {desc}.", "Description: {desc}."],
+	"radio_blank": ["No description yet."],
+	"radio_car": ["I've got them, {at}, {dir}!", "They're driving off! {at}, {dir}!"],
+	"radio_foot": ["I see them! {at}, on foot!", "On foot, {at}, {dir}!"],
+	"radio_still": ["Still on them. {at}, {dir}.", "{at}, {dir}."],
+	"radio_lost": ["Lost them. Last seen {at}.", "I don't see them anymore. {at}."],
+	"radio_caught": ["One in custody.", "Got them. We're coming in."],
+	"radio_over": ["They're gone. Go back to your beats.", "Call it. We lost them."],
+	"radio_nothing": ["Nothing here. Clearing the call."],
+	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
 }

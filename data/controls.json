@@ -13,6 +13,8 @@
 	"jump": {"key": ["Space"], "pad": [0]},
 	"crouch": {"key": ["C", "Ctrl"], "pad": [1]},
 	"prone": {"key": ["Z"]},
+	"map": {"key": ["M"], "pad": [6]},
+	"hud": {"key": ["U"]},
 	"use": {"key": ["E"], "pad": [2]},
 	"cover": {"key": ["Q"], "pad": [10]},
 	"aim": {"mouse": [2], "axis": [4, 1]},

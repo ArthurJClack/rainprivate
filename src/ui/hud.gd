@@ -1,0 +1,54 @@
+extends CanvasLayer
+## Everything drawn over the picture, and how much of it: hud/show is full, less (no map, clock, cargo or radio) or none.
+## U goes round. Each panel redraws only when what it shows changes. docs/systems/hud.md
+
+const Foot := preload("res://src/ui/foot_hud.gd")
+const Gun := preload("res://src/ui/gun_hud.gd")
+const CarHud := preload("res://src/ui/car_hud.gd")
+const PoliceHud := preload("res://src/ui/police_hud.gd")
+const Job := preload("res://src/ui/job_hud.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
+const Minimap := preload("res://src/ui/minimap.gd")
+const BigMap := preload("res://src/ui/big_map.gd")
+const Radio := preload("res://src/ui/radio_hud.gd")
+const Cargo := preload("res://src/ui/cargo_hud.gd")
+const SHOW := ["full", "less", "none"]
+
+var gun := Gun.new()
+var police := PoliceHud.new()
+var job := Job.new()
+var foot := Foot.new()
+var car := CarHud.new()
+var cargo := Cargo.new()
+var radio := Radio.new()
+var small := Minimap.new()
+var prompts := Prompts.new()
+var big := BigMap.new()
+
+
+func _ready() -> void:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, big]:
+		add_child(c)
+	Settings.changed.connect(func(key: String) -> void:
+		if key.begins_with("hud/"):
+			apply())
+	apply()
+
+
+func apply() -> void:
+	var s := String(Settings.value("hud/show"))
+	for c: Control in [small, cargo, radio]:
+		c.visible = s == "full"
+	for c: Control in [police, job, foot, car, prompts]:
+		c.visible = s != "none"
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts]:
+		c.queue_redraw()
+
+
+func next() -> void:
+	Settings.put("hud/show", SHOW[posmod(SHOW.find(String(Settings.value("hud/show"))) + 1, SHOW.size())])
+
+
+## The guns are away at the wheel, and with the HUD off.
+func show_gun(on: bool) -> void:
+	gun.visible = on and String(Settings.value("hud/show")) != "none"

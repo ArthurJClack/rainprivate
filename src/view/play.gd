@@ -12,18 +12,20 @@ const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Eyes := preload("res://src/view/eyes.gd")
-const Hud := preload("res://src/ui/foot_hud.gd")
+const Hud := preload("res://src/ui/hud.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Body := preload("res://src/actors/body.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const GunHud := preload("res://src/ui/gun_hud.gd")
-const Prompts := preload("res://src/ui/prompts.gd")
+const Crew := preload("res://src/crew/crew.gd")
+const Lookout := preload("res://src/view/lookout.gd")
+const Streets := preload("res://src/roads/streets.gd")
+const Chart := preload("res://src/ui/chart.gd")
 const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
-const CarHud := preload("res://src/ui/car_hud.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -33,7 +35,6 @@ const ShopSigns := preload("res://src/view/shop_signs.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
-const PoliceHud := preload("res://src/ui/police_hud.gd")
 const Beacons := preload("res://src/view/beacons.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
@@ -62,7 +63,9 @@ var cam := Eyes.new()
 var hud := Hud.new()
 var combat: Combat
 var guns: GunView
-var gun_hud := GunHud.new()
+var gun_hud := hud.gun
+var crew := Crew.new()
+var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
 var drive := Drive.new()
@@ -77,7 +80,7 @@ var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
 var minds: Minds = null            # what they notice and say
 var police: Police = null
-var police_hud := PoliceHud.new()
+var police_hud := hud.police
 var beacons: Beacons
 var speech: Speech
 var loads: Loads = null            # smuggled goods, and who wants them
@@ -85,12 +88,12 @@ var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var cargo := CargoView.new()
-var job_hud := JobHud.new()
+var job_hud := hud.job
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
-var prompts := Prompts.new()
-var car_hud := CarHud.new()
+var prompts := hud.prompts
+var car_hud := hud.car
 var _riding := false
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
@@ -241,21 +244,28 @@ func _ready() -> void:
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
 	combat.hit.connect(_hit)
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	layer.add_child(gun_hud)
-	layer.add_child(police_hud)
+	add_child(hud)
+	crew.players = players
+	add_child(crew)
+	lookout.players = players
+	lookout.cars = cars
+	lookout.combat = combat
+	lookout.town = town
+	lookout.police = police
+	lookout.runs = runs
+	lookout.crew = crew
+	hud.cargo.loads = loads
+	hud.small.sheet.places = players.spots.data
+	hud.small.sheet.graph = town.graph if town != null else null
+	hud.big.setup(players.spots.data, town.graph if town != null else null)
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)
-	layer.add_child(job_hud)
+		police.heard.connect(hud.radio.hear)
 	if runs != null:
 		job_hud.runs = runs
 		runs.noted.connect(job_hud.note)
 		holdup.noted.connect(job_hud.note)
-	layer.add_child(hud)
-	layer.add_child(car_hud)
-	layer.add_child(prompts)
 	_tell_where(0.016)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -330,7 +340,8 @@ func _process(delta: float) -> void:
 	var p := me.at()
 	if shop_signs != null:
 		shop_signs.update(delta, p)
-	hud.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
+	_tell_map(delta, me)
+	hud.foot.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
@@ -547,7 +558,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 		a.dry = false
 	var speed := Vector2(me.velocity.x, me.velocity.z).length()
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
-	gun_hud.visible = not controls.riding
+	hud.show_gun(not controls.riding)
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
 		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
@@ -611,6 +622,56 @@ func _tell_car(delta: float, me: Body) -> void:
 				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
 		job_hud.tell(delta, me.at(), mark)
 	car_hud.tell(r)
+	hud.radio.beside = hud.cargo.right()
+	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
+
+
+## The maps: M opens the big one. While it is open the mouse is the cross on it, and what we do with our hands waits.
+func _tell_map(delta: float, me: Body) -> void:
+	if Controls.hit("hud"):
+		hud.next()
+	var at := me.at()
+	if Controls.hit("map"):
+		if hud.big.visible:
+			hud.big.shut()
+		else:
+			hud.big.open(Vector2(at.x, at.z))
+	controls.mapping = hud.big.visible
+	if lookout.update(delta, me, _eye()):
+		var line := PackedVector2Array()
+		for p in lookout.way:
+			line.append(Vector2(p.x, p.z))
+		for s: Control in [hud.small.sheet.way, hud.big.sheet.way]:
+			s.set(&"points", line)
+			s.queue_redraw()
+	hud.small.marks = lookout.marks
+	hud.big.marks = lookout.marks
+	hud.small.head = Chart.clock(Clock.game_s)
+	hud.small.street = lookout.street
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
+	if hud.small.visible:
+		hud.small.tell(delta, Vector2(at.x, at.z), cam.global_rotation.y, r.vel.length() if r != null else -1.0)
+	if hud.big.visible:
+		hud.big.way_left = lookout.left
+		hud.big.move(controls.cross * 1.0)
+		controls.cross = Vector2.ZERO
+		hud.big.closer(float(int(Controls.hit("last")) - int(Controls.hit("next"))) + (float(int(Controls.held("cover")) - int(Controls.held("wheel"))) * delta * 6.0 if Controls.pad else 0.0))
+		if Controls.hit("fire"):
+			var to := hud.big.snapped_to()
+			var y := town.graph.nodes[0].pos.y as float if town != null else 0.0
+			if town != null:
+				var n := Streets.nearest(town.graph, Vector3(to.x, at.y, to.y))
+				y = float((n.at as Vector3).y) if not n.is_empty() else y
+			crew.put(Vector3(to.x, y, to.y))
+		elif Controls.hit("aim"):
+			crew.put(Vector3.INF)
+		hud.big.tell(town.graph if town != null else null)
+
+
+## The camera, world.
+func _eye() -> Vector3:
+	var w := world.to_world(cam.position)
+	return Vector3(w[0], w[1], w[2])
 
 
 func _tell_where(_delta: float) -> void:
@@ -629,4 +690,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV)
 	elif e.is_action_pressed(&"ui_cancel"):
-		Game.to_menu()
+		if hud.big.visible:
+			hud.big.shut()
+		else:
+			Game.to_menu()

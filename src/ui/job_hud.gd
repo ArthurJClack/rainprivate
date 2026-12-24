@@ -3,6 +3,7 @@ extends Control
 ## came of it. Redraws on change.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -62,7 +63,7 @@ func tell(delta: float, at: Vector3, mark: Vector2) -> void:
 
 func _draw() -> void:
 	var t0 := Cost.begin()
-	var k := size.y / 720.0
+	var k := Look.k(self)
 	if not _now.is_empty():
 		var x := 28.0 * k
 		var y := 34.0 * k

@@ -30,12 +30,14 @@ const NEAR := 140.0                # m from a player within which officers get o
 const WATCH := 6                   # ticks between two looks of the same pair of eyes
 const FAR := 75.0                  # m from everyone where nobody misses a body
 const JAIL := 3.0                  # s between the cuffs and the station's door
+const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
 const Case := Book.Case
 
 enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL }
 
 signal told()                      # any machine: `me` changed
+signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
 signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
 
 class Unit:
@@ -69,6 +71,9 @@ var loads: Node = null             # what is in people's cars: src/smuggling/loa
 var book: Book
 var units: Array[Unit] = []
 var stops := Stops.new()
+var radio := Radio.new()
+var knows: Array = []              # on every machine: what each agency has on us, [[its short name, heat, [[words, does it still fit], ...]], ...]
+var _told: Dictionary = {}         # host: peer -> what they were told of that
 var dice: RandomNumberGenerator
 var door := Vector3.INF            # in front of the station
 var door_yaw := 0.0
@@ -111,11 +116,16 @@ func _ready() -> void:
 	Net.calls.on(&"heat", func(_from: int, h: int) -> void:
 		me.heat = h
 		told.emit())
+	Net.calls.on(&"knows", func(_from: int, x: Array) -> void:
+		knows = x
+		told.emit())
+	Net.calls.on(&"radio", func(_from: int, x: Array) -> void: heard.emit(String(x[0]), String(x[1])))
 	Net.calls.on(&"police_note", func(_from: int, x: Array) -> void: noted.emit(String(x[0]), int(x[1])))
 	if not Net.is_host():
 		return
 	_lines = JSON.parse_string(FileAccess.get_file_as_string(LINES))
 	stops.police = self
+	radio.police = self
 	dice = Game.state.rng.stream("police")
 	book = Book.new(agency, Game.state.police.get_or_add("files", []))
 	_home = _lane_near(door, false)
@@ -128,7 +138,9 @@ func _ready() -> void:
 		for u in units:
 			if u.row != null and u.row.trip == t:
 				u.there = true)
-	players.left.connect(func(peer: int) -> void: _gone(Players.id_of(peer)))
+	players.left.connect(func(peer: int) -> void:
+		_told.erase(peer)
+		_gone(Players.id_of(peer)))
 	for i in int(agency.units):
 		var u := Unit.new()
 		u.beat = i % (agency.beats as Array).size()
@@ -147,6 +159,8 @@ func _exit_tree() -> void:
 	Net.quick.off(&"wanted")
 	Net.calls.off(&"heat")
 	Net.calls.off(&"police_note")
+	Net.calls.off(&"knows")
+	Net.calls.off(&"radio")
 	if Net.is_host():
 		for u in units:
 			for o in u.crew:
@@ -582,6 +596,10 @@ func _tick(dt: float) -> void:
 			(f[1] as Node).queue_free()
 	if Clock.tick_count % 5 == 0:
 		_tell_heat()
+	if Clock.tick_count % Radio.EVERY == 0:
+		radio.tick()
+		for peer: int in players.bodies:
+			_tell_knows(peer)
 	if Clock.tick_count % 15 == 0:
 		for peer: int in players.bodies:
 			Net.quick.send(&"wanted", _about(peer), peer)
@@ -607,6 +625,43 @@ func _tell_heat() -> void:
 			Net.calls.send(&"heat", h, peer)
 
 
+## The words of a case that is about them, and which of those still fit what they wear and drive now.
+func about(peer: int) -> Array:
+	var id := Players.id_of(peer)
+	var h := int(_heat.get(id, 0))
+	if h == 0:
+		return []
+	var c := _case_for(id, h)
+	if c == null:
+		return []
+	var looks := Minds.worn(id)
+	var out: Array = []
+	for k: String in ["face", "top", "pants", "hat", "build", "hair", "beard"]:
+		if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k == "hat" and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
+			continue
+		var t: String = {"face": "your face", "top": "%s jacket", "pants": "%s jeans", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard"}[k]
+		out.append([t % c.desc[k] if t.contains("%s") else t, looks.get(k) == c.desc[k]])
+	if not c.car.is_empty():
+		out.append([Radio.car_words(c.car), c.car == _car_of(players.bodies[peer])])
+	return [[String(agency.short), h, out]]
+
+
+func _tell_knows(peer: int) -> void:
+	var now := about(peer)
+	if now != _told.get(peer, []):
+		_told[peer] = now
+		Net.calls.send(&"knows", now, peer)
+
+
+func _case_for(id: int, h: int) -> Case:
+	var c := book.case_of(id)
+	if c == null and h > 0:
+		for o in book.cases:
+			if o.level == h:
+				c = o
+	return c
+
+
 func heat_of(peer: int) -> int:
 	return int(_heat.get(Players.id_of(peer), 0))
 
@@ -627,12 +682,8 @@ static func pack(h: int, seen: bool, at: Vector3, r: float, cuff: float, left: f
 
 func _about(peer: int) -> PackedByteArray:
 	var id := Players.id_of(peer)
-	var c := book.case_of(id)
 	var h := int(_heat.get(id, 0))
-	if c == null:
-		for o in book.cases:
-			if h > 0 and o.level == h:
-				c = o
+	var c := _case_for(id, h)
 	if c == null:
 		return pack(h, false, Vector3.ZERO, 0.0, 0.0, 0.0)
 	var t := now()

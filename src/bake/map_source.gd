@@ -30,7 +30,7 @@ var boxes: Array = []              # {mat, size, xf (world), color, cls, info}
 var copies: Array = []             # {key, at, yaw}: street furniture
 var ladders: Array = []            # {x, y, z, top, yaw}: the way you face climbing it
 var street_trees: Array = []       # [x, y, z, scale]
-var places := {"doors": [], "ladders": [], "seats": [], "parcels": [], "spawns": [], "parking": [], "props": [], "gates": [], "blocks": [], "rooms": []}    # what the game needs to find again
+var places := {"doors": [], "ladders": [], "seats": [], "parcels": [], "spawns": [], "parking": [], "props": [], "gates": [], "blocks": [], "rooms": [], "land": []}    # what the game needs to find again
 
 
 ## Smooth (Catmull-Rom) height at a world point.

@@ -3,6 +3,7 @@ extends Control
 ## prompts.gd.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Cost := preload("res://src/core/cost.gd")
 const INK := Color(0.92, 0.94, 0.92)
 const LOW := Color(1.0, 0.45, 0.25)
@@ -26,7 +27,7 @@ func _draw() -> void:
 	if _said.is_empty():
 		return
 	var t0 := Cost.begin()
-	var k := size.y / 720.0
+	var k := Look.k(self)
 	var mid := size * 0.5
 	if _said[2]:
 		draw_circle(mid, 1.8 * k, INK)

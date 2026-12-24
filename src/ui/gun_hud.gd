@@ -3,6 +3,7 @@ extends Control
 ## where a hit came from, the wheel, a scope. Redraws on change.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Guns := preload("res://src/combat/guns.gd")
 const Arms := preload("res://src/combat/arms.gd")
@@ -73,8 +74,9 @@ func _draw() -> void:
 		var a := -angle_difference(float(_now.yaw), float(h[0])) - PI * 0.5
 		draw_arc(mid, 120.0 * k, a - 0.22, a + 0.22, 10, Color(LOW, minf(float(h[1]) * 1.5, 0.85)), 5.0 * k)
 	if g.has("caliber"):
-		_ammo(g, k)
+		_ammo(g, Look.k(self))
 	if health < 99.5:
+		k = Look.k(self)
 		var at := Vector2(24 * k, size.y - 30 * k)
 		draw_rect(Rect2(at, Vector2(160, 5) * k), DARK)
 		draw_rect(Rect2(at, Vector2(160 * health / 100.0, 5) * Vector2(k, k)), LOW if health < 35.0 else INK)

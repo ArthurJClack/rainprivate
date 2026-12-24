@@ -2,6 +2,8 @@ extends Control
 ## The main menu: the stroke font over a rainy harbor. Only redraws when something changes.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
+const Hud := preload("res://src/ui/hud.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const BuildCheck := preload("res://src/ui/build_check.gd")
@@ -13,12 +15,15 @@ const ROW := 34.0
 
 const MAIN := [["waterfront", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
-	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["back", "BACK"]]
+	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["back", "BACK"]]
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["back", "BACK"]]
 const HINTS := {
+	"hud/show": "FULL, LESS (NO MAP, CLOCK, CARGO OR RADIO) OR NONE. U CHANGES IT IN THE GAME.",
+	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",
+	"hud/north_up": "OFF: THE WAY YOU LOOK IS UP ON THE SMALL MAP.",
 	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",
 	"driving/auto_clutch": "WORKS THE PEDAL IN CARS WITH A STICK SHIFT. PICKING GEARS STAYS YOURS: E UP, Q DOWN.",
-	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT.",
+	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT, M MAP, U HUD.",
 	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
 	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
 	"net/address": "TYPE THE HOST'S ADDRESS, THEN ENTER.",
@@ -76,7 +81,12 @@ func _k() -> float:
 
 
 func _row_y(i: int) -> float:
-	return (330.0 + i * ROW) * _k()
+	return (330.0 + i * _gap()) * _k()
+
+
+## Long pages stand closer together.
+func _gap() -> float:
+	return minf(ROW, 312.0 / rows().size())
 
 
 func _draw() -> void:
@@ -137,7 +147,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouse and _baker == null:
-		var i := floori(((e as InputEventMouse).position.y - _row_y(0) + 8 * _k()) / (ROW * _k()))
+		var i := floori(((e as InputEventMouse).position.y - _row_y(0) + 8 * _k()) / (_gap() * _k()))
 		if i < 0 or i >= rows().size() or (e as InputEventMouse).position.x > size.x * 0.55:
 			return
 		if i != pick:
@@ -160,6 +170,10 @@ func change(by: int) -> void:
 	var v: Variant = Settings.value(key)
 	if v is bool:
 		Settings.put(key, not bool(v))
+	elif key == "hud/size":
+		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), Look.LEAST, Look.MOST))
+	elif key == "hud/show":
+		Settings.put(key, Hud.SHOW[posmod(Hud.SHOW.find(String(v)) + by, Hud.SHOW.size())])
 	elif v is float:
 		Settings.put(key, clampf(snappedf(float(v) + by * 0.1, 0.1), 0.0, 1.0))
 	elif key == "video/textures":

@@ -248,9 +248,17 @@ func _run() -> void:
 	await _wait(1.5)
 	check(r.car.mass > empty + 20.0, "the car is heavier (%.0f -> %.0f kg)" % [empty, r.car.mass])
 	var van: Cars.Row = play.cars.rows[int(runs.runs[0].van)]
+	for id: int in play.cars.rows.keys():      # what earlier runs of the tests left standing in that street
+		var o: Cars.Row = play.cars.rows[id]
+		if o != van and o != r and o.trip == null and o.at.x > -74.0 and o.at.x < -60.0 and o.at.z < 0.0 and o.at.z > van.at.z - 5.0:
+			play.cars.remove(id)
 	var stop_z := van.at.z + 17.0
 	var there := await _drive(r, [[-226, 284.5], [-214, 282], [-207, 270], [-207, 20], [-204, 8], [-196, 3], [-84, 3], [-73, 0], [-67, -8], [-67, stop_z + 20], [-67, stop_z]], 14.0, 110.0)
 	note("we are at %s, the van at %s" % [r.at.round(), van.at.round()])
+	if not there:
+		for o: Cars.Row in play.cars.rows.values():
+			if o != r and o.at.distance_to(r.at) < 14.0:
+				note("in the way? a %s at %s, trip %s, npc %s, speed %.1f" % [o.model, o.at.round(), o.trip != null, o.npc, o.vel.length()])
 	check(there and r.at.distance_to(van.at) < 25.0, "we get there")
 	check(loads.aboard(r.id).size() == 4, "with four cases (worst %.2f)" % loads.aboard(r.id).map(func(l: Loads.Load) -> float: return Loads.quality(l)).min())
 	await _press(Cmd.B.ENTER)

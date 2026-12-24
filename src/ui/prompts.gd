@@ -5,6 +5,7 @@ extends Control
 ## A bar under the cap = hold it down; it fills while you do. Everything fades out once it has been read or isn't needed.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Cost := preload("res://src/core/cost.gd")
 const INK := Color(0.95, 0.96, 0.93)
@@ -94,7 +95,7 @@ func _draw() -> void:
 	if _seen.is_empty():
 		return
 	var t0 := Cost.begin()
-	var k := size.y / 720.0
+	var k := Look.k(self)
 	# The ones at a thing stack up under each other there; the rest go down the right edge.
 	var groups: Dictionary = {}
 	for id: String in _seen:

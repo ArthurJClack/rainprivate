@@ -19,6 +19,8 @@ var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 var riding := false                # in a car: only looking around, and getting out
+var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
+var cross := Vector2.ZERO          # px it moved since last asked
 var wheel := false                 # held open
 var wheel_at := Vector2.ZERO       # where the pointer is on it, length up to 1
 var target := Vector3.INF          # world: what the crosshair is on
@@ -86,6 +88,9 @@ static func key_of(a: String) -> String:
 
 
 func mouse(by: Vector2, zoom: float) -> void:
+	if mapping:
+		cross += by
+		return
 	if wheel:
 		wheel_at = (wheel_at + by * 0.012).limit_length(1.0)
 		return
@@ -98,7 +103,10 @@ func mouse(by: Vector2, zoom: float) -> void:
 func update(delta: float) -> void:
 	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
 	stick *= stick.length()            # finer in the middle
-	wheel = held("wheel") and not riding
+	if mapping:
+		cross += stick * 700.0 * delta
+		stick = Vector2.ZERO
+	wheel = held("wheel") and not riding and not mapping
 	if wheel and stick.length() > 0.3:
 		wheel_at = stick.normalized()
 	if wheel:
@@ -173,9 +181,11 @@ func command() -> Cmd:
 		c.buttons |= Cmd.B.FIRST
 	if stance != 0 and hit("jump"):
 		stance = 0
+	if mapping:
+		c.buttons &= Cmd.B.SPRINT | Cmd.B.WALK | Cmd.B.FIRST
 	c.stance = stance
 	c.slot = slot
-	if not wheel:
+	if not wheel and not mapping:
 		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP]]:
 			if held(a[0]):
 				c.hands |= int(a[1])

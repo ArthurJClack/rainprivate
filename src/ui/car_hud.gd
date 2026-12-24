@@ -2,6 +2,7 @@ extends Control
 ## At the wheel: speed, revs as a strip that fills toward the red, the gear, lamps that are lit. Redraws on change.
 
 const VFont := preload("res://src/ui/vfont.gd")
+const Look := preload("res://src/ui/look.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -47,7 +48,7 @@ func _draw() -> void:
 	if _now.is_empty():
 		return
 	var t0 := Cost.begin()
-	var k := size.y / 720.0
+	var k := Look.k(self)
 	var right := size.x - 28 * k
 	var y := size.y - 74 * k
 	var n := str(_now[0])

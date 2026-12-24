@@ -49,6 +49,9 @@ func _make(name: String) -> MapSource:
 	_furniture()
 	_parking()
 	_trees()
+	s.places.land = [[float(d.shore), -4000.0, 4000.0, 4000.0]]      # for the maps: the ground first, then what stands in the water
+	for p: Dictionary in d.piers:
+		s.places.land.append([float(d.shore) - 0.6 - float(p.length), float(p.z) - float(p.half), float(d.shore), float(p.z) + float(p.half)])
 	s.places.spawns = [{"name": "ferry", "x": -226.0, "y": PIER_Y, "z": 118.0, "yaw": -2.2}, {"name": "market", "x": -226.0, "y": PIER_Y, "z": -118.0, "yaw": -1.0}]
 	return s
 

@@ -1,0 +1,167 @@
+extends RefCounted
+## What our own maps show, gathered from what this machine knows. Police are on it only while we see them (or hear their
+## siren close by) and for a moment after; nothing here asks the host where anybody is. docs/systems/hud.md
+
+const Players := preload("res://src/actors/players.gd")
+const Body := preload("res://src/actors/body.gd")
+const Officer := preload("res://src/police/officer.gd")
+const Police := preload("res://src/police/police.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Runs := preload("res://src/smuggling/runs.gd")
+const Crew := preload("res://src/crew/crew.gd")
+const Town := preload("res://src/traffic/town.gd")
+const Streets := preload("res://src/roads/streets.gd")
+const JobHud := preload("res://src/ui/job_hud.gd")
+const Chart := preload("res://src/ui/chart.gd")
+const Look := preload("res://src/ui/look.gd")
+const Cost := preload("res://src/core/cost.gd")
+const FAR := 170.0                 # m police are made out from
+const HEARD := 130.0               # m to a siren
+const KEEP := 1.8                  # s they stay on the map out of sight
+const RAYS := 2                    # looks a frame
+const ROUND := 0.3                 # s from one round of looking to the next, at least
+const OFF := 28.0                  # m from the way before a new one is looked for
+
+var players: Players
+var cars: Cars
+var combat: Combat
+var town: Town = null
+var police: Police = null
+var runs: Runs = null
+var crew: Crew = null
+var marks: Array = []
+var way := PackedVector3Array()
+var left := 0.0                    # m along the way
+var street := ""
+var _seen: Dictionary = {}         # id -> s when last seen
+var _asks: Array = []              # ids still to look at in this round
+var _time := 0.0
+var _round := -9.0
+var _goal := Vector3.INF           # of the way we have
+var _wait := 0.0
+var _slow := 0.0
+
+
+## eye: the camera, world. Returns true when the way changed.
+func update(delta: float, me: Body, eye: Vector3) -> bool:
+	var t0 := Cost.begin()
+	_time += delta
+	_slow -= delta
+	if _slow <= 0.0:
+		_slow = 0.5
+		street = Streets.street(town.graph, me.at()) if town != null else ""
+	_look(eye)
+	marks.clear()
+	if police != null and int(police.me.heat) > 0 and float(police.me.r) > 0.0:
+		marks.append({"kind": "search", "at": Vector2(police.me.x, police.me.z), "r": police.me.r, "color": Look.BLUE})
+	var tick := players.view_tick()
+	for id: int in _seen:
+		if _time - float(_seen[id]) > KEEP:
+			continue
+		if cars.rows.has(id):
+			var r: Cars.Row = cars.rows[id]
+			marks.append({"kind": "cop_car", "at": Vector2(r.at.x, r.at.z), "yaw": r.q.get_euler().y, "color": Look.LOW if (r.windows & Cars.BEACON) != 0 and fmod(_time, 0.5) < 0.25 else Look.BLUE})
+		elif Game.people.has(id):
+			var p := Game.people.position(id, tick)
+			marks.append({"kind": "cop", "at": Vector2(p[0], p[2]), "color": Look.BLUE})
+	var mine := Net.my_peer()
+	if runs != null and not runs.job.is_empty():
+		var g := JobHud.goal(runs.job)
+		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
+	if crew != null:
+		for peer: int in crew.marks:
+			var m: Vector3 = crew.marks[peer]
+			marks.append({"kind": "pin", "at": Vector2(m.x, m.z), "color": Look.INK if peer == mine else Chart.color_of(peer)})
+		for peer: int in crew.far:
+			if peer == mine:
+				continue
+			var a: Array = crew.far[peer]
+			var where := Vector2(a[0], a[1])
+			var id := Players.id_of(peer)
+			if Game.people.has(id):        # near: smoother
+				var p := Game.people.position(id, tick)
+				where = Vector2(p[0], p[2])
+			marks.append({"kind": "mate", "at": where, "yaw": a[2], "color": Chart.color_of(peer)})
+	var at := me.at()
+	var yaw := me.yaw
+	if me.mode == Body.Mode.RIDE and cars.rows.has(me.ride):
+		yaw = (cars.rows[me.ride] as Cars.Row).q.get_euler().y
+	marks.append({"kind": "me", "at": Vector2(at.x, at.z), "yaw": yaw, "color": Look.INK})
+	var new := _find_way(delta, me)
+	Cost.end(&"lookout", t0)
+	return new
+
+
+## Our own mark first, else the job.
+func goal() -> Vector3:
+	if crew != null and crew.own() != Vector3.INF:
+		return crew.own()
+	if runs != null and not runs.job.is_empty():
+		return JobHud.goal(runs.job)
+	return Vector3.INF
+
+
+func _find_way(delta: float, me: Body) -> bool:
+	_wait -= delta
+	var to := goal()
+	var at := me.at()
+	if to == Vector3.INF or town == null:
+		left = 0.0
+		if way.is_empty():
+			return false
+		way = PackedVector3Array()
+		_goal = Vector3.INF
+		return true
+	if crew != null and to == crew.own() and Vector2(at.x - to.x, at.z - to.z).length() < 12.0:
+		crew.put(Vector3.INF)          # there
+	if _wait > 0.0:
+		return false
+	_wait = 0.4
+	var p := Streets.progress(way, at) if way.size() > 1 else Vector2(INF, 0)
+	left = p.y
+	if to.distance_to(_goal) < 5.0 and p.x < OFF:
+		return false
+	_wait = 1.0
+	_goal = to
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
+	way = Streets.way(town.graph, at, to, -Basis(r.q).z if r != null else Vector3.ZERO)
+	left = Streets.progress(way, at).y if way.size() > 1 else at.distance_to(to)
+	return true
+
+
+## A few at a time: is there anything between us and them?
+func _look(eye: Vector3) -> void:
+	if police == null:
+		return
+	if _asks.is_empty():
+		if _time - _round < ROUND:
+			return
+		_round = _time
+		for id: int in Game.people.ids():
+			if Officer.is_one(id):
+				_asks.append(id)
+		for id: int in cars.rows:
+			if Cars.Models.row((cars.rows[id] as Cars.Row).model).shape.get("police", false):
+				_asks.append(id)
+		for id: int in _seen.keys():
+			if _time - float(_seen[id]) > KEEP * 2.0:
+				_seen.erase(id)
+	var rays := 0
+	while rays < RAYS and not _asks.is_empty():
+		var id: int = _asks.pop_back()
+		var at := Vector3.INF
+		if cars.rows.has(id):
+			var r: Cars.Row = cars.rows[id]
+			at = r.at + Vector3.UP * 1.6     # over its own roof
+			if r.windows & Cars.BEACON == Cars.BEACON and at.distance_to(eye) < HEARD:
+				_seen[id] = _time
+				continue
+		elif Game.people.has(id):
+			var p := Game.people.position(id, players.view_tick())
+			at = Vector3(p[0], p[1] + 1.5, p[2])
+		if at == Vector3.INF or at.distance_to(eye) > FAR:
+			continue
+		rays += 1
+		if combat._wall(eye, at).is_empty():
+			_seen[id] = _time
