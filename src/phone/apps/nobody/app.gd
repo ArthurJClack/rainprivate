@@ -116,7 +116,7 @@ func page(name: String, arg: Variant) -> Dictionary:
 			var out: Array = [line("Your own name", "Always works, always you", "In use" if int(names.use) == 0 else "", ["ask", "use", 0], int(names.use) == 0)]
 			for a: Dictionary in names.list:
 				var ready := Clock.game_s >= float(a.ready)
-				var sub := "Burned" if bool(a.burned) else (String(Aliases.tier(String(a.tier)).name) if ready else "Ready in %d h" % ceili((float(a.ready) - Clock.game_s) / 3600.0))
+				var sub := "Burned" if bool(a.burned) else ("Reported missing" if a.has("told") else String(Aliases.tier(String(a.tier)).name) if ready else "Ready in %d h" % ceili((float(a.ready) - Clock.game_s) / 3600.0))
 				out.append(line(String(a.name), sub, "In use" if int(names.use) == int(a.n) else ("Throw out" if bool(a.burned) else ""), ["ask", "bin" if bool(a.burned) else "use", int(a.n)] if ready or bool(a.burned) else [], int(names.use) == int(a.n)))
 			out.append(button("Get another name", ["go", "order"]))
 			return {"title": "Names", "rows": out, "foot": "A car goes on whatever name you use when you get its papers."}
@@ -124,6 +124,8 @@ func page(name: String, arg: Variant) -> Dictionary:
 			var out: Array = [words("An officer at your window reads the papers, not your mind. Better ones get read twice less often. Get caught with a name and it is gone.")]
 			for k: String in Aliases.rows().tiers:
 				var t := Aliases.tier(k)
+				if t.has("found"):
+					continue
 				out.append(line(String(t.name), "%s %d hours" % [t.note, int(t.hours)], money(int(t.price)), ["ask", "order", k]))
 			return {"title": "Another name", "rows": out}
 	return {}

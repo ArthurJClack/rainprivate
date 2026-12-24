@@ -1003,6 +1003,8 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 	match g:
 		1: _arm(1, _at[B.ARM_R] + Vector3(0.24 + sin(_time * 11.0) * 0.12, 0.42, -0.1), Vector3(1, -0.6, 0))
 		2: _arm(1, _at[B.ARM_R] + Basis(Vector3.UP, clampf(yaw, -1.6, 1.6)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 0.56, Vector3(0.4, -1, 0))
+		5:                             # two fingers, low, where nobody looks
+			_arm(1, _at[B.HIPS] + Vector3(0.10 + 0.012 * sin(_time * 3.1), 0.06 + 0.01 * sin(_time * 4.3), -0.46), Vector3(0.8, -0.7, 0.3))
 		6:                             # talking, with their hands
 			_arm(1, _at[B.ARM_R] + Vector3(0.10 + 0.07 * sin(_time * 2.3), -0.20 + 0.10 * sin(_time * 3.7), -0.32), Vector3(0.6, -1, 0.2))
 			if sin(_time * 0.9) > 0.1:

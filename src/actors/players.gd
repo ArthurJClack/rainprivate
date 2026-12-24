@@ -37,6 +37,7 @@ const SNAP := 1.0                  # m of correction that is shown at once
 const TUG := 5                     # a gesture nobody chooses: pulling a driver out
 const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
+const DIP := 5                     # in somebody's pocket
 const WIRES := 13                  # under the dash
 const LOOKS := 12                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
@@ -305,6 +306,8 @@ static func doing(b: Body) -> int:
 		return [TUG, JIMMY, ELBOW, JIMMY, WIRES, WIRES][b.task]
 	if b.pick > 0.0:
 		return JIMMY
+	if b.dip:
+		return DIP
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
 
 

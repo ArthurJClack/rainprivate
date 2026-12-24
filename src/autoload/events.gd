@@ -23,6 +23,7 @@ signal heat_changed(player: int, agency: int, heat: int)
 signal tracker_pulled(car: int, kind: String)
 signal car_sold(car: int, player: int, sum: int)
 signal plate_changed(car: int, by: int)
+signal pocket_picked(by: int, from: int, what: String)
 signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)
 # economy

@@ -40,11 +40,11 @@ static func used(key: String) -> Dictionary:
 
 ## How likely their papers are believed: 1 with their own, next to nothing with a name that is on every list.
 static func passes(a: Dictionary) -> float:
-	return 1.0 if a.is_empty() else (0.03 if bool(a.burned) else float(tier(String(a.tier)).passes))
+	return 1.0 if a.is_empty() else (0.03 if bool(a.burned) else float(tier(String(a.tier)).passes) * (0.3 if a.has("told") else 1.0))
 
 
-## "" = ordered, or why not.
-static func order(key: String, peer: int, k: String, now: float, dice: RandomNumberGenerator, names: Dictionary) -> String:
+## "" = ordered, or why not. from: somebody's own ID with another photo on it, {name, of, told}: src/crime/pockets.gd.
+static func order(key: String, peer: int, k: String, now: float, dice: RandomNumberGenerator, names: Dictionary, from: Dictionary = {}) -> String:
 	var t := tier(k)
 	var d := of(key)
 	if t.is_empty():
@@ -53,8 +53,12 @@ static func order(key: String, peer: int, k: String, now: float, dice: RandomNum
 		return "You have enough names"
 	if not Bank.pay(peer, int(t.price), "Photo studio"):
 		return "Not enough in your account"
-	var name_ := "%s %s" % [names.first[dice.randi() % (names.first as Array).size()], names.last[dice.randi() % (names.last as Array).size()]]
+	var name_ := String(from.name) if not from.is_empty() else "%s %s" % [names.first[dice.randi() % (names.first as Array).size()], names.last[dice.randi() % (names.last as Array).size()]]
 	(d.list as Array).append({"n": int(d.next), "name": name_, "tier": k, "ready": now + float(t.hours) * 3600.0, "burned": false})
+	if not from.is_empty():                # somebody misses it, sooner or later
+		(d.list as Array)[-1].of = int(from.of)
+		if bool(from.told):
+			(d.list as Array)[-1].told = true
 	d.next = int(d.next) + 1
 	return ""
 

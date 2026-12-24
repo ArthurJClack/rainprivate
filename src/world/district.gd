@@ -42,11 +42,12 @@ const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
 const CarLife := preload("res://src/vehicles/life/life.gd")
+const Pockets := preload("res://src/crime/pockets.gd")
 const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -75,6 +76,7 @@ var clothes: Clothes = null        # who wears what
 var security: Security = null      # whose the parked cars are, and their locks
 var theft: Theft = null            # cloners, trackers, cars of one's own
 var life: CarLife = null           # fuel, tires, plates, tint
+var pockets: Pockets = null        # wallets, phones and keys of other people
 var impound: Impound = null        # where cars may stand, and where they go otherwise
 var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
@@ -223,6 +225,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 				burglary.setup(interiors, minds, holdup, props)
 				burglary.police = police
 				to.add_child(burglary)
+			pockets = Pockets.new()
+			for part: String in ["players", "residents", "minds", "tempers", "security", "burglary", "police", "weather"]:
+				pockets.set(part, get(part))
+			to.add_child(pockets)
 			stashes = Stashes.new()
 			stashes.setup(left, loads, places)
 			stashes.inside = interiors

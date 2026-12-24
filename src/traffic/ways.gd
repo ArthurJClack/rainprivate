@@ -82,13 +82,13 @@ func near(at: Vector3, r: float) -> bool:
 					var q: Vector3 = p.at(s)[0]
 					var key := Vector2i(floori(q.x / 3.0), floori(q.z / 3.0))
 					if not _grid.has(key):
-						_grid[key] = PackedVector3Array()
-					(_grid[key] as PackedVector3Array).append(q)
+						_grid[key] = []
+					(_grid[key] as Array).append(q)      # not a packed one: `as` makes a copy of those
 					s += 1.5
 	var c := Vector2i(floori(at.x / 3.0), floori(at.z / 3.0))
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			for q: Vector3 in _grid.get(c + Vector2i(dx, dz), PackedVector3Array()):
+			for q: Vector3 in _grid.get(c + Vector2i(dx, dz), []):
 				if absf(q.y - at.y) < 2.5 and Vector2(q.x - at.x, q.z - at.z).length_squared() < r * r:
 					return true
 	return false

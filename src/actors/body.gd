@@ -111,6 +111,8 @@ var nooks: Object = null           # holes to dig, loose bricks: src/items/stash
 var fuel: Object = null            # what is spilled and burns: src/world/liquids.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
 var spoils: Object = null          # drawers, safes, alarm panels: src/interiors/burglary.gd
+var latch: Dictionary = {}         # front doors whose key we have, and
+var dip := false                   #   a hand in somebody's pocket: src/crime/pockets.gd
 var pick := 0.0                    # 0 .. 1 of a front door's lock
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
@@ -769,7 +771,11 @@ func _use() -> bool:
 	if g >= 0:
 		var to: Vector3 = (gates.call(&"handle", g) as Vector3) - at()
 		if bool(gates.call(&"locked", g)) and not bool(gates.call(&"from_inside", g, at())):
-			if gates.call(&"pickable", g):
+			if latch.has(g):
+				yaw = atan2(-to.x, -to.z)
+				if not again:
+					gates.call(&"picked", g)
+			elif gates.call(&"pickable", g):
 				_held_door = g
 				_held_for = 0.0
 				yaw = atan2(-to.x, -to.z)
@@ -926,7 +932,7 @@ func choices() -> Array:
 		out.append({"act": "use" if o_.is_empty() or float(o_.s) > 0.0 or String(o_.get("key", "")) != "" else "", "text": say, "hold": not o_.is_empty() and float(o_.s) > 0.0, "at": where})
 		var g := _gate()
 		if g >= 0 and say == "KICK IN" and gates.call(&"pickable", g):
-			out[-1].text = "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
+			out[-1].text = "UNLOCK IT" if latch.has(g) else "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
 	if mode == Mode.HANG:
 		out.append({"act": "jump", "text": "CLIMB UP", "hold": false, "at": Vector3.INF})
 		out.append({"act": "crouch", "text": "LET GO", "hold": false, "at": Vector3.INF})

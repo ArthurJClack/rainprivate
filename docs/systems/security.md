@@ -26,4 +26,4 @@ because a car with someone in it isn't locked.
 
 Newer cars, trackers and selling them: theft.md.
 
-**Not yet**: taking a clamp off without the key, pickpocketing keys (2.15), plates (2.14).
+**Not yet**: taking a clamp off without the key. Keys from pockets: pockets.md. Plates: carlife.md.

@@ -168,6 +168,19 @@ func give_key(peer: int, id: int) -> void:
 		_tell_keys(peer)
 
 
+## Taken away again, whoever holds it.
+func take_key(key: String, id: int) -> void:
+	((Game.state.people.get_or_add("keys", {}) as Dictionary).get(key, []) as Array).erase(id)
+	for peer: int in players.bodies:
+		if Wallet.key_of(peer) == key:
+			_tell_keys(peer)
+
+
+## The one that belongs to that life, or null.
+func car_of(slot: int) -> Cars.Row:
+	return cars.rows.get(int(_owned.get(slot, 0)))
+
+
 ## Someone with their hands up is told to hand it over.
 func _asked(peer: int, l: Life, what: String) -> void:
 	if what != "threaten" or l.gesture != Residents.HANDS or not _owned.has(l.one.slot):

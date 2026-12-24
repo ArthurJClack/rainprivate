@@ -219,7 +219,7 @@ func write(peer: int, tick: int, room: int) -> PackedByteArray:
 		var id: int = o[1]
 		var s: Seg = _segs[id]
 		if b.get_size() + 26 + s.extra.size() > room:
-			v.dirty[id] = minf(float(v.dirty[id]) * 1.5, 1e6)
+			v.dirty[id] = minf(float(v.dirty[id]) * (1.5 if int(v.known[id]) == Interest.Ring.FULL else 1.15), 1e6)
 			continue
 		_put(b, id, s, tick, int(v.enter.get(id, -1)))
 		v.dirty.erase(id)

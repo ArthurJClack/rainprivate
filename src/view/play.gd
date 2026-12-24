@@ -40,6 +40,7 @@ const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const Life := preload("res://src/vehicles/life/life.gd")
+const Pockets := preload("res://src/crime/pockets.gd")
 const Impound := preload("res://src/vehicles/life/impound.gd")
 const LifeView := preload("res://src/view/car_life_view.gd")
 const Beacons := preload("res://src/view/beacons.gd")
@@ -127,6 +128,7 @@ var police_hud := hud.police
 var theft_hud := hud.theft
 var life: Life = null              # fuel, plates, tint: src/vehicles/life/life.gd
 var impound: Impound = null
+var pockets: Pockets = null        # other people's
 var theft: Theft = null            # cloners, trackers, cars of one's own
 var garage: Garage = null          # who buys cars
 var phone: Phone = null            # everybody's
@@ -169,6 +171,9 @@ var _near_at := Vector3.ZERO
 var _hurt_car := 0.0               # s since a crash that counts, down to 0
 var _pulled := 0.0                 # s, the same since a patrol car wanted us to stop
 var _talk := 0                     # who we are talking to
+var _dip: Dictionary = {}          # whose pocket is in reach: {id, what, at}
+var _press := 0.0                  # s use has been held there,
+var _tapped := false               #   and it was only a tap: talk to them
 var _on := false                   # someone is under the crosshair
 
 
@@ -215,6 +220,8 @@ func _ready() -> void:
 		chores.fleet = fleet
 		chores.life = life
 		life.noted.connect(hud.story.note)
+		if pockets != null:
+			pockets.noted.connect(hud.story.note)
 		world.add_child(chores)
 	if police != null:
 		chases = PursuitView.new()
@@ -635,6 +642,7 @@ func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 # ---------------------------------------------------------------------------------------------------------- talking
 ## Who stands in front of us, and what we say to them. E starts it, then 1 to 5 or the d-pad.
 func _converse(me: Body) -> void:
+	_fingers(me)
 	var best := 0
 	var least := Minds.TALK_FAR if _talk != 0 else 2.6
 	if not Controls.phone and me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
@@ -668,7 +676,7 @@ func _converse(me: Body) -> void:
 	if _near == 0:
 		return
 	if _talk == 0:
-		if me.prompt() == "" and Controls.hit("use"):
+		if me.prompt() == "" and (Controls.hit("use") and _dip.is_empty() or _tapped):
 			_talk = _near
 			if _near == Garage.id():
 				garage.page = ""
@@ -704,6 +712,69 @@ func _converse(me: Body) -> void:
 	for i in range(1, Minds.SAYS.size()):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
+
+
+## Whose pocket can we get at, and the hand in it: hold use at their back, let go on the green. A tap still talks.
+func _fingers(me: Body) -> void:
+	_tapped = false
+	if pockets == null:
+		return
+	var busy := not pockets.mine.is_empty()
+	var was := _dip
+	_dip = {}
+	if (_talk == 0 or busy) and not Controls.phone and me.health > 0.0 and me.mode == Body.Mode.GROUND and (busy or me.prompt() == ""):
+		var tick := players.view_tick()
+		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
+		var least := 1.9
+		for id: int in people.shown:
+			if busy and id != int(pockets.mine.id) or not Players.is_city(id) or Police.Officer.is_one(id) or Cast.is_one(id) or Runs.is_one(id) or not Game.people.has(id):
+				continue
+			var p := Game.people.position(id, tick)
+			var x := Game.people.extra(id)
+			var at := Vector3(p[0], p[1], p[2])
+			var to := (at - me.at()) * Vector3(1, 0, 1)
+			if to.length() > least and not busy or x.size() != Players.LOOKS or not busy and to.length() > 0.3 and to.normalized().dot(dir) < 0.4:
+				continue
+			var gone := int(pockets.bare.get(id, 0))
+			var easy := combat.is_down(id) or x[5] & 15 == Pockets.Residents.HANDS
+			var what := "wallet" if easy and gone != 7 else ("" if easy else Pockets.in_reach(me, at, x[0] / 256.0 * TAU, gone))
+			if what != "" or busy:
+				least = to.length()
+				_dip = {"id": id, "what": what, "easy": easy, "at": at + Vector3.UP * (0.25 if combat.is_down(id) else 0.95)}
+	var at_ := Vector2.INF
+	if busy:
+		if not Controls.held("use"):
+			if bool(pockets.mine.loose):
+				pockets.leave()
+			else:
+				pockets.finish()
+		elif not _dip.is_empty():
+			var q := world.from_world(_dip.at.x, _dip.at.y, _dip.at.z)
+			if not cam.is_position_behind(q):
+				at_ = cam.unproject_position(q)
+		_press = 9.0
+	elif not _dip.is_empty() and Controls.held("use"):
+		if Controls.hit("use"):
+			_press = 0.0
+		var before := _press
+		_press += get_process_delta_time()
+		if before <= 0.2 and _press > 0.2:
+			pockets.begin(int(_dip.id), String(_dip.what))
+	else:
+		_tapped = _press > 0.0 and _press <= 0.2 and not was.is_empty() and _near != 0
+		_press = 0.0
+	hud.dip.tell(pockets.mine, at_)
+
+
+func _dip_prompts(list: Array) -> void:
+	var p := world.from_world(_dip.at.x, _dip.at.y, _dip.at.z)
+	if cam.is_position_behind(p):
+		return
+	var at := cam.unproject_position(p)
+	if not pockets.mine.is_empty():
+		list.append({"act": "", "text": "GOING THROUGH THEIR POCKETS" if bool(pockets.mine.loose) else "LET GO ON THE GREEN", "hold": false, "at": at})
+	elif players.mine().prompt() == "" and _dip.what != "":
+		list.append({"act": "use", "text": "GO THROUGH THEIR POCKETS" if bool(_dip.easy) else "HOLD TO LIFT THE " + String(Pockets.table().pockets[_dip.what].name), "hold": true, "at": at})
 
 
 ## In a robbery: what is still needed.
@@ -766,7 +837,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and (life == null or life.board.is_empty()) and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and _board().is_empty() and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster"):
 		controls.slot = 0
@@ -847,6 +918,8 @@ func _doing(me: Body) -> Dictionary:
 	add.call("plate", ground and me.prompt().contains("PLATE"))
 	add.call("station", life != null and ground and not life._site_at(me.at()).is_empty())
 	add.call("held", life != null and ground and not life._site_at(me.at()).is_empty() and life._site_at(me.at()).kind == "impound")
+	add.call("pocket", not _dip.is_empty() and not bool(_dip.easy))
+	add.call("pockets", pockets != null and not pockets.items.is_empty() and ground)
 	add.call("leans", me.mode == Body.Mode.RIDE and me.spot > 0 and me.arms.armed())
 	add.call("dark", r != null and r.car != null and weather.gloomy and r.car.light_mode == 0)
 	add.call("carry", me.holds != 0 and loads != null)
@@ -901,6 +974,10 @@ func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet:
 func _pick_from_board(me: Body) -> void:
 	if life == null:
 		return
+	if pockets != null and (me.mode == Body.Mode.RIDE or me.health <= 0.0):
+		pockets.open = false
+	if Controls.hit("stash") and me.mode == Body.Mode.GROUND and pockets != null:
+		pockets.show()
 	if Controls.hit("stash") and me.mode == Body.Mode.RIDE and me.way_t >= 1.0:
 		life.ask("stash")
 	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and Controls.hit("say_1"):
@@ -908,11 +985,21 @@ func _pick_from_board(me: Body) -> void:
 		return
 	if _talk != 0 or police != null and not police.window.is_empty():
 		return
-	var list: Array = life.board.get("list", [])
+	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
-			life.ask(String(list[i][0]))
+			if life.board.is_empty():
+				pockets.ask(String(list[i][0]))
+			else:
+				life.ask(String(list[i][0]))
 			return
+
+
+## What there is to pick from: a counter first, then what is in our own pockets.
+func _board() -> Dictionary:
+	if life != null and not life.board.is_empty():
+		return life.board
+	return pockets.board() if pockets != null else {}
 
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.
@@ -1005,7 +1092,9 @@ func _tell_car(delta: float, me: Body) -> void:
 				continue
 			c.at = cam.unproject_position(p)
 		list.append(c)
-	if _near != 0:
+	if not _dip.is_empty():
+		_dip_prompts(list)
+	if _near != 0 and (pockets == null or pockets.mine.is_empty()):
 		_talk_prompts(list)
 	elif not controls.riding:
 		var where := clothes.place(me)
@@ -1014,9 +1103,10 @@ func _tell_car(delta: float, me: Body) -> void:
 			var p := world.from_world(g.x, g.y, g.z)
 			if where == Clothes.Place.SHOP or not cam.is_position_behind(p):
 				list.append({"act": "outer", "text": ["", "CHANGE CLOTHES", "CHANGE CLOTHES", "TRY SOMETHING ON"][where], "hold": false, "at": cam.unproject_position(p) if where != Clothes.Place.SHOP else Vector2.INF})
-	elif life != null and not life.board.is_empty() and _talk == 0:
-		list.append({"act": "", "text": String(life.board.title), "hold": false, "at": Vector2.INF})
-		var on: Array = life.board.list
+	if not _board().is_empty() and _talk == 0:
+		var board := _board()
+		list.append({"act": "", "text": String(board.title), "hold": false, "at": Vector2.INF})
+		var on: Array = board.list
 		for i in on.size():
 			list.append({"act": "say_%d" % (i + 1) if String(on[i][0]) != "" else "", "text": on[i][1], "hold": false, "at": Vector2.INF})
 	if police != null and not police.window.is_empty():

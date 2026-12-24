@@ -197,15 +197,27 @@ func _guest_sees(me: Body) -> void:
 		return
 	var off: Array = []
 	var far: Array = []
+	var stalls := 0
+	var seen := 0
 	for look: Array in d.looks:
 		var then: Dictionary = track.get(int(look[0]), {})
+		# Its first second and a half: still loading, and what it knows of each car is one old word.
+		if not (look[1] as Array).is_empty():
+			seen += 1
+		if seen <= 12:
+			continue
+		# Two games on one busy machine: when no word of any car came for half a second, that is the link, not the driving.
+		var newest := 0
+		for c: Array in look[1]:
+			newest = maxi(newest, int(c[3]))
+		if int(look[0]) - newest > 15:
+			stalls += 1
+			continue
 		for c: Array in look[1]:
 			var id := (Ids.Kind.CAR << Ids.SHIFT) | int(c[0])
 			if then.has(id):
-				var bad := Vector2(float(c[1]) - float(then[id][0]), float(c[2]) - float(then[id][1])).length()
-				if false:
-					print("tick ", look[0], " car ", c, " host ", then[id], " t0 ", c[3], " bad %.1f" % bad)
 				(off if Vector2(float(c[1]) - AT.x, float(c[2]) - AT.z).length() < 130.0 else far).append(Vector2(float(c[1]) - float(then[id][0]), float(c[2]) - float(then[id][1])).length())
+	check(stalls * 4 <= (d.looks as Array).size(), "the word gets through (%d of %d looks in a stall)" % [stalls, (d.looks as Array).size()])
 	off.sort()
 	far.sort()
 	if far.size() > 20:

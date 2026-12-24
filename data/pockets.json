@@ -1,0 +1,14 @@
+{
+	"_schema": "Picking pockets (src/crime/pockets.gd, docs/systems/pockets.md). reach = m, behind = how squarely one has to be at their back (1 straight behind). needle = s it takes from one end to the other. wide = [share of the dial that is good when their mind is elsewhere, when they are wide awake]. close = this far past the edge and they only feel something. mind = what makes them pay attention, summed up and cut to 0 .. 1: base, calm (times their calm, 1 = a calm one), stands, busy (talking, smoking), phone, crowd (each other person within 5 m, three at most), dark (at night, away from lamps), rain, seen (has looked at you just now), wary (felt a hand today), knows (has something on you), skill (yours, 0 .. 1). learn = skill from each one that works. body = s to go through the pockets of somebody who won't mind. pockets: what is where (side: -1 their left, 1 their right, 0 the middle), more = how much harder that is, notice = game hours until they miss it. phone / cards = worth in $ [from, to] by what they earn, told = share of that once it is reported. locks = game hours after that until their locks are changed. full = game hours until they carry a new one. valet: job titles that hold other people's car keys, cars = how many, far = m. told_papers = how well papers with their name still work after that.",
+	"reach": 1.25, "behind": 0.45, "needle": 1.05, "wide": [0.40, 0.10], "close": 0.09,
+	"mind": {"base": 0.42, "calm": -0.22, "stands": 0.10, "busy": -0.20, "phone": -0.24, "crowd": -0.05, "dark": -0.10, "rain": -0.05, "seen": 0.22, "wary": 0.35, "knows": 0.25, "skill": -0.35},
+	"learn": 0.045, "body": 1.6,
+	"pockets": {
+		"wallet": {"name": "WALLET", "side": 0, "more": 0.0, "notice": [2.0, 9.0]},
+		"phone": {"name": "PHONE", "side": 1, "more": 0.08, "notice": [0.4, 1.6]},
+		"keys": {"name": "KEYS", "side": -1, "more": 0.14, "notice": [2.0, 10.0]}
+	},
+	"phone": [45, 420], "cards": [25, 90], "told": 0.2, "locks": 6.0, "full": 30.0,
+	"valet": {"titles": ["porter"], "cars": 3, "far": 85.0},
+	"told_papers": 0.3
+}
