@@ -12,7 +12,9 @@ const WRAP := 256.0                # lattice points before the noise repeats: ke
 const FACES := ["concrete", "", "dirt", "planks", "concrete", "planks", "concrete", "concrete", "concrete"]
 
 static var offset := Vector2.ZERO  # world position of local zero (Origin keeps it)
-static var wetness := 0.45         # 0 dry .. 1 soaked. The weather sets it once there is one
+static var wetness := 0.45         # 0 dry .. 1 soaked. These three come from src/world/weather.gd
+static var pools := 0.8            # 0 none .. 1 every puddle full
+static var snow_line := 800.0      # m above the sea: snow from there on up
 static var _of: Dictionary = {}    # collider -> its one surface, or [kinds, place of the solid shape, grid]
 static var _names: PackedStringArray = []
 static var _fine: FastNoiseLite
@@ -29,6 +31,12 @@ static func name_of(row: int) -> String:
 static func surface(col: Object, shape: int, face: int, p: Vector3) -> String:
 	if col == null:
 		return "tarmac"
+	if p.y > snow_line and not (col is RigidBody3D):
+		return "snow_packed" if _lies(col, shape, face, p).begins_with("tarmac") else "snow"
+	return _lies(col, shape, face, p)
+
+
+static func _lies(col: Object, shape: int, face: int, p: Vector3) -> String:
 	var id := col.get_instance_id()
 	var known: Variant = _of.get(id)
 	if known == null:
@@ -98,10 +106,11 @@ static func hole(x: float, z: float, worn: float) -> float:
 
 ## m of standing water on a road here.
 static func pool(x: float, z: float) -> float:
-	var wet := smoothstep(0.1, 0.5, wetness)
-	if wet <= 0.0:
+	var full := smoothstep(0.0, 0.3, pools) * (1.0 - 0.21484375 * (1.0 - pools))
+	if full <= 0.0:
 		return 0.0
-	return smoothstep(0.66, 0.80, noise((x + offset.x) * 0.31 + 31.0, (z + offset.y) * 0.31 + 31.0)) * wet * POOL_DEEP
+	var edge := 0.82 - 0.2 * pools
+	return smoothstep(edge, edge + 0.14, noise((x + offset.x) * 0.31 + 31.0, (z + offset.y) * 0.31 + 31.0)) * full * POOL_DEEP
 
 
 ## wnoise in src/render/noise.gdshaderinc.

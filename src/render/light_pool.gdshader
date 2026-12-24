@@ -3,6 +3,7 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disable
 // Lamplight on the ground. UV runs -1..1 across the pool, COLOR is the lamp's color, `night` turns it on.
 
 uniform float night = 0.0;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 
 void vertex() {
 	// Drawn a little nearer than it is, so curbs and slopes don't cut it.
@@ -18,5 +19,5 @@ void vertex() {
 void fragment() {
 	float r = length(UV);
 	float k = max(1.0 - r, 0.0);
-	ALBEDO = COLOR.rgb * k * k * (0.35 + 0.65 * k) * 0.34 * night * 3.0 * exp(-length(VERTEX) * 0.0012);
+	ALBEDO = COLOR.rgb * k * k * (0.35 + 0.65 * k) * 0.34 * night * 3.0 * exp(-length(VERTEX) * (0.0012 + air.z));
 }

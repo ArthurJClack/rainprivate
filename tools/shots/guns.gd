@@ -54,7 +54,7 @@ func _go() -> void:
 		play.controls.yaw = d[1]
 		play.controls.pitch = d[2]
 		play.controls.first_person = o.get("first", false)
-		play.sky.set_night(d[3])
+		play.weather.hold(1.0 if d[3] else 13.0)
 		me.put(d[0])
 		play.players.read_input = func() -> Cmd: return Cmd.new()
 		get_viewport().disable_3d = true

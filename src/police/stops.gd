@@ -47,7 +47,7 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 	var why := ""
 	if float(_fast[peer]) > 0.7:
 		why = "speeding"
-	elif police.minds.night and v > 4.0 and r.look.size() > 16 and r.look[16] & 3 == 0:
+	elif police.minds.weather != null and police.minds.weather.dark and v > 4.0 and r.look.size() > 16 and r.look[16] & 3 == 0:
 		why = "lights"
 	elif police.loads != null and Loads.in_the_open(r.model) and police.loads.manifest.has(r.id) and police.dice.randf() < float(a.curious):
 		why = "cargo"

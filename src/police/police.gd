@@ -306,7 +306,7 @@ func _sees(e: Array, b: Body, sure: bool) -> float:
 	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
 	if b.mode == Body.Mode.RIDE:
 		at = b.at() + Vector3.UP * 0.95
-	var how := Senses.detail(eye, at, minds._light(at), minds.rain, float([1.0, 0.8, 0.55][b.stance]))
+	var how := Senses.detail(eye, at, minds._light(at), Senses.air, float([1.0, 0.8, 0.55][b.stance]))
 	if not sure:
 		how *= Senses.in_view(eye, float(e[3]), at)
 	if how < 0.04:

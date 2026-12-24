@@ -52,7 +52,7 @@ func _go() -> void:
 			continue
 		me.put(AT)
 		if s == "police_night":
-			play.sky.set_night(true)
+			play.weather.hold(1.0)
 		if s == "police_car":
 			me.put(AT + Vector3(-3.0, 0, -5.5))
 		await _load()
@@ -79,7 +79,7 @@ func _go() -> void:
 			await _wait(1.5)
 		await _take(s)
 		play.cars.remove(r.id)
-		play.sky.set_night(false)
+		play.weather.hold(13.0)
 	Game.close_world()
 	get_tree().quit()
 

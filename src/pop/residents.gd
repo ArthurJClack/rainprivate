@@ -16,6 +16,7 @@ const Strays := preload("res://src/pop/strays.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Weather := preload("res://src/world/weather.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
@@ -79,6 +80,7 @@ var players: Players
 var cars: Cars
 var strays: Strays
 var town: Town = null
+var weather: Weather = null
 var walks: Walks
 var folk: Folk
 var days: Days
@@ -191,6 +193,10 @@ func _leaves(l: Life) -> float:
 ## Off to step k, from step `was` or, without one, from where they stand.
 func _set_out(l: Life, was: Days.Step = null) -> void:
 	var s := l.plan[l.k]
+	if wet_out(l, s.act):               # not in this: home, until it is time for the next thing
+		s.act = Days.Act.HOME
+		s.place = l.one.home
+		s.with = -1
 	var inside := _way_out(l)
 	_leave_seat(l)
 	_work(l, -1)
@@ -359,6 +365,17 @@ func _vanish(l: Life) -> void:
 		_real.erase(l)
 		Game.people.drop(l.one.id)
 	l.told = []
+
+
+## Sitting about in the rain is not for everybody. Some don't mind a drizzle; nobody stays for a downpour.
+func wet_out(l: Life, act: int) -> bool:
+	return weather != null and act in [Days.Act.BENCH, Days.Act.RAIL, Days.Act.MEET, Days.Act.STROLL] \
+		and float(weather.values.rain) + maxf(float(weather.values.wind) - 9.0, 0.0) * 0.05 > 0.12 + 0.45 * fposmod(l.one.slot * 0.618, 1.0)
+
+
+## People walk faster in the rain.
+func hurry() -> float:
+	return 1.0 + 0.22 * float(weather.values.rain) if weather != null else 1.0
 
 
 # ------------------------------------------------------------------------------------------------ rooms one can look into
@@ -602,15 +619,22 @@ func _check(l: Life) -> void:
 			return
 		M.WALK:
 			_rank(l)
+			if not l.fled and l.scared <= 0.0 and l.nook.is_empty() and wet_out(l, l.plan[l.k].act):
+				_set_out(l)            # turns round
+				return
 			if l.tier == Tier.ABSTRACT:
 				var s := (Clock.tick_count - l.last) * Clock.DT
 				l.last = Clock.tick_count
-				_advance(l, s * l.one.pace)
+				_advance(l, s * l.one.pace * hurry())
 			return
 	if l.mode == M.OUT:
 		_rank(l)
 		if l.held > 0.0:
 			return
+	if l.mode == M.OUT and l.k < l.plan.size() - 1 and wet_out(l, l.plan[l.k].act):
+		l.plan[l.k].until = minf(l.plan[l.k].until, now)       # here it comes
+		if l.plan[l.k + 1].place == l.plan[l.k].place:         # met at the door: in they go
+			l.plan[l.k + 1].at = minf(l.plan[l.k + 1].at, now)
 	# Several steps can end at once when a day was short.
 	if now < _leaves(l):
 		return
@@ -686,7 +710,7 @@ func _walk(l: Life, dt: float) -> void:
 	var a := l.pts[l.i]
 	var b := l.pts[l.i + 1]
 	var long := maxf(a.distance_to(b), 0.001)
-	var v := l.one.pace * l.slow
+	var v := l.one.pace * l.slow * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.scared > 0.0:
 		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0)

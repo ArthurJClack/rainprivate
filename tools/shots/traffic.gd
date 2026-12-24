@@ -35,7 +35,7 @@ func _go() -> void:
 		me.put((shot[0] as Vector3) + Vector3.UP * 0.2)
 		play.controls.yaw = shot[1]
 		play.controls.pitch = -0.08
-		play.sky.set_night(shot[3])
+		play.weather.hold(1.0 if shot[3] else 13.0)
 		var t0 := Time.get_ticks_msec()
 		await get_tree().create_timer(1.0).timeout
 		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 40_000:

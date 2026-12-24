@@ -4,7 +4,7 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 
 uniform float night = 0.0;
-uniform float wetness = 0.45;
+global uniform float wetness;
 const vec3 ROOM = vec3(5.0, 3.1, 4.0);  // m along the wall, up, deep
 varying vec3 at;
 varying vec3 look;

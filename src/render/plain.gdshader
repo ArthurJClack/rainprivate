@@ -1,11 +1,18 @@
 shader_type spatial;
 // One layer of the road set on anything with UVs in meters: sidewalks, bridge decks, piers.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
 
 uniform float layer = 3.0;
-uniform float wetness = 0.45;
+global uniform float wetness;
 uniform float wet_response = 0.5;
+
+varying vec3 wp;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
 	float d = length(VERTEX);
@@ -13,6 +20,7 @@ void fragment() {
 	float big = vnoise(UV * 0.31) * 0.6 + vnoise(UV * 0.09 + 4.0) * 0.4;
 	float wet = wetness * wet_response * smoothstep(0.25, 0.75, big);
 	ALBEDO = m.color * (0.30 + 0.26 * big) * COLOR.rgb * (1.0 - 0.45 * wet);
+	ALBEDO = mix(ALBEDO, SNOW, snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
 	ROUGHNESS = mix(m.rough, 0.4, wet);
 	SPECULAR = 0.3;
 	AO = m.ao;

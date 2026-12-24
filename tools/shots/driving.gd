@@ -49,7 +49,7 @@ func _go() -> void:
 		var me = play.players.mine()
 		press[0] = 0
 		me.put(AT + Vector3(-1.5, 0.1, 0.5))
-		play.sky.set_night(o.get("night", false))
+		play.weather.hold(1.0 if o.get("night", false) else 13.0)
 		var t0 := Time.get_ticks_msec()
 		await get_tree().create_timer(0.8).timeout
 		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 40_000:

@@ -11,7 +11,7 @@ uniform vec3 stripe = vec3(0.0);
 uniform vec4 lamps = vec4(0.0);         // head, tail, left, right: 0 .. 1, brakes push the tail to 2
 uniform vec4 more = vec4(0.0);          // reverse, dash light, brake, dirt
 uniform vec4 dials = vec4(0.0);         // speed and revs as a share of the scale, where red starts, fuel
-uniform float wetness = 0.45;
+global uniform float wetness;
 uniform int dead = 0;                    // lamps that are broken: head left, right, tail left, right
 uniform bool many = false;              // one of a MultiMesh: INSTANCE_CUSTOM = paint, and lamps as bits
 varying flat float what;

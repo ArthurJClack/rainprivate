@@ -4,7 +4,8 @@ render_mode cull_disabled, depth_draw_opaque;
 // it: a windshield cracks and stays, the others are whole or crumbs.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/dents.gdshaderinc"
-uniform float wetness = 0.45;
+global uniform float wetness;
+global uniform vec4 air;                // wind to x, wind to z, haze, rain
 uniform float tint = 0.5;
 uniform int panes = 0;                  // 2 bits each: whole, cracked, gone
 varying vec3 rest;
@@ -48,6 +49,10 @@ void fragment() {
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	float d = length(VERTEX);
 	float drops = smoothstep(0.70, 0.80, vnoise(vec2(rest.x * 70.0 + rest.z * 60.0, rest.y * 62.0))) * wetness * fade(d, 1.5, 7.0);
+	// Rain runs down it.
+	float lane = floor(rest.x * 38.0 + rest.z * 34.0);
+	float run = fract(rest.y * 1.7 + TIME * (0.25 + 0.5 * h21(vec2(lane, 3.0))) + h21(vec2(lane, 9.0)));
+	drops = max(drops, smoothstep(0.90, 0.99, run) * step(0.62, h21(vec2(lane, floor(TIME * 0.4 + h21(vec2(lane, 5.0)))))) * min(air.w * 2.0, 1.0) * fade(d, 1.5, 7.0));
 	ALBEDO = mix(vec3(0.012, 0.016, 0.016), vec3(0.25, 0.27, 0.28), drops * 0.35);
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.7;

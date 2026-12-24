@@ -66,6 +66,7 @@ var rng: RandomNumberGenerator
 var trips: Array[Trip] = []
 var things: Array[Thing] = []
 var want := 0
+var pace := 1.0                    # times that in this weather
 var time := 0.0                    # s, what the lights go by
 var eyes := PackedVector3Array()   # where players are
 var _on: Dictionary = {}           # piece -> its trips, the first in front
@@ -267,7 +268,7 @@ func _move(t: Trip, dt: float) -> void:
 	t.scared -= dt
 	t.horn -= dt
 	var on_way := t.duty == 2
-	var top := p.speed * t.mood * rush
+	var top := p.speed * t.mood * rush * pace
 	if on_way:
 		top = p.speed * (1.3 if p.turn else 1.75)
 		t.round_ -= dt

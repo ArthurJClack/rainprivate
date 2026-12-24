@@ -17,6 +17,7 @@ var _t0 := 0
 
 func _ready() -> void:
 	Under.wetness = 0.0
+	Under.pools = 0.0
 	check(Native.available(), "the compiled core loads and agrees with the scripts: " + Native.status())
 	note(Native.status())
 	drives = JSON.parse_string(FileAccess.get_file_as_string("res://tools/tests/data/car_drives.json"))

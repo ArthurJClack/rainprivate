@@ -65,3 +65,19 @@ world_offset={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+wetness={
+"type": "float",
+"value": 0.45
+}
+pools={
+"type": "float",
+"value": 0.8
+}
+snow_line={
+"type": "float",
+"value": 800.0
+}
+air={
+"type": "vec4",
+"value": Vector4(3, 2, 0, 0)
+}

@@ -38,7 +38,7 @@ func _go() -> void:
 	for s: String in SHOTS:
 		if not want.is_empty() and not want.has(s):
 			continue
-		play.sky.set_night(s == "store_night")
+		play.weather.hold(1.0 if s == "store_night" else 13.0)
 		cmd.slot = 0
 		cmd.buttons = 0
 		play.controls.slot = 0

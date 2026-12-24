@@ -22,7 +22,7 @@ LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
 FIXED_FPS = {"origin": 60, "player": 60, "moves": 60, "doors": 60, "car": 60}
 # These measure time or host on the game's port, so each runs with the machine to itself. The rest run three at once.
-ALONE = {"join", "city", "minds", "police_v0", "smuggle_v0", "holdup", "hud", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
+ALONE = {"join", "city", "minds", "police_v0", "smuggle_v0", "holdup", "hud", "weather", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
 # These compare pictures and need a window (or xvfb on a server); without either they skip that part.
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.
@@ -95,6 +95,9 @@ def data_check():
             ok = False
             print("data           FAIL  %s: %s" % (os.path.relpath(p, ROOT), e), flush=True)
     return ok
+
+
+os.environ["RAINSHADOW_STILL"] = "1"     # the same dry noon every time; weather_test lets the weather change by itself
 
 
 def main():

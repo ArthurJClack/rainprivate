@@ -5,6 +5,7 @@ extends Node
 ##   on rails   the row goes where its trip goes. Near a player it has a car like all others, frozen
 ##   derailed   something hit it: a real car from then on, with a driver who stops, waits, and tries to get back on the road
 
+const Weather := preload("res://src/world/weather.gd")
 const Traffic := preload("res://src/traffic/traffic.gd")
 const Ways := preload("res://src/traffic/ways.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -24,6 +25,7 @@ var graph: Ways.Graph
 var traffic: Traffic = null        # host only
 var busy := 1.0                    # times the usual traffic; set_busy()
 var night := false                 # lights on
+var weather: Weather = null
 var wrecks: Array = []             # rows with a Driver, or left behind by one
 var _sweep := 0.0
 var _still: Dictionary = {}        # car -> [where, its circles], for those that stand
@@ -133,6 +135,9 @@ func _tick(dt: float) -> void:
 		traffic.want = _wanted()
 	_look()
 	_in_the_way()
+	if weather != null:                # lights on, and nobody races in a downpour or a fog
+		night = weather.gloomy
+		traffic.pace = 1.0 - 0.20 * float(weather.values.rain) - 0.35 * float(weather.values.fog)
 	traffic.time = now() - dt
 	traffic.step(dt)
 	for t in traffic.trips:

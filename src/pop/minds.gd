@@ -7,6 +7,7 @@ extends Node
 ## each one who gets through on the phone a `crime_reported`. A witness who is held at gunpoint, scared off or paid doesn't call.
 
 const Residents := preload("res://src/pop/residents.gd")
+const Weather := preload("res://src/world/weather.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Talk := preload("res://src/pop/talk.gd")
@@ -57,8 +58,7 @@ var cars: Cars
 var doors: Doors = null
 var memory: Memory
 var talk: Talk
-var rain := 0.0                    # 0 .. 1, until there is weather (1.15)
-var night := false
+var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
 var busy: Dictionary = {}          # Life -> true: somebody else decides what they do (src/crime/holdup.gd)
 var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector2]
@@ -139,14 +139,15 @@ func _where(l: Life) -> Vector3:
 
 
 func _light(at: Vector3) -> float:
-	if not night:
+	var day := weather.daylight if weather != null else 1.0
+	if day > 0.98:
 		return 1.0
 	var near: Array = []
 	var c := Vector2i((Vector2(at.x, at.z) / 32.0).floor())
 	for x in range(-1, 2):
 		for y in range(-1, 2):
 			near.append_array(lamps.get(c + Vector2i(x, y), []))
-	return Senses.lit(at, near)
+	return maxf(Senses.lit(at, near), day)
 
 
 ## How well someone sees a player right now, walls included. turned: they know where to look.
@@ -154,7 +155,7 @@ func sees(l: Life, b: Body, turned: bool = false) -> float:
 	var eye := _where(l) + Vector3.UP * (1.62 if l.seat < 0 else 1.2)
 	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
 	var small: float = [1.0, 0.8, 0.55][b.stance]
-	var how := Senses.detail(eye, at, _light(at), rain, small)
+	var how := Senses.detail(eye, at, _light(at), Senses.air, small)
 	if not turned:
 		how *= Senses.in_view(eye, l.look, at)
 	if b.mode == Body.Mode.RIDE:
@@ -243,7 +244,7 @@ func deed(what: String, by: int, at: Vector3, loud: float = -1.0) -> void:
 		if l.tier == Residents.Tier.ABSTRACT:
 			continue
 		var d := _where(l).distance_to(at)
-		var heard := d < loud
+		var heard := Senses.hears(d, loud, false)
 		if d > maxf(loud, Senses.FAR) or _glances.size() > 240:
 			continue
 		var g := Glance.new()
@@ -417,7 +418,7 @@ func _notice(l: Life) -> void:
 				return
 		if l.gesture == Residents.HANDS or d > 16.0 or _rays >= RAYS:
 			continue
-		var how := Senses.detail(l.at, b.at(), _light(b.at()), rain) * Senses.in_view(l.at, l.look, b.at())
+		var how := Senses.detail(l.at, b.at(), _light(b.at()), Senses.air) * Senses.in_view(l.at, l.look, b.at())
 		if how < 0.3:
 			continue
 		if gun and _may(l, "gun", 25.0):

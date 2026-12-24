@@ -23,6 +23,7 @@ var spilt: Array = []
 
 func _ready() -> void:
 	Under.wetness = 0.0
+	Under.pools = 0.0
 	Game.open_world("props_test", 1)
 	Game.state.props.clear()
 	_go()

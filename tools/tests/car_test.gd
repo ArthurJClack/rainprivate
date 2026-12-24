@@ -26,6 +26,7 @@ var pad: StaticBody3D
 
 func _ready() -> void:
 	Under.wetness = 0.0
+	Under.pools = 0.0
 	Game.open_world("car_test", 1)
 	add_child(world)
 	world.focus = Node3D.new()
@@ -228,6 +229,7 @@ func _hit_by() -> void:
 ## In Arcade a wet corner taken too fast is a slide that ends pointing the right way.
 func _slides() -> void:
 	Under.wetness = 0.6
+	Under.pools = 0.8
 	for id: String in ["vandal", "kite", "marquess"]:
 		var r := await _in(id, "arcade")
 		var c := r.car
@@ -253,6 +255,7 @@ func _slides() -> void:
 		note("%s: %.0f degrees sideways in the wet, %.0f after letting go, %.0f m/s" % [id, most, left, c.speed])
 		check(most < 75.0 and left < 8.0 and c.speed > 4.0, "%s slides and catches itself in Arcade" % id)
 	Under.wetness = 0.0
+	Under.pools = 0.0
 
 
 ## Up 1st Avenue, right on a cross street, down 2nd, and back: 12 cars, one behind the other.

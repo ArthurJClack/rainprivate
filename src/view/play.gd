@@ -43,6 +43,8 @@ const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const RoomView := preload("res://src/view/rooms.gd")
+const Weather := preload("res://src/world/weather.gd")
+const Rain := preload("res://src/view/rain.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -89,6 +91,8 @@ var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var cargo := CargoView.new()
 var job_hud := hud.job
+var weather := Weather.new()
+var rain := Rain.new()
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -108,6 +112,7 @@ func _ready() -> void:
 	Controls.prepare()
 	sky = SkyView.new()
 	add_child(sky)
+	add_child(weather)
 	world = Origin.new()
 	add_child(world)
 	world.add_child(cam)
@@ -146,17 +151,20 @@ func _ready() -> void:
 	if players.spots.data.has("roads"):
 		town = Town.new()
 		town.setup(cars, players, players.spots.data.roads)
+		town.weather = weather
 		add_child(town)
 		if players.spots.data.has("blocks"):
 			var places := players.spots.data
 			residents = Residents.new()
 			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
 			residents.town = town
+			residents.weather = weather
 			var inside := Rooms.of(places, doors)
 			for r in inside:
 				residents.rooms[r.door] = r
 			add_child(residents)
 			minds = Minds.new()
+			minds.weather = weather
 			minds.setup(residents, combat, doors, places.get("props", []))
 			add_child(minds)
 			police = Police.new()
@@ -191,6 +199,8 @@ func _ready() -> void:
 	beacons.fleet = fleet
 	beacons.police = police
 	world.add_child(beacons)
+	rain.world = world
+	world.add_child(rain)
 	rooms.world = world
 	world.add_child(rooms)
 	cargo.fleet = fleet
@@ -283,7 +293,6 @@ func _process(delta: float) -> void:
 	if me == null:
 		return
 	if minds != null:
-		minds.night = sky.night
 		_converse(me)
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
@@ -293,8 +302,7 @@ func _process(delta: float) -> void:
 			drive.press(cars)
 	else:
 		_choose(me)
-	if Controls.hit("night"):
-		sky.set_night(not sky.night)
+	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
 	var scope := me.arms.armed() and float(gun.zoom) < SCOPED and me.arms.ads > 0.0
@@ -306,9 +314,8 @@ func _process(delta: float) -> void:
 	people.first = {"first": first, "scoped": scoped}
 	if first:
 		people.first.eye = cam.height()
-	fleet.night = sky.night
+	fleet.night = weather.gloomy
 	if town != null:
-		town.night = sky.night
 		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
@@ -332,6 +339,7 @@ func _process(delta: float) -> void:
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
 	sky.follow(cam.position)
+	_shower(delta, me, riding, first)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
@@ -345,6 +353,18 @@ func _process(delta: float) -> void:
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+
+
+## Rain and snow, but none in the car we sit in.
+func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
+	if riding:
+		var r: Cars.Row = cars.rows[me.ride]
+		var shape: Dictionary = Cars.Models.row(r.model).shape
+		var size := Vector3(float(shape.width), float(shape.height), float(shape.back) - float(shape.nose))
+		var xf := fleet.drawn(me.ride)
+		rain.update(delta, weather, cam.position, sky.tone, xf * Transform3D(Basis.IDENTITY, Vector3.UP * size.y * 0.5), size * 0.5, first)
+	else:
+		rain.update(delta, weather, cam.position, sky.tone)
 
 
 # ---------------------------------------------------------------------------------------------------------- talking
@@ -594,7 +614,7 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("gear_up", "SHIFT UP")
 		if not c.drivetrain.running and _seated > 2.0:
 			add.call("engine", "START THE ENGINE")
-		if sky.night and c.light_mode == 0:
+		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
 			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]]:
@@ -646,7 +666,7 @@ func _tell_map(delta: float, me: Body) -> void:
 			s.queue_redraw()
 	hud.small.marks = lookout.marks
 	hud.big.marks = lookout.marks
-	hud.small.head = Chart.clock(Clock.game_s)
+	hud.small.head = Chart.clock(Clock.game_s) + "  " + weather.word(at.y)
 	hud.small.street = lookout.street
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
 	if hud.small.visible:

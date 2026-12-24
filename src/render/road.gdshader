@@ -3,10 +3,14 @@ shader_type spatial;
 // Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch, 5 white paint (crosswalks),
 // 6 painted, all lanes one way.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
 
-uniform float wetness = 0.45;
+global uniform float wetness;
+global uniform float pools;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 global uniform vec2 world_offset;
+varying float high;
 varying vec2 spot;                     // world, for what the wheels feel: src/world/underfoot.gd has the same formulas
 varying flat float look;
 varying flat float oneway;
@@ -18,6 +22,7 @@ void vertex() {
 	stripe = step(4.5, UV2.y) - oneway;
 	look = oneway > 0.5 ? 0.0 : (stripe > 0.5 ? 4.0 : UV2.y);
 	half_w = UV2.x;
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + world_offset;
 }
 
@@ -83,16 +88,22 @@ void fragment() {
 			c = mix(c, vec3(0.42, 0.42, 0.40), max(side, dash) * wear * 0.8);
 		}
 		c = mix(c, vec3(0.40, 0.40, 0.38), stripe * smoothstep(0.22, 0.42, vnoise(UV * 5.0) * 0.6 + blotch * 0.4 + grain * 0.15) * 0.85);
-		low = max(low, smoothstep(0.66, 0.80, wnoise(spot * 0.31 + 31.0)));
+		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools, wnoise(spot * 0.31 + 31.0)));
 	}
 	
 	float wet = wetness * (loose ? 0.4 : 1.0);
-	float puddle = low * smoothstep(0.1, 0.5, wetness);
+	float puddle = low * smoothstep(0.0, 0.3, pools);
 	c *= 1.0 - 0.35 * wet;
 	rough = mix(rough, 0.55, wet);
 	c = mix(c, c * 0.5, puddle);
+	// Snow: two lanes of it driven flat and gray.
+	float white = snowed(vec3(spot.x, high, spot.y), 1.0);
+	float tracks = exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.28, 2.0));
+	c = mix(c, SNOW * mix(0.92, 0.42, tracks) * (0.85 + 0.15 * grain), white * mix(1.0, 0.8, tracks));
+	puddle *= 1.0 - white;
+	rough = mix(rough, 0.8, white);
 	ALBEDO = c;
-	ROUGHNESS = mix(rough, 0.06, puddle);
+	ROUGHNESS = mix(rough, 0.07 + 0.16 * air.w, puddle);          // rain breaks the mirror
 	SPECULAR = mix(0.35, 0.5, max(wet, puddle));
 	AO = m.ao;
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle), VERTEX, UV, 0.8);

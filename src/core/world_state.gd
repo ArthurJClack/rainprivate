@@ -19,6 +19,7 @@ var cash: Dictionary = {}          # what each player character carries (src/eco
 var police: Dictionary = {}        # old cases (src/police/book.gd). The same goes for it
 var smuggling: Dictionary = {}     # who took which job (src/smuggling/runs.gd). The same goes for it
 var stores: Dictionary = {}        # what is in the registers (src/crime/holdup.gd). The same goes for it
+var weather: Dictionary = {}        # src/world/weather.gd. The same goes for it
 var remote := false                # someone else's world: nothing here gets saved, and no ids get minted
 
 
@@ -44,6 +45,8 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("smuggling", 1, func() -> Dictionary: return g.duplicate(true), func(d: Dictionary) -> void: g.assign(d))
 	var t := stores
 	save.register_section("stores", 1, func() -> Dictionary: return t.duplicate(true), func(d: Dictionary) -> void: t.assign(d))
+	var w := weather
+	save.register_section("weather", 1, func() -> Dictionary: return w.duplicate(true), func(d: Dictionary) -> void: w.assign(d))
 	save.register_section("clock", 1, Clock.snapshot, Clock.restore)
 
 
