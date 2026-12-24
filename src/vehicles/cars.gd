@@ -26,10 +26,11 @@ const Dents := preload("res://src/vehicles/dents.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const NEAR := 130.0                # m from a player within which a car is simulated
 const KEEP := 160.0
+const WIDE := 620.0                # m within which one is drawn and moved at all: `about`
 const REACH := 1.5                 # m to the spot beside a door
 const LOOK := 25                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
-const PARKED := 0.24               # share of the curbs that have a car
+const PARKED := 0.24               # share of the curbs that have a car; a map can say `parked`
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
 const PACKET := 53                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
@@ -94,6 +95,7 @@ class Row:
 var world: Origin
 var players: Players
 var rows: Dictionary = {}          # id -> Row
+var about: Dictionary = {}         # those of them that matter here and now: within WIDE of a player, or on their way
 var read_drive := Callable()       # (Car) -> what the local driver does, see Handling.drive
 var handling := Handling.new()
 var near_: Array = []              # rows with a car
@@ -102,7 +104,7 @@ var bumps := Bumps.new()
 var bodywork := Bodywork.new()
 var flood: RefCounted = load("res://src/vehicles/flood.gd").new()      # in the water
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
-var _turn := 0                     # which rows get looked at this step
+var _all: Array = []                # rows still to be looked at in this round of _near()
 var _step := 0
 var _bag: Array = []               # what stands at curbs, by how often
 var _mine := 0                     # the car we drive
@@ -175,14 +177,16 @@ func _open() -> void:
 			if not r.shape.restore(s.dents):
 				r.shape = null
 		_add(r)
-	if have.is_empty():
+	if have.is_empty() or bool(st.props.get("park", false)):
+		st.props.erase("park")
 		_park()
 
 
 func _park() -> void:
 	var rng := Game.state.rng.stream("cars")
+	var taken := rows.values()         # the ones that came along from a smaller town
 	for p: Dictionary in players.spots.data.get("parking", []):
-		if rng.randf() < PARKED:
+		if rng.randf() < float(players.spots.data.get("parked", PARKED)) and not taken.any(func(r: Row) -> bool: return Vector2(r.at.x - float(p.x), r.at.z - float(p.z)).length_squared() < 49.0):
 			park_at(p, rng)
 
 
@@ -219,11 +223,13 @@ func add(model: String, color: int, at: Vector3, yaw: float) -> Row:
 func take_in(r: Row) -> void:
 	r.look = trip_look(r, 0.0, 0.0, false)
 	rows[r.id] = r
+	about[r.id] = r
 	Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel, r.look, 5.0)
 
 
 func _add(r: Row) -> void:
 	rows[r.id] = r
+	about[r.id] = r
 	r.look = look(r)
 	if Net.is_host():
 		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, Vector3.ZERO, r.look, 6.0)
@@ -238,6 +244,7 @@ func remove(id: int) -> void:
 	r.pilot = null                 # it knows its car too: neither would ever be let go
 	r.trip = null
 	rows.erase(id)
+	about.erase(id)
 	bodywork.forget(id)
 	Game.cars.drop(id)
 	Game.state.entities.remove(id)
@@ -343,12 +350,14 @@ func _came(id: int) -> void:
 	r.at = Vector3(p[0], p[1], p[2])
 	_riders_of(r)
 	rows[id] = r
+	about[id] = r
 
 
 func _went(id: int) -> void:
 	if rows.has(id):
 		_drop_car(rows[id])
 		rows.erase(id)
+		about.erase(id)
 		bodywork.forget(id)
 
 
@@ -466,15 +475,21 @@ func of(peer: int) -> Row:
 
 ## Cars come to life close to a player, one a step and the closest first, and go back to being a few numbers.
 func _near(dt: float) -> void:
-	var list: Array = rows.values()
 	var eyes := PackedVector3Array()
 	for b: Body in players.bodies.values():
 		eyes.append(b.at())
 	var wanted := false
-	for n in mini(ceili(list.size() / 20.0), list.size()):
-		_turn = (_turn + 1) % list.size()
-		var r: Row = list[_turn]
+	for n in ceili(rows.size() / 20.0):
+		if _all.is_empty():
+			_all = rows.values()
+		var r: Row = _all.pop_back()
+		if not rows.has(r.id):
+			continue
 		var d := _off(r, eyes)
+		if d < WIDE:
+			about[r.id] = r
+		elif d > WIDE + 40.0 and r.car == null and r.trip == null and r.pilot == null and Net.is_host():
+			about.erase(r.id)          # parked somewhere else in town
 		if r.car == null and (d < NEAR or r.pilot != null):
 			wanted = true
 		elif r.car != null and d > KEEP and r.pilot == null and r.id != _mine:
@@ -482,16 +497,16 @@ func _near(dt: float) -> void:
 		elif r.car != null and Net.is_host():
 			_keep(r)
 	if wanted:
-		_make_closest(list, eyes)
+		_make_closest(eyes)
 	for r: Row in near_:
 		r.fresh += dt
 	_drift(dt)
 
 
-func _make_closest(list: Array, eyes: PackedVector3Array) -> void:
+func _make_closest(eyes: PackedVector3Array) -> void:
 	var best: Row = null
 	var least := INF
-	for r: Row in list:
+	for r: Row in about.values():
 		if r.car != null:
 			continue
 		var d := 0.0 if r.pilot != null else _off(r, eyes)
@@ -512,7 +527,7 @@ func _off(r: Row, eyes: PackedVector3Array) -> float:
 func _drift(dt: float) -> void:
 	var n := 0
 	var tick := players.view_tick()
-	for r: Row in rows.values():
+	for r: Row in about.values():
 		if r.trip != null:
 			r.moved += dt
 		elif r.car == null and not Net.is_host():

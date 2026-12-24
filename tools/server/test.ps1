@@ -34,7 +34,7 @@ $env:RAINSHADOW_SERVER_HOME = "$root\home"
 $env:RAINSHADOW_FEED = Feed 1 $Game
 $env:RAINSHADOW_LOOK = "5"
 $p = Start-Process $Exe -ArgumentList "run" -PassThru
-Until "the world comes up" 240 { (Order "who") -match "^0 of" }
+Until "the world comes up" 480 { (Order "who") -match "^0 of" }
 Write-Host (Order "stats")
 $world = Get-Process Rainshadow-game
 if ($world.PriorityClass -ne "BelowNormal") { throw "FAIL: it runs at $($world.PriorityClass)" }

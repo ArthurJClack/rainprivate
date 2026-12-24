@@ -1,5 +1,5 @@
 extends Control
-## What the police want from us: up to three shields, filled while they see us and blinking while they look, how the cuffs
+## What the police want from us: up to six shields, filled while they see us and blinking while they look, how the cuffs
 ## are going, and what just happened. Redraws on change.
 
 const VFont := preload("res://src/ui/vfont.gd")
@@ -55,8 +55,8 @@ func _draw() -> void:
 		_known(k)
 		var x := size.x - 40 * k
 		var y := 40 * k
-		for i in 3:
-			_shield(Vector2(x - (2 - i) * 34 * k, y), 13 * k, i < heat, bool(_now[2]))
+		for i in 6:
+			_shield(Vector2(x - (5 - i) * 27 * k, y), 10.5 * k, i < heat, bool(_now[2]))
 		var t := "THEY SEE YOU" if bool(_now[1]) else "THEY'RE LOOKING FOR YOU"
 		VFont.draw(self, Vector2(size.x - 26 * k - VFont.width(t, 10 * k), y + 24 * k), t, 10 * k, LOW if bool(_now[1]) else INK, 1.3 * k)
 		if not bool(_now[1]):
@@ -78,21 +78,30 @@ func _draw() -> void:
 	Cost.end(&"hud", t0)
 
 
-## Who is looking and what they go by, under the shields: what still fits us is bright, what we have changed since is crossed out.
+## Who is looking, why, what they go by and what would shake them, one box for each agency: what still fits us is bright, what
+## we have changed since is crossed out.
 func _known(k: float) -> void:
 	var y := 96.0 * k
 	var right := size.x - 26.0 * k
 	for a: Array in _now[5]:
 		var list: Array = a[2]
 		var h := 9.0 * k
-		var rows := maxi(list.size(), 1)
+		var rows := maxi(list.size(), 1) + 2
 		var t := "%s KNOWS" % a[0]
-		var wide := VFont.width(t, h)
+		var why := "FOR %s" % String(a[3]).to_upper()
+		var helps := String(a[4]).to_upper()
+		var many := (_now[5] as Array).size() > 1
+		var wide := maxf(maxf(VFont.width(t, h) + (int(a[1]) * 11 + 8) * k * float(many), VFont.width(why, h)), VFont.width(helps, h))
 		for r: Array in list:
 			wide = maxf(wide, VFont.width(String(r[0]), h))
-		draw_rect(Rect2(right - wide - 10 * k, y - 7 * k, wide + 18 * k, (22 + rows * 15) * k), DARK)
+		draw_rect(Rect2(right - wide - 10 * k, y - 7 * k, wide + 18 * k, (24 + rows * 15) * k), DARK)
 		VFont.draw(self, Vector2(right - VFont.width(t, h), y), t, h, BLUE, 1.3 * k)
-		y += 17 * k
+		if many:                       # their own heat, in small
+			for i in int(a[1]):
+				draw_rect(Rect2(right - wide + i * 11 * k, y + 1 * k, 7 * k, 7 * k), BLUE)
+		y += 15 * k
+		VFont.draw(self, Vector2(right - VFont.width(why, h), y), why, h, LOW, 1.3 * k)
+		y += 16 * k
 		if list.is_empty():
 			VFont.draw(self, Vector2(right - VFont.width("NOTHING YET", h), y), "NOTHING YET", h, Color(INK, 0.7), 1.3 * k)
 			y += 15 * k
@@ -103,7 +112,8 @@ func _known(k: float) -> void:
 			if not fits:
 				draw_line(Vector2(right - w - 2 * k, y + h * 0.5), Vector2(right + 2 * k, y + h * 0.5), Color(INK, 0.6), 1.3 * k)
 			y += 15 * k
-		y += 12 * k
+		VFont.draw(self, Vector2(right - VFont.width(helps, h), y + 1 * k), helps, h, Look.GO, 1.3 * k)
+		y += 28 * k
 
 
 func _shield(at: Vector2, r: float, on: bool, lit: bool) -> void:

@@ -34,7 +34,7 @@ func _ready() -> void:
 	m.shader = preload("res://src/render/signal.gdshader")
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 400, 8000))
+	custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
 		for p: Array in posts:

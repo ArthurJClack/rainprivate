@@ -24,6 +24,9 @@ var nodes: Array[Dictionary] = []
 var edges: Array[Dictionary] = []
 var lanes: Array[Dictionary] = []
 var closed: Dictionary = {}        # edge -> true
+const NEAR := 64.0                 # m, the squares near() sorts the roads into
+var near_box := Rect2i()
+var _near: Dictionary = {}         # square -> [[edge, piece of its line, m along it where that begins]]
 var _routers: Dictionary = {}      # profile name -> Router
 
 
@@ -79,6 +82,7 @@ func split_edge(i: int, seg: int, at: Vector3) -> int:
 
 ## Lanes, turns and signals from the nodes and edges. Call once, after the last edge.
 func finish() -> void:
+	_near.clear()
 	lanes.clear()
 	for i in edges.size():
 		var e := edges[i]
@@ -112,6 +116,25 @@ func finish() -> void:
 	for n in nodes.size():
 		_signal(n)
 	_routers.clear()
+
+
+## Which pieces of road lie in which square, sorted out the first time somebody asks.
+func near() -> Dictionary:
+	if not _near.is_empty() or edges.is_empty():
+		return _near
+	for i in edges.size():
+		var p: PackedVector3Array = edges[i].points
+		var run := 0.0
+		for k in p.size() - 1:
+			var t := [i, k, run]
+			run += p[k].distance_to(p[k + 1])
+			var a := Vector2i(floori(minf(p[k].x, p[k + 1].x) / NEAR), floori(minf(p[k].z, p[k + 1].z) / NEAR))
+			var b := Vector2i(floori(maxf(p[k].x, p[k + 1].x) / NEAR), floori(maxf(p[k].z, p[k + 1].z) / NEAR))
+			near_box = Rect2i(a, b - a) if _near.is_empty() else near_box.expand(a).expand(b)
+			for x in range(a.x, b.x + 1):
+				for z in range(a.y, b.y + 1):
+					(_near.get_or_add(Vector2i(x, z), []) as Array).append(t)
+	return _near
 
 
 func drivable(edge: int) -> bool:

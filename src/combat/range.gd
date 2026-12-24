@@ -20,6 +20,8 @@ var boxes: Array = []              # {at, yaw, size, material}: what bullets mee
 ## Null where there is none.
 static func load_map(map: String) -> RefCounted:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if d.get(map) is String:           # the same place on another map
+		map = d[map]
 	return new()._fill(d[map]) if d.has(map) else null
 
 

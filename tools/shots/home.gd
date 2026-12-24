@@ -48,7 +48,7 @@ func _go() -> void:
 		var to := Vector3.ZERO
 		if s == "home_csp":
 			for u: Police.Unit in play.police.units:
-				if not u.force.is_empty():
+				if not u.post.is_empty():
 					to = u.row.at
 					at = to + Vector3(4.2, 0.2, 7.0)
 		else:

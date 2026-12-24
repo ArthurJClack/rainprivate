@@ -37,16 +37,16 @@ func _go() -> void:
 		if not want.is_empty() and not want.has(s):
 			continue
 		var id := Players.id_of(1)
-		for c in play.police.book.cases.duplicate():
+		for c in play.police.cases():
 			play.police._end(c, false)
 		play.combat.wounds[id].mend()
 		cmd.slot = 0
 		cmd.buttons = 0
 		play.controls.slot = 0
 		if s == "police_station":
-			var out := Vector3(sin(play.police.door_yaw), 0, cos(play.police.door_yaw))
-			me.put(play.police.door + out * 9.0 + Vector3.UP * 0.2)
-			await _aim(cmd, play.police.door_yaw)
+			var out := Vector3(sin(play.police.forces[0].door_yaw), 0, cos(play.police.forces[0].door_yaw))
+			me.put(play.police.forces[0].door + out * 9.0 + Vector3.UP * 0.2)
+			await _aim(cmd, play.police.forces[0].door_yaw)
 			await _load()
 			await _take(s)
 			continue
@@ -65,7 +65,7 @@ func _go() -> void:
 			play.police._lose(u)
 			r.npc = true
 			play.police._man(u, r)
-			play.police._witness("killing" if s != "police_stop" else "threat", id, me, me.at(), 0, 0.9)
+			play.police._witness(u.force, "killing" if s != "police_stop" else "threat", id, me, me.at(), 0, 0.9)
 			play.police._assign(u, play.police.book.cases[0])
 			await _wait(0.4)
 			play.police._get_out(u)

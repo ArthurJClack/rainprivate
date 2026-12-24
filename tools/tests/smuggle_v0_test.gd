@@ -204,9 +204,9 @@ func _clear() -> void:
 	play.cars.read_drive = play.drive.read
 	for r: Dictionary in runs.runs.duplicate():
 		runs._drop(r, "over")
-	for c in police.book.cases.duplicate():
+	for c in police.cases():
 		police._end(c, false)
-	police.book.files.clear()
+	police.amnesty()
 	police.stops._rest.clear()
 	for u in police.units:
 		if u.row == null or u.state == S.BEAT:

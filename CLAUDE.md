@@ -23,7 +23,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
   `cars.tscn` of every car, `driving.tscn` of getting in and driving, `props.tscn` of what stands about and breaks, `traffic.tscn` of the traffic,
   `damage.tscn` of wrecked cars, `moves.tscn` of climbing, gates and carjacking, `city.tscn` of the residents through the day,
-  `minds.tscn` of talking and holding people up, `police.tscn` of the police, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars.
+  `minds.tscn` of talking and holding people up, `police.tscn` and `agencies.tscn` of the police, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars, `around.tscn` of the whole city from the street.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
@@ -53,5 +53,7 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 1.19 the first hour: ferry, Wren and Ike, hints, pause menu (docs/systems/story.md). 
 1.20 replays, bots, debug keys F4 to F8 (docs/systems/playtest.md). 
 1.21 locked cars: slim jims, windows, wires, alarms, owners (docs/systems/security.md; test `lock`).
-1.22 the always-on world server: accounts, journal, console, Windows service (docs/systems/server.md; test `server`). Phase 1 is done. Next: Phase 2.
+1.22 the always-on world server: accounts, journal, console, Windows service (docs/systems/server.md; test `server`). Phase 1 is done.
+Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_bake`, `city_life`). `waterfront` is the small map most tests use.
+2.2 three police agencies, files on suspects, heat 0 to 6 each (docs/systems/police.md; test `agencies`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

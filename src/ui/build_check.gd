@@ -1,13 +1,13 @@
 extends Node
-## `Rainshadow-game.exe -- --check`: walks an exported build into the waterfront and says if it got there. The release
+## `Rainshadow-game.exe -- --check`: walks an exported build into the city and says if it got there. The release
 ## workflow won't publish a build that doesn't print BUILD_CHECK OK. Does nothing without that argument.
 
 const Native := preload("res://src/vehicles/car/native/native.gd")
 const Voices := preload("res://src/view/voices.gd")
 const FLAG := "--check"
-const MAP := "waterfront"
+const MAP := "halloway"
 const FRAMES := 120                # played after the map opens
-const LIMIT := 240.0               # seconds, the first map build included
+const LIMIT := 480.0               # seconds, the first map build included
 
 var _left := FRAMES
 var _t := 0.0

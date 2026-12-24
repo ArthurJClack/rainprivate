@@ -141,12 +141,12 @@ func _tow() -> void:
 
 func _post() -> void:
 	var police: Police = play.police
-	police.book.files.clear()
+	police.amnesty()
 	police.agency.stops.search = 0.0
-	var list := police.units.filter(func(u: Police.Unit) -> bool: return not u.force.is_empty())
+	var list := police.units.filter(func(u: Police.Unit) -> bool: return not u.post.is_empty())
 	check(list.size() == 1, "one car of another agency")
 	var u: Police.Unit = list[0]
-	u.force.stops.search = 0.0         # no luck involved
+	u.force.row.stops.search = 0.0         # no luck involved
 	check(u.state == S.POST and u.row != null and u.row.npc, "parked at %s" % u.row.at.round())
 	var ramp := Vector2(-160.5, 420.0)
 	check(Vector2(u.row.at.x, u.row.at.z).distance_to(ramp) < 60.0, "by the ramp up to Route 9")

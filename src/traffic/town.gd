@@ -23,6 +23,7 @@ var cars: Cars
 var players: Players
 var graph: Ways.Graph
 var traffic: Traffic = null        # host only
+var _ways: Ways = null
 var busy := 1.0                    # times the usual traffic; set_busy()
 var night := false                 # lights on
 var weather: Weather = null
@@ -42,6 +43,9 @@ func _ready() -> void:
 	if not Net.is_host():
 		return
 	traffic = Traffic.new(Ways.new(graph), Game.state.rng.stream("traffic"))
+	traffic.keeps = func(t: Traffic.Trip) -> bool:
+		var r: Cars.Row = cars.rows.get(t.id)
+		return r != null and (r.keep or not r.riders.is_empty())
 	traffic.time = now()
 	traffic.came.connect(_came)
 	traffic.left.connect(_left)
@@ -57,7 +61,19 @@ func _ready() -> void:
 	Clock.tick.connect(_tick)
 
 
+## The lanes as something to drive on, on any machine: a guest has no traffic of its own but may ask for the way.
+func ways() -> Ways:
+	if traffic != null:
+		return traffic.ways
+	if _ways == null:
+		_ways = Ways.new(graph)
+	return _ways
+
+
 func _exit_tree() -> void:
+	if _ways != null:
+		_ways.close()
+		_ways = null
 	if traffic != null:
 		Clock.tick.disconnect(_tick)
 		traffic.left.disconnect(_left)
@@ -225,9 +241,9 @@ func _near_a_lane(list: Array[Traffic.Thing], half: float) -> bool:
 
 # ----------------------------------------------------------------------------------------------------------- off the rails
 ## A car of ours that starts out from here, null if somebody would see it appear (within `away` m) or there is no room.
-func send_out(model: String, p: Ways.Piece, s: float, away: float) -> Cars.Row:
+func send_out(model: String, p: Ways.Piece, s: float, away: float, color: int = 0) -> Cars.Row:
 	_look()
-	var t := traffic._start(p, s, away, model, 0)
+	var t := traffic._start(p, s, away, model, color)
 	return cars.rows.get(t.id) if t != null else null
 
 

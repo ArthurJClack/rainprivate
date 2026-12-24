@@ -81,7 +81,8 @@ func _ready() -> void:
 	if not bool(Game.state.bags.get("laid", false)):
 		Game.state.bags["laid"] = true
 		var lying: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LYING))
-		for x: Array in lying.get(Game.map, []):
+		var here: Variant = lying.get(Game.map, [])
+		for x: Array in (lying[here] if here is String else here):
 			var l: RefCounted = loads.make(x[0], Vector3(float(x[1]), float(x[2]), float(x[3])), float(x[4]))
 			if l != null:
 				for s: Array in x[5]:

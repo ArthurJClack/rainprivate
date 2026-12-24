@@ -70,7 +70,7 @@ func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}) -> void:
 	walks = p_walks
 	world_seed = p_seed
 	var t := table()
-	var n := int(t.people)
+	var n := mini(int(float(t.people) * maxf(walks.doors.size() / float(t.doors), 1.0)), int(t.most))
 	for slot in n:
 		all.append(_make(slot, int(turns.get(slot, 0))))
 	_jobs()
@@ -181,30 +181,34 @@ func _money(o: One) -> void:
 ## The closest rooms that are free, or upstairs.
 func _homes() -> void:
 	var room: Dictionary = {}          # door -> how many more it takes
+	var where: Dictionary = {}         # door -> Vector3
+	var reach := float(_table.far)
 	for i in walks.doors.size():
 		var n := int((_table.home as Dictionary).get(String(walks.doors[i].use), 0))
 		if n > 0 and walks.door_at[i] >= 0:
 			room[i] = n
+			where[i] = walks.door(i)
 	var full: Dictionary = {}
 	for o in all:
 		var r := _dice("home", o.slot, 0)
 		var best := -1
 		var least := INF
-		var from := walks.door(o.work) if o.work >= 0 else Vector3(r.randf_range(-60.0, 400.0), 0.0, r.randf_range(-400.0, 400.0))
+		var from := walks.door(o.work) if o.work >= 0 else (Vector3(r.randf_range(-60.0, 400.0), 0.0, r.randf_range(-400.0, 400.0)) if walks.doors.size() <= int(_table.doors) else walks.door(r.randi() % walks.doors.size()))
 		for i: int in room:
-			if int(room[i]) > 0:
-				var d := walks.door(i) * Vector3(1, 0, 1)
-				var far := absf(d.x - from.x) + absf(d.z - from.z)
-				if o.work >= 0 and far > float(_table.far):
-					continue
-				far *= r.randf_range(0.6, 1.5)     # not everybody next door to work
-				if far < least:
-					least = far
-					best = i
+			var d: Vector3 = where[i]
+			var far := absf(d.x - from.x) + absf(d.z - from.z)
+			if o.work >= 0 and far > reach:
+				continue
+			far *= r.randf_range(0.6, 1.5)         # not everybody next door to work
+			if far < least:
+				least = far
+				best = i
 		if best < 0:
 			best = o.work
 		else:
 			room[best] = int(room[best]) - 1
+			if int(room[best]) == 0:
+				room.erase(best)
 		o.home = best
 		full[best] = int(full.get(best, 0)) + 1
 		o.unit = int(full[best])
@@ -224,6 +228,8 @@ func _circles() -> void:
 		for k in 3:
 			near.append(r.randi() % all.size())
 		for k: int in near:
+			if walks.door(all[k].home).distance_squared_to(walks.door(o.home)) > 900.0 * 900.0:
+				continue               # the other end of town
 			if k != o.slot and not o.knows.has(k) and o.knows.size() < 6 and r.randf() < 0.75:
 				o.knows.append(k)
 				if not all[k].knows.has(o.slot):

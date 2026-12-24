@@ -8,6 +8,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Players := preload("res://src/actors/players.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Moving := preload("res://src/world/moving.gd")
 const Props := preload("res://src/props/props.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const Docks := preload("res://src/world/docks.gd")
@@ -72,6 +73,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		# Next to the host, wherever they are.
 		players.spawns = [{"x": float(Net.info.x), "y": float(Net.info.y), "z": float(Net.info.z), "yaw": float(Net.info.get("yaw", 0.0))}]
 	to.add_child(players)
+	var spares: Array = Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else []
+	if Net.is_host() and Game.state != null:
+		Props.prepare()
+		Moving.settle(Game.state, Game.map, (players.spots.data.get("props", []) as Array).filter(func(p: Array) -> bool: return Props.rows.has(p[0])).size(), spares.size())
 	combat = Combat.new()
 	combat.setup(world, players, Game.map)
 	to.add_child(combat)
@@ -80,7 +85,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	cars.read_drive = read_drive
 	to.add_child(cars)
 	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []), Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else [])
+	props.setup(world, players, cars, players.spots.data.get("props", []), spares)
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	to.add_child(props)
 	if not (players.spots.data.get("gates", []) as Array).is_empty():

@@ -10,6 +10,10 @@ var rooms: Array[Rooms.Room] = []
 var _lit: Dictionary = {}          # room id -> its lamps
 
 
+func _ready() -> void:
+	world.shifted.connect(func(_by: Vector3) -> void: position = Vector3.ZERO)
+
+
 func update(eye: Vector3) -> void:
 	for r in rooms:
 		var at := world.from_world(r.at.x, r.at.y, r.at.z)

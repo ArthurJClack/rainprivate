@@ -1,5 +1,5 @@
 {
-	"_schema": "Bags that lie about when a world begins (src/items/bags.gd): [kind, x, y, z, yaw, [[item, how many], ...]], by map.",
+	"_schema": "Bags that lie about when a world begins (src/items/bags.gd): [kind, x, y, z, yaw, [[item, how many], ...]], by map, or the name of a map that has the same.",
 	"waterfront": [
 		["duffel", -148.4, 4.6, 154.5, 0.2, []],
 		["backpack", -148.3, 4.6, 155.4, 1.9, [["tools", 3]]],
@@ -10,5 +10,6 @@
 		["garbage", -97.0, 5.4, 206.0, 0.0, [["junk", 3]]],
 		["garbage", -97.6, 5.4, 206.9, 1.0, [["junk", 2]]],
 		["sack", -347.0, 3.95, 284.0, 2.0, [["brick", 2]]]
-	]
+	],
+	"halloway": "waterfront"
 }

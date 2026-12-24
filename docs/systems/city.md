@@ -1,0 +1,33 @@
+# The whole city
+
+Map `halloway`: the waterfront in the middle, then Old Mill, Tech Campus and Northgate up the shore, the Stadium District and the Container
+Port down it, Hollow Hill and Lakeshore behind the interstate, and Greenvale across the lake. 6.1 by 6.1 km, about 1,900 lots and 220 km of
+lanes. It is what PORT HALLOWAY in the menu, the world server and the bots run on. `waterfront` is still a map by itself: small, quick to
+bake, and what most tests play in.
+
+- `data/districts/halloway.json`: the neighborhoods (avenues, streets, building rows, open lots), links between them, freeways, exits, water,
+  farms, trees, landmarks. Edit it by hand. A neighborhood is a grid; what isn't one (stadium, port, mall, campus) is an `open` block.
+- `src/bake/city.gd` extends `waterfront.gd` and runs its steps once per neighborhood (`_use(part)`). The ground between them is a smooth
+  field pulled toward whatever is near (`_field_row`). Freeways are two one-way roads, cut where a ramp meets them.
+- `src/bake/baker.gd` keeps `made_of.bin` next to the cells: what went into each file. Cells that come out the same are left alone, so after a
+  change in one neighborhood only the cells around it get written (25 s instead of 50). Raise `VERSION` when the code that writes cells changes.
+- Far away, 512 m tiles with the outlines of the buildings are drawn to 6 km, so the skyline is there from everywhere.
+- `places.json` has two more keys for the paper map: `ground` (how many of `land` are land; the rest are piers) and `water`, and `names`.
+- A bridge deck gets sidewalks if its edge says `walk`; a freeway's first piece out of one road says `fork` so no wall stands in the middle.
+
+## What a big town changes
+
+- Traffic (docs/systems/traffic.md): a town with over 90 km of lanes isn't filled. There are as many cars a kilometer as in the small one, but
+  only within 800 m of a player; new ones start at least 300 m away, unless somebody has just arrived. Left behind they go, but not a car on
+  duty, and none that somebody took or sits in.
+- Parked cars all exist (about 5,000), but only `Cars.about` (620 m round the players) is moved, shared and drawn.
+- Residents: more doors, more people, up to `most` in `data/pop/templates.json` (1,000 now). 2,000 is package 2.9.
+- Police: `maps` in `data/police/agencies.json` says how many units and which beats a map has.
+- Saves: `src/world/moving.gd`. The first time the city opens and there is only a save of the waterfront, it takes that over: cars somebody
+  drove, cases, bags, money, stores and the police's files come along; the street and the people who lived there start over. The same code
+  keeps cases and bags right when a map gets another lamp post.
+
+Not here yet: the drawbridges don't open, and nothing but the first district has rooms you can go into.
+
+Tests: `city_bake` (every lane, sidewalk, door and ladder, everything connected, the same bake twice, a change that writes only its own cells,
+sizes) and `city_life` (a save that moves in, traffic, people and patrols all over town). Pictures: `shots.tscn -- city_west city_port ...`.

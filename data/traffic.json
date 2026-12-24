@@ -1,6 +1,7 @@
 {
-	"_schema": "Traffic. cars = how many drive about at the busiest hour, for this district's size. hours = share of that for each hour of the day. models = how often each model is seen (a row of data/cars.json). classes = road classes traffic uses: keep = m right of the center line it drives (0 = the lane's middle), mind = how much a driver likes turning into one.",
+	"_schema": "Traffic. cars = how many drive about at the busiest hour, for the waterfront's size, which is lanes_m meters of lanes; a bigger town has as many a meter, but only round the players. hours = share of that for each hour of the day. models = how often each model is seen (a row of data/cars.json). classes = road classes traffic uses: keep = m right of the center line it drives (0 = the lane's middle), mind = how much a driver likes turning into one.",
 	"cars": 150,
+	"lanes_m": 30400,
 	"hours": [0.25, 0.18, 0.14, 0.12, 0.16, 0.3, 0.55, 0.85, 1.0, 0.85, 0.75, 0.8, 0.85, 0.85, 0.85, 0.9, 1.0, 1.0, 0.9, 0.75, 0.6, 0.55, 0.45, 0.35],
 	"models": {"marquess": 5, "plover": 9, "wren": 6, "sleet": 4, "kite": 2, "timberline": 6, "packmule": 6, "vandal": 1, "estate22": 5, "overlook": 6, "raijin": 0.5, "sorano160": 0.5},
 	"classes": {

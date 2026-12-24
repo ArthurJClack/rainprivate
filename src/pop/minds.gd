@@ -63,6 +63,7 @@ var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
 var busy: Dictionary = {}          # Life -> true: somebody else decides what they do (src/crime/holdup.gd)
 var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector2]
+var victim := 0                    # person id: while `done` is told of someone hurt, who that was
 var _glances: Array[Glance] = []
 var _calls: Array[Call] = []
 var _callers: Dictionary = {}      # case -> how many have called or will
@@ -217,10 +218,12 @@ func _hurt(id: int, _zone: int, at: Vector3, by: int, amount: float, health: flo
 	if not sure or id == by or not is_player(by) or Ids.kind_of(id) != Ids.Kind.PERSON or combat.range_ != null and combat.range_.dummies.has(id):
 		return
 	var b: Body = players.bodies.get(Players.peer_of(by))
+	victim = id
 	if health <= 0.0:
 		deed("killing", by, at)
 	elif amount > 0.0:
 		deed("hit_and_run" if b != null and b.mode == Body.Mode.RIDE else "assault", by, at)
+	victim = 0
 
 
 func _door(_i: int, how: String, at: Vector3) -> void:
@@ -481,7 +484,7 @@ func _know(l: Life, b: Body, peer: int, how: float) -> void:
 			else:
 				residents.halt(l, 3.0, b.at())
 			var crime := rec.duplicate(true)
-			crime.merge({"by": Players.id_of(peer), "witness": l.one.id, "x": b.at().x, "y": b.at().y, "z": b.at().z, "case": -int(rec.get("case", 0)) - 1}, true)
+			crime.merge({"by": Players.id_of(peer), "witness": l.one.id, "x": b.at().x, "y": b.at().y, "z": b.at().z, "case": -int(rec.get("case", 0)) - 1, "again": true}, true)
 			_think_of_calling(l, crime, 1)
 		return
 	if says.has("face") and memory.opinion(l.one.slot, who(Players.id_of(peer)), now) > 0.3 and float(l.one.traits.social) > 0.4 and _may(l, "wave", 90.0) and sees(l, b) > 0.0:

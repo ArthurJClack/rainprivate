@@ -24,11 +24,12 @@ var piers: Array = []              # {a: [x, z], b: [x, z], hw: half width, y: d
 var towns: Array = []              # {x, z, id, agency}
 # What a built city has on top of that (src/bake/waterfront.gd fills these, src/bake/buildings.gd draws them):
 var parcels: Array = []            # {id, x0, x1, z0, z1, y, face: Vector2 to the street, style, use, floors, brand, name, coarse, corner, seed, juris, beat}
-var pads: Array = []               # {xs, ys, z0, z1}: paving, straight along z
+var pads: Array = []               # {xs, ys, z0, z1, mat}: paving, straight along z; mat = "lawn" for a lawn
 var halls: Array = []              # {id, x0, x1, z0, z1, y, h, wall, sign, market, seed}: long gabled halls
 var boxes: Array = []              # {mat, size, xf (world), color, cls, info}
 var copies: Array = []             # {key, at, yaw}: street furniture
 var ladders: Array = []            # {x, y, z, top, yaw}: the way you face climbing it
+var signs: Array = []              # {text, at, n: the way it faces, h, color}: big letters on something
 var street_trees: Array = []       # [x, y, z, scale]
 var places := {"doors": [], "ladders": [], "seats": [], "parcels": [], "spawns": [], "parking": [], "props": [], "gates": [], "blocks": [], "rooms": [], "land": []}    # what the game needs to find again
 

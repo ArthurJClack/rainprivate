@@ -1,0 +1,105 @@
+extends "res://tools/tests/test_base.gd"
+## The whole city in play. Somebody saved in the small town: their car, what is in it, a case on the pier and their money
+## come along. Then all over the city: there is traffic round the player and none far off, there are people, patrols have
+## their own beats, and none of it costs more than it may.
+
+const Baker := preload("res://src/bake/baker.gd")
+const Save := preload("res://src/core/save.gd")
+const Body := preload("res://src/actors/body.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
+const Traffic := preload("res://src/traffic/traffic.gd")
+const Wallet := preload("res://src/economy/wallet.gd")
+const Days := preload("res://src/pop/days.gd")
+const Cost := preload("res://src/core/cost.gd")
+const PLACES := {"Old Mill": Vector3(-60, 5.2, -1000), "Northgate": Vector3(180, 11.2, -2700), "Hollow Hill": Vector3(902, 34.1, 60),
+	"Greenvale": Vector3(3782, 7.6, 330), "the port": Vector3(60, 3.8, 1700)}
+
+var play: Node
+
+
+func _ready() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
+	get_tree().current_scene = null
+	Engine.max_fps = 60
+	for map: String in ["waterfront", "halloway"]:
+		if not Baker.up_to_date(map):
+			check(Baker.new().run(map) == OK, "%s bakes" % map)
+		_clear(map)
+	await _open("waterfront")
+	var town: int = play.cars.rows.size()
+	var mine: Cars.Row = play.cars.add("marquess", 3, Vector3(-67.0, 5.05, 96.0), 0.0)
+	mine.used = Clock.game_s
+	var l: Loads.Load = play.loads.make("smokes", Vector3(-67.0, 6.0, 90.0), 0.0)
+	play.loads.put_in(l, mine.id)
+	var on_pier: Loads.Load = play.loads.make("smokes", Vector3(-226.0, 4.4, 122.0), 0.0)
+	Wallet.change(1, 321, &"found")
+	var cash: Dictionary = Game.state.cash.duplicate(true)
+	await _wait(1.0)
+	await _open("halloway")
+	var moved: Cars.Row = play.cars.rows.get(mine.id)
+	check(moved != null and moved.model == "marquess" and moved.at.distance_to(mine.at) < 1.0, "the car they drove stands where it stood")
+	check(play.loads.all.has(l.id) and int(play.loads.all[l.id].rec.car) == mine.id, "with the case in its trunk")
+	check(play.loads.all.has(on_pier.id) and play.props.place(play.loads.all[on_pier.id].n).origin.distance_to(Vector3(-226, 4, 122)) < 3.0, "the other one is on the pier")
+	check(Game.state.cash == cash, "and nobody lost a dollar")
+	check(play.cars.rows.size() > town * 3, "%d cars in town, %d before" % [play.cars.rows.size(), town])
+	check(play.residents.lives.size() > 900, "%d people live here" % play.residents.lives.size())
+	var none := 0
+	var patrols: Array = play.police.units.filter(func(u: RefCounted) -> bool: return u.post.is_empty() and u.force.n == 0)
+	for u: RefCounted in patrols:
+		none += int(play.police._on_beat(u) == null)
+	check(patrols.size() == 12 and none == 0, "12 patrols, each with a beat (%d without a road)" % none)
+	var me: Body = play.players.mine()
+	for name: String in PLACES:
+		me.put(PLACES[name])
+		await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)
+		await _wait(4.0)
+		var t: Traffic = play.town.traffic
+		var near := 0
+		var far := 0
+		for x: Traffic.Trip in t.trips:
+			var d: float = Vector2(x.at.x - me.at().x, x.at.z - me.at().z).length()
+			near += int(d < Traffic.ROUND_US)
+			far += int(d > Traffic.ROUND_US + 400.0 and x.duty == 0)
+		var astray := 0                # drawn in the shifted space, so whatever holds them has to stay in the middle of it
+		for n: Node3D in [play.fleet, play.people, play.things, play.rain, play.beacons]:
+			astray += int(n.position != Vector3.ZERO)
+		check(astray == 0, "what is drawn there is drawn there (%d not)" % astray)
+		var sum := 0.0
+		for s: StringName in Cost.systems():
+			sum += Cost.avg(s)
+		note("%s: %d on the road, %.1f ms" % [name, near, sum])
+		check(near > 20 and near >= t._due() / 2 and far == 0, "%s has traffic (%d of %d, %d left behind)" % [name, near, t._due(), far])
+	check(play.residents.out.size() > 150, "%d people are out at noon" % play.residents.out.size())
+	Game.to_menu()
+	await get_tree().process_frame
+	for map: String in ["waterfront", "halloway"]:
+		_clear(map)
+	done("CITY LIFE")
+
+
+func _clear(map: String) -> void:
+	for i in Save.KEEP:
+		DirAccess.remove_absolute(Save.older(Save.autosave_path(map), i))
+
+
+func _open(map: String) -> void:
+	Game.to_play(map)
+	Clock.game_s = 8.0 * Days.DAY + 12.4 * Days.H
+	await _until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.name == &"Play" and get_tree().current_scene.players != null, 20.0)
+	await _wait(1.0)
+	play = get_tree().current_scene
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func _until(what: Callable, most: float) -> void:
+	var t := 0.0
+	while not what.call() and t < most:
+		await get_tree().process_frame
+		t += get_process_delta_time()

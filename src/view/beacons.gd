@@ -1,5 +1,5 @@
 extends Node3D
-## The lights on the roofs of patrol cars, near or far, their sirens, and the sign over the station's door. Child of the
+## The lights on the roofs of patrol cars, near or far, their sirens, and the signs over the stations' doors. Child of the
 ## floating origin. Which car has what on: two bits of its row's `windows` (src/vehicles/cars.gd, BEACON).
 
 const Origin := preload("res://src/world/origin.gd")
@@ -23,7 +23,7 @@ var _lamps: Array[OmniLight3D] = []
 var _glow: Array[StandardMaterial3D] = []
 var _quad := QuadMesh.new()
 var _time := 0.0
-var _sign: Node3D = null
+var _signs: Array = []             # [node, agency]
 static var _wail: AudioStreamWAV = null
 
 
@@ -75,7 +75,7 @@ static func flash(t: float) -> Vector2:
 func update(delta: float, eye: Vector3) -> void:
 	_time += delta
 	var near: Array = []
-	for r: Cars.Row in fleet.cars.rows.values():
+	for r: Cars.Row in fleet.cars.about.values():
 		var bits := r.windows & Cars.BEACON
 		if bits == 0:
 			continue
@@ -176,26 +176,17 @@ static func wail() -> AudioStreamWAV:
 
 # ------------------------------------------------------------------------------------------------------------- the station
 func _make_sign() -> void:
-	if police == null or police.door == Vector3.INF:
-		return
-	_sign = Node3D.new()
-	var board := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(4.4, 0.62, 0.1)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.03, 0.05, 0.12)
-	m.roughness = 0.45
-	box.material = m
-	board.mesh = box
-	_sign.add_child(board)
-	var l := Label3D.new()
-	l.text = String(police.agency.name).to_upper()
-	l.font_size = 72
-	l.outline_size = 0
-	l.pixel_size = 0.0046
-	l.modulate = Color(0.92, 0.94, 1.0)
-	l.position.z = 0.056
-	_sign.add_child(l)
+	for f: Object in (police.forces if police != null else []):
+		if f.door != Vector3.INF:
+			_signs.append([_board(String(f.row.name), bool(f.row.get("board", true))), f])
+	_place_sign()
+
+
+## says on it: only over a door in a house that doesn't have it on its front already.
+func _board(says: String, written: bool) -> Node3D:
+	var n := Node3D.new()
+	if written:
+		n.add_child(_writing(says))
 	for k: float in [-1.0, 1.0]:           # a blue lamp either side of the door
 		var lamp := MeshInstance3D.new()
 		var ball := SphereMesh.new()
@@ -210,16 +201,36 @@ func _make_sign() -> void:
 		glass.emission_energy_multiplier = 1.6
 		ball.material = glass
 		lamp.mesh = ball
-		lamp.position = Vector3(k * 2.5, 0.0, 0.0)
-		_sign.add_child(lamp)
-	_sign.rotation.y = float(police.door_yaw)
-	add_child(_sign)
-	_place_sign()
+		lamp.position = Vector3(k * (2.5 if written else 0.95), 0.0 if written else -0.55, 0.0)
+		n.add_child(lamp)
+	add_child(n)
+	return n
+
+
+func _writing(says: String) -> Node3D:
+	var board := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(4.4, 0.62, 0.1)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.03, 0.05, 0.12)
+	m.roughness = 0.45
+	box.material = m
+	board.mesh = box
+	var l := Label3D.new()
+	l.text = says.to_upper()
+	l.font_size = 72
+	l.outline_size = 0
+	l.pixel_size = 0.0046
+	l.modulate = Color(0.92, 0.94, 1.0)
+	l.position.z = 0.056
+	board.add_child(l)
+	return board
 
 
 func _place_sign() -> void:
-	if _sign == null:
-		return
-	var out := Vector3(sin(float(police.door_yaw)), 0, cos(float(police.door_yaw)))
-	var at: Vector3 = (police.door as Vector3) - out * 0.12 + Vector3.UP * 3.42
-	_sign.position = world.from_world(at.x, at.y, at.z)
+	for s: Array in _signs:
+		var yaw: float = s[1].door_yaw
+		var door: Vector3 = s[1].door
+		var at := door - Vector3(sin(yaw), 0, cos(yaw)) * 0.12 + Vector3.UP * 3.42
+		(s[0] as Node3D).rotation.y = yaw
+		(s[0] as Node3D).position = world.from_world(at.x, at.y, at.z)

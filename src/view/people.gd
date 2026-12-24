@@ -5,6 +5,7 @@ extends Node3D
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
+const WEARS := ["city", "state", "county"]      # by the color of a patrol car, data/police/agencies.json
 const Person := preload("res://src/view/person.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
@@ -101,11 +102,12 @@ func count() -> int:
 	return crowd.everyone.size()
 
 
-static func _outfit(id: int) -> Dictionary:
+func _outfit(id: int) -> Dictionary:
 	if Strays.is_one(id):
 		return _anyone(Strays.car_of(id))
 	if Officer.is_one(id):
-		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST)
+		var r: Cars.Row = fleet.cars.rows.get(Officer.car_of(id)) if fleet != null else null
+		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST, WEARS[clampi(r.color, 0, 2)] if r != null else "city")
 	if Cast.is_one(id) and bool(Person.Outfit._cast()[Cast.role_of(id)].get("uniform", false)):
 		return Person.Outfit.uniform(Person.Outfit.number_of(id))
 	if Players.is_city(id):

@@ -75,6 +75,9 @@ func bake() -> void:
 		_at(xf.origin)
 		if full or b.cls == C.ALWAYS:
 			_m.box(StringName(b.mat), b.cls, b.size, xf.translated(-_o), b.color, b.info)
+	for g: Dictionary in src.signs:
+		_at(g.at)
+		_text((g.at as Vector3) - _o, g.n, g.text, float(g.h), g.color, 1.6, C.ALWAYS)
 	if not full:
 		return
 	for c: Dictionary in src.copies:
@@ -102,6 +105,9 @@ static func _lin(hex: String) -> Color:
 
 # ---------------------------------------------------------------------------------------------------------- paving
 func _pad(p: Dictionary) -> void:
+	if p.get("mat", "") == "lawn":
+		_lawn(p)
+		return
 	var xs := _cut(p.xs, p.ys)
 	var zs: Array = [float(p.z0)]
 	var z := (floorf(float(p.z0) / Cells.SIZE) + 1.0) * Cells.SIZE
@@ -131,6 +137,21 @@ func _pad(p: Dictionary) -> void:
 					var b := Vector3(x, y, z1 if k == 0 else z0) - _o
 					var down := Vector3.DOWN * 0.7
 					_m.quad(&"concrete", C.ALWAYS, [a + down, a, b, b + down] as Array[Vector3], [Vector2(z0, 0), Vector2(z0, 0.7), Vector2(z1, 0.7), Vector2(z1, 0)] as Array[Vector2], Color(0.8, 0.8, 0.78))
+
+
+## Grass at the height of the sidewalk, drawn like the open ground.
+func _lawn(p: Dictionary) -> void:
+	var xs := _cut(p.xs, p.ys)
+	var z := float(p.z0)
+	while z < float(p.z1) - 0.01:
+		var z1 := minf((floorf(z / Cells.SIZE) + 1.0) * Cells.SIZE, float(p.z1))
+		for i in xs.size() - 1:
+			var x0: float = xs[i][0]
+			var x1: float = xs[i + 1][0]
+			_at(Vector3((x0 + x1) * 0.5, 0, (z + z1) * 0.5))
+			var q: Array[Vector3] = [Vector3(x0, xs[i][1], z1) - _o, Vector3(x0, xs[i][1], z) - _o, Vector3(x1, xs[i + 1][1], z) - _o, Vector3(x1, xs[i + 1][1], z1) - _o]
+			_m.quad(&"ground", C.ALWAYS, q, [Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)] as Array[Vector2], Color(Color(0.30, 0.33, 0.19).srgb_to_linear(), 1.0))
+		z = z1
 
 
 ## The profile with an extra point on every cell border.
@@ -197,7 +218,7 @@ func _lot(p: Dictionary) -> void:
 	r.seed = int(p.seed)
 	var face: Vector2 = p.face
 	var n := Vector3(face.x, 0, face.y)
-	var front := Vector3(float(p.x0) if face.x < 0.0 else float(p.x1), float(p.y), (float(p.z0) + float(p.z1)) * 0.5)
+	var front := Vector3(float(p.x0) if face.x < 0.0 else float(p.x1), float(p.y), (float(p.z0) + float(p.z1)) * 0.5 + float(p.get("shift", 0.0)))
 	_at(Vector3((float(p.x0) + float(p.x1)) * 0.5, 0, front.z))
 	front -= _o
 	var rec: Dictionary = {"id": p.id, "x0": p.x0, "x1": p.x1, "z0": p.z0, "z1": p.z1, "y": p.y, "use": p.use, "style": p.style, "beat": p.beat, "juris": p.juris, "brand": ""}
@@ -211,15 +232,16 @@ func _lot(p: Dictionary) -> void:
 	var trim := _lin(String(s.trim))
 	var seed_v := float(int(p.seed) % 997)
 	var side_gap := float(s.setback[1])
-	var w := (float(p.z1) - float(p.z0)) * 0.5 - side_gap
+	var w := minf((float(p.z1) - float(p.z0)) * 0.5 - side_gap, float(p.get("wide", 999.0)) * 0.5)
 	var back_yard := r.randf_range(0.0, 5.0)
-	var deep := minf(float(p.x1) - float(p.x0) - float(s.setback[0]) - back_yard, float(s.get("deep", 99.0)))
+	var set_back := float(p.get("back", s.setback[0]))
+	var deep := minf(float(p.x1) - float(p.x0) - set_back - back_yard, minf(float(s.get("deep", 99.0)), float(p.get("deep", 99.0))))
 	var floors := mini(maxi(int(p.floors), 1), int(s.get("max_floors", 99)))
 	var fh := float((_layouts[s.windows] as Array)[1])
 	var gh := float(s.ground_h)
 	var h := gh + (floors - 1) * fh
-	var mid := front - n * (float(s.setback[0]) + deep * 0.5)
-	var fmid := front - n * float(s.setback[0])
+	var mid := front - n * (set_back + deep * 0.5)
+	var fmid := front - n * set_back
 	# The body, and for a tall one a slimmer tower on top of it.
 	var steps := floors > int(s.tower)
 	var h1 := gh + (int(s.tower) / 2 - 1) * fh if steps else h
@@ -586,6 +608,8 @@ func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: in
 	var x := r.randf_range(-0.5, 0.5) * maxf(w - 3.0, 0.0)
 	for f in range(0, floors - 1):
 		var mid := at + right * x + n * 0.6 + Vector3.UP * (gh + f * fh + 0.05)
+		if mid.y < _ground(mid.x + _o.x, mid.z + _o.z) - _o.y + 2.4:
+			continue                   # the alley climbs higher than the street out front
 		_paint(Vector3(2.8, 0.06, 1.2), Transform3D(turn, mid), IRON)
 		for y: float in [0.5, 1.0]:
 			_paint(Vector3(2.8, 0.04, 0.04), Transform3D(turn, mid + n * 0.58 + Vector3.UP * y), IRON)
@@ -594,13 +618,15 @@ func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: in
 			_paint(Vector3(0.04, 1.0, 0.04), Transform3D(turn, mid + right * (k * 0.92 - 1.38) + n * 0.58 + Vector3.UP * 0.5), IRON)
 	var foot := at + right * (x + 1.8) + n * 0.2 + _o
 	# The alley may lie above or below the street out front.
-	foot.y = maxf(_ground(foot.x), foot.y - 5.5)
+	foot.y = maxf(_ground(foot.x, foot.z), foot.y - 5.5)
 	src.ladders.append({"x": foot.x, "y": foot.y, "z": foot.z, "top": at.y + h + PARAPET, "yaw": atan2(n.x, n.z)})
 
 
 ## The paving under a spot.
-func _ground(x: float) -> float:
+func _ground(x: float, z: float) -> float:
 	for p: Dictionary in src.pads:
+		if z < float(p.z0) or z > float(p.z1):
+			continue
 		var xs: Array = p.xs
 		for i in xs.size() - 1:
 			if x >= float(xs[i]) and x <= float(xs[i + 1]):
@@ -711,7 +737,7 @@ func _parking(p: Dictionary, front: Vector3, n: Vector3) -> void:
 	var turn := Basis(right, Vector3.UP, n)
 	var w := (float(p.z1) - float(p.z0)) * 0.5
 	var deep := float(p.x1) - float(p.x0)
-	var on := func(q: Vector3) -> Vector3: return Vector3(q.x, _ground((q + _o).x), q.z)
+	var on := func(q: Vector3) -> Vector3: return Vector3(q.x, _ground((q + _o).x, (q + _o).z), q.z)
 	var k := 0
 	while 4.0 + k * 2.8 < deep - 2.0:
 		for side: float in [-1.0, 1.0]:
@@ -866,7 +892,7 @@ func _pool(at: Vector3, yaw: float, look: Array) -> void:
 	var p: Array[Vector3] = []
 	for k: Vector2 in [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)]:
 		var x := mid.x + k.x * half
-		p.append(Vector3(x, at.y + (_ground(x) - _ground(at.x) if _ground(x) > 0.0 and _ground(at.x) > 0.0 else 0.0) + 0.02, mid.z + k.y * half) - _o)
+		p.append(Vector3(x, at.y + (_ground(x, mid.z) - _ground(at.x, at.z) if _ground(x, mid.z) > 0.0 and _ground(at.x, at.z) > 0.0 else 0.0) + 0.02, mid.z + k.y * half) - _o)
 	_m.quad(&"pool", C.BUILDINGS, p, [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)] as Array[Vector2], look[2])
 
 

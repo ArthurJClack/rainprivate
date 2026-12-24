@@ -1,0 +1,63 @@
+extends Node
+## Standing about in the city with everything going on: build/shots/around_*.png. Names after -- take just those.
+##   godot --path . res://tools/shots/around.tscn -- [name ...]
+
+const Cmd := preload("res://src/actors/cmd.gd")
+const Body := preload("res://src/actors/body.gd")
+const Days := preload("res://src/pop/days.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
+## name -> [hour, where the player stands, from where, looking at]
+const SHOTS := {
+	"around_mill": [12.5, Vector3(-57, 5.4, -1010), Vector3(-54, 8.0, -1000), Vector3(-40, 6.5, -1060)],
+	"around_northgate": [12.5, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
+	"around_hill": [16.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
+	"around_i7": [16.0, Vector3(1330, 15.4, -249), Vector3(1345, 21.0, -249), Vector3(1410, 6.0, -420)],
+	"around_greenvale": [12.5, Vector3(3789, 7.8, 330), Vector3(3790, 11.0, 345), Vector3(3776, 8.0, 280)],
+	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
+}
+
+
+func _ready() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
+	get_tree().current_scene = null
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	Engine.max_fps = 60
+	get_viewport().disable_3d = true
+	Game.to_play("halloway")
+	Clock.game_s = 9.0 * Days.DAY + 12.5 * Days.H
+	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
+		await get_tree().process_frame
+	var play := get_tree().current_scene
+	play.players.read_input = func() -> Cmd: return Cmd.new()
+	var cam := Camera3D.new()
+	cam.fov = 60
+	cam.far = 7000.0
+	play.world.add_child(cam)
+	var want := OS.get_cmdline_user_args()
+	for s: String in SHOTS:
+		if not want.is_empty() and not want.has(s):
+			continue
+		var o: Array = SHOTS[s]
+		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
+		var me: Body = play.players.mine()
+		me.put(o[1])
+		await get_tree().create_timer(1.0).timeout
+		var t0 := Time.get_ticks_msec()
+		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 40_000:
+			await get_tree().process_frame
+		await get_tree().create_timer(6.0).timeout
+		get_viewport().disable_3d = false
+		Engine.time_scale = 0.02
+		for i in 4:
+			cam.look_at_from_position(play.world.from_world(o[2].x, o[2].y, o[2].z), play.world.from_world(o[3].x, o[3].y, o[3].z))
+			cam.make_current()
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
+		Engine.time_scale = 1.0
+		get_viewport().disable_3d = true
+		print("%s: %d cars on the road, %d people about" % [s, play.town.traffic.trips.size(), play.residents.out.size()])
+	Game.close_world()
+	get_tree().quit()

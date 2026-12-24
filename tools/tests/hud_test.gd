@@ -155,7 +155,7 @@ func _panels() -> void:
 		Settings.put("hud/size", s)
 		for state in 5:
 			fake.me = {"heat": mini(state, 3), "seen": state == 3, "x": 0.0, "z": 0.0, "r": 90.0, "cuff": 0.4 if state == 4 else 0.0, "left": state / 5.0}
-			fake.knows = [[], [["PHPB", 1, []]], [["PHPB", 2, [["olive jacket", true], ["blue beanie", false]]]], [["PHPB", 3, [["your face", true], ["heavyset", true], ["olive jacket", false], ["black jeans", true], ["brown beanie", true], ["dark hair", true], ["a gray Tamuro Plover", false]]]], []][state]
+			fake.knows = [[], [["PHPB", 1, [], "break-in", "look different"]], [["PHPB", 2, [["olive jacket", true], ["blue beanie", false]], "robbery", "get out of sight"]], [["PHPB", 3, [["your face", true], ["heavyset", true], ["olive jacket", false], ["black jeans", true], ["brown beanie", true], ["dark hair", true], ["a gray Tamuro Plover", false]], "homicide", "stay out of sight"], ["HCSO", 2, [["olive jacket", false], ["a gray Tamuro Plover", false], ["plate KRD 417", false]], "homicide, from PHPB", "900 ft more and they turn back"]], []][state]
 			loads.manifest = {} if state == 0 else {7: range(state * 3).map(func(i: int) -> Array: return [goods[i % goods.size()], 0.5 + i * 0.05])}
 			if state in [1, 3]:
 				hud.radio.hear("DISPATCH", "Caller says robbery, 1st Avenue near Cedar Street. They're looking for somebody heavyset in an olive jacket and black jeans, brown beanie.")

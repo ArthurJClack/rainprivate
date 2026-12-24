@@ -25,6 +25,8 @@ var _panes: Dictionary = {}        # car -> its panes as last seen
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO)
 	cars.bodywork.bent.connect(_bent)
 
 

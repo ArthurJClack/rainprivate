@@ -24,7 +24,20 @@ const VIEWS := {
 	"port_roofs": ["waterfront", Vector3(100, 75, 330), 0.5, -0.3, false],
 	"port_viaduct": ["waterfront", Vector3(-150, 30, 260), 0.25, -0.2, false],
 	"port_night": ["waterfront", Vector3(43.5, 14.9, 122), 0.12, 0.08, true],
-	"port_night_air": ["waterfront", Vector3(-520, 90, 300), -1.0, -0.2, true]}
+	"port_night_air": ["waterfront", Vector3(-520, 90, 300), -1.0, -0.2, true],
+	"city_west": ["halloway", Vector3(-1000, 420, 300), -1.45, -0.28, false],
+	"city_north": ["halloway", Vector3(100, 260, -3300), 3.14, -0.2, false],
+	"city_mill": ["halloway", Vector3(-30, 60, -780), 0.15, -0.2, false],
+	"city_campus": ["halloway", Vector3(-150, 80, -1560), -0.6, -0.12, false],
+	"city_northgate": ["halloway", Vector3(420, 60, -2400), 0.3, -0.25, false],
+	"city_stadiums": ["halloway", Vector3(-120, 130, 1460), -0.7, -0.3, false],
+	"city_port": ["halloway", Vector3(-560, 110, 1560), -2.4, -0.22, false],
+	"city_hill": ["halloway", Vector3(700, 110, 350), -1.0, -0.22, false],
+	"city_i7": ["halloway", Vector3(1400, 50, 330), 0.0, -0.18, false],
+	"city_lake": ["halloway", Vector3(1700, 70, 160), -1.3, -0.12, false],
+	"city_greenvale": ["halloway", Vector3(3450, 120, 420), -1.0, -0.22, false],
+	"city_skyline": ["halloway", Vector3(3500, 14, 40), 1.5, 0.03, false],
+	"city_night": ["halloway", Vector3(1900, 60, 100), 1.3, 0.02, true]}
 
 
 func _ready() -> void:

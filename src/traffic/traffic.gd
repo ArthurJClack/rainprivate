@@ -13,6 +13,11 @@ const HARD := 7.5                  # and can
 const HEADWAY := 1.25              # s behind the one in front
 const GAP := 2.0                   # m when standing
 const GONE := 4.0                  # m the tail has to be past a turn before the next one gets it
+const ROUND_US := 800.0            # m round every player that has traffic, in a town too big to fill
+const HIDDEN := 300.0              # and new ones start beyond this
+const BIG := 90000.0               # m of lanes from which a town is
+const MOST := 420
+const DENSE := 1.4                 # the blocks are longer out there, so the same number looks like less
 const FEW := 10                    # steps a second for those nobody is near
 
 class Trip:
@@ -73,20 +78,31 @@ var _on: Dictionary = {}           # piece -> its trips, the first in front
 var _held: Dictionary = {}         # turn -> how many have it
 var _next_id := 1
 var _bag: Array = []
+var keeps := Callable()            # (Trip) -> bool: somebody still needs that one
 var on_call: Array[Trip] = []       # those with lights on
 var _round: Array[Trip] = []       # those over the center line
 var _spawn := 0.0
 var _beat := 0
+var big := false
+var _here: Array[Ways.Piece] = []  # big: the lanes round the players
+var _here_m := 0.0                 # m of them
+var _was := PackedVector3Array()   # where the players were when that was looked up
+var _look_t := 0.0
+var _mids := PackedVector3Array()
 
 
 func _init(p_ways: Ways, p_rng: RandomNumberGenerator) -> void:
 	ways = p_ways
 	rng = p_rng
+	var sum := 0.0
 	for p in ways.lanes:
+		sum += p.length
+		_mids.append(p.at(p.length * 0.5)[0])
 		_on[p] = [] as Array[Trip]
 	for p in ways.turns:
 		_on[p] = [] as Array[Trip]
 		_held[p] = 0
+	big = sum > BIG
 	var models: Dictionary = Ways.table().models
 	for id: String in models:
 		for n in roundi(float(models[id]) * 2.0):
@@ -95,6 +111,10 @@ func _init(p_ways: Ways, p_rng: RandomNumberGenerator) -> void:
 
 ## Cars all over the map, as if they had been driving for a while.
 func fill() -> void:
+	if big:
+		_look_t = 0.0
+		_surround(0.0)
+		return
 	for n in want * 6:
 		if trips.size() >= want:
 			return
@@ -102,6 +122,53 @@ func fill() -> void:
 		if rng.randf() * 160.0 > p.length:
 			continue
 		_start(p, rng.randf_range(5.0, maxf(p.length - 5.0, 5.5)), 60.0)
+
+
+## How many there should be: as many a kilometer as in a small town that is full.
+func _due() -> int:
+	return mini(roundi(want * DENSE * _here_m / float(Ways.table().lanes_m)), MOST)
+
+
+func _near_start(away: float) -> void:
+	if _here.is_empty():
+		return
+	var p: Ways.Piece = _here[rng.randi() % _here.size()]
+	if rng.randf() * 160.0 < p.length:
+		_start(p, rng.randf_range(5.0, maxf(p.length - 5.0, 5.5)), away)
+
+
+## A big town only has traffic where somebody is. Which lanes those are, and off with who is left behind.
+func _surround(dt: float) -> void:
+	_look_t -= dt
+	if _look_t > 0.0:
+		return
+	_look_t = 1.0
+	var jumped := _was.size() != eyes.size()
+	for k in mini(_was.size(), eyes.size()):
+		jumped = jumped or _was[k].distance_squared_to(eyes[k]) > 250.0 * 250.0
+	_was = eyes.duplicate()
+	_here.clear()
+	_here_m = 0.0
+	for k in ways.lanes.size():
+		if _off(_mids[k]) < ROUND_US:
+			_here.append(ways.lanes[k])
+			_here_m += ways.lanes[k].length
+	for t: Trip in trips.duplicate():
+		if t.duty == 0 and _off(t.at) > ROUND_US + 250.0 and not (keeps.is_valid() and bool(keeps.call(t))):
+			remove(t)
+	if jumped:                         # somebody new, or somewhere else at once: it was always there
+		var due := _due()
+		for n in due * 6:
+			if trips.size() >= due:
+				break
+			_near_start(60.0)
+
+
+func _off(at: Vector3) -> float:
+	var d := INF
+	for e in eyes:
+		d = minf(d, Vector2(e.x - at.x, e.z - at.z).length_squared())
+	return sqrt(d)
 
 
 ## model: "" = any.
@@ -210,8 +277,13 @@ func step(dt: float) -> void:
 	_spawn -= dt
 	if _spawn <= 0.0:
 		_spawn = 0.4
-		if trips.size() < want and not ways.mouths.is_empty():
+		if big:
+			for n in clampi((_due() - trips.size()) / 12, 0, 6):
+				_near_start(HIDDEN)
+		elif trips.size() < want and not ways.mouths.is_empty():
 			_start(ways.mouths[rng.randi() % ways.mouths.size()], 3.0, 90.0)
+	if big:
+		_surround(dt)
 	for t in on_call:
 		_part(t)
 	var skip := maxi(roundi(1.0 / dt / FEW), 1)

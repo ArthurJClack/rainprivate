@@ -145,11 +145,19 @@ func _edge(i: int) -> void:
 		var info := Vector2(half, look)
 		_strip(m, &"road", a, right[k], b, right[k + 1], -half, 0.0, half, 0.0, s, s2, info)
 		var walks: bool = c.walks and e.deck == "" and bool(towns.call(mid.x, mid.z))
+		var foot := maxf(float(e.get("walk", 0.0)), 0.0) if bridge else 0.0        # a sidewalk on the deck
+		var edge := half + foot
+		var top := 0.9 + (CURB if foot > 0.0 else 0.0)
 		for side: float in [-1.0, 1.0]:
 			if bridge:
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half, 0.9, s, s2)          # parapet, inside
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.9, half + 0.3, 0.9, s, s2)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + 0.3, 0.9, half + 0.3, -_skirt(mid), s, s2)
+				if foot > 0.0:
+					_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half, CURB, s, s2)
+					_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, CURB, edge, CURB, s, s2)
+				elif side < 0.0 and (e.get("fork", "") == "a" and k == 0 or e.get("fork", "") == "b" and k == p.size() - 2):
+					continue           # two halves are still one road here
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge, 0.0, edge, top, s, s2)          # parapet, inside
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge, top, edge + 0.3, top, s, s2)
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge + 0.3, top, edge + 0.3, -_skirt(mid), s, s2)
 			elif e.deck == "pier":
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half + 0.2, -0.12, s, s2)
 			elif walks:
@@ -159,7 +167,7 @@ func _edge(i: int) -> void:
 			else:
 				_side(m, &"verge", a, right[k], b, right[k + 1], side, half, 0.0, half + SHOULDER, -DROP, s, s2)
 		if bridge:
-			_strip(m, &"concrete", a, right[k], b, right[k + 1], half + 0.3, -DECK, -half - 0.3, -DECK, s, s2, info)
+			_strip(m, &"concrete", a, right[k], b, right[k + 1], edge + 0.3, -DECK, -edge - 0.3, -DECK, s, s2, info)
 			if k % 4 == 2 and not e.has("frames"):
 				_pillar(m, a, half)
 		s = s2

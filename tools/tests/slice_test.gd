@@ -103,9 +103,9 @@ func _loads(r: Cars.Row) -> void:
 ## Past the State Patrol, too fast.
 func _runs_it(r: Cars.Row) -> void:
 	_act("past the State Patrol")
-	var u: Police.Unit = police.units.filter(func(x: Police.Unit) -> bool: return not x.force.is_empty())[0]
+	var u: Police.Unit = police.units.filter(func(x: Police.Unit) -> bool: return not x.post.is_empty())[0]
 	check(u.state == S.POST, "their car stands by the ramp")
-	u.force.stops.search = 1.0
+	u.force.row.stops.search = 1.0
 	notes.clear()
 	var way := _streets(r.at, [Vector3(-212, 0, 380), Vector3(-212, 0, 530), Vector3(-67, 0, 440), Vector3(-67, 0, 100), Vector3(-67, 0, -100), Vector3(50, 0, -300), Vector3(50, 0, 0), Vector3(-67, 0, -100)])
 	check(way.size() > 100, "there is a way round (%d points)" % way.size())
@@ -129,7 +129,7 @@ func _runs_it(r: Cars.Row) -> void:
 	var free: bool = police.heat_of(1) == 0
 	note("%s, at %s, %s" % ["lost them ourselves" if free else "still after us, called off by the test", me.at().round(), notes])
 	if not free:
-		for c in police.book.cases.duplicate():
+		for c in police.cases():
 			police._end(c, false)
 	check(me.mode == Body.Mode.RIDE and loads.aboard(r.id).size() == 3 and r.riders.has(1), "we are still in the car, with three cases and a friend")
 	await _same("after the chase")
@@ -138,15 +138,24 @@ func _runs_it(r: Cars.Row) -> void:
 func _delivers(r: Cars.Row) -> void:
 	_act("the delivery")
 	# They have our car on file now, and any patrol that sees it is after us again. Right, but police_v0_test's business.
-	for c in police.book.cases.duplicate():
+	for c in police.cases():
 		police._end(c, false)
-	police.book.files.clear()
+	police.amnesty()
 	await _until(func() -> bool: return not runs.runs.is_empty() and int(runs.runs[0].van) != 0, 10.0)
 	if runs.runs.is_empty() or int(runs.runs[0].van) == 0:
 		check(false, "the buyer waits")
 		return
 	var van: Cars.Row = play.cars.rows[int(runs.runs[0].van)]
 	notes.clear()
+	# Wherever the chase left us, on a corner or nose to nose with a patrol car: from the lane next to it.
+	for u in police.units:
+		if u.row != null and u.row.at.distance_to(r.at) < 60.0 and u.row.trip != null:
+			play.town.traffic.remove(u.row.trip)
+			play.cars.remove(u.id)
+	var lane: Array = police._lane_near(r.at, false)
+	var on: Array = lane[0].at(float(lane[1]))
+	play.cars.put(r, (on[0] as Vector3) + Vector3.UP * (float(Cars.Models.row(r.model).shape.ride) + 0.15), Quaternion(Vector3.UP, atan2(-(on[1] as Vector3).x, -(on[1] as Vector3).z)))
+	await _wait(1.0)
 	var way := _streets(r.at, [Vector3(-67, 0, 440), Vector3(-67, 0, 100), Vector3(-67, 0, van.at.z)])
 	_clear_road(way, way.size())
 	play.town.set_busy(0.0)
@@ -158,7 +167,7 @@ func _delivers(r: Cars.Row) -> void:
 	r.car.linear_velocity = Vector3.ZERO
 	await _press(Cmd.B.ENTER)
 	await _until(func() -> bool: return me.mode == Body.Mode.GROUND, 5.0)
-	for c in police.book.cases.duplicate():
+	for c in police.cases():
 		police._end(c, false)
 	var had := [Wallet.has(1), Wallet.has(2)]
 	for i in 3:

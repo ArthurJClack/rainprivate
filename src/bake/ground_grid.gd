@@ -43,6 +43,9 @@ func _init(source: MapSource) -> void:
 
 func _sample() -> void:
 	h.resize(nx * nz)
+	if src.cell == STEP and src.x0 == x0 and src.z0 == z0 and src.nx == nx and src.nz == nz:
+		h = src.heights.duplicate()    # already what is asked for
+		return
 	var rows := _on_threads(nz, func(j: int) -> PackedFloat32Array:
 		var row := PackedFloat32Array()
 		row.resize(nx)

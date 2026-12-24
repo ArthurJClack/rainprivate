@@ -1,5 +1,5 @@
 {
-	"_schema": "Police agencies (src/police/police.gd). door = the station, a door of places.json. units = patrol cars on the street, two officers each. crew_back = s until the station sends a new car for a lost one. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. cars = how many are sent for heat 1, 2, 3; more = how many at most once they call for backup. search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, by heat. fine = $ by heat, never more than you have. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. files = game days a filed case is kept. beats = [name, west, north, east, south] in m, one car each in turn. A row with post is an agency with one parked car that watches the road there: at = [x, z], the nearest curb counts; color = which one of the car's colors; stops as above. It works the city's cases with the city's cars when those run out.",
+	"_schema": "Police agencies (src/police/agencies.gd), the city's first. short = on the HUD and the radio. turf = the jurisdictions of roads and lots it polices, anywhere = its cars go on after someone wherever they go. only = the maps it exists on. door = the station, a door of places.json (none: people go to the city's), board = false when its name is on the house already. car, color = a car of data/cars.json and which of its colors, uniform = a set of clothing/outfit.gd. units = patrol cars on the street, two officers each, shifts = [from this hour on, share of them that is out], crew_back = s until the station sends a new car for a lost one, budget = cars a day it can lose before that takes three times as long. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. handoff = [least, most] s until a neighbor hears over the radio that somebody went over to their turf, past = m over the line at which its own cars turn back. ceiling = the most heat it goes up to. Lists by heat, from 1: cars = how many are sent, more = how many at most once they call for backup, search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, fine = $, never more than you have, and half again for each time before. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. files = game days a file is kept after the last thing in it. beats = [name, west, north, east, south] in m, one car each in turn, on their own turf's roads. post = [x, z], the nearest curb: one more car, parked there and watching the road. far = m from which it helps another agency that has nobody left. maps = by map, what is different there.",
 	"phpb": {
 		"name": "Port Halloway Police Bureau",
 		"short": "PHPB",
@@ -7,44 +7,14 @@
 		"car": "patrol",
 		"units": 4,
 		"crew_back": 90,
-		"dispatch": [
-			3,
-			8
-		],
-		"arrive": [
-			6,
-			110
-		],
-		"cars": [
-			1,
-			2,
-			3
-		],
-		"more": [
-			2,
-			3,
-			4
-		],
-		"search": [
-			70,
-			110,
-			160
-		],
-		"lose": [
-			14,
-			24,
-			38
-		],
-		"stay": [
-			70,
-			110,
-			170
-		],
-		"fine": [
-			60,
-			180,
-			400
-		],
+		"dispatch": [3, 8],
+		"arrive": [6, 110],
+		"cars": [1, 2, 3, 4, 5, 6],
+		"more": [2, 3, 4, 5, 6, 8],
+		"search": [70, 110, 160, 190, 220, 250],
+		"lose": [14, 24, 38, 50, 62, 75],
+		"stay": [70, 110, 170, 220, 260, 300],
+		"fine": [60, 180, 400, 900, 1500, 2500],
 		"sidearm": "harbor_9",
 		"aim": [11.0, 3.0],
 		"harm": 0.45,
@@ -53,45 +23,98 @@
 		"cuff": 2.2,
 		"stops": {"speed": 21.0, "flee": 33.0, "curious": 0.12, "search": 0.08, "ticket": {"speeding": 45, "lights": 20, "cargo": 0}},
 		"files": 5,
-		"beats": [
-			[
-				"Waterfront",
-				-230,
-				-720,
-				-60,
-				720
-			],
-			[
-				"Market",
-				-230,
-				-440,
-				60,
-				300
-			],
-			[
-				"Hill south",
-				40,
-				-20,
-				420,
-				720
-			],
-			[
-				"Hill north",
-				40,
-				-720,
-				420,
-				20
-			]
-		]
+		"maps": {
+			"halloway": {
+				"units": 12,
+				"beats": [["Waterfront", -230, -720, -60, 720], ["Market", -230, -440, 60, 300], ["Hill south", 40, -20, 420, 720], ["Hill north", 40, -720, 420, 20], ["Old Mill", -230, -1480, 430, -700], ["Tech Campus", -230, -2220, 430, -1640], ["Northgate", -230, -3180, 840, -2420], ["Stadiums", -230, 980, 430, 1440], ["Container Port", -230, 1640, 320, 2310], ["Hollow Hill north", 760, -660, 1280, 10], ["Hollow Hill south", 760, -10, 1280, 660], ["Lakeshore", 1520, -660, 1800, 660]]
+			}
+		},
+		"beats": [["Waterfront", -230, -720, -60, 720], ["Market", -230, -440, 60, 300], ["Hill south", 40, -20, 420, 720], ["Hill north", 40, -720, 420, 20]],
+		"turf": ["city", "port"],
+		"color": 0,
+		"ceiling": 5,
+		"handoff": [8, 16],
+		"past": [60, 350, 900, 2500, 99999, 99999],
+		"budget": 6,
+		"shifts": [[0, 0.6], [6, 0.8], [10, 1.0], [23, 0.75]],
+		"uniform": "city"
+	},
+	"hcso": {
+		"name": "Halloway County Sheriff",
+		"short": "HCSO",
+		"only": ["halloway"],
+		"turf": ["county"],
+		"door": "greenvale_2_1_w_1_door",
+		"board": false,
+		"car": "patrol",
+		"color": 2,
+		"uniform": "county",
+		"units": 4,
+		"shifts": [[0, 0.5], [7, 1.0], [22, 0.75]],
+		"budget": 3,
+		"crew_back": 140,
+		"dispatch": [5, 12],
+		"arrive": [6, 150],
+		"handoff": [10, 20],
+		"past": [250, 900, 2500, 99999, 99999, 99999],
+		"ceiling": 4,
+		"cars": [1, 1, 2, 3],
+		"more": [1, 2, 3, 4],
+		"search": [90, 140, 200, 240],
+		"lose": [16, 28, 44, 58],
+		"stay": [60, 100, 160, 220],
+		"fine": [50, 150, 350, 800],
+		"sidearm": "harbor_9",
+		"aim": [11.0, 3.0],
+		"harm": 0.45,
+		"burst": [1, 2],
+		"pause": [0.8, 1.7],
+		"cuff": 2.0,
+		"stops": {"speed": 22.0, "flee": 33.0, "curious": 0.16, "search": 0.12, "ticket": {"speeding": 60, "lights": 25, "cargo": 0}},
+		"files": 8,
+		"beats": [["Greenvale west", 3480, -840, 3960, 840], ["Greenvale east", 3900, -840, 4460, 840], ["Greenvale north", 3480, -840, 4460, -100], ["Greenvale south", 3480, 100, 4460, 840]]
 	},
 	"csp": {
 		"name": "Cascara State Patrol",
 		"short": "CSP",
+		"turf": ["state"],
+		"anywhere": true,
 		"car": "patrol",
 		"color": 1,
-		"crew_back": 150,
+		"uniform": "state",
+		"units": 0,
+		"beats": [],
 		"post": [-205, 404],
 		"far": 700,
-		"stops": {"speed": 18.0, "flee": 33.0, "curious": 0.2, "search": 0.16, "ticket": {"speeding": 90, "lights": 35, "cargo": 0}}
+		"crew_back": 150,
+		"budget": 4,
+		"dispatch": [4, 10],
+		"arrive": [6, 150],
+		"handoff": [6, 12],
+		"past": [99999, 99999, 99999, 99999, 99999, 99999],
+		"ceiling": 6,
+		"cars": [1, 1, 2, 3, 4, 5],
+		"more": [1, 2, 3, 4, 5, 6],
+		"search": [90, 150, 220, 260, 300, 340],
+		"lose": [16, 28, 44, 58, 70, 85],
+		"stay": [60, 100, 160, 220, 260, 320],
+		"fine": [90, 220, 500, 1100, 1800, 3000],
+		"sidearm": "harbor_9",
+		"aim": [11.0, 3.0],
+		"harm": 0.45,
+		"burst": [1, 2],
+		"pause": [0.8, 1.7],
+		"cuff": 2.0,
+		"stops": {"speed": 18.0, "flee": 33.0, "curious": 0.2, "search": 0.16, "ticket": {"speeding": 90, "lights": 35, "cargo": 0}},
+		"files": 10,
+		"maps": {
+			"halloway": {
+				"units": 4,
+				"door": "stadiums_0_0_e_2_door", "board": false,
+				"far": 2500,
+				"shifts": [[0, 0.75], [6, 1.0]],
+				"beats": [["Interstate 7 north", 1300, -3560, 1500, -200], ["Interstate 7 south", 1300, 200, 1500, 2540], ["Route 22 west", 1500, -120, 3400, 120], ["Route 22 east", 3300, -120, 5100, 120]]
+			}
+		}
 	}
 }

@@ -40,8 +40,19 @@ func _init(g: Graph, p_doors: Array, p_seats: Array, blocks: Array = []) -> void
 	for n in graph.nodes.size():
 		_corners_of(n)
 	corners = at.size()
+	var by: Dictionary = {}            # 32 m squares -> the blocks in them
+	for b: Array in blocks:
+		var c := Vector2i(floori(float(b[0]) / 32.0), floori(float(b[1]) / 32.0))
+		if not by.has(c):
+			by[c] = []
+		(by[c] as Array).append(b)
 	for n in graph.nodes.size():
-		_to_the_paint(n, lines, blocks)
+		var c := Vector2i(floori(graph.nodes[n].pos.x / 32.0), floori(graph.nodes[n].pos.z / 32.0))
+		var near: Array = []
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				near.append_array(by.get(c + Vector2i(dx, dz), []))
+		_to_the_paint(n, lines, near)
 		_over(n)
 	for e in graph.edges.size():
 		if not _walked(e):
@@ -350,12 +361,21 @@ func _around(lines: Array, blocks: Array) -> void:
 ## A point on the nearest line for each of these. Doors only take a line that is in front of them.
 func _join(lines: Array, list: Array, reach: float, front: bool) -> PackedInt32Array:
 	var out := PackedInt32Array()
+	var by: Dictionary = {}            # 64 m squares -> the lines within reach of them, in their order
+	for l: Array in lines:
+		var a := at[int(l[0])]
+		var b := at[int(l[1])]
+		for x in range(floori((minf(a.x, b.x) - reach) / 64.0), floori((maxf(a.x, b.x) + reach) / 64.0) + 1):
+			for z in range(floori((minf(a.z, b.z) - reach) / 64.0), floori((maxf(a.z, b.z) + reach) / 64.0) + 1):
+				if not by.has(Vector2i(x, z)):
+					by[Vector2i(x, z)] = []
+				(by[Vector2i(x, z)] as Array).append(l)
 	for d: Dictionary in list:
 		var p := Vector3(float(d.x), float(d.y), float(d.z))
 		var best := reach
 		var on: Array = []
 		var t := 0.0
-		for l: Array in lines:
+		for l: Array in by.get(Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)), []):
 			var a := at[int(l[0])] * Vector3(1, 0, 1)
 			var b := at[int(l[1])] * Vector3(1, 0, 1)
 			var q := Geometry3D.get_closest_point_to_segment(p * Vector3(1, 0, 1), a, b)

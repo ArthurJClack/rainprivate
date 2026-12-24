@@ -1,6 +1,6 @@
 # Traffic
 
-150 cars at the busiest hour, on every street of the waterfront. The host runs them; everyone else just sees cars.
+150 cars at the busiest hour, on every street of the waterfront; the whole city has as many a kilometer, but only round the players (city.md). The host runs them; everyone else just sees cars.
 
 - `data/traffic.json`: how many, by the hour, which models, and which roads they use.
 - `src/traffic/ways.gd`: the road graph (baked into places.json as `roads`) as pieces: a lane from one stop line to the next, and every turn

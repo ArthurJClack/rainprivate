@@ -86,7 +86,7 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 			if Game.people.has(id):        # near: smoother
 				var p := Game.people.position(id, tick)
 				where = Vector2(p[0], p[2])
-			marks.append({"kind": "mate", "at": where, "yaw": a[2], "color": Chart.color_of(peer)})
+			marks.append({"kind": "mate", "at": where, "yaw": a[2], "color": Look.LOW if police != null and police.mates.has(peer) and fmod(_time, 0.8) < 0.4 else Chart.color_of(peer)})
 	var at := me.at()
 	var yaw := me.yaw
 	if me.mode == Body.Mode.RIDE and cars.rows.has(me.ride):
@@ -150,7 +150,7 @@ func _look(eye: Vector3) -> void:
 		for id: int in Game.people.ids():
 			if Officer.is_one(id):
 				_asks.append(id)
-		for id: int in cars.rows:
+		for id: int in cars.about:
 			if Cars.Models.row((cars.rows[id] as Cars.Row).model).shape.get("police", false):
 				_asks.append(id)
 		for id: int in _seen.keys():

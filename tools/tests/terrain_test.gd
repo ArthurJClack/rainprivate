@@ -88,7 +88,7 @@ func _bake_and_rays(src: MapSource) -> void:
 	var dir := DIR + "/baked"
 	check(await _bake(src, dir) == OK, "it bakes")
 	var first := _digest(dir)
-	check(first.size() == 16 + 2 * 256 + 3, "16 tiles, 256 cells at two levels, places, the sea and manifest (%d files)" % first.size())
+	check(first.size() == 16 + 2 * 256 + 4, "16 tiles, 256 cells at two levels, places, the sea, what it was made of and the manifest (%d files)" % first.size())
 	check(await _bake(src, dir) == OK and _digest(dir) == first, "baking again gives the same bytes")
 
 	var source := Baked.new(dir)

@@ -112,10 +112,9 @@ func _put(slot: int, act: int, traits: Dictionary) -> Residents.Life:
 
 func _clear() -> void:
 	cmd = Cmd.new()
-	for c in play.police.book.cases.duplicate():
+	for c in play.police.cases():
 		play.police._end(c, false)
-	play.police.book.files.clear()
-	play.police._calls.clear()
+	play.police.amnesty()
 	minds._recent.clear()
 	minds._calls.clear()
 	minds._callers.clear()

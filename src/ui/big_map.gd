@@ -9,7 +9,7 @@ const Sheet := preload("res://src/ui/map_sheet.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const Prompts := preload("res://src/ui/prompts.gd")
 const Cost := preload("res://src/core/cost.gd")
-const LEAST := 0.45
+const LEAST := 0.11
 const MOST := 4.0
 const GRAB := 9.0                  # px: near enough to a mark to stick to it
 
@@ -22,6 +22,7 @@ var _top := Control.new()
 var _names: Array = []             # [name, at, angle]
 var _shops: Array = []             # [name, at, is the house left of its door]
 var _where := ""
+var _edge := Rect2(-1500, -1500, 3000, 3000)
 var _asked := Vector2.INF
 
 
@@ -39,6 +40,8 @@ func _ready() -> void:
 
 func setup(places: Dictionary, graph: Sheet.Graph) -> void:
 	sheet.places = places
+	for r: Array in places.get("land", []):
+		_edge = _edge.expand(Vector2(float(r[0]), float(r[1]))).expand(Vector2(float(r[2]), float(r[3])))
 	sheet.graph = graph
 	var runs := {}                     # street -> its longest stretches, a name every 300 m or so
 	if graph != null:
@@ -74,7 +77,7 @@ func shut() -> void:
 
 func move(px: Vector2) -> void:
 	cross += px / _px()
-	cross = cross.clamp(Vector2(-1500, -1500), Vector2(1500, 1500))
+	cross = cross.clamp(_edge.position, _edge.end)
 
 
 func closer(by: float) -> void:
@@ -119,6 +122,11 @@ func _over() -> void:
 			var t := String(n[0])
 			_top.draw_set_transform_matrix(Transform2D(float(n[2]), p))
 			_text(t, Vector2(-VFont.width(t, h) * 0.5, -h * 0.5), h, Color(0.03, 0.04, 0.04), Transform2D(float(n[2]), p))
+	if zoom <= 0.6:
+		for n: Array in sheet.places.get("names", []):
+			var h := 9.0 * k
+			var t := String(n[0]).to_upper()
+			VFont.draw(_top, to_map(Vector2(float(n[1]), float(n[2]))) - Vector2(VFont.width(t, h), h) * 0.5, t, h, Look.INK, 1.7 * k)
 	if zoom > 1.9:
 		for s: Array in _shops:
 			var p := to_map(s[1])

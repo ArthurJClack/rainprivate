@@ -222,7 +222,7 @@ func _port() -> int:
 func _serve(more: String = "") -> void:
 	DirAccess.make_dir_recursive_absolute(DIR + "/s")
 	var f := FileAccess.open(DIR + "/s/server.cfg", FileAccess.WRITE)
-	f.store_string("[server]\nport=%d\nconsole_port=%d\nlinger=2.0\nrestart=\"\"\n%s" % [_port(), _port() + 1, more])
+	f.store_string("[server]\nport=%d\nconsole_port=%d\nlinger=2.0\nrestart=\"\"\ntown=\"waterfront\"\n%s" % [_port(), _port() + 1, more])
 	f.close()
 	_pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--log-file", ProjectSettings.globalize_path(DIR + "/server.log"), "res://scenes/server.tscn", "--", "--world", ProjectSettings.globalize_path(DIR + "/s")])
 	for i in 60:

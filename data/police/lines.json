@@ -1,6 +1,6 @@
 {
-	"_schema": "What officers call out (src/police/police.gd): situation -> lines. answer = what a witness tells them, {desc} is who they saw. radio_* = what goes over the radio (src/police/radio.gd): {what} from radio_words, {at} the corner, {dir} the way they go.",
-	"stop": ["Police! Stop right there!", "Hey! You! Stop!", "Bureau police! Hands where I can see them!", "Stop! Don't make me run!"],
+	"_schema": "What officers call out (src/police/police.gd): situation -> lines. answer = what a witness tells them, {desc} is who they saw. radio_* = what goes over the radio (src/police/radio.gd): {what} from radio_words, {at} the corner, {dir} the way they go, {to} another agency.",
+	"stop": ["Police! Stop right there!", "Hey! You! Stop!", "Hands where I can see them!", "Stop! Don't make me run!"],
 	"gun": ["Drop it! Drop the gun!", "Gun! Get down!", "Put it down, now!"],
 	"cuff": ["Hands behind your back.", "Don't move. You're done.", "Hold still."],
 	"out": ["Out of the car! Now!", "Engine off! Out!", "Get out of the car!"],
@@ -25,6 +25,9 @@
 	"radio_lost": ["Lost them. Last seen {at}.", "I don't see them anymore. {at}."],
 	"radio_caught": ["One in custody.", "Got them. We're coming in."],
 	"radio_over": ["They're gone. Go back to your beats.", "Call it. We lost them."],
+	"radio_left": ["They're off our turf. Everyone turn around.", "That's the line. Let them go, it's the neighbors' problem now."],
+	"radio_handoff": ["{to}, one coming your way: {what}. {desc}, {at}, {dir}.", "Heads up, {to}: {desc}, {at}, {dir}. Wanted for {what}."],
+	"radio_center": ["To all agencies: one person, several files. {desc}. Wanted for {what}. Files are on your screens."],
 	"radio_nothing": ["Nothing here. Clearing the call."],
 	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "car_break_in": "car break-in", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
 }

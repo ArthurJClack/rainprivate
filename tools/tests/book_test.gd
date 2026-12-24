@@ -13,6 +13,7 @@ func _ready() -> void:
 	_cases()
 	_losing()
 	_files()
+	_worse()
 	done("BOOK")
 
 
@@ -75,13 +76,47 @@ func _files() -> void:
 	var files: Array = []
 	var b := Book.new(agency, files)
 	var a: Dictionary = Outfit.of(1).says
-	b.close(b.report(_crime("killing", a), 0.0), true, 1000.0)
+	var car := {"model": "plover", "color": 2}
+	var x := _crime("killing", a, Vector3.ZERO, 0, car)
+	x.plates = ["KRD 417"]
+	b.close(b.report(x, 0.0), true, 1000.0)
 	b.close(b.report(_crime("shots", {}), 0.0), true, 1000.0)
-	check(files.size() == 1 and b.cases.is_empty(), "a case with something in it is kept, an empty one isn't")
+	check(files.size() == 1 and b.cases.is_empty(), "a case with something in it makes a file, an empty one doesn't")
 	check(not b.on_file(a, {}).is_empty(), "they know the face later")
 	check(b.on_file({"top": a.top, "build": a.build, "pants": a.pants}, {}).is_empty(), "a jacket alone won't do after days")
-	b.tidy(1000.0 + 86400.0 * (float(agency.files) + 1.0))
-	check(files.is_empty(), "and one day it is forgotten")
-	b.close(b.report(_crime("killing", a), 0.0), true, 1000.0)
-	b.forget(a)
-	check(files.is_empty(), "or when they are caught")
+	check(not b.on_file({"top": a.top, "build": a.build, "pants": a.pants}, car).is_empty(), "with the car it does")
+	check(not b.on_file({}, car, "KRD 417").is_empty() and b.on_file({}, car, "KRD 418").is_empty(), "and so does the plate")
+	var other := a.duplicate()
+	other.top = "purple"
+	b.close(b.report(_crime("robbery", other), 500.0), true, 2000.0)
+	check(files.size() == 1 and (files[0].outfits as Array).size() == 2 and (files[0].crimes as Array).size() == 2, "the same face in another jacket goes into the same file")
+	var pal: Dictionary = Outfit.of(2).says
+	b.put_on_file("robbery", 2, pal, {}, [], Vector3.ZERO, 2000.0, files[0])
+	check(files.size() == 2 and (files[1].with as Array).has(int(files[0].n)) and (files[0].with as Array).has(int(files[1].n)), "who did it together is noted down")
+	var saved: Array = JSON.parse_string(JSON.stringify(files))
+	check(not Book.new(agency, saved).on_file(a, car).is_empty(), "it all comes back from a save")
+	var c := b.reopen(b.on_file(a, {}), Vector3(50, 0, 0), 900.0)
+	check(c.level == 2 and c.what == "killing" and b.on_file(a, {}).is_empty(), "whoever is recognized is after all wanted for that (%d)" % c.level)
+	b.close(c, true, 3000.0)
+	check(not b.on_file(a, {}).is_empty(), "and it goes back into the file")
+	check(b.forget(a, 3000.0) == 1 and b.on_file(a, {}).is_empty() and not b.file_of(a, {}).is_empty(), "caught: nothing open, but they remember")
+	check(b.forget(a, 3000.0) == 2, "the second time they count")
+	b.tidy(3000.0 + 86400.0 * (float(agency.files) + 1.0))
+	check(files.is_empty(), "and one day it is all forgotten")
+
+
+func _worse() -> void:
+	var b := Book.new(agency, [])
+	var c := b.report(_crime("killing", {"top": "olive"}, Vector3.ZERO, 4), 0.0)
+	b.report(_crime("killing", {"top": "olive"}, Vector3.ZERO, 4), 1.0)
+	check(c.level == 3, "two callers about one killing are one killing")
+	b.report(_crime("killing", {"top": "olive"}, Vector3.ZERO, 5), 2.0)
+	check(c.level == 4, "a second one makes it worse")
+	var x := _crime("officer", {"top": "olive"})
+	x.victim = 77
+	b.report(x, 3.0)
+	b.report(x, 4.0)
+	check(c.level == 5 and c.flagged, "and an officer hurt, once each (%d)" % c.level)
+	x.victim = 78
+	b.report(x, 5.0)
+	check(c.level == int(agency.ceiling), "as far as this agency goes")

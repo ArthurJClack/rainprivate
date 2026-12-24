@@ -114,6 +114,25 @@ func commit() -> Array:
 	return out
 
 
+## Everything collected so far, into a checksum. A repeated thing counts by its name: its shape is code (Baker.VERSION).
+func sum_up(ctx: HashingContext) -> void:
+	for cls: int in _slots:
+		for mat: StringName in _slots[cls]:
+			ctx.update(("%d %s" % [cls, mat]).to_utf8_buffer())
+			var s: Dictionary = _slots[cls][mat]
+			for k: String in ["v", "n", "c", "u", "w", "i"]:
+				var bytes: PackedByteArray = s[k].to_byte_array()
+				if not bytes.is_empty():
+					ctx.update(bytes)
+	for cls: int in _copies:
+		for key: StringName in _copies[cls]:
+			ctx.update(("%d %s" % [cls, key]).to_utf8_buffer())
+			ctx.update(var_to_bytes(_copies[cls][key].xforms))
+	if not blocks.is_empty():
+		ctx.update(blocks.to_byte_array())
+		ctx.update(block_kinds)
+
+
 static func arrays_of(s: Dictionary) -> Array:
 	var a: Array = []
 	a.resize(Mesh.ARRAY_MAX)
@@ -187,7 +206,7 @@ const WALLS := [Kind.SIDING, Kind.BRICK, Kind.CONCRETE, Kind.SHEET_METAL, Kind.W
 static func _kind(material: StringName, info: Vector2) -> int:
 	match material:
 		&"road": return Kind.ASPHALT
-		&"verge": return Kind.DIRT
+		&"verge", &"ground": return Kind.DIRT
 		&"planks": return Kind.WOOD
 		&"facade": return WALLS[clampi(floori(info.x), 0, WALLS.size() - 1)]
 		&"paint", &"glow": return Kind.GLASS if info.y >= 1.0 else Kind.SHEET_METAL

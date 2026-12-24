@@ -15,7 +15,7 @@ const Cost := preload("res://src/core/cost.gd")
 const DentLook := preload("res://src/view/dent_look.gd")
 const NEAR := 45.0
 const SLACK := 4.0
-const ROOM := 128                  # far cars of one model
+const ROOM := 256                  # far cars of one model
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
 
@@ -32,11 +32,13 @@ var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
 var _slots: Dictionary = {}        # car -> [model, slot, where, look]
 var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
+var _turn := 0
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO        # what hangs here is placed in the shifted space every frame
 		for s: Array in _slots.values():
 			s[2] = Vector3.INF)
 
@@ -85,7 +87,11 @@ func update(delta: float, cam: Camera3D) -> void:
 	for r: Cars.Row in cars.near_:
 		if not _shut.has(r.id) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
-	for r: Cars.Row in cars.rows.values():
+	_turn += 1
+	for r: Cars.Row in cars.about.values():
+		# One that is parked far off stays where it is drawn: a look now and then will do.
+		if r.car == null and r.trip == null and (r.id + _turn) % 8 != 0 and r.vel == Vector3.ZERO and _slots.has(r.id) and (_slots[r.id][2] as Vector3) != Vector3.INF:
+			continue
 		var xf := drawn(r.id)
 		var d := xf.origin.distance_to(eye)
 		var v: CarView = near.get(r.id)
@@ -105,14 +111,14 @@ func update(delta: float, cam: Camera3D) -> void:
 			near.erase(r.id)
 		_far(r, xf)
 	for id: int in near.keys():
-		if not cars.rows.has(id):
+		if not cars.about.has(id):
 			(near[id] as Node).queue_free()
 			near.erase(id)
 	for id: int in _slots.keys():
-		if not cars.rows.has(id):
+		if not cars.about.has(id):
 			_free(id)
 	for id: int in _wrecks.keys():
-		if not cars.rows.has(id):
+		if not cars.about.has(id):
 			_clear(id)
 	Cost.end(&"car_view", t0)
 	if voices != null:
@@ -289,7 +295,7 @@ func _batch(model: String) -> Dictionary:
 	m.use_colors = true                # without them the mesh's own colors come out as 0
 	m.mesh = CarMesh.far_of(model)
 	m.instance_count = ROOM
-	m.custom_aabb = AABB(Vector3(-600, -300, -600), Vector3(1200, 600, 1200))
+	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
 	var free: Array = []
 	for i in ROOM:
 		m.set_instance_color(i, Color.WHITE)

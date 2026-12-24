@@ -25,6 +25,8 @@ static var _mats: Dictionary = {}
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO)
 	_sounds = {"handle": _wav(0.16, _latch), "scratch": _wav(0.12, _metal), "click": _wav(0.07, _pin), "bark": _wav(0.24, _woof), "spark": _wav(0.05, _zap)}
 	for i in 6:
 		var p := AudioStreamPlayer3D.new()

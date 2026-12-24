@@ -34,7 +34,7 @@ func setup(p_cars: Cars, p_players: Players) -> void:
 func _ready() -> void:
 	if not Net.is_host():
 		return
-	_want = roundi((players.spots.data.get("parking", []) as Array).size() * Cars.PARKED)
+	_want = roundi((players.spots.data.get("parking", []) as Array).size() * float(players.spots.data.get("parked", Cars.PARKED)))
 	Clock.tick.connect(_tick)
 
 
@@ -69,7 +69,7 @@ func look() -> void:
 	for r: Cars.Row in cars.rows.values():
 		if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
 			sunk.append(r.id)              # to the bottom of the bay
-		if r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
+		if not r.riders.is_empty() and r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
 			r.used = Clock.game_s
 		elif r.used >= 0.0:
 			if r.trip == null and not r.keep and not r.npc and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):

@@ -55,7 +55,7 @@ func _ready() -> void:
 	_many.use_colors = true            # without them the mesh's own colors come out as 0
 	_many.mesh = Mesh_.build_far()
 	_many.instance_count = ROOM
-	_many.custom_aabb = AABB(Vector3(-600, -300, -600), Vector3(1200, 600, 1200))
+	_many.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
 	for i in ROOM:
 		_many.set_instance_color(i, Color.WHITE)
 		_many.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))

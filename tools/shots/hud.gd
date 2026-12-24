@@ -10,7 +10,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Police := preload("res://src/police/police.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
-const SHOTS := ["hud_walk", "hud_drive", "hud_chase", "hud_map", "hud_map_near", "hud_big_text", "hud_menu"]
+const SHOTS := ["hud_walk", "hud_drive", "hud_chase", "hud_map", "hud_map_near", "hud_map_all", "hud_big_text", "hud_menu"]
 
 var play: Node
 var me: Body
@@ -26,7 +26,7 @@ func _go() -> void:
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	Engine.max_fps = 60
 	get_viewport().disable_3d = true
-	Game.to_play("waterfront")
+	Game.to_play("halloway")
 	Game.state.police.clear()
 	Game.state.smuggling.clear()
 	Clock.game_s = 9.0 * Days.DAY + 17.4 * Days.H
@@ -78,11 +78,11 @@ func _go() -> void:
 				play.hud.radio.hear("DISPATCH", "Caller says robbery, 1st Avenue near Cedar Street.")
 				play.hud.radio.hear("UNIT 2", "I've got them, 1st Avenue near Madrona Street, heading north!")
 			await _wait(0.6)
-		if s in ["hud_map", "hud_map_near"]:
+		if s in ["hud_map", "hud_map_near", "hud_map_all"]:
 			play.crew.put(Vector3(170, 21.5, -250))
 			await _wait(1.6)
 			play.hud.big.open(Vector2(30, -40) if s == "hud_map" else Vector2(-60, 130))
-			play.hud.big.zoom = 0.9 if s == "hud_map" else 2.6
+			play.hud.big.zoom = 0.9 if s == "hud_map" else (0.115 if s == "hud_map_all" else 2.6)
 			await _wait(0.4)
 		await _take(s)
 		play.hud.big.shut()

@@ -1,5 +1,5 @@
 {
-	"_schema": "Businesses that put up signs. All made up for Cascara. use = the kinds of lot they rent, text = the sign, color = its light (sRGB), look = board (painted, lit from above) or neon, open = [hour, hour]. Shops with once = true show up a single time.",
+	"_schema": "Businesses that put up signs. All made up for Cascara. use = the kinds of lot they rent, text = the sign, color = its light (sRGB), look = board (painted, lit from above) or neon, open = [hour, hour]. Shops with once = true show up a single time, ones without a use only where a map puts them.",
 	"_made_up": {
 		"_schema": "When the businesses above have each opened three times, the rest get a name from here: a word and a kind that fits the lot. No two alike.",
 		"words": ["ALDERBROOK", "TIDEWATER", "HARLAN", "MOSSY", "CASCARA", "BELLWETHER", "OSPREY", "PEARL", "DRIFTWOOD", "GRANITE", "HOLLOW HILL", "KESTREL", "ANCHOR", "NORTHWAY", "SALAL", "COPPER", "TAMSIN", "ROWAN", "FERN", "LANTERN", "HALYARD", "MARLOWE", "GREYLAG", "SOUTHWIND", "CEDAR", "PILOT", "VESPER", "WICKER", "ORLOV", "NAKATA", "DELACRUZ", "BRANDVOLD", "PHAM", "OKAFOR", "LINDQUIST", "ABERNATHY"],
@@ -12,6 +12,8 @@
 			"warehouse": ["COLD STORAGE", "FREIGHT", "SUPPLY", "SEAFOODS", "ROPE & CHAIN"]},
 		"colors": ["ffb347", "ff5a4a", "5ad1ff", "ffd84a", "7affc4", "f2ead2", "ff7ac0", "b6ff6a"]
 	},
+	"county_sheriff": {"use": [], "text": "COUNTY SHERIFF", "color": "f2ead2", "look": "board"},
+	"state_patrol": {"use": [], "text": "STATE PATROL", "color": "f2ead2", "look": "board"},
 	"corner_stop": {"use": ["shop"], "text": "CORNER STOP", "color": "ffb347", "look": "neon", "open": [6, 24], "once": true},
 	"salt_and_iron": {"use": ["bar"], "text": "SALT & IRON", "color": "ff5a4a", "look": "neon", "open": [15, 2]},
 	"the_bilge": {"use": ["bar"], "text": "THE BILGE", "color": "5ad1ff", "look": "neon", "open": [14, 2]},

@@ -10,18 +10,19 @@ const Spots := preload("res://src/actors/spots.gd")
 const EVERY := 2.0                 # m between looks
 
 var _space: PhysicsDirectSpaceState3D
-var _edge := 700.0
+var map := "waterfront"
+var reach := Rect2(-1000, -1000, 2000, 2000)     # where the lanes get looked at
 
 
 func _ready() -> void:
-	if not Baker.up_to_date("waterfront"):
-		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
-	var dir := Baker.dir_of("waterfront")
+	if not Baker.up_to_date(map):
+		check(Baker.new().run(map) == OK, "the waterfront bakes")
+	var dir := Baker.dir_of(map)
 	var source := Baked.new(dir)
 	var world := Node3D.new()
 	add_child(world)
 	var cells := 0
-	for f: String in Baker.manifest("waterfront").files:
+	for f: String in Baker.manifest(map).files:
 		if not f.begins_with("full_"):
 			continue
 		var c := f.trim_suffix(".cell").split("_")
@@ -34,11 +35,16 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
-	var src: MapSource = Baker.source_of("waterfront")
+	var src: MapSource = Baker.source_of(map)
 	_sidewalks(src)
 	_lanes(src)
 	_places(dir)
-	done("WATERFRONT")
+	_more(src)
+	done("WATERFRONT" if map == "waterfront" else "CITY")
+
+
+func _more(_src: MapSource) -> void:
+	pass
 
 
 func _ground(p: Vector3, up: float = 1.6, down: float = 3.0) -> float:
@@ -111,7 +117,7 @@ func _lanes(src: MapSource) -> void:
 			var at: Array = src.graph.lane_point(l, s)
 			var p: Vector3 = at[0]
 			s += EVERY
-			if absf(p.x) > 1000.0 or absf(p.z) > 1000.0:
+			if not reach.has_point(Vector2(p.x, p.z)) or absf(p.x + 172.0) < 4.0 and absf(absf(p.z) - 1439.0) < 3.0:        # ... and the mouths of the tunnels
 				continue
 			looks += 1
 			var y := _ground(p, 1.2, 1.5)

@@ -39,6 +39,9 @@ var _ray := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO
+		_whose.fill(Vector2i(1 << 30, 0)))
 	_heights.resize(SIDE * SIDE)
 	_heights.fill(NOTHING)
 	_whose.resize(SIDE * SIDE)

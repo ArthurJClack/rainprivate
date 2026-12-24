@@ -40,15 +40,23 @@ static func of(s: int) -> Dictionary:
 	return o
 
 
-## The same person in the city's uniform.
-static func uniform(s: int) -> Dictionary:
+## jacket, pants, cap of an agency (data/police/agencies.json, uniform).
+const UNIFORMS := {
+	"city": [Color(0.030, 0.046, 0.105), Color(0.014, 0.018, 0.034), Color(0.020, 0.030, 0.070)],
+	"county": [Color(0.150, 0.098, 0.045), Color(0.050, 0.045, 0.030), Color(0.085, 0.055, 0.026)],
+	"state": [Color(0.120, 0.150, 0.190), Color(0.020, 0.028, 0.050), Color(0.050, 0.066, 0.095)],
+}
+
+## The same person in a uniform.
+static func uniform(s: int, whose: String = "city") -> Dictionary:
 	var o := of(s)
-	o.top = Color(0.030, 0.046, 0.105)
+	var u: Array = UNIFORMS[whose]
+	o.top = u[0]
 	o.under = Color(0.012, 0.012, 0.016)
-	o.pants = Color(0.014, 0.018, 0.034)
+	o.pants = u[1]
 	o.shoes = Color(0.006, 0.006, 0.006)
 	o.hat = "cap"
-	o.hat_color = Color(0.020, 0.030, 0.070)
+	o.hat_color = u[2]
 	return o
 
 

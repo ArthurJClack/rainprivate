@@ -158,7 +158,7 @@ func _many(mesh: Mesh, n: int, mat: Material, shadow: bool) -> MultiMesh:
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 400, 8000))
+	node.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
 	add_child(node)
 	return mm
 

@@ -209,7 +209,7 @@ def stucco(r):
     lump, fine, big = noise(r, 20, 110, 0.6), noise(r, 80, 256, 0.2), noise(r, 1, 6)
     patch = smooth(0.90, 0.92, noise(r, 1, 9, 1.8))
     c = flat(rgb(232, 229, 220)) * (0.82 + 0.10 * big + 0.12 * lump + 0.05 * fine)[..., None]
-    c = mix(c, flat(rgb(170, 164, 152)) * (0.8 + 0.3 * fine)[..., None], patch * 0.8)
+    c = mix(c, flat(rgb(170, 164, 152)) * (0.8 + 0.3 * fine)[..., None], patch * 0.1)       # it comes back every 2 m, so no spot may stand out
     crack = smooth(0.010, 0.0, np.abs(noise(r, 2, 16, 1.5) - 0.5)) * smooth(0.55, 0.75, noise(r, 1, 4))
     c *= (1 - 0.5 * crack)[..., None]
     return c, 0.45 * lump + 0.2 * fine + 0.3 * (1 - patch) - 0.4 * crack, 4.0, 0.9 + 0.06 * fine

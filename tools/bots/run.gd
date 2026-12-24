@@ -11,6 +11,7 @@ const Cost := preload("res://src/core/cost.gd")
 const Bot := preload("res://tools/bots/bot.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Days := preload("res://src/pop/days.gd")
+const MAP := "halloway"
 const Save := preload("res://src/core/save.gd")
 const Police := preload("res://src/police/police.gd")
 
@@ -39,10 +40,10 @@ func _go() -> void:
 	Game.arms = [["harbor_9", 10, 30]]
 	# A world of its own, so nothing another run left lies about.
 	for i in Save.KEEP:
-		DirAccess.remove_absolute(Save.older(Save.autosave_path("waterfront"), i))
+		DirAccess.remove_absolute(Save.older(Save.autosave_path(MAP), i))
 	Game.record_to = out + ".replay"
 	Game.hour = 9.0 + number % 11
-	Game.to_play("waterfront")
+	Game.to_play(MAP)
 	Game.record_to = ""
 	while Replay.now == null or not Replay.now.live:
 		await get_tree().process_frame

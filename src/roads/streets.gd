@@ -11,19 +11,27 @@ const TURN_BACK := 70.0            # m a way that starts against where we are he
 static func nearest(g: Graph, at: Vector3, drivable: bool = true, named: bool = false) -> Dictionary:
 	var best := {}
 	var least := INF
-	for i in g.edges.size():
-		var e := g.edges[i]
-		if drivable and not g.drivable(i) or named and String(e.name) == "" or String(e.deck) in Graph.HIDDEN:
-			continue
-		var p: PackedVector3Array = e.points
-		var run := 0.0
-		for k in p.size() - 1:
-			var q := Geometry3D.get_closest_point_to_segment(at, p[k], p[k + 1])
-			var d := ((q - at) * Vector3(1, 3, 1)).length()
-			if d < least:
-				least = d
-				best = {"edge": i, "s": run + p[k].distance_to(q), "at": q, "off": (q - at).length()}
-			run += p[k].distance_to(p[k + 1])
+	var mid := Vector2i(floori(at.x / Graph.NEAR), floori(at.z / Graph.NEAR))
+	var near := g.near()
+	var from := maxi(maxi(g.near_box.position.x - mid.x, mid.x - g.near_box.end.x), maxi(maxi(g.near_box.position.y - mid.y, mid.y - g.near_box.end.y), 0))
+	var most := from + g.near_box.size.x + g.near_box.size.y + 2
+	for ring in range(from, most):     # squares further and further out, until nothing closer can come
+		if (ring - 1) * Graph.NEAR > least:
+			break
+		for x in range(-ring, ring + 1):
+			for z: int in (range(-ring, ring + 1) if absi(x) == ring else [-ring, ring] if ring > 0 else [0]):
+				for t: Array in near.get(mid + Vector2i(x, z), []):
+					var i: int = t[0]
+					var e := g.edges[i]
+					if drivable and not g.drivable(i) or named and String(e.name) == "" or String(e.deck) in Graph.HIDDEN:
+						continue
+					var p: PackedVector3Array = e.points
+					var k: int = t[1]
+					var q := Geometry3D.get_closest_point_to_segment(at, p[k], p[k + 1])
+					var d := ((q - at) * Vector3(1, 3, 1)).length()
+					if d < least or d == least and not best.is_empty() and i < int(best.edge):
+						least = d
+						best = {"edge": i, "s": float(t[2]) + p[k].distance_to(q), "at": q, "off": (q - at).length()}
 	return best
 
 

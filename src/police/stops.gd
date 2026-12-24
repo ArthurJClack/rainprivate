@@ -3,6 +3,7 @@ extends RefCounted
 ## doesn't, an officer walks up to the window, looks, sniffs, and maybe wants to see the trunk. Host only; police.gd owns
 ## the cars and the officers and asks this while a unit is in its state PULL.
 
+const Streets := preload("res://src/roads/streets.gd")
 const Officer := preload("res://src/police/officer.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -45,9 +46,9 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 	for other: RefCounted in police.units:
 		if other.stop != null and other.stop.car == r.id:
 			return                     # somebody else has them already
-	var a: Dictionary = u.stops_row(police.agency)
+	var a: Dictionary = u.force.row.stops
 	var v := r.vel.length()
-	_fast[peer] = float(_fast.get(peer, 0.0)) + 0.2 if v > float(a.speed) else 0.0
+	_fast[peer] = float(_fast.get(peer, 0.0)) + 0.2 if v > float(a.speed) and v > _allowed(r) else 0.0
 	var why := ""
 	if float(_fast[peer]) > 0.7:
 		why = "speeding"
@@ -95,7 +96,7 @@ func run(u: RefCounted, dt: float) -> void:
 		_follow(u, s, r, d, v, dt)
 		if u.stop == null:
 			return
-		if d > 80.0 or s.t > GIVE and v > 7.0 or v > float(u.stops_row(police.agency).flee) or out and b.at().distance_to(at) > 8.0:
+		if d > 80.0 or s.t > GIVE and v > 7.0 or v > float(u.force.row.stops.flee) or out and b.at().distance_to(at) > 8.0:
 			_ran(u, s, b, r)
 		return
 	if v > 3.5 or out and b.at().distance_to(at) > 10.0:
@@ -196,12 +197,12 @@ func notices(r: Cars.Row) -> float:
 func _decide(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
 	var id := Players.id_of(s.peer)
 	# Somebody they have been looking for?
-	var f: Dictionary = police.book.on_file(Senses.made_out(Minds.worn(id), 1.0), {})
+	var f: Dictionary = u.force.book.on_file(Senses.made_out(Minds.worn(id), 1.0), {}, police.plate(r.id))
 	if not f.is_empty():
-		police.book.files.erase(f)
-		_case(u, s, b, r, String(f.what))
+		var c: RefCounted = u.force.book.reopen(f, r.at, police.now())
+		_case(u, s, b, r, c.what)
 		return
-	var random := float(u.stops_row(police.agency).search)
+	var random := float(u.force.row.stops.search)
 	if police.dice.randf() < maxf(notices(r), random):
 		police._say([null, o], "smell" if notices(r) > random else "look")
 		_to(s, Phase.SEARCH)
@@ -211,7 +212,7 @@ func _decide(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
 
 
 func _ticket(u: RefCounted, s: Stop, o: Officer) -> void:
-	var sum := mini(int(u.stops_row(police.agency).ticket.get(s.why, 0)), Wallet.has(s.peer))
+	var sum := mini(int(u.force.row.stops.ticket.get(s.why, 0)), Wallet.has(s.peer))
 	if sum > 0:
 		Wallet.change(s.peer, -sum, &"ticket")
 	police._note(Players.id_of(s.peer), "ticket", sum)
@@ -257,7 +258,7 @@ func seize(car: int) -> String:
 
 func _case(u: RefCounted, s: Stop, b: Body, r: Cars.Row, what: String) -> void:
 	var id := Players.id_of(s.peer)
-	var c: RefCounted = police.book.report({"what": what, "x": r.at.x, "y": r.at.y, "z": r.at.z, "desc": Senses.made_out(Minds.worn(id), 0.9), "car": {"model": r.model, "color": r.color}}, police.now())
+	var c: RefCounted = u.force.book.report({"what": what, "x": r.at.x, "y": r.at.y, "z": r.at.z, "desc": Senses.made_out(Minds.worn(id), 0.9), "car": {"model": r.model, "color": r.color}, "plates": [police.plate(r.id)]}, police.now())
 	c.here = police.now()
 	over(u)
 	police._spot(c, id, b)
@@ -279,3 +280,10 @@ func _ran(u: RefCounted, s: Stop, b: Body, r: Cars.Row) -> void:
 	_case(u, s, b, r, "evading")
 	if o != null and not out:
 		police._go(u, police.S.BACK)       # back in the car and after them
+
+
+## m/s nobody minds on the road a car is on: a quarter over its limit, which on the interstate is a lot more than in town.
+func _allowed(r: Cars.Row) -> float:
+	var g: RefCounted = police.town.traffic.ways.graph
+	var on := Streets.nearest(g, r.at)
+	return float(g.edges[int(on.edge)].speed) * 1.25 if not on.is_empty() and absf((on.at as Vector3).y - r.at.y) < 4.0 else 0.0

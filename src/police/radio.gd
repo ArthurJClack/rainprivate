@@ -19,7 +19,7 @@ var _knew: Dictionary = {}         # case -> what was said of it: {state, units,
 
 func tick() -> void:
 	var there := {}
-	for c: Book.Case in police.book.cases:
+	for c: Book.Case in police.cases():
 		there[c] = true
 		var k: Dictionary = _knew.get_or_add(c, {"state": Book.State.OPEN, "units": [], "here": false, "level": 0, "desc": 0, "trail": 0.0})
 		var t: float = police.now()
@@ -58,13 +58,29 @@ func tick() -> void:
 			var k: Dictionary = _knew[c]
 			_knew.erase(c)
 			if int(k.level) != 0:
-				_say(c, "", {"caught": "radio_caught", "lost": "radio_over"}.get(c.why, "radio_nothing"))
+				_say(c, "", {"caught": "radio_caught", "lost": "radio_over", "left": "radio_left"}.get(c.why, "radio_nothing"))
 
 
 func _name(u: Object) -> String:
-	if u != null and not (u.force as Dictionary).is_empty():
-		return "%s 1" % String(u.force.short)
-	return "UNIT %d" % (police.units.find(u) + 1) if u != null else ""
+	if u == null:
+		return ""
+	return "UNIT %d" % u.nr if u.force.n == 0 else "%s %d" % [u.force.row.short, u.nr]
+
+
+## One agency tells another: heard where the first one's radio is.
+func handed(c: Book.Case, x: Book.Case, _to: RefCounted) -> void:
+	_say(c, "", "radio_handoff", {"to": String(police.forces[x.force].row.short)})
+
+
+## The crime center has put two and two together.
+func center(c: Book.Case) -> void:
+	_say(c, "CRIME CENTER", "radio_center", {}, true)
+
+
+## Whole numbers people say.
+static func feet(m: float) -> String:
+	var ft := m * 3.28084
+	return "%d ft" % (ceili(ft / 100.0) * 100) if ft < 2600.0 else "%.1f miles" % (ft / 5280.0)
 
 
 func _drives(c: Book.Case) -> bool:
@@ -102,7 +118,7 @@ static func color_word(c: Color) -> String:
 	return "yellow" if h < 70.0 else ("green" if h < 170.0 else ("blue" if h < 262.0 else "purple"))
 
 
-func _say(c: Book.Case, who: String, what: String) -> void:
+func _say(c: Book.Case, who: String, what: String, more: Dictionary = {}, all: bool = false) -> void:
 	var list: Array = police._lines[what]
 	var text := String(list[randi() % list.size()])
 	var looks := Memory.words(c.desc) if c.desc.has("top") or c.desc.has("build") else ""
@@ -114,14 +130,14 @@ func _say(c: Book.Case, who: String, what: String) -> void:
 	var dir := toward(c.vel)
 	if looks == "" and text.contains("{desc}"):
 		text = String((police._lines.radio_blank as Array)[0])
-	text = text.format({"what": String((police._lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " "))),
-		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
-	var from := who if who != "" else "DISPATCH"
+	text = text.format(more).format({"what": String((police._lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " "))),
+		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
+	var from := who if who != "" else ("DISPATCH" if c.force == 0 else "%s DISPATCH" % police.forces[c.force].row.short)
 	said.append([from, text])
 	if said.size() > 40:
 		said.pop_front()
 	for peer: int in police.players.bodies:
-		if hears(peer, c):
+		if all or hears(peer, c):
 			Net.calls.send(&"radio", [from, text], peer)
 
 

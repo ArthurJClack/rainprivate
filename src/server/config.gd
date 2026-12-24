@@ -7,7 +7,7 @@ const DEFAULTS := {
 	"name": ["PORT HALLOWAY", "what players see"],
 	"password": ["", "empty: anyone who has the address"],
 	"banned": [[], "names, or accounts as the console lists them"],
-	"map": ["waterfront", ""],
+	"town": ["halloway", "which map: halloway is the whole city, waterfront just its first district"],
 	"day_minutes": [48.0, "real minutes in a day of the world"],
 	"restart": ["04:00", "every day at this time of this machine's clock, with ten minutes' notice. Empty: never"],
 	"snapshot_minutes": [10.0, "between two full copies of the world"],

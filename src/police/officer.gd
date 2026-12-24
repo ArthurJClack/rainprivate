@@ -48,6 +48,11 @@ static func id_of(car: int, p_seat: int) -> int:
 	return (Ids.Kind.PERSON << Ids.SHIFT) | (FIRST + (Ids.number_of(car) * 2 + p_seat) % FIRST)
 
 
+## The car they came in.
+static func car_of(person: int) -> int:
+	return (Ids.Kind.CAR << Ids.SHIFT) | (Ids.number_of(person) - FIRST) / 2
+
+
 func eye() -> Vector3:
 	return body.at() + Vector3.UP * body.eye()
 
@@ -86,7 +91,7 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 	var d := to.length()
 	var clear := sees == int(t.id)
 	_ready_for = _ready_for + DT if bool(t.shoot) and clear else 0.0
-	c.slot = body.arms.has(String(police.agency.sidearm)) if int(t.level) >= 2 else 0
+	c.slot = body.arms.has(String(police.row_of(self).sidearm)) if int(t.level) >= 2 else 0
 	if bool(t.shoot) and clear and d < 48.0:
 		_shoot(c, b, at, d)
 		# Close enough to hit, far enough to live: they come on, and step aside now and then.
@@ -131,7 +136,7 @@ func _shoot(c: Cmd, b: Body, at: Vector3, d: float) -> void:
 	if b.mode == Body.Mode.RIDE:
 		mid = b.at() + Vector3.UP * 0.95
 	var to := mid + b.velocity * (d / 330.0) - from
-	var a: Array = police.agency.aim
+	var a: Array = police.row_of(self).aim
 	var wide := lerpf(float(a[0]), float(a[1]), clampf(_ready_for / 8.0, 0.0, 1.0)) + minf(b.velocity.length() * 0.22, 2.0)
 	c.aim_yaw = atan2(-to.x, -to.z) + deg_to_rad(_off.x * wide)
 	c.aim_pitch = atan2(to.y, Vector2(to.x, to.z).length()) + deg_to_rad(_off.y * wide * 0.6)
@@ -145,8 +150,9 @@ func _shoot(c: Cmd, b: Body, at: Vector3, d: float) -> void:
 		(body.arms.carried[body.arms.cur] as Dictionary).spare = 60
 		return
 	if _fire <= 0.0:
-		_burst = police.dice.randi_range(int(police.agency.burst[0]), int(police.agency.burst[1]))
-		_fire = police.dice.randf_range(float(police.agency.pause[0]), float(police.agency.pause[1])) + _burst * 0.2
+		var g: Dictionary = police.row_of(self)
+		_burst = police.dice.randi_range(int(g.burst[0]), int(g.burst[1]))
+		_fire = police.dice.randf_range(float(g.pause[0]), float(g.pause[1])) + _burst * 0.2
 	_pull = not _pull and _burst > 0 and body.arms.cool <= 0.0 and body.arms.ads > 0.6
 	if _pull:
 		_off = Vector2(police.dice.randfn(0.0, 0.6), police.dice.randfn(0.0, 0.6))

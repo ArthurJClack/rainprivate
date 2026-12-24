@@ -35,6 +35,7 @@ var _t := 0                        # physics steps
 var _until := 0                    # the step this goal is given up at
 var _why := ""
 var _foot := 0                     # the last car we drove
+const NOTHING := {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "keys": false}
 var _pedals: Dictionary = {}
 
 
@@ -43,7 +44,7 @@ func setup(p_play: Node, p_seed: int) -> void:
 	me = play.players.mine()
 	dice.seed = p_seed
 	play.players.read_input = func() -> Cmd: return cmd
-	play.cars.read_drive = func(_c: Object) -> Dictionary: return _pedals
+	play.cars.read_drive = func(_c: Object) -> Dictionary: return NOTHING.merged(_pedals, true)
 
 
 func _ready() -> void:
@@ -92,7 +93,7 @@ func _walk() -> String:
 	for k in 3:
 		var w: Object = play.residents.walks
 		var goal_at: Vector3 = w.at[dice.randi_range(0, w.corners - 1)]
-		for n in 20:
+		for n in 600:
 			if goal_at.distance_to(me.at()) < 160.0:
 				break
 			goal_at = w.at[dice.randi_range(0, w.corners - 1)]
@@ -509,8 +510,8 @@ func _out_of_car() -> bool:
 
 ## A spot on some street, at least that far off.
 func _somewhere(far: float) -> Vector3:
-	var lanes: Array = play.town.traffic.ways.lanes
-	for n in 60:
+	var lanes: Array = play.town.ways().lanes
+	for n in 900:
 		var p: Ways.Piece = lanes[dice.randi() % lanes.size()]
 		var at: Vector3 = p.at(p.length * 0.5)[0]
 		if not p.ends and at.distance_to(me.at()) > far and at.distance_to(me.at()) < far + 500.0:
@@ -529,7 +530,7 @@ func _way(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var s := float(a[1]) + 7.0
 	var list: PackedInt32Array = play.town.graph.route(p.lane, (b[0] as Ways.Piece).lane)
 	for l in list:
-		var q: Ways.Piece = play.town.traffic.ways.by_lane.get(l)
+		var q: Ways.Piece = play.town.ways().by_lane.get(l)
 		if q == null or q == p:
 			continue
 		s = _along(p, s, p.length, out)

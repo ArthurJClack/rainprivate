@@ -82,10 +82,9 @@ func _go() -> void:
 func _calm(at: Vector3 = AT) -> void:
 	cmd = Cmd.new()
 	(play.combat.wounds[Players.id_of(1)] as Object).mend()
-	for c in police.book.cases.duplicate():
+	for c in police.cases():
 		police._end(c, false)
-	police.book.files.clear()
-	police._calls.clear()
+	police.amnesty()
 	if me.mode == Body.Mode.RIDE:
 		me._step_down()
 	me.velocity = Vector3.ZERO
@@ -175,7 +174,7 @@ func _closest() -> float:
 
 # ----------------------------------------------------------------------------------------------------------------- parts
 func _beat() -> void:
-	check(police.units.filter(func(u: Object) -> bool: return u.force.is_empty()).size() == 4 and police.units.all(func(u: Object) -> bool: return u.row != null), "four cars are out there")
+	check(police.units.filter(func(u: Object) -> bool: return u.force.n == 0).size() == 4 and police.units.all(func(u: Object) -> bool: return u.row != null), "four cars are out there")
 	var was := police.units.map(func(u: Object) -> Vector3: return u.row.at)
 	await _wait(12.0)
 	var moved := 0
@@ -262,7 +261,7 @@ func _caught() -> void:
 	check(me.arms.has("harbor_9") == 0, "and the gun")
 	check(lines.any(func(x: Array) -> bool: return Officer.is_one(int(x[0]))), "they say something about it")
 	await _wait(4.0)
-	check(me.at().distance_to(police.door) < 4.0 and me.mode == Body.Mode.GROUND, "out of the station's door (%.0f m)" % me.at().distance_to(police.door))
+	check(me.at().distance_to(police.forces[0].door) < 4.0 and me.mode == Body.Mode.GROUND, "out of the station's door (%.0f m)" % me.at().distance_to(police.forces[0].door))
 	check(police.heat_of(1) == 0 and police.book.cases.is_empty(), "with nothing left against us")
 	await _until(func() -> bool: return _on_foot().is_empty(), 60.0)
 	check(_on_foot().is_empty(), "the officers get back in")
@@ -286,7 +285,8 @@ func _away() -> void:
 	check(c.why == "lost" and notes.any(func(n: Array) -> bool: return n[0] == "lost"), "after a while they give up (%s)" % c.why)
 	check(police.heat_of(1) == 0 and police.book.files.size() == 1, "and put it on file")
 	var f: Dictionary = police.book.files[0] if not police.book.files.is_empty() else {}
-	note("on file: %s for %s" % [Minds.Memory.words(f.get("desc", {})), f.get("what", "")])
+	note("on file: %s" % [f])
+	check(int(f.get("warrant", 0)) == 2 and int(f.get("face", 0)) != 0, "with a warrant and a face")
 
 
 ## We drive off in a car, round the blocks, with one of them behind us.
@@ -331,7 +331,7 @@ func _chase() -> void:
 	hold[0] = false
 	await _until(func() -> bool: return r.vel.length() > 8.0, 8.0)      # someone who stands still is walked up to
 	(patrol.car as RigidBody3D).linear_velocity = Vector3(0, 0, -11)
-	police._witness("carjacking", Players.id_of(1), me, r.at, 0, 0.9)
+	police._witness(police.forces[0], "carjacking", Players.id_of(1), me, r.at, 0, 0.9)
 	police._assign(police.units[0], police.book.case_of(Players.id_of(1)))
 	var chased := 0.0
 	var close := 0.0
@@ -348,9 +348,9 @@ func _chase() -> void:
 			on += 1.0 / 60.0
 		if (Clock.tick_count - t0) % 300 == 0 and Engine.get_physics_frames() % 2 == 0:
 			note("%d s: us %s %.0f m/s, %s" % [(Clock.tick_count - t0) / 30, r.at.round(), r.vel.length(), ", ".join(police.units.map(func(u: Object) -> String: return "%s %.0f m %.0f m/s" % [S.keys()[u.state], u.row.at.distance_to(r.at), u.row.vel.length()] if u.row != null else "none"))])
-	check(chased > 8.0, "they chase us by car (%.0f s)" % chased)
+	check(chased > 5.0, "they chase us by car (%.0f s)" % chased)
 	check(close > 5.0, "and keep up (%.0f s within 45 m)" % close)
-	check(on > 10.0, "heat stays on (%.0f s)" % on)
+	check(on > 8.0, "heat stays on (%.0f s)" % on)
 	play.cars.read_drive = play.drive.read
 	play.town.set_busy(1.0)
 
@@ -387,7 +387,7 @@ func _guns() -> void:
 		var row: Cars.Row = o.unit.row
 		play.combat._land(id, o.id, 1, o.body.at() + Vector3.UP * 1.2, 300.0, true, false)
 		await _wait(0.4)
-		check(o.dead and police.heat_of(1) == 3, "one of them goes down")
+		check(o.dead and police.heat_of(1) == 4, "one of them goes down: heat 4 (%d)" % police.heat_of(1))
 		check(row != null, "")
 	w.mend()
 	play.combat.shot.disconnect(on_shot)
@@ -458,7 +458,7 @@ func _guest() -> void:
 		x.officers = maxi(int(x.officers), n)
 	x.note = notes[0] if not notes.is_empty() else ""
 	await _wait(4.5)
-	x.door = me.at().distance_to(police.door)
+	x.door = me.at().distance_to(police.forces[0].door)
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()

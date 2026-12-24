@@ -30,6 +30,8 @@ func _go() -> void:
 			full = p[0] == "whole"
 			await (p[1] as Callable).call()
 	note("story %.3f ms a frame now, %.3f at most" % [Cost.avg(&"story"), Cost.peak(&"story")])
+	for g: Intro.Group in story.groups.duplicate():      # or whoever joins the next test's world begins on the ferry
+		story._end(g)
 	Game.to_menu()
 	await get_tree().process_frame
 	done("FIRST_HOUR")
@@ -380,7 +382,7 @@ func _arrested() -> void:
 	await _press(Cmd.B.USE)
 	var had := l.id
 	check(me.slung == l.n + 1 or loads.held(1) == l, "we have it (%s, %s)" % [me.at().round(), loads.place(l).round()])
-	police._arrest(Players.id_of(1), me)
+	police._arrest(Players.id_of(1), me, police.forces[0])
 	await _until(func() -> bool: return me.mode == Body.Mode.GROUND and me.at().distance_to(play.home.room.at) < 12.0, 20.0)
 	check(me.at().distance_to(play.home.room.at) < 12.0, "out of the station and back at the room")
 	check(_at() == "stash" and not loads.all.has(had), "they kept the bag (%s, %s)" % [_at(), loads.all.has(had)])

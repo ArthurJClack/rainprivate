@@ -15,7 +15,7 @@ const HOT := Color(1.0, 0.70, 0.34)
 const X := 0.075                   # of the width
 const ROW := 34.0
 
-const MAIN := [["waterfront", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
+const MAIN := [["halloway", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
 	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["back", "BACK"]]
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["net/password", "PASSWORD"], ["net/character", "CHARACTER"], ["back", "BACK"]]
@@ -26,7 +26,7 @@ const HINTS := {
 	"hud/north_up": "OFF: THE WAY YOU LOOK IS UP ON THE SMALL MAP.",
 	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",
 	"driving/auto_clutch": "WORKS THE PEDAL IN CARS WITH A STICK SHIFT. PICKING GEARS STAYS YOURS: E UP, Q DOWN.",
-	"waterfront": "THE WATERFRONT, ON FOOT. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT, M MAP, U HUD.",
+	"halloway": "THE WHOLE CITY, ON FOOT OR BY CAR. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT, M MAP, U HUD.",
 	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
 	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
 	"net/address": "TYPE THE ADDRESS OF A FRIEND'S GAME OR OF A SERVER, THEN ENTER.",
@@ -205,8 +205,8 @@ func change(by: int) -> void:
 
 func choose() -> void:
 	match String((rows()[pick] as Array)[0]):
-		"waterfront": fly_map("waterfront", false, true)
-		"host_port": fly_map("waterfront", true, true)
+		"halloway": fly_map("halloway", false, true)
+		"host_port": fly_map("halloway", true, true)
 		"test": fly_map("")
 		"skerrow": fly_map("skerrow")
 		"options": open(&"options")

@@ -2,6 +2,7 @@ extends Node
 ## Which screen is up, the current world's state, and the frame's bookkeeping. No game rules in here.
 
 const WorldState := preload("res://src/core/world_state.gd")
+const Moving := preload("res://src/world/moving.gd")
 const Save := preload("res://src/core/save.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Baker := preload("res://src/bake/baker.gd")
@@ -68,6 +69,8 @@ func open_world(world: String, world_seed: int) -> void:
 	Events.clear()
 	_open(WorldState.new(world, world_seed))
 	var err := state.save.load_newest(Save.autosave_path(world))
+	if err == ERR_FILE_NOT_FOUND and Moving.BEFORE.has(world):         # the town they played in is a part of this one now
+		err = state.save.load_newest(Save.autosave_path(Moving.BEFORE[world]))
 	if err != OK and err != ERR_FILE_NOT_FOUND:
 		push_warning("world '%s' didn't load: %s" % [world, error_string(err)])
 	for line: String in state.save.report:

@@ -12,22 +12,28 @@ const Structures := preload("res://src/bake/structure_bake.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Buildings := preload("res://src/bake/buildings.gd")
 const Waterfront := preload("res://src/bake/waterfront.gd")
+const City := preload("res://src/bake/city.gd")
 const TestRoad := preload("res://src/bake/test_road.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 20
+const VERSION := 22
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
-const TOWN_IDS := ["fathom", "cannery", "waterfront"]
+const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "northgate", "stadiums", "port", "hollow_hill", "lakeshore", "greenvale"]
 ## map -> its layout file, or the script that makes it up
-const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd", "waterfront": "res://src/bake/waterfront.gd"}
+const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd", "waterfront": "res://src/bake/waterfront.gd",
+	"halloway": "res://src/bake/city.gd"}
 ## Data a map reads besides the shared tables
-const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd"]}
+const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd"],
+	"halloway": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/districts/halloway.json", "res://data/building_styles.json", "res://data/brands.json", "res://src/bake/buildings.gd", "res://src/bake/waterfront.gd"]}
 
 var progress := 0.0
 var stage := ""
 var out_dir := ""
+var kept := 0                      # files the last bake could leave as they were
+var _old: Dictionary = {}          # file -> what went into it last time (made_of), "" = nothing came of it
+var _new: Dictionary = {}
 
 
 static func dir_of(map: String) -> String:
@@ -65,6 +71,7 @@ static func source_of(map: String) -> MapSource:
 	match map:
 		"proving": return TestRoad.make(map)
 		"waterfront": return Waterfront.make(map)
+		"halloway": return City.make(map)
 	return MapSource.from_layout(map, String(MAPS[map]))
 
 
@@ -88,8 +95,19 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	out_dir = dir
 	DirAccess.make_dir_recursive_absolute(dir)
 	# The manifest goes first and comes back last, so a bake that dies halfway is never taken for a finished one.
-	for f: String in DirAccess.get_files_at(dir):
-		DirAccess.remove_absolute(dir + "/" + f)
+	# Cells whose ground, roads and buildings come out the same as last time keep their files, so a change in one
+	# neighborhood only writes that one again. The list of what went in lives and dies with the manifest.
+	DirAccess.remove_absolute(dir + "/manifest.json")
+	_old = {}
+	_new = {}
+	kept = 0
+	var known: Variant = FileAccess.open(dir + "/made_of.bin", FileAccess.READ).get_var() if FileAccess.file_exists(dir + "/made_of.bin") else null
+	if known is Dictionary and int((known as Dictionary).get("version", 0)) == VERSION:
+		_old = known
+	DirAccess.remove_absolute(dir + "/made_of.bin")
+	if _old.is_empty():
+		for f: String in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir + "/" + f)
 	stage = "SHAPING THE GROUND"
 	progress = 0.02
 	Terrain.prepare()
@@ -140,6 +158,18 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 		if err != OK:
 			return err
 	written.sort()
+	var used: Dictionary = {"places.json": true, "sea.bin": true}
+	for f: String in written:
+		used[f] = true
+	for f: String in DirAccess.get_files_at(dir):
+		if not used.has(f):
+			DirAccess.remove_absolute(dir + "/" + f)
+	_new.version = VERSION
+	var list := FileAccess.open(dir + "/made_of.bin", FileAccess.WRITE)
+	if list != null:
+		_new.sort()                    # the threads finish in any order
+		list.store_var(_new)
+		list.close()
 	var places := FileAccess.open(dir + "/places.json", FileAccess.WRITE)
 	if places == null:
 		return FileAccess.get_open_error()
@@ -182,12 +212,24 @@ func _write_all(jobs: Array, grid: Grid, full: Dictionary, low: Dictionary, writ
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var job: Array = jobs[i]
 		var file := file_name(job[0], int(job[1]))
-		var data := _square(grid, job[0], int(job[1]), full, low)
-		var err := OK if data == null else data.save(out_dir + "/" + file)
+		var sum := made_of(grid, job[0], int(job[1]), full, low)
+		var same: bool = _old.get(file, "") == sum
+		var data: CellData = null
+		var err := OK
+		if not same:
+			data = _square(grid, job[0], int(job[1]), full, low)
+			err = OK if data == null else data.save(out_dir + "/" + file)
 		lock.lock()
+		if same:
+			kept += 1
+		_new[file] = sum
+		if data == null and not same:
+			_new[file + "?"] = true    # looked at, and nothing there
+		elif same and _old.has(file + "?"):
+			_new[file + "?"] = true
 		if err != OK:
 			errors.append(err)
-		elif data != null:
+		elif not _new.has(file + "?"):
 			written.append(file)
 		progress += 0.38 / total
 		lock.unlock(), jobs.size(), -1, true, "bake cells")
@@ -197,6 +239,33 @@ func _write_all(jobs: Array, grid: Grid, full: Dictionary, low: Dictionary, writ
 
 static func file_name(coord: Vector2i, detail: int) -> String:
 	return "%s_%d_%d.cell" % [["", "low", "full", "far"][detail], coord.x, coord.y]
+
+
+## A sum of everything _square() reads for this file.
+static func made_of(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, low: Dictionary) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	var size := Cells.TILE if detail == Source.FAR else Cells.SIZE
+	var steps := int(size / Grid.STEP)
+	var i0 := int((coord.x * size - grid.x0) / Grid.STEP)
+	var j0 := int((coord.y * size - grid.z0) / Grid.STEP)
+	for j in range(maxi(j0 - 1, 0), mini(j0 + steps + 1, grid.nz - 1) + 1):       # one more all round, for the slopes
+		ctx.update(grid.h.slice(j * grid.nx + maxi(i0 - 1, 0), j * grid.nx + mini(i0 + steps + 1, grid.nx - 1) + 1).to_byte_array())
+	var twice := int(Grid.STEP / Grid.SURF)
+	for j in range(maxi(j0 * twice - 1, 0), mini((j0 + steps) * twice + 1, grid.sz)):
+		ctx.update(grid.surf.slice(j * grid.sx + maxi(i0 * twice - 1, 0), j * grid.sx + mini((i0 + steps) * twice + 1, grid.sx)))
+	if detail == Source.FAR:
+		for cx in Cells.PER_TILE:
+			for cz in Cells.PER_TILE:
+				var c := coord * Cells.PER_TILE + Vector2i(cx, cz)
+				if low.has(Cells.pack(c.x, c.y)):
+					ctx.update(PackedByteArray([cx, cz]))
+					(low[Cells.pack(c.x, c.y)] as Merge).sum_up(ctx)
+	else:
+		var m: Merge = (full if detail == Source.FULL else low).get(Cells.pack(coord.x, coord.y))
+		if m != null:
+			m.sum_up(ctx)
+	return ctx.finish().hex_encode()
 
 
 ## Everything in one square, or null if it is only deep sea.
@@ -233,7 +302,7 @@ static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, 
 		if m != null:
 			var solid := PackedVector3Array()
 			var kinds := PackedByteArray()
-			for mat: StringName in [&"road", &"verge", &"concrete", &"facade", &"planks", &"paint", &"glow"]:
+			for mat: StringName in [&"road", &"verge", &"ground", &"concrete", &"facade", &"planks", &"paint", &"glow"]:
 				m.faces(mat, solid, kinds)
 			solid.append_array(m.blocks)
 			kinds.append_array(m.block_kinds)

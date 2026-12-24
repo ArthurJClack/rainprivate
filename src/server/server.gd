@@ -66,7 +66,7 @@ func _ready() -> void:
 		dir = args[args.find("--world") + 1]
 	DirAccess.make_dir_recursive_absolute(dir)
 	cfg = Config.new(dir + "/server.cfg")
-	var map := String(cfg.of("map"))
+	var map := String(cfg.of("town"))
 	if not Baker.MAPS.has(map):
 		_fail("there is no map called %s" % map)
 		return
