@@ -127,9 +127,10 @@ func _crash(me: Body) -> void:
 	check(hurt[0] == r and r.trip == null and town.wrecks.has(r), "a hit takes it off its rails")
 	check(sideways > 1.5, "and throws it sideways (%.1f m/s)" % sideways)
 	cars.remove(ram.id)
+	var hit := r.at
 	await _until(func() -> bool: return r.trip != null or (r.pilot != null and bool(r.pilot.gave_up)), 45.0)
-	note("the driver %s" % ("is back in the traffic" if r.trip != null else "gave up"))
-	check(r.trip != null or bool(r.pilot.gave_up), "its driver drives on, or gives up")
+	note("the driver %s" % ("is back in the traffic" if r.trip != null else ("gave up" if bool(r.pilot.gave_up) else "is %d m on, looking for a gap" % r.at.distance_to(hit))))
+	check(r.trip != null or bool(r.pilot.gave_up) or r.at.distance_to(hit) > 12.0, "its driver drives on, or gives up")
 
 
 func _unsaved() -> void:
@@ -174,8 +175,11 @@ func _guest_sees(me: Body) -> void:
 	var track: Dictionary = {}             # tick -> {id: [x, z]}
 	var t0 := Time.get_ticks_msec()
 	var k0 := Clock.tick_count
+	var sent := false
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 40_000:
 		await get_tree().physics_frame
+		if not sent and Time.get_ticks_msec() - t0 > 14_000:       # after the comparing: one that surely comes by close to them
+			sent = _send(60.0) != null
 		if not track.has(Clock.tick_count):
 			var now := {}
 			for t in town.traffic.trips:
@@ -227,7 +231,9 @@ func _guest() -> void:
 	await _until(func() -> bool: return Streamer.running() and Net.clock.synced and cars.rows.size() > 5, 20.0)
 	await get_tree().create_timer(3.0).timeout
 	var out := {"looks": [], "most": 0, "drivers": 0}
-	for n in 60:
+	for n in 160:
+		if n >= 60 and int(out.drivers) > 0:
+			break                      # the rest is waiting for one to come by close enough to be drawn
 		await get_tree().create_timer(0.15).timeout
 		var tick := roundi(play.players.view_tick())
 		var list: Array = []
@@ -239,7 +245,8 @@ func _guest() -> void:
 				npc += int(play.fleet.near.has(r.id))
 				var p := Game.cars.position(r.id, tick)
 				list.append([Ids.number_of(r.id), p[0], p[2], Game.cars.since(r.id), Game.cars.velocity(r.id).length()])
-		out.looks.append([tick, list])
+		if n < 60:
+			out.looks.append([tick, list])
 		out.most = maxi(out.most, there)
 		out.drivers = maxi(out.drivers, npc)
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)

@@ -27,6 +27,7 @@ const KEEP := 160.0
 const REACH := 1.5                 # m to the spot beside a door
 const LOOK := 23                   # bytes of look()
 const LATE := 0.4                 # s a driver's word is carried on for
+const PARKED := 0.24               # share of the curbs that have a car
 const NPC := 255                   # in place of a player's number: someone else is at the wheel
 const PACKET := 51                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
@@ -76,6 +77,7 @@ class Row:
 	var fastest := 0.0             # m/s, lately
 	var loose := 0.0               # s it still has its weight here though it is someone else's: src/vehicles/bumps.gd
 	var struck := 9.0              # s since it touched one of ours while it did
+	var used := -1.0               # host: game time a player was last in it, -1: never
 	var close := 0.0               # 0 shown a moment in the past .. 1 where it is now
 	var firm := 1.0                # how tightly it follows; 0 just after it was loose
 
@@ -94,6 +96,7 @@ var bodywork := Bodywork.new()
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _turn := 0                     # which rows get looked at this step
 var _step := 0
+var _bag: Array = []               # what stands at curbs, by how often
 var _mine := 0                     # the car we drive
 
 
@@ -152,6 +155,7 @@ func _open() -> void:
 		r.at = Vector3(float(s.x), float(s.y), float(s.z))
 		r.q = s.q
 		r.kept = s.get("state", {})
+		r.used = float(s.get("used", -1.0))
 		if not r.kept.is_empty():      # nobody is in it any more
 			r.kept.running = false
 			r.kept.rpm = 0.0
@@ -166,16 +170,21 @@ func _open() -> void:
 
 func _park() -> void:
 	var rng := Game.state.rng.stream("cars")
-	var bag: Array = []
-	for id: String in Models.ids():
-		for n in int(Models.row(id).parked):
-			bag.append(id)
 	for p: Dictionary in players.spots.data.get("parking", []):
-		if rng.randf() < 0.24:
-			var id: String = bag[rng.randi() % bag.size()]
-			var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
-			var x := float(p.x) + side * (1.0 - float(Models.row(id).shape.width) * 0.5 + rng.randf_range(-0.12, 0.05))
-			add(id, rng.randi() % 16, Vector3(x, float(p.y), float(p.z) + rng.randf_range(-0.4, 0.4)), float(p.yaw) + rng.randf_range(-0.02, 0.02))
+		if rng.randf() < PARKED:
+			park_at(p, rng)
+
+
+## Host: some car at that curb.
+func park_at(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	if _bag.is_empty():
+		for id: String in Models.ids():
+			for n in int(Models.row(id).parked):
+				_bag.append(id)
+	var id: String = _bag[rng.randi() % _bag.size()]
+	var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
+	var x := float(p.x) + side * (1.0 - float(Models.row(id).shape.width) * 0.5 + rng.randf_range(-0.12, 0.05))
+	add(id, rng.randi() % 16, Vector3(x, float(p.y), float(p.z) + rng.randf_range(-0.4, 0.4)), float(p.yaw) + rng.randf_range(-0.02, 0.02))
 
 
 ## Host: a new car standing on the road at `at`.
@@ -229,7 +238,7 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 

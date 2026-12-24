@@ -34,7 +34,7 @@ const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
 const Case := Book.Case
 
-enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL }
+enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST }
 
 signal told()                      # any machine: `me` changed
 signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
@@ -57,6 +57,11 @@ class Unit:
 	var sent := 0.0                # when it was called, s
 	var stop: RefCounted = null    # who they are pulling over: src/police/stops.gd
 	var eyes := 0                  # person in sight from the car
+	var force: Dictionary = {}     # another agency's: its row, and
+	var post: Dictionary = {}      #   the curb it watches the road from
+
+	func stops_row(city: Dictionary) -> Dictionary:
+		return (city if force.is_empty() else force).stops
 
 ## What our own player knows about it, on every machine.
 var me := {"heat": 0, "seen": false, "x": 0.0, "z": 0.0, "r": 0.0, "cuff": 0.0, "left": 0.0}
@@ -107,7 +112,8 @@ static func now() -> float:
 
 func _ready() -> void:
 	process_physics_priority = -10
-	agency = (JSON.parse_string(FileAccess.get_file_as_string(TABLE)) as Dictionary).phpb
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+	agency = table.phpb
 	for i in residents.walks.doors.size():
 		if String(residents.walks.doors[i].id) == String(agency.door):
 			door = residents.walks.before(i, 1.6)
@@ -151,6 +157,16 @@ func _ready() -> void:
 				break
 		if u.row == null:
 			u.state = S.LOST
+	for k: String in table:
+		if table[k] is Dictionary and (table[k] as Dictionary).has("post"):
+			var u := Unit.new()
+			u.force = table[k]
+			u.post = _curb(Vector3(float(u.force.post[0]), 0.0, float(u.force.post[1])))
+			units.append(u)
+			if u.post.is_empty():
+				u.state = S.LOST
+			else:
+				_man_post(u)
 	Clock.tick.connect(_tick)
 
 
@@ -293,7 +309,15 @@ func _eyes() -> Array:
 		if u.row == null:
 			continue
 		if u.row.npc:
-			out.append([u, null, u.row.at + Vector3.UP * 0.85, atan2(u.row.xf().basis.z.x, u.row.xf().basis.z.z)])
+			var yaw := atan2(u.row.xf().basis.z.x, u.row.xf().basis.z.z)
+			if u.state == S.POST:              # a speed trap: they look at whoever comes, from either side
+				var least := Senses.FAR
+				for b: Body in players.bodies.values():
+					var to := b.at() - u.row.at
+					if to.length() < least:
+						least = to.length()
+						yaw = atan2(-to.x, -to.z)
+			out.append([u, null, u.row.at + Vector3.UP * 0.85, yaw])
 		for o in u.crew:
 			if o.body != null and not o.dead and o.body.mode != Body.Mode.DOWN:
 				out.append([u, o, o.eye(), o.body.look_yaw])
@@ -343,7 +367,7 @@ func _watch() -> void:
 				if c != null:
 					_say(e, "stop" if c.level < 3 else "gun")
 			if c == null:
-				if o == null and u.state == S.BEAT:
+				if o == null and u.state in [S.BEAT, S.POST]:
 					stops.look(u, peer, b, d)
 				continue
 			_spot(c, id, b)
@@ -732,6 +756,10 @@ func _send(c: Case, n: int) -> bool:
 			if d < least:
 				least = d
 				best = u
+		if best == null and c.level >= 2:      # the city has nobody left: whoever else is about
+			for u in units:
+				if u.state == S.POST and u.case == null and u.row.at.distance_to(c.last) < float(u.force.far):
+					best = u
 		if best == null:
 			break
 		_assign(best, c)
@@ -770,7 +798,7 @@ func _assign(u: Unit, c: Case) -> void:
 	if u.stop != null and u.case != null and u.case.level > 1:      # something worse than a ticket
 		stops.over(u)
 		_go(u, S.BACK)
-	elif u.state == S.BEAT:
+	elif u.state in [S.BEAT, S.POST]:
 		_go(u, S.RESPOND)
 	elif u.state == S.BACK:
 		_go(u, S.OUT)
@@ -828,6 +856,56 @@ func _man(u: Unit, r: Cars.Row) -> bool:
 		combat.softer[o.id] = float(agency.harm)
 	_go(u, S.BEAT)
 	return true
+
+
+## The nearest parking place.
+func _curb(at: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var least := 60.0
+	for p: Dictionary in players.spots.data.get("parking", []):
+		var d := Vector2(float(p.x) - at.x, float(p.z) - at.z).length()
+		if d < least:
+			least = d
+			best = p
+	return best
+
+
+## A car of another agency, at its curb. Like the traffic it is not in the save.
+func _man_post(u: Unit) -> void:
+	var at := Vector3(float(u.post.x), float(u.post.y), float(u.post.z))
+	for o: Cars.Row in cars.rows.values():     # their place
+		if o.at.distance_to(at) < 5.5 and o.trip == null and o.riders.is_empty() and not o.keep:
+			cars.remove(o.id)
+	var r := Cars.Row.new()
+	r.id = Game.state.ids.mint(Officer.Ids.Kind.CAR)
+	r.model = String(u.force.car)
+	r.color = int(u.force.color)
+	r.at = at + Vector3.UP * float(Models.row(r.model).shape.ride)
+	r.q = Quaternion(Vector3.UP, float(u.post.yaw))
+	r.npc = true
+	cars.take_in(r)
+	_man(u, r)
+	_go(u, S.POST)
+
+
+## Off to where it belongs, and once nobody looks, parked there.
+func _to_post(u: Unit) -> void:
+	var at := Vector3(float(u.post.x), float(u.post.y), float(u.post.z))
+	if _off(u.row.at) > 70.0 and _off(at) > 70.0:
+		town.release(u.row)
+		town.wrecks.erase(u.row)
+		u.row.pilot = null
+		cars.put(u.row, at + Vector3.UP * float(Models.row(u.row.model).shape.ride), Quaternion(Vector3.UP, float(u.post.yaw)))
+		u.row.npc = true
+		_go(u, S.POST)
+		return
+	var t: Town.Traffic.Trip = u.row.trip
+	if t == null:
+		_off_rails(u)
+	elif t.duty != 1 or t.path.is_empty() or t.piece.lane == t.path[-1]:
+		if u.t < 4.0 or not _route(u, at, 1):
+			town.traffic.send(t, 1, PackedInt32Array())
+		t.goal = -1.0
 
 
 func _on_beat(u: Unit) -> Ways.Piece:
@@ -895,6 +973,10 @@ func _unit(u: Unit, dt: float) -> void:
 	if u.row != null and not cars.rows.has(u.id):
 		_lose(u)
 	if u.state == S.LOST:
+		if not u.force.is_empty():
+			if u.t > float(u.force.crew_back) and not u.post.is_empty() and _off(Vector3(float(u.post.x), float(u.post.y), float(u.post.z))) > 90.0:
+				_man_post(u)
+			return
 		if u.t > float(agency.crew_back) and not _home.is_empty() and u.ask <= 0.0:
 			u.ask = 2.0
 			_man(u, town.send_out(String(agency.car), _home[0], float(_home[1]), 90.0))
@@ -911,7 +993,10 @@ func _unit(u: Unit, dt: float) -> void:
 		_robbed(u)
 	match u.state:
 		S.BEAT:
-			if u.row.trip == null:
+			if u.ask <= 0.0 and not u.post.is_empty():
+				u.ask = 1.0
+				_to_post(u)
+			elif u.row.trip == null:
 				_off_rails(u)
 			elif u.ask <= 0.0:
 				u.ask = 1.0
@@ -921,6 +1006,9 @@ func _unit(u: Unit, dt: float) -> void:
 					if p == null or not _route(u, p.at(p.length * 0.5)[0], 1):
 						town.traffic.send(t, 1, PackedInt32Array())
 					t.goal = -1.0
+		S.POST:
+			if u.row.vel.length() > 1.5:       # something ran into it
+				_drive_on(u)
 		S.RESPOND: _respond(u)
 		S.CHASE: _chase(u, dt)
 		S.STOP:

@@ -90,6 +90,7 @@ var toss := 0.0                    # how hard the last thing was let go: 0 put d
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
+var home: Object = null            # bed and locker: src/home/safehouse.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
@@ -610,6 +611,10 @@ func _use() -> bool:
 	if till != 0:
 		tills.call(&"use", self, till)
 		return true
+	var own := int(home.call(&"near", self)) if home != null else 0
+	if own != 0:
+		home.call(&"use", self, own)
+		return true
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
@@ -649,7 +654,10 @@ func _gate() -> int:
 
 
 func _in_reach() -> int:
-	return int(loose.call(&"reach_for", at(), forward())) if loose != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else 0
+	if loose == null or holds != 0 or mode != Mode.GROUND or stun > 0.0:
+		return 0
+	var i := int(loose.call(&"reach_for", at(), forward()))
+	return i if i != 0 else int(loose.call(&"reach_for", at(), (aim_dir() * Vector3(1, 0, 1)).normalized()))      # looking at it will do
 
 
 ## What the use button does here, for the HUD: a word, or nothing.
@@ -664,6 +672,9 @@ func prompt() -> String:
 	var till := int(tills.call(&"near", self)) if tills != null else 0
 	if till != 0:
 		return String(tills.call(&"word", self, till))
+	var own := int(home.call(&"near", self)) if home != null else 0
+	if own != 0:
+		return String(home.call(&"word", self, own))
 	var o := _offer()
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
@@ -698,6 +709,8 @@ func choices() -> Array:
 			where = boots.call(&"handle", car)
 		elif till != 0:
 			where = tills.call(&"handle", till)
+		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:
+			where = home.call(&"handle", int(home.call(&"near", self)))
 		elif mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1

@@ -12,7 +12,7 @@ const GO := Color(1.0, 0.72, 0.28)
 const LOW := Color(1.0, 0.45, 0.25)
 const DARK := Color(0.02, 0.03, 0.03, 0.55)
 const FEET := 3.28084
-const WORDS := {"over": "JOB'S OFF", "van": "THE VAN IS GONE. JOB'S OFF", "dead": "NOBODY LEFT TO PAY YOU"}
+const WORDS := {"over": "JOB'S OFF", "van": "THE VAN IS GONE. JOB'S OFF", "dead": "NOBODY LEFT TO PAY YOU", "rested": "GOOD AS NEW. GAME SAVED", "wanted": "NOT WHILE THEY ARE LOOKING FOR YOU", "left": "PUT IN THE LOCKER"}
 
 var runs: Runs = null
 var _now: Array = []
@@ -27,7 +27,7 @@ func _ready() -> void:
 
 
 func note(what: String, sum: int) -> void:
-	_good = what == "paid"
+	_good = what in ["paid", "took"]
 	_note = "$%d" % sum if _good else String(WORDS.get(what, ""))
 	_left = 4.0
 	queue_redraw()

@@ -41,7 +41,10 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 	var r: Cars.Row = police.cars.rows.get(b.ride)
 	if r == null or Models.row(r.model).shape.has("police"):
 		return
-	var a: Dictionary = police.agency.stops
+	for other: RefCounted in police.units:
+		if other.stop != null and other.stop.car == r.id:
+			return                     # somebody else has them already
+	var a: Dictionary = u.stops_row(police.agency)
 	var v := r.vel.length()
 	_fast[peer] = float(_fast.get(peer, 0.0)) + 0.2 if v > float(a.speed) else 0.0
 	var why := ""
@@ -91,7 +94,7 @@ func run(u: RefCounted, dt: float) -> void:
 		_follow(u, s, r, d, v, dt)
 		if u.stop == null:
 			return
-		if d > 80.0 or s.t > GIVE and v > 7.0 or v > float(police.agency.stops.flee) or out and b.at().distance_to(at) > 8.0:
+		if d > 80.0 or s.t > GIVE and v > 7.0 or v > float(u.stops_row(police.agency).flee) or out and b.at().distance_to(at) > 8.0:
 			_ran(u, s, b, r)
 		return
 	if v > 3.5 or out and b.at().distance_to(at) > 10.0:
@@ -197,7 +200,7 @@ func _decide(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
 		police.book.files.erase(f)
 		_case(u, s, b, r, String(f.what))
 		return
-	var random := float(police.agency.stops.search)
+	var random := float(u.stops_row(police.agency).search)
 	if police.dice.randf() < maxf(notices(r), random):
 		police._say([null, o], "smell" if notices(r) > random else "look")
 		_to(s, Phase.SEARCH)
@@ -207,7 +210,7 @@ func _decide(u: RefCounted, s: Stop, o: Officer, b: Body, r: Cars.Row) -> void:
 
 
 func _ticket(u: RefCounted, s: Stop, o: Officer) -> void:
-	var sum := mini(int(police.agency.stops.ticket.get(s.why, 0)), Wallet.has(s.peer))
+	var sum := mini(int(u.stops_row(police.agency).ticket.get(s.why, 0)), Wallet.has(s.peer))
 	if sum > 0:
 		Wallet.change(s.peer, -sum, &"ticket")
 	police._note(Players.id_of(s.peer), "ticket", sum)

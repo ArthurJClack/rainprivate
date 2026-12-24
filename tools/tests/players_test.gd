@@ -35,7 +35,6 @@ func _host() -> void:
 		c.yaw = _n * 0.02
 		return c
 	check(Game.host() == OK, "the district can be hosted")
-	# The guest starts where the host says players start; the host is 330 m away from there.
 	var me: Body = play.players.mine()
 	me.put(Vector3(-226, 3.9, 450))
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/players_test.tscn", "--", "guest"])
@@ -46,7 +45,8 @@ func _host() -> void:
 		done("PLAYERS")
 		return
 	var b: Body = play.players.bodies[2]
-	check(b.at().distance_to(Vector3(-226, 3.9, 118)) < 4.0, "at the start, not at the host")
+	check(b.at().distance_to(me.at()) < 4.0, "next to the host (%.1f m)" % b.at().distance_to(me.at()))
+	b.put(Vector3(-226, 3.9, 118))     # 330 m from us, for the rest of it
 	var modes: Dictionary = {}
 	var fall := false
 	var t0 := Time.get_ticks_msec()

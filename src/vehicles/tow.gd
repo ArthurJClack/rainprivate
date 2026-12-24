@@ -1,0 +1,90 @@
+extends Node
+## Keeps a world that never ends from filling up with cars, and its curbs from running empty. Host only.
+##
+## A car somebody drove and left is towed after a day, once nobody is near, unless it stands by the safehouse or has cases
+## in it. More than MOST of them, and the oldest goes sooner. For every curb that lost its car another one turns up.
+
+const Cars := preload("res://src/vehicles/cars.gd")
+const Players := preload("res://src/actors/players.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
+const Cost := preload("res://src/core/cost.gd")
+const EVERY := 60                  # ticks
+const AFTER := 24.0 * 3600.0       # game s
+const SOON := 2.0 * 3600.0         # and when there are too many
+const MOST := 40
+const FAR := 160.0                 # m from everyone
+const OURS := 40.0                 # m round the safehouse: what is left there stays
+
+var cars: Cars
+var players: Players
+var loads: Loads = null
+var home := Vector3.INF
+var towed := 0                     # for tests
+var brought := 0
+var _want := 0                     # cars at the curbs
+
+
+func setup(p_cars: Cars, p_players: Players) -> void:
+	cars = p_cars
+	players = p_players
+
+
+func _ready() -> void:
+	if not Net.is_host():
+		return
+	_want = roundi((players.spots.data.get("parking", []) as Array).size() * Cars.PARKED)
+	Clock.tick.connect(_tick)
+
+
+func _exit_tree() -> void:
+	if Clock.tick.is_connected(_tick):
+		Clock.tick.disconnect(_tick)
+
+
+func _tick(_dt: float) -> void:
+	if Clock.tick_count % EVERY != 0:
+		return
+	var t0 := Cost.begin()
+	look()
+	Cost.end(&"tow", t0)
+
+
+func _alone(at: Vector3) -> bool:
+	for b: Object in players.bodies.values():
+		if (b.at() as Vector3).distance_to(at) < FAR:
+			return false
+	return true
+
+
+func look() -> void:
+	var left: Array = []
+	var idle := 0
+	for r: Cars.Row in cars.rows.values():
+		if r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
+			r.used = Clock.game_s
+		elif r.used >= 0.0:
+			if r.trip == null and not r.keep and not r.npc and (home == Vector3.INF or r.at.distance_to(home) > OURS) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
+				left.append(r)
+		elif r.trip == null and not r.keep and r.pilot == null:
+			idle += 1
+	left.sort_custom(func(a: Cars.Row, b: Cars.Row) -> bool: return a.used < b.used)
+	for k in left.size():
+		var r: Cars.Row = left[k]
+		if Clock.game_s - r.used > (SOON if left.size() - k > MOST else AFTER) and _alone(r.at):
+			cars.remove(r.id)
+			towed += 1
+			break                          # one at a time
+	if idle < roundi(_want * 0.9):
+		_bring()
+
+
+func _bring() -> void:
+	var spots: Array = players.spots.data.parking
+	var dice := Game.state.rng.stream("tow")
+	for n in 6:
+		var p: Dictionary = spots[dice.randi() % spots.size()]
+		var at := Vector3(float(p.x), float(p.y), float(p.z))
+		if _alone(at) and cars.rows.values().all(func(r: Cars.Row) -> bool: return r.at.distance_squared_to(at) > 30.0):
+			cars.park_at(p, dice)
+			brought += 1
+			return

@@ -175,7 +175,7 @@ func _closest() -> float:
 
 # ----------------------------------------------------------------------------------------------------------------- parts
 func _beat() -> void:
-	check(police.units.size() == 4 and police.units.all(func(u: Object) -> bool: return u.row != null), "four cars are out there")
+	check(police.units.filter(func(u: Object) -> bool: return u.force.is_empty()).size() == 4 and police.units.all(func(u: Object) -> bool: return u.row != null), "four cars are out there")
 	var was := police.units.map(func(u: Object) -> Vector3: return u.row.at)
 	await _wait(12.0)
 	var moved := 0
@@ -266,8 +266,8 @@ func _caught() -> void:
 	check(police.heat_of(1) == 0 and police.book.cases.is_empty(), "with nothing left against us")
 	await _until(func() -> bool: return _on_foot().is_empty(), 60.0)
 	check(_on_foot().is_empty(), "the officers get back in")
-	await _until(func() -> bool: return police.units.all(func(u: Object) -> bool: return u.state == S.LOST or u.row != null and u.row.trip != null), 40.0)
-	check(police.units.all(func(u: Object) -> bool: return u.state == S.LOST or u.row.trip != null and u.row.windows & 96 == 0), "and everyone drives on")
+	await _until(func() -> bool: return police.units.all(func(u: Object) -> bool: return u.state in [S.LOST, S.POST] or u.row != null and u.row.trip != null), 40.0)
+	check(police.units.all(func(u: Object) -> bool: return u.state in [S.LOST, S.POST] or u.row.trip != null and u.row.windows & 96 == 0), "and everyone drives on")
 
 
 ## Seen, then out of sight and away.

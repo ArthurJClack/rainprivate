@@ -1,5 +1,5 @@
 {
-	"_schema": "Police agencies (src/police/police.gd). door = the station, a door of places.json. units = patrol cars on the street, two officers each. crew_back = s until the station sends a new car for a lost one. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. cars = how many are sent for heat 1, 2, 3; more = how many at most once they call for backup. search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, by heat. fine = $ by heat, never more than you have. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. files = game days a filed case is kept. beats = [name, west, north, east, south] in m, one car each in turn.",
+	"_schema": "Police agencies (src/police/police.gd). door = the station, a door of places.json. units = patrol cars on the street, two officers each. crew_back = s until the station sends a new car for a lost one. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. cars = how many are sent for heat 1, 2, 3; more = how many at most once they call for backup. search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, by heat. fine = $ by heat, never more than you have. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. files = game days a filed case is kept. beats = [name, west, north, east, south] in m, one car each in turn. A row with post is an agency with one parked car that watches the road there: at = [x, z], the nearest curb counts; color = which one of the car's colors; stops as above. It works the city's cases with the city's cars when those run out.",
 	"phpb": {
 		"name": "Port Halloway Police Bureau",
 		"short": "PHPB",
@@ -83,5 +83,15 @@
 				20
 			]
 		]
+	},
+	"csp": {
+		"name": "Cascara State Patrol",
+		"short": "CSP",
+		"car": "patrol",
+		"color": 1,
+		"crew_back": 150,
+		"post": [-205, 404],
+		"far": 700,
+		"stops": {"speed": 18.0, "flee": 33.0, "curious": 0.2, "search": 0.16, "ticket": {"speeding": 90, "lights": 35, "cargo": 0}}
 	}
 }

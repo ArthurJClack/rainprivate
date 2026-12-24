@@ -45,6 +45,8 @@ const Rooms := preload("res://src/crime/rooms.gd")
 const RoomView := preload("res://src/view/rooms.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const Safehouse := preload("res://src/home/safehouse.gd")
+const Tow := preload("res://src/vehicles/tow.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
@@ -93,6 +95,8 @@ var cargo := CargoView.new()
 var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
+var home: Safehouse = null         # null: this map has none
+var tow := Tow.new()
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -122,6 +126,9 @@ func _ready() -> void:
 	players = Players.new()
 	players.setup(world, Spots.load_map(Baker.dir_of(Game.map)), source)
 	players.read_input = controls.command
+	var den := Safehouse.find(Rooms.of(players.spots.data, null))
+	if den != null and Net.is_host():
+		players.spawns = [Safehouse.start(den)]
 	if not Net.is_host():
 		# Next to the host, wherever they are.
 		players.spawns = [{"x": float(Net.info.x), "y": float(Net.info.y), "z": float(Net.info.z), "yaw": 0.0}]
@@ -142,6 +149,10 @@ func _ready() -> void:
 		doors = Doors.new()
 		doors.setup(world, players, cars, players.spots.data.gates)
 		add_child(doors)
+	if den != null:
+		home = Safehouse.new()
+		home.setup(players, combat, den)
+		add_child(home)
 	strays = Strays.new()
 	strays.setup(world, players, cars)
 	add_child(strays)
@@ -178,11 +189,17 @@ func _ready() -> void:
 			runs.police = police
 			add_child(runs)
 			police.loads = loads
+			if home != null:
+				home.police = police
 			holdup = Holdup.new()
 			holdup.setup(minds, props, doors, inside, props.spares + Loads.rows.size() * Loads.EACH)
 			holdup.police = police
 			add_child(holdup)
 			rooms.rooms = inside
+	tow.setup(cars, players)
+	tow.loads = loads
+	tow.home = den.at if den != null else Vector3.INF
+	add_child(tow)
 	cars.ran_over.connect(combat.run_over)
 	cars.hit.connect(_crash)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
@@ -276,6 +293,8 @@ func _ready() -> void:
 		job_hud.runs = runs
 		runs.noted.connect(job_hud.note)
 		holdup.noted.connect(job_hud.note)
+	if home != null:
+		home.noted.connect(job_hud.note)
 	_tell_where(0.016)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

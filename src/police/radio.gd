@@ -62,6 +62,8 @@ func tick() -> void:
 
 
 func _name(u: Object) -> String:
+	if u != null and not (u.force as Dictionary).is_empty():
+		return "%s 1" % String(u.force.short)
 	return "UNIT %d" % (police.units.find(u) + 1) if u != null else ""
 
 

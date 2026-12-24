@@ -542,6 +542,13 @@ func _look_ahead() -> void:
 				players.solids.want(p.x, p.z)
 
 
+## Host: well again, without having been down.
+func nurse(id: int) -> void:
+	if wounds.has(id) and not _down.has(id):
+		(wounds[id] as Wounds).mend()
+		Net.calls.send(&"back", id)
+
+
 func _is_back(id: int) -> void:
 	_down.erase(id)
 	back.emit(id)

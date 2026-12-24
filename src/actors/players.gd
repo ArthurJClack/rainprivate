@@ -137,10 +137,31 @@ func _enter(peer: int) -> void:
 	b.yaw = float(s.yaw)
 	b.look_yaw = b.yaw
 	b.put(Vector3(float(s.x) + side * cos(b.yaw), float(s.y) + 0.1, float(s.z) - side * sin(b.yaw)))
+	if Net.is_host() and peer != Net.my_peer() and mine() != null:
+		b.put(_beside(mine(), b))
 	bodies[peer] = b
 	if Net.is_host() and peer != Net.my_peer():
 		_in[peer] = {"next": 1, "queue": {}, "may": RATE * 0.5, "last": 0, "fresh": false}
 	entered.emit(peer)
+
+
+## Whoever joins turns up at the host's side: right, left, behind or in front of them, wherever one can stand.
+func _beside(host: Body, b: Body) -> Vector3:
+	var from := host.at()
+	var out := 1.2 if host.mode != Body.Mode.RIDE else 2.4      # not in the car with them
+	for turn: float in [0.0, PI, PI * 0.5, -PI * 0.5]:
+		for far: float in [out, out + 1.2]:
+			var a := host.yaw + turn
+			var to := from + Vector3(cos(a), 0, -sin(a)) * far
+			if not host._ray(from + Vector3.UP, to + Vector3.UP).is_empty():
+				continue                 # a wall in between
+			var floor_ := host._ray(to + Vector3.UP, to + Vector3.DOWN * 1.5)
+			if floor_.is_empty():
+				continue
+			to.y = (floor_.position as Vector3).y + 0.05
+			if b._fits(to, 0.34, 1.8):
+				return to
+	return from + Vector3.UP * 0.1
 
 
 func _leave(peer: int) -> void:

@@ -36,4 +36,9 @@ T in a patrol car works the lights and siren.
 Tests: `book` (no world), `police_v0` (a carjacking with and without a witness, response time, arrest, escape, chase, guns, a guest with lag;
 `-- only seen caught` runs parts). Pictures: `tools/shots/police.tscn`. Cost: 0.05 to 0.1 ms a frame, officers 0.3 at most.
 
-Not here yet: plates (2.14), searches for goods (1.12), the search ring on a map (1.14: x, z and r are in `police.me`), roadblocks, other agencies, the inside of the station.
+**The State Patrol** (row `csp`): any agency row with a `post` has one car parked at that curb instead of a beat, here by the ramp up to Route 9.
+It watches whoever comes from either side, pulls people over by its own `stops` (18 m/s is too fast, $90) and goes back to its curb
+afterwards. It works the city's cases, and is only sent to one the city has no cars left for, from heat 2 and within `far` m.
+Lost, it is replaced after `crew_back` s once nobody is near. A stand-in until agencies get units, radio and cases of their own.
+
+Not here yet: plates (2.14), roadblocks, the inside of the station, uniforms of their own for the State Patrol.

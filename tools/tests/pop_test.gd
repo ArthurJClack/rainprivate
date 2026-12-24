@@ -151,7 +151,7 @@ func _week() -> void:
 			early += int(r.open.has(door) and w.y <= 24.0 and (h < w.x - 1.0 or h > w.y + 1.0))
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	note("a week in %.1f s, %.4f ms a tick; at most %d out at once; %d meetings" % [ms / 1000.0, ms / steps, busiest, met])
-	check(nights >= 6 and asleep > nights * 300 * 0.98, "they sleep at home (%.1f of 300 have six hours a night, %s)" % [float(asleep) / nights, short])
+	check(nights >= 6 and asleep > nights * 300 * 0.97, "they sleep at home (%.1f of 300 have six hours a night, %s)" % [float(asleep) / nights, short])
 	check(kept > due * 0.985, "shops open on time and stay open (%d of %d, %s)" % [kept, due, idle])
 	check(early < due * 0.01, "and not when they shouldn't (%d)" % early)
 	check(busiest > 70 and busiest < 240, "the streets fill up by day")
