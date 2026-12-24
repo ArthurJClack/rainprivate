@@ -72,6 +72,8 @@ func saw(slot: int, rec: Dictionary, now: float) -> String:
 	var when := ago(now - float(rec.at))
 	if bool(rec.by_ear):
 		return line(slot, "heard", {"when": when})
+	if int(rec.get("hops", 0)) > 0 and int(rec.get("from", -1)) >= 0:
+		return line(slot, "told", {"friend": folk.all[int(rec.from)].name.get_slice(" ", 0), "desc": Memory.words(Memory.desc_left(rec, now)), "deed": String(DEEDS.get(String(rec.what), "did something")), "when": when})
 	var deed := String(DEEDS.get(String(rec.what), "did something"))
 	return line(slot, "saw", {"desc": Memory.words(Memory.desc_left(rec, now)), "deed": deed, "deed_up": deed.substr(0, 1).to_upper() + deed.substr(1), "when": when})
 

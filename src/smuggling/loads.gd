@@ -13,6 +13,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cells := preload("res://src/world/cells.gd")
 const Bags := preload("res://src/items/bags.gd")
+const Persist := preload("res://src/core/persist.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/goods.json"
 const EACH := 16                   # cases of one kind there can be at once
@@ -37,6 +38,7 @@ var players: Players
 var props: Props
 var cars: Cars
 var bags: Bags = null
+var left: Persist = null
 var all: Dictionary = {}           # host: id -> Load
 var manifest: Dictionary = {}      # car -> [[goods, cond], ...], on every machine
 var _by_n: Dictionary = {}         # host: number -> Load
@@ -106,7 +108,7 @@ func _ready() -> void:
 		l.goods = String(l.rec.get("goods", ""))
 		l.n = int(l.rec.get("n", -1))
 		var fine := (rows.has(l.goods) or Bags.rows.has(l.goods)) and l.n >= props.spares and l.n < props.list.size() and not _by_n.has(l.n)
-		if not fine or (not cars.rows.has(int(l.rec.car)) if int(l.rec.car) != 0 else int(l.rec.get("bag", 0)) == 0 and (not props.moved.has(l.n) or props.broken(l.n))):
+		if not fine or (not cars.rows.has(int(l.rec.car)) if int(l.rec.car) != 0 else not hidden(l) and (not props.moved.has(l.n) or props.broken(l.n))):
 			Game.state.entities.remove(id)
 			continue
 		all[id] = l
@@ -134,6 +136,8 @@ func _welcome(peer: int) -> void:
 ## A new case somewhere. null: there are too many of them already.
 func make(goods: String, at: Vector3, yaw: float) -> Load:
 	var bag := Bags.rows.has(goods)
+	if left != null and all.values().filter(func(l: Load) -> bool: return l.goods == goods).size() >= (Bags.EACH if bag else EACH):
+		_make_room(goods)
 	var first := bags.first + Bags.rows.keys().find(goods) * Bags.EACH if bag else props.spares + rows.keys().find(goods) * EACH
 	for n in range(first, first + (Bags.EACH if bag else EACH)):
 		if _by_n.has(n) or _gone.any(func(g: Array) -> bool: return g[0] == n):
@@ -196,8 +200,53 @@ static func quality(l: Load) -> float:
 func place(l: Load) -> Vector3:
 	if int(l.rec.get("bag", 0)) != 0 and all.has(int(l.rec.bag)):
 		return place(all[int(l.rec.bag)])
+	if int(l.rec.get("hid", 0)) != 0 and left != null and left.things.has(int(l.rec.hid)):
+		return left.things[int(l.rec.hid)].at
 	var r: Cars.Row = cars.rows.get(int(l.rec.car))
 	return r.at if r != null else props.place(l.n).origin
+
+
+## In a bag, or in a hole somebody dug: nowhere in the street.
+static func hidden(l: Load) -> bool:
+	return int(l.rec.get("bag", 0)) != 0 or int(l.rec.get("hid", 0)) != 0
+
+
+## Host: out of the hands into a hiding place, src/items/stashes.gd.
+func hide(l: Load, n: int, at: Vector3) -> void:
+	props.take_away(l.n)
+	l.rec.hid = n
+	Game.state.entities.move(l.id, Cells.at(at.x, at.z))
+
+
+func unhide(l: Load, b: Body) -> void:
+	l.rec.hid = 0
+	var at := b.at() + b.forward() * 0.6 + Vector3.UP * 0.9
+	Game.state.entities.move(l.id, Cells.at(at.x, at.z))
+	props.lay(l.n, at, b.yaw, b)
+
+
+## Somebody had it in their hands, put it down in the open and went away for good: sooner or later it is gone. Whatever still
+## lies where the world began with it stays, and so does what belongs to a job.
+func _sweep() -> void:
+	if left == null:
+		return
+	for l: Load in all.values():
+		if not l.rec.has("till") or int(l.rec.car) != 0 or hidden(l) or int(l.rec.run) != 0 or _hands.values().has(l.n):
+			continue
+		var at := place(l)
+		if float(l.rec.till) > 0.0 and Clock.game_s > float(l.rec.till) and not left.seen(at, float(Persist.rows.bag.sight)):
+			destroy(l, "swept")
+
+
+## All of a kind are out there somewhere: the one that was put down longest ago makes room. Not in front of anybody.
+func _make_room(goods: String) -> void:
+	var old: Load = null
+	for l: Load in all.values():
+		if l.goods == goods and l.rec.has("till") and int(l.rec.car) == 0 and not hidden(l) and int(l.rec.run) == 0 and not _hands.values().has(l.n) \
+				and (old == null or float(l.rec.till) < float(old.rec.till)) and not left.seen(place(l), float(Persist.rows.bag.sight)):
+			old = l
+	if old != null:
+		destroy(old, "crowded")
 
 
 func number(n: int) -> Load:
@@ -437,6 +486,9 @@ func _tick(dt: float) -> void:
 			put_in(_by_n[had], b.ride, peer)       # it comes along
 		if n != had:
 			_hands[peer] = n
+			if had >= 0 and _by_n.has(had) and left != null:
+				var put_: Load = _by_n[had]
+				put_.rec.till = left.till("bag", b.at())
 			if _by_n.has(n):
 				var l: Load = _by_n[n]
 				taken.emit(l, peer)
@@ -463,8 +515,10 @@ func _tick(dt: float) -> void:
 				l.rec.car = 0
 				manifest.erase(car)
 				destroy(l, "gone")
-			elif car == 0 and int(l.rec.get("bag", 0)) == 0 and props.broken(l.n):
+			elif car == 0 and not hidden(l) and props.broken(l.n):
 				destroy(l, "broken")       # in the bay
+		if Clock.tick_count % 300 == 7:
+			_sweep()
 	Cost.end(&"smuggling", t0)
 
 

@@ -11,6 +11,7 @@ const ELBOW := 0.42                # m past something, from its edge to the line
 const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbox": 0.32, "mailbox": 0.36, "table": 0.42, "chair": 0.3, "shelter": 0.62, "plant": 0.4, "signal": 0.2, "stop": 0.1,
 	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7}
 const LONG := {"bench": 0.6, "shelter": 1.25}
+const BLOCK := 170.0
 const REACH := 32.0                # m from a sidewalk that a bench may be
 
 class Link:
@@ -28,6 +29,7 @@ var seat_at: PackedInt32Array = []
 var cross: Dictionary = {}         # Vector2i(lower point, higher point) -> Link
 var corners := 0                   # the points below this are street corners
 var _star := AStar3D.new()
+var _by_block: Dictionary = {}     # squares of BLOCK m -> the corners in them
 var _corner: Dictionary = {}       # Vector3i(node, edge, side) -> point; side 1 = on the right going away from the node
 
 
@@ -434,14 +436,48 @@ func nearest(p: Vector3) -> int:
 	return _star.get_closest_point(p)
 
 
+## m to the next place where people walk.
+func off(p: Vector3) -> float:
+	return p.distance_to(_star.get_closest_position_in_segment(p)) if at.size() > 1 else INF
+
+
 ## The points from one to another, both included. Empty: no way.
 func route(from: int, to: int) -> PackedInt64Array:
 	return _star.get_id_path(from, to)
 
 
+## The same net once more, for somebody who looks for ways on another thread.
+func another_net() -> AStar3D:
+	var net := AStar3D.new()
+	net.reserve_space(at.size())
+	for i in at.size():
+		net.add_point(i, at[i])
+	for i in at.size():
+		for k: int in _star.get_point_connections(i):
+			if k > i:
+				net.connect_points(i, k)
+	return net
+
+
 ## The crossing between two points, or null on a sidewalk.
 func crossing(a: int, b: int) -> Link:
 	return cross.get(Vector2i(mini(a, b), maxi(a, b)))
+
+
+## The street corners within a few blocks, and some more.
+func corners_by(p: Vector3) -> PackedInt32Array:
+	if _by_block.is_empty():
+		for i in corners:
+			var c := Vector2i(floori(at[i].x / BLOCK), floori(at[i].z / BLOCK))
+			if not _by_block.has(c):
+				_by_block[c] = PackedInt32Array()
+			_by_block[c].append(i)
+	var out := PackedInt32Array()
+	var c := Vector2i(floori(p.x / BLOCK), floori(p.z / BLOCK))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			out.append_array(_by_block.get(c + Vector2i(x, z), PackedInt32Array()))
+	return out
 
 
 func length(ids: PackedInt64Array) -> float:

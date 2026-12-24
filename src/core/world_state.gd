@@ -22,6 +22,7 @@ var stores: Dictionary = {}        # what is in the registers (src/crime/holdup.
 var burgled: Dictionary = {}       # places somebody broke into, until they are over it (src/interiors/burglary.gd). The same goes for it
 var lockers: Dictionary = {}       # what each character keeps at home (src/home/safehouse.gd). The same goes for it
 var bags: Dictionary = {}          # src/items/bags.gd: were the ones that lie about laid out? The same goes for it
+var left: Dictionary = {}          # what lies about (src/core/persist.gd). The same goes for it
 var weather: Dictionary = {}        # src/world/weather.gd. The same goes for it
 var story: Dictionary = {}         # who is where in the first hour (src/story/intro.gd). The same goes for it
 var characters: Dictionary = {}    # a server's: number -> where they are and what they carry (src/server/roll.gd). The same goes for it
@@ -58,6 +59,8 @@ func _init(p_name: String, p_seed: int, p_remote: bool = false) -> void:
 	save.register_section("lockers", 1, func() -> Dictionary: return h.duplicate(true), func(d: Dictionary) -> void: h.assign(d))
 	var bg := bags
 	save.register_section("bags", 1, func() -> Dictionary: return bg.duplicate(true), func(d: Dictionary) -> void: bg.assign(d))
+	var lf := left
+	save.register_section("left", 1, func() -> Dictionary: return lf.duplicate(true), func(d: Dictionary) -> void: lf.assign(d))
 	var sy := story
 	save.register_section("story", 1, func() -> Dictionary: return sy.duplicate(true), func(d: Dictionary) -> void: sy.assign(d))
 	var w := weather

@@ -201,7 +201,7 @@ func _near() -> void:
 			tiers[l.tier] = int(tiers.get(l.tier, 0)) + 1
 			wrong += int(l.tier == 0 and d > 95.0 or l.tier == 1 and (d < 74.0 or d > 415.0) or l.tier == 2 and d < 390.0)
 			told += int((l.tier != 2) != Game.people.has(l.one.id))
-			if l.mode == M.WALK and l.over[l.i] != null and l.tier != 2 and l.clear and l.s > 0.0 and l.scared <= 0.0:
+			if l.mode == M.WALK and l.due == 0 and l.over[l.i] != null and l.tier != 2 and l.clear and l.s > 0.0 and l.scared <= 0.0:
 				var link: Walks.Link = l.over[l.i]
 				if not (walks.graph.nodes[link.node].signal as Dictionary).is_empty():
 					cross += 1

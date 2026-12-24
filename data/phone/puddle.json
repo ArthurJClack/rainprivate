@@ -25,6 +25,7 @@
 		"block": ["they closed the road at {at}. take another way", "roadblock, {at}. been sitting here for ten minutes"],
 		"air": ["helicopter over {at} again. nobody is sleeping tonight"]
 	},
+	"video": ["[video] {at} just now. {desc}. somebody has to know who this is", "[video] I got the WHOLE thing. {at}. {desc}. share this", "[video] my hands are still shaking. {desc}, at {at}"],
 	"lost": ["Has anyone seen my {car}? It was parked at {at}. Plate {plate}.", "my {car} got STOLEN from {at}. plate {plate}. please share", "{car}, {plate}, gone from {at}. I had groceries in there"],
 	"weather": {
 		"clear": ["the mountain is out", "sun. actual sun. nobody at work is working", "Blue sky. Suspicious."],

@@ -16,6 +16,7 @@ const Guns := preload("res://src/combat/guns.gd")
 const Ballistics := preload("res://src/combat/ballistics.gd")
 const Targets := preload("res://src/combat/targets.gd")
 const Wounds := preload("res://src/combat/wounds.gd")
+const Persist := preload("res://src/core/persist.gd")
 const Alley := preload("res://src/combat/range.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -26,7 +27,6 @@ const SOLID := 1 | 16 | 32         # world, vehicles, props
 const HEAR := 1500.0               # m; nobody further away is told about a shot
 const AHEAD := 2.0                 # ticks a client knows people past what is on screen
 const DOWN_FOR := 5.0              # s a player lies there before they are back at the start. Hospitals come with 2.x
-const LIE_FOR := 300.0             # s a dropped gun stays
 const NEAR := 1.3                  # m to pick something up
 const WAIT := 1.0                  # s a bullet hangs where the host still has to load the walls
 
@@ -51,12 +51,18 @@ var world: Origin
 var players: Players
 var targets := Targets.new()
 var wounds: Dictionary = {}        # host: id -> Wounds
-var drops: Dictionary = {}         # number -> {gun, mag, spare, x, y, z, yaw, age}
+var left: Persist = null           # where dropped guns are
+var drops: Dictionary:             # number -> {gun, mag, spare, at, yaw}: all of them on the host, the ones near us on a client
+	get:
+		var out := {}
+		for n: int in left.things if left != null else {}:
+			if left.things[n].k == "gun":
+				out[n] = left.things[n]
+		return out
 var range_: Alley = null
 var ear := Vector3.INF             # where bullets are heard passing, world; the view sets it
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
-var _next_drop := 1
 var _react: Dictionary = {}        # data/anim/reactions.json
 
 
@@ -74,7 +80,6 @@ func _ready() -> void:
 	Net.quick.on(&"shot", _heard)
 	Net.calls.on(&"hurt", _told)
 	Net.calls.on(&"back", func(_from: int, id: int) -> void: _is_back(id))
-	Net.calls.on(&"drops", func(_from: int, d: Dictionary) -> void: drops = d)
 	Net.player_ready.connect(_welcome)
 	Clock.tick.connect(_remember)
 	players.fired.connect(_fired)
@@ -95,7 +100,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Net.quick.off(&"shot")
-	for n: StringName in [&"hurt", &"back", &"drops"]:
+	for n: StringName in [&"hurt", &"back"]:
 		Net.calls.off(n)
 
 
@@ -111,7 +116,6 @@ func _enter(peer: int) -> void:
 
 
 func _welcome(peer: int) -> void:
-	Net.calls.send(&"drops", drops, peer)
 	for id: int in _down:
 		Net.calls.send(&"hurt", [id, 0, 0, 0.0, 0.0, Vector3.ZERO], peer)
 
@@ -121,9 +125,9 @@ func _welcome(peer: int) -> void:
 func near(at: Vector3) -> Dictionary:
 	var best := {}
 	var d := NEAR
-	for n: int in drops:
-		var g: Dictionary = drops[n]
-		var far := at.distance_to(Vector3(g.x, g.y, g.z))
+	for n in left.near(at, NEAR, "gun"):
+		var g: Dictionary = left.things[n]
+		var far := at.distance_to(g.at)
 		if far < d:
 			d = far
 			best = {"gun": g.gun, "mag": g.mag, "spare": g.spare, "id": n}
@@ -139,16 +143,13 @@ func near(at: Vector3) -> Dictionary:
 ## Host: someone took something, dropped something, or both.
 func _give(b: Body, taken: Dictionary, left_: Dictionary) -> void:
 	if int(taken.get("id", 0)) != 0:
-		drops.erase(int(taken.id))
+		left.drop(int(taken.id))
 	if not left_.is_empty():
 		var p := b.at() + b.forward() * 0.45
 		var hit_ := _wall(p + Vector3.UP * 0.9, p + Vector3.DOWN * 4.0)
 		if not hit_.is_empty():
 			p = hit_.at
-		drops[_next_drop] = {"gun": left_.gun, "mag": left_.mag, "spare": left_.spare, "x": p.x, "y": p.y, "z": p.z, "yaw": b.yaw, "age": 0.0}
-		_next_drop += 1
-	if int(taken.get("id", 0)) != 0 or not left_.is_empty():
-		Net.calls.send(&"drops", drops)
+		left.put("gun", p, b.yaw, {"gun": left_.gun, "mag": left_.mag, "spare": left_.spare})
 
 
 # ----------------------------------------------------------------------------------------------------------- shooting
@@ -172,6 +173,10 @@ func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 ## Host: a shot by someone who isn't a player.
 func fire(id: int, b: Body, s: Arms.Shot) -> void:
 	var from := b.barrel()
+	if s.melee:
+		_swing(id, b, Guns.row(s.gun), Clock.tick_count + Clock.alpha(), false)
+		_tell(id, s.gun, from, b.aim_dir(), 0.0, 0, 0)
+		return
 	var seed_ := hash([id, s.count, s.gun])
 	_loose(id, s.gun, from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
 	_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, 0)
@@ -402,7 +407,7 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 	if w == null and Players.is_city(id):
 		w = Wounds.new()
 		wounds[id] = w
-	if w == null or w.down():
+	if w == null or w.down() or players.strays.has(id) and (players.strays[id] as Body).stun >= Body.OUT:
 		return
 	amount *= float(softer.get(by, 1.0)) if Players.peer_of(id) > 0 else 1.0
 	if armor.is_valid():
@@ -451,7 +456,7 @@ func run_over(id: int, push: Vector3, by: int) -> void:
 	if w == null and b != null and Players.is_city(id):
 		w = Wounds.new()
 		wounds[id] = w
-	if w == null or w.down() or b == null:
+	if w == null or w.down() or b == null or b.stun >= Body.OUT:
 		return
 	var v := push.length()
 	var amount := maxf(v - 3.0, 0.0) * float(_react.car)
@@ -525,15 +530,6 @@ func _care() -> void:
 		Net.calls.send(&"back", id)
 	if Engine.get_physics_frames() % 10 == 0:
 		_look_ahead()
-	if Engine.get_physics_frames() % 60 == 0:
-		var gone := false
-		for n: int in drops.keys():
-			drops[n].age = float(drops[n].age) + 1.0
-			if float(drops[n].age) > LIE_FOR:
-				drops.erase(n)
-				gone = true
-		if gone:
-			Net.calls.send(&"drops", drops)
 
 
 func _drop_hurts(id: int, b: Body, w: Wounds) -> void:

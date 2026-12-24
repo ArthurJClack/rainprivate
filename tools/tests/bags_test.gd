@@ -43,6 +43,7 @@ func _go() -> void:
 	play.town.set_busy(0.0)
 	me.put(AT)
 	await _until(func() -> bool: return Streamer.idle() and play.players._stands(me), 25.0)
+	play.clothes.soiled.clear()        # what the last test left on our clothes
 	for l: Loads.Load in bags._all():
 		if loads.place(l).distance_to(AT) < 40.0:
 			loads.destroy(l, "tidied")

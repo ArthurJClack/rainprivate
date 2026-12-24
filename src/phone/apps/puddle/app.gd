@@ -31,6 +31,7 @@ func start() -> void:
 		return
 	_dice = Game.state.rng.stream("puddle")
 	Events.crime_seen.connect(_crime)
+	Events.crime_filmed.connect(_video)
 	Events.car_stolen.connect(_stolen)
 	_next = Clock.game_s + _dice.randf_range(1.0, float(row.every[0])) * 60.0
 	_sky = phone.weather.kind if phone.weather != null else ""
@@ -39,6 +40,7 @@ func start() -> void:
 func stop() -> void:
 	if Events.crime_seen.is_connected(_crime):
 		Events.crime_seen.disconnect(_crime)
+		Events.crime_filmed.disconnect(_video)
 		Events.car_stolen.disconnect(_stolen)
 
 
@@ -107,6 +109,17 @@ func _crime(crime: Dictionary) -> void:
 	var at := Vector3(float(crime.x), 0.0, float(crime.z))
 	var text := pick(list, _dice).format({"at": _place(at), "desc": desc if car == "" else "%s in a %s" % [desc, car], "car": "a " + car if car != "" else "a car"})
 	_soon(func() -> void: write(one.name, text, "crime", at))
+
+
+## Whoever has it on video puts it up, and everybody reads what they looked like.
+func _video(crime: Dictionary) -> void:
+	var slot := Folk.slot_of(int(crime.get("witness", 0)))
+	if slot < 0 or not _may("video %d" % int(crime.get("case", 0))):
+		return
+	var at := Vector3(float(crime.x), 0.0, float(crime.z))
+	var text := pick(row.video, _dice).format({"at": _place(at), "desc": Memory.words(crime.desc)})
+	var who: String = phone.residents.lives[slot].one.name
+	_soon(func() -> void: write(who, text, "crime", at))
 
 
 func _stolen(car: int, _by: int, owner: int) -> void:

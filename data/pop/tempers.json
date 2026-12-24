@@ -1,0 +1,22 @@
+{
+	"_schema": "What it takes to make a resident angry and how far they go (src/pop/tempers.gd). anger = what each thing adds, 0 .. 1, before their temper (1 - calm) makes more or less of it. cool = what is lost a second while whoever it was stays close; away = once they have walked off. sorry = what a kind word takes off. ladder = the rungs, climbed one at a time: from = the anger it takes, nerve = how brave somebody has to be to go there, far = m it works from, s = s until the next one. weapon is only for those who carry. fight = a fight: reach = m between two who box, for = s at most, far = m after which they let it be, quits = [health a coward stops at, a brave one], soft = what is left of the harm they do to players. crime = who does more than run or call when they see one: armed = {brave, near} to draw a gun, chase = {brave, near} to run after somebody without one, for = s at most, film = {social, calm, from, to} m, for = [least, most] s, sharp = s of it that make a good picture. spat = strangers who fall out with each other: every = s on average while a player is about, calm = both less than this. panic = running is catching: near = m, least = how brave one has to be to stay cool, waves = how many times it is passed on, cower = {brave, calm, near} who can't run at all, for = [least, most] s. talk = people tell people: every = s between two times somebody has a chance to, phone = share of those not in the same place who call, keeps = how sure the one who hears it is, of 1, hops = how often it is passed on.",
+	"anger": {"bump": 0.24, "barge": 0.42, "insult": 0.46, "threat": 0.5, "hit": 1.1, "spat": 0.6},
+	"cool": 0.035, "away": 0.16, "sorry": 0.45,
+	"ladder": [
+		{"id": "glare", "from": 0.12, "nerve": 0.0, "far": 14.0, "s": 1.5},
+		{"id": "shout", "from": 0.34, "nerve": 0.22, "far": 10.0, "s": 1.8},
+		{"id": "shove", "from": 0.58, "nerve": 0.45, "far": 1.7, "s": 1.6},
+		{"id": "swing", "from": 0.82, "nerve": 0.6, "far": 6.0, "s": 1.0},
+		{"id": "weapon", "from": 1.15, "nerve": 0.78, "far": 18.0, "s": 1.0}
+	],
+	"fight": {"reach": 0.95, "for": 24.0, "far": 18.0, "quits": [75.0, 30.0], "soft": 0.5, "most": 6},
+	"crime": {
+		"armed": {"brave": 0.62, "near": 26.0, "warn": 1.7, "for": 20.0},
+		"chase": {"brave": 0.7, "near": 24.0, "for": 16.0, "what": ["assault", "carjacking", "robbery", "car_theft", "burglary", "threat", "car_break_in"]},
+		"film": {"social": 0.52, "calm": 0.42, "from": 8.0, "to": 45.0, "for": [7.0, 15.0], "sharp": 3.0, "most": 5},
+		"what": ["shots", "assault", "killing", "carjacking", "robbery", "hit_and_run", "threat", "car_theft", "burglary", "car_break_in"]
+	},
+	"spat": {"every": 150.0, "calm": 0.42},
+	"panic": {"near": 7.0, "least": 0.8, "waves": 3, "cower": {"brave": 0.24, "calm": 0.55, "near": 16.0}, "for": [4.0, 8.0]},
+	"talk": {"every": 80.0, "phone": 0.3, "keeps": 0.55, "hops": 2}
+}

@@ -19,6 +19,7 @@ const ANKLE := 0.08
 const FIST := Vector3(1.0, 0.62, 1.05)
 const SWITCH := 0.16               # s to blend from one kind of movement to the next
 const TUG := 5                     # Players.TUG
+const MORE := 15                    # and `way` says which: src/pop/residents.gd FILM and on
 const READS := 14                  # the phone in the hand
 const SITTING := 0.93               # m from the hips to the top of the hair
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
@@ -65,6 +66,8 @@ var _low := 0.0                    # 0 standing .. 1 crouched
 var _sink := 0.0
 var _foot_y := [0.0, 0.0]
 var _lean := 0.0
+var _doing := 0                    # the gesture they are at,
+var _since := 0.0                  #   and since when
 var _tugged := 0.0                 # s of pulling a driver out
 var _g: Array[Basis] = []          # bone bases in person space, while posing
 var _at: Array[Vector3] = []       # and where the bones are
@@ -305,14 +308,16 @@ func pose(delta: float, look: Dictionary) -> void:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif _swing_t < 1.0 and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) == READS):
-		_gesture(int(look.gesture), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
+		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
+	if int(look.gesture) == 0:
+		_doing = 0
 	if _cig != null:
 		_cig.visible = int(look.gesture) == 7 and free
 	if _phone != null:
-		_phone.visible = int(look.gesture) in [8, READS] and not bool(look.get("carry", false))
+		_phone.visible = (int(look.gesture) in [8, READS] or int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == 1) and not bool(look.get("carry", false))
 	if _held != null:
 		_held.visible = free and not bool(look.get("scoped", false))
 	_spring(delta)
@@ -967,6 +972,9 @@ func _punch(delta: float, yaw: float, pitch: float) -> void:
 
 
 func _gesture(g: int, yaw: float, pitch: float) -> void:
+	if g != _doing:
+		_doing = g
+		_since = _time
 	match g:
 		1: _arm(1, _at[B.ARM_R] + Vector3(0.24 + sin(_time * 11.0) * 0.12, 0.42, -0.1), Vector3(1, -0.6, 0))
 		2: _arm(1, _at[B.ARM_R] + Basis(Vector3.UP, clampf(yaw, -1.6, 1.6)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 0.56, Vector3(0.4, -1, 0))
@@ -992,6 +1000,24 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			_arm(1, chest + Vector3(0.05, -0.10, 0.05), Vector3(0.7, -1, 0.1))
 			var to := (_at[B.HEAD] + Vector3(0, 0.08, -0.06) - chest).normalized()
 			_show_phone(chest, Basis.looking_at(-to, Vector3.UP))
+		MORE + 1:                      # filming: held up in front of the eyes, both hands on it
+			var there := _at[B.HEAD] + Basis(Vector3.UP, clampf(yaw, -0.6, 0.6)) * Vector3(0.0, 0.03 + 0.006 * sin(_time * 1.3), -0.42)
+			_arm(1, there + Vector3(0.11, -0.07, 0.04), Vector3(0.7, -1, 0.1))
+			_arm(0, there + Vector3(-0.11, -0.07, 0.04), Vector3(-0.7, -1, 0.1))
+			_show_phone(there, Basis.looking_at(Vector3(0, 0.05, -1), Vector3.UP) * Basis(Vector3.BACK, PI * 0.5))
+		MORE + 2:                      # a shove: both hands out, and back
+			var push := sin(clampf((_time - _since) / 0.45, 0.0, 1.0) * PI)
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.ARM_L if side == 0 else B.ARM_R] + Vector3(-s * 0.04, -0.14, -0.2 - 0.34 * push), Vector3(s, -0.8, 0.2))
+		MORE + 3:                      # arms over the head
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.HEAD] + Vector3(-s * 0.06, 0.13 + 0.006 * sin(_time * 21.0 + side), -0.07), Vector3(s, 0.1, -0.5))
+		MORE + 4:                      # fists up
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.HEAD] + Vector3(s * 0.12, -0.20 + 0.015 * sin(_time * 5.0 + side * PI), -0.30), Vector3(s * 0.7, -1, 0))
 		9:                             # hands up
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

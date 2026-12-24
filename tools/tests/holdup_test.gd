@@ -293,7 +293,7 @@ func _gives() -> void:
 	await _wait(1.0)
 	check(l.gesture == Residents.BAGGING and store.filled > 0.0, "they fill a bag")
 	check(c.gesture == Residents.HANDS, "one customer has their hands up")
-	check(d.fled or d.mode == M.WALK, "the other one runs")
+	check(d.fled or d.mode == M.WALK or d.gesture == Residents.COWER, "the other one runs, or cowers first")
 	_aim(false)
 	await _wait(3.2)
 	var part := store.filled

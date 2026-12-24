@@ -1,6 +1,7 @@
 extends Node
 ## What came off a car and lies in the road: doors, hoods, bumpers, wheels. The host has the bodies and shares where they
-## are through Game.props; everybody draws them (src/view/scrap_view.gd). None of it is saved.
+## are through Game.props; everybody draws them (src/view/scrap_view.gd). Once one lies still, src/core/persist.gd keeps it:
+## its body goes when nobody is near and comes back with the next one who is.
 
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -8,6 +9,7 @@ const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Persist := preload("res://src/core/persist.gd")
 const Cost := preload("res://src/core/cost.gd")
 const FIRST := 1 << 30             # numbers in Game.props from here on are ours
 const MOST := 60                   # pieces at once
@@ -23,6 +25,7 @@ class Piece:
 	var age := 0.0
 	var told := Vector3.INF
 	var still := false
+	var n := 0                     # its number in persist.gd
 
 var world: Origin
 var players: Players
@@ -30,6 +33,7 @@ var cars: Cars
 var pieces: Dictionary = {}        # number -> Piece, host
 var _next := FIRST
 var _t := 0.0
+var left: Persist = null
 
 
 func setup(p_world: Origin, p_players: Players, p_cars: Cars) -> void:
@@ -42,6 +46,12 @@ func _ready() -> void:
 	if Net.is_host():
 		cars.bodywork.lost.connect(_lost)
 		Clock.tick.connect(_share)
+		if left != null:
+			left.went.connect(func(n: int, t: Dictionary, _why: String) -> void:
+				if t.k == "part":
+					for id: int in pieces.keys():
+						if (pieces[id] as Piece).n == n:
+							_drop(id))
 
 
 func _exit_tree() -> void:
@@ -94,11 +104,11 @@ static func seat_of(model: String, part: int) -> Vector3:
 	return Vector3((-1.0 if i % 2 == 0 else 1.0) * absf(float(ax.position[0])), float(ax.radius) - ride, float(ax.position[2]))
 
 
-func _lost(r: Cars.Row, part: int, blow: PackedByteArray) -> void:
+func _make(model: String, color: int, part: int, car: int) -> Piece:
 	var p := Piece.new()
 	p.id = _next
 	_next += 1
-	var what := box_of(r.model, part)
+	var what := box_of(model, part)
 	var b := RigidBody3D.new()
 	b.mass = what[2]
 	b.collision_layer = LAYER
@@ -120,6 +130,18 @@ func _lost(r: Cars.Row, part: int, blow: PackedByteArray) -> void:
 	b.add_child(c)
 	b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	b.center_of_mass = what[1]
+	p.body = b
+	p.extra.resize(EXTRA)
+	p.extra[7] = Models.number(model)
+	p.extra[8] = color
+	p.extra[9] = part
+	p.extra.encode_u32(10, car & 0xffffffff)
+	return p
+
+
+func _lost(r: Cars.Row, part: int, blow: PackedByteArray) -> void:
+	var p := _make(r.model, r.color, part, r.id)
+	var b := p.body
 	var xf := r.xf()
 	var seat := seat_of(r.model, part)
 	var out := (seat * Vector3(1, 0, 1)).normalized()
@@ -133,18 +155,48 @@ func _lost(r: Cars.Row, part: int, blow: PackedByteArray) -> void:
 	if part == Dents.Part.HOOD and blow[0] == Dents.Kind.PART:       # the wind took it
 		b.linear_velocity = r.vel * 0.6 + Vector3.UP * 5.0
 		b.angular_velocity = xf.basis * Vector3(7.0, 0.6, 0.0)
-	world.add_child(b)
-	b.reset_physics_interpolation()
-	p.body = b
-	p.extra.resize(EXTRA)
-	p.extra[7] = Models.number(r.model)
-	p.extra[8] = r.color
-	p.extra[9] = part
-	p.extra.encode_u32(10, r.id & 0xffffffff)
+	_put_out(p)
+
+
+func _put_out(p: Piece) -> void:
+	world.add_child(p.body)
+	p.body.reset_physics_interpolation()
 	pieces[p.id] = p
 	if pieces.size() > MOST:
 		_drop(pieces.keys().min())
 	_tell(p)
+
+
+## Lies still: into the save. Moved a little since: that too.
+func _keep(p: Piece) -> void:
+	if left == null:
+		return
+	var at := p.body.position
+	var w := Vector3(at.x + world.offset_x, at.y, at.z + world.offset_z)
+	if p.n == 0:
+		p.n = left.put("part", w, 0.0, {"id": Models.id_of(p.extra[7]), "color": p.extra[8], "part": p.extra[9], "car": p.extra.decode_u32(10)})
+	elif (left.things[p.n].at as Vector3).distance_to(w) > 0.1:
+		left.move(p.n, w, 0.0)
+	if p.n != 0:
+		left.things[p.n]["q"] = p.body.quaternion
+
+
+## The ones on the list that somebody comes close to.
+func _lay_out() -> void:
+	var have := {}
+	for p: Piece in pieces.values():
+		have[p.n] = true
+	for b: Body in players.bodies.values():
+		for n in left.near(b.at(), NEAR - 12.0, "part"):
+			var t: Dictionary = left.things[n]
+			var at: Vector3 = t.at
+			if have.has(n) or pieces.size() >= MOST or not Models.rows.has(t.id) or players.solids != null and not players.solids.ready_at(at.x, at.z):
+				continue
+			have[n] = true
+			var p := _make(t.id, int(t.color), int(t.part), int(t.car))
+			p.n = n
+			p.body.transform = Transform3D(Basis(t.get("q", Quaternion.IDENTITY) as Quaternion), world.from_world(at.x, at.y + 0.02, at.z))
+			_put_out(p)
 
 
 func _drop(id: int) -> void:
@@ -167,22 +219,31 @@ func _tell(p: Piece) -> void:
 
 
 func _share(dt: float) -> void:
+	if left != null and Clock.tick_count % 20 == 0:
+		_lay_out()
 	if Clock.tick_count % 2 != 0 or pieces.is_empty():
 		return
 	var t0 := Cost.begin()
 	_t += dt * 2.0
 	for p: Piece in pieces.values():
+		if not pieces.has(p.id):
+			continue                   # one of the others made it go
 		var still := p.body.sleeping
 		if still and p.still:
 			continue
 		p.still = still
 		_tell(p)
+		if still:
+			_keep(p)
 	if _t > 2.0:
 		for id: int in pieces.keys():
 			var p: Piece = pieces[id]
 			p.age += _t
-			if p.body.position.y < -40.0 or (p.age > STAYS and not _watched(p.body.position)):
-				_drop(id)
+			if p.body.position.y < -40.0 or ((p.n != 0 or p.age > STAYS) and not _watched(p.body.position)):
+				if p.body.position.y < -40.0 and p.n != 0:
+					left.drop(p.n)
+				if pieces.has(id):
+					_drop(id)
 		_t = 0.0
 	Cost.end(&"props", t0)
 

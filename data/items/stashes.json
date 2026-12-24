@@ -1,0 +1,10 @@
+{
+	"_schema": "Where things can be hidden (src/items/stashes.gd). guns / bags: how many go in; cash always does. big: liters of the biggest bag or case. s: seconds to open it, dig: to make it. name: what it is called. kinds of walls by building style: brick, board or vent, each a row of its own. every: one building in so many has one, homes too for `floor`.",
+	"hole": {"name": "THE HOLE", "guns": 6, "bags": 3, "big": 120, "s": 1.6, "dig": 3.2},
+	"floor": {"name": "THE FLOORBOARD", "guns": 4, "bags": 2, "big": 45, "s": 1.0, "every": 3},
+	"brick": {"name": "THE LOOSE BRICK", "guns": 2, "bags": 0, "big": 0, "s": 0.8},
+	"board": {"name": "THE LOOSE BOARD", "guns": 3, "bags": 0, "big": 0, "s": 0.8},
+	"vent": {"name": "THE VENT", "guns": 3, "bags": 1, "big": 30, "s": 1.2},
+	"walls": {"every": 5, "brick_warehouse": "brick", "brick_old": "brick", "stone_office": "brick", "craftsman": "board", "wood_walkup": "board", "wood_shop": "board", "stucco_strip": "vent", "concrete_office": "vent"},
+	"soft": ["dirt", "grass", "forest_floor", "sand", "mud", "leaves", "gravel"]
+}

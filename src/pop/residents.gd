@@ -1,17 +1,19 @@
 extends Node
-## The 300 people of the district, all day long. Host only; everyone sees them through Game.people like any player, and a
+## Everybody who lives here, all day long: 300 in the waterfront, 2,000 in the whole city. Host only; everyone sees them through Game.people like any player, and a
 ## client knows from `open` which shops have someone in them.
 ##
 ## How much one of them costs depends on who is near (m from the closest player):
 ##   real      under 80: moves every tick, steps round people, waits for cars, looks at who passes
 ##   light     under 400: moves six times a second, waits for lights
-##   abstract  beyond, or indoors: looked at once a second, goes along its way in one go
+##   abstract  beyond, or indoors: looked at every other second, goes along its way in one go
+## The way across town and what tomorrow brings are worked out on another thread (src/pop/thinker.gd).
 ## None of them has a body to bump into. Who gets shot, run down or has to jump gets one from src/pop/strays.gd, and comes
 ## back here once they have calmed down.
 
 const Folk := preload("res://src/pop/folk.gd")
 const Days := preload("res://src/pop/days.gd")
 const Walks := preload("res://src/pop/walks.gd")
+const Thinker := preload("res://src/pop/thinker.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -23,6 +25,7 @@ const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const REAL := 80.0
 const LIGHT := 400.0
+const SQUARE := 7.0                # m, twice as far as anyone looks for somebody to step round
 const SLACK := 8.0                 # m past a border before someone changes back
 const EVERY := 5                   # ticks between two moves of a light one
 const RUN := 5.4                   # m/s, scared
@@ -33,6 +36,11 @@ const SMOKE := 7
 const PHONE := 8
 const HANDS := 9
 const BAGGING := 10
+const POINT := 2
+const FILM := 15 | 1 << 4          # 15 and which: a byte more of how they look (looks())
+const SHOVE := 15 | 2 << 4
+const COWER := 15 | 3 << 4
+const FISTS := 15 | 4 << 4
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -59,9 +67,16 @@ class Life:
 	var aside := 0.0               # m right of the line, stepping round someone
 	var want := 0.0
 	var slow := 1.0
+	var due := 0                   # not 0: stands there until the thinker has found the way with this number
+	var head := PackedVector3Array()       # how that begins: out of a door
+	var tomorrow: Array[Days.Step] = []    # the plan for day + 1, once it is made
+	var off := 0.0                 # game time they leave home for the next step,
+	var off_k := -1                #   worked out while at step k; -1 = not yet
+	var asked := -1                # the day that was asked for last
 	var fled := false              # this way leads away from something, not to the next step
 	var scared := 0.0              # s left of running
 	var nerve := -1.0              # s until it sinks in what just happened
+	var wave := 0                  # how many others ran before them
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
 	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
@@ -77,6 +92,7 @@ class Life:
 	var back := 0.0                # GONE: game time someone new comes
 
 signal opened(door: int, on: bool)
+signal dodged(l: Life, by: int)      # had to jump out of the way of the car that person drives
 
 var players: Players
 var cars: Cars
@@ -88,16 +104,25 @@ var folk: Folk
 var days: Days
 var lives: Array[Life] = []
 var out: Dictionary = {}           # person id -> Life, everyone on the street
+var close: Dictionary = {}         # those of them near enough to a player to be seen: real and light
 var open: Dictionary = {}          # door -> true, those with someone at work; the same on a client
 var seats: Dictionary = {}         # seat -> slot
 var rooms: Dictionary = {}         # door -> its room (src/crime/rooms.gd): who goes in there is still to be seen
 var stats := {"real": 0, "light": 0, "abstract": 0}
+var panic: Dictionary = {}         # data/pop/tempers.json: how running spreads; empty = it doesn't
+var dice: RandomNumberGenerator = null
+var steady: Dictionary = {}        # Life -> tick until which nothing makes them run
+var _fear: Array = []              # [who began to run, how often that was passed on, for how many more looks]
 var _in: Dictionary = {}           # door -> how many are at work there
 var _eyes := PackedVector3Array()
 var _real: Array[Life] = []
 var _round := 0
+var _turn := 0
+var _ticket := 0
+var _thinker: Thinker
 var _news: Dictionary = {}         # doors that changed
 var _by_car: Array = []
+var _squares: Dictionary = {}      # Vector2i of SQUARE m -> the real ones in it
 
 
 func setup(p_players: Players, p_cars: Cars, p_strays: Strays, p_walks: Walks) -> void:
@@ -114,6 +139,9 @@ func _ready() -> void:
 	players.crowd = self
 	strays.calm.connect(_calm)
 	strays.ended.connect(_ended)
+	strays.laid.connect(func(id: int) -> void:
+		if out.has(id):
+			_gone_for_good(out[id]))
 	players.fired.connect(func(peer: int, _s: Variant, _seen: float) -> void:
 		if players.bodies.has(peer):
 			scare((players.bodies[peer] as Body).at(), HEAR))
@@ -131,6 +159,15 @@ func _ready() -> void:
 	for o in folk.all:
 		lives.append(Life.new())
 		lives[-1].one = o
+	_thinker = Thinker.new(walks, days)
+	days.rate = _rate()
+	var today := Clock.day()
+	var made := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		lives[i].plan = days.plan(lives[i].one, today - 1)
+		lives[i].tomorrow = days.plan(lives[i].one, today), lives.size())
+	WorkerThreadPool.wait_for_group_task_completion(made)
+	for l in lives:
+		l.day = today - 1
 	for l in lives:
 		var o := l.one
 		var gone: Dictionary = kept.get("gone", {})
@@ -144,6 +181,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Net.calls.off(&"shops")
+	if _thinker != null:
+		_thinker.finish()
 	if players.crowd == self:
 		players.crowd = null
 	for l in lives:
@@ -154,12 +193,13 @@ func _exit_tree() -> void:
 ## Wherever their day has them right now: after loading, or when someone new comes.
 func _settle(l: Life) -> void:
 	var now := Clock.game_s
-	days.rate = _rate()
-	l.day = Clock.day() - 1
-	l.plan = days.plan(l.one, l.day)
-	if now >= l.plan[-1].until:
-		l.day += 1
+	if l.day != Clock.day() - 1 or l.plan.is_empty():
+		l.day = Clock.day() - 1
 		l.plan = days.plan(l.one, l.day)
+		l.tomorrow = []
+		l.off_k = -1
+	if now >= l.plan[-1].until:
+		_next_day(l)
 	l.k = 0
 	while l.k < l.plan.size() - 1 and l.plan[l.k + 1].at <= now:
 		l.k += 1
@@ -168,10 +208,17 @@ func _settle(l: Life) -> void:
 		var from := l.plan[l.k]
 		l.at = days.spot(from)
 		l.k += 1
-		_set_out(l, from)
+		_set_out(l, from, true)
 		_advance(l, (now - go) / _rate() * l.one.pace)
 	else:
 		_arrive(l)
+
+
+func _next_day(l: Life) -> void:
+	l.day += 1
+	l.plan = l.tomorrow if not l.tomorrow.is_empty() else days.plan(l.one, l.day)
+	l.tomorrow = []
+	l.off_k = -1
 
 
 ## Game seconds in a real one.
@@ -188,12 +235,16 @@ func _leaves(l: Life) -> float:
 	if n.place == s.place and n.act != Days.Act.FRONT and s.act != Days.Act.FRONT:
 		return maxf(s.until, n.at)
 	if s.act == Days.Act.HOME:
-		return n.at - days.trip(l.one, days.spot(s), days.spot(n))
+		if l.off_k != l.k:             # where most people are most of the time, so it is worked out once
+			l.off_k = l.k
+			l.off = n.at - days.trip(l.one, days.spot(s), days.spot(n))
+		return l.off
 	return s.until
 
 
 ## Off to step k, from step `was` or, without one, from where they stand.
-func _set_out(l: Life, was: Days.Step = null) -> void:
+## now: don't wait for the thinker.
+func _set_out(l: Life, was: Days.Step = null, now: bool = false) -> void:
 	var s := l.plan[l.k]
 	if wet_out(l, s.act):               # not in this: home, until it is time for the next thing
 		s.act = Days.Act.HOME
@@ -230,27 +281,45 @@ func _set_out(l: Life, was: Days.Step = null) -> void:
 		head.append(l.at)
 		head.append_array(inside.slice(1))
 	var to := -1
-	var tail := PackedVector3Array()
 	match s.act:
-		Days.Act.BENCH, Days.Act.RAIL:
-			to = walks.seat_at[s.place]
-			tail.append(walks.seat(s.place))
+		Days.Act.BENCH, Days.Act.RAIL: to = walks.seat_at[s.place]
 		Days.Act.STROLL: to = s.place
-		Days.Act.FRONT, Days.Act.MEET:
-			to = walks.door_at[s.place]
-			tail.append(_beside(l, s))
-		_:
-			to = walks.door_at[s.place]
-			tail.append(walks.before(s.place, 0.5))
-			_find_nook(l, s)
-			if l.nook.is_empty():
-				tail.append(walks.before(s.place, -Walks.DEEP))
-			else:
-				tail.append_array(_way_in(l))
+		_: to = walks.door_at[s.place]
 	if was != null and was.place == s.place and from == to:
-		_follow(l, head, PackedInt64Array(), tail)     # only out of the door and to the side
+		_follow(l, head, PackedInt64Array(), _tail(l, s))     # only out of the door and to the side
+	elif now:
+		_follow(l, head, walks.route(from, to), _tail(l, s))
 	else:
-		_follow(l, head, walks.route(from, to), tail)
+		_follow(l, PackedVector3Array([head[0]]), PackedInt64Array(), PackedVector3Array())
+		_ticket += 1
+		l.due = _ticket
+		l.head = head
+		_thinker.way(l, _ticket, from, to)
+
+
+## The last few steps: to the seat, beside the door, or in.
+func _tail(l: Life, s: Days.Step) -> PackedVector3Array:
+	match s.act:
+		Days.Act.BENCH, Days.Act.RAIL: return PackedVector3Array([walks.seat(s.place)])
+		Days.Act.STROLL: return PackedVector3Array()
+		Days.Act.FRONT, Days.Act.MEET: return PackedVector3Array([_beside(l, s)])
+	var tail := PackedVector3Array([walks.before(s.place, 0.5)])
+	_find_nook(l, s)
+	if l.nook.is_empty():
+		tail.append(walks.before(s.place, -Walks.DEEP))
+	else:
+		tail.append_array(_way_in(l))
+	return tail
+
+
+## What the thinker has come up with.
+func _hear(j: Thinker.Job) -> void:
+	var l: Life = j.who
+	if j.one != null:
+		if j.one == l.one and j.day == l.day + 1:
+			l.tomorrow = j.plan
+	elif l.due == j.ticket and l.mode == M.WALK:
+		_follow(l, l.head, j.ids, _tail(l, l.plan[l.k]))
 
 
 func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: PackedVector3Array) -> void:
@@ -267,6 +336,7 @@ func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: Pac
 	for p in tail:
 		l.over.append(null)
 		l.pts.append(p)
+	l.due = 0
 	l.i = 0
 	l.s = 0.0
 	l.clear = false
@@ -368,6 +438,7 @@ func _beside(l: Life, s: Days.Step) -> Vector3:
 
 
 func _vanish(l: Life) -> void:
+	close.erase(l.one.id)
 	if out.erase(l.one.id):
 		_real.erase(l)
 		Game.people.drop(l.one.id)
@@ -426,7 +497,7 @@ func let_in(door: int, room: Object) -> void:
 			continue
 		if l.mode == M.IN:
 			_arrive(l)
-		elif l.mode == M.WALK and l.nook.is_empty():
+		elif l.mode == M.WALK and l.nook.is_empty() and l.due == 0:
 			_find_nook(l, l.plan[l.k])
 			if not l.nook.is_empty() and l.i < l.pts.size() - 1:
 				l.pts.remove_at(l.pts.size() - 1)
@@ -591,6 +662,7 @@ func _invite(l: Life, s: Days.Step) -> void:
 		home.until = minf(home.until, Clock.game_s)
 		f.plan.insert(f.k + 1, go)
 		f.plan.insert(f.k + 2, again)
+		f.off_k = -1
 		return
 	s.with = -1
 
@@ -613,11 +685,16 @@ func _rank(l: Life) -> void:
 	var d := _away(l.at)
 	var was := l.tier
 	l.tier = Tier.REAL if d < REAL + (SLACK if was == Tier.REAL else 0.0) else (Tier.LIGHT if d < LIGHT + (SLACK if was != Tier.ABSTRACT else 0.0) else Tier.ABSTRACT)
+	if l.tier != Tier.ABSTRACT and out.has(l.one.id):
+		close[l.one.id] = l
+	else:
+		close.erase(l.one.id)
 	if l.tier == Tier.REAL:
 		if not _real.has(l):
 			_real.append(l)
 	else:
-		_real.erase(l)
+		if was == Tier.REAL:
+			_real.erase(l)
 		if l.tier == Tier.ABSTRACT:
 			l.held = 0.0
 		if l.tier == Tier.ABSTRACT and not l.told.is_empty():
@@ -631,18 +708,27 @@ func _tick(_dt: float) -> void:
 	var t0 := Cost.begin()
 	var tick := Clock.tick_count
 	_look()
-	# Everyone once a second, whatever they do: is it time to go, and how near is a player?
-	var n := ceili(lives.size() / float(Clock.TICK_HZ))
-	for k in n:
+	for j in _thinker.ready(tick, _rate()):
+		_hear(j)
+	# Is it time to go, and how near is a player? Those in sight once a second, everyone else every other.
+	if not close.is_empty():
+		var near: Array = close.values()
+		for k in ceili(near.size() / float(Clock.TICK_HZ)):
+			_turn = (_turn + 1) % near.size()
+			_check(near[_turn])
+	for k in ceili(lives.size() / float(Clock.TICK_HZ * 2)):
 		_round = (_round + 1) % lives.size()
-		_check(lives[_round])
+		if not close.has(lives[_round].one.id):
+			_check(lives[_round])
+	if tick % EVERY == 0:
+		_sort()
 	if tick % 6 == 0:
 		_by_car.clear()
 		for r: Cars.Row in cars.near_:
 			if r.trip == null and Vector2(r.vel.x, r.vel.z).length() > 3.0:
 				_by_car.append(r)
-	for l: Life in out.values():
-		if l.mode == M.BODY or l.tier == Tier.ABSTRACT:
+	for l: Life in close.values():
+		if l.mode == M.BODY or not close.has(l.one.id):
 			continue
 		var real := l.tier == Tier.REAL
 		if not real and (tick + l.one.slot) % EVERY != 0:
@@ -656,7 +742,8 @@ func _tick(_dt: float) -> void:
 		if l.nerve >= 0.0:
 			l.nerve -= dt
 			if l.nerve < 0.0:
-				_flee(l)
+				_flee(l, l.wave)
+				l.wave = 0
 		l.gaze_t -= dt
 		if l.held > 0.0:
 			_stand(l, dt)
@@ -666,6 +753,8 @@ func _tick(_dt: float) -> void:
 			l.look = l.yaw + clampf(angle_difference(l.yaw, atan2(l.at.x - l.gaze.x, l.at.z - l.gaze.z)), -1.3, 1.3)
 		if out.has(l.one.id):
 			_share(l)
+	if not _fear.is_empty() and tick % 12 == 0:
+		_catch()
 	if not _news.is_empty():
 		_open_up()
 	Cost.end(&"residents", t0)
@@ -677,7 +766,9 @@ func _check(l: Life) -> void:
 		M.BODY: return
 		M.GONE:
 			if now >= l.back:
+				_thinker.finish()
 				l.one = folk.replace(l.one.slot)
+				l.plan = []
 				(Game.state.people.get_or_add("minds", {}) as Dictionary).erase(l.one.slot)
 				(Game.state.people.get_or_add("turns", {}) as Dictionary)[l.one.slot] = l.one.turn
 				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
@@ -702,12 +793,14 @@ func _check(l: Life) -> void:
 		if l.plan[l.k + 1].place == l.plan[l.k].place:         # met at the door: in they go
 			l.plan[l.k + 1].at = minf(l.plan[l.k + 1].at, now)
 	# Several steps can end at once when a day was short.
+	if l.k >= l.plan.size() - 1 and l.asked != l.day + 1:
+		l.asked = l.day + 1            # asleep: time to think about tomorrow
+		if l.tomorrow.is_empty():
+			_thinker.day(l, l.one, l.day + 1)
 	if now < _leaves(l):
 		return
 	if l.k >= l.plan.size() - 1:
-		l.day += 1
-		days.rate = _rate()
-		l.plan = days.plan(l.one, l.day)
+		_next_day(l)
 		l.k = 0                        # up, but not out of the door yet
 		if now < _leaves(l):
 			return
@@ -727,6 +820,8 @@ func _check(l: Life) -> void:
 # --------------------------------------------------------------------------------------------------------------- on the way
 ## m metres further, whatever stands or drives there.
 func _advance(l: Life, m: float) -> void:
+	if l.due != 0:
+		return
 	while l.mode == M.WALK:
 		if l.i >= l.pts.size() - 1:
 			_arrive(l)
@@ -762,6 +857,11 @@ func let_go(l: Life) -> void:
 func _stand(l: Life, dt: float) -> void:
 	l.vel = Vector3.ZERO
 	l.held -= dt
+	if l.gesture == COWER and l.held <= 0.0:
+		l.held = 0.0
+		l.scared = 0.01                # now they do
+		_flee(l)
+		return
 	if l.seat < 0 and l.gaze != Vector3.INF:
 		l.yaw = lerp_angle(l.yaw, atan2(l.at.x - l.gaze.x, l.at.z - l.gaze.z), 1.0 - exp(-6.0 * dt))
 	l.look = l.yaw
@@ -770,6 +870,9 @@ func _stand(l: Life, dt: float) -> void:
 
 
 func _walk(l: Life, dt: float) -> void:
+	if l.due != 0:
+		l.vel = Vector3.ZERO
+		return
 	if l.i >= l.pts.size() - 1:
 		_arrive(l)
 		return
@@ -851,6 +954,8 @@ func _mind(l: Life) -> void:
 		if absf(l.at.y - r.at.y) < 3.0 and ahead > -1.0 and ahead < 4.0 + v * 1.0 and absf(off) < float(Models.row(r.model).shape.width) * 0.5 + 0.7:
 			var side := Vector3(-way.z, 0, way.x) * (1.0 if off >= 0.0 else -1.0)
 			flesh(l.one.id, l.at - side * 3.0)
+			if r.riders.has(0):
+				dodged.emit(l, Players.id_of(int(r.riders[0])))
 			return
 	var see := INF
 	var who := Vector3.ZERO
@@ -885,7 +990,7 @@ func _mind(l: Life) -> void:
 	var goal := 0.0
 	var slow := 1.0
 	var near := 3.2
-	for o in _real:
+	for o: Life in _around(l.at):
 		if o == l:
 			continue
 		var by := o.at - l.at
@@ -911,18 +1016,66 @@ func _mind(l: Life) -> void:
 	l.slow = slow
 
 
+## The real ones within a few steps, and some more. Where they were up to six ticks ago is good enough.
+func _around(at: Vector3) -> Array:
+	var x := floori(at.x / SQUARE - 0.5)
+	var z := floori(at.z / SQUARE - 0.5)
+	var list: Array = _squares.get(Vector2i(x, z), [])
+	for c: Vector2i in [Vector2i(x + 1, z), Vector2i(x, z + 1), Vector2i(x + 1, z + 1)]:
+		if _squares.has(c):
+			list = list + _squares[c]
+	return list
+
+
+func _sort() -> void:
+	_squares.clear()
+	for l in _real:
+		var c := Vector2i(floori(l.at.x / SQUARE), floori(l.at.z / SQUARE))
+		if _squares.has(c):
+			(_squares[c] as Array).append(l)
+		else:
+			_squares[c] = [l]
+
+
 # --------------------------------------------------------------------------------------------------------------- what scares
 ## Something bad at a spot: whoever is that near runs, once it has sunk in.
 func scare(at: Vector3, r: float) -> void:
-	for l: Life in out.values():
-		if l.mode != M.BODY and l.tier != Tier.ABSTRACT and l.at.distance_squared_to(at) < r * r:
+	for l: Life in close.values():
+		if l.mode != M.BODY and l.at.distance_squared_to(at) < r * r and int(steady.get(l, 0)) < Clock.tick_count:
 			if l.nerve < 0.0 and l.scared < 6.0:
 				l.nerve = 0.12 + l.at.distance_to(at) * 0.012 + 0.35 * float(l.one.traits.brave)
 			l.fright = at
 
 
-func _flee(l: Life) -> void:
+## Somebody who runs past makes others run, who only then look what from.
+func _catch() -> void:
+	var fear := _fear
+	_fear = []
+	for f: Array in fear:
+		var l: Life = f[0]
+		if l.scared <= 0.0 or l.mode == M.BODY:
+			continue
+		if int(f[2]) > 0:
+			_fear.append([l, f[1], int(f[2]) - 1])       # and whoever they run past
+		for o: Life in _around(l.at):
+			if o == l or o.scared > 0.0 or o.nerve >= 0.0 or o.mode == M.BODY or not o.nook.is_empty() or o.gesture in [HANDS, COWER] or int(steady.get(o, 0)) >= Clock.tick_count \
+					or o.at.distance_to(l.at) > float(panic.near) or float(o.one.traits.brave) > float(panic.least) or dice.randf() < float(o.one.traits.calm) * 0.55:
+				continue
+			o.fright = l.fright
+			o.nerve = 0.25 + 0.5 * dice.randf()
+			o.wave = int(f[1]) + 1
+
+
+func _flee(l: Life, wave: int = 0) -> void:
 	l.nerve = -1.0
+	if not panic.is_empty() and dice != null:
+		var c: Dictionary = panic.cower
+		if l.scared <= 0.0 and l.gesture != COWER and l.mode != M.IN and l.seat < 0 and l.pose == 0 and float(l.one.traits.brave) < float(c.brave) and float(l.one.traits.calm) < float(c.calm) \
+				and l.at.distance_to(l.fright) < float(c.near) and halt(l, dice.randf_range(float(panic["for"][0]), float(panic["for"][1])), l.fright):
+			l.gesture = COWER          # their legs won't
+			return
+		if wave < int(panic.waves):
+			_fear.append([l, wave, 6])
 	l.held = 0.0
 	l.gesture = 0
 	var inside := _way_out(l)
@@ -931,7 +1084,7 @@ func _flee(l: Life) -> void:
 	var away := ((l.at - l.fright) * Vector3(1, 0, 1)).normalized()
 	var best := -1
 	var most := -INF
-	for i in walks.corners:
+	for i in walks.corners_by(l.at):
 		var to := walks.at[i] - l.at
 		var d := absf(to.x) + absf(to.z)
 		if d > 45.0 and d < 170.0:
@@ -953,8 +1106,8 @@ func _flee(l: Life) -> void:
 ## Who can be hit: [id, at, yaw, shape as in targets.gd].
 func marks() -> Array:
 	var list: Array = []
-	for l: Life in out.values():
-		if l.mode != M.BODY and l.tier != Tier.ABSTRACT:
+	for l: Life in close.values():
+		if l.mode != M.BODY:
 			list.append([l.one.id, l.at, l.yaw, 0 if l.seat < 0 else 1])
 	return list
 
@@ -962,8 +1115,8 @@ func marks() -> Array:
 ## Who is out in the road: [at, velocity].
 func crossing() -> Array:
 	var list: Array = []
-	for l: Life in out.values():
-		if l.mode == M.WALK and l.clear and l.tier != Tier.ABSTRACT and l.i < l.over.size() and l.over[l.i] != null:
+	for l: Life in close.values():
+		if l.mode == M.WALK and l.clear and l.i < l.over.size() and l.over[l.i] != null:
 			list.append([l.at, l.vel])
 	return list
 
@@ -1012,6 +1165,10 @@ func _ended(id: int) -> void:
 		return
 	_vanish(l)
 	l.mode = M.GONE
+	_gone_for_good(l)
+
+
+func _gone_for_good(l: Life) -> void:
 	l.back = (Clock.day() + 2) * Days.DAY + 5.0 * Days.H
 	(Game.state.people.get_or_add("gone", {}) as Dictionary)[l.one.slot] = l.back
 
@@ -1023,7 +1180,7 @@ func _share(l: Life) -> void:
 		return
 	var loose := 0.07 if l.tier == Tier.REAL else 0.3
 	var mode := Body.Mode.REST if (l.seat >= 0 or l.pose == 1) and l.mode == M.OUT else (Body.Mode.DOWN if l.pose == 2 else Body.Mode.GROUND)
-	var key := mode | l.gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 8
+	var key := mode | l.gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 12
 	if not l.told.is_empty():
 		var ago := (Clock.tick_count - int(l.told[0])) * Clock.DT
 		if int(l.told[4]) == key and ((l.told[1] as Vector3) + (l.told[2] as Vector3) * ago).distance_squared_to(l.at) < loose * loose \
@@ -1039,7 +1196,8 @@ static func looks(yaw: float, look: float, mode: int, gesture: int, seat: int) -
 	x.resize(Players.LOOKS)
 	x.encode_u8(0, roundi(fposmod(yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_u8(1, roundi(fposmod(look, TAU) / TAU * 256.0) & 255)
-	x.encode_u8(3, mode)
-	x.encode_u8(5, gesture)
+	x.encode_u8(3, mode | (Body.Stance.CROUCH << 4 if gesture == COWER else 0))
+	x.encode_u8(5, gesture & 15)
+	x.encode_u8(6, gesture >> 4)
 	x.encode_s16(7, seat)
 	return x

@@ -251,9 +251,7 @@ func deed(what: String, by: int, at: Vector3, loud: float = -1.0) -> void:
 	last[1] = Clock.tick_count
 	_recent[key] = last
 	done.emit(what, by, at, int(last[0]), loud)
-	for l: Life in residents.out.values():
-		if l.tier == Residents.Tier.ABSTRACT:
-			continue
+	for l: Life in residents.close.values():
 		var d := _where(l).distance_to(at)
 		var heard := Senses.hears(d, loud, false)
 		if d > maxf(loud, Senses.FAR) or _glances.size() > 240:
@@ -478,6 +476,15 @@ func _know(l: Life, b: Body, peer: int, how: float) -> void:
 	var rec := memory.recognizes(l.one.slot, says, now)
 	if not rec.is_empty() and now - float(rec.at) < 2700.0:
 		return                         # that was just now, they are busy with it
+	if not rec.is_empty() and int(rec.get("hops", 0)) > 0:      # only from what somebody told them
+		if _may(l, "heard", 90.0) and sees(l, b) > 0.0:
+			say(l, talk.line(l.one.slot, "heard_of"))
+			l.gaze = b.at()
+			l.gaze_t = 4.0
+			if float(l.one.traits.brave) < 0.35:
+				l.fright = b.at()
+				residents._flee(l)
+		return
 	if not rec.is_empty() and float(Memory.deed(String(rec.what)).grave) >= 2.0:
 		if _may(l, "know", 60.0) and sees(l, b) > 0.0:
 			say(l, talk.line(l.one.slot, "know_you"))

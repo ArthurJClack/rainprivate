@@ -1,0 +1,9 @@
+{
+	"_schema": "Things left behind (src/core/persist.gd), a row per kind. street / hidden: game hours it stays within `walks` m of where people walk, and out of their way (0 = for good; an hour is 2 real minutes). most: of them in one 128 m cell; the oldest goes first, unless full = refuse. sight: m from a player at which nothing is cleared away. tell: do other machines hear of it? false: something else shows it.",
+	"gun": {"street": 10, "hidden": 240, "walks": 5, "most": 12, "sight": 35, "tell": true},
+	"body": {"street": 2, "hidden": 60, "walks": 14, "found": 0.5, "most": 5, "sight": 60, "tell": false},
+	"part": {"street": 4, "hidden": 48, "walks": 14, "most": 16, "sight": 70, "tell": false},
+	"hole": {"street": 72, "hidden": 0, "walks": 5, "most": 10, "full": "refuse", "sight": 40, "tell": true},
+	"nook": {"street": 0, "hidden": 0, "walks": 0, "most": 40, "full": "refuse", "sight": 40, "tell": true},
+	"bag": {"street": 30, "hidden": 360, "walks": 6, "most": 99, "sight": 50, "tell": false}
+}

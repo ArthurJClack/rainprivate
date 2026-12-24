@@ -256,6 +256,14 @@ func alarm(what: String, at: Vector3) -> void:
 	_take(f.book.report({"what": what, "x": at.x, "y": at.y, "z": at.z, "desc": {}, "car": {}}, now()), float(f.row.dispatch[0]))
 
 
+## Somebody found a dead person and called. Nothing new when they are looking into it already.
+func come_across(at: Vector3) -> void:
+	for c in cases():
+		if c.at.distance_to(at) < 90.0 or c.last.distance_to(at) < 60.0:
+			return
+	alarm("body", at)
+
+
 ## Every open case of every agency.
 func cases() -> Array[Case]:
 	var out: Array[Case] = []
@@ -1521,8 +1529,8 @@ func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
 func _someone_who_saw(c: Case, at: Vector3) -> Residents.Life:
 	var best: Residents.Life = null
 	var least := 40.0
-	for l: Residents.Life in residents.out.values():
-		if l.tier == Residents.Tier.ABSTRACT or l.mode == Residents.M.BODY or l.scared > 0.0 or c.asked.has(l.one.id) or l.at.distance_to(at) > least:
+	for l: Residents.Life in residents.close.values():
+		if l.mode == Residents.M.BODY or l.scared > 0.0 or c.asked.has(l.one.id) or l.at.distance_to(at) > least:
 			continue
 		if minds.memory.of(l.one.slot).any(func(r: Dictionary) -> bool: return int(r.get("case", 0)) == c.id and not bool(r.by_ear)):
 			least = l.at.distance_to(at)

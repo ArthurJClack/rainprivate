@@ -9,7 +9,7 @@ const Residents := preload("res://src/pop/residents.gd")
 const Days := preload("res://src/pop/days.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const AT := Vector3(-200, 4.05, 20)
-const SHOTS := ["minds_talk", "minds_hands", "minds_phone"]
+const SHOTS := ["minds_talk", "minds_hands", "minds_phone", "minds_tempers"]
 
 var play: Node
 var folk: Residents
@@ -76,6 +76,22 @@ func _go() -> void:
 						break
 					await get_tree().physics_frame
 				await _wait(1.0)
+			"minds_tempers":               # what they do when it goes wrong, side by side
+				cmd.buttons = 0
+				cmd.slot = 0
+				play.controls.slot = 0
+				var side := Vector3(cos(0.35), 0, -sin(0.35))
+				var cast := [l]
+				for k in 3:
+					cast.append(_stage(20 + k, me.at() + front * 1.6 + side * [0.4, 1.35, 2.2][k], 0.35 + PI))
+				l.at = me.at() + front * 1.6 - side * 1.0
+				for k in 4:
+					folk.steady[cast[k]] = Clock.tick_count + 3000
+					folk.halt(cast[k], 60.0, me.at())
+					cast[k].gesture = [Residents.FISTS, Residents.FILM, Residents.COWER, Residents.POINT][k]
+				await _wait(1.0)
+				play.minds.say(l, "I said back OFF!")
+				await _wait(0.5)
 		get_viewport().disable_3d = false
 		Engine.time_scale = 0.05
 		for i in 4:

@@ -306,14 +306,15 @@ func _draw_light(delta: float, cam: Camera3D) -> void:
 
 
 func _ground_guns() -> void:
+	var drops := combat.drops
 	for n: int in _on_ground.keys():
-		if not combat.drops.has(n):
+		if not drops.has(n):
 			(_on_ground[n] as Node).queue_free()
 			_on_ground.erase(n)
-	for n: int in combat.drops:
+	for n: int in drops:
 		if not _on_ground.has(n):
-			var d: Dictionary = combat.drops[n]
-			_on_ground[n] = _lay(d.gun, Vector3(d.x, d.y, d.z), float(d.yaw))
+			var d: Dictionary = drops[n]
+			_on_ground[n] = _lay(d.gun, d.at, float(d.yaw))
 
 
 ## A gun on its side.

@@ -14,6 +14,7 @@ signal entity_removed(id: int)
 # crime and police
 signal crime_seen(crime: Dictionary)
 signal crime_reported(crime: Dictionary)
+signal crime_filmed(crime: Dictionary)      # and as good as if they had stood right there
 signal car_taken(car: int, by: int, from: int)
 signal story_step(group: int, step: String)
 signal shot_fired(shot: Dictionary)

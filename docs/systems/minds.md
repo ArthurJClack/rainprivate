@@ -28,5 +28,5 @@ kept by character (their name until there are accounts, 1.22), so a friend who w
 
 Tests: `memory` (no world), `minds` (the real game, then a guest with 150 ms and 2% loss). Pictures: `tools/shots/minds.tscn`.
 
-Not here yet: voices (they talk in text), people fighting back, gossip that travels from one to the next, drivers as witnesses, a partial plate (cars
+Not here yet: voices (they talk in text), drivers as witnesses, a partial plate (cars
 have no plates yet, 2.14).

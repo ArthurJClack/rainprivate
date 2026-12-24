@@ -1,6 +1,6 @@
 {
 	"_schema": "Who lives in the district and how their days go; read by src/pop/folk.gd and src/pop/days.gd. people = how many; in a town with more doors than `doors`, that much more, up to `most`. home = how many live behind a front door of that use. far = m someone walks to work at most; whoever would have to walk further lives over the shop. jobs: use = the kind of lot, need = how many it takes to run one, first come first staffed by rank; hours = opening hours when data/brands.json has none; shift = h someone works; title = what they are; pay = dollars a week [low, high]; days = weekdays it is open, Monday = 0; smoke = breaks out front a day; leave = may go out for lunch (whoever stands alone in a shop can't). idle = those without a job: share of all people, title, and what they do instead. fun = how much people like each thing to do after work, on average; hours = [earliest, latest]; stay = h; mood = the trait that makes them like it more.",
-	"people": 300, "doors": 330, "most": 1000,
+	"people": 300, "doors": 330, "most": 2000,
 	"home": {"apartments": 5, "hotel": 2},
 	"far": 420.0,
 	"walk": [1.18, 1.62],

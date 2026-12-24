@@ -27,6 +27,7 @@ const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
+const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
 const Doors := preload("res://src/doors/doors.gd")
@@ -100,11 +101,15 @@ var props: Props
 var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
+var earth: StashView = null
 var doors: Doors = null            # null: none on this map
 var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
 var minds: Minds = null            # what they notice and say
+var left: Node = null              # what lies about: src/core/persist.gd
+var stashes: Node = null           # holes and loose bricks: src/items/stashes.gd
+var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
@@ -251,6 +256,17 @@ func _ready() -> void:
 	pieces.things = things
 	pieces.guns = guns
 	world.add_child(pieces)
+	if stashes != null:
+		earth = StashView.new()
+		earth.world = world
+		earth.stashes = stashes
+		earth.left = left
+		world.add_child(earth)
+		stashes.noted.connect(hud.story.note)
+		stashes.dug.connect(func(at: Vector3, what: String) -> void:
+			var name_: String = {"hole": "dirt", "vent": "metal", "brick": "stone"}.get(what, "wood")
+			for k in (4 if what == "hole" else 1):
+				get_tree().create_timer(k * 0.55).timeout.connect(guns.sound.say.bind(name_, at, -9.0, 2.0, 0.7)))
 	if doors != null:
 		var gates := Gates.new()
 		gates.world = world
@@ -457,6 +473,8 @@ func _process(delta: float) -> void:
 	guns.update(delta)
 	things.update(delta, cam.position)
 	pieces.update(cam.position)
+	if earth != null:
+		earth.update()
 	var p := me.at()
 	if shop_signs != null:
 		shop_signs.update(delta, p)

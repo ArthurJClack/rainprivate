@@ -23,7 +23,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
   `cars.tscn` of every car, `driving.tscn` of getting in and driving, `props.tscn` of what stands about and breaks, `traffic.tscn` of the traffic,
   `damage.tscn` of wrecked cars, `moves.tscn` of climbing, gates and carjacking, `city.tscn` of the residents through the day,
-  `minds.tscn` of talking and holding people up, `police.tscn`, `agencies.tscn` and `chases.tscn` of the police, `cameras.tscn` of the cameras, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars, `theft.tscn` of cloners, trackers and the garage, `inside.tscn` of the rooms behind the front doors, `clothes.tscn` of clothes and the wardrobe, `phone.tscn` of the phone, `around.tscn` of the whole city from the street.
+  `minds.tscn` of talking and holding people up, `police.tscn`, `agencies.tscn` and `chases.tscn` of the police, `cameras.tscn` of the cameras, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars, `theft.tscn` of cloners, trackers and the garage, `inside.tscn` of the rooms behind the front doors, `clothes.tscn` of clothes and the wardrobe, `phone.tscn` of the phone, `left.tscn` of what lies about, `around.tscn` of the whole city from the street.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
@@ -62,4 +62,6 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
+2.9 population 2,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
+2.10 what is left behind stays: guns, the dead, car parts, holes, loose bricks (docs/systems/persist.md; test `persist`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

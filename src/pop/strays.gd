@@ -9,16 +9,19 @@ const Players := preload("res://src/actors/players.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Ids := preload("res://src/core/ids.gd")
+const Persist := preload("res://src/core/persist.gd")
 const Cost := preload("res://src/core/cost.gd")
 const FIRST := 0x800000            # person numbers from here to twice that are drivers: the car's number says who
 const MOST := 24
 const DOWN_FOR := 1.6              # s on the ground
 const FAR := 75.0                  # m from every player where nobody misses them
-const LIE_FOR := 180.0             # s the dead stay at least
+const LIE_FOR := 180.0             # s the dead stay at least, where nobody keeps a list
+const BACK := 62.0                 # m from a player where the dead on the list are there again
 const DT := 1.0 / 60.0
 
 signal calm(id: int, at: Vector3)      # a resident has got over it, and the body is gone
 signal ended(id: int)                  # or never will
+signal laid(id: int)                   # they are dead and lie still: from now on that is in the save
 
 class Stray:
 	var lent := false              # a resident: goes back to their day
@@ -31,11 +34,13 @@ class Stray:
 	var said: Array = []
 	var lead := Callable()         # body -> Cmd: somebody else thinks for them
 	var fires := Callable()
+	var n := 0                     # their number in persist.gd, once dead
 
 var world: Origin
 var players: Players
 var cars: Cars
 var list: Array[Stray] = []
+var left: Persist = null
 
 
 ## Is this somebody the city sent out, not a player?
@@ -64,6 +69,8 @@ func _ready() -> void:
 	if Net.is_host():
 		cars.dragged.connect(_dragged)
 		Clock.tick.connect(_share)
+		if left != null:
+			left.went.connect(_cleared)
 
 
 func _exit_tree() -> void:
@@ -142,6 +149,8 @@ func lend(id: int, at: Vector3, yaw: float, vel: Vector3, from: Vector3) -> Body
 
 
 func _physics_process(_delta: float) -> void:
+	if left != null and Net.is_host() and Engine.get_physics_frames() % 20 == 0:
+		_lay_out()
 	if list.is_empty():
 		return
 	var t0 := Cost.begin()
@@ -156,12 +165,13 @@ func _physics_process(_delta: float) -> void:
 		if s.lent and not dead and s.age > 7.0 and s.body.mode == Body.Mode.GROUND and s.from.distance_to(at) > 25.0:
 			_drop(i)
 			continue
-		if near > FAR and (not dead or s.age > LIE_FOR) or at.y < -40.0:
+		if near > FAR and (not dead or s.age > LIE_FOR or s.n != 0) or at.y < -40.0:
 			_drop(i)
 			continue
 		if players.solids != null and not players.solids.want(at.x, at.z):
 			continue                   # no ground under them yet
 		if dead and s.body.is_on_floor() and s.body.velocity.length() < 0.05:
+			_rest(s, at)
 			continue
 		var own: Cmd = s.lead.call(s.body) if s.lead.is_valid() and not dead and s.body.mode == Body.Mode.GROUND else null
 		if own == null and s.lead.is_valid() and s.body.mode == Body.Mode.GROUND:
@@ -170,6 +180,50 @@ func _physics_process(_delta: float) -> void:
 		if own != null and s.body.shot != null:
 			s.fires.call(s.body)
 	Cost.end(&"strays", t0)
+
+
+## Dead, and not moving any more: whoever comes by later finds them right here.
+func _rest(s: Stray, at: Vector3) -> void:
+	if left == null:
+		return
+	if s.n == 0:
+		s.n = left.put("body", at, s.body.yaw, {"id": s.id})
+		laid.emit(s.id)
+	elif (left.things[s.n].at as Vector3).distance_to(at) > 0.3:
+		left.move(s.n, at, s.body.yaw)
+
+
+## The dead near players get their bodies back.
+func _lay_out() -> void:
+	for b: Body in players.bodies.values():
+		for n in left.near(b.at(), BACK, "body"):
+			var t: Dictionary = left.things[n]
+			var id := int(t.id)
+			if players.strays.has(id) or list.size() >= MOST or players.solids != null and not players.solids.ready_at((t.at as Vector3).x, (t.at as Vector3).z):
+				continue
+			var s := Stray.new()
+			s.id = id
+			s.n = n
+			s.from = t.at
+			s.body = Body.new()
+			s.body.world = world
+			s.body.spots = players.spots
+			world.add_child(s.body)
+			s.body.put((t.at as Vector3) + Vector3.UP * 0.05)
+			s.body.yaw = float(t.yaw)
+			s.body.fall()
+			list.append(s)
+			players.strays[id] = s.body
+			_tell(s)
+
+
+## Somebody took care of them.
+func _cleared(n: int, t: Dictionary, _why: String) -> void:
+	if t.k == "body":
+		for i in list.size():
+			if list[i].n == n:
+				_drop(i)
+				return
 
 
 ## Somebody else decides what one of them does, step by step, until `mind(body)` gives null. fires(body): they shot.

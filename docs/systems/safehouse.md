@@ -13,7 +13,7 @@ first place with a floor, room to stand and no wall in between. Next to the car 
 player of its own they start in the safehouse.
 
 **Tow trucks** (`src/vehicles/tow.gd`): in a world that never ends, cars people leave lying about have to go. One that a player was
-last in (`Cars.Row.used`) a game day ago is taken away once nobody is near; past 40 of them the oldest go sooner. Never one at the
+last in (`Cars.Row.used`) a game day ago is taken away once nobody is near, a wreck after two hours; past 40 of them the oldest go sooner. Never one at the
 safehouse, with cargo in it or with somebody in it. Empty curbs get a parked car again, out of sight.
 
 **The gate of Phase 1** (`tools/tests/slice_test.gd`): one session, in the full district with traffic, residents, weather and police. Wake up,

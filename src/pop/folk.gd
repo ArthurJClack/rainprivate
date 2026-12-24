@@ -1,5 +1,5 @@
 extends RefCounted
-## Who lives here: 300 people made up from the world's seed. The same seed makes the same people, so nothing about them has to
+## Who lives here: 300 people, 2,000 in the whole city, made up from the world's seed. The same seed makes the same people, so nothing about them has to
 ## be saved but how many times someone new took over a place (`turn`). Numbers and names, no positions.
 
 const Walks := preload("res://src/pop/walks.gd")
@@ -8,11 +8,11 @@ const Ids := preload("res://src/core/ids.gd")
 const TABLE := "res://data/pop/templates.json"
 const NAMES := "res://data/pop/names.json"
 const BRANDS := "res://data/brands.json"
-const TURN := 1024                 # person numbers are 1 + slot + TURN * turn: a new one is somebody else
+const TURN := 4096                 # person numbers are 1 + slot + TURN * turn: a new one is somebody else
 const TRAITS := ["social", "thirsty", "greedy", "calm", "restless", "brave", "honest"]
 
 class One:
-	var slot := 0                  # which of the 300 lives this is
+	var slot := 0                  # which of the lives this is
 	var turn := 0                  # how many had it before
 	var id := 0
 	var name := ""

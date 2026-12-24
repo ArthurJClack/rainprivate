@@ -106,6 +106,7 @@ var toss := 0.0                    # how hard the last thing was let go: 0 put d
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
+var nooks: Object = null           # holes to dig, loose bricks: src/items/stashes.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
 var spoils: Object = null          # drawers, safes, alarm panels: src/interiors/burglary.gd
 var pick := 0.0                    # 0 .. 1 of a front door's lock
@@ -702,6 +703,10 @@ func _use() -> bool:
 	if car != 0:
 		boots.call(&"use", self, car)
 		return true
+	var nook := int(nooks.call(&"near", self)) if nooks != null else 0
+	if nook != 0:
+		nooks.call(&"use", self, nook)
+		return true
 	if holds != 0:
 		holds = 0
 		toss = 0.0
@@ -791,6 +796,9 @@ func prompt() -> String:
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		return String(boots.call(&"word", self, car))
+	var nook := int(nooks.call(&"near", self)) if nooks != null else 0
+	if nook != 0:
+		return String(nooks.call(&"word", self, nook))
 	if holds != 0:
 		return "PUT DOWN"
 	var till := int(tills.call(&"near", self)) if tills != null else 0
@@ -835,11 +843,14 @@ func choices() -> Array:
 		var thing := _in_reach()
 		var bug := _tracker()
 		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() else 0
-		var till := int(tills.call(&"near", self)) if tills != null and car == 0 else 0
+		var nook := int(nooks.call(&"near", self)) if nooks != null and car == 0 and mode != Mode.REST else 0
+		var till := int(tills.call(&"near", self)) if tills != null and car == 0 and nook == 0 else 0
 		if not bug.is_empty():
 			where = bug.at
 		elif car != 0:
 			where = boots.call(&"handle", car)
+		elif nook != 0:
+			where = nooks.call(&"handle", nook)
 		elif till != 0:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:

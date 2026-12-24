@@ -7,7 +7,7 @@ or leave. What the engine, radiator, tires and alignment feel is in `src/vehicle
   through 11-byte blows: `crash`, `shot`, `lose`, `fix`. The same blows in the same order give the same bytes on every machine, so `apply()` sticks to
   + - * / and sqrt: no sin, no pow, no random.
 - `src/vehicles/bodywork.gd` (`cars.bodywork`): makes blows out of crashes (what one bump does over 0.12 s is one blow) and bullets, and hands them out.
-- `src/vehicles/scrap.gd`: what came off, as bodies in the street, at most 60. Gone after 240 s once nobody is near.
+- `src/vehicles/scrap.gd`: what came off, as bodies in the street, at most 60. They stay for hours: docs/systems/persist.md.
 - `src/view/dent_look.gd`, `src/render/dents.gdshaderinc`: the grid is a small 3D texture and the vertex shader bends the car with it, so a dent costs
   no new mesh. `car.gdshader` scrapes the paint, `car_glass.gdshader` cracks the glass, `src/view/scrap_view.gd` draws what fell off.
 

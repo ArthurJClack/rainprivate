@@ -11,7 +11,7 @@ const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const EVERY := 60                  # ticks
 const AFTER := 24.0 * 3600.0       # game s
-const SOON := 2.0 * 3600.0         # and when there are too many
+const SOON := 2.0 * 3600.0         # when there are too many, and for a wreck: nobody waits a day for that
 const MOST := 40
 const FAR := 160.0                 # m from everyone
 const OURS := 40.0                 # m round the safehouse: what is left there stays
@@ -83,12 +83,21 @@ func look() -> void:
 		var r: Cars.Row = left[k]
 		if sunk.has(r.id):
 			continue
-		if Clock.game_s - r.used > (SOON if left.size() - k > MOST else AFTER) and _alone(r.at):
+		if Clock.game_s - r.used > (SOON if left.size() - k > MOST or wreck(r) else AFTER) and _alone(r.at):
 			cars.remove(r.id)
 			towed += 1
 			break                          # one at a time
 	if idle < roundi(_want * 0.9):
 		_bring()
+
+
+## On its roof, without a wheel or with an engine that is done.
+static func wreck(r: Cars.Row) -> bool:
+	if Basis(r.q).y.y < 0.4:
+		return true
+	if r.shape != null and r.shape.lost_wheels() > 0:
+		return true
+	return float((r.kept.get("fluids", {}) as Dictionary).get("wear", 0.0)) >= 1.0
 
 
 func _bring() -> void:

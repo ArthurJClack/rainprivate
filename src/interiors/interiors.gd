@@ -202,7 +202,7 @@ func _lock(r: Rooms.Room) -> void:
 func _let_through() -> void:
 	if residents == null:
 		return
-	for l: Life in residents.out.values():
+	for l: Life in residents.close.values():
 		if l.mode != M.WALK or l.tier != Residents.Tier.REAL or l.i >= l.pts.size() - 1:
 			continue
 		for n: int in doors.around(l.at, 2.0):
