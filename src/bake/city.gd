@@ -6,6 +6,7 @@ extends "res://src/bake/waterfront.gd"
 ## The ground: inside a part it is that part's street profile, elsewhere it runs smoothly from one to the next, with a
 ## few hills. Water is dug out last.
 
+const Yards := ["parking", "gas", "charge", "wash", "impound"]
 const CITY := "res://data/districts/halloway.json"
 const LATTICE := 16.0              # m between the points the land between the parts is worked out at
 const RASTER := 4.0                # m, squares of _road
@@ -720,7 +721,7 @@ func _side(col: Dictionary, side: String, block: String, at: Vector2i, x0: float
 				lot[key] = float(col[key])
 		if d.get("trees", false) or col.has("back"):
 			lot.lawn = d.get("trees", false) and not col.has("back") or col.get("lawn", false)
-			_yard(lot, String(lot.use) != "parking")
+			_yard(lot, not String(lot.use) in Yards)
 
 
 ## What lies round a building that doesn't fill its lot: a driveway beside a house, places in front of a shop, trees behind.

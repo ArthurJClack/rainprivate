@@ -357,6 +357,7 @@ func _side(c: Dictionary, side: String, block: String, at: Vector2i, x0: float, 
 			"brand": String(sp.get("brand", "")), "name": String(sp.get("name", "")), "inside": String(sp.get("inside", "")), "coarse": not inside, "corner": int(k == 0) - int(z + w >= z1 - 0.1),
 			"y": street_y(x0 if side == "w" else x1) + LIFT, "seed": Rng.mix(int(d.seed), "lot " + id) & 0x7fffffff, "juris": "city"}
 		lot.beat = _beat((x0 + x1) * 0.5, z + w * 0.5)
+		lot.merge(d.get("lots", {}).get(id, {}), true)
 		s.parcels.append(lot)
 		z += w
 		k += 1

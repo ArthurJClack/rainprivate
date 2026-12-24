@@ -13,6 +13,8 @@ uniform vec4 more = vec4(0.0);          // reverse, dash light, brake, dirt
 uniform vec4 dials = vec4(0.0);         // speed and revs as a share of the scale, where red starts, fuel
 global uniform float wetness;
 uniform int dead = 0;                    // lamps that are broken: head left, right, tail left, right
+uniform float blood = 0.0;               // on the front of it
+uniform float nose = -2.2;
 uniform bool many = false;              // one of a MultiMesh: INSTANCE_CUSTOM = paint, and lamps as bits
 varying flat float what;
 varying flat vec3 coat_;
@@ -89,7 +91,7 @@ void fragment() {
 		float dust = vnoise(rest.xz * 1.9 + rest.y * 2.7) * 0.6 + vnoise(rest.zy * 7.0) * 0.4;
 		float low = smoothstep(0.35, -0.35, rest.y);
 		float dirt = clamp(extra.w * (0.25 + low * 1.1) * (0.4 + dust), 0.0, 0.85) * fade(d, 40.0, 140.0);
-		c = mix(c, vec3(0.055, 0.048, 0.04), dirt);
+		c = mix(c, vec3(0.075, 0.053, 0.032), dirt);
 		// Drops standing on it.
 		float drops = smoothstep(0.62, 0.75, vnoise(rest.xz * 90.0 + rest.y * 70.0)) * fade(d, 2.0, 9.0) * wetness;
 		rough = mix(mix(0.22, 0.75, dirt), 0.05, drops * 0.6);
@@ -136,6 +138,13 @@ void fragment() {
 		rough = 0.5;
 	} else if (what > 8.5) {
 		shine = extra.z * 4.0;
+	}
+	if (blood > 0.0 && FRONT_FACING) {
+		float front = smoothstep(nose + 1.5, nose + 0.1, where.z);
+		float spots = vnoise(where.xy * 9.0 + where.z * 6.0) * 0.6 + vnoise(where.xy * 31.0 + where.z * 27.0) * 0.4;
+		float b = smoothstep(0.86 - 0.42 * blood * front, 0.92 - 0.42 * blood * front, spots) * step(0.02, front);
+		c = mix(c, vec3(0.085, 0.004, 0.003), b * 0.92);
+		rough = mix(rough, 0.3, b);
 	}
 	if (hole_count > 0) {
 		float h = hole(where);

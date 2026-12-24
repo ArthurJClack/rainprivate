@@ -21,7 +21,7 @@
 		"burst": [1, 2],
 		"pause": [0.8, 1.7],
 		"cuff": 2.2,
-		"stops": {"speed": 21.0, "flee": 33.0, "curious": 0.12, "search": 0.08, "corrupt": 0.35, "ticket": {"speeding": 45, "lights": 20, "lamp": 25, "red_light": 55}},
+		"stops": {"speed": 21.0, "flee": 33.0, "curious": 0.12, "search": 0.08, "corrupt": 0.35, "ticket": {"speeding": 45, "lights": 20, "lamp": 25, "red_light": 55, "tint": 75, "no_plate": 100, "dirty_plate": 50}},
 		"files": 5,
 		"maps": {
 			"halloway": {
@@ -74,7 +74,7 @@
 		"burst": [1, 2],
 		"pause": [0.8, 1.7],
 		"cuff": 2.0,
-		"stops": {"speed": 22.0, "flee": 33.0, "curious": 0.16, "search": 0.12, "corrupt": 0.15, "ticket": {"speeding": 60, "lights": 25, "lamp": 30, "red_light": 70}},
+		"stops": {"speed": 22.0, "flee": 33.0, "curious": 0.16, "search": 0.12, "corrupt": 0.15, "ticket": {"speeding": 60, "lights": 25, "lamp": 30, "red_light": 70, "tint": 90, "no_plate": 120, "dirty_plate": 60}},
 		"files": 8,
 		"beats": [["Greenvale west", 3480, -840, 3960, 840], ["Greenvale east", 3900, -840, 4460, 840], ["Greenvale north", 3480, -840, 4460, -100], ["Greenvale south", 3480, 100, 4460, 840]]
 	},
@@ -111,7 +111,7 @@
 		"burst": [1, 2],
 		"pause": [0.8, 1.7],
 		"cuff": 2.0,
-		"stops": {"speed": 18.0, "flee": 33.0, "curious": 0.2, "search": 0.16, "corrupt": 0.05, "ticket": {"speeding": 90, "lights": 35, "lamp": 40, "red_light": 95}},
+		"stops": {"speed": 18.0, "flee": 33.0, "curious": 0.2, "search": 0.16, "corrupt": 0.05, "ticket": {"speeding": 90, "lights": 35, "lamp": 40, "red_light": 95, "tint": 120, "no_plate": 160, "dirty_plate": 80}},
 		"files": 10,
 		"maps": {
 			"halloway": {

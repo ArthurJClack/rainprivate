@@ -76,6 +76,8 @@ var steering := Steering.new()
 # --- the car
 var fuel_tank := 50.0
 var fuel_l := 35.0
+var thirst := 1.0                  # how many times what physics says it takes (src/vehicles/life/life.gd)
+var motor: Array = []              # electric: [W, N at the road, m/s at most], [] = an engine
 var light_mode := 0                 # 0 off, 1 low, 2 high
 var twist_scale := 1.0
 var _dry_mass := 1000.0
@@ -533,7 +535,7 @@ func _fuel(dt: float) -> void:
 	if fuel_l <= 0.0:
 		return
 	if drivetrain.running:
-		fuel_l = maxf(fuel_l - (maxf(drivetrain.engine_torque * drivetrain.omega_e, 0.0) / 1000.0 * 9.4e-5 + 0.00025) * dt, 0.0)
+		fuel_l = maxf(fuel_l - (maxf(drivetrain.engine_torque * drivetrain.omega_e, 0.0) / 1000.0 * 9.4e-5 + 0.00025) * thirst * dt, 0.0)
 	_starve = _starve + dt if fuel_l < 4.0 and _lat_g > 0.55 else maxf(_starve - dt * 2.0, 0.0)
 	if _starve > 0.4:
 		drivetrain.health *= 0.25 if fmod(_starve, 0.3) < 0.15 else 0.7

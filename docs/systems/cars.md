@@ -2,12 +2,13 @@
 
 F at a door gets in, F again gets out. Hold it at the passenger side to ride along.
 
-- `data/cars.json`: the twelve models: name, gearbox, seats, colors, and the shape their body is built from. `data/car_specs/`: what the physics
+- `data/cars.json`: the models: name, gearbox, seats, colors, and the shape their body is built from. `data/car_specs/`: what the physics
   needs, `data/car_sounds.json`: what the engine is. Both dumped from Shitbox Rally (tools/cars/README.md).
 - `src/vehicles/car/`: the simulation, ported: engine, clutch, gearbox, diffs, turbo, tires, brakes, aero, fluids, fuel, damage. `native/` there is
   the same in C++ (`addons/sbr_native`, source in `native/`); the scripts take over where the library is missing or disagrees in its self-test.
 - `src/vehicles/cars.gd`: every car in the world, who simulates it, seats and doors, online. `handling.gd`: the pedals and wheel to the car, Arcade and Sim.
   `pilot.gd`: a plain driver for tests, until 1.7.
+- `src/vehicles/car/electric.gd`: a car with a motor instead of an engine (`electric` and `kwh` in its row, docs/systems/carlife.md).
 - View: `drive.gd` (keys and pad), `fleet.gd` (draws them all), `car_mesh.gd` (bodies, from the shape row), `car_view.gd` (one close car: doors, dials, lamps),
   `chase.gd` (camera, both views), `voices.gd` and `car_sound.gd` (sound), `src/ui/car_hud.gd`.
 

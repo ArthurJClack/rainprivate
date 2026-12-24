@@ -60,6 +60,28 @@ static func of(car: String) -> Dictionary:
 	return _done[car]
 
 
+## Where the number plates sit, front and back, in the car's own space.
+static func plates(car: String) -> Array:
+	var b := new()
+	b.id = car
+	b.s = Models.row(car).shape
+	b.kind = String(Models.row(car)["class"])
+	b.boxy = bool(b.s.get("boxy", false))
+	b.half = float(b.s.width) * 0.5
+	b.clear = Models.clear(car)
+	b.ride = float(b.s.ride)
+	var out: Array = []
+	for dir: float in [-1.0, 1.0]:
+		var z: float = b._nose() if dir < 0.0 else b._back()
+		var lo: float = b._sill(z)
+		var tall: float = b._shoulder(z) - lo
+		var y := lo + tall * (0.40 if dir < 0.0 else (0.785 if b.kind in ["wagon", "suv", "van", "pickup", "hatch"] else 0.74))
+		var p: Vector3 = b._face(dir, 0.0, y - 0.06, 0.012)
+		var q: Vector3 = b._face(dir, 0.0, y + 0.06, 0.012)
+		out.append(Vector3(0, y - b.ride, minf(p.z, q.z) if dir < 0.0 else maxf(p.z, q.z)))
+	return out
+
+
 func _build(car: String) -> Dictionary:
 	id = car
 	var row := Models.row(id)
@@ -571,7 +593,7 @@ func _front_low(t: SurfaceTool) -> void:
 	var tall := _shoulder(_nose()) - lo
 	if not (boxy or kind in ["pickup", "van"]):
 		_patch(t, -1.0, -0.55, 0.55, lo + tall * 0.14, lo + tall * 0.30, BLACK, PLAIN, 0.8, 0.004)
-	_patch(t, -1.0, -0.17, 0.17, lo + tall * 0.46 - 0.13, lo + tall * 0.46, Color(0.55, 0.57, 0.55), PLAIN, 0.5, 0.02)
+	# The plate itself can come off: src/view/car_life_view.gd.
 
 
 func _scoop(t: SurfaceTool) -> void:
@@ -638,7 +660,6 @@ func _rear(t: SurfaceTool) -> void:
 		_patch(t, 1.0, minf(a, lerpf(a, b, 0.45)), maxf(a, lerpf(a, b, 0.45)), y0, y0 + third, LAMP, BACKUP, 0.15)
 		# Tailpipe.
 	_disc(t, Vector3(half * 0.55, lo + 0.03, z + 0.09), 0.032, Vector3.BACK, BLACK, PLAIN, 0.9)
-	_patch(t, 1.0, -0.17, 0.17, (y0 + y1) * 0.5 - 0.07, (y0 + y1) * 0.5 + 0.06, Color(0.55, 0.57, 0.55), PLAIN, 0.5, 0.016)
 
 
 func _disc(t: SurfaceTool, at: Vector3, r: float, n: Vector3, color: Color, what: float, rough: float) -> void:

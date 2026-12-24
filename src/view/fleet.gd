@@ -77,6 +77,10 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.3, 0.9, w))
 	look.vel = Vector3.ZERO
 	look.room = float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
+	if seat > 0 and bool(look.aiming) and w >= 1.0:
+		look.side = signf((Models.seats(r.model)[seat] as Dictionary).at.x)
+		if near.has(id):
+			(near[id] as CarView).down[int(p.door)] = Engine.get_process_frames()
 	if seat == 0 and r.car != null:
 		var rim := Models.rim(r.model)
 		look.wheel = {"at": (rim[0] as Vector3) - (p.at as Vector3), "tilt": rim[1], "radius": rim[2], "turn": (near[id] as CarView).rim_angle() if near.has(id) else 0.0, "gear": r.car.gear_now()}

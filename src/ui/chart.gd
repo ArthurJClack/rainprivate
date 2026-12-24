@@ -51,6 +51,10 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 			"car":
 				c.draw_rect(Rect2(p - Vector2(6.0, 3.6) * k, Vector2(12.0, 7.2) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(4.6, 2.2) * k, Vector2(9.2, 4.4) * k), col)
+			"gas":                         # a pump, or a charger
+				c.draw_rect(Rect2(p - Vector2(4.8, 6.2) * k, Vector2(9.6, 12.4) * k), Color(0.02, 0.03, 0.03))
+				c.draw_rect(Rect2(p - Vector2(3.4, 4.8) * k, Vector2(6.8, 9.6) * k), col)
+				c.draw_rect(Rect2(p - Vector2(2.0, 3.4) * k, Vector2(4.0, 3.0) * k), Color(0.02, 0.03, 0.03))
 			"goal":
 				var r := 6.0 * k
 				var d := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])

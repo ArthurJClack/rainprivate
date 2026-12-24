@@ -34,6 +34,7 @@ var headless := false              # first person: everything but the head
 var gun := ""                      # what is in the hands; "" = nothing
 var loading := false
 var _held: MeshInstance3D
+var _out := 0.0                    # -1 out of a car's left window .. 1 out of its right one
 var _up := 0.0                     # 0 the gun is lowered .. 1 held up
 var _sights := 0.0
 var _load := 0.0                   # s into a reload
@@ -238,7 +239,11 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
 		Body.Mode.HANG: _hang(delta)
-		Body.Mode.BREAK: _break_in(int(look.gesture), float(look.way))
+		Body.Mode.BREAK:
+			if stance == Body.Stance.CROUCH:
+				_kneel()
+			else:
+				_break_in(int(look.gesture), float(look.way))
 		Body.Mode.RIDE:
 			if int(look.gesture) == TUG:
 				_tugged += delta
@@ -248,6 +253,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				if look.has("bike"):
 					_astride(delta, look.bike)
 				else:
+					_out = move_toward(_out, float(look.get("side", 0.0)), delta * 5.0)
 					_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
 				if int(look.gesture) == 13 and not look.has("bike"):            # both hands under the dash
 					for side in 2:
@@ -261,7 +267,7 @@ func pose(delta: float, look: Dictionary) -> void:
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")))
 	_sling(String(look.get("back", "")))
-	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
+	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] or mode == Body.Mode.RIDE and bool(look.aiming) and gun != ""
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
 		for side in 2:
@@ -567,6 +573,16 @@ func _tug(t: float) -> void:
 
 
 ## At the door of somebody else's car: the handle, a slim jim down the window, an elbow through it.
+## At a wheel, a plate, the filler: one knee down, both hands busy in front.
+func _kneel() -> void:
+	var turn := sin(_time * 3.4)
+	_torso(Vector3(0, 0.50, 0.10), Basis(Vector3.RIGHT, -0.12), Basis(Vector3.RIGHT, -0.32) * Basis(Vector3.UP, 0.08 * turn), Basis(Vector3.RIGHT, -0.30) * Basis(Vector3.UP, 0.10 * turn))
+	_arm(0, Vector3(-0.13, 0.60 - 0.03 * turn, -0.42), Vector3(-0.9, -0.6, 0.3))
+	_arm(1, Vector3(0.13 + 0.03 * turn, 0.62 + 0.05 * turn, -0.44), Vector3(0.9, -0.5, 0.3))
+	_leg(0, Vector3(-0.15, ANKLE, -0.24), 0.0, Vector3(-0.35, 0.3, -1))
+	_leg(1, Vector3(0.14, ANKLE + 0.02, 0.46), -0.7, Vector3(0.15, -0.5, -1))
+
+
 func _break_in(what: int, t: float) -> void:
 	if what == 12:
 		var back := smoothstep(0.0, 0.42, t) * (1.0 - smoothstep(0.42, 0.55, t))
@@ -593,7 +609,8 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 	var over := maxf(0.25 + SITTING - room, 0.0)
 	var down := minf(over, 0.09)
 	var lean := lerpf(0.0, maxf(0.16, acos(clampf(1.0 - (over - down) / SITTING, 0.85, 1.0))), k) - 0.75 * duck
-	_torso(Vector3(0, lerpf(0.93, 0.25 - down, k), 0.02), Basis(Vector3.RIGHT, lean * 0.6), Basis(Vector3.RIGHT, lean * 0.9), Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
+	var tip := func(a: float) -> Basis: return Basis(Vector3.BACK, -_out * a)      # over the sill, shoulders and head in the wind
+	_torso(Vector3(_out * 0.2, lerpf(0.93, 0.25 - down, k) + absf(_out) * 0.05, 0.02), tip.call(0.3) * Basis(Vector3.RIGHT, lean * 0.6), tip.call(0.65) * Basis(Vector3.RIGHT, lean * 0.9), tip.call(0.6) * Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		# One leg goes in first.

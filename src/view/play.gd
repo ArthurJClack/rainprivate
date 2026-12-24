@@ -39,6 +39,9 @@ const ShopSigns := preload("res://src/view/shop_signs.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
+const Life := preload("res://src/vehicles/life/life.gd")
+const Impound := preload("res://src/vehicles/life/impound.gd")
+const LifeView := preload("res://src/view/car_life_view.gd")
 const Beacons := preload("res://src/view/beacons.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const CamerasView := preload("res://src/view/cameras_view.gd")
@@ -122,6 +125,8 @@ var masks: Masks = null
 var clothes: Clothes = null        # who wears what
 var police_hud := hud.police
 var theft_hud := hud.theft
+var life: Life = null              # fuel, plates, tint: src/vehicles/life/life.gd
+var impound: Impound = null
 var theft: Theft = null            # cloners, trackers, cars of one's own
 var garage: Garage = null          # who buys cars
 var phone: Phone = null            # everybody's
@@ -129,6 +134,7 @@ var _way := PackedVector2Array()    # to the mark on the map
 var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
+var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
 var speech: Speech
 var loads: Loads = null            # smuggled goods, and who wants them
@@ -203,6 +209,13 @@ func _ready() -> void:
 	beacons.fleet = fleet
 	beacons.police = police
 	world.add_child(beacons)
+	if life != null:
+		chores = LifeView.new()
+		chores.world = world
+		chores.fleet = fleet
+		chores.life = life
+		life.noted.connect(hud.story.note)
+		world.add_child(chores)
 	if police != null:
 		chases = PursuitView.new()
 		chases.world = world
@@ -343,6 +356,10 @@ func _ready() -> void:
 	hud.small.sheet.places = players.spots.data
 	hud.small.sheet.graph = town.graph if town != null else null
 	hud.big.setup(players.spots.data, town.graph if town != null else null)
+	if life != null:
+		for s: Dictionary in life.sites:
+			hud.big.add_shop(String(s.brand), Vector3((float(s.x0) + float(s.x1)) * 0.5, 0, (float(s.z0) + float(s.z1)) * 0.5))
+		lookout.life = life
 	if garage != null:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
 	if police != null:
@@ -422,12 +439,16 @@ func _process(delta: float) -> void:
 	_tell_story(delta, me)
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
+	controls.passenger = controls.riding and me.spot > 0
 	controls.update(delta)
 	if controls.riding:
 		if cars.mine() != null:
 			drive.press(cars)
+		elif me.spot > 0:
+			_choose(me)
 	else:
 		_choose(me)
+	_pick_from_board(me)
 	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
@@ -448,6 +469,8 @@ func _process(delta: float) -> void:
 	if security != null:
 		locks.update(delta)
 	beacons.update(delta, cam.position)
+	if chores != null:
+		chores.update(cam.position, weather.gloomy)
 	if chases != null:
 		chases.update(delta, weather.gloomy)
 		eyes.update(delta, me.at(), Controls.held("focus"))
@@ -470,6 +493,7 @@ func _process(delta: float) -> void:
 		var xf := fleet.drawn(me.ride)
 		if not _riding:
 			chase.start(controls, xf.basis.get_euler().y)
+		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
 	else:
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
@@ -742,7 +766,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and (life == null or life.board.is_empty()) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster"):
 		controls.slot = 0
@@ -818,6 +842,12 @@ func _doing(me: Body) -> Dictionary:
 	add.call("own", theft != null and theft.my_car != 0)
 	add.call("ride", controls.riding and r == null and _seated > 0.0)
 	add.call("crash", controls.riding and _hurt_car > 0.0)
+	add.call("low_fuel", r != null and r.car != null and life != null and not Cars.Models.pedal(r.model) and Life.share(r) < 0.15)
+	add.call("flat", ground and me.prompt().contains("SPARE"))
+	add.call("plate", ground and me.prompt().contains("PLATE"))
+	add.call("station", life != null and ground and not life._site_at(me.at()).is_empty())
+	add.call("held", life != null and ground and not life._site_at(me.at()).is_empty() and life._site_at(me.at()).kind == "impound")
+	add.call("leans", me.mode == Body.Mode.RIDE and me.spot > 0 and me.arms.armed())
 	add.call("dark", r != null and r.car != null and weather.gloomy and r.car.light_mode == 0)
 	add.call("carry", me.holds != 0 and loads != null)
 	add.call("bag", me.holds != 0 and me._grip(me.holds) == "back")
@@ -865,6 +895,24 @@ func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet:
 			doors.blow(at, bullet.energy())
 		if what == "in" and material in ["glass", "sheet_metal"]:
 			cars.bodywork.shot(at, bullet.vel)
+
+
+## A counter, a car wash, a glovebox: the numbers pick from what it says there.
+func _pick_from_board(me: Body) -> void:
+	if life == null:
+		return
+	if Controls.hit("stash") and me.mode == Body.Mode.RIDE and me.way_t >= 1.0:
+		life.ask("stash")
+	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and Controls.hit("say_1"):
+		life.ask("help")
+		return
+	if _talk != 0 or police != null and not police.window.is_empty():
+		return
+	var list: Array = life.board.get("list", [])
+	for i in list.size():
+		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
+			life.ask(String(list[i][0]))
+			return
 
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.
@@ -935,7 +983,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 		a.dry = false
 	var speed := Vector2(me.velocity.x, me.velocity.z).length()
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
-	hud.show_gun(not controls.riding)
+	hud.show_gun(not controls.riding or me.aiming or me.spot > 0 and a.armed())
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
 		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
@@ -966,6 +1014,11 @@ func _tell_car(delta: float, me: Body) -> void:
 			var p := world.from_world(g.x, g.y, g.z)
 			if where == Clothes.Place.SHOP or not cam.is_position_behind(p):
 				list.append({"act": "outer", "text": ["", "CHANGE CLOTHES", "CHANGE CLOTHES", "TRY SOMETHING ON"][where], "hold": false, "at": cam.unproject_position(p) if where != Clothes.Place.SHOP else Vector2.INF})
+	elif life != null and not life.board.is_empty() and _talk == 0:
+		list.append({"act": "", "text": String(life.board.title), "hold": false, "at": Vector2.INF})
+		var on: Array = life.board.list
+		for i in on.size():
+			list.append({"act": "say_%d" % (i + 1) if String(on[i][0]) != "" else "", "text": on[i][1], "hold": false, "at": Vector2.INF})
 	if police != null and not police.window.is_empty():
 		var says: Dictionary = Police.AtWindow.rows().says
 		for i in (police.window[0] as Array).size():
@@ -1001,10 +1054,16 @@ func _tell_car(delta: float, me: Body) -> void:
 			if not c.manual() and not bike:
 				add.call("gear_up", "LEVER UP")
 				add.call("gear_down", "LEVER DOWN")
+			if life != null and not bike:
+				add.call("stash", "GLOVEBOX")
+			if Life.trouble(r) != "":
+				add.call("say_1", "CALL ROADSIDE HELP, $60")
 			add.call("enter", "GET OUT" if not bike else "GET OFF")
 		elif _seated > 1.0 and _seated < 7.0:
 			add.call("enter", "GET OUT" if not bike else "GET OFF")
 			add.call("wheel", "MORE", true)
+		if Life.trouble(r) != "" and not Controls.held("wheel"):
+			add.call("wheel", {"fuel": "NOTHING IN THE TANK. HELP", "battery": "THE BATTERY IS DEAD. HELP", "flat": "A FLAT AND NO SPARE. HELP"}[Life.trouble(r)], true)
 	elif controls.riding and _seated > 1.5 and _seated < 7.0:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	_holdup_prompts(list)

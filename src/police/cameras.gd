@@ -10,6 +10,7 @@ extends Node
 ## can be seen from up there (Senses.made_out): a covered face stays covered, a jacket doesn't. It never knows which player it
 ## was, so all of it goes to whoever's case or file it fits. docs/systems/cameras.md.
 
+const Life := preload("res://src/vehicles/life/life.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Memory := preload("res://src/pop/memory.gd")
@@ -300,7 +301,7 @@ func sees(c: Cam, b: Body) -> float:
 	if not combat._wall(c.at, at, skip).is_empty():
 		return 0.0
 	var how := SHARP * (1.0 - d / c.far) * maxf(minds._light(b.at()), NIGHT) * clampf(Senses.air + 0.25, 0.0, 1.0)
-	return clampf(how * (0.45 if riding else 1.0), 0.03, 1.0)
+	return clampf(how * (0.45 * Life.through(cars.rows[b.ride]) if riding else 1.0), 0.03, 1.0)
 
 
 func _tick(dt: float) -> void:
@@ -355,7 +356,7 @@ func _shows(c: Cam, id: int, b: Body, how: float) -> Dictionary:
 	var plate := police.plate_of(b)
 	var d := b.at().distance_to(c.at)
 	return {"desc": Senses.made_out(Minds.worn(id), how) if c.kind != K.READER else {}, "car": police._car_of(b),
-		"plates": [plate] if plate != "" and (c.kind == K.READER or d < c.far * 0.45) else []}
+		"plates": [plate] if plate != "" and Life.legible(cars.rows.get(b.ride)) and (c.kind == K.READER or d < c.far * 0.45) else []}
 
 
 ## Somebody did something: every camera around that has them in view has it too.

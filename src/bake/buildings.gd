@@ -10,6 +10,7 @@ extends RefCounted
 ## backdrop: what is seen of a room from far away, gone up close, stops nothing
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
 
+const Service := preload("res://src/bake/service.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
@@ -299,7 +300,7 @@ static func holes(source: MapSource) -> Array:
 	_load()
 	var out: Array = []
 	for p: Dictionary in source.parcels:
-		if p.use == "parking":
+		if p.use == "parking" or p.use in Service.USES:
 			continue
 		var r := RandomNumberGenerator.new()
 		r.seed = int(p.seed)
@@ -323,9 +324,12 @@ func _lot(p: Dictionary) -> void:
 	_at(Vector3((float(p.x0) + float(p.x1)) * 0.5, 0, front.z))
 	front -= _o
 	var rec: Dictionary = {"id": p.id, "x0": p.x0, "x1": p.x1, "z0": p.z0, "z1": p.z1, "y": p.y, "use": p.use, "style": p.style, "beat": p.beat, "juris": p.juris, "brand": ""}
-	if p.use == "parking":
+	if p.use == "parking" or p.use in Service.USES:
 		if full:
-			_parking(p, front, n)
+			if p.use == "parking":
+				_parking(p, front, n)
+			else:
+				Service.make(self, p, front, n)
 			src.places.parcels.append(rec)
 		return
 	var s: Dictionary = _styles[p.style]
@@ -935,7 +939,9 @@ func _parking(p: Dictionary, front: Vector3, n: Vector3) -> void:
 	while 4.0 + k * 2.8 < deep - 2.0:
 		for side: float in [-1.0, 1.0]:
 			var a: Vector3 = on.call(front - n * (4.0 + k * 2.8) + right * side * (w - 0.4))
-			_m.box(&"glow", C.PROPS, Vector3(4.6, 0.02, 0.1), Transform3D(turn, a - right * side * 2.5 + Vector3.UP * 0.02), Color(0.42, 0.42, 0.40))
+			var b: Vector3 = on.call(a - right * side * 5.0)       # the line follows the slope, or half of it is under the ground
+			var along := (a - b).normalized() * side
+			_m.box(&"glow", C.PROPS, Vector3(4.6, 0.02, 0.1), Transform3D(Basis(along, n.cross(along), n), (a + b) * 0.5 + Vector3.UP * 0.02), Color(0.42, 0.42, 0.40))
 			var stop: Vector3 = on.call(front - n * (5.4 + k * 2.8) + right * side * (w - 0.8))
 			_paint(Vector3(0.18, 0.13, 1.8), Transform3D(turn, stop + Vector3.UP * 0.065), Color(0.45, 0.45, 0.42))
 		k += 1

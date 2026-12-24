@@ -8,6 +8,7 @@ extends Node
 ##            rails, or standing at the curb while its two officers are out
 ##   case     what they know (src/police/book.gd). Who did it is never looked up: officers go by what they can see
 
+const Life := preload("res://src/vehicles/life/life.gd")
 const Book := preload("res://src/police/book.gd")
 const Agencies := preload("res://src/police/agencies.gd")
 const Dossier := preload("res://src/police/dossier.gd")
@@ -88,6 +89,7 @@ var combat: Combat
 var minds: Minds
 var residents: Residents
 var identity: Node = null         # src/identity/identity.gd: who they think somebody is
+var life: Node = null              # src/vehicles/life/life.gd
 var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
 var units: Array[Unit] = []
 var stops := Stops.new()
@@ -395,7 +397,7 @@ static func plate(car: int) -> String:
 
 
 func plate_of(b: Body) -> String:
-	return plate(b.ride) if b.mode == Body.Mode.RIDE and cars.rows.has(b.ride) else ""
+	return plate(b.ride) if b.mode == Body.Mode.RIDE and cars.rows.has(b.ride) and Life.legible(cars.rows[b.ride]) else ""
 
 
 # ----------------------------------------------------------------------------------------------------------------- looking
@@ -515,7 +517,7 @@ func _spot(c: Case, id: int, b: Body, how: float = 0.0, d: float = INF) -> void:
 	if not car.is_empty():
 		c.car = car
 		var tag := plate_of(b)
-		if d < READS and not c.plates.has(tag):
+		if d < READS and tag != "" and not c.plates.has(tag):
 			c.plates.append(tag)
 		for peer: int in players.bodies:
 			var o: Body = players.bodies[peer]

@@ -15,6 +15,8 @@ var _far := 0.0
 var _aim := Vector2.ZERO           # controls.yaw and pitch as we left them
 var _shift := Vector3.ZERO
 var _v := Vector3.ZERO
+var leaning := false               # out of the window with a gun: the camera comes round to that side
+var _side := 0.0
 
 
 ## From the walking camera into this one.
@@ -70,9 +72,15 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	var pivot := xf.origin + Vector3.UP * (float(s.height) - float(s.ride) - 0.02)
 	_y = pivot.y if absf(_y - pivot.y) > 2.0 else lerpf(_y, pivot.y, e.call(14.0))
 	pivot.y = _y
+	_side = move_toward(_side, 1.0 if leaning else 0.0, delta * 4.0)
+	var out := smoothstep(0.0, 1.0, _side)
+	if out > 0.0:
+		var at: Vector3 = (Models.seats(model)[seat] as Dictionary).at
+		var by := xf * Vector3(signf(at.x) * (float(s.width) * 0.5 + 0.75), 0.0, at.z)
+		pivot = pivot.lerp(Vector3(by.x, pivot.y - 0.1, by.z), out)
 	cam.basis = Basis(Vector3.UP, controls.yaw + (PI if back else 0.0)) * Basis(Vector3.RIGHT, controls.pitch) * wobble
-	var want := long * 0.62 + 2.7 + minf(speed * 0.028, 1.3)
+	var want := lerpf(long * 0.62 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)
 	var room := cam._clear(pivot, cam.basis.z * want).length()
-	_far = room if room < _far or _far == 0.0 else lerpf(_far, room, e.call(4.0))
+	_far = room if room < _far or _far == 0.0 else lerpf(_far, room, e.call(4.0 + 8.0 * out))
 	cam.position = pivot + cam.basis.z * _far
 	cam.fov = lerpf(cam.fov, Eyes.FOV - 6.0 + 16.0 * smoothstep(8.0, 55.0, speed), e.call(5.0))

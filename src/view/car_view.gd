@@ -23,6 +23,8 @@ var _parts: Dictionary
 var _paint := ShaderMaterial.new()
 var _wheels: Array[MeshInstance3D] = []
 var _doors: Array[Node3D] = []
+var _panes: Array = []             # the window of each door,
+var down: Dictionary = {}          #   door -> frame somebody last leaned out of it
 var _open := PackedFloat32Array()
 var _rim: MeshInstance3D
 var _lids: Dictionary = {}         # Dents.Part -> the piece
@@ -67,12 +69,29 @@ func setup(p_row: Cars.Row) -> void:
 		add_child(hinge)
 		_piece(d.mesh, _coat(d.at), hinge)
 		_window(d.glass, d.at, hinge)
+		_panes.append(hinge.get_child(-1))
 		_doors.append(hinge)
 	_open.resize(_doors.size())
 	for i in 4:
 		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
 	_rim = _piece(_parts.rim.mesh, _plain, self)
 	_rim.position = _parts.rim.at
+
+
+## src/view/car_life_view.gd: how dark the glass is, what it drove through, and whom it hit.
+func soil(tint: float, mud: float, blood: float) -> void:
+	var w := clampf(0.12 + 0.3 * (hash(row.id) & 255) / 255.0 + mud * 1.5, 0.0, 1.7) if mud > 0.0 or blood > 0.0 or row.used >= 0.0 else _more.w
+	_more.w = w
+	for h: Array in _hung:
+		var m: ShaderMaterial = h[0]
+		if bool(h[2]):
+			m.set_shader_parameter("tint", tint)
+		else:
+			m.set_shader_parameter("blood", blood)
+			m.set_shader_parameter("nose", float(Models.row(row.model).shape.nose))
+			var x: Vector4 = m.get_shader_parameter("more") if m.get_shader_parameter("more") != null else _more
+			x.w = w
+			m.set_shader_parameter("more", x)
 
 
 ## The paint again, for a piece that sits somewhere else.
@@ -187,6 +206,7 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 		_wheels[i].visible = _state(P.WHEEL0 + i) != Hang.OFF
 		_wheels[i].transform = Transform3D(turn, Vector3(w.position.x, w.position.y - w.susp_length, w.position.z))
 	for i in _doors.size():
+		_panes[i].visible = Engine.get_process_frames() - int(down.get(i, -99)) > 20
 		_open[i] = lerpf(_open[i], doors[i] if i < doors.size() else 0.0, 1.0 - exp(-14.0 * delta))
 		_doors[i].rotation.y = float(_parts.doors[i].side) * SWING * _open[i]
 	_lid = move_toward(_lid, 1.0 if row.windows & BOOT else 0.0, delta * 2.6)

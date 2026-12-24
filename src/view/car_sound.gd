@@ -56,7 +56,7 @@ func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
 	car = row.car
 	full = p_full
 	_d = rows[row.model]
-	_push = String(Models.row(row.model).bike.push) if Models.bike(row.model) else ""
+	_push = String(Models.row(row.model).bike.push) if Models.bike(row.model) else ("electric" if Models.row(row.model).has("electric") else "")
 	_s = _d.sound
 	_e.resize(18)
 	_p = PackedFloat32Array(_d.pipes)

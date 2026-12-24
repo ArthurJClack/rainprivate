@@ -101,7 +101,17 @@ func _gearboxes() -> void:
 				check(false, id + " never came to life")
 				continue
 			await _steps(60)
-			check(c.drivetrain.running, "%s: the engine runs (%s)" % [id, preset])
+			check(c.drivetrain.running or Models.row(id).has("electric"), "%s: the engine runs (%s)" % [id, preset])
+			if Models.row(id).has("electric"):       # nothing in it to start or to shift
+				if preset == "sim":
+					for k in 3:
+						cars.act("gear_up")
+					await _steps(30)
+				raw.throttle = 1.0
+				await _steps(420)
+				check(c.gear_text() == "D" and c.speed > 12.0, "%s just goes (%s, %s at %.0f m/s)" % [id, preset, c.gear_text(), c.speed])
+				raw.throttle = 0.0
+				continue
 			var changes: Array = []
 			c.gear_changed.connect(func(g: int) -> void: changes.append(g))
 			if Models.manual(id):
@@ -287,13 +297,13 @@ func _laps() -> void:
 	var out: Array = []
 	var n := 0
 	for id: String in Models.ids():
-		var r := cars.add(id, n, Vector3(WEST + LANE, 5.02, 110.0 - n * 18.0), 0.0)
+		var r := cars.add(id, n, Vector3(WEST + LANE, 5.02, 110.0 - n * 16.0), 0.0)
 		var p := Pilot.new()
 		p.world = world
 		p.points = line
 		p.laps = true
 		p.top = 12.0
-		p.at = 2 + int(n * 1.5)
+		p.at = 2 + int(n * 1.333)
 		r.pilot = p
 		out.append([r, p, 0.0, r.at, 0])
 		n += 1

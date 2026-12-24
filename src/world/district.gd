@@ -41,10 +41,12 @@ const Identity := preload("res://src/identity/identity.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
+const CarLife := preload("res://src/vehicles/life/life.gd")
+const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -72,6 +74,8 @@ var identity: Identity = null      # who the police think somebody is
 var clothes: Clothes = null        # who wears what
 var security: Security = null      # whose the parked cars are, and their locks
 var theft: Theft = null            # cloners, trackers, cars of one's own
+var life: CarLife = null           # fuel, tires, plates, tint
+var impound: Impound = null        # where cars may stand, and where they go otherwise
 var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
 var stashes: Stashes = null        # holes in the ground, loose bricks
@@ -190,6 +194,19 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			garage.setup(town, theft, loads, combat)
 			to.add_child(garage)
 			police.loads = loads
+			life = CarLife.new()
+			life.setup(cars, players)
+			life.loads = loads
+			life.minds = minds
+			life.theft = theft
+			life.police = police
+			life.weather = weather
+			life.town = town
+			to.add_child(life)
+			police.life = life
+			impound = Impound.new()
+			impound.setup(life, doors, props)
+			to.add_child(impound)
 			if home != null:
 				home.police = police
 			holdup = Holdup.new()
@@ -245,6 +262,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF
+	if impound != null:
+		impound.home = tow.home
 	to.add_child(tow)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)

@@ -39,6 +39,7 @@ var way := PackedVector3Array()
 var left := 0.0                    # m along the way
 var turns: Array = []              # src/roads/streets.gd turns()
 var cameras: Cameras = null
+var life: Node = null              # src/vehicles/life/life.gd: where to get gas, when it runs low
 var _style := "fast"
 var _styles: Dictionary = {}
 var street := ""
@@ -80,6 +81,9 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 			theft.my_at = r.at
 		if theft.my_at != Vector3.INF and me.ride != theft.my_car:
 			marks.append({"kind": "car", "at": Vector2(theft.my_at.x, theft.my_at.z), "color": Look.INK})
+	if life != null:
+		for s: Dictionary in life.marks(me):
+			marks.append({"kind": "gas", "at": Vector2((float(s.x0) + float(s.x1)) * 0.5, (float(s.z0) + float(s.z1)) * 0.5), "color": Look.LOW})
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})

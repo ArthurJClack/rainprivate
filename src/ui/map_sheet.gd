@@ -63,7 +63,7 @@ func _draw() -> void:
 				draw_rect(_rect(w), SEA)
 		draw_rect(_rect(r), LAND if i < ground else PIER)
 	for p: Dictionary in places.get("parcels", []):
-		if p.has("x0") and p.use != "parking":
+		if p.has("x0") and not String(p.use) in ["parking", "gas", "charge", "wash", "impound"]:
 			draw_rect(Rect2(p.x0, p.z0, float(p.x1) - float(p.x0), float(p.z1) - float(p.z0)).grow(-0.6), SHOP if p.use in ["shop", "bar", "cafe"] else HOUSE)
 	if graph == null:
 		return

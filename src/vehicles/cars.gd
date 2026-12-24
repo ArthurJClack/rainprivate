@@ -15,6 +15,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
+const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Handling := preload("res://src/vehicles/handling.gd")
@@ -95,6 +96,7 @@ class Row:
 	var whose := false             # host: from a curb, and nobody has said yet whose it is
 	var theft: Dictionary = {}     # host: trackers, who reported it, whose it is now: src/vehicles/security/theft.gd
 	var facts: Dictionary = {}     # what everybody may know of that: {app, jam (Clock.play_s), found: [[hide, pulls left], ...]}
+	var life: Dictionary = {}      # tint, plate, dirt, what is in the glovebox: src/vehicles/life/life.gd. Guests: what can be seen of it
 	var close := 0.0               # 0 shown a moment in the past .. 1 where it is now
 	var firm := 1.0                # how tightly it follows; 0 just after it was loose
 
@@ -181,6 +183,7 @@ func _open() -> void:
 		r.owner = int(s.get("owner", -1))
 		r.whose = bool(s.get("whose", false))
 		r.theft = s.get("theft", {})
+		r.life = s.get("life", {})
 		if r.theft.has("vin"):
 			Dossier.other[id] = int(r.theft.vin)
 		if not r.kept.is_empty():      # nobody is in it any more
@@ -335,7 +338,7 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "theft": r.theft, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "theft": r.theft, "life": r.life, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 
@@ -630,6 +633,10 @@ func _make(r: Row) -> void:
 		b.setup_row(Models.row(r.model), Ids.number_of(r.id))
 		b.threw.connect(func(why: String, vel: Vector3) -> void: _threw(r, why, vel))
 		c = b
+	elif Models.row(r.model).has("electric"):
+		var e := Electric.new()
+		e.setup_row(Models.row(r.model), Models.spec(r.model), Ids.number_of(r.id))
+		c = e
 	else:
 		c = Car.new()
 		c.setup(Models.spec(r.model), Ids.number_of(r.id))
@@ -1137,6 +1144,11 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 		return {"at": on.at, "yaw": on.yaw, "vel": r.vel, "quick": 1.0}
 	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel,
 		"quick": 1.45 if r.shape != null and r.shape.part(int(p.door)) == Dents.Hang.OFF else 1.0}      # no door to open
+
+
+## Nothing to shoot through: whoever sits on it.
+func open_air(id: int) -> bool:
+	return rows.has(id) and Models.bike((rows[id] as Row).model)
 
 
 ## The same on a bike that stands, leans or lies at xf: up with it first, then a leg over. k: how far they are, as w.

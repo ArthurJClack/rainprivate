@@ -3,6 +3,8 @@ extends RefCounted
 ## doesn't, an officer walks up to the window, looks, sniffs, and maybe wants to see the trunk. Host only; police.gd owns
 ## the cars and the officers and asks this while a unit is in its state PULL.
 
+const Dossier := preload("res://src/police/dossier.gd")
+const Life := preload("res://src/vehicles/life/life.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const Officer := preload("res://src/police/officer.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -67,6 +69,14 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "cargo"
 	elif d < police.READS + 6.0 and not u.force.book.on_file({}, {}, police.plate(r.id)).is_empty():
 		why = "plate"
+	elif v > 2.0 and d < 26.0 and Dossier.bare.has(r.id) and police.dice.randf() < 0.25:
+		why = "no_plate"
+	elif d < 20.0 and Life.bloody(r) and police.dice.randf() < 0.2:
+		why = "blood"
+	elif v > 2.0 and d < 22.0 and not Dossier.bare.has(r.id) and not Life.legible(r) and not Models.pedal(r.model) and police.dice.randf() < 0.05:
+		why = "dirty_plate"
+	elif v > 2.0 and d < 26.0 and police.dice.randf() < float(Life.Table.tint(int(r.life.get("t", 0))).stop):
+		why = "tint"
 	elif _ran_red(peer, r):
 		why = "red_light"
 	elif police.dice.randf() < 0.06 and _like(u.force, Senses.made_out(Minds.worn(Players.id_of(peer)), 0.5)):
@@ -186,7 +196,7 @@ func run(u: RefCounted, dt: float) -> void:
 				if police.loads != null:
 					police.loads.open_lid(r.id, 0.8)
 				if s.t > 3.5:
-					s.win.loaded = _holds(r.id)
+					s.win.loaded = _holds(r.id) or Life.hides(r)
 					s.win.searched()
 					_goes_on(u, s, o, b, r)
 
@@ -208,6 +218,7 @@ func _open(u: RefCounted, s: Stop, r: Cars.Row) -> void:
 	var alias := Aliases.used(Wallet.key_of(s.peer))
 	x.papers = Aliases.passes(alias)
 	x.priors = 0 if not alias.is_empty() else int(book.file_of(Senses.made_out(Minds.worn(Players.id_of(s.peer)), 1.0), {}).get("priors", 0))
+	x.loaded = bool(x.loaded) or Life.hides(r)
 	s.win = AtWindow.new()
 	s.win.begin(x, police.dice)
 

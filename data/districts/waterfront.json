@@ -31,6 +31,13 @@
 		{"block": [0, 5], "side": "e", "at": 0, "lot": 18.0, "style": "wood_shop", "use": "shop", "floors": 2, "brand": "corner_stop", "inside": "corner_store"},
 		{"block": [0, 4], "side": "w", "at": 0, "lot": 13.0, "style": "wood_shop", "use": "safehouse", "floors": 2, "inside": "safehouse"}
 	],
+	"lots": {
+		"1_2_e_2": {"use": "gas", "brand": "gannet"},
+		"3_3_w_0": {"use": "gas", "brand": "gannet"},
+		"3_2_w_0": {"use": "charge", "brand": "volta"},
+		"1_5_w_6": {"use": "wash", "brand": "otter"},
+		"0_4_e_4": {"use": "impound", "brand": "evergreen_tow"}
+	},
 	"cove": {"z": -211.0, "half": 36.0, "top": 2.1, "slope": 11.0, "long": 60.0, "stairs": -186.0},
 	"docks": [{"z": 70.0, "x": -258.0, "long": 46.0, "wide": 3.0, "gangway": 18.6, "fingers": [[-268.0, 9.0], [-280.0, 9.0], [-292.0, 9.0]], "high": 0.42}],
 	"piers": [

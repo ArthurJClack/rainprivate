@@ -26,6 +26,7 @@ var slot := 0                      # the gun wanted in hand: Arms.Slot
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 static var away := false           # a menu is open: nothing we press means anything out there
 var calling := false               # the phone is at our ear
+var passenger := false             # not at the wheel: a hand free for a gun
 var riding := false                # in a car: only looking around, and getting out
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
 var cross := Vector2.ZERO          # px it moved since last asked
@@ -222,6 +223,10 @@ func command() -> Cmd:
 		c.aim_pitch = pitch
 		c.slot = slot
 		c.buttons = (Cmd.B.ENTER if held("enter") else 0) | (Cmd.B.FIRST if first_person else 0)
+		if passenger and not phone and not wheel and not mapping:      # out of the window
+			c.buttons |= Cmd.B.AIM if held("aim") else 0
+			c.hands |= (Cmd.H.FIRE if held("fire") else 0) | (Cmd.H.RELOAD if held("reload") else 0)
+			_point(c)
 		c.gesture = _with_phone()
 		return c
 	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
@@ -243,11 +248,7 @@ func command() -> Cmd:
 			c.hands |= Cmd.H.RELOAD
 	c.aim_yaw = yaw
 	c.aim_pitch = pitch
-	if target != Vector3.INF and barrel.is_valid():
-		var d: Vector3 = target - (barrel.call() as Vector3)
-		if d.length() > 1.0:
-			c.aim_yaw = atan2(-d.x, -d.z)
-			c.aim_pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	_point(c)
 	for g in range(1, GESTURES.size()):
 		if held(GESTURES[g]) and not (talking and pad):
 			c.gesture = g
@@ -257,6 +258,15 @@ func command() -> Cmd:
 		c.hands = 0
 		c.gesture = _with_phone()
 	return c
+
+
+## The gun at what the crosshair is on.
+func _point(c: Cmd) -> void:
+	if target != Vector3.INF and barrel.is_valid():
+		var d: Vector3 = target - (barrel.call() as Vector3)
+		if d.length() > 1.0:
+			c.aim_yaw = atan2(-d.x, -d.z)
+			c.aim_pitch = atan2(d.y, Vector2(d.x, d.z).length())
 
 
 func _with_phone() -> int:

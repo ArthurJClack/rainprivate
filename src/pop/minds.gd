@@ -25,6 +25,7 @@ const Doors := preload("res://src/doors/doors.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
 const M := Residents.M
+const CarLife := preload("res://src/vehicles/life/life.gd")
 const Life := Residents.Life
 const TALK_FAR := 3.6              # m a player can be off to be heard
 const RAYS := 6                    # looks past walls in a tick
@@ -171,6 +172,8 @@ func sees(l: Life, b: Body, turned: bool = false) -> float:
 	_rays += 1
 	var skip: Array[RID] = []          # what they sit in isn't in the way
 	var r: Cars.Row = cars.rows.get(b.ride) if b.mode == Body.Mode.RIDE else null
+	if r != null:
+		how *= 0.35 + 0.65 * CarLife.through(r)
 	if r != null and r.car != null:
 		skip.append(r.car.get_rid())
 	return how if combat._wall(eye, at, skip).is_empty() else 0.0

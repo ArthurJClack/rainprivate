@@ -451,6 +451,8 @@ func _holed(r: Cars.Row, b: PackedByteArray) -> void:
 
 ## Host: it runs out of a car from now on. more: ml a step.
 func leak(r: Cars.Row, kind: String, more: int, at: Vector3, holds: int = 0) -> void:
+	if kind in ["gas", "oil"] and Models.row(r.model).has("electric"):
+		return                         # it has neither
 	var l: Dictionary = _leaks.get_or_add(r.id, {})
 	if not l.has(kind):
 		l[kind] = [0, holds if holds > 0 else roundi(fuel_of(r) * 1000.0), at, 0]

@@ -1,0 +1,25 @@
+{
+	"_schema": "The small things about cars: src/vehicles/life/, docs/systems/carlife.md. fuel: burns = how many times what the engine really takes (1 would be 300 miles on a tank and nobody would ever stop), new = share of the tank a parked car has (from, to), warn = share left at which the dash says so, gas = $ a gallon, power = $ a kWh, pump = l a second out of the hose, runs = $ on the pump from which driving off is theft, near = m between a pump and a car. charge: kw_top = share of the battery a second up to `slow`, after that less and less, cold = [deg C, share of the range left there], broken / hours = share of the chargers that are out of order and for how many game hours. siphon = l a second through a hose, can = l a jerrycan holds. tires: change = s for a wheel, spare = share of cars that have one, new = $ at a station, cuts = psi a second through a cut, glass = [s it lies there, chance a wheel, m]. battery: old = share of parked cars whose battery is flat, drains = share a game hour with the lights left on, jump = s, near = m to the other car, pack = $ for a booster, uses. plates: s = to unscrew one, most = in a jacket, missed = game hours until the owner notices, dirt = from here on nobody can read it. tint: levels {name, price, light (how much a camera makes out of whoever is behind it, 0 .. 1), stop (chance a look that an officer minds)}. wash: price, s, near. parking: grace = game s somewhere it may not stand until a ticket, tow = and until the truck, alone = m from everyone, node / hydrant / lane = m, fine, words. impound: fee, day = $ more a game day, keeps = game days, most = cars in a lot. stash: slots of each place {liters}, finds = [weight, what, from, to].",
+	"fuel": {"burns": 9.0, "new": [0.22, 0.95], "warn": 0.15, "gas": 4.19, "power": 0.39, "pump": 2.4, "runs": 3, "near": 4.6},
+	"charge": {"rate": 0.011, "slow": 0.8, "cold": [[-5, 0.6], [5, 0.8], [18, 1.0]], "broken": 0.18, "hours": 9, "kwh": 60, "near": 5.0},
+	"siphon": {"rate": 1.0, "s": 2.5, "can": 20.0},
+	"tires": {"change": 6.0, "spare": 0.8, "new": 65, "cuts": 9.0, "glass": [150.0, 0.12, 1.6]},
+	"battery": {"old": 0.04, "drains": 0.3, "jump": 3.5, "near": 6.5, "pack": 55, "uses": 3},
+	"plates": {"s": 3.0, "most": 3, "missed": [5.0, 30.0], "dirt": 0.72},
+	"tint": [
+		{"name": "CLEAR GLASS", "price": 40, "light": 1.0, "stop": 0.0},
+		{"name": "LIGHT TINT", "price": 90, "light": 0.72, "stop": 0.0},
+		{"name": "DARK TINT", "price": 160, "light": 0.42, "stop": 0.02},
+		{"name": "LIMO TINT", "price": 240, "light": 0.16, "stop": 0.1}
+	],
+	"wash": {"price": 9, "s": 7.0, "mud": 0.0012, "rain": 0.02, "blood": 0.5, "shows": 0.25},
+	"parking": {"grace": 1500, "tow": 4500, "alone": 75.0, "node": 9.0, "hydrant": 4.0, "lane": 2.4, "fine": 45,
+		"words": {"lane": "BLOCKING TRAFFIC", "corner": "TOO CLOSE TO THE CORNER", "hydrant": "IN FRONT OF A HYDRANT", "pump": "LEFT AT THE PUMP", "walk": "PARKED ON THE SIDEWALK"}},
+	"impound": {"fee": 185, "day": 40, "keeps": 5, "most": 9, "home": 60.0},
+	"stash": {
+		"glove": {"name": "GLOVEBOX", "guns": ["pistol"], "cash": 2000, "plates": 2},
+		"visor": {"name": "SUN VISOR", "guns": [], "cash": 400, "plates": 0},
+		"finds": [[46, "nothing", 0, 0], [30, "cash", 3, 40], [12, "cash", 40, 160], [2, "cash", 300, 700], [10, "booster", 1, 1]]
+	},
+	"lean": {"wide": 1.5, "arc": 1.9}
+}

@@ -15,7 +15,7 @@ const Moves := preload("res://src/actors/moves.gd")
 const DT := 1.0 / 60.0
 
 enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK }
-enum Task { HANDLE, SLIM, SMASH, RELAY, PULL }
+enum Task { HANDLE, SLIM, SMASH, RELAY, PULL, CARE }
 enum Stance { STAND, CROUCH, PRONE }
 
 const RADIUS := 0.32
@@ -106,6 +106,7 @@ var toss := 0.0                    # how hard the last thing was let go: 0 put d
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
 var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
+var care: Object = null            # wheels to change, plates to take, pumps: src/vehicles/life/life.gd
 var nooks: Object = null           # holes to dig, loose bricks: src/items/stashes.gd
 var fuel: Object = null            # what is spilled and burns: src/world/liquids.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
@@ -175,6 +176,8 @@ func ready_to_fire() -> bool:
 
 ## Where bullets start, world. Behind a corner that is out past it, or you'd shoot the wall you lean on.
 func barrel() -> Vector3:
+	if mode == Mode.RIDE:
+		return at() + Basis(Vector3.UP, yaw) * Vector3(0.0 if _open_air() else 0.72 * (1.0 if spot % 2 == 1 else -1.0), 0.98 if not _open_air() else 1.05, -0.12)
 	var p := at() + Vector3.UP * (eye() - 0.06)
 	if mode != Mode.COVER or stance != Stance.STAND:
 		return p
@@ -187,6 +190,20 @@ func barrel() -> Vector3:
 		if _ray(p, out).is_empty() and _ray(out, out - wall * 1.4).is_empty():
 			return out
 	return p
+
+
+## A passenger with something to shoot, looking the way their own window does. Behind somebody on a bike there is no window.
+func leans() -> bool:
+	if mode != Mode.RIDE or spot < 1 or way_t < 1.0 or way_high or stun > 0.0 or not arms.armed():
+		return false
+	if _open_air():
+		return true
+	var out := Basis(Vector3.UP, yaw) * Vector3(1.0 if spot % 2 == 1 else -1.0, 0.0, 0.0)
+	return (Basis(Vector3.UP, look_yaw) * Vector3.FORWARD).dot(out) > -0.12
+
+
+func _open_air() -> bool:
+	return rides != null and bool(rides.call(&"open_air", ride))
 
 
 func aim_dir() -> Vector3:
@@ -206,7 +223,7 @@ func step(c: Cmd) -> void:
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
-	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and mode in [Mode.GROUND, Mode.AIR, Mode.COVER]
+	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and (mode in [Mode.GROUND, Mode.AIR, Mode.COVER] or leans())
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	if c.gesture in PHONE and (gesture != 0 or mode in [Mode.RIDE, Mode.AIR]):
 		gesture = PHONE[c.gesture]
@@ -220,7 +237,7 @@ func step(c: Cmd) -> void:
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
 	wants = Vector3.ZERO
-	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR]:
+	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR] and not (mode == Mode.BREAK and task == Task.CARE):
 		holds = 0
 		toss = 0.0
 	if slung != 0 and health <= 0.0:
@@ -262,6 +279,11 @@ func step(c: Cmd) -> void:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
 	else:
 		breath = minf(breath + DT / 4.0, 1.0)
+	if mode == Mode.RIDE and spot > 0 and health > 0.0:      # out of the window, but not a fist
+		if not aiming:
+			c.hands &= ~Cmd.H.FIRE
+			hands &= ~Cmd.H.FIRE
+		shot = arms.step(c, hands, arms.armed() and stun <= 0.0 and way_t >= 1.0 and not way_high, 3.0, stance, false)
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
@@ -700,6 +722,14 @@ func _use() -> bool:
 	if not bug.is_empty():
 		_work_on(bug, Task.PULL)
 		return true
+	var o_ := _care()
+	if not o_.is_empty():
+		if int(o_.do) < 0:
+			care.call(&"press", self, o_)
+		elif float(o_.s) > 0.0:
+			_work_on({"id": o_.car, "seat": o_.do}, Task.CARE)
+			_set_stance(Stance.CROUCH if bool(care.call(&"low", int(o_.do))) else Stance.STAND)
+		return true
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		boots.call(&"use", self, car)
@@ -775,6 +805,11 @@ func _tracker() -> Dictionary:
 	return rides.call(&"bug_near", at()) if rides != null and holds == 0 and mode == Mode.GROUND and stun <= 0.0 else {}
 
 
+## Something about a car that hands can do here, or a pump: src/vehicles/life/life.gd offer().
+func _care() -> Dictionary:
+	return care.call(&"offer", self) if care != null and mode == Mode.GROUND and stun <= 0.0 else {}
+
+
 ## What we look at before what we face.
 func _gate() -> int:
 	if gates == null or holds != 0 or mode != Mode.GROUND or stun > 0.0:
@@ -797,6 +832,9 @@ func prompt() -> String:
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name
+	var o_ := _care()
+	if not o_.is_empty():
+		return String(o_.text)
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		return String(boots.call(&"word", self, car))
@@ -848,11 +886,14 @@ func choices() -> Array:
 		var where := Vector3.INF
 		var thing := _in_reach()
 		var bug := _tracker()
-		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() else 0
+		var o_ := _care() if bug.is_empty() else {}
+		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() and o_.is_empty() else 0
 		var nook := int(nooks.call(&"near", self)) if nooks != null and car == 0 and mode != Mode.REST else 0
 		var till := int(tills.call(&"near", self)) if tills != null and car == 0 and nook == 0 else 0
 		if not bug.is_empty():
 			where = bug.at
+		elif not o_.is_empty():
+			where = o_.at
 		elif car != 0:
 			where = boots.call(&"handle", car)
 		elif nook != 0:
@@ -882,7 +923,7 @@ func choices() -> Array:
 			else:
 				var s: Dictionary = spots.seats[spots.seat(at())]
 				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
-		out.append({"act": "use", "text": say, "hold": false, "at": where})
+		out.append({"act": "use" if o_.is_empty() or float(o_.s) > 0.0 or String(o_.get("key", "")) != "" else "", "text": say, "hold": not o_.is_empty() and float(o_.s) > 0.0, "at": where})
 		var g := _gate()
 		if g >= 0 and say == "KICK IN" and gates.call(&"pickable", g):
 			out[-1].text = "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
@@ -926,7 +967,11 @@ func choices() -> Array:
 			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
 			if int(d.seat) == 1 and wheel:
 				out.append({"act": "enter", "text": "RIDE ALONG", "hold": true, "at": handle})
-	if mode == Mode.BREAK and rides != null:
+	if mode == Mode.BREAK and task == Task.CARE and care != null:
+		var w: Dictionary = care.call(&"at_work", self, spot, ride)
+		if not w.is_empty():
+			out.append({"act": "use", "text": w.text, "hold": true, "fill": clampf(way_t, 0.0, 1.0), "at": w.at})
+	elif mode == Mode.BREAK and rides != null:
 		var l: Dictionary = rides.call(&"lock", ride, self)
 		if not l.is_empty():
 			var w := ""
@@ -1098,6 +1143,9 @@ func _smash() -> bool:
 ## Beside a car, at its lock. Walking away, being hit or the car leaving ends it.
 func _breaking(c: Cmd) -> void:
 	velocity = Vector3.ZERO
+	if task == Task.CARE:
+		_caring(c)
+		return
 	var l: Dictionary = rides.call(&"lock", ride, self) if rides != null else {}
 	if l.is_empty() or stun > 0.0 or (l.at as Vector3).distance_to(at()) > 5.0 or c.move.length() > 0.6 and task != Task.SMASH:
 		_let_be()
@@ -1152,6 +1200,21 @@ func _breaking(c: Cmd) -> void:
 				_let_be()
 			elif not held:
 				_let_be()
+
+
+func _caring(c: Cmd) -> void:
+	var w: Dictionary = care.call(&"at_work", self, spot, ride) if care != null else {}
+	if w.is_empty() or stun > 0.0 or c.buttons & Cmd.B.USE == 0 or c.move.length() > 0.6:
+		_let_be()
+		return
+	var to: Vector3 = (w.at as Vector3) - at()
+	yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-12.0 * DT))
+	way_t += DT / float(w.s)
+	if way_t >= 1.0:
+		var what := spot
+		var id := ride
+		_let_be()
+		care.call(&"done", self, what, id)
 
 
 func _tell_car(what: String) -> void:
@@ -1450,7 +1513,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	elif mode == Mode.BREAK:
 		way_t = b.get_float()
 		ride = b.get_64()
-		task = mini(b.get_u8(), Task.PULL) as Task
+		task = mini(b.get_u8(), Task.CARE) as Task
 	elif mode == Mode.HANG:
 		way_t = b.get_float()
 		wall = Vector3(b.get_float(), 0.0, 0.0)

@@ -23,7 +23,8 @@ var home := Vector3.INF
 var spare := Callable()            # (car id) -> true: leave it where it is
 var towed := 0                     # for tests
 var brought := 0
-var _want := 0                     # cars at the curbs
+var _want := 0
+var _counted := false                     # cars at the curbs
 
 
 func setup(p_cars: Cars, p_players: Players) -> void:
@@ -76,6 +77,9 @@ func look() -> void:
 				left.append(r)
 		elif r.trip == null and not r.keep and r.pilot == null:
 			idle += 1
+	if not _counted:                   # the city as it was put down, chargers and all
+		_counted = true
+		_want = maxi(_want, idle)
 	for id in sunk:
 		cars.remove(id)
 	left.sort_custom(func(a: Cars.Row, b: Cars.Row) -> bool: return a.used < b.used)

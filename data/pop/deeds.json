@@ -18,6 +18,8 @@
 	"burglary": {"grave": 3, "like": -0.8, "days": 7, "loud": 0, "scare": 0},
 	"tampering": {"grave": 2, "like": -0.2, "days": 2, "loud": 0, "scare": 0},
 	"car_break_in": {"grave": 2, "like": -0.5, "days": 4, "loud": 4, "scare": 0},
+	"gas_theft": {"grave": 2, "like": -0.2, "days": 3, "loud": 0, "scare": 0},
+	"impound_break": {"grave": 3, "like": -0.2, "days": 5, "loud": 12, "scare": 0},
 	"car_theft": {"grave": 2, "like": -0.8, "days": 6, "loud": 4, "scare": 0},
 	"evading": {"grave": 2, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"bribery": {"grave": 1, "like": 0, "days": 3, "loud": 0, "scare": 0},
