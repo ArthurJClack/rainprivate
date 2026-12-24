@@ -49,4 +49,5 @@ A world it can't read at all stops the server and changes nothing.
 the world folder, start there.
 
 ## What it costs
-Empty about 120 MB. Being up takes about a second once the map is built. server_test prints the times, `stats` shows them live.
+Measured Dec 24 2026 on a shared cloud machine with eight players on it: a third of one core, 210 MB, 30 ticks a second. The journal takes
+about 1 ms of the ticks it works in. Being up takes about a second once the map is built. `stats` shows it live.

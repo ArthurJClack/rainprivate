@@ -179,6 +179,9 @@ func _scan(v: Viewer, tick: int) -> void:
 
 
 func _leave(v: Viewer, id: int, tick: int) -> void:
+	if audit and v.dirty.has(id):
+		# It went out of range before its last course was sent, and now never will be: what the client saw since can't match.
+		v.audits = v.audits.filter(func(a: Array) -> bool: return int(a[0]) < (_segs[id] as Seg).t0)
 	v.known.erase(id)
 	v.dirty.erase(id)
 	v.enter.erase(id)
