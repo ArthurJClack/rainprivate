@@ -14,6 +14,7 @@ const RATE := 22050
 const WAIL := 4.2                  # s up and down again
 const RED := Color(1.0, 0.03, 0.02)
 const BLUE := Color(0.04, 0.12, 1.0)
+const AMBER := Color(1.0, 0.34, 0.02)      # who works in the street
 
 var world: Origin
 var fleet: Fleet
@@ -42,7 +43,7 @@ func _ready() -> void:
 	ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
 	ramp.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0)])
 	g.gradient = ramp
-	for c: Color in [RED, BLUE]:
+	for c: Color in [RED, BLUE, AMBER]:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -85,7 +86,7 @@ func update(delta: float, eye: Vector3) -> void:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		if not on.has(r.id):
-			on[r.id] = _light_up()
+			on[r.id] = _light_up(s.has("amber"))
 		var o: Dictionary = on[r.id]
 		o.seen = true
 		var f := flash(_time + float(r.id & 7) * 0.13)
@@ -99,7 +100,7 @@ func update(delta: float, eye: Vector3) -> void:
 			n.position = xf * Vector3(wide if k == 1 else -wide, y, z)
 			n.scale = Vector3.ONE * size
 		if d < LIT:
-			near.append([d, xf * Vector3(0, y + 0.5, z), f])
+			near.append([d, xf * Vector3(0, y + 0.5, z), f, s.has("amber")])
 		var a: AudioStreamPlayer3D = o.siren
 		a.position = xf.origin + Vector3.UP * 1.2
 		var loud := bits & 32 != 0 and d < HEARD
@@ -120,16 +121,16 @@ func update(delta: float, eye: Vector3) -> void:
 		l.visible = k < near.size() and near[k][2] != Vector2.ZERO
 		if l.visible:
 			l.position = near[k][1]
-			l.light_color = RED if (near[k][2] as Vector2).x > 0.0 else BLUE
+			l.light_color = AMBER if bool(near[k][3]) else (RED if (near[k][2] as Vector2).x > 0.0 else BLUE)
 			l.light_energy = 3.2
 
 
-func _light_up() -> Dictionary:
+func _light_up(amber: bool) -> Dictionary:
 	var o := {"seen": true}
 	for k in 2:
 		var n := MeshInstance3D.new()
 		n.mesh = _quad
-		n.material_override = _glow[k]
+		n.material_override = _glow[k if not amber else 2]
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 		o[["left", "right"][k]] = n

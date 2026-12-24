@@ -585,6 +585,7 @@ func _stretch(f: Dictionary, h: Half, from: Array, to: Array) -> void:
 		node = next
 
 
+var _mouths: Dictionary = {}       # squares of HASH m a ramp goes through close to the ground
 var _splits: Dictionary = {}       # node -> true: a ramp leaves here, false: one comes in
 
 
@@ -657,6 +658,11 @@ func _ramp(on: int, target: int, f: Dictionary, s_at: float, side: float, out: b
 			var t := gone / far
 			pts[k].y = lerpf(a.y, b.y + 6.6, t / 0.64) if t < 0.64 else b.y + 6.6 * (1.0 - lerpf((t - 0.64) / 0.36, smoothstep(0.64, 1.0, t), 0.6))
 	pts[pts.size() - 1] = b
+	for k in range(1, pts.size()):         # nothing is planted where it meets the street
+		for i in 5:
+			var q := pts[k - 1].lerp(pts[k], i / 4.0)
+			if absf(q.y - b.y) < 2.5:
+				_mouths[Vector2i(floori(q.x / HASH), floori(q.z / HASH))] = true
 	var more := {"name": "%s %s" % [x.name, "exit" if out else "on-ramp"], "width": RAMP_WIDTH, "speed": 14.0, "juris": "state", "oneway": true}
 	if x.has("under"):
 		more.merge({"deck": "bridge", "frames": true})
@@ -1104,13 +1110,15 @@ func _prop(kind: String, at: Vector3, yaw: float) -> void:
 	super(kind, at, yaw)
 	var key := Vector2i(floori(at.x / HASH), floori(at.z / HASH))
 	if not _spots.has(key):
-		_spots[key] = PackedVector2Array()
-	(_spots[key] as PackedVector2Array).append(Vector2(at.x, at.z))
+		_spots[key] = []
+	(_spots[key] as Array).append(Vector2(at.x, at.z))
 
 
 func _free(x: float, z: float, room: float = 0.8) -> bool:
 	var kx := floori(x / HASH)
 	var kz := floori(z / HASH)
+	if _mouths.has(Vector2i(kx, kz)):
+		return false
 	for i in range(kx - 1, kx + 2):
 		for j in range(kz - 1, kz + 2):
 			for q: Vector2 in _spots.get(Vector2i(i, j), PackedVector2Array()):

@@ -2,10 +2,14 @@ extends RefCounted
 ## Everyone who drives about town: where they are on which piece of road, and what they do there. Plain numbers, no cars and
 ## no physics: src/traffic/town.gd gives each a car. Runs on the host alone, and just as well without any player.
 ##
-## Keeping distance is the intelligent driver model. A junction is entered only once a turn through it has been given, and
-## nobody gets one that crosses somebody else's, so two of these never touch.
+## Keeping distance is the intelligent driver model, changing lanes is MOBIL, both with the numbers of whoever drives
+## (src/traffic/habits.gd). A junction is entered only once a turn through it has been given, and nobody gets one that
+## crosses somebody else's, so two of these never touch. The exception is `wild`: somebody who didn't know there was a sign.
 
 const Ways := preload("res://src/traffic/ways.gd")
+const Habits := preload("res://src/traffic/habits.gd")
+const Signs := preload("res://src/traffic/control.gd")
+const Light := Ways.Graph.Light
 const Models := preload("res://src/vehicles/models.gd")
 const PULL := 1.9                  # m/s2
 const EASE := 2.4                  # m/s2 they like to brake at
@@ -18,6 +22,7 @@ const HIDDEN := 300.0              # and new ones start beyond this
 const BIG := 90000.0               # m of lanes from which a town is
 const MOST := 420
 const DENSE := 1.4                 # the blocks are longer out there, so the same number looks like less
+const BUS := "longliner"
 const FEW := 10                    # steps a second for those nobody is near
 
 class Trip:
@@ -53,6 +58,17 @@ class Trip:
 	var round_ := 0.0              # s it still goes round something its own way, with lights
 	var gives := 0.0               # s it keeps right for a bike that comes past between the lanes
 	var pulled := 0.0              # s it stays over to the right for someone with lights
+	var habits: Habits = null      # who drives
+	var hold := 0.0                # s since it turned green
+	var jam := false               # it could go but for the cars beyond the crossing
+	var blind := false             # it doesn't know that it should stop here
+	var saw := false               # and has it looked to the left as well?
+	var wild := -1.0               # when it went in like that
+	var blink := 0                 # changing lanes to that side
+	var errand: Dictionary = {}    # {kind, piece, s, side, for}: where it is going to stop, and why
+	var rest := 0.0                # s it still stands there
+	var blocks: Array[Thing] = []  # and what the others have to go round
+	var anger := 0.0               # 1: they get out
 	var told: Array = []           # [tick, at, velocity, heading, turn rate, flags]: src/traffic/town.gd's
 
 class Thing:                       # what isn't traffic and can be in the way
@@ -61,12 +77,17 @@ class Thing:                       # what isn't traffic and can be in the way
 	var vel := Vector3.ZERO
 	var r := 0.5
 	var person := false
+	var player := false            # one of ours, or a car one of us drives
 	var bike := false              # with someone on it who would like to get by
 
 signal came(t: Trip)
 signal left(t: Trip)
 signal honked(t: Trip)
 signal arrived(t: Trip)              # it stands at its goal
+signal halted(t: Trip)               # it stopped for its errand
+signal resumed(t: Trip)              # and is done
+signal crashed(a: Trip, b: Trip)     # one of them went in blind
+signal raged(t: Trip, at: int)       # they have had enough of that thing
 
 var ways: Ways
 var rng: RandomNumberGenerator
@@ -86,6 +107,18 @@ var _round: Array[Trip] = []       # those over the center line
 var _spawn := 0.0
 var _beat := 0
 var big := false
+var control: Signs = null         # null: every sign stands
+var who := Callable()               # () -> {slot, age, traits, knows}: somebody who could be driving
+var spots := Callable()             # (Trip, piece) -> a free place at the curb: x m along it, y m left of its line; x < 0 = none
+var hour := 12.0
+var wet := 0.0                      # 0 .. 1, longer distances
+var bus_stops: Dictionary = {}      # piece -> [m along it]
+var wrecks := PackedVector3Array()  # what people slow down for
+var halts: Array[Trip] = []         # those that stand in the street with something to do
+var trouble: Array[Trip] = []       # the wild ones that are in a crossing now
+var buses := 0
+var crashes := 0
+var _into: Dictionary = {}          # node -> the lanes that lead to it
 var _here: Array[Ways.Piece] = []  # big: the lanes round the players
 var _here_m := 0.0                 # m of them
 var _was := PackedVector3Array()   # where the players were when that was looked up
@@ -100,6 +133,7 @@ func _init(p_ways: Ways, p_rng: RandomNumberGenerator) -> void:
 	for p in ways.lanes:
 		sum += p.length
 		_mids.append(p.at(p.length * 0.5)[0])
+		(_into.get_or_add(p.node, []) as Array).append(p)
 		_on[p] = [] as Array[Trip]
 	for p in ways.turns:
 		_on[p] = [] as Array[Trip]
@@ -188,11 +222,15 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 	var t := Trip.new()
 	t.id = _next_id
 	_next_id += 1
+	if model == "" and not bus_stops.is_empty() and bus_stops.has(p) and p.length > 60.0 and buses * int(Habits.rules().bus) < trips.size():
+		model = BUS
 	t.model = _bag[rng.randi() % _bag.size()] if model == "" else model
+	buses += int(t.model == BUS)
 	t.color = rng.randi() % (Models.row(t.model).colors as Array).size() if color < 0 else color
 	var shape: Dictionary = Models.row(t.model).shape
 	t.length = float(shape.back) - float(shape.nose)
-	t.mood = rng.randf_range(0.82, 1.12)
+	t.habits = _driver(t.model)
+	t.mood = t.habits.speed
 	t.piece = p
 	t.s = s
 	t.v = p.speed * 0.7
@@ -204,14 +242,123 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 	return t
 
 
+func _driver(model: String) -> Habits:
+	if model == BUS or bool((Models.row(model).shape as Dictionary).get("police", false)):
+		var h: Habits = Habits.of("normal" if model != BUS else "cautious", rng)
+		h.knows_all = true
+		return h
+	var one: Dictionary = {}
+	if who.is_valid() and rng.randf() > float(Habits.rules().visitors):
+		one = who.call()
+	return Habits.roll(rng, hour, one)
+
+
+## Something to stop for on this lane?
+func _plan(t: Trip) -> void:
+	var p := t.piece
+	if t.duty != 0 or p.turn or not t.errand.is_empty() or not t.path.is_empty():
+		return
+	var r: Dictionary = Habits.rules()
+	if t.model == BUS:
+		for s: float in bus_stops.get(p, []):
+			if s > t.s + 25.0 and s < p.length - 12.0:
+				t.errand = {"kind": "bus", "piece": p, "s": s, "side": 0.0, "for": rng.randf_range(float(r.bus_for[0]), float(r.bus_for[1]))}
+				return
+		return
+	if p.length < 110.0 or p.across <= 0.0 or halts.any(func(o: Trip) -> bool: return o.piece == p or o.piece == p.other) or (_on[p] as Array[Trip]).any(func(o: Trip) -> bool: return not o.errand.is_empty()):
+		return
+	if t.model == "packmule" and rng.randf() < float(r.deliver) * 0.35:
+		var s := rng.randf_range(maxf(t.s + 30.0, 36.0), p.length - 52.0)
+		if s > t.s + 29.0:
+			t.errand = {"kind": "drop", "piece": p, "s": s, "side": -0.5, "for": rng.randf_range(float(r.deliver_for[0]), float(r.deliver_for[1]))}
+	elif spots.is_valid() and rng.randf() < float(r.park) * 0.5:
+		var to: Vector2 = spots.call(t, p)
+		if to.x > t.s + 30.0 and to.x < p.length - 15.0:
+			t.errand = {"kind": "park", "piece": p, "s": to.x, "side": to.y, "for": float(r.for_door)}
+
+
+## Has it stop there, whatever it had in mind. side: m left of its line, minus is toward the curb.
+func order(t: Trip, kind: String, p: Ways.Piece, s: float, side: float, long: float) -> void:
+	if t.rest > 0.0:
+		_done(t)
+	t.errand = {"kind": kind, "piece": p, "s": s, "side": side, "for": long}
+
+
+## What it came for is done.
+func _done(t: Trip) -> void:
+	t.rest = 0.0
+	t.errand = {}
+	t.aside = 0.0
+	t.blocks.clear()
+	halts.erase(t)
+	resumed.emit(t)
+
+
+## Is somebody just going round it?
+func _passed_by(t: Trip) -> bool:
+	for o: Trip in _on[t.piece]:
+		if o == t or o.side < 0.6 and o.aside < 0.6:
+			continue
+		var apart := absf(o.s - t.s) - (o.length + t.length) * 0.5
+		if apart < 7.0 and o.v > 0.3 or apart < 0.5 and o.side < 1.9:
+			return true
+	return false
+
+
+## For its errand: the brakes it needs, and what happens once it stands.
+func _stop_for(t: Trip, v: float, dt: float) -> float:
+	var e := t.errand
+	if t.rest > 0.0:
+		t.rest -= dt
+		if t.rest <= 0.0:
+			if _passed_by(t):
+				t.rest = 0.8
+			else:
+				_done(t)
+				return PULL
+		return -HARD
+	if e.piece != t.piece:
+		if not t.piece.turn and t.path.is_empty():
+			t.errand = {}              # missed it
+		return PULL
+	var left_: float = float(e.s) - t.s
+	if left_ < -2.0 or t.side > 0.6 and (left_ < 5.0 or not e.kind in ["tow", "fix", "cop"]):
+		t.errand = {}
+		t.aside = 0.0
+		return PULL
+	if left_ < 13.0:
+		t.aside = float(e.side)
+	if v < 0.25 and left_ < 1.2:
+		t.rest = float(e["for"])
+		halts.append(t)
+		var half := 1.0
+		var n := maxi(ceili((t.length - 2.0) / 1.3), 1)
+		for k in n + 1:
+			var o := Thing.new()
+			o.id = t.id
+			o.at = t.at + t.dir * lerpf(t.length * 0.5 - half, -t.length * 0.5 + half, float(k) / n)
+			o.r = half
+			t.blocks.append(o)
+		halted.emit(t)
+	return _follow(v, 0.0, maxf(left_ + GAP - 0.4, 0.05))
+
+
 func _choose(t: Trip) -> void:
 	t.turn = null
 	t.cleared = false
 	t.stopped = 0.0
+	t.hold = 0.0
+	t.jam = false
+	t.blind = false
 	var k := t.path.find(t.piece.lane) if not t.path.is_empty() else -1
 	if k >= 0 and k + 1 < t.path.size():
 		for n in t.piece.next:
 			if n.to.lane == t.path[k + 1]:
+				t.turn = n
+				return
+	if t.model == BUS:               # it keeps to its street
+		for n in t.piece.next:
+			if n.way == 0:
 				t.turn = n
 				return
 	var sum := 0.0
@@ -225,8 +372,8 @@ func _choose(t: Trip) -> void:
 			break
 
 
-static func _like(n: Ways.Piece) -> float:
-	return n.to.mind * (3.0 if n.way == 0 else 1.0)
+func _like(n: Ways.Piece) -> float:
+	return n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
 
 
 ## Host: lights on or off, and where to. path: lanes from the one it is on; goal: m along the last, -1 to keep driving.
@@ -234,6 +381,8 @@ func send(t: Trip, duty: int, path: PackedInt32Array, goal: float = -1.0) -> voi
 	t.duty = duty
 	t.path = path
 	t.goal = goal
+	if t.rest > 0.0 and duty != 0:
+		_done(t)
 	if duty == 2 and not on_call.has(t):
 		on_call.append(t)
 	elif duty != 2:
@@ -252,6 +401,9 @@ func remove(t: Trip) -> void:
 		_held[h] -= 1
 	t.holds.clear()
 	trips.erase(t)
+	halts.erase(t)
+	trouble.erase(t)
+	buses -= int(t.model == BUS)
 	on_call.erase(t)
 	_round.erase(t)
 	left.emit(t)
@@ -333,6 +485,12 @@ func _notice(t: Trip) -> void:
 		if absf(e.x - t.at.x) < 70.0 and absf(e.z - t.at.z) < 70.0:
 			t.close = true
 			return
+	for h in halts:                    # something to go round, whether anyone sees it or not
+		if h.piece == t.piece and h != t:
+			t.close = true
+			return
+	if not trouble.is_empty():
+		t.close = true
 
 
 func _move(t: Trip, dt: float) -> void:
@@ -343,11 +501,18 @@ func _move(t: Trip, dt: float) -> void:
 	t.horn -= dt
 	var on_way := t.duty == 2
 	var top := p.speed * t.mood * rush * pace
+	var h := t.habits
+	for w in wrecks:                   # what happened there?
+		if absf(w.x - t.at.x) < 40.0 and absf(w.z - t.at.z) < 40.0 and w.distance_to(t.at) < float(Habits.rules().slow_look):
+			top *= float(Habits.rules().slow_to)
+			break
 	if on_way:
 		top = p.speed * (1.3 if p.turn else 1.75)
 		t.round_ -= dt
 		if t.round_ <= 0.0:
 			t.aside = _middle(t)
+	elif not t.errand.is_empty() and (t.rest > 0.0 or t.aside == float(t.errand.side)):
+		pass
 	elif t.pulled > 0.0:
 		t.pulled -= dt
 		if not p.turn and t.aside <= 0.0:
@@ -359,9 +524,14 @@ func _move(t: Trip, dt: float) -> void:
 			t.aside = -0.42 if t.gives > 0.0 else 0.0
 	# Slower for the turn that comes.
 	var left_ := p.length - t.s
+	if not p.turn and not on_way:
+		if h.lost and left_ < 38.0:    # is this the one?
+			top = minf(top, p.speed * 0.5)
+		if t.blind:
+			top = minf(top, maxf(p.speed * 0.55, 4.0))
 	if not p.turn and t.turn != null and t.turn.speed < top:
 		top = minf(top, sqrt(t.turn.speed * t.turn.speed * (rush if not on_way else 1.7) + 2.0 * (1.8 if not on_way else 3.4) * maxf(left_, 0.0)))
-	var acc := PULL * (1.0 - pow(v / maxf(top, 0.5), 4.0)) if v <= top else -minf((v - top) * 1.5, EASE)
+	var acc := h.pull * (1.0 - pow(v / maxf(top, 0.5), 4.0)) if v <= top else -minf((v - top) * 1.5, EASE)
 	if on_way:
 		acc *= 2.1
 	acc = minf(acc, _behind(t, v))
@@ -372,6 +542,16 @@ func _move(t: Trip, dt: float) -> void:
 			arrived.emit(t)
 	if t.goal == -2.0:
 		acc = -HARD
+	if not t.errand.is_empty():
+		acc = minf(acc, _stop_for(t, v, dt))
+	if not trouble.is_empty() and t.wild < 0.0:
+		acc = minf(acc, _dodge(t, v))
+		if t.gone:
+			return
+	if p.beside > 0.0 and t.duty == 0 and t.side == 0.0 and t.aside == 0.0 and t.errand.is_empty() and (_beat + t.id) % 16 == 0:
+		_change_lanes(t, acc)
+		p = t.piece
+		left_ = p.length - t.s
 	if not p.turn and t.turn != null:
 		var line := left_ - t.length * 0.5 - 0.3
 		if not t.cleared and line < v * v / (2.0 * EASE) + (28.0 if on_way else 10.0):
@@ -381,19 +561,131 @@ func _move(t: Trip, dt: float) -> void:
 				_held[t.turn] += 1
 		if not t.cleared:
 			acc = minf(acc, _follow(v, 0.0, maxf(line + GAP - 0.2, 0.05)))
-	if t.close and not things.is_empty() or t.side != 0.0 or t.aside != 0.0:
+	if t.close and t.rest <= 0.0 and not (things.is_empty() and halts.is_empty()) or t.side != 0.0 or t.aside != 0.0:
 		acc = minf(acc, _look_out(t, v, dt))
 	elif t.stuck > 0.0:
 		t.stuck = 0.0
-	acc = clampf(acc, -HARD, PULL * (rush if not on_way else 2.1))
+	acc = clampf(acc, -HARD, h.pull * rush if not on_way else PULL * 2.1)
 	t.a = acc
 	t.v = maxf(v + acc * dt, 0.0)
 	t.s += (v + t.v) * 0.5 * dt
+	if (not halts.is_empty() or not _round.is_empty()) and not t.piece.turn:
+		_overtake(t)
 	while t.s >= t.piece.length:
 		if not _go_on(t):
 			return
 	_let_go(t)
 	_place(t, dt)
+
+
+## The lists are in order of who is in front: past somebody who stands there means past them in the list too.
+func _overtake(t: Trip) -> void:
+	var list: Array[Trip] = _on[t.piece]
+	var i := list.find(t)
+	while i > 0 and list[i - 1].s < t.s and (list[i - 1].rest > 0.0 or t.side > 0.6 or list[i - 1].side > 0.6):
+		list[i] = list[i - 1]
+		list[i - 1] = t
+		i -= 1
+
+
+## MOBIL: is it better over there, and what does it cost whoever is behind us then? Must: this lane goes nowhere.
+func _change_lanes(t: Trip, now: float) -> void:
+	var p := t.piece
+	var must := p.next.is_empty()
+	if t.s < 12.0 or p.length - t.s < (40.0 if not must else 14.0) or t.v < 3.0:
+		return
+	var best: Ways.Piece = null
+	var most := 0.25
+	var at := 0
+	for to: Ways.Piece in [p.left, p.right]:
+		if to == null or to.next.is_empty() and not must:
+			continue
+		var s := t.s * to.length / p.length
+		var list: Array[Trip] = _on[to]
+		var i := 0
+		while i < list.size() and list[i].s > s:
+			i += 1
+		var then := t.habits.pull
+		if i > 0:
+			var o := list[i - 1]
+			var free := o.s - s - (o.length + t.length) * 0.5
+			if free < 5.0 or o.rest > 0.0:
+				continue
+			then = _keep(t, t.v, o.v, free)
+		var cost := 0.0
+		if i < list.size():
+			var o := list[i]
+			var free := s - o.s - (o.length + t.length) * 0.5
+			if free < 6.0:
+				continue
+			var theirs := _keep(o, o.v, t.v, free)
+			if theirs < -2.2:
+				continue               # nobody has to stand on the brakes for us
+			cost = maxf(o.a - theirs, 0.0)
+		var gain := then - now - t.habits.polite * cost + (4.0 if must and not to.next.is_empty() else 0.0) + (0.15 if to == p.right else 0.0)
+		if gain > most:
+			most = gain
+			best = to
+			at = i
+	if best == null:
+		return
+	t.s = t.s * best.length / p.length
+	(_on[p] as Array[Trip]).erase(t)
+	(_on[best] as Array[Trip]).insert(at, t)
+	t.side = -p.beside if best == p.left else p.beside      # still over there, and on its way
+	t.blink = -1 if best == p.left else 1
+	t.piece = best
+	_choose(t)
+
+
+## The way this one keeps its distance.
+func _keep(t: Trip, v: float, u: float, gap: float) -> float:
+	var h := t.habits
+	var tight := 0.45 if t.anger > 0.5 else 1.0
+	return _follow(v, u, gap, h.gap, h.headway * tight * (1.0 + 0.5 * wet), h.pull, h.ease)
+
+
+## Somebody came out of a side street as if there was no sign. Seen after a moment; then it is up to the brakes.
+func _dodge(t: Trip, v: float) -> float:
+	var acc := PULL
+	for w in trouble:
+		var to := (w.at - t.at) * Vector3(1, 0, 1)
+		if to.length_squared() > 60.0 * 60.0 or absf(w.at.y - t.at.y) > 2.0:
+			continue
+		if _boxes(t, w):
+			crashes += 1
+			crashed.emit(t, w)
+			if t.gone:
+				return acc
+			w.wild = -1.0
+			trouble.erase(w)
+			return -HARD
+		var on := t.turn if not t.piece.turn else t.piece
+		if on == null or w.holds.is_empty() or not (on == w.holds[0] or on.crosses.has(w.holds[0])):
+			continue
+		if time - w.wild < t.habits.react:
+			continue
+		var ahead := to.dot(t.dir)
+		var aside_ := to.dot(Vector3(t.dir.z, 0, -t.dir.x))
+		var going := w.dir.dot(Vector3(t.dir.z, 0, -t.dir.x)) * w.v
+		if ahead < 1.0 or absf(aside_) > 3.2 and aside_ * going > 0.0:
+			continue
+		acc = minf(acc, _follow(v, 0.0, maxf(ahead - t.length * 0.5 - 1.4, 0.05)))
+	return acc
+
+
+## Do these two touch? 1.8 m wide.
+static func _boxes(a: Trip, b: Trip) -> bool:
+	var d := (b.at - a.at) * Vector3(1, 0, 1)
+	if d.length_squared() > (a.length + b.length) * (a.length + b.length):
+		return false
+	for axis: Vector3 in [a.dir, Vector3(-a.dir.z, 0, a.dir.x), b.dir, Vector3(-b.dir.z, 0, b.dir.x)]:
+		var reach := 0.0
+		for c: Trip in [a, b]:
+			reach += absf(axis.dot(c.dir)) * c.length * 0.5 + absf(axis.dot(Vector3(-c.dir.z, 0, c.dir.x))) * 0.9
+		if absf(axis.dot(d)) >= reach:
+			return false
+	return true
 
 
 ## The one in front, on this piece or the next two.
@@ -412,14 +704,27 @@ func _behind(t: Trip, v: float) -> float:
 		return least
 	var list: Array[Trip] = _on[p]
 	var i := list.find(t)
-	if i > 0:
-		var o := list[i - 1]
-		return _follow(v, o.v, o.s - t.s - (o.length + t.length) * 0.5)
+	while i > 0 and (list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
+		i -= 1                         # that one stands: _look_out() goes round it
 	var way := p.length - t.s
 	var worst := PULL
 	for o in _round:                   # coming at us on our side, round something
-		if p.other != null and o.piece == p.other and p.length - o.s > t.s:
+		if p.other != null and o.piece == p.other and (o.side > 0.6 or o.aside > 0.6) and p.length - o.s > t.s:
 			worst = minf(worst, _follow(v, 0.0, p.length - o.s - t.s - (o.length + t.length) * 0.5 - 3.0))
+	if i > 0:
+		var o := list[i - 1]
+		return minf(worst, _keep(t, v, o.v, o.s - t.s - (o.length + t.length) * 0.5))
+	if t.side > 1.2 and p.other != null and not p.turn:       # out there ourselves, and somebody comes
+		for o: Trip in _on[p.other]:
+			var free := p.length - o.s - t.s - (o.length + t.length) * 0.5
+			if free > -2.0 and free < 45.0:
+				worst = minf(worst, _follow(v, 0.0, maxf(free, 0.05)))
+	if p.turn:                         # those who turn off elsewhere are still in front at first
+		for n in p.from.next:
+			if n != p:
+				for o: Trip in _on[n]:
+					if o.s > t.s and o.s - o.length * 0.5 < 11.0:
+						worst = minf(worst, _keep(t, v, o.v, o.s - t.s - (o.length + t.length) * 0.5))
 	if way > 60.0:
 		return worst
 	if not p.turn:
@@ -429,22 +734,22 @@ func _behind(t: Trip, v: float) -> float:
 			if not on.is_empty():
 				var o := on[on.size() - 1]
 				if n == t.turn or o.s < o.length + 2.0:
-					worst = minf(worst, _follow(v, o.v, way + o.s - (o.length + t.length) * 0.5))
+					worst = minf(worst, _keep(t, v, o.v, way + o.s - (o.length + t.length) * 0.5))
 	var to: Ways.Piece = p.to if p.turn else (t.turn.to if t.turn != null else null)
 	if to != null:
 		var on: Array[Trip] = _on[to]
 		if not on.is_empty():
 			var o := on[on.size() - 1]
-			worst = minf(worst, _follow(v, o.v, way + (0.0 if p.turn else t.turn.length) + o.s - (o.length + t.length) * 0.5))
+			worst = minf(worst, _keep(t, v, o.v, way + (0.0 if p.turn else t.turn.length) + o.s - (o.length + t.length) * 0.5))
 	return worst
 
 
 ## m/s2 toward something `gap` m ahead that does `u` m/s.
-static func _follow(v: float, u: float, gap: float) -> float:
+static func _follow(v: float, u: float, gap: float, least: float = GAP, headway: float = HEADWAY, pull: float = PULL, ease_: float = EASE) -> float:
 	if gap < 0.15:
 		return -HARD if v > 0.05 else 0.0
-	var s := GAP + maxf(v * HEADWAY + v * (v - u) / (2.0 * sqrt(PULL * EASE)), 0.0)
-	return PULL * (1.0 - (s / gap) * (s / gap))
+	var s := least + maxf(v * headway + v * (v - u) / (2.0 * sqrt(pull * ease_)), 0.0)
+	return pull * (1.0 - (s / gap) * (s / gap))
 
 
 ## Through the junction now? line: m to it.
@@ -467,27 +772,106 @@ func _may_enter(t: Trip, line: float, dt: float) -> bool:
 		return false
 	if t.v < 0.5 and line < 3.5:
 		t.stopped += dt
+	var h := t.habits
+	var all_way := false
+	var blinks := false                # red for us, yellow for them
 	match p.rule:
 		Ways.Rule.SIGNAL:
-			var light := ways.graph.light(p.node, p.edge, time)
-			if light == Ways.Graph.Light.RED or (light == Ways.Graph.Light.YELLOW and t.v * t.v / (2.0 * 3.4) < line):
+			match ways.graph.light(p.node, p.edge, time):
+				Light.RED:
+					t.hold = 0.0
+					return false
+				Light.YELLOW:
+					if t.v * t.v / (2.0 * h.yellow) < line:
+						return false
+				Light.GREEN:
+					t.hold += dt
+					if t.stopped > 1.0 and t.hold < h.react * 0.7:
+						return false       # wasn't looking
+				Light.FLASH_RED:
+					all_way = true
+					blinks = not ways.graph.out.has(p.node)
+				Light.DARK:
+					all_way = true
+			if all_way and t.stopped < h.halt * 0.6 and t.scared <= 0.0:
 				return false
 		Ways.Rule.STOP:
-			if t.stopped < 0.5 and t.scared <= 0.0:
+			if control != null and not control.stands(p) and not h.at_home(ways.graph.nodes[p.node].pos):
+				if not t.blind:
+					t.blind = true
+					t.saw = rng.randf() < h.look
+				return _roll_through(t, line)
+			t.blind = false
+			if t.stopped < h.halt and t.scared <= 0.0:
 				return false
+			all_way = p.stops_all
 	# Never into a junction it couldn't get out of.
-	var on: Array[Trip] = _on[turn.to]
-	if not on.is_empty():
-		var o := on[on.size() - 1]
-		if o.s - o.length * 0.5 + o.v * o.v / (2.0 * EASE) < t.length + GAP + GONE:
-			return false
+	t.jam = false
+	if not _room_beyond(t):
+		t.jam = true
+		return false
 	for c in turn.crosses:
 		if int(_held[c]) > 0:
 			return false
+	if all_way and not _our_go(t):
+		return false
 	var gap := 4.5 if t.stopped < 15.0 else 2.6
 	for c in turn.yields:
 		if not _clear(c, gap):
 			return false
+	if blinks:
+		for c in turn.crosses:
+			if ways.graph.light(p.node, c.from.edge, time) == Light.FLASH_YELLOW and not _clear(c, gap):
+				return false
+	return true
+
+
+func _room_beyond(t: Trip) -> bool:
+	var on: Array[Trip] = _on[t.turn.to]
+	if on.is_empty():
+		return true
+	var o := on[on.size() - 1]
+	return o.s - o.length * 0.5 + o.v * o.v / (2.0 * EASE) >= t.length + GAP + GONE
+
+
+## Everybody has to stop here: whoever did so first goes first. Some don't see it that way.
+func _our_go(t: Trip) -> bool:
+	if t.stopped > 24.0 or t.habits.turn < 0.5 and t.stopped > 0.8:
+		return true
+	for q: Ways.Piece in _into.get(t.piece.node, []):
+		if q == t.piece:
+			continue
+		var on: Array[Trip] = _on[q]
+		if on.is_empty():
+			continue
+		var o := on[0]
+		if o.cleared or o.jam or o.turn == null or o.stopped <= t.stopped and not (o.stopped == t.stopped and o.id < t.id) or not t.turn.crosses.has(o.turn):
+			continue
+		return false
+	return true
+
+
+## No sign, and no idea that there should be one: slowly in, with an eye on whoever comes from the right, and maybe on the left.
+func _roll_through(t: Trip, line: float) -> bool:
+	if line > 5.0 + t.v * 0.5:
+		return false
+	if not _room_beyond(t):
+		return false
+	var right := Vector3(-t.dir.z, 0, t.dir.x)
+	for c in t.turn.crosses:
+		if int(_held[c]) > 0 and not (_on[c] as Array[Trip]).is_empty():
+			return false               # somebody is in there right now
+		var on: Array[Trip] = _on[c.from]
+		if on.is_empty() or on[0].turn != c:
+			continue
+		var o := on[0]
+		var s := (c.from.length - o.s) / maxf(o.v, 3.0)
+		var from_right := (o.at - t.at).dot(right) > 0.0
+		if s < 2.6 and (from_right or t.saw) and o.stopped <= 0.0:
+			return false
+	t.wild = time
+	if not trouble.has(t):
+		trouble.append(t)
 	return true
 
 
@@ -499,7 +883,7 @@ func _clear(c: Ways.Piece, seconds: float) -> bool:
 	var o := on[0]
 	if o.turn != c or o.stopped > 0.0:
 		return true
-	if c.from.rule == Ways.Rule.SIGNAL and ways.graph.light(c.from.node, c.from.edge, time) == Ways.Graph.Light.RED:
+	if c.from.rule == Ways.Rule.SIGNAL and ways.graph.light(c.from.node, c.from.edge, time) == Light.RED:
 		return true
 	return c.from.length - o.s > maxf(o.v, 3.0) * seconds
 
@@ -519,6 +903,7 @@ func _go_on(t: Trip) -> bool:
 			t.aside = 0.0
 	else:
 		_choose(t)
+		_plan(t)
 	return true
 
 
@@ -530,6 +915,9 @@ func _let_go(t: Trip) -> void:
 			return
 		_held[h] -= 1
 		t.holds.pop_front()
+	if t.wild >= 0.0 and t.piece != null and (not t.piece.turn and not t.cleared):
+		t.wild = -1.0
+		trouble.erase(t)
 
 
 func _place(t: Trip, dt: float) -> void:
@@ -542,18 +930,26 @@ func _place(t: Trip, dt: float) -> void:
 	t.at = here[0]
 	if t.side != t.aside:
 		var was := t.side
-		t.side = move_toward(t.side, t.aside, minf(t.v * 0.75, 2.2) * dt)
+		t.side = move_toward(t.side, t.aside, minf(maxf(t.v * 0.75, 0.5 if t.aside < t.side else 0.0), 2.2) * dt)
 		if t.v > 0.2 and dt > 0.0:
 			dir = (dir + Vector3(dir.z, 0, -dir.x) * (t.side - was) / (t.v * dt)).normalized()
 	elif t.side == 0.0 and not _round.is_empty():
 		_round.erase(t)
 	if t.side != 0.0:
 		t.at += Vector3(dir.z, 0, -dir.x) * t.side
+	elif t.blink != 0 and t.aside == 0.0:
+		t.blink = 0
+	if t.habits.sway > 0.0 and not t.piece.turn:
+		t.at += Vector3(dir.z, 0, -dir.x) * sin(time * 0.7 + t.id) * t.habits.sway * clampf(t.v * 0.15, 0.0, 1.0)
 	if dt > 0.0 and t.v > 0.3:
 		t.bend = lerpf(t.bend, Vector2(dir.x, dir.z).angle_to(Vector2(t.dir.x, t.dir.z)) / (t.v * dt), 0.4)
 	t.dir = dir
 	var w := t.piece.way if t.piece.turn else (t.turn.way if t.turn != null and t.piece.length - t.s < 38.0 else 0)
 	t.signals = w if t.side == 0.0 and t.aside == 0.0 else (-1 if t.aside != 0.0 else 1)
+	if not t.errand.is_empty() and (t.rest > 0.0 or t.aside == float(t.errand.side)):
+		t.signals = 1 if t.errand.kind in ["bus", "park"] else 2
+	elif t.blink != 0:
+		t.signals = t.blink
 
 
 ## `m` further on along its way, over the end of the piece if it has to.
@@ -577,6 +973,11 @@ func _ahead(t: Trip, m: float) -> Array:
 func _look_out(t: Trip, v: float, dt: float) -> float:
 	var far := v * v / (2.0 * 3.0) + 9.0 + t.length * 0.5
 	var near: Array[Thing] = []
+	for h in halts:
+		if h != t and h.piece == t.piece:
+			for o in h.blocks:
+				if absf(o.at.x - t.at.x) < far + 6.0 and absf(o.at.z - t.at.z) < far + 6.0:
+					near.append(o)
 	for o in things:
 		if absf(o.at.x - t.at.x) < far + 6.0 and absf(o.at.z - t.at.z) < far + 6.0 and absf(o.at.y - t.at.y) < 2.5:
 			near.append(o)
@@ -586,20 +987,26 @@ func _look_out(t: Trip, v: float, dt: float) -> float:
 	var hit := _first(t, near, t.aside, far) if not near.is_empty() else []
 	if hit.is_empty():
 		t.stuck = maxf(t.stuck - dt * 2.0, 0.0)
-		if t.aside != 0.0 and t.duty != 2 and t.pulled <= 0.0 and t.gives <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near):
+		if t.aside != 0.0 and t.errand.is_empty() and t.duty != 2 and t.pulled <= 0.0 and t.gives <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near) and _lane_free(t):
 			t.aside = 0.0
 		return PULL
 	var o: Thing = hit[1]
 	var u := maxf(o.vel.dot(t.dir), 0.0)
-	var gap: float = float(hit[0]) - t.length * 0.5 - o.r - (2.6 if not o.person and u < 0.5 and t.aside == 0.0 else 0.0)      # room to steer out
+	var still := not o.person or near.any(func(x: Thing) -> bool: return not x.person and x.vel.length_squared() < 0.25 and x.at.distance_squared_to(o.at) < 16.0)
+	var gap: float = float(hit[0]) - t.length * 0.5 - o.r - (2.6 + maxf(t.length - 4.8, 0.0) * 1.3 if still and u < 0.5 and t.aside == 0.0 else 0.0)      # room to steer out
+	if o.player and t.duty == 0 and gap < 14.0 and v < t.piece.speed * 0.6:
+		t.anger = minf(t.anger + dt * t.habits.rage * 0.075, 1.2)
+		if t.anger > 1.0 and v < 0.5 and u < 0.5 and gap < 9.0:
+			t.anger = -1.0
+			raged.emit(t, o.id)
 	if v < 0.6 and u < 0.6:
 		t.stuck += dt
-		if t.stuck > (2.2 if o.person else 3.5) and t.horn < -6.0:
+		if t.stuck > t.habits.wait * (0.65 if o.person else 1.0) * (0.4 if t.anger > 0.5 else 1.0) and t.horn < (-6.0 if t.anger < 0.5 else -2.5):
 			t.horn = 0.5
 			honked.emit(t)
 		if t.stuck > (5.0 if t.duty != 2 else 1.2):
 			_go_round(t, near)
-	return _follow(v, u, gap)
+	return _keep(t, v, u, gap)
 
 
 ## A bike coming up from behind, faster than we are, on the side of the center line.
@@ -627,6 +1034,15 @@ func _first(t: Trip, near: Array[Thing], side: float, far: float) -> Array:
 	return []
 
 
+## Nobody of the traffic where it would go back to?
+func _lane_free(t: Trip) -> bool:
+	if t.side > 0.6:
+		for o: Trip in _on[t.piece]:
+			if o != t and o.side < 0.6 and absf(o.s - t.s) < (o.length + t.length) * 0.5 + 1.5:
+				return false
+	return true
+
+
 ## Something still next to it, where it would go back to?
 func _beside(t: Trip, near: Array[Thing]) -> bool:
 	for o in near:
@@ -648,7 +1064,7 @@ func _go_round(t: Trip, near: Array[Thing]) -> void:
 			var from := p.other.length - t.s
 			var free := true
 			for o: Trip in _on[p.other]:
-				free = free and not (o.s > from - 45.0 and o.s < from + 10.0)
+				free = free and not (o.s > from - (45.0 if halts.is_empty() else 75.0) and o.s < from + 10.0)
 			if not free:
 				continue
 		t.aside = to

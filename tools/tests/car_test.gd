@@ -70,7 +70,8 @@ func _in(model: String, preset: String, help: bool = true) -> Cars.Row:
 		cars.remove(id)
 	await _steps(2)
 	var r := cars.add(model, 0, Vector3(0, 0, 0), 0.0)
-	me.put(Vector3(-1.6, 0.05, 0.2))
+	var door: Vector3 = (Models.seats(model)[0] as Dictionary).out
+	me.put(Vector3(-1.6, 0.05, 0.2) if door.z > -1.5 else Vector3(door.x, 0.05, door.z))      # a bus has it at the very front
 	await _steps(30)
 	cmd.buttons = Cmd.B.ENTER
 	await _steps(4)
@@ -82,11 +83,10 @@ func _in(model: String, preset: String, help: bool = true) -> Cars.Row:
 
 func _go() -> void:
 	await _steps(5)
-	await _gearboxes()
-	await _in_and_out()
-	await _hit_by()
-	await _slides()
-	await _laps()
+	var parts := OS.get_cmdline_user_args().slice(1)
+	for p: Array in [["gears", _gearboxes], ["doors", _in_and_out], ["hit", _hit_by], ["slides", _slides], ["laps", _laps]]:
+		if parts.is_empty() or parts.has(p[0]):
+			await (p[1] as Callable).call()
 	Game.close_world()
 	done("CAR")
 
@@ -297,13 +297,15 @@ func _laps() -> void:
 	var out: Array = []
 	var n := 0
 	for id: String in Models.ids():
-		var r := cars.add(id, n, Vector3(WEST + LANE, 5.02, 110.0 - n * 16.0), 0.0)
+		var start := Vector3(WEST + LANE, 5.02, 114.0 - n * 220.0 / Models.ids().size())      # all of them on one side of the block
+		var r := cars.add(id, n, start, 0.0)
 		var p := Pilot.new()
 		p.world = world
 		p.points = line
 		p.laps = true
 		p.top = 12.0
-		p.at = 2 + int(n * 1.333)
+		while line[p.at].z > start.z - 1.0:      # the first point in front of it
+			p.at += 1
 		r.pilot = p
 		out.append([r, p, 0.0, r.at, 0])
 		n += 1

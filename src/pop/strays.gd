@@ -35,6 +35,7 @@ class Stray:
 	var lead := Callable()         # body -> Cmd: somebody else thinks for them
 	var fires := Callable()
 	var n := 0                     # their number in persist.gd, once dead
+	var pose := 0                  # a gesture nobody can ask for, while somebody else thinks for them
 
 var world: Origin
 var players: Players
@@ -149,6 +150,37 @@ func lend(id: int, at: Vector3, yaw: float, vel: Vector3, from: Vector3) -> Body
 	return b
 
 
+## Somebody of the city's with a body and somebody else's plans: a driver who gets out, whoever works in the street.
+func step_out(id: int, at: Vector3, yaw: float, mind: Callable, fires: Callable) -> Stray:
+	if players.strays.has(id) or list.size() >= MOST:
+		return null
+	var s := Stray.new()
+	s.id = id
+	s.from = at
+	s.way = yaw
+	s.lead = mind
+	s.fires = fires
+	var b := Body.new()
+	s.body = b
+	b.world = world
+	b.spots = players.spots
+	world.add_child(b)
+	b.put(at)
+	b.yaw = yaw
+	list.append(s)
+	players.strays[id] = b
+	_tell(s)
+	return s
+
+
+## And away with them: into their car, through a door.
+func send_off(id: int) -> void:
+	for i in list.size():
+		if list[i].id == id and list[i].body.stun < Body.OUT:
+			_drop(i)
+			return
+
+
 func _physics_process(_delta: float) -> void:
 	if left != null and Net.is_host() and Engine.get_physics_frames() % 20 == 0:
 		_lay_out()
@@ -178,6 +210,10 @@ func _physics_process(_delta: float) -> void:
 		if own == null and s.lead.is_valid() and s.body.mode == Body.Mode.GROUND:
 			s.lead = Callable()        # done with that: from here on like anyone
 		s.body.step(own if own != null else _mind(s, at))
+		if own == null:
+			s.pose = 0
+		elif s.pose != 0:
+			s.body.gesture = s.pose
 		if own != null and s.body.shot != null:
 			s.fires.call(s.body)
 	Cost.end(&"strays", t0)

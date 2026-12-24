@@ -24,11 +24,15 @@ class Piece:
 	var edge := -1
 	var node := -1                     # the junction it leads to; a turn: the one it is in
 	var rule := Rule.FREE              # at its end
+	var stops_all := false             # and so do all the others
 	var mouth := false                 # cars come into the map here
 	var ends := false                  # and leave here
 	var mind := 1.0
 	var across := 0.0                  # m from here to the middle of the lane that comes the other way, 0 = there is none
 	var other: Piece = null            # that lane
+	var left: Piece = null             # the lanes beside it that go the same way
+	var right: Piece = null
+	var beside := 0.0                  # m to them
 	# A turn:
 	var from: Piece = null
 	var to: Piece = null
@@ -63,11 +67,18 @@ func _init(g: Graph) -> void:
 	graph = g
 	for l in g.lanes.size():
 		_lane(l)
+	_side_by_side()
 	for p in lanes:
 		_turns_of(p)
 	for p in lanes:
 		p.ends = p.next.is_empty()
 		p.rule = _rule(p)
+	var free: Dictionary = {}          # crossings somebody may drive through
+	for p in lanes:
+		if p.rule != Rule.STOP:
+			free[p.node] = true
+	for p in lanes:
+		p.stops_all = not free.has(p.node)
 	for n: int in at_node:
 		_crossings(at_node[n])
 
@@ -104,6 +115,21 @@ func close() -> void:
 			p.from = null
 			p.to = null
 			p.other = null
+			p.left = null
+			p.right = null
+
+
+## Lanes one can change to.
+func _side_by_side() -> void:
+	for p in lanes:
+		var mine := (graph.edges[p.edge].lanes as Array).filter(func(l: int) -> bool: return int(graph.lanes[l].dir) == int(graph.lanes[p.lane].dir))
+		var k := mine.find(p.lane)
+		if k > 0:
+			p.left = by_lane.get(mine[k - 1])
+		if k < mine.size() - 1:
+			p.right = by_lane.get(mine[k + 1])
+		if mine.size() > 1:
+			p.beside = absf(float(graph.lanes[mine[1]].offset) - float(graph.lanes[mine[0]].offset))
 
 
 func _uses(edge: int) -> bool:

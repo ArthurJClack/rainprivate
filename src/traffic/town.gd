@@ -15,8 +15,14 @@ const Models := preload("res://src/vehicles/models.gd")
 const Driver := preload("res://src/traffic/driver.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Signs := preload("res://src/traffic/control.gd")
+const Works := preload("res://src/traffic/works.gd")
+const Habits := preload("res://src/traffic/habits.gd")
+const Props := preload("res://src/props/props.gd")
+const Strays := preload("res://src/pop/strays.gd")
 const FAR := 150.0                 # m from everybody: told loosely
 const FAR_LOOSE := 1.0
+const BULLET := 150.0              # J that leave a mark on a traffic light
 const LOST := 160.0                # m from everyone where a wreck is cleared away
 const WRECKS := 12                 # more than that and the oldest go sooner
 const SCARE := 45.0                # m a shot is heard by drivers
@@ -30,6 +36,12 @@ var busy := 1.0                    # times the usual traffic; set_busy()
 var night := false                 # lights on
 var weather: Weather = null
 var wrecks: Array = []             # rows with a Driver, or left behind by one
+var props: Props = null            # these three are set before it goes into the tree
+var strays: Strays = null
+var combat: Node = null
+var residents: Node = null         # who drives; src/pop/residents.gd
+var control: Signs = null          # signs and lights, on every machine
+var works: Works = null
 var _sweep := 0.0
 var _still: Dictionary = {}        # car -> [where, its circles], for those that stand
 
@@ -42,9 +54,22 @@ func setup(p_cars: Cars, p_players: Players, roads: Dictionary) -> void:
 
 func _ready() -> void:
 	process_physics_priority = -9      # just before the cars
+	if props != null:
+		control = Signs.new()
+	Net.calls.on(&"lights", _told_lights)
 	if not Net.is_host():
+		if control != null:
+			control.setup(graph, props)
+			Clock.tick.connect(_watch)
 		return
 	traffic = Traffic.new(Ways.new(graph), Game.state.rng.stream("traffic"))
+	if control != null:
+		control.setup(graph, props, traffic.ways)
+		traffic.control = control
+		props.struck.connect(_struck)
+		Clock.tick.connect(_watch)
+		Net.player_ready.connect(_welcome)
+	traffic.who = _who
 	traffic.keeps = func(t: Traffic.Trip) -> bool:
 		var r: Cars.Row = cars.rows.get(t.id)
 		return r != null and (r.keep or not r.riders.is_empty())
@@ -58,6 +83,11 @@ func _ready() -> void:
 	cars.tugged.connect(derail)
 	players.fired.connect(func(_peer: int, _s: Variant, _seen: float) -> void: _shot(_peer))
 	traffic.want = _wanted()
+	if strays != null and props != null:
+		works = Works.new()
+		works.setup(self, props, strays)
+		works.combat = combat
+		add_child(works)
 	_look()
 	traffic.fill()
 	Clock.tick.connect(_tick)
@@ -73,6 +103,9 @@ func ways() -> Ways:
 
 
 func _exit_tree() -> void:
+	Net.calls.off(&"lights")
+	if Clock.tick.is_connected(_watch):
+		Clock.tick.disconnect(_watch)
 	if _ways != null:
 		_ways.close()
 		_ways = null
@@ -80,12 +113,56 @@ func _exit_tree() -> void:
 		Clock.tick.disconnect(_tick)
 		traffic.left.disconnect(_left)
 		traffic.ways.close()
+		traffic.control = null
+		traffic.who = Callable()
 		traffic = null
 
 
 ## What the traffic lights go by, the same on every machine.
 static func now() -> float:
 	return Clock.tick_count * Clock.DT
+
+
+# --------------------------------------------------------------------------------------------------------- signs and lights
+func _watch(_dt: float) -> void:
+	if Clock.tick_count % 8 == 0 and Game.state != null:
+		control.look()
+
+
+## Host: what a crossing's lights do from now on (Ways.Graph.Out).
+func lights(n: int, state: int) -> void:
+	Net.calls.send(&"lights", {n: state})
+
+
+func _told_lights(_from: int, x: Dictionary) -> void:
+	if control != null:
+		for n: int in x:
+			control.say(n, x[n])
+
+
+func _welcome(peer: int) -> void:
+	if peer != Net.my_peer() and not control.said().is_empty():
+		Net.calls.send(&"lights", control.said(), peer)
+
+
+func _struck(i: int, _at: Vector3, energy: float) -> void:
+	if energy > BULLET and control.hurt(i):
+		lights(int(control.posts[i][0]), Ways.Graph.Out.DARK)
+
+
+## Somebody from here who could be driving about right now.
+func _who() -> Dictionary:
+	if residents == null or residents.lives.is_empty():
+		return {}
+	for n in 12:
+		var l: Object = residents.lives[traffic.rng.randi() % residents.lives.size()]
+		if l.one.car != "" and l.mode == 0:          # indoors, as far as anybody can tell
+			var knows: Array = []
+			for door: int in [l.one.home, l.one.work]:
+				if door >= 0:
+					knows.append(residents.walks.door(door))
+			return {"slot": l.one.slot, "age": l.one.age, "traits": l.one.traits, "knows": knows}
+	return {}
 
 
 func _wanted() -> int:
@@ -138,7 +215,7 @@ func _dress(r: Cars.Row, t: Traffic.Trip) -> void:
 		r.q = r.q * Quaternion(Vector3.FORWARD, r.tilt)
 	r.vel = t.dir * t.v
 	r.spin = Vector3.UP * t.bend * t.v
-	r.signals = Cars.F.LEFT if t.signals < 0 else (Cars.F.RIGHT if t.signals > 0 else 0)
+	r.signals = [Cars.F.LEFT, 0, Cars.F.RIGHT, Cars.F.LEFT | Cars.F.RIGHT][t.signals + 1]
 
 
 func _look() -> void:
@@ -158,7 +235,9 @@ func _tick(dt: float) -> void:
 	_in_the_way()
 	if weather != null:                # lights on, and nobody races in a downpour or a fog
 		night = weather.gloomy
+		traffic.wet = float(weather.values.rain)
 		traffic.pace = 1.0 - 0.20 * float(weather.values.rain) - 0.35 * float(weather.values.fog)
+	traffic.hour = fposmod(Clock.game_s / 3600.0, 24.0)
 	traffic.time = now() - dt
 	traffic.step(dt)
 	for t in traffic.trips:
@@ -181,7 +260,7 @@ func _far(at: Vector3) -> bool:
 
 ## Tells everyone only what they couldn't work out from the last word: most of the time it goes straight on.
 func _share(r: Cars.Row, t: Traffic.Trip) -> void:
-	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 1 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 10 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
 	var yaw := atan2(-t.dir.x, -t.dir.z)
 	var due := t.told.is_empty() or int(t.told[5]) != flags
 	if not due:
@@ -208,11 +287,14 @@ func _in_the_way() -> void:
 	for b: Body in players.everyone().values():
 		if b.mode == Body.Mode.RIDE:
 			continue
+		if works != null and works.waves(b):       # they know what they are doing, and so does everybody else
+			continue
 		var o := Traffic.Thing.new()
 		o.at = b.at()
 		o.vel = b.velocity * Vector3(1, 0, 1)
 		o.r = 0.35 if b.mode != Body.Mode.DOWN else 0.7
 		o.person = true
+		o.player = players.bodies.values().has(b)
 		traffic.things.append(o)
 	if players.crowd != null:          # who is on a crossing
 		for m: Array in players.crowd.call(&"crossing"):
@@ -244,6 +326,7 @@ func _in_the_way() -> void:
 			o.vel = r.vel * Vector3(1, 0, 1)
 			o.r = half
 			o.bike = two and k == 0
+			o.player = r.riders.has(0)
 			list.append(o)
 		traffic.things.append_array(list)
 		# One parked by the curb is in nobody's way.
@@ -290,6 +373,10 @@ func derail(r: Cars.Row) -> void:
 	var t: Traffic.Trip = r.trip
 	if t == null:
 		return
+	if works != null and works.carried.has(r.id):      # up on a truck: that is what it hit
+		var truck: Cars.Row = works.carried[r.id][0]
+		works.let_go(r)
+		r = truck
 	r.trip = null
 	traffic.remove(t)
 	traffic.scare(r.at, 14.0)
@@ -301,6 +388,8 @@ func derail(r: Cars.Row) -> void:
 	d.setup(self, r)
 	r.pilot = d
 	wrecks.append(r)
+	if works != null:
+		works.bumped(r)
 
 
 ## A driver found the lane again.

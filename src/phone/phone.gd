@@ -150,7 +150,7 @@ func _welcome(peer: int) -> void:
 
 func _tick(_dt: float) -> void:
 	var n := Clock.tick_count % 30
-	if n >= apps.size() * 3 or n % 3 != 0:      # each in a tick of its own
+	if Game.state == null or n >= apps.size() * 3 or n % 3 != 0:      # each in a tick of its own
 		return
 	var t0 := Cost.begin()
 	apps.values()[n / 3].call(&"second")

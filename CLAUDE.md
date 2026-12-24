@@ -69,4 +69,5 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.13 motorcycles, scooters, bicycles: 19 bikes, leaning, slides, wheelies, coming off (docs/systems/bikes.md; test `bike`; `Models.bike(id)`, `Models.pedal(id)`; `Models.ids()` is cars only).
 2.14 car life: gas, charging, flats, batteries, plates as things, tint, car wash, tickets, the impound lot, glovebox, leaning out (docs/systems/carlife.md; test `car_life`; `Life.through/legible/trouble(r)`, small state in `Row.life`).
 2.15 pickpocketing: wallets, phones, keys that fit the real car and home (docs/systems/pockets.md; test `pickpocket`; `security.car_of(slot)`, `Body.latch`).
+2.16 traffic rules: kinds of drivers, signs and lights as things, tow trucks, crews, an officer in the crossing, road rage, curb parking, buses (docs/systems/traffic.md; test `traffic_rules`; `tools/shots/rules.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

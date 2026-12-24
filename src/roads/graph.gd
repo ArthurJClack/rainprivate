@@ -12,11 +12,10 @@ extends RefCounted
 const Router := preload("res://src/roads/router.gd")
 const CLASSES := "res://data/road_classes.json"
 const HIDDEN := ["tunnel", "portal"]      # decks nothing is drawn for
-const GREEN_S := 18.0
-const YELLOW_S := 3.0
-const RED_S := 1.5                 # everyone red between phases
+const CONTROLS := "res://data/traffic/controls.json"
 
-enum Light { RED, YELLOW, GREEN }
+enum Light { RED, YELLOW, GREEN, FLASH_RED, FLASH_YELLOW, DARK }
+enum Out { WORKS, FLASH, DARK, COP }       # what is wrong with a crossing's lights: all red blinking, nothing, a person instead
 
 static var _classes: Dictionary = {}
 
@@ -24,6 +23,9 @@ var nodes: Array[Dictionary] = []
 var edges: Array[Dictionary] = []
 var lanes: Array[Dictionary] = []
 var closed: Dictionary = {}        # edge -> true
+var out: Dictionary = {}           # node -> Out, where the lights don't work: src/traffic/control.gd
+var night := false                 # small crossings only blink
+static var _plans: Dictionary = {}
 const NEAR := 64.0                 # m, the squares near() sorts the roads into
 var near_box := Rect2i()
 var _near: Dictionary = {}         # square -> [[edge, piece of its line, m along it where that begins]]
@@ -151,11 +153,24 @@ func _signal(n: int) -> void:
 			big += int(String(edges[i].cls) in ["main", "freeway"])
 	if arms.size() < 4 or big < 2 or bool(nodes[n].get("signs", false)):
 		return
+	if _plans.is_empty():
+		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CONTROLS))
+		_plans = all.plans
+		_plans.cop = float(all.cop_green)
 	var axis := heading(arms[0], n)
 	var groups: Dictionary = {}
+	var top := [0, 0]
+	var lead: Dictionary = {}          # edge -> 0 or 1, which of the two in its group goes first in even rounds
+	var seen := [0, 0]
 	for i: int in arms:
 		groups[i] = 0 if absf(heading(i, n).dot(axis)) > 0.7 else 1
-	nodes[n].signal = {"groups": groups, "offset": float(n * 7 % 20)}
+		var k: int = groups[i]
+		lead[i] = seen[k]
+		seen[k] += 1
+		top[k] = maxi(top[k], int(String(edges[i].cls) in ["main", "freeway"]))
+	var plan: Dictionary = _plans["main" if top[0] == top[1] else "side"]
+	nodes[n].signal = {"groups": groups, "offset": float(n * 7 % 20), "lead": lead, "head": float(plan.lead) if seen[0] == 2 and seen[1] == 2 else 0.0,
+		"green": float(plan.green), "yellow": float(plan.yellow), "all": float(plan.green) + float(plan.yellow) + float(plan.all_red), "big": 0 if top[0] > top[1] else (1 if top[1] > top[0] else -1)}
 
 
 ## Flat unit vector along an edge, leaving node n.
@@ -166,16 +181,46 @@ func heading(edge: int, n: int) -> Vector3:
 	return d.normalized()
 
 
-## A pure function of time, so host and clients agree without sending anything.
+## A pure function of time (and of what is broken), so host and clients agree without sending anything.
 func light(n: int, edge: int, time_s: float) -> Light:
 	var s: Dictionary = nodes[n].signal
 	if s.is_empty():
 		return Light.GREEN
-	var phase := GREEN_S + YELLOW_S + RED_S
-	var t := fposmod(time_s + float(s.offset), phase * 2.0) - phase * int((s.groups as Dictionary)[edge])
-	if t < 0.0 or t >= GREEN_S + YELLOW_S:
+	var group := int((s.groups as Dictionary)[edge])
+	if not out.is_empty() and out.has(n):
+		match int(out[n]):
+			Out.FLASH: return Light.FLASH_RED
+			Out.DARK: return Light.DARK
+			Out.COP:                   # one side, then the other, with a moment in between
+				var each: float = _plans.cop
+				var u := fposmod(time_s, each * 2.0) - each * group
+				return Light.GREEN if u >= 2.0 and u < each - 3.0 else (Light.YELLOW if u >= each - 3.0 and u < each else Light.RED)
+	if night and int(s.big) >= 0:
+		return Light.FLASH_YELLOW if group == int(s.big) else Light.FLASH_RED
+	var phase: float = s.all
+	var round_ := time_s + float(s.offset)
+	var t := fposmod(round_, phase * 2.0) - phase * group
+	if t < 0.0 or t >= float(s.green) + float(s.yellow):
 		return Light.RED
-	return Light.GREEN if t < GREEN_S else Light.YELLOW
+	if t < float(s.head) and int(s.lead[edge]) != posmod(floori(round_ / (phase * 2.0)), 2):
+		return Light.RED               # those across go first, and may turn left
+	return Light.GREEN if t < float(s.green) else Light.YELLOW
+
+
+## Green, and nobody comes the other way: a left turn is safe.
+func arrow(n: int, edge: int, time_s: float) -> bool:
+	var s: Dictionary = nodes[n].signal
+	if s.is_empty() or float(s.head) <= 0.0 or out.has(n) or night and int(s.big) >= 0:
+		return false
+	var round_ := time_s + float(s.offset)
+	var t := fposmod(round_, float(s.all) * 2.0) - float(s.all) * int((s.groups as Dictionary)[edge])
+	return t >= 0.0 and t < float(s.head) - 0.5 and int(s.lead[edge]) == posmod(floori(round_ / (float(s.all) * 2.0)), 2)
+
+
+## Do lights tell people on foot when to go? Not where they only blink.
+func phased(n: int) -> bool:
+	var s: Dictionary = nodes[n].signal
+	return not s.is_empty() and (not out.has(n) and not (night and int(s.big) >= 0) or int(out.get(n, 0)) == Out.COP)
 
 
 ## The fastest way from the end of one lane to the end of another, as lanes, both included. Empty = no way.

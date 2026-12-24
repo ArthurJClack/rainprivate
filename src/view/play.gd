@@ -901,6 +901,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("story", story != null and bool(story.me.get("talk", false)))
 	var two := r != null and Cars.Models.bike(r.model)
 	add.call("drive", r != null and r.car != null and not two and not r.car.manual() and _seated > 0.0)
+	add.call("street", r != null and not two and town != null and r.car != null and _seated > 25.0 and r.vel.length() > 4.0)
 	add.call("bike", two and r.car != null and _seated > 0.0)
 	add.call("bike_lean", two and r.car != null and _seated > 14.0 and r.vel.length() > 6.0)
 	add.call("pedal", two and r.car != null and _seated > 8.0 and Cars.Models.pedal(r.model) and not (r.car as Cars.Bike).row.shape.has("stand"))

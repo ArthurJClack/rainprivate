@@ -185,6 +185,8 @@ func _shoulder(z: float) -> float:
 		return lerpf(lerpf(a, 2.0 * b - (a + c) * 0.5, t), lerpf(2.0 * b - (a + c) * 0.5, c, t), t)
 	if z <= float(deck[0]):
 		return s.belt
+	if s.has("flat"):                  # straight down behind the cab
+		return lerpf(s.belt, s.tail, clampf((z - float(deck[0])) / 0.05, 0.0, 1.0))
 	return lerpf(s.belt, float(s.tail) - 0.02, smoothstep(0.0, 1.0, (z - float(deck[0])) / maxf(_back() - float(deck[0]), 0.01)))
 
 
@@ -337,9 +339,11 @@ func _sides(t: SurfaceTool, only: Array, body: bool) -> void:
 ## Hood, trunk lid or bed, roof.
 func _tops(t: SurfaceTool) -> void:
 	_lid(t, _nose(), float(s.cowl[0]) + 0.02, _crown(-1.0), -1.0)
-	if not low:
+	if not low and float(s.cowl[0]) - _nose() > 0.7:
 		_bay(t)
-	if s.has("bed"):
+	if s.has("flat"):
+		_flatbed(t)
+	elif s.has("bed"):
 		_bed(t)
 	elif float(s.deck[0]) < _back() - 0.05:
 		_lid(t, float(s.deck[0]) - 0.02, _back(), 0.02, 1.0 if Dents.trunk(id) else 0.0)
@@ -483,6 +487,30 @@ func _bed(t: SurfaceTool) -> void:
 	_quad(t, Vector3(-w, y, b), Vector3(w, y, b), Vector3(w, _shoulder(_back()), _back()), Vector3(-w, _shoulder(_back()), _back()), Vector3.UP, BLACK, PLAIN, 0.6)
 	_soft()
 	_quad(t, Vector3(-half * 0.93, y, float(s.deck[0]) - 0.02), Vector3(half * 0.93, y, float(s.deck[0]) - 0.02), Vector3(half * 0.93, y, a), Vector3(-half * 0.93, y, a), Vector3.UP, Color.WHITE, PAINT)
+
+
+## A deck to pull a car up on.
+func _flatbed(t: SurfaceTool) -> void:
+	var a := float(s.bed[0])
+	var b := _back() + 0.02
+	var y := float(s.flat)
+	var mid := (a + b) * 0.5
+	var long := b - a
+	_box(t, Vector3(half * 1.96, 0.1, long), Vector3(0, y - 0.05, mid), Color(0.17, 0.175, 0.18), METAL, 0.55)
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.07, 0.09, long), Vector3(k * half * 0.95, y + 0.04, mid), Color.WHITE, PAINT)
+	if low:
+		return
+	for i in 9:                        # ribs across it
+		_box(t, Vector3(half * 1.7, 0.012, 0.05), Vector3(0, y + 0.004, a + long * (i + 0.5) / 9.0), Color(0.08, 0.08, 0.085), METAL, 0.7)
+	# The guard behind the cab, a winch, a box of tools on either side.
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.08, 1.05, 0.08), Vector3(k * half * 0.8, y + 0.5, a + 0.06), BLACK, PLAIN, 0.5)
+		_box(t, Vector3(0.10, 0.34, 0.9), Vector3(k * (half - 0.09), y - 0.34, a + 0.75), Color(0.3, 0.31, 0.32), METAL, 0.4)
+	for k: float in [0.55, 1.0]:
+		_box(t, Vector3(half * 1.66, 0.07, 0.07), Vector3(0, y + k, a + 0.06), BLACK, PLAIN, 0.5)
+	_box(t, Vector3(0.62, 0.24, 0.28), Vector3(0, y + 0.13, a + 0.26), Color(0.04, 0.04, 0.042), PLAIN, 0.6)
+	_box(t, Vector3(0.36, 0.17, 0.17), Vector3(0, y + 0.17, a + 0.28), CHROME * 0.6, METAL, 0.5)
 
 
 # --------------------------------------------------------------------------------------------------------- front and back
@@ -691,6 +719,8 @@ func _house(t: SurfaceTool, g: SurfaceTool, door: int) -> void:
 	var lines: Array = [[float(cowl[0]), float(s.roof[0])]]
 	for i in range(1, d.size()):
 		lines.append([float(d[i]), float(d[i])])
+	for z: float in s.get("windows", []):
+		lines.append([z, z])
 	lines.append([float(deck[0]), float(s.roof[1])])
 	for l: Array in lines:
 		l[1] = clampf(l[1], float(s.roof[0]), float(s.roof[1]))
@@ -873,6 +903,13 @@ func _extras(t: SurfaceTool) -> void:
 		for k: float in [0.0, 1.0]:
 			_box(t, Vector3(0.80, 0.05, 0.05), Vector3(0, clear + 0.22 + k * 0.27, n), BLACK, PLAIN, 0.6)
 		_box(t, Vector3(0.10, 0.12, 0.14), Vector3(-half * 0.93, float(s.belt) + 0.10, float(s.cowl[0]) + 0.16), CHROME, METAL, 0.3)
+	if bool(s.get("amber", false)):        # what shines is src/view/beacons.gd's
+		var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
+		_box(t, Vector3(0.96, 0.03, 0.2), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
+		for k: float in [-1.0, 1.0]:
+			_box(t, Vector3(0.3, 0.1, 0.22), Vector3(k * 0.32, float(s.height) + 0.08, z), AMBER, PLAIN, 0.12)
+	if s.has("band"):
+		_livery(t)
 	if bool(s.get("rack", false)):
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
@@ -880,6 +917,29 @@ func _extras(t: SurfaceTool) -> void:
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
 	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), METAL, 0.05)
 	_box(t, Vector3(0.004, 0.55, 0.004), Vector3(half * 0.8, _shoulder(float(s.cowl[0]) - 0.15) + 0.28, float(s.cowl[0]) - 0.12), BLACK, PLAIN, 0.4)
+
+
+## A city bus: a band along the sides, the box over the windshield with its line, seats and poles.
+func _livery(t: SurfaceTool) -> void:
+	var c := Color(String(s.band)).srgb_to_linear()
+	var y := float(s.belt)
+	var from := float((s.doors as Array)[-1]) + 0.06
+	for k: float in [-1.0, 1.0]:
+		_soft()
+		_quad(t, _side_at(k, from, y - 0.34) + Vector3(k * 0.014, 0, 0), _side_at(k, _back() - 0.55, y - 0.34) + Vector3(k * 0.014, 0, 0), _side_at(k, _back() - 0.55, y - 0.08) + Vector3(k * 0.014, 0, 0), _side_at(k, from, y - 0.08) + Vector3(k * 0.014, 0, 0), Vector3(k, 0, 0), c, PLAIN, 0.35)
+	var z := float(s.roof[0])
+	_box(t, Vector3(half * 1.5, 0.3, 0.14), Vector3(0, float(s.height) - 0.2, z - 0.02), BLACK, PLAIN, 0.3)
+	_box(t, Vector3(half * 1.62, 0.16, 2.2), Vector3(0, float(s.height) + 0.06, z + 5.4), Color(0.5, 0.52, 0.5), PLAIN, 0.7)
+	if low:
+		return
+	for i in 7:                        # the number and where it goes, in dots
+		_box(t, Vector3(0.14 if i != 2 else 0.05, 0.13, 0.01), Vector3(-0.66 + i * 0.22, float(s.height) - 0.2, z - 0.095), Color(0.9, 0.42, 0.03), PLAIN, 0.4)
+	var floor_ := Models.floor_of(id)
+	for i in 6:
+		for k: float in [-1.0, 1.0]:
+			_seat(t, Vector3(k * half * 0.58, floor_, from + 1.0 + i * 0.95), 0.8, false)
+			if i % 2 == 0:
+				_box(t, Vector3(0.035, float(s.height) - floor_ - 0.12, 0.035), Vector3(k * 0.36, (float(s.height) + floor_) * 0.5 - 0.04, from + 0.7 + i * 0.95), Color(0.75, 0.5, 0.05), METAL, 0.35)
 
 
 # ----------------------------------------------------------------------------------------------------- wheels, the rim

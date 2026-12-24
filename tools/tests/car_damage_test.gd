@@ -48,6 +48,8 @@ func _rules() -> void:
 				check(_deepest(d) < 0.03 and d.parts == 0 and d.panes == 0, "%s shrugs off a nudge" % id)
 			elif v == 5.0:
 				check(_deepest(d) > 0.05 and d.part(P.HOOD) != Hang.OFF and d.part(P.WHEEL0) == Hang.ON, "%s gets a dent at 18 km/h and keeps its hood" % id)
+			elif v == 14.0 and float(Models.row(id).shape.back) - float(Models.row(id).shape.nose) > 7.0:
+				check(_deepest(d) > 0.2 and d.parts != 0, "%s is far more car, but takes a beating too (%s)" % [id, say])
 			elif v == 14.0:
 				check(_deepest(d) > 0.3 and d.part(P.HOOD) != Hang.ON and d.part(P.FRONT) == Hang.OFF and d.lamps & 3 == 3 and d.pane(Dents.WIND) != Dents.Pane.WHOLE, "%s is a wreck at 50 km/h into a wall (%s)" % [id, say])
 				check(d.moved(Vector3(0, 0.2, 0.3)).length() < 0.03 and d.part(P.REAR) == Hang.ON and d.lamps & 12 == 0, "%s keeps its cabin and its back" % id)

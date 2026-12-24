@@ -82,11 +82,12 @@ func _go() -> void:
 			continue
 		var a := _car(id, 0, false)
 		var b := _car(id, 1, true)
-		a.position.x = -2.4
+		var far_off := maxf(float(Models.row(id).shape.back) - float(Models.row(id).shape.nose), 5.2) / 5.2      # a bus needs room
+		a.position.x = -2.4 * far_off
 		a.rotation.y = -2.5
-		b.position.x = 2.6
+		b.position.x = 2.6 * far_off
 		b.rotation.y = 0.55
-		cam.position = Vector3(0, 2.3, 11.5)
+		cam.position = Vector3(0, 2.3, 11.5) * far_off
 		cam.look_at(Vector3(0, 0.55, 0))
 		sky.follow(cam.position)
 		await shoot.call("car_" + id)

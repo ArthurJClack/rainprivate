@@ -205,6 +205,15 @@ func take_away(i: int) -> void:
 	_sort_in(i, home[i].origin)
 
 
+## Host: where it belongs again, as good as new.
+func put_back(i: int) -> void:
+	if live.has(i):
+		_drop(i)
+	moved.erase(i)
+	Game.props.drop(i + 1)
+	_sort_in(i, home[i].origin)
+
+
 func _out_of_hands(i: int, peer: int) -> void:
 	var b: Body = players.bodies.get(peer)
 	if b != null and b.holds == i + 1:

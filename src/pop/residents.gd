@@ -927,7 +927,7 @@ func _walk(l: Life, dt: float) -> void:
 func _may_cross(l: Life, link: Walks.Link, s: float) -> bool:
 	if l.tier == Tier.ABSTRACT:
 		return true
-	if not (walks.graph.nodes[link.node].signal as Dictionary).is_empty():
+	if walks.graph.phased(link.node):
 		return walks.walk_sign(link, Town.now(), s)
 	if town == null or town.traffic == null:
 		return true

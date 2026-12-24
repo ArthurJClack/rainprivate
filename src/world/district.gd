@@ -149,12 +149,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		town = Town.new()
 		town.setup(cars, players, players.spots.data.roads)
 		town.weather = weather
+		town.props = props
+		town.strays = strays
+		town.combat = combat
 		to.add_child(town)
 		if players.spots.data.has("blocks"):
 			var places := players.spots.data
 			residents = Residents.new()
 			residents.setup(players, cars, strays, Walks.new(town.graph, places.doors, places.seats, Walks.blocks_of(places)))
 			residents.town = town
+			town.residents = residents
 			left.off_street = residents.walks.off
 			residents.weather = weather
 			var inside := Rooms.of(places, doors)

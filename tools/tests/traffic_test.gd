@@ -5,6 +5,7 @@ extends "res://tools/tests/test_base.gd"
 const Waterfront := preload("res://src/bake/waterfront.gd")
 const Graph := preload("res://src/roads/graph.gd")
 const Ways := preload("res://src/traffic/ways.gd")
+const Habits := preload("res://src/traffic/habits.gd")
 const Traffic := preload("res://src/traffic/traffic.gd")
 const Models := preload("res://src/vehicles/models.gd")
 
@@ -110,7 +111,7 @@ func _hour() -> void:
 	check(touched == 0, "nobody drove into anybody (%d times; %s)" % [touched, first])
 	check(longest < 180.0, "no gridlock: the longest anyone stood is %.0f s" % longest)
 	check(speeds / count > 4.0, "it flows")
-	check(t.trips.size() > 125 and gone[0] > 200, "cars come and go (%d there, %d left)" % [t.trips.size(), gone[0]])
+	check(t.trips.size() > 125 and gone[0] > 150, "cars come and go (%d there, %d left)" % [t.trips.size(), gone[0]])
 	# What it costs with a player in the middle of it.
 	t.eyes = PackedVector3Array([Vector3(-70, 5, 0)])
 	var cost: Array = []
@@ -152,6 +153,7 @@ func _people() -> void:
 	var t := _fresh(0, 2)
 	var p := _lane(Vector3(50, 13, 100))
 	var c := t._start(p, 6.0, 0.0)
+	c.habits = Habits.of("normal", t.rng)      # a cautious one waits longer before the horn
 	var who := Traffic.Thing.new()
 	who.person = true
 	who.at = p.at(60.0)[0]

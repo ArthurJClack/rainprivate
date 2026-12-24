@@ -9,7 +9,7 @@
   given out, and nobody gets one that crosses another's**, so traffic can't crash into itself. Never into a junction there is no way out of.
 - `src/traffic/town.gd`: gives each trip a row in `src/vehicles/cars.gd`. `set_busy(0)` empties the streets (most tests do).
 - `src/traffic/driver.gd`: the driver after a crash.
-- `src/view/signals.gd`: the lamps. Lights are a function of `Clock.tick_count`, so nothing is sent. Which crossings have them: `_has_lights()` in
+- `src/view/signals.gd`: the lamps, four a post: two heads, the green arrow, walk or a hand. Lights are a function of `Clock.tick_count`, so nothing is sent. Which crossings have them: `_has_lights()` in
   `src/bake/waterfront.gd`; the others have stop signs for whoever comes off the street.
 
 **On rails and off**: a trip follows its line exactly and costs next to nothing. Near a player it has a car like any other, frozen. When one is about to
@@ -27,5 +27,34 @@ Traffic isn't saved.
 
 Tests: `traffic` (an hour of it: no collisions, no gridlock), `town` (real streets, a crash, two games). Pictures: `tools/shots/traffic.tscn`.
 
-Not here yet: taking a car from its driver, drivers who get out or come after you, calling the police, changing lanes, alleys and the ferry
-lanes, lights that people walking obey.
+# The rules of the road
+
+- `data/traffic/drivers.json`: kinds of drivers (cautious, aggressive, distracted, drunk at night, elderly, learner, tourist): gap, speed, how long
+  they take to react, how patient they are, whether they brake for amber. `src/traffic/habits.gd` rolls one for each trip.
+- `data/traffic/controls.json`: how long lights take, how soon help comes, how many park, deliver or are from elsewhere.
+- `src/traffic/control.gd`: which signs stand and which lights work, from what became of the props. On every machine, so nothing extra is sent for signs.
+- `src/traffic/works.gd` (host): everybody who leaves a car, tow trucks, sign crews, the officer in the crossing, curb places, bus stops.
+- `data/traffic/lines.json`: what they say.
+
+**Signs are things.** A stop sign somebody ran over is not there, for a driver from elsewhere: they slow down a bit and roll through, yielding to the
+right. Whoever lives here stops anyway. `visitors` is how many are from elsewhere; `habits.slot` is the resident at the wheel, -1 for somebody from elsewhere.
+
+**Lights** (`Graph.Light`, `Graph.Out`): a post that is down, or shot `shots` times, is dark, and then everybody stops and goes in turn. At night the
+small crossings blink. A left turn gets an arrow at the start of its side's green. After `cop` seconds an officer comes to a dark one if it is a big
+crossing or a busy hour, stands in the middle and lets one side go at a time, until the crew has it working again (`crew`).
+
+**Jobs** (`Works.Job`): `tow` for a wreck in the street, `fix` for a sign or a light, `cop` for a dark crossing. The truck starts out of sight, drives
+there like everybody else with its amber lights on, stops, and somebody gets out and does it. The flatbed winches the wreck up and drives off with it;
+hit it and the wreck comes off. All of them are cars you can steal and people you can talk to or rob.
+
+**Crashes and tempers**: two who ran into each other get out, have a word and swap papers. A car whose driver is out has its key in it. Stand in front of
+a car, or sit in its way, and they honk, come closer, and the hotheads get out (`Works._raged`).
+
+**The curb**: some look for a place, back in, get out and go through a door; others come out of one and drive off. A parked one is in the save, a driving
+one isn't. Vans stop in the second row for a delivery, buses at every shelter. Everybody slows down past a wreck.
+
+A person who left their car is a stray (`strays.step_out`) with a list of steps, see `Works.Person`. They need `Stray.pose` for what their arms do.
+
+Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash steal rage curb bus guest`). Pictures: `tools/shots/rules.tscn`.
+
+Not here yet: railway crossings (the map has no rails), people who get on and off the bus, the ferry lanes, alleys.

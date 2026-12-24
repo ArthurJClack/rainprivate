@@ -114,6 +114,10 @@ func _drivers() -> void:
 func _someone(id: int) -> Dictionary:
 	var n := Ids.number_of(id) * 7 + 11
 	var r: Cars.Row = fleet.cars.rows.get(id)
+	if r != null and Cars.Models.row(r.model).has("works") and String(Cars.Models.row(r.model).works) != "bus":
+		var vest := Outfit.dressed(n, "dock").duplicate()
+		Outfit.put(vest, "hi_vis")
+		return Outfit.look(n, vest)
 	if r == null or not Cars.Models.bike(r.model):
 		return Person.outfit(n)
 	var wear := Outfit.dressed(n).duplicate()

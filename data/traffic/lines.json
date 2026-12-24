@@ -1,0 +1,14 @@
+{
+	"_schema": "What people say in the street about traffic (src/traffic/works.gd). crash = getting out after two cars met, answer = the other one, look = somebody ran into them, rage = you were in their way too long, car = the same when you sit in yours, enough = they let it go, theft = their car drives off without them, tow / fix / cop = whoever came to clear up, done = when that is over.",
+	"crash": ["Oh come on. You see that sign?", "Did you even look?", "My insurance is gonna love this.", "Seriously? On a Tuesday?", "You okay? Your car isn't.", "Look at this. Look at this!"],
+	"answer": ["There was no sign, I swear.", "I thought I had it.", "Okay, okay. You got a pen?", "Yeah, that one's on me.", "It was like that before.", "Let's just swap numbers."],
+	"look": ["You just hit my car!", "Are you kidding me?", "That's a new bumper, pal.", "Hey! Who taught you to drive?", "I felt that in my teeth."],
+	"rage": ["Get out of the road!", "You wanna stand there? I'll help you lie there.", "Move! Move!", "I've been behind you for a week!", "What is your problem?"],
+	"car": ["Green means go!", "Out of the car. Let's talk.", "You parked here? HERE?", "Drive the thing or get out of it!", "I got places to be, man!"],
+	"enough": ["Not worth it.", "Unbelievable.", "Learn to drive.", "Whatever. I'm late."],
+	"theft": ["That's my car! Hey!", "No no no. Come back!", "You have got to be kidding me.", "Somebody call the cops!"],
+	"tow": ["Yep. That's not driving home.", "Stand back, she's coming up.", "Third one today.", "Winch is hot, watch your fingers."],
+	"fix": ["Every week, same sign.", "Back up it goes.", "Somebody hates this pole.", "Lights on in a minute."],
+	"cop": ["You, stop. You, go. Come on, come on.", "Keep it moving.", "Eyes on me, not the light.", "Lights are out, folks. Take turns."],
+	"done": ["All set.", "That'll hold. For a day.", "Have a good one."]
+}

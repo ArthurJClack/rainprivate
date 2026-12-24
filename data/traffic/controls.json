@@ -1,0 +1,17 @@
+{
+	"_schema": "Lights and signs (src/traffic/control.gd, src/roads/graph.gd). plans: green / yellow / all_red = s; lead = s one side goes alone at the start of its green, so it can turn left (the sides take turns). A crossing of two main roads has `main`, all others `side`. night = [from, to] hours in which the lights of `side` crossings only flash: yellow for the bigger road, red for the other. knows = m from home or work within which a driver knows a crossing and stops without a sign. visitors = share of drivers who live nowhere near. shots = bullets into a traffic light until the whole crossing is dark. cop = s until somebody directs traffic at a dark crossing (cop_busy = share of the traffic of the busiest hour from which it is worth it, a crossing of two main roads always is), cop_far = m a player may be off, cop_green = s he gives each side. crew = s until the city comes to fix what is down (one at a time), crew_for = s it takes, tow = s a wreck stands before the tow truck is sent, tow_for = s that takes, work_far = m from a player within which one sees them come (further off it is just done). slow_look = m past a wreck people slow down to look, slow_to = to this share of their speed. deliver = share of vans that stop in the street, deliver_for = s. park = share of drivers who are looking for a place at the curb, for_door = s it takes to get out. bus = one bus for so many cars, bus_for = s at a stop. trade = s two drivers stand and talk after a crash.",
+	"plans": {
+		"main": {"green": 18.0, "yellow": 3.0, "all_red": 1.5, "lead": 5.0},
+		"side": {"green": 18.0, "yellow": 3.0, "all_red": 1.5, "lead": 4.0}
+	},
+	"night": [23, 5],
+	"knows": 500.0, "visitors": 0.28,
+	"shots": 3,
+	"cop": 70.0, "cop_busy": 0.7, "cop_far": 260.0, "cop_green": 14.0,
+	"crew": 150.0, "crew_for": 14.0, "tow": 45.0, "tow_for": 12.0, "work_far": 170.0,
+	"slow_look": 26.0, "slow_to": 0.5,
+	"deliver": 0.35, "deliver_for": [22, 55],
+	"park": 0.10, "for_door": 1.4,
+	"bus": 26, "bus_for": [7, 13],
+	"trade": [14, 26]
+}

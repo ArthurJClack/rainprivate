@@ -290,7 +290,17 @@ func _away() -> void:
 	var c: Book.Case = police.book.cases[0] if not police.book.cases.is_empty() else null
 	if c == null:
 		return
-	me.put(Vector3(50, 13.2, -360))
+	# Another car may be on its way there from anywhere: to where the closest one is farthest off.
+	var to := Vector3(50, 13.2, -360)
+	var most := 0.0
+	for p: Vector3 in [Vector3(50, 13.2, -360), Vector3(50, 13.2, 330), Vector3(-195, 4.2, -330), Vector3(-195, 4.2, 330)]:
+		var least := INF
+		for e: Array in police._eyes():
+			least = minf(least, (e[2] as Vector3).distance_to(p))
+		if least > most:
+			most = least
+			to = p
+	me.put(to)
 	await _until(func() -> bool: return c.state == Book.State.SEARCH, 8.0)
 	check(c.state == Book.State.SEARCH, "out of sight they start to look")
 	await _until(func() -> bool: return police.heat_of(1) == 0, 60.0)

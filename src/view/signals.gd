@@ -1,12 +1,24 @@
 extends MultiMeshInstance3D
-## The lamps of the traffic lights: one lit square in each head, moved to the color it has now. The posts are props
+## The lamps of the traffic lights: one lit square in each head, moved to the color it has now, a
+## green arrow while those across have to wait, a hand or somebody walking for people on foot. The posts are props
 ## ("signal" in data/props.json); one that was knocked down is dark. Child of the floating origin.
 
 const Graph := preload("res://src/roads/graph.gd")
 const Props := preload("res://src/props/props.gd")
 const Origin := preload("res://src/world/origin.gd")
+const Signs := preload("res://src/traffic/control.gd")
 const HEADS := [Vector3(-4.2, 5.1, 0.145), Vector3(0, 3.0, 0.385)]
-const COLORS := {Graph.Light.RED: Color(0.95, 0.03, 0.02), Graph.Light.YELLOW: Color(0.95, 0.42, 0.02), Graph.Light.GREEN: Color(0.03, 0.75, 0.30)}
+const ARROW := Vector3(-4.55, 4.78, 0.13)
+const WALK := Vector3(-0.35, 2.42, 0)        # looks at who comes across this arm
+const COLORS := [Color(0.95, 0.03, 0.02), Color(0.95, 0.42, 0.02), Color(0.03, 0.75, 0.30)]      # alpha: which shape
+const GO := Color(0.03, 0.75, 0.30, 0.75)
+const STAY := Color(0.95, 0.30, 0.02, 0.5)
+const WALKS := Color(0.85, 0.9, 0.95, 0.25)
+const EACH := 4                    # lamps a post
+const RED := 0
+const YELLOW := 1
+const GREEN := 2
+const NONE := 3
 const STEP := 0.32                 # m between lamps
 
 var world: Origin
@@ -19,7 +31,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for i in props.list.size():
 		if String(props.list[i][0]) == "signal":
-			var p := arm_of(graph, props.home[i])
+			var p := Signs.arm_of(graph, props.home[i])
 			if not p.is_empty():
 				posts.append([i, p[0], p[1], -1])
 	var mm := MultiMesh.new()
@@ -28,7 +40,7 @@ func _ready() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.28, 0.28)
 	mm.mesh = quad
-	mm.instance_count = posts.size() * HEADS.size()
+	mm.instance_count = posts.size() * EACH
 	multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/render/signal.gdshader")
@@ -41,39 +53,49 @@ func _ready() -> void:
 			p[3] = -1)
 
 
-## Whose light a post is: [node, edge]. The lamps look at the traffic that comes in by that edge.
-static func arm_of(g: Graph, home: Transform3D) -> Array:
-	var best := 24.0
-	var n := -1
-	for k in g.nodes.size():
-		var d := (g.nodes[k].pos as Vector3).distance_to(home.origin)
-		if d < best and not (g.nodes[k].signal as Dictionary).is_empty():
-			best = d
-			n = k
-	if n < 0:
-		return []
-	for e: int in g.nodes[n].edges:
-		if g.heading(e, n).dot(home.basis.z) > 0.9:
-			return [n, e]
-	return []
+## What a post shows: lamp | arrow << 2 | walk (0 nothing, 1 a hand, 2 somebody walking) << 3.
+static func shows(g: Graph, n: int, edge: int, t: float) -> int:
+	var state := int(g.out.get(n, Graph.Out.WORKS))
+	if state in [Graph.Out.DARK, Graph.Out.COP]:
+		return NONE
+	var on := fposmod(t, 1.0) < 0.55
+	var now := g.light(n, edge, t)
+	var lamp := NONE
+	match now:
+		Graph.Light.FLASH_RED: lamp = RED if on else NONE
+		Graph.Light.FLASH_YELLOW: lamp = YELLOW if on else NONE
+		Graph.Light.RED: lamp = RED
+		Graph.Light.YELLOW: lamp = YELLOW
+		Graph.Light.GREEN: lamp = GREEN
+	var walk := 0
+	if g.phased(n):                    # across this arm, while its cars stand
+		walk = 1
+		if now == Graph.Light.RED:
+			walk = 2 if g.light(n, edge, t + 7.0) == Graph.Light.RED else int(on)
+	return lamp | int(g.arrow(n, edge, t)) << 2 | walk << 3
 
 
 func update() -> void:
 	var t := Clock.tick_count * Clock.DT
 	for k in posts.size():
 		var p: Array = posts[k]
-		var now: int = graph.light(p[1], p[2], t)
+		var now := shows(graph, p[1], p[2], t)
 		if props.moved.has(p[0]) or Game.props.has(int(p[0]) + 1):
-			now = -2
+			now = NONE
 		if now == int(p[3]):
 			continue
 		p[3] = now
 		var home: Transform3D = props.home[p[0]]
-		for h in HEADS.size():
-			var i := k * HEADS.size() + h
-			if now < 0:
-				multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.DOWN * 500.0))
-				continue
-			var at := home * ((HEADS[h] as Vector3) + Vector3.UP * STEP * (now - 1) * -1.0)
-			multimesh.set_instance_transform(i, Transform3D(home.basis, world.from_world(at.x, at.y, at.z)))
-			multimesh.set_instance_color(i, COLORS[now])
+		var lamp := now & 3
+		for h in 2:
+			_lamp(k * EACH + h, home * Transform3D(Basis(), (HEADS[h] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp] if lamp != NONE else Color.BLACK, lamp != NONE)
+		_lamp(k * EACH + 2, home * Transform3D(Basis(), ARROW), GO, now & 4 != 0)
+		_lamp(k * EACH + 3, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), WALK), STAY if now >> 3 == 1 else WALKS, now >> 3 != 0)
+
+
+func _lamp(i: int, at: Transform3D, color: Color, on: bool) -> void:
+	if not on:
+		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.DOWN * 500.0))
+		return
+	multimesh.set_instance_transform(i, Transform3D(at.basis, world.from_world(at.origin.x, at.origin.y, at.origin.z)))
+	multimesh.set_instance_color(i, color)
