@@ -24,6 +24,7 @@ class Way extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
+		RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), false)
 		if points.size() > 1:
 			draw_polyline(points, WAY, 6.5)
 			draw_circle(points[-1], 3.25, WAY)
@@ -42,6 +43,8 @@ func show_at(center: Vector2, yaw: float, zoom: float, mid: Vector2) -> void:
 
 
 func _draw() -> void:
+	# A Control is only drawn while its own rect is on the screen, and ours is a point: the middle of the world.
+	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), false)
 	var land: Array = places.get("land", [])
 	draw_rect(Rect2(-FAR, -FAR, FAR * 2.0, FAR * 2.0), SEA if not land.is_empty() else LAND)
 	for i in land.size():
