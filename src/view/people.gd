@@ -3,6 +3,8 @@ extends Node3D
 ## Child of the floating origin.
 
 const Masks := preload("res://src/clothing/masks.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
+const Outfit := preload("res://src/clothing/outfit.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -16,8 +18,11 @@ const Cast := preload("res://src/story/cast.gd")
 const Officer := preload("res://src/police/officer.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
+static var CLEAN := PackedFloat32Array([0, 0, 0, 0])
 const AHEAD := 0.25                # s a course is followed without news
 
+var clothes: Clothes = null         # who changes when
+var trying := PackedByteArray()    # what our own player holds up in front of a mirror (src/ui/wardrobe.gd)
 var mates: Dictionary = {}         # car -> who sits beside whoever drives it: src/story/intro.gd
 var world: Origin
 var players: Players
@@ -37,6 +42,8 @@ func _ready() -> void:
 		for id: int in _at:
 			_at[id][0] += by
 		crowd.shift(by))
+	if clothes != null:
+		clothes.changed.connect(crowd.redress)
 	add_child(crowd)
 	crowd.made.connect(_name)
 
@@ -66,6 +73,8 @@ func update(delta: float) -> void:
 	for id: int in shown:
 		if not Players.is_city(id):
 			(shown[id] as Person).bandana(Masks.on.has(id))
+		var s: PackedFloat32Array = Clothes.soiled.get(id, CLEAN)
+		(shown[id] as Person).soil(s[0], s[1], s[2], s[3])
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
@@ -114,15 +123,22 @@ func _outfit(id: int) -> Dictionary:
 		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST, WEARS[clampi(r.color, 0, 2)] if r != null else "city")
 	if Cast.is_one(id) and bool(Person.Outfit._cast()[Cast.role_of(id)].get("uniform", false)):
 		return Person.Outfit.uniform(Person.Outfit.number_of(id))
-	if Players.is_city(id):
-		return Person.outfit(Person.Outfit.number_of(id))
-	return Person.outfit(Players.peer_of(id))
+	if not trying.is_empty() and id == Players.id_of(Net.my_peer()):
+		return Outfit.look(Outfit.number_of(id), trying)
+	return Clothes.look(id)
+
+
+## Our own, in something else for a moment. Empty: in what they wear.
+func try_on(wear: PackedByteArray) -> void:
+	if wear != trying:
+		trying = wear
+		crowd.redress(Players.id_of(Net.my_peer()))
 
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
 		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
-		"gun": _shown(b.arms.gun()), "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
+		"gun": _shown(b.arms.gun()), "back": b.back, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 
 
@@ -149,7 +165,7 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5] & 15, "kick": (x[5] >> 4) / 15.0, "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
-		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
+		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "back": Players.Arms.Guns.id_of(x[11]) if x[11] != 0 else "", "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
 	if mode == Body.Mode.RIDE and fleet != null:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)

@@ -415,6 +415,7 @@ func _strip() -> bool:
 	_drive(r, x[2], 16.0)
 	await _until(func() -> bool: return r.vel.length() > 10.0, 10.0)
 	var c := _after(f, 3, [x[0][0]], r)
+	police.pursuit._wait[c] = 0.0      # somebody thinks of it before the other one has turned round
 	var most := [0]
 	await _until(func() -> bool:
 		if Engine.get_process_frames() % 100 == 0:
@@ -467,7 +468,7 @@ func _across() -> bool:
 	await _until(func() -> bool: return x[0][0].row.car != null, 5.0)
 	_drive(r, x[2], 16.0)
 	await _until(func() -> bool: return r.vel.length() > 10.0, 10.0)
-	_after(f, 4, [x[0][0]], r)
+	police.pursuit._wait[_after(f, 4, [x[0][0]], r)] = 0.0
 	var u: Police.Unit = x[0][1]
 	await _until(func() -> bool: return u.state == S.HOLD and float(u.hold.set) >= 0.0, 40.0)
 	if u.state != S.HOLD or float(u.hold.set) < 0.0:

@@ -38,7 +38,7 @@ const TUG := 5                     # a gesture nobody chooses: pulling a driver 
 const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
 const WIRES := 13                  # under the dash
-const LOOKS := 11                  # bytes of looks()
+const LOOKS := 12                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
 
 var world: Origin
@@ -308,7 +308,7 @@ static func doing(b: Body) -> int:
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
 
 
-## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun].
+## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun, gun on the back].
 static func looks(b: Body) -> PackedByteArray:
 	var x := PackedByteArray()
 	x.resize(LOOKS)
@@ -322,6 +322,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
 	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
+	x.encode_u8(11, maxi(Arms.Guns.number(b.back), 0) if b.back != "" else 0)
 	return x
 
 

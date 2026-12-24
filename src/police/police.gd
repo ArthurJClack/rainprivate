@@ -31,6 +31,7 @@ const LINES := "res://data/police/lines.json"
 const NEAR := 140.0                # m from a player within which officers get out; further off they only sit there
 const WATCH := 6                   # ticks between two looks of the same pair of eyes
 const FAR := 75.0                  # m from everyone where nobody misses a body
+const LET_GO := 15                 # steps without a hand on them before cuffs count for nothing
 const JAIL := 3.0                  # s between the cuffs and the station's door
 const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
@@ -102,7 +103,8 @@ var _heats: Dictionary = {}        # person id -> [the same for each agency]
 var _saw: Dictionary = {}          # person id -> when an officer last had them in sight, s
 var _calm: Dictionary = {}         # person id -> s they have stood still with empty hands
 var _cuff: Dictionary = {}         # person id -> s
-var _held: Dictionary = {}         # person id -> true, this step
+var _held: Dictionary = {}         # person id -> the step an officer last had a hand on them
+var _step := 0                     # of the officers on foot: ticks can come in bunches between two of them
 var _jail: Dictionary = {}         # person id -> s until the station
 var _out_of: Dictionary = {}       # person id -> number of the agency that has them
 var _fallen: Array = []            # [id, body, s]: officers who won't get up
@@ -578,12 +580,12 @@ func line_free(o: Officer, from: Vector3, dir: Vector3, b: Body) -> bool:
 func hold(o: Officer, t: Dictionary, dt: float) -> void:
 	var b: Body = t.body
 	var id := int(t.id)
-	if _held.has(id) or b.mode != Body.Mode.DOWN and Vector2(b.velocity.x, b.velocity.z).length() > 1.4:
+	if int(_held.get(id, -1)) == _step or b.mode != Body.Mode.DOWN and Vector2(b.velocity.x, b.velocity.z).length() > 1.4:
 		return
-	_held[id] = true
+	_held[id] = _step
 	if not _cuff.has(id):
 		_say([null, o], "cuff")
-	_cuff[id] = float(_cuff.get(id, 0.0)) + dt
+	_cuff[id] = float(_cuff.get(id, 0.0)) + dt * 0.5
 	if float(_cuff[id]) >= float(row_of(o).cuff):
 		_arrest(id, b, (o.unit as Unit).force)
 
@@ -597,12 +599,12 @@ func tackle(o: Officer, t: Dictionary) -> void:
 func at_door(o: Officer, t: Dictionary, dt: float) -> void:
 	var b: Body = t.body
 	var id := int(t.id)
-	if b.velocity.length() > 1.5 or _held.has(id):
+	if b.velocity.length() > 1.5 or int(_held.get(id, -1)) == _step:
 		return
-	_held[id] = true
+	_held[id] = _step
 	if not _cuff.has(id):
 		_say([null, o], "out")
-	_cuff[id] = float(_cuff.get(id, 0.0)) + dt
+	_cuff[id] = float(_cuff.get(id, 0.0)) + dt * 0.5
 	if float(_cuff[id]) > 1.4:
 		_cuff[id] = 0.05
 		var push := (o.body.at() - b.at()) * Vector3(1, 0, 1)
@@ -677,11 +679,11 @@ func _tick(dt: float) -> void:
 	var t := now()
 	_watch()
 	for id: int in _cuff.keys():
-		if not _held.has(id):
+		if _step - int(_held.get(id, -99)) > LET_GO:
 			_cuff[id] = float(_cuff[id]) - dt * 1.5
 			if float(_cuff[id]) <= 0.0:
 				_cuff.erase(id)
-	_held.clear()
+				_held.erase(id)
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
 		var id := Players.id_of(peer)
@@ -789,11 +791,12 @@ func about(peer: int) -> Array:
 		if c == null:
 			continue
 		var list: Array = []
-		for k: String in ["face", "top", "pants", "hat", "bag", "build", "hair", "beard"]:
+		for k: String in ["face", "top", "pants", "blood", "hat", "bag", "build", "hair", "beard"]:
 			if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k == "hat" and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
 				continue
-			var t: String = {"face": "your face", "top": "%s jacket", "pants": "%s jeans", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
-			list.append([t % c.desc[k] if t.contains("%s") else t, looks.get(k) == c.desc[k]])
+			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
+			var w := Memory.wearing(c.desc).trim_prefix("a ").trim_prefix("an ") if k == "top" else String(c.desc[k]) if k != "face" and k != "beard" else ""
+			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat)])
 		if not c.car.is_empty():
 			list.append([Radio.car_words(c.car), c.car == car])
 		if not c.plates.is_empty():
@@ -958,7 +961,7 @@ func _seconds(u: Unit, to: Vector3) -> float:
 		return u.row.at.distance_to(to) / 12.0 + 10.0
 	var end := _lane_near(to, false)
 	var t: Town.Traffic.Trip = u.row.trip
-	var from: Ways.Piece = t.piece.to if t.piece.turn else t.piece
+	var from: Ways.Piece = t.piece.to if t.piece.turn else (t.turn.to if t.cleared and t.turn != null else t.piece)      # it is going round that corner now
 	if end.is_empty() or from == null:
 		return INF
 	var sum := 0.0
@@ -1626,6 +1629,7 @@ func _physics_process(_delta: float) -> void:
 	if not Net.is_host() or units.is_empty():
 		return
 	var t0 := Cost.begin()
+	_step += 1
 	for u in units:
 		for o in u.crew:
 			if o.body == null:

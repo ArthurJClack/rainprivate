@@ -16,6 +16,7 @@ const StoryHud := preload("res://src/ui/story_hud.gd")
 const TheftHud := preload("res://src/ui/theft_hud.gd")
 const Hints := preload("res://src/ui/hints.gd")
 const Pause := preload("res://src/ui/pause.gd")
+const Wardrobe := preload("res://src/ui/wardrobe.gd")
 const SHOW := ["full", "less", "none"]
 
 var gun := Gun.new()
@@ -31,12 +32,14 @@ var big := BigMap.new()
 var story := StoryHud.new()
 var theft := TheftHud.new()
 var hints := Hints.new()
+var wardrobe := Wardrobe.new()
 var pause := Pause.new()
+var _bare := false
 
 
 func _ready() -> void:
 	pause.hints = hints
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, big, pause]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints, big, wardrobe, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -58,6 +61,17 @@ func next() -> void:
 	Settings.put("hud/show", SHOW[posmod(SHOW.find(String(Settings.value("hud/show"))) + 1, SHOW.size())])
 
 
+## Only the wardrobe, while it is open.
+func bare(on: bool) -> void:
+	if on == _bare:
+		return
+	_bare = on
+	apply()
+	if on:
+		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, theft, story, hints]:
+			c.visible = false
+
+
 ## The guns are away at the wheel, and with the HUD off.
 func show_gun(on: bool) -> void:
-	gun.visible = on and String(Settings.value("hud/show")) != "none"
+	gun.visible = on and not _bare and String(Settings.value("hud/show")) != "none"

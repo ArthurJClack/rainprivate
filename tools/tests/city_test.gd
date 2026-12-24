@@ -7,6 +7,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
 const Players := preload("res://src/actors/players.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Days := preload("res://src/pop/days.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -189,7 +190,10 @@ func _guest_sees(me: Body) -> void:
 	for d: Variant in x.open:
 		same += int(folk.open.has(int(d)))
 	check((x.open as Array).size() > 5 and same >= (x.open as Array).size() - 1 and absi(folk.open.size() - same) <= 1, "and the same shops open (%d, %d here)" % [(x.open as Array).size(), folk.open.size()])
-	check(int(x.outfits) > 10, "dressed the same (%d)" % int(x.outfits))
+	var dressed := 0
+	for id: String in x.outfits:
+		dressed += int(Clothes.says(int(id)) != {} and str(Clothes.says(int(id))) == String(x.outfits[id]))
+	check(dressed > 10 and dressed >= (x.outfits as Dictionary).size() - 2, "dressed the same (%d of %d)" % [dressed, (x.outfits as Dictionary).size()])
 
 
 func _guest() -> void:
@@ -213,10 +217,10 @@ func _guest() -> void:
 				var p := Game.people.position(id, tick)
 				all.append([str(id), p[0], p[1], p[2]])
 		looks.append([tick, all])
-	var dressed := 0
+	var dressed := {}
 	for id: int in Game.people.ids():
 		if Players.is_city(id):
-			dressed += int(play.people._outfit(id) == play.people.Person.outfit(Residents.Ids.number_of(id) * 13 + 5))
+			dressed[str(id)] = str(Clothes.says(id))
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"looks": looks, "open": play.residents.open.keys(), "outfits": dressed}))
 	f.close()

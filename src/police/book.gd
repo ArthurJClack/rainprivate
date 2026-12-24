@@ -7,6 +7,7 @@ extends RefCounted
 ##   suspects           player characters an officer has picked out, and everyone in the car with them
 
 const Memory := preload("res://src/pop/memory.gd")
+const Senses := preload("res://src/pop/senses.gd")
 const Dossier := preload("res://src/police/dossier.gd")
 const MOST := 6                    # heat goes from 1 to this
 const FIT := 3                     # things that have to be right for a stranger to be taken for the one they want
@@ -123,7 +124,7 @@ func learn(c: Case, crime: Dictionary) -> void:
 ## Could two descriptions be of one person? Nothing that both have may differ.
 static func same(a: Dictionary, b: Dictionary) -> bool:
 	for k: String in a:
-		if b.has(k) and a[k] != b[k] and k != "bag":      # a bag can be put down
+		if b.has(k) and a[k] != b[k] and not k in Senses.LOOSE:      # a bag can be put down
 			return false
 	return true
 
@@ -136,10 +137,10 @@ static func fits(wanted: Dictionary, car: Dictionary, says: Dictionary, in_car: 
 	for k: String in says:
 		if wanted.has(k):
 			if wanted[k] != says[k]:
-				if k == "bag":         # put down, or another one
+				if k in Senses.LOOSE:  # put down, or another one
 					continue
 				return -1
-			n += 1
+			n += int(not k in Senses.VAGUE)
 	if not car.is_empty() and car == in_car:
 		n += 2
 	return n

@@ -1,23 +1,78 @@
 shader_type spatial;
 // Clothes and skin: COLOR = linear color, alpha = weave (1 denim and wool, 0 skin and rubber). UV in m on the cloth.
+// UV2.x = pattern, a place in PATTERNS of src/clothing/outfit.gd.
 #include "res://src/render/noise.gdshaderinc"
 
 global uniform float wetness;
 uniform float soaks = 0.8;               // how much of it cloth shows
+uniform float soaked = 0.0;              // what they got wet with themselves
+uniform float dirt = 0.0;
+uniform float blood = 0.0;
+uniform float torn = 0.0;
 varying vec3 rest;
+varying flat float pat;
 
 void vertex() {
 	rest = VERTEX;
+	pat = UV2.x;
+}
+
+// Bands w wide, one every `by` m, fading out where they get too thin to see.
+float bands(float at, float by, float w) {
+	float f = fwidth(at) / by;
+	float x = abs(fract(at / by) - 0.5) * by;
+	return mix(1.0 - smoothstep(w * 0.5 - fwidth(at), w * 0.5 + fwidth(at), x), w / by, smoothstep(0.3, 1.0, f));
+}
+
+vec3 pattern(vec3 c, vec2 uv, inout float weave) {
+	float light = dot(c, vec3(0.3, 0.6, 0.1));
+	vec3 other = light > 0.09 ? c * 0.3 : c * 2.4 + 0.05;
+	if (pat < 1.5) {                     // plaid
+		float a = bands(uv.x, 0.085, 0.036);
+		float b = bands(uv.y, 0.085, 0.036);
+		c = mix(c, other, 0.42 * a + 0.42 * b);
+		return mix(c, vec3(0.5, 0.47, 0.4), 0.35 * max(bands(uv.x + 0.042, 0.085, 0.006), bands(uv.y + 0.042, 0.085, 0.006)));
+	}
+	if (pat < 2.5) return mix(c, other, 0.75 * bands(uv.y, 0.062, 0.024));
+	if (pat < 3.5) {                     // camo
+		float n = vnoise(uv * 19.0);
+		float m = vnoise(uv * 27.0 + 40.0);
+		return n > 0.6 ? c * 0.38 : (m > 0.62 ? c * 1.5 : c);
+	}
+	if (pat < 4.5) return c * (1.0 - 0.35 * bands(uv.x, 0.014, 0.004)) * (0.9 + 0.1 * bands(uv.y, 0.010, 0.005));
+	if (pat < 5.5) return c * (1.0 - 0.45 * bands(uv.y, 0.075, 0.008));      // quilted
+	if (pat < 6.5) {                     // tape that shines in headlights
+		weave = 0.2;
+		return mix(c, vec3(0.75), bands(uv.y + 0.02, 0.19, 0.05));
+	}
+	if (pat < 7.5) return mix(c, other, 0.25 * max(bands(uv.x, 0.05, 0.004), bands(uv.y, 0.05, 0.004)));
+	if (pat < 8.5) return c * (0.82 + 0.36 * vnoise(uv * vec2(60.0, 9.0)));  // denim
+	weave = 0.1;                         // leather
+	return c * (0.8 + 0.3 * vnoise(uv * 30.0));
 }
 
 void fragment() {
 	float d = length(VERTEX);
-	float weave = COLOR.a * fade(d, 0.8, 3.0);
+	float cloth = COLOR.a;
+	vec3 c = COLOR.rgb;
+	if (pat > 0.5) c = pattern(c, UV, cloth);
+	float weave = cloth * fade(d, 0.8, 3.0);
 	float folds = vnoise(rest.xy * vec2(22.0, 9.0) + rest.z * 14.0);
 	float thread = vnoise(UV * 420.0) * 0.5 + 0.5 * step(0.5, fract((UV.x + UV.y) * 160.0));
-	vec3 c = COLOR.rgb * (0.82 + 0.30 * mix(0.5, folds, COLOR.a)) * mix(1.0, 0.8 + 0.4 * thread, weave * 0.6);
-	float damp = wetness * soaks * COLOR.a * smoothstep(0.1, 0.9, NORMAL.y + folds * 0.5);
-	ALBEDO = c * (1.0 - 0.35 * damp);
-	ROUGHNESS = mix(0.55, 0.92, COLOR.a) - 0.25 * damp;
+	c *= (0.82 + 0.30 * mix(0.5, folds, cloth)) * mix(1.0, 0.8 + 0.4 * thread, weave * 0.6);
+	if (dirt + blood > 0.01) {
+		float smear = vnoise(UV * 14.0) * 0.6 + vnoise(UV * 43.0) * 0.4;
+		c = mix(c, vec3(0.055, 0.040, 0.026) * (0.6 + smear), smoothstep(1.0 - dirt * 0.8, 1.15 - dirt * 0.6, smear) * 0.85);
+		float spots = vnoise(UV * 23.0 + 7.0) * 0.65 + vnoise(UV * 71.0) * 0.35;
+		c = mix(c, vec3(0.085, 0.004, 0.004), smoothstep(1.0 - blood * 0.62, 1.05 - blood * 0.55, spots) * 0.92);
+	}
+	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
+		float r = vnoise(UV * vec2(9.0, 34.0) + 3.0);
+		c = mix(c, c * 1.6 + 0.02, smoothstep(0.90 - torn * 0.2, 0.93 - torn * 0.2, r) * cloth);
+		c = mix(c, vec3(0.006), smoothstep(0.93 - torn * 0.2, 0.95 - torn * 0.2, r) * cloth);
+	}
+	float damp = max(wetness * soaks * smoothstep(0.1, 0.9, NORMAL.y + folds * 0.5), soaked) * COLOR.a;
+	ALBEDO = c * (1.0 - 0.42 * damp);
+	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp;
 	SPECULAR = 0.25;
 }

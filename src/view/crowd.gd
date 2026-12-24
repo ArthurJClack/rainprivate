@@ -42,6 +42,7 @@ var _looks: Image                  # row = slot, a texel per piece of clothing
 var _looks_tex: ImageTexture
 var _looks_new := false
 var _free: Array[int] = []
+var _kept: Dictionary = {}         # id -> how far through a step whoever has just changed clothes was
 static var _bones: ImageTexture
 static var _row: Dictionary = {}   # clip -> first row
 
@@ -89,8 +90,9 @@ func begin(delta: float, cam: Camera3D) -> void:
 func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) -> void:
 	var me: Dictionary = everyone.get(id, {})
 	if me.is_empty():
-		me = {"slot": -1, "phase": fposmod(id * 0.37, 1.0), "back": true, "owed": 0.0, "wear": outfit.call(id), "full": false}
+		me = {"slot": -1, "phase": float(_kept.get(id, fposmod(id * 0.37, 1.0))), "back": true, "owed": 0.0, "wear": outfit.call(id), "full": false}
 		everyone[id] = me
+		_kept.erase(id)
 	me.seen = _frame
 	var at: Vector3 = look.at
 	var away := at.distance_to(_eye) * _zoom if not own else 0.0
@@ -126,6 +128,22 @@ func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) ->
 		_drop_slot(me)
 		return
 	_far_one(me, look)
+
+
+## They have changed: drawn anew the next time, in the middle of whatever they do.
+func redress(id: int) -> void:
+	var me: Dictionary = everyone.get(id, {})
+	if me.is_empty():
+		return
+	var p: Person = near.get(id)
+	if p != null:
+		me.phase = p.phase()
+		me.back = p.on_back()
+		p.queue_free()
+		near.erase(id)
+	_drop_slot(me)
+	everyone.erase(id)
+	_kept[id] = me.phase
 
 
 func _far_one(me: Dictionary, look: Dictionary) -> void:

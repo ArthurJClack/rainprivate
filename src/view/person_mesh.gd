@@ -1,5 +1,7 @@
 extends RefCounted
-## A clothed low-poly person made of lofted rings, skinned to a 17-bone skeleton: about 900 triangles, one surface.
+## A clothed low-poly person made of lofted rings, skinned to a 17-bone skeleton: 900 to 2,000 triangles, one surface. What
+## they wear comes in layers (src/clothing/outfit.gd `parts`); only what shows is built: the top one, what is under it where
+## that is open or has no sleeves, collars, hoods, skirts of coats.
 ## Rest pose: standing, arms hanging, facing -z, every bone unrotated. No face is modelled, ever: the head is a smooth
 ## egg and src/render/face_mosaic.gdshader covers its front. Real models take over with 1.8.
 
@@ -10,7 +12,15 @@ const PARENT := [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15]
 const REST: Array[Vector3] = [Vector3(0, 0.95, 0), Vector3(0, 1.07, 0), Vector3(0, 1.26, 0), Vector3(0, 1.49, 0.01), Vector3(0, 1.57, 0),
 	Vector3(-0.185, 1.42, 0), Vector3(-0.2, 1.14, 0), Vector3(-0.205, 0.88, 0), Vector3(0.185, 1.42, 0), Vector3(0.2, 1.14, 0), Vector3(0.205, 0.88, 0),
 	Vector3(-0.095, 0.91, 0), Vector3(-0.1, 0.49, 0), Vector3(-0.1, 0.08, 0), Vector3(0.095, 0.91, 0), Vector3(0.1, 0.49, 0), Vector3(0.1, 0.08, 0)]
-const SIDES := 10
+const SIDES := 12
+## How a garment sits: pad = m over the body, sleeve = 0 none, 1 short, 2 long, hem = how low the front ends, and what else it has.
+const CUTS := {
+	"tank": {"pad": -0.010, "sleeve": 0, "hem": 0.90}, "tee": {"pad": -0.008, "sleeve": 1, "hem": 0.895}, "long": {"pad": -0.008, "sleeve": 2, "hem": 0.90},
+	"shirt": {"pad": -0.003, "sleeve": 2, "hem": 0.90, "collar": 0.010}, "polo": {"pad": -0.004, "sleeve": 1, "hem": 0.90, "collar": 0.008}, "sweater": {"pad": 0.004, "sleeve": 2, "hem": 0.90, "band": true},
+	"hoodie": {"pad": 0.008, "sleeve": 2, "hem": 0.895, "band": true, "hood": true}, "jacket": {"pad": 0.010, "sleeve": 2, "hem": 0.895, "band": true, "collar": 0.014},
+	"shell": {"pad": 0.013, "sleeve": 2, "hem": 0.86, "hood": true}, "puffer": {"pad": 0.026, "sleeve": 2, "hem": 0.90, "hood": true, "rolls": true},
+	"coat": {"pad": 0.013, "sleeve": 2, "hem": 0.52, "collar": 0.018}, "blazer": {"pad": 0.007, "sleeve": 2, "hem": 0.84, "collar": 0.010, "vee": true}, "vest": {"pad": 0.018, "sleeve": 0, "hem": 0.93},
+	"thin": {"pad": 0.008, "sleeve": 0, "hem": 0.98}, "carrier": {"pad": 0.040, "sleeve": 0, "hem": 1.04}}
 ## The far mesh carries no colors of its own but which piece it is, so that one mesh serves everyone.
 const PIECES := ["top", "under", "pants", "shoes", "skin", "hair", "hat_color"]
 
@@ -20,6 +30,8 @@ var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
 var _u := PackedVector2Array()
+var _p := PackedVector2Array()     # pattern
+var _pat := 0
 var _b := PackedInt32Array()
 var _w := PackedFloat32Array()
 var _i := PackedInt32Array()
@@ -47,29 +59,140 @@ static func build_far() -> ArrayMesh:
 	return b._build(o)
 
 
-## outfit: linear colors {top, under, pants, shoes, skin, hair}, hat: "" / "beanie" / "cap", bulk 0.85..1.25.
+## o: src/clothing/outfit.gd look().
 static func build(o: Dictionary) -> ArrayMesh:
 	return new()._build(o)
 
 
+## One layer over the trunk: [center, half width, half depth, bone, other bone, its share] from the hem up.
+func _trunk(k: float, pad: float, hem: float, rolls: bool) -> Array:
+	var g := pad
+	var out: Array = []
+	if hem < 0.86:                     # the skirt of a coat goes with both legs
+		for y: float in [hem, lerpf(hem, 0.9, 0.5), 0.88]:
+			var low := (0.95 - y) / 0.45
+			out.append([Vector3(0, y, 0), 0.176 * k + g + 0.040 * low, 0.124 * k + g + 0.034 * low, B.HIPS, -1, 0.55 * clampf(low, 0.0, 1.0)])
+	else:
+		out.append([Vector3(0, hem, 0), 0.176 * k + g, 0.126 * k + g, B.HIPS, B.SPINE, 0.2])
+	out.append_array([[Vector3(0, maxf(0.985, hem + 0.01), 0), 0.171 * k + g, 0.121 * k + g, B.SPINE, B.HIPS, 0.5],
+		[Vector3(0, 1.13, 0), 0.166 * k + g, 0.116 * k + g, B.SPINE, B.CHEST, 0.3],
+		[Vector3(0, 1.28, -0.005), 0.185 * lerpf(k, 1.0, 0.4) + g, 0.126 * k + g, B.CHEST, B.SPINE, 0.2], [Vector3(0, 1.39, 0), 0.196 + g * 0.6, 0.118 * lerpf(k, 1.0, 0.5) + g, B.CHEST, B.CHEST, 0.0],
+		[Vector3(0, 1.455, 0.005), 0.165 + g * 0.3, 0.096 + g * 0.6, B.CHEST, B.CHEST, 0.0], [Vector3(0, 1.505, 0.012), 0.078 + g * 0.3, 0.075 + g * 0.3, B.CHEST, B.NECK, 0.4]])
+	if rolls:
+		var thick: Array = []
+		for i in out.size():
+			thick.append(out[i])
+			if i > 0 and i < out.size() - 3:
+				for q: float in [0.33, 0.66]:
+					var x: Array = [(out[i][0] as Vector3).lerp(out[i + 1][0], q), lerpf(out[i][1], out[i + 1][1], q), lerpf(out[i][2], out[i + 1][2], q), out[i][3], out[i][4], out[i][5]]
+					var bulge := -0.012 if q < 0.5 else 0.006
+					x[1] += bulge
+					x[2] += bulge
+					thick.append(x)
+		out = thick
+	return out
+
+
+## A strip down the front, a hair outside of `rings`: what an open jacket shows. vee: narrower the lower, only above the belt.
+func _front(rings: Array, c: Color, vee: bool) -> void:
+	var base := _v.size()
+	var n := 0
+	for r: Array in rings:
+		var y := (r[0] as Vector3).y
+		if vee and y < 1.1 or y > 1.5:
+			continue
+		var w := 0.05 if not vee else lerpf(0.004, 0.062, clampf((y - 1.1) / 0.36, 0.0, 1.0))
+		for x: float in [-w, 0.0, w]:
+			var z := -(float(r[2]) + 0.0035) * sqrt(maxf(1.0 - pow(x / float(r[1]), 2.0), 0.0))
+			_vertex(Vector3(x, y, (r[0] as Vector3).z + z), Vector3(x * 3.0, 0, -1).normalized(), c, Vector2(x + 0.5, y), r[3], maxi(int(r[4]), 0), float(r[5]) if int(r[4]) >= 0 else 0.0)
+		n += 1
+	for r in n - 1:
+		for i in 2:
+			var p := base + r * 3 + i
+			_i.append_array([p, p + 1, p + 3, p + 1, p + 4, p + 3])
+
+
+func _vertex(at: Vector3, n: Vector3, c: Color, uv: Vector2, bone: int, other: int, share: float) -> void:
+	_v.append(at)
+	_n.append(n)
+	_c.append(c)
+	_u.append(uv)
+	_p.append(Vector2(_pat, 0.0))
+	_b.append_array([bone, other, 0, 0])
+	_w.append_array([1.0 - share, share, 0.0, 0.0])
+
+
+static func _with(rings: Array, c: Color) -> Array:
+	return rings.map(func(r: Array) -> Array: return r + [c])
+
+
+func _dark(c: Color) -> Color:
+	return Color(c.r * (1.0 if _far else 0.6), c.g * 0.6, c.b * 0.6, c.a)
+
+
+func _sleeve(x: float, arm: int, pad: float, long: bool, c: Color, cuff: Color) -> void:
+	var g := pad
+	var rings := [
+		[Vector3(x * 0.135, 1.478, 0.004), 0.012, 0.03, B.CHEST, arm, 0.2, c], [Vector3(x * 0.158, 1.468, 0.002), 0.036 + g * 0.5, 0.052 + g * 0.5, B.CHEST, arm, 0.4, c],
+		[Vector3(x * 0.18, 1.438, 0), 0.052 + g, 0.064 + g, arm, B.CHEST, 0.35, c], [Vector3(x * 0.198, 1.38, 0), 0.058 + g, 0.066 + g, arm, arm, 0.0, c]]
+	if long:
+		rings.append_array([[Vector3(x * 0.2, 1.2, 0), 0.049 + g, 0.053 + g, arm, arm + 1, 0.15, c],
+			[Vector3(x * 0.2, 1.14, 0), 0.047 + g, 0.051 + g, arm, arm + 1, 0.5, c], [Vector3(x * 0.2, 1.08, 0), 0.046 + g, 0.05 + g, arm + 1, arm, 0.15, c],
+			[Vector3(x * 0.204, 0.93, 0), 0.040 + g, 0.043 + g, arm + 1, arm + 1, 0.0, c], [Vector3(x * 0.204, 0.895, 0), 0.041 + g, 0.044 + g, arm + 1, arm + 1, 0.0, cuff],
+			[Vector3(x * 0.204, 0.9, 0), 0.026, 0.032, arm + 1, arm + 2, 0.5, cuff]])
+	else:
+		rings.append_array([[Vector3(x * 0.2, 1.235, 0), 0.056 + g, 0.060 + g, arm, arm, 0.0, c], [Vector3(x * 0.2, 1.24, 0), 0.038, 0.042, arm, arm, 0.0, cuff]])
+	_tube(rings)
+
+
 func _build(o: Dictionary) -> ArrayMesh:
 	var k := float(o.get("bulk", 1.0))
-	var top := Color(o.top, 1.0)
-	var pants := Color(o.pants, 1.0)
 	var skin := Color(o.skin, 0.0)
-	var shoes := Color(o.shoes, 0.2)
 	var hair := Color(o.hair, 0.7)
-	var under := Color(o.under, 1.0)
-	var dark := Color(top.r * 0.6, top.g * 0.6, top.b * 0.6, 1.0)
-	# [center, half width, half depth, bone, other bone, its share, color]
-	_tube([
-		[Vector3(0, 0.86, 0), 0.05 * k, 0.05 * k, B.HIPS, B.HIPS, 0.0, pants], [Vector3(0, 0.88, 0), 0.155 * k, 0.108 * k, B.HIPS, B.HIPS, 0.0, pants],
-		[Vector3(0, 0.99, 0), 0.158 * k, 0.108 * k, B.HIPS, B.SPINE, 0.2, pants], [Vector3(0, 0.93, 0), 0.176 * k, 0.126 * k, B.HIPS, B.SPINE, 0.2, dark],
-		[Vector3(0, 0.98, 0), 0.172 * k, 0.122 * k, B.HIPS, B.SPINE, 0.4, dark],
-		[Vector3(0, 1.0, 0), 0.170 * k, 0.120 * k, B.SPINE, B.HIPS, 0.5, top], [Vector3(0, 1.13, 0), 0.166 * k, 0.116 * k, B.SPINE, B.CHEST, 0.3, top],
-		[Vector3(0, 1.28, -0.005), 0.185 * lerpf(k, 1.0, 0.4), 0.126 * k, B.CHEST, B.SPINE, 0.2, top], [Vector3(0, 1.39, 0), 0.196, 0.118 * lerpf(k, 1.0, 0.5), B.CHEST, B.CHEST, 0.0, top],
-		[Vector3(0, 1.455, 0.005), 0.165, 0.096, B.CHEST, B.CHEST, 0.0, top], [Vector3(0, 1.505, 0.012), 0.078, 0.075, B.CHEST, B.NECK, 0.4, top],
-		[Vector3(0, 1.54, 0.012), 0.072, 0.074, B.NECK, B.CHEST, 0.3, dark], [Vector3(0, 1.525, 0.012), 0.056, 0.058, B.NECK, B.CHEST, 0.3, under]])
+	var parts: Dictionary = o.get("parts", {})
+	if parts.is_empty():               # the one for far away
+		parts = {"base": ["tee", o.under, 0, false], "outer": ["jacket", o.top, 0, false], "legs": ["pants", o.pants, 0, false], "feet": ["shoe", o.shoes, 0, false]}
+	var top := Color(o.top, 1.0)
+	# What is worn on the trunk, from the skin out: [cut, color, pattern, open].
+	var on: Array = []
+	for slot: String in ["base", "mid", "armor", "outer"]:
+		if parts.has(slot) and CUTS.has(parts[slot][0]) and parts[slot][0] != "carrier":
+			on.append([CUTS[parts[slot][0]], Color(parts[slot][1], 0.12 if int(parts[slot][2]) == 9 or parts[slot][0] in ["shell", "puffer"] else 1.0), int(parts[slot][2]), bool(parts[slot][3])])
+	var seat := Color(parts.legs[1], 1.0) if parts.has("legs") else skin
+	_tube(_with([[Vector3(0, 0.85, 0), 0.05 * k, 0.05 * k, B.HIPS, B.HIPS, 0.0], [Vector3(0, 0.87, 0), 0.146 * k, 0.100 * k, B.HIPS, B.HIPS, 0.0], [Vector3(0, 1.0, 0), 0.154 * k, 0.104 * k, B.HIPS, B.SPINE, 0.2]], seat) + _with(_trunk(k, -0.016, 1.0, false).slice(1), skin))
+	if not on.is_empty():
+		var t: Array = on[-1]
+		var cut: Dictionary = t[0]
+		var c: Color = t[1]
+		var rings := _trunk(k, float(cut.pad), float(cut.hem), bool(cut.get("rolls", false)))
+		_pat = t[2]
+		var skirt := float(cut.hem) < 0.86
+		var body := _with(rings, c)
+		if bool(cut.get("band", false)):
+			body = _with([[Vector3(0, float(cut.hem) + 0.045, 0), 0.172 * k + float(cut.pad), 0.122 * k + float(cut.pad), B.HIPS, B.SPINE, 0.4]], _dark(c)) + body.slice(1)
+			body.push_front(_with([[Vector3(0, float(cut.hem), 0), 0.176 * k + float(cut.pad), 0.126 * k + float(cut.pad), B.HIPS, B.SPINE, 0.2]], _dark(c))[0])
+		var inside := _with([[rings[0][0] + Vector3(0, 0.03 if skirt else 0.0, 0), float(rings[0][1]) - 0.03, float(rings[0][2]) - 0.03, B.HIPS, rings[0][4], rings[0][5]]], _dark(c))
+		var collar := float(cut.get("collar", 0.0))
+		var neck := [[Vector3(0, 1.512, 0.012), 0.070, 0.070, B.CHEST, B.NECK, 0.4, _dark(c)], [Vector3(0, 1.500, 0.012), 0.056, 0.058, B.CHEST, B.NECK, 0.4, _dark(c)]]
+		if collar > 0.0:
+			neck = [[Vector3(0, 1.528 + collar * 0.5, 0.014), 0.070 + collar, 0.070 + collar, B.NECK, B.CHEST, 0.5, c], [Vector3(0, 1.510, 0.012), 0.058, 0.060, B.CHEST, B.NECK, 0.4, _dark(c)]]
+		_tube(inside + body + neck)
+		if on.size() > 1 and (bool(t[3]) or bool(cut.get("vee", false))):
+			_pat = on[-2][2]
+			_front(rings, on[-2][1], bool(cut.get("vee", false)))
+		if bool(cut.get("hood", false)):
+			_pat = 0
+			_tube(_with([[Vector3(0, 1.40, 0.10), 0.03, 0.012, B.CHEST, B.CHEST, 0.0], [Vector3(0, 1.45, 0.095), 0.088, 0.038, B.CHEST, B.CHEST, 0.0],
+				[Vector3(0, 1.51, 0.080), 0.098, 0.044, B.CHEST, B.NECK, 0.3], [Vector3(0, 1.545, 0.066), 0.080, 0.030, B.CHEST, B.NECK, 0.4], [Vector3(0, 1.55, 0.062), 0.03, 0.006, B.CHEST, B.NECK, 0.4]], _dark(c).lerp(c, 0.6)))
+	if parts.get("armor", ["", 0])[0] == "carrier":
+		var c := Color(parts.armor[1], 0.6)
+		var g := float(CUTS.carrier.pad)
+		_pat = 0
+		_tube(_with([[Vector3(0, 1.05, 0), 0.12, 0.09, B.SPINE, B.CHEST, 0.3], [Vector3(0, 1.05, 0), 0.155 * k + g * 0.6, 0.116 * k + g, B.SPINE, B.CHEST, 0.3], [Vector3(0, 1.2, -0.003), 0.168 * k + g * 0.5, 0.122 * k + g, B.CHEST, B.SPINE, 0.3],
+			[Vector3(0, 1.36, -0.003), 0.150 + g * 0.3, 0.120 * lerpf(k, 1.0, 0.5) + g, B.CHEST, B.CHEST, 0.0], [Vector3(0, 1.45, 0.003), 0.110, 0.100 + g * 0.6, B.CHEST, B.CHEST, 0.0], [Vector3(0, 1.45, 0.003), 0.07, 0.06, B.CHEST, B.CHEST, 0.0]], c))
+		for x: float in [-0.085, 0.0, 0.085]:                       # pouches
+			_tube(_with([[Vector3(x, 1.07, -0.118 * k - g), 0.004, 0.004, B.SPINE, B.CHEST, 0.4], [Vector3(x, 1.075, -0.118 * k - g), 0.036, 0.026, B.SPINE, B.CHEST, 0.4], [Vector3(x, 1.19, -0.122 * k - g), 0.036, 0.024, B.SPINE, B.CHEST, 0.6], [Vector3(x, 1.195, -0.122 * k - g), 0.004, 0.004, B.SPINE, B.CHEST, 0.6]], _dark(c)), 6)
+	_pat = 0
 	_tube([[Vector3(0, 1.47, 0.012), 0.052, 0.054, B.NECK, B.CHEST, 0.4, skin], [Vector3(0, 1.62, 0.005), 0.052, 0.056, B.HEAD, B.NECK, 0.3, skin]])
 	var rings: Array = []
 	for i in 9:
@@ -78,32 +201,88 @@ func _build(o: Dictionary) -> ArrayMesh:
 		var jaw := 1.0 - 0.2 * maxf(-sin(a), 0.0)
 		rings.append([Vector3(0, 1.682 + sin(a) * 0.118, -0.004 * (1.0 - r)), maxf(0.079 * r * jaw, 0.002), maxf(0.098 * r * jaw, 0.002), B.HEAD, B.HEAD, 0.0, skin])
 	_tube(rings)
-	_hair(hair, String(o.get("hat", "")), Color(o.get("hat_color", dark), 1.0))
+	var hat := String(o.get("hat", ""))
+	_pat = int(parts.head[2]) if parts.has("head") else 0
+	_hair(hair, hat, Color(o.get("hat_color", _dark(top)), 1.0 if hat != "hard" else 0.0))
+	_pat = 0
+	if parts.has("eyes"):
+		_glasses(Color(parts.eyes[1], 0.0), parts.eyes[0] == "dark")
+	if parts.has("extra"):
+		_neckwear(String(parts.extra[0]), Color(parts.extra[1], 1.0), int(parts.extra[2]))
+	var hands := Color(parts.hands[1], 0.3) if parts.has("hands") else skin
+	var legs: Array = parts.get("legs", ["", skin, 0, false])
+	var pants := Color(legs[1], 1.0) if legs[0] != "" else skin
 	for side: float in [-1.0, 1.0]:
 		var arm := B.ARM_L if side < 0.0 else B.ARM_R
 		var leg := B.THIGH_L if side < 0.0 else B.THIGH_R
 		var x := side
+		# Sleeves: from the top down until one is long.
+		var bare := true
+		for i in range(on.size() - 1, -1, -1):
+			var kind := int(on[i][0].sleeve)
+			if kind > 0:
+				_pat = on[i][2]
+				_sleeve(x, arm, float(on[i][0].pad), kind == 2, on[i][1], _dark(on[i][1]))
+			if kind == 2:
+				bare = false
+				break
+		_pat = 0
+		if bare:
+			_sleeve(x, arm, -0.012, true, skin, skin)
 		_tube([
-			[Vector3(x * 0.135, 1.478, 0.004), 0.012, 0.03, B.CHEST, arm, 0.2, top], [Vector3(x * 0.158, 1.468, 0.002), 0.036, 0.052, B.CHEST, arm, 0.4, top],
-			[Vector3(x * 0.18, 1.438, 0), 0.052, 0.064, arm, B.CHEST, 0.35, top],
-			[Vector3(x * 0.198, 1.38, 0), 0.058, 0.066, arm, arm, 0.0, top], [Vector3(x * 0.2, 1.2, 0), 0.049, 0.053, arm, arm + 1, 0.15, top],
-			[Vector3(x * 0.2, 1.14, 0), 0.047, 0.051, arm, arm + 1, 0.5, top], [Vector3(x * 0.2, 1.08, 0), 0.046, 0.05, arm + 1, arm, 0.15, top],
-			[Vector3(x * 0.204, 0.93, 0), 0.040, 0.043, arm + 1, arm + 1, 0.0, top], [Vector3(x * 0.204, 0.895, 0), 0.041, 0.044, arm + 1, arm + 1, 0.0, dark],
-			[Vector3(x * 0.204, 0.9, 0), 0.026, 0.032, arm + 1, arm + 2, 0.5, skin]])
-		_tube([
-			[Vector3(x * 0.205, 0.91, 0), 0.024, 0.030, arm + 1, arm + 2, 0.5, skin], [Vector3(x * 0.205, 0.85, -0.004), 0.024, 0.042, arm + 2, arm + 2, 0.0, skin],
-			[Vector3(x * 0.203, 0.79, -0.006), 0.022, 0.042, arm + 2, arm + 2, 0.0, skin], [Vector3(x * 0.196, 0.73, -0.004), 0.016, 0.034, arm + 2, arm + 2, 0.0, skin],
-			[Vector3(x * 0.194, 0.715, -0.002), 0.004, 0.012, arm + 2, arm + 2, 0.0, skin]])
-		_tube([[Vector3(x * 0.2, 0.86, -0.034), 0.012, 0.013, arm + 2, arm + 2, 0.0, skin], [Vector3(x * 0.194, 0.80, -0.062), 0.010, 0.011, arm + 2, arm + 2, 0.0, skin],
-			[Vector3(x * 0.192, 0.785, -0.066), 0.002, 0.002, arm + 2, arm + 2, 0.0, skin]], 5)
-		_tube([
-			[Vector3(x * 0.075, 0.97, 0), 0.06 * k, 0.09 * k, B.HIPS, leg, 0.2, pants], [Vector3(x * 0.088, 0.88, 0), 0.086 * k, 0.102 * k, leg, B.HIPS, 0.45, pants],
-			[Vector3(x * 0.094, 0.76, 0), 0.083 * k, 0.092 * k, leg, leg, 0.0, pants], [Vector3(x * 0.098, 0.56, 0), 0.064, 0.068, leg, leg + 1, 0.15, pants],
-			[Vector3(x * 0.1, 0.49, -0.004), 0.060, 0.065, leg, leg + 1, 0.5, pants], [Vector3(x * 0.1, 0.42, 0.004), 0.058, 0.064, leg + 1, leg, 0.15, pants],
-			[Vector3(x * 0.1, 0.3, 0.008), 0.056, 0.063, leg + 1, leg + 1, 0.0, pants], [Vector3(x * 0.1, 0.1, 0.004), 0.054, 0.062, leg + 1, leg + 1, 0.0, pants],
-			[Vector3(x * 0.1, 0.07, 0.004), 0.030, 0.036, leg + 1, leg + 1, 0.0, pants]])
-		_shoe(x * 0.1, leg + 2, shoes)
+			[Vector3(x * 0.205, 0.91, 0), 0.024, 0.030, arm + 1, arm + 2, 0.5, hands], [Vector3(x * 0.205, 0.85, -0.004), 0.024, 0.042, arm + 2, arm + 2, 0.0, hands],
+			[Vector3(x * 0.203, 0.79, -0.006), 0.022, 0.042, arm + 2, arm + 2, 0.0, hands], [Vector3(x * 0.196, 0.73, -0.004), 0.016, 0.034, arm + 2, arm + 2, 0.0, hands],
+			[Vector3(x * 0.194, 0.715, -0.002), 0.004, 0.012, arm + 2, arm + 2, 0.0, hands]])
+		_tube([[Vector3(x * 0.2, 0.86, -0.034), 0.012, 0.013, arm + 2, arm + 2, 0.0, hands], [Vector3(x * 0.194, 0.80, -0.062), 0.010, 0.011, arm + 2, arm + 2, 0.0, hands],
+			[Vector3(x * 0.192, 0.785, -0.066), 0.002, 0.002, arm + 2, arm + 2, 0.0, hands]], 5)
+		_pat = int(legs[2])
+		_leg(x, leg, k, String(legs[0]), pants, skin)
+		_pat = 0
+		var feet: Array = parts.get("feet", ["", skin, 0, false])
+		_shoe(x * 0.1, leg + 2, Color(feet[1], 0.2) if feet[0] != "" else skin, String(feet[0]))
 	return _commit()
+
+
+func _leg(x: float, leg: int, k: float, cut: String, c: Color, skin: Color) -> void:
+	var g := 0.008 if cut == "cargo" else 0.0
+	var rings := [[Vector3(x * 0.075, 0.97, 0), 0.066 * k, 0.092 * k, B.HIPS, leg, 0.2, c], [Vector3(x * 0.088, 0.88, 0), 0.084 * k, 0.098 * k, leg, B.HIPS, 0.45, c], [Vector3(x * 0.094, 0.76, 0), 0.083 * k + g, 0.092 * k + g, leg, leg, 0.0, c]]
+	var shin := [[Vector3(x * 0.1, 0.49, -0.004), 0.060 + g, 0.065 + g, leg, leg + 1, 0.5], [Vector3(x * 0.1, 0.42, 0.004), 0.058 + g, 0.064 + g, leg + 1, leg, 0.15],
+		[Vector3(x * 0.1, 0.3, 0.008), 0.056 + g, 0.063 + g, leg + 1, leg + 1, 0.0], [Vector3(x * 0.1, 0.1, 0.004), 0.054 + g, 0.062 + g, leg + 1, leg + 1, 0.0], [Vector3(x * 0.1, 0.07, 0.004), 0.030, 0.036, leg + 1, leg + 1, 0.0]]
+	if cut == "shorts" or cut == "":
+		if cut == "shorts":
+			rings.append_array([[Vector3(x * 0.098, 0.55, 0), 0.078, 0.082, leg, leg + 1, 0.15, c], [Vector3(x * 0.098, 0.556, 0), 0.05, 0.054, leg, leg + 1, 0.15, _dark(c)]])
+			_tube(rings)
+			rings = [[Vector3(x * 0.097, 0.62, 0), 0.05, 0.054, leg, leg + 1, 0.1, skin]]
+		_pat = 0
+		for r: Array in shin:
+			rings.append([r[0], float(r[1]) * 0.8, float(r[2]) * 0.82, r[3], r[4], r[5], skin])
+		_tube(rings)
+		return
+	rings.append([Vector3(x * 0.098, 0.56, 0), 0.064 + g, 0.068 + g, leg, leg + 1, 0.15, c])
+	_tube(rings + _with(shin, c))
+	if cut == "cargo":
+		_tube(_with([[Vector3(x * 0.172, 0.60, 0.0), 0.006, 0.02, leg, leg, 0.0], [Vector3(x * 0.176, 0.605, 0.0), 0.022, 0.056, leg, leg, 0.0], [Vector3(x * 0.178, 0.73, 0.0), 0.020, 0.056, leg, leg, 0.0], [Vector3(x * 0.176, 0.735, 0.0), 0.006, 0.02, leg, leg, 0.0]], _dark(c).lerp(c, 0.5)), 6)
+
+
+## In front of the eyes. The mosaic leaves out what dark ones cover (person.gd).
+func _glasses(c: Color, dark: bool) -> void:
+	var tall := 0.017 if dark else 0.005
+	for y: float in ([0.0] if dark else [-0.016, 0.016]):
+		for x: float in [-0.034, 0.034]:
+			_tube(_with([[Vector3(x, 1.702 + y - tall, -0.092), 0.004, 0.004, B.HEAD, B.HEAD, 0.0], [Vector3(x, 1.702 + y - tall, -0.092), 0.029, 0.013, B.HEAD, B.HEAD, 0.0],
+				[Vector3(x, 1.702 + y + tall, -0.092), 0.030, 0.013, B.HEAD, B.HEAD, 0.0], [Vector3(x, 1.702 + y + tall, -0.092), 0.004, 0.004, B.HEAD, B.HEAD, 0.0]], c), 6)
+	_tube(_with([[Vector3(0, 1.708, 0.0), 0.079, 0.094, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.713, 0.0), 0.079, 0.094, B.HEAD, B.HEAD, 0.0]], c))
+
+
+func _neckwear(shape: String, c: Color, pat: int) -> void:
+	if shape == "scarf":
+		_pat = pat
+		_tube(_with([[Vector3(0, 1.478, 0.006), 0.075, 0.075, B.CHEST, B.NECK, 0.5], [Vector3(0, 1.482, 0.004), 0.098, 0.100, B.CHEST, B.NECK, 0.5], [Vector3(0, 1.53, 0.004), 0.100, 0.102, B.NECK, B.CHEST, 0.4],
+			[Vector3(0, 1.565, 0.006), 0.084, 0.088, B.NECK, B.CHEST, 0.3], [Vector3(0, 1.555, 0.006), 0.05, 0.055, B.NECK, B.CHEST, 0.3]], c))
+		_tube(_with([[Vector3(0.05, 1.24, -0.150), 0.01, 0.004, B.CHEST, B.CHEST, 0.0], [Vector3(0.05, 1.245, -0.150), 0.036, 0.010, B.CHEST, B.CHEST, 0.0], [Vector3(0.045, 1.47, -0.112), 0.034, 0.014, B.CHEST, B.CHEST, 0.0], [Vector3(0.04, 1.52, -0.09), 0.02, 0.01, B.CHEST, B.NECK, 0.4]], c), 6)
+		_pat = 0
+	elif shape == "chain":
+		_tube(_with([[Vector3(0, 1.500, 0.004), 0.084, 0.088, B.CHEST, B.NECK, 0.4], [Vector3(0, 1.510, 0.006), 0.084, 0.086, B.CHEST, B.NECK, 0.4]], Color(c.r * 1.6, c.g * 1.5, c.b, 0.0)))
 
 
 func _hair(hair: Color, hat: String, hat_color: Color) -> void:
@@ -114,6 +293,13 @@ func _hair(hair: Color, hat: String, hat_color: Color) -> void:
 	_tube([[Vector3(0, low - 0.045, 0.040), 0.066, 0.055, B.HEAD, B.HEAD, 0.0, hair], [Vector3(0, low + 0.02, 0.026), 0.084 * grow, 0.082 * grow, B.HEAD, B.HEAD, 0.0, c],
 		[Vector3(0, 1.735, 0.008), 0.086 * grow, 0.102 * grow, B.HEAD, B.HEAD, 0.0, c], [Vector3(0, 1.775, 0.004), 0.078 * grow, 0.096 * grow, B.HEAD, B.HEAD, 0.0, c],
 		[Vector3(0, 1.808, 0.004), 0.052 * grow, 0.066 * grow, B.HEAD, B.HEAD, 0.0, c], [Vector3(0, 1.82, 0.006), 0.004, 0.004, B.HEAD, B.HEAD, 0.0, c]])
+	if hat in ["bucket", "brim", "hard"]:
+		var wide: float = {"bucket": 0.032, "brim": 0.062, "hard": 0.014}[hat]
+		var high: float = {"bucket": 0.0, "brim": 0.018, "hard": 0.012}[hat]
+		var flat := 0.030 if hat == "bucket" else 0.004
+		_tube(_with([[Vector3(0, 1.744 - flat, 0.0), 0.088 + wide, 0.106 + wide, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.748, 0.004), 0.093, 0.111, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.80 + high, 0.004), 0.084, 0.101, B.HEAD, B.HEAD, 0.0],
+			[Vector3(0, 1.838 + high, 0.004), 0.062 if hat != "hard" else 0.05, 0.078 if hat != "hard" else 0.066, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.842 + high, 0.004), 0.004, 0.004, B.HEAD, B.HEAD, 0.0]], hat_color))
+		_tube(_with([[Vector3(0, 1.742 - flat, 0.0), 0.08, 0.098, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.744 - flat, 0.0), 0.088 + wide, 0.106 + wide, B.HEAD, B.HEAD, 0.0]], _dark(hat_color)))
 	if hat == "cap":
 		_tube([[Vector3(0, 1.738, 0.004), 0.092, 0.110, B.HEAD, B.HEAD, 0.0, hat_color], [Vector3(0, 1.79, 0.004), 0.084, 0.102, B.HEAD, B.HEAD, 0.0, hat_color],
 			[Vector3(0, 1.832, 0.004), 0.05, 0.062, B.HEAD, B.HEAD, 0.0, hat_color], [Vector3(0, 1.84, 0.004), 0.004, 0.004, B.HEAD, B.HEAD, 0.0, hat_color]])
@@ -121,12 +307,16 @@ func _hair(hair: Color, hat: String, hat_color: Color) -> void:
 			[Vector3(0, 1.75, -0.09), 0.004, 0.004, B.HEAD, B.HEAD, 0.0, hat_color]])
 
 
-func _shoe(x: float, bone: int, c: Color) -> void:
-	var sole := Color(0.02, 0.02, 0.02, 0.0)
+func _shoe(x: float, bone: int, c: Color, cut: String = "shoe") -> void:
+	var sole := Color(0.02, 0.02, 0.02, 0.0) if cut != "sneaker" else Color(0.5, 0.5, 0.48, 0.0)
 	_tube([[Vector3(x, 0.0, -0.045), 0.002, 0.002, bone, bone, 0.0, sole], [Vector3(x, 0.0, -0.045), 0.046, 0.132, bone, bone, 0.0, sole],
 		[Vector3(x, 0.028, -0.045), 0.048, 0.136, bone, bone, 0.0, sole], [Vector3(x, 0.03, -0.043), 0.045, 0.130, bone, bone, 0.0, c],
 		[Vector3(x, 0.062, -0.03), 0.042, 0.108, bone, bone, 0.0, c], [Vector3(x, 0.088, 0.005), 0.038, 0.066, bone, bone, 0.0, c],
 		[Vector3(x, 0.125, 0.012), 0.036, 0.048, bone, bone, 0.0, c]])
+	if cut in ["boot", "tall_boot"]:
+		var tall := 0.23 if cut == "boot" else 0.36
+		var g := 0.006 if cut == "boot" else 0.012
+		_tube(_with([[Vector3(x, 0.10, 0.006), 0.044 + g, 0.056 + g, bone - 1, bone, 0.4], [Vector3(x, 0.16, 0.006), 0.052 + g, 0.060 + g, bone - 1, bone, 0.1], [Vector3(x, tall, 0.007), 0.056 + g, 0.064 + g, bone - 1, bone - 1, 0.0], [Vector3(x, tall - 0.006, 0.007), 0.044, 0.05, bone - 1, bone - 1, 0.0]], c))
 
 
 ## Skin over a stack of flat ellipses. The order of the rings gives the way out: bottom to top or top to bottom both work.
@@ -147,12 +337,13 @@ func _tube(rings: Array, sides: int = 0) -> void:
 		for i in sides + 1:
 			var a := TAU * i / sides
 			var out := Vector3(cos(a), 0, sin(a))
-			_v.append(mid + Vector3(out.x * float(ring[1]), 0, out.z * float(ring[2])))
-			_n.append((Vector3(out.x / float(ring[1]), 0, out.z / float(ring[2])).normalized() * rise + Vector3.UP * tilt * (1.0 if up else -1.0)).normalized())
-			_c.append(ring[6])
-			_u.append(Vector2(float(i) / sides * 6.0 * float(ring[1]), run))
-			_b.append_array([int(ring[3]), int(ring[4]), 0, 0])
-			_w.append_array([1.0 - float(ring[5]), float(ring[5]), 0.0, 0.0])
+			var other := int(ring[4])
+			var share := float(ring[5])
+			if other < 0:                  # each half with its own leg
+				other = B.THIGH_L if out.x < 0.0 else B.THIGH_R
+				share *= smoothstep(0.0, 0.35, absf(out.x))
+			_vertex(mid + Vector3(out.x * float(ring[1]), 0, out.z * float(ring[2])), (Vector3(out.x / float(ring[1]), 0, out.z / float(ring[2])).normalized() * rise + Vector3.UP * tilt * (1.0 if up else -1.0)).normalized(),
+				ring[6], Vector2(float(i) / sides * 6.0 * float(ring[1]), run), int(ring[3]), other, share)
 	for r in rings.size() - 1:
 		for i in sides:
 			var p := base + r * (sides + 1) + i
@@ -167,12 +358,14 @@ func _commit() -> ArrayMesh:
 	a[Mesh.ARRAY_NORMAL] = _n
 	a[Mesh.ARRAY_COLOR] = _c
 	a[Mesh.ARRAY_TEX_UV] = _u
+	a[Mesh.ARRAY_TEX_UV2] = _p
 	if _far:
 		var c := PackedFloat32Array()
 		for i in _v.size():
 			c.append_array([float(_b[i * 4]), float(_b[i * 4 + 1]), _w[i * 4 + 1], 0.0])
 		a[Mesh.ARRAY_CUSTOM0] = c
 		a[Mesh.ARRAY_TEX_UV] = null
+		a[Mesh.ARRAY_TEX_UV2] = null
 	else:
 		a[Mesh.ARRAY_BONES] = _b
 		a[Mesh.ARRAY_WEIGHTS] = _w

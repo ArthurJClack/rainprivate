@@ -45,6 +45,7 @@ class Flight:
 	var waited := 0.0
 	var done: Dictionary = {}      # ids it already went through, and the shooter
 
+var armor := Callable()             # host: (person, zone) -> the share of a hit that stays outside: src/clothing/clothes.gd
 var softer: Dictionary = {}         # host: person -> how much of their guns' harm players take, for fights that last
 var world: Origin
 var players: Players
@@ -404,6 +405,8 @@ func _land(by: int, id: int, zone: int, at: Vector3, amount: float, real: bool, 
 	if w == null or w.down():
 		return
 	amount *= float(softer.get(by, 1.0)) if Players.peer_of(id) > 0 else 1.0
+	if armor.is_valid():
+		amount *= 1.0 - float(armor.call(id, zone))
 	w.hurt(zone, amount, float(_react.knock_s))
 	_push(id, zone, amount, w, at, by)
 	_report(id, zone, by, amount, w, at)

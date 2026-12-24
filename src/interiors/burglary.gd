@@ -254,8 +254,8 @@ static func _steps(b: Body) -> float:
 	if v < 0.3 or b.mode != Body.Mode.GROUND:
 		return 0.0
 	if b.stance != Body.Stance.STAND:
-		return 0.03
-	return 0.1 if v < 1.9 else (0.45 if v < 4.6 else 1.0)
+		return 0.03 * b.quiet
+	return (0.1 if v < 1.9 else (0.45 if v < 4.6 else 1.0)) * b.quiet
 
 
 func _siren(s: State) -> void:

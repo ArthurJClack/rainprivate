@@ -11,6 +11,7 @@ var blend := 0.0                   # 0 third person .. 1 first
 var zoom := 1.0                    # field of view of the gun in hand, times ours, when aiming all the way
 var ads := 0.0                     # how far that is
 var shake := 0.0
+var mirror := INF                  # looking at ourselves from in front, this far round (src/ui/wardrobe.gd); INF: not
 var _height := 1.6
 var _back := BACK
 var _side := SIDE
@@ -46,10 +47,20 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	basis = turn * Basis(Vector3.RIGHT, pitch)
 	var eye := Vector3(feet.x, _y + _height - _dip, feet.z)
 	var inside := eye + turn * Vector3(0, 0.02, -0.1)
-	if blend >= 1.0:
+	if blend >= 1.0 and mirror == INF:
 		position = inside
 		fov = lerpf(fov, (FOV + 4.0) * lerpf(1.0, zoom, ads), ease_in.call(24.0))
 		basis *= Basis(Vector3.BACK, sin(shake * 31.0) * shake * 0.012)
+		return
+	h_offset = 0.0
+	if mirror != INF:
+		var round_ := Basis(Vector3.UP, body.yaw + PI + mirror)
+		var middle := feet + Vector3.UP * 0.98
+		fov = 42.0
+		basis = round_
+		position = middle + _clear(middle, round_ * Vector3(0, 0, 3.1))
+		h_offset = -_clear(position, round_ * Vector3(-0.62, 0, 0)).length()      # we stand right of the list
+		_back = 1.0
 		return
 	var speed := Vector2(body.velocity.x, body.velocity.z).length()
 	var aim := body.aiming
@@ -61,6 +72,20 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	var want := _clear(pivot + out, back).length()
 	_back = want if want < _back else lerpf(_back, want, ease_in.call(5.0))
 	position = (pivot + out + basis.z * _back).lerp(inside, smoothstep(0.0, 1.0, blend))
+
+
+## From where one sees that body best: from in front if there is room, else as near to it as there is.
+func best_mirror(body: Body, feet: Vector3) -> float:
+	var out := 0.0
+	var most := 0.0
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1, PI]:
+		var turn := Basis(Vector3.UP, body.yaw + PI + a)
+		var back := _clear(feet + Vector3.UP * 0.98, turn * Vector3(0, 0, 3.1))
+		var room := minf(back.length(), 2.7) + _clear(feet + Vector3.UP * 0.98 + back, turn * Vector3(-0.62, 0, 0)).length() - absf(a) * 0.25
+		if room > most:
+			most = room
+			out = a
+	return out
 
 
 ## Where the eyes are drawn above the feet, for whoever holds a gun up to them.

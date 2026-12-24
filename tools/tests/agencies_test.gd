@@ -139,7 +139,7 @@ func _line() -> void:
 		check(not county.book.cases[0].desc.has("face"), "and a face is still only the city's to know")
 	# Another jacket and another car: to the county that is somebody else.
 	var other := says.duplicate()
-	other.top = "purple"
+	other.top = "paisley"
 	other.erase("face")
 	check(county.book.heat(9, other, {}) == 0 and city.book.on_file(says, {}).size() > 0, "a new jacket and no car, and the county looks past us; the city wouldn't")
 

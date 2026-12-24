@@ -32,12 +32,13 @@ const Tow := preload("res://src/vehicles/tow.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Cameras := preload("res://src/police/cameras.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "security", "theft", "loads", "runs", "garage", "holdup", "interiors", "burglary", "story", "tow"]
+const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "clothes", "security", "theft", "loads", "runs", "garage", "holdup", "interiors", "burglary", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -58,6 +59,7 @@ var minds: Minds = null            # what they notice and say
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
+var clothes: Clothes = null        # who wears what
 var security: Security = null      # whose the parked cars are, and their locks
 var theft: Theft = null            # cloners, trackers, cars of one's own
 var garage: Garage = null          # who buys cars
@@ -181,6 +183,15 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			if home != null:
 				story = Intro.new()
 				story.setup(combat, cars, loads, runs, home, police)
+	clothes = Clothes.new()
+	clothes.setup(players, combat, den)
+	clothes.weather = weather
+	clothes.residents = residents
+	clothes.interiors = interiors
+	clothes.theft = theft
+	if home != null:
+		home.rested.connect(clothes.rested)
+	to.add_child(clothes)
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

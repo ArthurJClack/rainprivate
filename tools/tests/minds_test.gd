@@ -259,7 +259,7 @@ func _next_day(me: Body) -> void:
 	var other := _stage(32, me.at() + Vector3(0, 0, -2.4), PI, {"social": 0.9})
 	minds.memory.add(32, {"what": "killing", "who": "", "desc": {"top": "olive", "build": "heavyset"}, "car": {}, "by_ear": false, "x": 0.0, "z": 0.0, "at": Clock.game_s - 9000.0, "sure": 0.7})
 	var t := await _say(other, "chat")
-	check(t.contains("olive jacket"), "and gossip about others (%s)" % t)
+	check(t.contains("something olive"), "and gossip about others (%s)" % t)
 
 
 func _guest_talks(me: Body) -> void:

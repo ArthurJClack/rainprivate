@@ -13,7 +13,7 @@ const Senses := preload("res://src/pop/senses.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Talk := preload("res://src/pop/talk.gd")
 const Days := preload("res://src/pop/days.gd")
-const Outfit := preload("res://src/clothing/outfit.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -130,12 +130,10 @@ static func who(id: int) -> String:
 
 ## What a player looks like, as words. Out of a car window that is less: made_out() gets less detail for them.
 static func worn(id: int) -> Dictionary:
-	var says: Dictionary = Outfit.of(Outfit.number_of(id)).says
+	var says := Clothes.says(id)
 	if Bags.carries.has(id):
-		says = says.duplicate()
 		says.bag = Bags.carries[id]
 	if Masks.on.has(id):               # what is behind it can't be told
-		says = says.duplicate()
 		for k: String in Masks.HIDES:
 			says.erase(k)
 	return says
@@ -445,7 +443,7 @@ func _notice(l: Life) -> void:
 		var how := Senses.detail(l.at, b.at(), _light(b.at()), Senses.air) * Senses.in_view(l.at, l.look, b.at())
 		if how < 0.3:
 			continue
-		if gun and _may(l, "gun", 25.0):
+		if (gun or b.back != "" and not _at_the_range(b.at())) and _may(l, "gun", 25.0):
 			if sees(l, b) > 0.0:
 				deed_seen("gun_out", l, peer, how)
 				l.gaze = b.at()

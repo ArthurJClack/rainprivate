@@ -4,7 +4,7 @@ extends RefCounted
 ##   n         its number, within the agency
 ##   face      who it is, once an officer has seen it: 0 = nobody has
 ##   looks     what doesn't come off: {build, hair, beard}
-##   outfits   what they wore, newest last: [{top, pants, hat, bag}]
+##   outfits   what they wore, newest last: [{top, coat, pants, hat, bag}]
 ##   cars      what they drove: [{model, color}], and plates, what was on those
 ##   with      numbers of the ones who were in it with them
 ##   crimes    [{what, level, x, z, at}], at in game seconds
@@ -14,8 +14,9 @@ extends RefCounted
 ##
 ## It is found the way an officer would: by a face, a plate, or enough that fits. Never by which player it is.
 
+const Senses := preload("res://src/pop/senses.gd")
 const BODY := ["build", "hair", "beard"]
-const WORN := ["top", "pants", "hat", "bag"]
+const WORN := ["top", "coat", "pants", "hat", "bag"]
 const SURE := 5                    # things that have to fit, days later
 const OUTFITS := 4
 const CARS := 4
@@ -44,7 +45,7 @@ static func fits(f: Dictionary, says: Dictionary, car: Dictionary, plate: String
 		for k: String in WORN:
 			if says.has(k) and o.has(k):
 				if says[k] == o[k]:
-					m += 1
+					m += int(not k in Senses.VAGUE)
 				elif k != "bag":
 					m = -9
 		most = maxi(most, m)

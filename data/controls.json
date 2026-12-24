@@ -15,6 +15,7 @@
 	"prone": {"key": ["Z"]},
 	"mask": {"key": ["K"]},
 	"focus": {"key": ["N"]},
+	"outer": {"key": ["O"]},
 	"call_car": {"key": ["J"]},
 	"map": {"key": ["M"], "pad": [6]},
 	"hud": {"key": ["U"]},

@@ -30,7 +30,7 @@ func _fits() -> void:
 	other.face = 77
 	check(Book.fits(a, {}, other, {}) == -1, "another face is somebody else, whatever they wear")
 	other.erase("face")
-	other.top = "purple"
+	other.top = "paisley"
 	check(Book.fits(a, {}, other, {}) == -1, "and so is another jacket")
 	var car := {"model": "plover", "color": 2}
 	check(Book.fits({}, car, {"top": "olive"}, car) == 2 and Book.fits({}, car, {}, {"model": "plover", "color": 1}) == 0, "a car helps, the right one")
@@ -43,13 +43,13 @@ func _cases() -> void:
 	check(c.level == 1 and b.cases.size() == 1, "a threat is level 1")
 	b.report(_crime("carjacking", {"pants": a.pants}, Vector3(30, 0, 0), 5), 20.0)
 	check(b.cases.size() == 1 and c.level == 2 and c.desc.size() == 3, "more by the same person goes into the same case")
-	b.report(_crime("shots", {"top": "purple"}, Vector3(30, 0, 0), 6), 25.0)
+	b.report(_crime("shots", {"top": "paisley"}, Vector3(30, 0, 0), 6), 25.0)
 	check(b.cases.size() == 2, "someone in another jacket is another case")
 	b.report(_crime("killing", {}, Vector3(400, 0, 0), 7), 25.0)
 	check(b.cases.size() == 3 and b.cases[2].level == 3, "far away too, and a killing is level 3")
 	check(b.heat(11, a, {}) == 2, "whoever fits the description has the heat of it (%d)" % b.heat(11, a, {}))
 	var other: Dictionary = Outfit.of(1).says.duplicate()
-	other.top = "teal"
+	other.top = "tartan"
 	check(b.heat(12, other, {}) == 0, "whoever doesn't has none")
 	check(b.recognized(c, {"top": a.top, "build": a.build}, {}, Vector3(10, 0, 0), 40.0), "near the place two things will do")
 	check(not b.recognized(c, {"top": a.top, "build": a.build}, {}, Vector3(200, 0, 0), 40.0), "elsewhere they won't")
@@ -87,7 +87,7 @@ func _files() -> void:
 	check(not b.on_file({"top": a.top, "build": a.build, "pants": a.pants}, car).is_empty(), "with the car it does")
 	check(not b.on_file({}, car, "KRD 417").is_empty() and b.on_file({}, car, "KRD 418").is_empty(), "and so does the plate")
 	var other := a.duplicate()
-	other.top = "purple"
+	other.top = "paisley"
 	b.close(b.report(_crime("robbery", other), 500.0), true, 2000.0)
 	check(files.size() == 1 and (files[0].outfits as Array).size() == 2 and (files[0].crimes as Array).size() == 2, "the same face in another jacket goes into the same file")
 	var pal: Dictionary = Outfit.of(2).says

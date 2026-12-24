@@ -91,6 +91,10 @@ var aim_yaw := 0.0                 # from barrel() to what the crosshair is on
 var aim_pitch := 0.0
 var health := 100.0                # shown; src/combat/combat.gd keeps the real one on the host
 var landed := 0.0                  # m/s this step's landing had, 0 = none; the host makes it hurt
+var chill := 0.0                   # 0 .. 1: how cold they are; breath comes back slower. These four from src/clothing/clothes.gd
+var grip := 1.0                    # of the shoes, 1 = plain ones
+var quiet := 1.0                   # how loud their steps are, the same way
+var back := ""                     # the long gun everybody can see on their back
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
@@ -247,7 +251,7 @@ func step(c: Cmd) -> void:
 		stamina = maxf(stamina - DT / TIRED * (1.0 + burden() / 35.0), 0.0)
 		winded = winded or stamina <= 0.0
 	elif _rest > 0.5:
-		stamina = minf(stamina + DT / REST_FOR, 1.0)
+		stamina = minf(stamina + DT / REST_FOR * (1.0 - 0.55 * chill), 1.0)
 		winded = winded and stamina < 0.3
 	if mode == Mode.SWIM and at().y < FLOAT - 0.35 + water() or mode == Mode.RIDE and drowned:
 		breath = maxf(breath - DT / AIR_FOR, 0.0)
@@ -437,7 +441,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	wants = want
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if mode == Mode.GROUND:
-		flat = flat.move_toward(want, (GRIP if want.length() >= flat.length() else BRAKE) * DT)
+		flat = flat.move_toward(want, (GRIP if want.length() >= flat.length() else BRAKE) * grip * DT)
 	elif strong > 0.05:
 		# In the air you steer, but don't stop dead or outrun the jump.
 		flat = (flat + wish * AIR_GRIP * DT).limit_length(maxf(flat.length(), JOG * 0.7))

@@ -6,6 +6,7 @@ extends RefCounted
 ##   sure  0 .. 1 when it happened
 ##   at    game time
 
+const Senses := preload("res://src/pop/senses.gd")
 const DAY := 86400.0
 const MOST := 14
 const TABLE := "res://data/pop/deeds.json"
@@ -34,7 +35,7 @@ static func left(rec: Dictionary, now: float) -> float:
 static func desc_left(rec: Dictionary, now: float) -> Dictionary:
 	var k := left(rec, now) / maxf(float(rec.sure), 0.001)
 	var out := {}
-	var order: Array = preload("res://src/pop/senses.gd").NEEDS.keys()
+	var order: Array = Senses.NEEDS.keys()
 	for n: String in rec.desc:
 		if k > float(order.find(n)) * 0.09:
 			out[n] = rec.desc[n]
@@ -117,8 +118,8 @@ func recognizes(slot: int, says: Dictionary, now: float) -> Dictionary:
 		for k: String in says:
 			if d.has(k) and k != "face":
 				if d[k] == says[k]:
-					fits += 1
-				else:
+					fits += int(not k in Senses.VAGUE)
+				elif not k in Senses.LOOSE:
 					off = true
 		if (d.has("face") and says.has("face") and d.face == says.face) or (not off and fits >= 4):
 			if best.is_empty() or _weight(r, now) > _weight(best, now):
@@ -134,15 +135,26 @@ static func words(desc: Dictionary) -> String:
 	if desc.has("build") and desc.build != "average":
 		out = "somebody %s" % desc.build
 	if desc.has("top"):
-		out += " in %s %s jacket" % ["an" if String(desc.top)[0] in "aeiou" else "a", desc.top]
+		out += " in %s" % wearing(desc) if String(desc.top) != "bare" else ", no shirt on"
 		if desc.has("pants"):
-			out += " and %s jeans" % desc.pants
+			out += " and %s" % desc.pants
 	if desc.has("hat") and desc.hat != "":
 		out += ", %s" % desc.hat
 	elif desc.has("hair"):
 		out += ", %s hair" % desc.hair
 	if desc.has("beard") and bool(desc.beard):
 		out += ", beard"
+	if desc.has("eyes"):
+		out += ", %s" % desc.eyes
 	if desc.has("bag"):
 		out += ", with %s" % desc.bag
+	if desc.has("blood"):
+		out += ", blood on their clothes"
 	return out
+
+
+## "an olive rain jacket", or from too far off to tell what it is "something olive".
+static func wearing(desc: Dictionary) -> String:
+	if not desc.has("coat"):
+		return "something %s" % desc.top
+	return "%s %s %s" % ["an" if String(desc.top)[0] in "aeiou" else "a", desc.top, desc.coat]

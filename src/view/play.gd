@@ -41,6 +41,7 @@ const Beacons := preload("res://src/view/beacons.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const CamerasView := preload("res://src/view/cameras_view.gd")
 const Masks := preload("res://src/clothing/masks.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const PursuitView := preload("res://src/view/pursuit_view.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
@@ -107,6 +108,7 @@ var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
 var masks: Masks = null
+var clothes: Clothes = null        # who wears what
 var police_hud := hud.police
 var theft_hud := hud.theft
 var theft: Theft = null            # cloners, trackers, cars of one's own
@@ -220,6 +222,13 @@ func _ready() -> void:
 	people.fleet = fleet
 	people.world = world
 	people.players = players
+	people.clothes = clothes
+	hud.wardrobe.clothes = clothes
+	hud.wardrobe.tried.connect(people.try_on)
+	clothes.noted.connect(hud.story.note)
+	clothes.changed.connect(func(id: int) -> void:
+		if id == Players.id_of(Net.my_peer()):
+			hud.wardrobe.again())
 	world.add_child(people)
 	guns = GunView.new()
 	guns.world = world
@@ -384,7 +393,7 @@ func _process(delta: float) -> void:
 	var down := me.mode == Body.Mode.DOWN
 	var scope := me.arms.armed() and float(gun.zoom) < SCOPED and me.arms.ads > 0.0
 	var riding := controls.riding and cars.rows.has(me.ride) and me.way_t > 0.45
-	var first := (controls.first_person or scope) and not down and (riding or not controls.riding)
+	var first := (controls.first_person or scope) and not hud.wardrobe.visible and not down and (riding or not controls.riding)
 	var scoped := scope and me.arms.ads > 0.75
 	cam.zoom = float(gun.zoom)
 	cam.ads = me.arms.ads
@@ -407,6 +416,7 @@ func _process(delta: float) -> void:
 			Net.calls.send(&"call_car", 0, 1)
 		if Controls.hit("mask"):
 			masks.turn()
+	_dress(me)
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
@@ -415,6 +425,7 @@ func _process(delta: float) -> void:
 		speech.update(delta, cam.position)
 	var own := people.own()
 	cam.shoulder = controls.shoulder
+	cam.mirror = hud.wardrobe.turn if hud.wardrobe.visible else INF
 	if riding:
 		var r: Cars.Row = cars.rows[me.ride]
 		var xf := fleet.drawn(me.ride)
@@ -442,6 +453,25 @@ func _process(delta: float) -> void:
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+
+
+## The outer layer off and on, or the wardrobe where there is one.
+func _dress(me: Body) -> void:
+	var w := hud.wardrobe
+	hud.bare(w.visible)
+	if w.visible:
+		w.money = minds.money if minds != null else 0
+		if clothes.place(me) != w.place or hud.pause.visible:
+			w.shut()
+	elif Controls.hit("outer") and Engine.get_process_frames() - w.shut_at > 2 and not controls.riding and not controls.mapping:
+		var p := clothes.place(me)
+		if p == Clothes.Place.NONE:
+			clothes.ask("outer")
+			return
+		var r := interiors.at(me.at()) if p == Clothes.Place.SHOP else null
+		w.money = minds.money if minds != null else 0
+		w.turn = cam.best_mirror(me, people.own().position)
+		w.open(p, String(r.of.name) if r != null else ("WARDROBE" if p == Clothes.Place.HOME else "IN THE TRUNK"), Clothes.stock(r) if r != null else [])
 
 
 ## The phone held on a car: focus, and the car in the middle of the picture.
@@ -656,7 +686,7 @@ func _choose(me: Body) -> void:
 
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
-	var out := hud.pause.visible
+	var out := hud.pause.visible or hud.wardrobe.visible
 	Controls.away = out
 	if DisplayServer.get_name() != "headless":
 		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
@@ -717,6 +747,10 @@ func _doing(me: Body) -> Dictionary:
 	add.call("window", police != null and not police.window.is_empty())
 	add.call("wanted", police != null and int(police.me.heat) > 0)
 	add.call("watched", cameras != null and cameras.mine & 3 != 0 and ground)
+	add.call("wardrobe", ground and clothes.place(me) != Clothes.Place.NONE)
+	add.call("soaked", ground and Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.WET) > 0.5)
+	add.call("bloody", Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.BLOOD) >= Clothes.SHOWS)
+	add.call("long_gun", ground and me.back != "")
 	add.call("reader", cameras != null and cameras.mine & 4 != 0 and int(police.me.heat) > 0)
 	if burglary != null and ground:
 		var in_: Variant = burglary.inside.at(me.at())
@@ -840,6 +874,13 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append(c)
 	if _near != 0:
 		_talk_prompts(list)
+	elif not controls.riding:
+		var where := clothes.place(me)
+		if where != Clothes.Place.NONE:
+			var g := clothes.handle(where, me)
+			var p := world.from_world(g.x, g.y, g.z)
+			if where == Clothes.Place.SHOP or not cam.is_position_behind(p):
+				list.append({"act": "outer", "text": ["", "CHANGE CLOTHES", "CHANGE CLOTHES", "TRY SOMETHING ON"][where], "hold": false, "at": cam.unproject_position(p) if where != Clothes.Place.SHOP else Vector2.INF})
 	if police != null and not police.window.is_empty():
 		var says: Dictionary = Police.AtWindow.rows().says
 		for i in (police.window[0] as Array).size():

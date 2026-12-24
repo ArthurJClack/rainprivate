@@ -1,8 +1,8 @@
 {
 	"_schema": "Bags that lie about when a world begins (src/items/bags.gd): [kind, x, y, z, yaw, [[item, how many], ...]], by map, or the name of a map that has the same.",
 	"waterfront": [
-		["duffel", -148.4, 4.6, 154.5, 0.2, []],
-		["backpack", -148.3, 4.6, 155.4, 1.9, [["tools", 3]]],
+		["duffel", -148.5, 4.6, 157.9, 0.2, []],
+		["backpack", -149.6, 4.6, 158.1, 1.9, [["tools", 3]]],
 		["gymbag", -233.0, 3.95, -312.2, 1.5, [["junk", 1]]],
 		["guitar", -224.6, 3.95, 121.0, 0.6, []],
 		["icebox", -296.0, 3.95, 7.0, 0.1, []],

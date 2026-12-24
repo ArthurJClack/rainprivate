@@ -108,12 +108,19 @@ func dress(o: Dictionary) -> void:
 	m.set_shader_parameter("seed", float(int(o.get("seed", 0)) % 97))
 	face.material_override = m
 	hold.add_child(face)
+	_shades = String((o.get("parts", {}) as Dictionary).get("eyes", [""])[0]) == "dark"
+	if _shades:
+		cover_face(0)
 	_now.resize(B.size())
 	_now.fill(Quaternion())
 	_g.resize(B.size())
 	_at.resize(B.size())
 
 
+var _shades := false
+var _soiled := Vector4.ZERO
+var _slung: MeshInstance3D = null      # the long gun on the back
+var _slung_gun := ""
 static var _shared: ShaderMaterial
 static var _scarf: ArrayMesh = null
 var _cloth_up: MeshInstance3D = null
@@ -129,6 +136,24 @@ static func _made(o: Dictionary) -> ArrayMesh:
 	return _meshes[key]
 
 
+## What the day did to the clothes, 0 .. 1 each.
+func soil(wet: float, dirt: float, blood: float, torn: float = 0.0) -> void:
+	var now := Vector4(snappedf(wet, 0.02), snappedf(dirt, 0.02), snappedf(blood, 0.02), snappedf(torn, 0.02))
+	if now == _soiled:
+		return
+	_soiled = now
+	if wet + dirt + blood + torn < 0.02:
+		_mesh.material_override = _cloth()
+		return
+	if _mesh.material_override == _shared:
+		_mesh.material_override = _shared.duplicate()
+	var m: ShaderMaterial = _mesh.material_override
+	m.set_shader_parameter("soaked", wet)
+	m.set_shader_parameter("dirt", dirt)
+	m.set_shader_parameter("blood", blood)
+	m.set_shader_parameter("torn", torn)
+
+
 static func _cloth() -> ShaderMaterial:
 	if _shared == null:
 		_shared = ShaderMaterial.new()
@@ -138,6 +163,7 @@ static func _cloth() -> ShaderMaterial:
 
 ## What hides the face: bit 1 the eyes, bit 2 mouth and jaw. Both: there is nothing left to blur.
 func cover_face(zones: int) -> void:
+	zones |= 1 if _shades else 0
 	(face.material_override as ShaderMaterial).set_shader_parameter("cover", zones)
 	face.visible = zones & 3 != 3 and not headless
 
@@ -266,6 +292,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	hold(String(look.get("gun", "")))
+	_sling(String(look.get("back", "")))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR]
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
@@ -635,6 +662,24 @@ func _prone(delta: float) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------ guns in hand
+## A long gun across the back, muzzle over the left shoulder.
+func _sling(id: String) -> void:
+	if id == _slung_gun:
+		return
+	_slung_gun = id
+	if _slung != null:
+		_slung.get_parent().queue_free()
+		_slung = null
+	if id != "":
+		var on := BoneAttachment3D.new()
+		skel.add_child(on)
+		on.bone_name = "chest"
+		_slung = MeshInstance3D.new()
+		_slung.mesh = GunMesh.of(id)
+		_slung.transform = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19))
+		on.add_child(_slung)
+
+
 func hold(id: String) -> void:
 	if id == gun:
 		return
