@@ -292,9 +292,10 @@ func _away() -> void:
 ## We drive off in a car, round the blocks, with one of them behind us.
 func _chase() -> void:
 	await _calm()
-	for id: int in play.cars.rows.keys():      # wrecks an earlier test left on this street
+	for id: int in play.cars.rows.keys():      # wrecks an earlier test left on the way round
 		var o: Cars.Row = play.cars.rows[id]
-		if o.trip == null and absf(o.at.x + 70.0) < 5.0 and absf(o.at.z) < 140.0 and not police.units.any(func(u: Object) -> bool: return u.row == o):
+		var on_it := (absf(o.at.x + 70.0) < 5.0 or absf(o.at.x - 50.0) < 5.0) and absf(o.at.z) < 145.0 or absf(absf(o.at.z) - 140.0) < 4.0 and o.at.x > -76.0 and o.at.x < 56.0
+		if o.trip == null and on_it and not police.units.any(func(u: Object) -> bool: return u.row == o):
 			play.cars.remove(id)
 	var r: Cars.Row = play.cars.add("plover", 1, Vector3(-72.0, 5.02, 40.0), 0.0)
 	play.town.set_busy(0.25)
@@ -319,10 +320,19 @@ func _chase() -> void:
 		p.drive(c, 1.0 / 60.0)
 		return {"steer": c.steer_input, "throttle": c.throttle_input, "brake": c.brake_input, "handbrake": 0.0, "clutch": 0.0, "keys": false}
 	var c := police.book.report({"what": "carjacking", "x": r.at.x, "y": r.at.y, "z": r.at.z, "desc": {}, "car": {"model": r.model, "color": r.color}}, police.now())
-	police._take(c, 0.5)
-	await _until(func() -> bool: return police.units.any(func(u: Object) -> bool: return u.row != null and u.row.at.distance_to(r.at) < 80.0), 100.0)
+	# One of them comes up the street behind us. (Whoever is sent may come from ahead and box us in: that is an arrest, not a chase.)
+	play.town.set_busy(0.0)
+	var patrol: Cars.Row = play.cars.add("patrol", 1, r.at + Vector3(4.0, 0.3, 30.0), 0.0)
+	patrol.npc = true
+	await _until(func() -> bool: return patrol.car != null, 5.0)
+	await _wait(0.5)
+	police._lose(police.units[0])
+	police._man(police.units[0], patrol)
 	hold[0] = false
+	await _until(func() -> bool: return r.vel.length() > 8.0, 8.0)      # someone who stands still is walked up to
+	(patrol.car as RigidBody3D).linear_velocity = Vector3(0, 0, -11)
 	police._witness("carjacking", Players.id_of(1), me, r.at, 0, 0.9)
+	police._assign(police.units[0], police.book.case_of(Players.id_of(1)))
 	var chased := 0.0
 	var close := 0.0
 	var on := 0.0
