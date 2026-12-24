@@ -23,7 +23,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
   `cars.tscn` of every car, `driving.tscn` of getting in and driving, `props.tscn` of what stands about and breaks, `traffic.tscn` of the traffic,
   `damage.tscn` of wrecked cars, `moves.tscn` of climbing, gates and carjacking, `city.tscn` of the residents through the day,
-  `minds.tscn` of talking and holding people up, `police.tscn`, `agencies.tscn` and `chases.tscn` of the police, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars, `around.tscn` of the whole city from the street.
+  `minds.tscn` of talking and holding people up, `police.tscn`, `agencies.tscn` and `chases.tscn` of the police, `cameras.tscn` of the cameras, `smuggle.tscn` of smuggling, `store.tscn` of the corner store, `hud.tscn` of the HUD and maps, `weather.tscn` of the weather, `water.tscn` of the sea, `bags.tscn` of bags, `story.tscn` of the first hour, `home.tscn` of the safehouse, `locks.tscn` of breaking into cars, `around.tscn` of the whole city from the street.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
@@ -57,4 +57,5 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_bake`, `city_life`). `waterfront` is the small map most tests use.
 2.2 three police agencies, files on suspects, heat 0 to 6 each (docs/systems/police.md; test `agencies`).
 2.3 talking at the car window, box-ins, PIT, spike strips, roadblocks, helicopter, dog (docs/systems/police.md; test `stops`).
+2.4 shop cameras, city domes, plate readers, a bandana (docs/systems/cameras.md; test `cameras`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

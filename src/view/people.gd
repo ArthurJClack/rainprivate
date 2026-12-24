@@ -2,6 +2,7 @@ extends Node3D
 ## Draws everyone: our own body from the local simulation, the others 100 ms in the past from what the host shares.
 ## Child of the floating origin.
 
+const Masks := preload("res://src/clothing/masks.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -62,6 +63,9 @@ func update(delta: float) -> void:
 			_other(id, tick, delta)
 	if fleet != null:
 		_drivers()
+	for id: int in shown:
+		if not Players.is_city(id):
+			(shown[id] as Person).bandana(Masks.on.has(id))
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)

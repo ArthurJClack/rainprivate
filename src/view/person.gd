@@ -115,6 +115,8 @@ func dress(o: Dictionary) -> void:
 
 
 static var _shared: ShaderMaterial
+static var _scarf: ArrayMesh = null
+var _cloth_up: MeshInstance3D = null
 static var _meshes: Dictionary = {}    # outfit -> mesh: whoever walks back into view doesn't get sewn again
 
 
@@ -140,11 +142,63 @@ func cover_face(zones: int) -> void:
 	face.visible = zones & 3 != 3 and not headless
 
 
+## A bandana over nose and mouth, or not.
+func bandana(up: bool) -> void:
+	if up == (_cloth_up != null):
+		return
+	if up:
+		_cloth_up = MeshInstance3D.new()
+		_cloth_up.mesh = _bandana()
+		_cloth_up.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_cloth_up.visible = not headless
+		face.get_parent().add_child(_cloth_up)
+	else:
+		_cloth_up.queue_free()
+		_cloth_up = null
+	cover_face(2 if up else 0)
+
+
+## Half a shell round the lower face, tied behind, its corner hanging over the throat. In head space.
+static func _bandana() -> ArrayMesh:
+	if _scarf != null:
+		return _scarf
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mid := Vector3(0.0, 0.112, 0.0)
+	var rows := [[0.10, 1.08], [-0.25, 1.14], [-0.62, 1.12], [-1.02, 1.0], [-1.55, 0.82]]      # height of the head, how far out
+	for r in rows.size() - 1:
+		for k in 16:
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				var a := (k + q.x) / 16.0 * 2.0 - 1.0
+				var row: Array = rows[r + q.y]
+				var y := float(row[0])
+				if r + q.y == rows.size() - 1:
+					y = lerpf(-1.55, -0.95, absf(a))      # a point in front
+				elif r + q.y == 0:
+					y += 0.10 * (1.0 - absf(a)) - 0.12 * absf(a)
+				var round_ := sqrt(maxf(1.0 - minf(y * y, 0.62), 0.0))
+				var out := float(row[1]) * maxf(round_, 0.62)
+				var turn := a * 2.05
+				t.set_smooth_group(0)
+				t.set_color(Color(0.22, 0.018, 0.02) if int(k + r * 3) % 4 != 1 else Color(0.26, 0.03, 0.03))
+				t.add_vertex(mid + Vector3(sin(turn) * 0.088 * out, y * 0.122, -cos(turn) * 0.107 * out))
+	t.generate_normals()
+	_scarf = t.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.95
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_scarf.surface_set_material(0, m)
+	return _scarf
+
+
 func show_head(on: bool) -> void:
 	if headless == not on:
 		return
 	headless = not on
 	face.visible = on
+	if _cloth_up != null:
+		_cloth_up.visible = on
 	skel.set_bone_pose_scale(B.HEAD, Vector3.ONE if on else Vector3.ONE * 0.001)
 
 

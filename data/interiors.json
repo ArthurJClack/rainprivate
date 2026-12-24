@@ -1,5 +1,5 @@
 {
-	"_schema": "Rooms one can walk into, built by src/bake/buildings.gd for a special lot with `inside` (data/districts). Everything is in m from the middle of the shop front at street level: x to the right seen from the street, y up, z out to the street (so inside is negative). size = [wide, tall, deep]. front: door = [middle x, wide, tall], panes = middle x of each window (props kind `pane`), sill = how high they start. doors = [kind in data/doors.json, x and z of the hinge, turn]. clerk / browse = where people stand: at [x, z], face = the way they look (0 = to the back, 1.57 = to the left... as Body.yaw, on top of the room's), way = [x, z] points from the door to there. register, bag, safe, lights = [x, y, z]. bed, locker = the two things one uses in a safehouse, start = where one wakes up. till = $ at most, at least and earned per game hour. gun = what lies under the counter. boxes = [material, size, middle, color (linear), shine; for facade the kind of wall, 2 = concrete, 5 = plaster].",
+	"_schema": "Rooms one can walk into, built by src/bake/buildings.gd for a special lot with `inside` (data/districts). Everything is in m from the middle of the shop front at street level: x to the right seen from the street, y up, z out to the street (so inside is negative). size = [wide, tall, deep]. front: door = [middle x, wide, tall], panes = middle x of each window (props kind `pane`), sill = how high they start. doors = [kind in data/doors.json, x and z of the hinge, turn]. clerk / browse = where people stand: at [x, z], face = the way they look (0 = to the back, 1.57 = to the left... as Body.yaw, on top of the room's), way = [x, z] points from the door to there. register, bag, safe, lights = [x, y, z]. bed, locker = the two things one uses in a safehouse, start = where one wakes up. camera = at, wall = which way its wall faces, face = where it looks, box = its recorder. till = $ at most, at least and earned per game hour. gun = what lies under the counter. boxes = [material, size, middle, color (linear), shine; for facade the kind of wall, 2 = concrete, 5 = plaster].",
 	"corner_store": {
 		"size": [16.6, 3.5, 13.4],
 		"front": {"door": [2.0, 1.16, 2.12], "panes": [-7.3, -5.55, -3.8, -2.05, -0.3, 4.3, 6.05], "sill": 0.45},
@@ -8,6 +8,7 @@
 		"browse": [{"at": [0.3, -5.2], "face": -1.5708, "way": [[0.3, -1.8]]}, {"at": [3.2, -6.6], "face": 1.5708, "way": [[3.2, -1.8]]}, {"at": [6.5, -4.6], "face": -1.5708, "way": [[6.3, -1.8]]}, {"at": [-3.4, -8.6], "face": 0.0, "way": [[-2.9, -1.8]]}],
 		"register": [-5.05, 1.1, -2.7],
 		"bag": [-4.8, 1.03, -3.4],
+		"camera": {"at": [6.9, 2.95, -9.7], "wall": 0.0, "face": 2.2, "box": [-3.75, 0.95, -12.62]},
 		"safe": [-1.2, 0.6, -12.5],
 		"lights": [[-4.2, 2.9, -4.2], [3.8, 2.9, -4.6], [0.0, 2.8, -11.6]],
 		"till": {"most": 420, "least": 60, "hour": 45},

@@ -1,0 +1,8 @@
+{
+	"_schema": "The city's eyes (src/police/cameras.gd). shop / cloud / reader: wide = degrees it sees to either side of its middle (180 = all round), far = m, high = m above the ground. shop: uses = share of the doors of each kind that has one, loop = game hours a looped one shows the same empty street, fixed = game hours until a broken one is replaced, work = s at its box, wipe = s more to clear what it has, pulled = s an officer has to be on the scene until they have watched it, near = m from the scene they ask around for one. cloud: every = one big crossing with lights in so many, delay = [least, most] s until what it saw is with the police. reader: every = {road class: one road in so many}, long = m a road has to be, delay. flight = [s, m] after something was done: whoever comes by then is looked at twice. file = the lowest warrant somebody is recognized for days later.",
+	"shop": {"wide": 40, "far": 21, "high": 2.4, "uses": {"shop": 0.55, "bar": 0.35, "cafe": 0.3, "hotel": 1.0, "offices": 0.4, "warehouse": 0.5}, "loop": 2.0, "fixed": 20.0, "work": 2.5, "wipe": 2.5, "pulled": 40.0, "near": 65.0},
+	"cloud": {"wide": 180, "far": 46, "high": 7.4, "every": 3, "delay": [8, 18]},
+	"reader": {"wide": 180, "far": 17, "high": 5.6, "every": {"freeway": 5, "main": 7}, "long": 90.0, "delay": [2, 4]},
+	"flight": [50.0, 130.0],
+	"file": 2
+}

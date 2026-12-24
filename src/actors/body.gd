@@ -101,6 +101,7 @@ var gates: Object = null           # the doors around: src/doors/doors.gd
 var boots: Object = null           # the trunks around: src/smuggling/loads.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
+var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
 var offers := Callable()           # (at) -> a gun lying within reach {gun, mag, spare, id}, or {}. From combat.gd
@@ -674,6 +675,10 @@ func _use() -> bool:
 	if own != 0:
 		home.call(&"use", self, own)
 		return true
+	var box := int(wires.call(&"near", self)) if wires != null else 0
+	if box != 0:
+		wires.call(&"use", self, box)
+		return true
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
@@ -734,6 +739,9 @@ func prompt() -> String:
 	var own := int(home.call(&"near", self)) if home != null else 0
 	if own != 0:
 		return String(home.call(&"word", self, own))
+	var box := int(wires.call(&"near", self)) if wires != null else 0
+	if box != 0:
+		return String(wires.call(&"word", self, box))
 	var o := _offer()
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
@@ -770,6 +778,8 @@ func choices() -> Array:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:
 			where = home.call(&"handle", int(home.call(&"near", self)))
+		elif holds == 0 and wires != null and int(wires.call(&"near", self)) != 0:
+			where = wires.call(&"handle", int(wires.call(&"near", self)))
 		elif mode != Mode.REST and holds == 0:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1

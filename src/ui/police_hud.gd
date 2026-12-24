@@ -12,6 +12,7 @@ const DARK := Color(0.02, 0.03, 0.03, 0.55)
 const WORDS := {"arrested": "ARRESTED", "lost": "YOU LOST THEM", "pull": "PULL OVER", "ticket": "YOU'RE FREE TO GO", "warning": "A WARNING", "paid": "THEY SAW NOTHING", "seized": "THEY FOUND IT", "ran": "", "down": ""}
 
 var police: Node = null            # src/police/police.gd
+var cameras: Node = null           # src/police/cameras.gd
 var _now: Array = []
 var _note := ""
 var _sub := ""
@@ -39,7 +40,7 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	var m: Dictionary = police.me
 	var blink := bool(m.seen) or fmod(Time.get_ticks_msec() / 1000.0, 0.9) < 0.55
-	var now := [int(m.heat), bool(m.seen), blink, snappedf(float(m.cuff), 0.05), snappedf(float(m.left), 0.05), police.knows]
+	var now := [int(m.heat), bool(m.seen), blink, snappedf(float(m.cuff), 0.05), snappedf(float(m.left), 0.05), police.knows, cameras.mine if cameras != null else 0]
 	if now != _now:
 		_now = now
 		queue_redraw()
@@ -51,6 +52,7 @@ func _draw() -> void:
 	var t0 := Cost.begin()
 	var k := Look.k(self)
 	var heat := int(_now[0])
+	_eyes(int(_now[6]), k, size.x - (40 + 27 * 5 + 24 if heat > 0 else 26) * k)
 	if heat > 0:
 		_known(k)
 		var x := size.x - 40 * k
@@ -114,6 +116,35 @@ func _known(k: float) -> void:
 			y += 15 * k
 		VFont.draw(self, Vector2(right - VFont.width(helps, h), y + 1 * k), helps, h, Look.GO, 1.3 * k)
 		y += 28 * k
+
+
+## Which kind of camera has us: a bracket for a shop's, a dome for the city's, a plate for a reader. Each in the color its field
+## has in focus.
+func _eyes(bits: int, k: float, right: float) -> void:
+	var x := right
+	for i: int in [2, 1, 0]:
+		if bits & 1 << i == 0:
+			continue
+		var c: Color = [Color(1.0, 0.62, 0.16), Color(0.42, 0.70, 1.0), Color(0.80, 0.50, 1.0)][i]
+		var t: String = ["SHOP CAMERA", "CITY CAMERA", "PLATE READER"][i]
+		var w := VFont.width(t, 9 * k)
+		x -= w + 40 * k
+		var y := 40 * k
+		draw_rect(Rect2(x, y - 13 * k, w + 36 * k, 26 * k), DARK)
+		var m := Vector2(x + 15 * k, y)
+		if i == 0:
+			draw_rect(Rect2(m + Vector2(-9, -5) * k, Vector2(13, 9) * k), c)
+			draw_colored_polygon(PackedVector2Array([m + Vector2(4, -2) * k, m + Vector2(9, -6) * k, m + Vector2(9, 5) * k, m + Vector2(4, 1) * k]), c)
+			draw_line(m + Vector2(-3, 4) * k, m + Vector2(-3, 9) * k, c, 2 * k)
+		elif i == 1:
+			draw_rect(Rect2(m + Vector2(-9, -8) * k, Vector2(18, 4) * k), c)
+			draw_arc(m + Vector2(0, -3) * k, 6.5 * k, 0.0, PI, 14, c, 3 * k)
+			draw_circle(m + Vector2(0, 0) * k, 2.2 * k, c)
+		else:
+			draw_rect(Rect2(m + Vector2(-10, -6) * k, Vector2(20, 12) * k), c, false, 1.8 * k)
+			for q in 3:
+				draw_line(m + Vector2(-5 + q * 5, -2.5) * k, m + Vector2(-5 + q * 5, 2.5) * k, c, 2 * k)
+		VFont.draw(self, Vector2(x + 29 * k, y - 4.5 * k), t, 9 * k, c, 1.3 * k)
 
 
 func _shield(at: Vector2, r: float, on: bool, lit: bool) -> void:

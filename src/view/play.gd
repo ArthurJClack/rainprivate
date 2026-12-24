@@ -38,6 +38,9 @@ const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
 const Beacons := preload("res://src/view/beacons.gd")
+const Cameras := preload("res://src/police/cameras.gd")
+const CamerasView := preload("res://src/view/cameras_view.gd")
+const Masks := preload("res://src/clothing/masks.gd")
 const PursuitView := preload("res://src/view/pursuit_view.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
@@ -96,6 +99,9 @@ var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
 var minds: Minds = null            # what they notice and say
 var police: Police = null
+var cameras: Cameras = null         # who watches the streets
+var eyes: CamerasView = null
+var masks: Masks = null
 var police_hud := hud.police
 var beacons: Beacons
 var chases: PursuitView = null
@@ -175,6 +181,10 @@ func _ready() -> void:
 		chases.world = world
 		chases.police = police
 		world.add_child(chases)
+		eyes = CamerasView.new()
+		eyes.world = world
+		eyes.cameras = cameras
+		world.add_child(eyes)
 	rain.world = world
 	world.add_child(rain)
 	rooms.world = world
@@ -261,6 +271,7 @@ func _ready() -> void:
 	hud.big.setup(players.spots.data, town.graph if town != null else null)
 	if police != null:
 		police_hud.police = police
+		police_hud.cameras = cameras
 		police.noted.connect(police_hud.note)
 		police.noted.connect(func(what: String, _sum: int) -> void:
 			if what == "pull":
@@ -363,6 +374,9 @@ func _process(delta: float) -> void:
 	beacons.update(delta, cam.position)
 	if chases != null:
 		chases.update(delta, weather.gloomy)
+		eyes.update(delta, me.at(), Controls.held("focus"))
+		if Controls.hit("mask"):
+			masks.turn()
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
@@ -630,6 +644,8 @@ func _doing(me: Body) -> Dictionary:
 	add.call("pulled", _pulled > 0.0)
 	add.call("window", police != null and not police.window.is_empty())
 	add.call("wanted", police != null and int(police.me.heat) > 0)
+	add.call("watched", cameras != null and cameras.mine & 3 != 0 and ground)
+	add.call("reader", cameras != null and cameras.mine & 4 != 0 and int(police.me.heat) > 0)
 	add.call("map", hud.big.visible)
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
 	_hurt_car -= get_process_delta_time()

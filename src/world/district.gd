@@ -29,9 +29,11 @@ const Intro := preload("res://src/story/intro.gd")
 const Tow := preload("res://src/vehicles/tow.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Cameras := preload("res://src/police/cameras.gd")
+const Masks := preload("res://src/clothing/masks.gd")
 const Security := preload("res://src/vehicles/security/security.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "security", "loads", "runs", "holdup", "story", "tow"]
+const PARTS := ["players", "combat", "cars", "props", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "police", "cameras", "masks", "security", "loads", "runs", "holdup", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -50,6 +52,8 @@ var town: Town = null              # null: a map without streets
 var residents: Residents = null    # null: nobody lives on this map
 var minds: Minds = null            # what they notice and say
 var police: Police = null
+var cameras: Cameras = null         # who watches the streets
+var masks: Masks = null
 var security: Security = null      # whose the parked cars are, and their locks
 var loads: Loads = null            # smuggled goods, and who wants them
 var runs: Runs = null
@@ -73,6 +77,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		# Next to the host, wherever they are.
 		players.spawns = [{"x": float(Net.info.x), "y": float(Net.info.y), "z": float(Net.info.z), "yaw": float(Net.info.get("yaw", 0.0))}]
 	to.add_child(players)
+	masks = Masks.new()
+	masks.players = players
+	to.add_child(masks)
 	var spares: Array = Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else []
 	if Net.is_host() and Game.state != null:
 		Props.prepare()
@@ -126,6 +133,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			police = Police.new()
 			police.setup(town, residents, minds, combat)
 			to.add_child(police)
+			cameras = Cameras.new()
+			cameras.setup(police, places, inside)
+			to.add_child(cameras)
 			security = Security.new()
 			security.setup(cars, minds)
 			to.add_child(security)

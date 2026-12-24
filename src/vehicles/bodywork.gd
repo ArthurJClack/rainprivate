@@ -83,7 +83,7 @@ func _wear(r, dt: float) -> void:
 # ------------------------------------------------------------------------------------------------------------- a crash
 ## A car of ours changed speed by `l` (its own space) in one step.
 func felt(r, l: Vector3) -> void:
-	if not cars.ours(r):
+	if r.car == null or not cars.ours(r):      # it was put away in the middle of a step
 		return
 	var st := PhysicsServer3D.body_get_direct_state(r.car.get_rid())
 	var back: Transform3D = r.car.transform.affine_inverse()

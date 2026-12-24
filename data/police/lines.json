@@ -22,6 +22,10 @@
 	"radio_left": ["They're off our turf. Everyone turn around.", "That's the line. Let them go, it's the neighbors' problem now."],
 	"radio_handoff": ["{to}, one coming your way: {what}. {desc}, {at}, {dir}.", "Heads up, {to}: {desc}, {at}, {dir}. Wanted for {what}."],
 	"radio_center": ["To all agencies: one person, several files. {desc}. Wanted for {what}. Files are on your screens."],
+	"radio_cam_call": ["City camera has a {what}, {at}. Pictures are coming in.", "It's on camera: {what}, {at}."],
+	"radio_cam": ["Camera's got them. {at}.", "Somebody on a city camera fits: {desc}. {at}."],
+	"radio_plate": ["Plate reader hit, {at}.", "That plate just went by {at}. {desc}."],
+	"radio_tape": ["Store camera has it. {desc}.", "Got the recording here. {desc}."],
 	"radio_off": ["Call it off. It's not worth somebody's life.", "Break it off, everyone. We'll find them another day."],
 	"radio_spikes": ["Strip's going down, {at}.", "Spikes ready, {at}. Hang back."],
 	"radio_block": ["Road's closed, {at}.", "We've got the road, {at}. Bring them to us."],
@@ -33,5 +37,5 @@
 	"radio_home": ["That's my fuel. Heading back.", "We have to go in. Good luck down there."],
 	"radio_dog": ["Dog's out! Stay clear!", "Letting the dog go."],
 	"radio_nothing": ["Nothing here. Clearing the call."],
-	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "car_break_in": "car break-in", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "bribery": "trying to buy an officer", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
+	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "car_break_in": "car break-in", "tampering": "somebody at a camera", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "bribery": "trying to buy an officer", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
 }

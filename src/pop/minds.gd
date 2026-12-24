@@ -14,6 +14,7 @@ const Memory := preload("res://src/pop/memory.gd")
 const Talk := preload("res://src/pop/talk.gd")
 const Days := preload("res://src/pop/days.gd")
 const Outfit := preload("res://src/clothing/outfit.gd")
+const Masks := preload("res://src/clothing/masks.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Players := preload("res://src/actors/players.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -133,6 +134,10 @@ static func worn(id: int) -> Dictionary:
 	if Bags.carries.has(id):
 		says = says.duplicate()
 		says.bag = Bags.carries[id]
+	if Masks.on.has(id):               # what is behind it can't be told
+		says = says.duplicate()
+		for k: String in Masks.HIDES:
+			says.erase(k)
 	return says
 
 
