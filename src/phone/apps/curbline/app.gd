@@ -90,7 +90,7 @@ func page(_name: String, _arg: Variant) -> Dictionary:
 		out.append(line("Going to", Streets.place(phone.town.graph, to) if phone.town != null else "", "~" + money(int(c.base) + int(float(phone.lookout.left) / 1000.0 * float(c.km))), [], true))
 	else:
 		out.append(head("Where to"))
-	if phone.home != null:
+	if phone.home != null and (phone.home.room.at as Vector3).distance_to(phone.at()) > 60.0:
 		out.append(line("The room", "Home", far((phone.home.room.at as Vector3).distance_to(phone.at())), ["route", phone.home.room.at]))
 	out.append(line("Find a place", "", ">", ["app", "waypoint", "find", null]))
 	out.append(words(String(row.about).format({"base": money(int(c.base)), "mile": money(roundi(float(c.km) * 1.609))})))
