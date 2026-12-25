@@ -516,8 +516,8 @@ func _buses(dt: float) -> void:
 			continue
 		if t.piece.ends or t.turn == null:
 			if t.errand.get("kind", "") != "end":      # the end of the line
-				var s := maxf(t.piece.length - LAST, t.s + t.v * t.v / (2.0 * SLOWS) + 3.0)
-				if t.s > t.piece.length - LAST - 60.0 and t.rest <= 0.0:
+				var s := clampf(t.s + t.v * t.v / (2.0 * SLOWS) + 3.0, t.piece.length - LAST, t.piece.length - 7.0)
+				if t.s > t.piece.length - LAST - 25.0 - t.v * t.v / SLOWS:
 					town.traffic.order(t, "end", t.piece, s, 0.0, 1.0e9)
 		elif _bells.has(t.id) and t.errand.is_empty():
 			var s := _curb(t)

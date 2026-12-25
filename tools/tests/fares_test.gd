@@ -5,6 +5,8 @@ extends "res://tools/tests/traffic_rules_test.gd"
 const Fares := preload("res://src/traffic/fares.gd")
 const Models := preload("res://src/vehicles/models.gd")
 
+const HEARD := "user://tests/fares.json"
+
 var said: Array = []
 
 
@@ -15,7 +17,7 @@ func _name_() -> String:
 func _parts() -> Array:
 	play.fares.said.connect(func(_car: int, what: String) -> void: said.append(what))
 	Wallet.change(1, 500 - Wallet.has(1), &"test")
-	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted]]
+	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted], ["guest", _guest_rides]]
 
 
 func _look_at(at: Vector3) -> void:
@@ -100,14 +102,14 @@ func _end_of_line() -> void:
 			p = q
 	check(p != null, "a street that leaves the map")
 	await _go_to(_walkway(p, p.length - 60.0))
-	var r: Cars.Row = town.send_out("longliner", p, p.length - 100.0, 0.0, 0)
+	var r: Cars.Row = town.send_out("longliner", p, maxf(p.length - 180.0, 12.0), 0.0, 0)
 	if r == null:
 		check(false, "a bus on it")
 		return
 	me._get_in(r.id, 1)
 	var got: bool = await _when(func() -> bool: return r.trip != null and (r.trip as Traffic.Trip).rest > 0.0, 30.0)
 	var t: Traffic.Trip = r.trip
-	check(got and t.errand.kind == "end", "it stops before it leaves, with us in it (%s)" % [[t.v, t.rest, t.errand, t.stuck, t.by, t.s, t.piece.length, t.piece.ends, t.turn, r.riders, r.npc, me.mode, me.ride == r.id] if t != null else "off the rails"])
+	check(got and t.errand.kind == "end", "it stops before it leaves, with us in it (%s)" % [[t.v, t.rest, t.errand, t.stuck, t.by, t.s, t.piece.length, t.piece.ends, t.turn, r.riders, r.npc, me.mode, me.ride == r.id] if t != null else ["off the rails", play.cars.rows.has(r.id), r.at.round(), r.vel.length(), r.npc, r.pilot != null, me.mode, me.at().round(), p.length, p.at(p.length)[0]]])
 	await _press(Cmd.B.ENTER)
 	got = await _when(func() -> bool: return me.mode == Body.Mode.GROUND, 6.0)
 	check(got, "everybody out")
@@ -263,3 +265,85 @@ func _hunted() -> void:
 		return said.has("heat") and r.vel.length() < 0.2, 30.0)
 	check(got, "not with cops behind it")
 	play.police._heat.erase(id)
+
+
+# --------------------------------------------------------------------------------------------------------------- the guest
+func _guest_rides() -> void:
+	DirAccess.remove_absolute(HEARD)
+	check(Game.host() == OK, "the district can be hosted")
+	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/fares_test.tscn", "--", "joins"])
+	var got: bool = await _when(func() -> bool: return play.players.bodies.has(2), 25.0)
+	if not got:
+		OS.kill(pid)
+		check(false, "the guest gets in")
+		return
+	Wallet.change(2, 200 - Wallet.has(2), &"test")
+	var p: Ways.Piece = ways.lanes.filter(func(q: Ways.Piece) -> bool: return q.length > 115.0 and not q.ends and q.speed < 18.0)[0]
+	var b: Body = play.players.bodies[2]
+	me.put(_walkway(p, 100.0, 9.0) + Vector3.UP * 0.2)
+	b.put(_walkway(p, 92.0, 6.0) + Vector3.UP * 0.2)
+	await _when(func() -> bool: return play.players._stands(b), 20.0)
+	await _wait(4.0)
+	var r: Cars.Row = town.send_out("fareway", p, 45.0, 0.0, 0)
+	got = await _when(func() -> bool: return r != null and r.trip != null and (r.trip as Traffic.Trip).rest > 0.0, 30.0)
+	check(got and int(play.fares.busy.get(r.id, 0)) == 2, "the guest waves one down")
+	var door := r.xf() * (Models.seats(r.model)[3].out as Vector3)
+	b.put(door + Vector3.UP * 0.12 + (door - r.at).normalized() * 0.2)
+	got = await _when(func() -> bool: return b.mode == Body.Mode.RIDE and b.way_t >= 1.0, 15.0)
+	check(got and b.spot >= 2 and r.npc, "and gets in the back")
+	await _until(func() -> bool: return FileAccess.file_exists(HEARD), 50.0)
+	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(HEARD))
+	OS.kill(pid)
+	note("guest: %s" % JSON.stringify(x))
+	check(x is Dictionary and int(x.state) == Fares.S.DRIVES and float(x.moved) > 25.0, "the guest is driven")
+	check(x is Dictionary and float(x.off) < 5.0 and x.sits, "sees themselves in it, with the driver")
+	check(x is Dictionary and float(x.worst) < 1.0, "and is not thrown about")
+	check(b.mode == Body.Mode.GROUND and Wallet.has(2) < 200, "rang, got out and paid ($%d)" % (200 - Wallet.has(2)))
+
+
+func _guest() -> void:
+	get_tree().current_scene = null
+	Engine.max_fps = 60
+	Net.sim_lag = 0.075
+	Net.sim_loss = 0.02
+	Net.join("127.0.0.1")
+	await _until(func() -> bool: return _up(), 15.0)
+	play = get_tree().current_scene
+	play.players.read_input = func() -> Cmd: return cmd
+	me = play.players.mine()
+	var out := {"state": -1, "moved": 0.0, "off": 0.0, "sits": false, "worst": 0.0}
+	var cab := 0
+	var t0 := Time.get_ticks_msec()
+	while cab == 0 and Time.get_ticks_msec() - t0 < 45_000:
+		await _wait(0.2)
+		for r: Cars.Row in play.cars.about.values():
+			if r.model == "fareway":
+				cab = play.fares.in_sight(me.at() + Vector3.UP * 1.6, (r.at + Vector3.UP - me.at() - Vector3.UP * 1.6).normalized())
+	play.fares.wave(cab)
+	await _when(func() -> bool: return String(play.cars.door_near(me.at()).get("fare", "")) == "cab", 30.0)
+	await _wait(0.5)
+	_look_at((play.cars.rows[cab] as Cars.Row).at)
+	await _press(Cmd.B.ENTER)
+	await _when(func() -> bool: return not play.fares.cab.is_empty(), 10.0)
+	await _wait(1.0)
+	var from: Vector3 = me.at()
+	play.players.worst = 0.0
+	play.fares.head_for(from + Vector3(260, 0, 0))
+	for k in 20:
+		await _wait(0.5)
+		var r: Cars.Row = play.cars.rows.get(me.ride)
+		if r != null:
+			out.off = maxf(out.off, r.at.distance_to(me.at()))
+			out.sits = r.npc and r.riders.values().has(2)
+	out.moved = me.at().distance_to(from)
+	out.state = int(play.fares.cab[1]) if not play.fares.cab.is_empty() else -1
+	out.worst = play.players.worst
+	await _press(Cmd.B.ENTER)
+	await _when(func() -> bool: return me.mode == Body.Mode.GROUND, 15.0)
+	await _wait(1.0)
+	var f := FileAccess.open(HEARD + ".tmp", FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	DirAccess.rename_absolute(HEARD + ".tmp", HEARD)
+	await _wait(2.0)
+	get_tree().quit()

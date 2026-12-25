@@ -74,7 +74,7 @@ pictures `rides.tscn`.
 - F while it rolls rings the bell (`Body.wire` = -1, `touch(.., "bell")`): it stops at the next curb and one is out as soon as it
   stands. At the end of the map it stops and everybody has to leave.
 - Cabs (`fareway`) are traffic. E with one in the picture within 48 m waves it down (`cab_wave`): the host finds it a way with
-  `Ways.closest` and `Ways.way` and has it stop there with an errand of kind `cab`. `busy` tells everybody whose it is.
+  `Ways.closest` and `Ways.way` (only by turns the rails have; the police use the same) and has it stop there with an errand of kind `cab`. `busy` tells everybody whose it is.
 - In the back it goes where our map points: `lookout.goal()`, sent as `cab_to` whenever it changes. The meter is a start price and
   so much a kilometer, paid on arrival or on getting out. Holding E jumps to the last 45 m (`Traffic.leap`) in the dark, for the
   price of the whole way.

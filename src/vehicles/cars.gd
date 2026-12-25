@@ -440,6 +440,9 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 	x[17] = r.windows
 	x[18] = NPC
 	x[19] = NPC if r.mate else 0
+	for s: int in r.riders:            # along for the ride: src/traffic/fares.gd
+		if s > 0 and s < 4:
+			x[18 + s] = int(r.riders[s])
 	x[22] = r.shape.number if r.shape != null else 0
 	return x
 

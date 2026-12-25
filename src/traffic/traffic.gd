@@ -647,7 +647,7 @@ func _move(t: Trip, dt: float) -> void:
 	t.a = acc
 	t.v = maxf(v + acc * dt, 0.0)
 	t.s += (v + t.v) * 0.5 * dt
-	if (not halts.is_empty() or not _round.is_empty()) and not t.piece.turn:
+	if (not halts.is_empty() or not _round.is_empty() or t.side > PASSING) and not t.piece.turn:
 		_overtake(t)
 	while t.s >= t.piece.length:
 		if not _go_on(t):
@@ -841,7 +841,7 @@ func _behind(t: Trip, v: float) -> float:
 		return least
 	var list: Array[Trip] = _on[p]
 	var i := list.find(t)
-	while i > 0 and (list[i - 1].legs > 0.0 and t.side > PASSING and p.length - t.s > 16.0 or list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
+	while i > 0 and (list[i - 1].legs > 0.0 and t.side > PASSING and p.length - t.s > 16.0 or t.legs > 0.0 and list[i - 1].side > PASSING and list[i - 1].v > v + 1.0 or list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
 		i -= 1                         # that one stands: _look_out() goes round it
 	var way := p.length - t.s
 	var worst := PULL

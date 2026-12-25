@@ -262,6 +262,9 @@ func _far(at: Vector3) -> bool:
 ## Tells everyone only what they couldn't work out from the last word: most of the time it goes straight on.
 func _share(r: Cars.Row, t: Traffic.Trip) -> void:
 	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 10 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	for s: int in r.riders:
+		if s < 4:
+			flags |= int(r.riders[s]) << 6 + s * 8
 	var yaw := atan2(-t.dir.x, -t.dir.z)
 	var due := t.told.is_empty() or int(t.told[5]) != flags
 	if not due:

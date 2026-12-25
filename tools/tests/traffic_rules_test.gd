@@ -644,7 +644,7 @@ func _pedal() -> void:
 	check(by > 1.75 and by < 4.0, "%.2f m from it, middle to middle" % by)
 	check(over < p.across * 0.5 - 0.8, "and stays on its side of the street (%.2f of %.2f m)" % [over, p.across * 0.5])
 	check(fast <= bike.legs + 0.1, "legs are legs (%.1f m/s)" % fast)
-	t = _alone(8, 90)
+	t = _alone(8, 150)
 	t.hour = 12.0
 	t.fill()
 	var hits := [0]
@@ -662,7 +662,7 @@ func _pedal() -> void:
 					went += o.v
 					turned[o.id] = true
 					held = maxf(held, o.stopped)
-	check(turned.size() > 3 and went / maxi(n, 1) > 2.0, "%d on bicycles in a town of 90, %.1f m/s on average" % [turned.size(), went / maxi(n, 1)])
+	check(turned.size() > 3 and went / maxi(n, 1) > 2.0, "%d on bicycles in a town of 150, %.1f m/s on average" % [turned.size(), went / maxi(n, 1)])
 	note("%d crashes in 150 s" % hits[0])
 	# One of them for real, with somebody on it.
 	await _go_to(_walkway(p, 60.0))

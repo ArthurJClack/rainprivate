@@ -6,6 +6,7 @@ const Graph := preload("res://src/roads/graph.gd")
 const TABLE := "res://data/traffic.json"
 const STEP := 2.0                  # m between the points of a turn
 const SIDE := 2.2                  # m/s2 a driver takes bends at
+const FAST := 30.0                 # m/s nobody is allowed to go
 const WIDE := 2.5                  # m between two paths that don't touch
 const RANKS := {"freeway": 4.0, "main": 3.0, "street": 2.0, "lane": 1.0, "alley": 0.0, "dirt": 0.0}
 
@@ -66,6 +67,8 @@ var mouths: Array[Piece] = []
 var by_lane: Dictionary = {}
 var at_node: Dictionary = {}           # node -> its turns
 var _grid: Dictionary = {}             # 3 m squares -> points of the ways in them
+var _net: AStar3D = null
+var _shut := false                     # some of it was closed when we last looked
 static var _table: Dictionary = {}
 
 
@@ -133,26 +136,27 @@ func closest(at: Vector3, but: Piece = null, most: float = INF) -> Array:
 	return best
 
 
-## The lanes from the end of one to the end of another, both included. The map's own way may begin by turning round on the
-## spot, which nothing on the rails can do: then it is round some block.
-func way(from: Piece, to: int, deep: int = 0) -> PackedInt32Array:
-	var on := graph.route(from.lane, to)
-	if on.size() < 2 or not by_lane.has(on[1]) or by_lane[on[1]].edge != from.edge:
-		return on
-	var best := PackedInt32Array()
-	var least := INF
-	if deep < 3:
-		for t: Piece in from.next:
-			if t.to == null or t.to.edge == from.edge:
-				continue
-			var then := way(t.to, to, deep + 1)
-			var s := 0.0
-			for l in then:
-				s += (by_lane[l].length / by_lane[l].speed + 2.0) if by_lane.has(l) else 0.0
-			if not then.is_empty() and s < least:
-				least = s
-				best = PackedInt32Array([from.lane]) + then
-	return best
+## The lanes from the end of one to the end of another, both included, by turns there are: the map's own way may change lanes in
+## a crossing or turn round on the spot, which nothing on the rails can do. Empty = there is none.
+func way(from: Piece, to: int) -> PackedInt32Array:
+	if not by_lane.has(to):
+		return PackedInt32Array()
+	if _net == null:
+		_net = AStar3D.new()           # a lane is a point where it ends, and weighs more the slower it is
+		for p in lanes:
+			_net.add_point(p.id, p.pts[-1], maxf(FAST / p.speed, 1.0))
+		for p in lanes:
+			for n in p.next:
+				_net.connect_points(p.id, n.to.id, false)
+	if not graph.closed.is_empty() or _shut:
+		_shut = not graph.closed.is_empty()
+		for p in lanes:
+			_net.set_point_disabled(p.id, graph.closed.has(p.edge))
+		_net.set_point_disabled(from.id, false)
+	var out := PackedInt32Array()
+	for id in _net.get_id_path(from.id, (by_lane[to] as Piece).id):
+		out.append(lanes[id].lane)
+	return out
 
 
 ## Pieces point at each other, so they have to be let go by hand.

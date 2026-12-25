@@ -128,13 +128,13 @@ static func _tell(c: Traffic.Trip) -> String:
 	return "%d on %s %d at %.1f of %.1f, %.1f m/s" % [c.id, "turn" if c.piece.turn else "lane", c.piece.id, c.s, c.piece.length, c.v]
 
 
-## Two boxes, 1.7 m wide.
+## Two boxes, 1.7 m wide, or 0.7 with somebody pedaling.
 static func _inside(a: Traffic.Trip, b: Traffic.Trip) -> bool:
 	var d := (b.at - a.at) * Vector3(1, 0, 1)
 	for axis: Vector3 in [a.dir, Vector3(-a.dir.z, 0, a.dir.x), b.dir, Vector3(-b.dir.z, 0, b.dir.x)]:
 		var reach := 0.0
 		for c: Traffic.Trip in [a, b]:
-			reach += absf(axis.dot(c.dir)) * c.length * 0.5 + absf(axis.dot(Vector3(-c.dir.z, 0, c.dir.x))) * 0.85
+			reach += absf(axis.dot(c.dir)) * c.length * 0.5 + absf(axis.dot(Vector3(-c.dir.z, 0, c.dir.x))) * (0.85 if c.legs == 0.0 else 0.35)
 		if absf(axis.dot(d)) >= reach:
 			return false
 	return true
