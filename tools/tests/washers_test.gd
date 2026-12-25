@@ -170,6 +170,8 @@ func _books() -> void:
 	burg._swag(1).append(["MARKED BILLS", 4000])
 	burg._swag(1).append(["CAMERA", 200])
 	burg._tell_swag(1)
+	play.minds._calls.clear()          # whoever saw the last part and is still on the phone
+	play.police.amnesty()
 	burg._sell(1, p.room)
 	await _wait(0.2)
 	check(wash.coming(1) == 3400 and burg._swag(1).is_empty() and Wallet.has(1) == 200, "$3400 of 4000 marked is on its way, and the camera is paid for ($%d)" % (Wallet.has(1) - 100))

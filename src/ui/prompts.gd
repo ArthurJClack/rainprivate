@@ -14,6 +14,7 @@ const HOLD := 0.45                 # s a hold takes to count
 const ROW := 33.0
 const CAP := 23.0
 const TEXT := 19.0
+const DIGITS := "0123456789.,%"
 const PATH := "user://prompts.cfg"
 ## Pad buttons: number -> what is on them, [Xbox, PlayStation]
 const PAD := {0: ["A", "cross"], 1: ["B", "circle"], 2: ["X", "square"], 3: ["Y", "triangle"], 4: ["VIEW", "SHARE"], 6: ["MENU", "OPTIONS"], 7: ["LS", "L3"], 8: ["RS", "R3"], 9: ["LB", "L1"], 10: ["RB", "R1"], 11: ["up", "up"], 12: ["down", "down"], 13: ["left", "left"], 14: ["right", "right"]}
@@ -98,7 +99,8 @@ func tell(delta: float, items: Array) -> void:
 		if act != "" and _knows(text, act):
 			continue
 		var says: Array = [text, ""] if i.has("said") else Symbols.prompt(text)
-		var id := act + " " + String(says[0]) + String(says[1])
+		# A price or a count that changes is still the same prompt: it stays up instead of fading in again.
+		var id := act + " " + String(says[0]).lstrip(DIGITS).rstrip(DIGITS) + String(says[1])
 		var s: Dictionary = _seen.get(id, {"show": 0.0})
 		s.show = Look.fade(s.show, true, delta)
 		s.at = i.at

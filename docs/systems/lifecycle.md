@@ -25,7 +25,7 @@ lots a map names; its room is a kit like any shop's (`hospital`, piece `ward_bed
 - `ward.ill` more people lie there who are only ill, picked when somebody first looks.
 - `lifecycle.taken(l, by)` says whose doing it was, saved in `people.ward`. That player within 5.5 m with their face showing is known again: they say
   so, and press the button 5 s later (a report of an assault, with what they see). Money (bribe) or a threat stops that; a mask means they never know.
-- The desk (`ward.DESK`, by way of store_security.gd) heals for $25 and $2 a point, cash first, then the account. A bullet in the last 15
+- The desk (`ward.DESK`, by way of store_security.gd) heals for $25 and $2 a point (in fives), cash first, then the account. A bullet in the last 15
   minutes, or a wanted face, and they call the police (`bullet`).
 - Players who go down get up outside the closest hospital (`combat.wakes`) with a bill of 6% of what is in the bank. A map without one: at its first spawn, as ever.
 - src/view/ward_view.gd lays blankets over whoever lies in the beds, and the nearest monitor beeps. It looks for itself, nothing is sent.

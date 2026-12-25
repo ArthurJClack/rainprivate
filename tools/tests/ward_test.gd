@@ -187,7 +187,7 @@ func _desk() -> void:
 	var sum := Ward.price(me)
 	await _tap()
 	await _wait(0.3)
-	check(me.health > 99.0 and absi(Wallet.has(1) - (1000 - sum)) <= 6, "good as new for $%d: %s" % [1000 - Wallet.has(1), lines])
+	check(me.health > 99.0 and absi(Wallet.has(1) - (1000 - sum)) <= 10, "good as new for $%d: %s" % [1000 - Wallet.has(1), lines])
 	check(ward._tells.is_empty(), "a fall is nobody's business")
 	play.combat.wounds[id].health = 40.0
 	ward._shot[1] = Clock.tick_count

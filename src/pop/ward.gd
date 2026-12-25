@@ -266,7 +266,7 @@ func _hit(id: int, _zone: int, _at: Vector3, by: int, took: float, _health: floa
 
 
 static func price(b: Body) -> int:
-	return int(table().care.base) + int(table().care.each) * ceili(100.0 - b.health)
+	return int(table().care.base) + ceili((100.0 - b.health) * float(table().care.each) / 5.0) * 5
 
 
 ## DESK when somebody is there to ask and there is something to patch up, else 0.
