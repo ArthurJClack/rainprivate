@@ -186,7 +186,7 @@ func _tick(_dt: float) -> void:
 func _tidy(cell: int) -> void:
 	for n: int in (cells.get(cell, {}) as Dictionary).keys():
 		var t: Dictionary = things.get(n, {})
-		if t.is_empty():
+		if t.is_empty() or t.has("trunk"):     # in a trunk: neither found nor in anybody's way
 			continue
 		var row: Dictionary = rows[t.k]
 		if row.has("found") and not t.has("_found") and Clock.game_s - float(t._put) > float(row.found) * HOUR and on_street(t.k, t.at):

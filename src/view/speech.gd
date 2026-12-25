@@ -2,6 +2,7 @@ extends Node3D
 ## What people say, over their heads. Child of the floating origin.
 
 const People := preload("res://src/view/people.gd")
+const Look := preload("res://src/ui/look.gd")
 const FAR := 26.0                  # m it can be read from
 const MOST := 8
 
@@ -25,9 +26,10 @@ func say(id: int, text: String, s: float) -> void:
 		l = Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
-		l.font_size = 44
+		l.font = Look.FONT
+		l.font_size = 48
 		l.outline_size = 14
-		l.outline_modulate = Color(0.02, 0.03, 0.03, 0.85)
+		l.outline_modulate = Color(0.02, 0.03, 0.03, 0.6)
 		l.pixel_size = 0.0030
 		l.width = 620.0
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

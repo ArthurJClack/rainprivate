@@ -30,7 +30,9 @@ signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)
 signal passed_away(news: Dictionary)       # {name, title, kind, x, z}: somebody is dead, there is a vigil, a place is open again
 # economy
+signal bank_pulled(person: int, agency: int, uses: int, flags: int)
 signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)
+signal police_checked(peer: int, agency: int, what: String, fine: int)
 @warning_ignore_restore("unused_signal")
 
 var _queue: Array = []

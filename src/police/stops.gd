@@ -44,6 +44,7 @@ var mood := -1.0                   # for tests: every officer's, 0 .. 1
 var ends: Dictionary = {}          # for tests: how a stop ended -> how often
 var _red: Dictionary = {}          # peer -> [node, edge, tick]: at a red light just now
 var _fast: Dictionary = {}         # peer -> s over the limit in front of an officer
+var _flags: Dictionary = {}        # car -> s, police.now(), until which they look out for it: no plate, says a reader
 var _rest: Dictionary = {}         # person -> s, police.now(), when they may be stopped again
 
 
@@ -69,7 +70,7 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "cargo"
 	elif d < police.READS + 6.0 and not u.force.book.on_file({}, {}, police.plate(r.id)).is_empty():
 		why = "plate"
-	elif v > 2.0 and d < 26.0 and Dossier.bare.has(r.id) and police.dice.randf() < 0.25:
+	elif v > 2.0 and d < 26.0 and Dossier.bare.has(r.id) and police.dice.randf() < (0.8 if flagged(r.id) else 0.25):
 		why = "no_plate"
 	elif d < 20.0 and Life.bloody(r) and police.dice.randf() < 0.2:
 		why = "blood"
@@ -87,6 +88,19 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "lamp"
 	if why != "":
 		begin(u, peer, r, why)
+
+
+## Every officer around keeps an eye out for that car until then.
+func flag(car: int, until: float) -> void:
+	_flags[car] = maxf(float(_flags.get(car, 0.0)), until)
+	if _flags.size() > 40:
+		for id: int in _flags.keys():
+			if not flagged(id):
+				_flags.erase(id)
+
+
+func flagged(car: int) -> bool:
+	return police.now() < float(_flags.get(car, -1.0))
 
 
 ## Over the line while it was red, and not after a stop.
@@ -333,12 +347,12 @@ func _follow(u: RefCounted, s: Stop, r: Cars.Row, d: float, v: float, dt: float)
 # ------------------------------------------------------------------------------------------------------ at the window
 ## 0 .. 1: how likely an officer beside this car notices what is in there.
 func notices(r: Cars.Row) -> float:
-	if police.loads == null or not police.loads.manifest.has(r.id):
+	if police.loads == null or not police.loads.manifest.has(r.id) and not police.loads.bodies.has(r.id):
 		return 0.0
 	if Loads.in_the_open(r.model):
 		return 1.0
-	var clean := 1.0
-	for x: Array in police.loads.manifest[r.id]:
+	var clean := 1.0 if not police.loads.bodies.has(r.id) else 0.6
+	for x: Array in police.loads.manifest.get(r.id, []):
 		clean *= 1.0 - (float(x[3]) if x.size() > 3 else float(Loads.rows[x[0]].smell))
 	return 1.0 - clean
 
@@ -347,15 +361,23 @@ func notices(r: Cars.Row) -> float:
 func _holds(car: int) -> bool:
 	if police.loads == null:
 		return false
-	return not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
+	return police.loads.bodies.has(car) or not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
 
 
 ## Everything in that car is evidence from now on. What it was for, or "" if there was nothing.
 func seize(car: int) -> String:
 	var worst := 0
 	var what := ""
+	var r: Cars.Row = police.cars.rows.get(car)
+	if r != null and r.life.has("rack"):      # the guns in the trunk go too
+		r.life.erase("rack")
+		police.cars._keep(r)
 	if police.loads == null:
 		return what
+	if police.loads.bodies.has(car):   # nothing else in there matters after that
+		worst = 99
+		what = "killing"
+		police.loads.evidence.call(car)
 	for l: Loads.Load in police.loads.aboard(car):
 		var row: Dictionary = Loads.rows[l.goods]
 		if int(row.level) > worst:

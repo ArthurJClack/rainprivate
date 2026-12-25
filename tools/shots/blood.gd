@@ -121,7 +121,9 @@ func _street() -> void:
 	var id := _stand(AT + Vector3(0.6, 0, -2.0), 0.0)
 	await _wait(0.3)
 	var b: Body = play.players.strays.get(id)
-	_shoot(b.at() + Vector3(3, 1.0, 0.5), b.at() + Vector3(0, 0.75, 0), "harbor_9")
+	for high: float in [1.25, 0.7]:
+		_shoot(b.at() + Vector3(3, 1.0, 0.0), b.at() + Vector3.UP * high, "harbor_9")
+		await _wait(0.1)
 	await _wait(1.2)
 	play.liquids.spill("blood", AT + Vector3(-1.2, 0.1, -1.2), 1100)
 	await _wait(1.5)
@@ -132,13 +134,14 @@ func _street() -> void:
 	cmd.move = Vector2(0, 1)
 	await _wait(3.0)
 	cmd.move = Vector2.ZERO
-	print("hurt at ", b.at() if b != null else null, " marks ", play.guns.impacts.marks.used, " treads ", play.guns.impacts.treads, " pools ", play.liquids.pools.values().map(func(p: Object) -> Array: return [p.kind, p.total(), p.squares.size()]))
+	print("hurt ", play.players.strays.has(id), " marks ", play.guns.impacts.marks.used, " treads ", play.guns.impacts.treads, " pools ", play.liquids.pools.values().map(func(p: Object) -> Array: return [p.kind, p.total(), p.squares.size()]))
 	me.put(AT + Vector3(-0.8, 0.1, 0.6))
 	await _snap("street", 0.0, -0.75, true)
 	if play.players.strays.has(id):
+		b = play.players.strays[id]
 		b.stun = 30.0
-		me.put(b.at() + Vector3(0.6, 0.1, 1.6))
-		await _snap("hurt", 0.3, -0.35, true)
+		me.put(b.at() + Vector3(0.6, 0.1, 1.9))
+		await _snap("hurt", 0.3, -0.3, true)
 
 
 func _holes() -> void:
@@ -177,7 +180,7 @@ func _snap(name_: String, yaw: float, pitch: float, first: bool = false) -> void
 	get_viewport().disable_3d = false
 	play.controls.first_person = first
 	var end := Time.get_ticks_msec() + 2500
-	while Time.get_ticks_msec() < end:
+	while Time.get_ticks_msec() < end or first and play.cam.blend < 0.99 and Time.get_ticks_msec() < end + 10000:
 		play.controls.yaw = yaw
 		play.controls.pitch = pitch
 		cmd.yaw = yaw

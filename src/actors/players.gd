@@ -38,6 +38,7 @@ const TUG := 5                     # a gesture nobody chooses: pulling a driver 
 const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
 const DIP := 5                     # in somebody's pocket
+const HAULS := 7                    # gesture 15, this in the byte for the climb: dragging somebody
 const WIRES := 13                  # under the dash
 const WITH_DOG := 128              # in byte 4 of looks(): a dog is along
 const LOOKS := 12                  # bytes of looks()
@@ -309,7 +310,19 @@ static func doing(b: Body) -> int:
 		return JIMMY
 	if b.dip:
 		return DIP
+	if b.drags != 0:
+		return 15
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
+
+
+static func _no(gun: String) -> int:
+	return maxi(Arms.Guns.number(gun), 0) & 31 if gun != "" else 0
+
+
+## Those two bytes read back: [in hand, on the back, the other one there, is there a pistol at the belt].
+static func guns_of(x: PackedByteArray) -> Array:
+	var n := x.decode_u16(10)
+	return [Arms.Guns.id_of(n & 31), Arms.Guns.id_of(n >> 5 & 31) if n >> 5 & 31 != 0 else "", Arms.Guns.id_of(n >> 10 & 31) if n >> 10 & 31 != 0 else "", n >> 15 == 1]
 
 
 ## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun, gun on the back].
@@ -322,11 +335,11 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(3, b.mode | b.stance << 4)
 	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.arms_full()) << 6)
 	x.encode_u8(5, doing(b) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
-	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0))
+	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0) if b.drags == 0 else HAULS)
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
-	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
-	x.encode_u8(11, maxi(Arms.Guns.number(b.back), 0) if b.back != "" else 0)
+	# Five bits each for the gun in hand and the two on the back, one for a grip that shows at the belt.
+	x.encode_u16(10, maxi(Arms.Guns.number(b.arms.gun()), 0) | _no(b.back) << 5 | _no(b.back_two) << 10 | int(b.hip) << 15)
 	return x
 
 

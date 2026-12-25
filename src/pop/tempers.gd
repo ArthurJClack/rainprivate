@@ -178,6 +178,14 @@ func _hurt(id: int, _zone: int, _at: Vector3, by: int, amount: float, health: fl
 	_friends(l, by)
 
 
+## Run into, or hit with something: as good as a blow, but nobody goes for a gun over it.
+func barged(id: int, by: int) -> void:
+	var foe := _find(by)
+	if foe.is_empty() or foe[1] == null or (foe[1] as Body).arms.armed() or Players.is_city(by):
+		return
+	_hurt(id, 0, foe[0], by, 1.0, 100.0, true)
+
+
 ## Whoever is there with them doesn't just watch.
 func _friends(l: Life, by: int) -> void:
 	for k: int in l.one.knows + ([l.one.partner] if l.one.partner >= 0 else []):
@@ -239,7 +247,7 @@ func _climb(r: Row, dt: float) -> void:
 		return
 	if r.how != How.NONE:              # busy with it, unless somebody stopped them for good
 		var w: RefCounted = minds.combat.wounds.get(l.one.id)
-		if l.mode != M.BODY or w != null and w.down():
+		if l.mode != M.BODY or w != null and w.down() or not residents.strays.led(l.one.id):
 			_enough(r)
 		return
 	var foe := _find(r.foe)
@@ -319,8 +327,7 @@ func shove(id: int, way: Vector3) -> void:
 		l.aside = clampf(l.aside + 0.5, -1.0, 1.0)
 		return
 	if b.mode == Body.Mode.GROUND:
-		b.velocity += way * 4.2 + Vector3.UP * 0.6
-		b.stun = maxf(b.stun, 0.25)
+		minds.combat.stagger(id, way * 3.4, 0.45)
 
 
 # ----------------------------------------------------------------------------------------------------------- in the flesh
@@ -361,6 +368,18 @@ func _fight(l: Life, foe: int, how: How) -> bool:
 	var mind := func(me: Body) -> Cmd: return _lead(r, me, t)
 	var fires := func(me: Body) -> void: minds.combat.fire(l.one.id, me, me.shot)
 	return residents.strays.lead(l.one.id, mind, fires)
+
+
+## Whatever they are up to, that was it. cool: they have calmed down, instead of running.
+func stop(l: Life, cool: bool) -> void:
+	for s in residents.strays.list:
+		if s.id == l.one.id:
+			s.lead = Callable()
+			s.cool = cool
+			if not s.body.arms.armed() or cool:
+				s.body.arms.cur = 0
+	residents.steady.erase(l)
+	rows.erase(l)
 
 
 ## After somebody who runs off with something. false: they can't, or too many are at it already.

@@ -159,7 +159,17 @@ func _struck(at: Vector3, normal: Vector3, material: String, what: String, bulle
 	else:
 		sound.say("blow" if material == "flesh" else String(row.sound), at, 0.0, 4.0)
 	dust.a = 0.75
+	if material == "flesh" and bullet != null:
+		_jerk(p, bullet.vel)
 	impacts.struck(p, normal, material, what, bullet, dust)
+
+
+## A bullet in somebody who lies there. p: ours.
+func _jerk(at: Vector3, vel: Vector3) -> void:
+	var here := position + at
+	for who: Person in people.shown.values() + _dummies.values():
+		if who.doll != null and who.position.distance_squared_to(here) < 2.6:
+			who.doll.poke(here, vel.normalized() * 3.4 + Vector3.UP * 0.8)
 
 
 func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, _sure: bool) -> void:

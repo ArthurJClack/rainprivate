@@ -22,6 +22,7 @@ const SWITCH := 0.16               # s to blend from one kind of movement to the
 const TUG := 5                     # Players.TUG
 const MORE := 15                    # and `way` says which: src/pop/residents.gd FILM and on
 const READS := 14                  # the phone in the hand
+const HAULS := 7                     # `way` again: src/actors/haul.gd
 const SITTING := 0.93               # m from the hips to the top of the hair
 const FEET_NEAR := 30.0            # m from the camera within which feet look for the real ground
 
@@ -30,6 +31,9 @@ var _phone: Node3D = null           # in the hand, once it was out
 var _cig: MeshInstance3D = null     # while on a smoke break
 var skel: Skeleton3D
 var face: MeshInstance3D
+var hauls := false                 # has somebody by the arms, and
+var _tow := 0.0
+var held := Vector3.INF            #   is that somebody: where the hands are, in the space around us
 var headless := false              # first person: everything but the head
 var gun := ""                      # what is in the hands; "" = nothing
 var loading := false
@@ -49,6 +53,7 @@ var _push := Vector3.ZERO          # the last hit, for the fall that may come of
 var _push_zone := 1
 var _push_s := 0.0                 # s it still counts
 var _hurt_dead := false
+var _at_rest := false              # first seen lying there
 var _gear := 0                     # the one in when the hand last went to the lever
 var _lever := 0.0                  # s the hand is still busy there
 var _turn := 0.0                   # getting up: from how they lay to the way they face
@@ -69,7 +74,23 @@ var _low := 0.0                    # 0 standing .. 1 crouched
 var _sink := 0.0
 var _foot_y := [0.0, 0.0]
 var _lean := 0.0
+var trod := 0                      # feet that came down since somebody last asked: 1 left, 2 right. src/view/steps.gd
+var fell := 0.0                    # m/s, the landing that came with it
+var _set := [0.0, 0.0]             # which way each foot stands, against the world,
+var _set_from := [0.0, 0.0]
+var _set_t := [1.0, 1.0]           #   and how far through a step on the spot it is
+var _waits := 0.0                  # s it stood turned out from under us
+var _was_yaw := INF
+var _spun := 0.0                   # rad/s, smoothed
+var _was_v := Vector3.ZERO
+var _pull := Vector3.ZERO          # m/s2, smoothed, body space: what one leans into
+var _fall := 0.0                   # m/s on the way down
+var _give := 0.0                   # m the knees gave when we came down
+var _give_v := 0.0
+var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
+var _sore := 0                     # the same for what was hit just now: a leg to spare, an arm held still, 32 the middle
+var _sore_s := 0.0                 # s that still hurts
 var _dressing: Array[Node3D] = []  # what of that one can see
 var _doing := 0                    # the gesture they are at,
 var _since := 0.0                  #   and since when
@@ -90,6 +111,7 @@ func dress(o: Dictionary) -> void:
 	_off.fill(Vector3.ZERO)
 	_offv = _off.duplicate()
 	tall = float(o.get("tall", 1.0))
+	_own = float(absi(int(o.get("seed", 0))) % 613) * 0.41
 	_way = o.get("walk", {})
 	_habit = o.get("habit", {})
 	_seed = float(int(o.get("seed", 0)) % 97)
@@ -146,6 +168,10 @@ var _shades := false
 var _soiled := Vector4.ZERO
 const SPANS: Array[Vector2] = [Vector2(1.6, 1.78), Vector2(1.18, 1.42), Vector2(0.95, 1.12), Vector2(0.98, 1.38), Vector2(0.98, 1.38), Vector2(0.3, 0.82), Vector2(0.3, 0.82)]
 var _wounds := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])      # by zone: how bad, how high up
+var _second: MeshInstance3D = null     # and the other one
+var _slung_two := ""
+var _hip: MeshInstance3D = null        # a pistol at the belt
+var _hip_shows := false
 var _slung: MeshInstance3D = null      # the long gun on the back
 var _slung_gun := ""
 static var _shared: ShaderMaterial
@@ -267,11 +293,16 @@ func pose(delta: float, look: Dictionary) -> void:
 	var stance := int(look.stance)
 	var vel := Basis(Vector3.UP, -yaw) * (look.vel as Vector3)
 	_v = _v.lerp(vel, 1.0 - exp(-12.0 * delta))
-	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else 0.0, 1.0 - exp(-11.0 * delta))
+	_weight(delta, yaw, look.vel, mode)
+	hauls = int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == HAULS and mode == Body.Mode.GROUND
+	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else (0.55 if hauls else 0.0), 1.0 - exp(-11.0 * delta))
 	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else 0)
 	if mode == Body.Mode.COVER:
 		kind = Body.Mode.GROUND * 3
 	_push_s -= delta
+	_sore_s -= delta
+	if _sore_s <= 0.0:
+		_sore = 0
 	if kind != _kind:
 		if mode == Body.Mode.DOWN:
 			_let_go(look)
@@ -283,6 +314,7 @@ func pose(delta: float, look: Dictionary) -> void:
 			_lay_there(yaw)
 		if mode != Body.Mode.DOWN:
 			doll = null
+			_at_rest = false
 	_blend = minf(_blend + delta / (SWITCH if mode != Body.Mode.RISE else 0.38), 1.0)
 	if mode == Body.Mode.DOWN and doll != null:
 		_lie(delta)
@@ -300,6 +332,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
 		Body.Mode.HANG: _hang(delta)
+		Body.Mode.REEL: _reel(delta)
 		Body.Mode.BREAK:
 			if stance == Body.Stance.CROUCH:
 				_kneel()
@@ -329,7 +362,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")))
-	_sling(String(look.get("back", "")))
+	_sling(String(look.get("back", "")), String(look.get("back_two", "")), bool(look.get("hip", false)))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] or mode == Body.Mode.RIDE and bool(look.aiming) and gun != ""
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
@@ -341,9 +374,11 @@ func pose(delta: float, look: Dictionary) -> void:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
 		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
-	elif _mark & 12 != 0 and free:         # the arm that is in plaster, across the chest
-		var side := 0 if _mark & 4 != 0 else 1
+	elif (_mark | _sore) & 12 != 0 and free:         # the arm that is in plaster or hurts, across the chest
+		var side := 0 if (_mark | _sore) & 4 != 0 else 1
 		_arm(side, _at[B.CHEST] + Vector3(0.03 if side == 0 else -0.03, 0.06, -0.24), Vector3(-0.5 if side == 0 else 0.5, -1, 0.3))
+	elif _sore & 32 != 0 and free:         # a hand on it
+		_arm(0, _at[B.HIPS] + _g[B.CHEST] * Vector3(0.03, 0.19 + 0.004 * sin(_time * 5.0), -0.17), Vector3(-1, -0.7, 0.2))
 	elif not _habit.is_empty() and mode == Body.Mode.GROUND and int(look.gesture) == 0 and gun == "" and not bool(look.stun) and stance == Body.Stance.STAND:
 		_idle(delta)
 	else:
@@ -424,8 +459,8 @@ func _reach(first: int, to: Vector3, a: float, b: float, pole: Vector3, end: Bas
 	_at[first + 2] = tip
 
 
-func _leg(side: int, foot: Vector3, toe: float = 0.0, pole: Vector3 = Vector3.FORWARD) -> void:
-	_reach(B.THIGH_L if side == 0 else B.THIGH_R, foot, THIGH, SHIN, pole, Basis(Vector3.RIGHT, toe), true)
+func _leg(side: int, foot: Vector3, toe: float = 0.0, pole: Vector3 = Vector3.FORWARD, turn: float = 0.0) -> void:
+	_reach(B.THIGH_L if side == 0 else B.THIGH_R, foot, THIGH, SHIN, pole, (Basis(Vector3.UP, turn) if turn != 0.0 else Basis()) * Basis(Vector3.RIGHT, toe), true)
 
 
 func _arm(side: int, hand: Vector3, pole: Vector3 = Vector3(0, -0.4, 1)) -> void:
@@ -456,6 +491,61 @@ static func stride(speed: float, low: float) -> float:
 	return lerpf(lerpf(1.0, 1.5, smoothstep(0.4, 1.9, speed)), lerpf(2.35, 3.5, smoothstep(4.0, 7.0, speed)), smoothstep(2.2, 4.6, speed)) * (1.0 - 0.25 * low)
 
 
+## What the body carries from one moment to the next: which way it is pulled, how fast it turns, the knees after a fall.
+func _weight(delta: float, yaw: float, vel: Vector3, mode: int) -> void:
+	if delta <= 0.0:
+		return
+	if _was_yaw == INF:
+		_was_yaw = yaw
+		_was_v = vel
+		_set = [yaw, yaw]
+	var k := 1.0 - exp(-9.0 * delta)
+	_spun = lerpf(_spun, clampf(angle_difference(_was_yaw, yaw) / delta, -9.0, 9.0), k)
+	_was_yaw = yaw
+	_pull = _pull.lerp((Basis(Vector3.UP, -yaw) * (((vel - _was_v) / delta) * Vector3(1, 0, 1))).limit_length(30.0), k)
+	_was_v = vel
+	if mode == Body.Mode.AIR:
+		_fall = maxf(-vel.y, 0.0)
+	elif _fall > 0.0:
+		if mode == Body.Mode.GROUND and _fall > 1.5:
+			_give_v = minf(_fall * 0.8, 5.6)
+			fell = _fall
+			trod = 3
+		_fall = 0.0
+	for i in 4:                        # small steps, or a slow computer eats the bend
+		var h := minf(delta, 0.05) * 0.25
+		_give_v += (-_give * 110.0 - _give_v * 14.0) * h
+		_give = clampf(_give + _give_v * h, -0.03, 0.34)
+
+
+## Someone who stands and turns: the feet stay where they are until it gets uncomfortable, then one after the other steps round.
+func _shuffle(delta: float, yaw: float, moving: float) -> void:
+	var off := 0.0
+	for side in 2:
+		if moving > 0.35:
+			_set[side] = yaw
+			_set_t[side] = 1.0
+			continue
+		if float(_set_t[side]) < 1.0:
+			_set_t[side] = minf(float(_set_t[side]) + delta / 0.24, 1.0)
+			_set[side] = lerp_angle(_set_from[side], yaw, smoothstep(0.0, 1.0, _set_t[side]))
+			if float(_set_t[side]) >= 1.0:
+				trod |= 1 << side
+		off = maxf(off, absf(angle_difference(_set[side], yaw)))
+	_waits = _waits + delta if off > 0.12 else 0.0
+	if float(_set_t[0]) >= 1.0 and float(_set_t[1]) >= 1.0 and off > (0.12 if _waits > 0.45 else 0.62):
+		# The one that is further round goes first; at the same angle the one on the inside of the turn.
+		var l := absf(angle_difference(_set[0], yaw))
+		var r := absf(angle_difference(_set[1], yaw))
+		var side := 0 if l > r + 0.02 or absf(l - r) <= 0.02 and angle_difference(_set[0], yaw) > 0.0 else 1
+		_set_from[side] = _set[side]
+		_set_t[side] = 0.0
+	for side in 2:                     # spun round faster than anyone can step
+		var d := angle_difference(yaw, _set[side])
+		if absf(d) > 1.0:
+			_set[side] = yaw + signf(d) * 1.0
+
+
 ## Standing, walking, running, crouched or not, in any direction.
 func _walk(delta: float, stunned: bool) -> void:
 	var flat := Vector3(_v.x, 0, _v.z)
@@ -463,8 +553,16 @@ func _walk(delta: float, stunned: bool) -> void:
 	var go := flat / speed if speed > 0.05 else Vector3.FORWARD
 	var run := smoothstep(2.2, 4.6, speed)
 	var cycle := stride(speed, _low)
+	var before := _phase
 	_phase = fposmod(_phase + speed * delta / cycle, 1.0)
 	var moving := smoothstep(0.12, 0.8, speed)
+	_shuffle(delta, rotation.y, moving)
+	if moving > 0.3 and delta > 0.0:
+		if _phase < before:
+			trod |= 1
+		if before < 0.5 and _phase >= 0.5:
+			trod |= 2
+	var idle := (1.0 - moving) * (1.0 - 0.7 * _low)
 	var planted := lerpf(0.62, 0.36, run)
 	var reach := minf(cycle * planted * 0.5, 0.6) * moving
 	var lift := lerpf(0.07, 0.24, run) * moving
@@ -474,7 +572,16 @@ func _walk(delta: float, stunned: bool) -> void:
 	var hips := Vector3(0, lerpf(0.925 - 0.03 * run, 0.58, _low) + breathe - (0.16 if stunned else 0.0) - absf(slouch) * 0.05, 0.0)
 	hips.y += cos(_phase * TAU * 2.0) * lerpf(-0.014 * float(_way.get("bounce", 1.0)), 0.035, run) * moving
 	hips.x = sin(_phase * TAU) * 0.018 * float(_way.get("sway", 1.0)) * moving * own
-	var bad := 0 if _mark & 1 != 0 else (1 if _mark & 2 != 0 else -1)      # the leg they spare
+	hips.y -= _give
+	# The weight goes from one leg to the other and stays there a while.
+	var rests := smoothstep(-0.35, 0.35, sin(_time * 0.31 + _own) + 0.4 * sin(_time * 0.73 + _own * 1.7)) * 2.0 - 1.0
+	hips.x += rests * 0.034 * idle
+	hips.y += (0.022 - absf(rests) * 0.012) * idle
+	var hang := rests * 0.055 * idle
+	# Into the turn, and against whatever pushes: off the line, to a stop, round a corner.
+	var roll := clampf(-_spun * speed * 0.013, -0.2, 0.2) + clampf(-_pull.x * 0.006, -0.12, 0.12) * moving + sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
+	var tip := clampf(_pull.z * 0.011, -0.16, 0.20) * (0.4 + 0.6 * moving)
+	var bad := 0 if (_mark | _sore) & 1 != 0 else (1 if (_mark | _sore) & 2 != 0 else -1)      # the leg they spare
 	if bad >= 0:
 		var on := sin(PI * clampf(fposmod(_phase + bad * 0.5, 1.0) / planted, 0.0, 1.0)) * moving
 		hips.y -= 0.055 * on
@@ -485,12 +592,18 @@ func _walk(delta: float, stunned: bool) -> void:
 	hips.y += _sink
 	var ahead := -go.z
 	_lean = lerpf(_lean, (0.05 + 0.17 * run + 0.1 * smoothstep(5.0, 7.0, speed)) * moving, 1.0 - exp(-8.0 * delta))
-	var bow := -(_lean * ahead + 0.5 * _low + (0.5 if stunned else 0.0))
+	var bow := -(_lean * ahead + 0.5 * _low + (0.5 if stunned else 0.0)) + tip - _give * 1.3
 	var twist := sin(_phase * TAU) * lerpf(0.1, 0.22, run) * moving
-	hips.z += 0.12 * _low
 	bow -= float(_way.get("lean", 0.0)) * moving * own
-	var roll := sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
-	_torso(hips, Basis(Vector3.UP, twist * 0.6) * Basis(Vector3.RIGHT, bow * 0.45) * Basis(Vector3.BACK, roll), Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5), Basis(Vector3.UP, -twist) * Basis(Vector3.RIGHT, bow - slouch) * Basis(Vector3.BACK, -roll * 0.5))
+	_tow = lerpf(_tow, 0.62 if hauls else 0.0, 1.0 - exp(-9.0 * delta))
+	bow -= _tow                        # down to somebody's shoulders
+	hips.z += 0.12 * _low + _give * 0.25
+	hips.x += roll * -0.25
+	# The hips stay with the feet, the shoulders lead.
+	var lag := (angle_difference(rotation.y, _set[0]) + angle_difference(rotation.y, _set[1])) * 0.5 if moving < 1.0 else 0.0
+	var side_on := Basis(Vector3.BACK, roll)
+	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5),
+		Basis(Vector3.UP, -twist) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow - slouch + 0.012 * sin(_time * 1.7) * idle))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var ph := fposmod(_phase + side * 0.5, 1.0)
@@ -510,9 +623,15 @@ func _walk(delta: float, stunned: bool) -> void:
 			toe = lerpf(-0.6 - 0.5 * run, 0.25, u) * moving
 		var wide := lerpf(0.105 + float(_way.get("wide", 0.0)), 0.07, run * ahead) + 0.05 * _low
 		var foot := Vector3(s * wide, ANKLE + up + float(_foot_y[side]), -0.02 - 0.1 * _low * s) + go * along
-		_leg(side, foot, toe, Vector3(s * (0.12 + 0.08 * _low + float(_way.get("toe", 0.0)) * own), 0, -1))
+		var stands := angle_difference(rotation.y, _set[side]) if moving <= 0.35 else 0.0
+		if stands != 0.0 or float(_set_t[side]) < 1.0:
+			foot = Basis(Vector3.UP, stands) * foot
+			foot.y += sin(float(_set_t[side]) * PI) * 0.055
+		# Whoever stands has the toes out a little, and the free leg further.
+		var out := -s * (0.14 + 0.10 * maxf(-s * rests, 0.0)) * idle
+		_leg(side, foot, toe, Basis(Vector3.UP, stands + out * 0.6) * Vector3(s * (0.12 + 0.08 * _low + float(_way.get("toe", 0.0)) * own), 0, -1), stands + out)
 		var beat := -cos((ph - 0.05) * TAU) * moving
-		_swing(side, lerpf(0.05 + beat * 0.42 * float(_way.get("swing", 1.0)), 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run), lerpf(0.18 + 0.12 * maxf(beat, 0.0), 1.5, maxf(run, _low * 0.6)))
+		_swing(side, lerpf(0.05 + beat * 0.42 * float(_way.get("swing", 1.0)), 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run) + _give * 1.6 + 0.02 * sin(_time * 0.9 + _own + side) * idle, lerpf(0.18 + 0.12 * maxf(beat, 0.0) + 0.05 * sin(_time * 0.6 + _own + side * 2.0) * idle, 1.5, maxf(run, _low * 0.6)))
 
 
 ## Nobody just stands there: hands in the pockets, arms crossed, a look at the watch. Until somebody wants something.
@@ -619,6 +738,19 @@ func _ground(delta: float) -> void:
 			if not hit.is_empty() and (hit.normal as Vector3).y > 0.6:
 				want = clampf(to_local(hit.position).y, -0.3, 0.35)
 		_foot_y[side] = lerpf(float(_foot_y[side]), want, 1.0 - exp(-20.0 * delta))
+
+
+## Feet that run after a body that is somewhere else already, arms out for what isn't there.
+func _reel(delta: float) -> void:
+	_walk(delta, false)
+	var flat := Vector3(_v.x, 0.0, _v.z)
+	var k := smoothstep(0.2, 2.6, flat.length())
+	var tip := Vector3.UP.cross(flat.normalized()) * k if k > 0.0 else Vector3.ZERO
+	for o: Array in [[B.HIPS, 0.10], [B.SPINE, 0.20], [B.CHEST, 0.16], [B.HEAD, -0.26]]:
+		_off[o[0]] = _off[o[0]].lerp(tip * float(o[1]), 1.0 - exp(-18.0 * delta))
+	_shaken = maxf(_shaken, 0.5)
+	for side in 2:
+		_swing(side, 0.25 + (0.35 + 0.4 * k) * sin(_time * 10.0 + side * 2.3 + _seed), 0.35 + 0.75 * k + 0.22 * sin(_time * 8.0 + side * 1.7), 0.55)
 
 
 func _air() -> void:
@@ -868,22 +1000,32 @@ func _prone(delta: float) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------ guns in hand
-## A long gun across the back, muzzle over the left shoulder.
-func _sling(id: String) -> void:
-	if id == _slung_gun:
-		return
-	_slung_gun = id
-	if _slung != null:
-		_slung.get_parent().queue_free()
-		_slung = null
-	if id != "":
-		var on := BoneAttachment3D.new()
-		skel.add_child(on)
-		on.bone_name = "chest"
-		_slung = MeshInstance3D.new()
-		_slung.mesh = GunMesh.of(id)
-		_slung.transform = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19))
-		on.add_child(_slung)
+## Long guns across the back, muzzle over the left shoulder and the second one the other way; a pistol at the right hip.
+func _sling(id: String, two: String = "", hip: bool = false) -> void:
+	if id != _slung_gun:
+		_slung_gun = id
+		_slung = _strap(_slung, id, "chest", Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19)))
+	if two != _slung_two:
+		_slung_two = two
+		_second = _strap(_second, two, "chest", Transform3D(Basis(Vector3.BACK, -0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.18, 0.24)))
+	if hip != _hip_shows:
+		_hip_shows = hip
+		_hip = _strap(_hip, "harbor_9" if hip else "", "hips", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), Vector3(0.225, 0.0, 0.02)))
+
+
+func _strap(old: MeshInstance3D, id: String, bone: String, how: Transform3D) -> MeshInstance3D:
+	if old != null:
+		old.get_parent().queue_free()
+	if id == "":
+		return null
+	var on := BoneAttachment3D.new()
+	skel.add_child(on)
+	on.bone_name = bone
+	var m := MeshInstance3D.new()
+	m.mesh = GunMesh.of(id)
+	m.transform = how
+	on.add_child(m)
+	return m
 
 
 func hold(id: String) -> void:
@@ -923,6 +1065,14 @@ func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void
 	_push_zone = zone
 	_push_s = 0.6
 	_hurt_dead = fatal
+	if strong >= 0.45 and zone > 0:    # they feel that for a while
+		_sore = [0, 32, 32, 4, 8, 1, 2][zone]
+		_sore_s = 14.0 + 26.0 * strong
+	if doll != null:                   # down already: what was hit jumps
+		var at := doll.p[(HIT_POINTS[zone] as Array)[0]]
+		doll.poke(at, _push * 1.8, 0.45)
+		doll.alive = doll.alive and not fatal
+		return
 	var d := basis.transposed() * _push
 	for r: Array in (react.jerk as Dictionary)[ZONES[zone]]:
 		var i := Mesh_.NAMES.find(String(r[0]))
@@ -960,6 +1110,7 @@ func _let_go(look: Dictionary) -> void:
 	if _at[B.HIPS] == Vector3.ZERO:
 		_rise(0.0)                     # first seen lying: they lie
 		_hurt_dead = true
+		_at_rest = true
 		_push_s = 0.0
 	var here := get_parent_node_3d().global_transform * transform if is_inside_tree() else transform
 	var pts := PackedVector3Array([_at[B.HIPS], _at[B.NECK], _at[B.HEAD] + _g[B.HEAD] * Vector3(0, 0.12, 0), _at[B.ARM_L], _at[B.ARM_R], _at[B.FORE_L], _at[B.FORE_R], _at[B.HAND_L], _at[B.HAND_R],
@@ -975,6 +1126,8 @@ func _let_go(look: Dictionary) -> void:
 		push[i[0]] = (push.get(i[0], Vector3.ZERO) as Vector3) + speed * float(i[1])
 	var dead := _hurt_dead and _push_s > 0.0
 	doll = Ragdoll.new()
+	doll.alive = not dead and not (_at_rest and _hurt_dead)
+	doll.wound = _push_zone if _push_s > 0.0 and _push.length() > 0.0 else -1
 	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)
 
 
@@ -998,6 +1151,16 @@ func phase() -> float:
 	return _phase
 
 
+## m/s along the ground, as drawn.
+func pace() -> float:
+	return Vector2(_v.x, _v.z).length()
+
+
+## 0 upright .. 1 down on their heels.
+func crouched() -> float:
+	return _low
+
+
 func on_back() -> bool:
 	return doll.on_back() if doll != null else _face_up
 
@@ -1007,8 +1170,16 @@ func shift(by: Vector3) -> void:
 		doll.shift(by)
 
 
+## The middle of somebody who falls or lies there, in the space we are drawn in. INF: they don't.
+func fallen() -> Vector3:
+	if doll == null:
+		return Vector3.INF
+	return get_parent_node_3d().global_transform.affine_inverse() * doll.p[Ragdoll.P.HIPS].lerp(doll.p[Ragdoll.P.NECK], 0.4)
+
+
 func _lie(delta: float) -> void:
 	var up := get_parent_node_3d().global_transform
+	doll.held = held
 	doll.update(delta, get_world_3d().direct_space_state, up * position)
 	doll.bones(_g)
 	var mine := (up * transform).affine_inverse()
@@ -1042,6 +1213,8 @@ const UP_BACK := [[0.0, 0.14, 0.0, 1.5, 0.75, 0.7, 0.0], [0.28, 0.14, 0.0, 0.25,
 
 
 func _rise(t: float) -> void:
+	if _sore != 0:                     # stays on all fours for a breath, then the rest
+		t = remap(t, 0.0, 0.3, 0.0, 0.5) if t < 0.3 else (remap(t, 0.3, 0.68, 0.5, 0.6) if t < 0.68 else remap(t, 0.68, 1.0, 0.6, 1.0))
 	var keys: Array = UP_BACK if _face_up else UP_FRONT
 	var a: Array = keys[0]
 	var b: Array = keys[-1]
@@ -1229,6 +1402,10 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0
 				_arm(side, _at[B.HIPS] + Vector3(s * 0.025, 0.02, -0.19), Vector3(s, -0.8, 0.2))
+		MORE + HAULS:                  # somebody under the arms
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, Vector3(s * 0.17, 0.48 + 0.015 * sin(_phase * TAU + side * PI), -0.58), Vector3(s, 0.2, 0.6))
 		9:                             # hands up
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

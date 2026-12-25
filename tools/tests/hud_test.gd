@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## The HUD (docs/systems/hud.md): finding the way over the streets, every state of every panel at every text size, what the map
 ## may show and what not, what the police know in words, the radio, and a crew that sees each other's marks.
-## `-- only <part ...>` runs just those: streets panels map police guest.
+## `-- only <part ...>` runs just those: streets symbols panels map police guest.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -10,6 +10,14 @@ const Players := preload("res://src/actors/players.gd")
 const Graph := preload("res://src/roads/graph.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const Symbols := preload("res://src/ui/symbols.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
+const Status := preload("res://src/ui/status.gd")
+const Notices := preload("res://src/ui/notices.gd")
+const PoliceHud := preload("res://src/ui/police_hud.gd")
+const Hints := preload("res://src/ui/hints.gd")
+const Controls := preload("res://src/view/controls.gd")
 const Look := preload("res://src/ui/look.gd")
 const Chart := preload("res://src/ui/chart.gd")
 const Radio := preload("res://src/police/radio.gd")
@@ -41,9 +49,9 @@ func _go() -> void:
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	var parts := Array(OS.get_cmdline_user_args())
 	parts.erase("only")
-	for p: Array in [["streets", _streets], ["panels", _panels], ["map", _map], ["police", _police], ["guest", _guest_sees]]:
+	for p: Array in [["streets", _streets], ["symbols", _symbols], ["panels", _panels], ["map", _map], ["police", _police], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
-			if play == null and not p[0] in ["streets", "panels"]:
+			if play == null and not p[0] in ["streets", "symbols", "panels"]:
 				await _enter()
 			await (p[1] as Callable).call()
 	if play != null:
@@ -130,6 +138,98 @@ func _streets() -> void:
 	check(Chart.edge(Rect2(0, 0, 100, 50), Vector2(500, 25)) == Vector2(100, 25) and Chart.edge(Rect2(0, 0, 100, 50), Vector2(50, -900)) == Vector2(50, 0), "marks wait at the edge")
 
 
+## Words to symbols: every row of data/ui.json leads to a symbol there is, and things come and go when they should.
+func _symbols() -> void:
+	Symbols.prepare()
+	Icons.prepare()
+	Hints.prepare()
+	Controls.prepare()
+	var gone: Array = []
+	for r: Array in Symbols.table.notices:
+		if not Icons.has(r[1]) or not r[2] in Symbols.TONES:
+			gone.append(r)
+	for r: Array in Symbols.table.prompts:
+		if r.size() > 2 and not Icons.has(r[2]) or r.size() < 3 and r[1] == "" or String(r[1]).split(" ").size() > 4:
+			gone.append(r)
+	for e: String in Symbols.table.events:
+		if not Icons.has(Symbols.table.events[e][0]):
+			gone.append(e)
+	for h: String in Hints.hints:
+		if (Hints.hints[h] as Dictionary).has("icon") and not Icons.has(Hints.hints[h].icon):
+			gone.append(h)
+	for g: String in Runs.table.get("goods", {}) if not Runs.table.is_empty() else {}:
+		if not Icons.has(String(Loads.row_of(g).get("icon", ""))):
+			gone.append(g)
+	for k: String in PoliceHud.KINDS:
+		if not Icons.has(PoliceHud.KINDS[k]):
+			gone.append(k)
+	check(gone.is_empty(), "every symbol asked for is there (%s)" % [gone])
+	for t: Array in [["YOUR HANDS ARE FULL", "hands", ""], ["SOLD ALL 3 FOR $120", "cash", "$120"], ["$45 IN CASH", "cash", "$45"], ["YOUR CAR: 120 FT NORTH", "car", "120 FT NORTH"],
+			["OUT OF GAS. A CAN OR ROADSIDE HELP GETS IT GOING", "fuel", ""], ["THAT IS $80, AND YOU HAVE $12", "cash_bad", "$80"], ["4 OF 5 PINS", "unlock", "4/5"], ["CHARGED TO 80%, $12", "battery", "80%"], ["2.4 GAL IN", "fuel", ""], ["2 TRACKERS OUT OF IT", "tracker", ""]]:
+		var n := Symbols.notice(t[0])
+		check(n.get("icon") == t[1] and n.get("label") == t[2], "\"%s\" is %s %s (%s)" % [t[0], t[1], t[2], n])
+	check(Symbols.notice("SOMETHING NOBODY HAS DRAWN YET").is_empty(), "and what has no symbol says so")
+	for t: Array in [["LOCKED: WORK A SLIM JIM IN", "Slim Jim", ""], ["LOCKED", "", "lock"], ["SEARCHING 40%", "Search", ""], ["SLIP THEM $200", "Bribe $200", ""], ["TALK", "Talk", ""], ["TAKE HARBOR 9", "Take Harbor 9", ""], ["SOMETHING NEW, AND A LONG STORY ABOUT IT", "Something New", ""], ["REAR DOOR 2ND FLOOR", "Rear Door 2nd Floor", ""]]:
+		var p := Symbols.prompt(t[0])
+		check(Look.words(p[0]) == t[1] and p[1] == t[2], "\"%s\" on a button is \"%s\" (%s)" % [t[0], t[1], p])
+	check(is_equal_approx(Symbols.share("SEARCHING 40%"), 0.4) and Symbols.share("PAY $40") < 0.0, "a percentage fills the frame")
+	var b := Prompts.new()
+	add_child(b)
+	var one := [{"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF}]
+	for n in 5:
+		Input.action_press(&"p_enter")
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+		for i in 10:
+			b.tell(0.1, one)
+		Input.action_release(&"p_enter")
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+	for i in 10:
+		b.tell(0.1, one)
+	check(int(b.learned.get("GET OUT", 0)) == int(Symbols.table.learned["GET OUT"]) and b.shown().is_empty(), "getting out is learned after a few times (%s, %s)" % [b.learned, b.shown()])
+	b.help = [["sprint", "Run"], ["use", "Use"]]
+	b.tell(0.1, [{"act": "use", "text": "TALK", "hold": false, "at": Vector2(50, 50)}])
+	check(b.shown().size() == 2 and b.shown()[1][1] == "Talk", "help doesn't say twice what a button does (%s)" % [b.shown()])
+	for i in 10:
+		b.tell(0.1, [])
+	b.help = []
+	for i in 10:
+		b.tell(0.1, [])
+	check(b.shown().is_empty(), "nothing to do, nothing on screen")
+	b.queue_free()
+	var s := Status.new()
+	add_child(s)
+	s.put("health", "heart", 1.0, Look.INK, false)
+	s._process(6.0)
+	check(not s.shows("health"), "a full heart goes away")
+	s.put("health", "heart", 0.6, Look.INK, false)
+	check(s.shows("health"), "a hit brings it back")
+	s._process(6.0)
+	check(not s.shows("health"), "for a moment")
+	s.peek = true
+	check(s.shows("health"), "or as long as we ask for it")
+	s.peek = false
+	s.put("health", "heart", 0.2, Look.LOW, true)
+	s._process(60.0)
+	check(s.shows("health"), "and nearly dead it stays")
+	s.queue_free()
+	var n := Notices.new()
+	add_child(n)
+	n.say("YOUR HANDS ARE FULL")
+	n.say("YOUR HANDS ARE FULL")
+	n.event("paid", 280)
+	n.say("SOMETHING NOBODY HAS DRAWN YET")
+	check(n.shown().size() == 3 and n.shown()[1].label == "$280" and n.shown()[2].label == "Something nobody has drawn yet", "what just happened (%s)" % [n.shown()])
+	check(n.lately == ["SOMETHING NOBODY HAS DRAWN YET", "PAID, $280", "YOUR HANDS ARE FULL"], "in words in the pause menu (%s)" % [n.lately])
+	for i in 80:
+		n._process(0.1)
+	check(n.shown().is_empty(), "and gone again")
+	n.queue_free()
+	var k := PoliceHud.known([["A", 1, [["olive jacket", false, "top"], ["your face", true, "face"]], "", ""], ["B", 1, [["olive jacket", true, "top"]], "", ""]])
+	check(k == [["shirt", true], ["face", true]], "what one agency still looks for counts (%s)" % [k])
+
+
 ## Draws all of it, in every size: a script error or a panel off the screen fails.
 func _panels() -> void:
 	Loads.prepare()
@@ -155,22 +255,26 @@ func _panels() -> void:
 		Settings.put("hud/size", s)
 		for state in 5:
 			fake.me = {"heat": mini(state, 3), "seen": state == 3, "x": 0.0, "z": 0.0, "r": 90.0, "cuff": 0.4 if state == 4 else 0.0, "left": state / 5.0}
-			fake.knows = [[], [["PHPB", 1, [], "break-in", "look different"]], [["PHPB", 2, [["olive jacket", true], ["blue beanie", false]], "robbery", "get out of sight"]], [["PHPB", 3, [["your face", true], ["heavyset", true], ["olive jacket", false], ["black jeans", true], ["brown beanie", true], ["dark hair", true], ["a gray Tamuro Plover", false]], "homicide", "stay out of sight"], ["HCSO", 2, [["olive jacket", false], ["a gray Tamuro Plover", false], ["plate KRD 417", false]], "homicide, from PHPB", "900 ft more and they turn back"]], []][state]
+			fake.knows = [[], [["PHPB", 1, [], "break-in", "look different"]], [["PHPB", 2, [["olive jacket", true, "top"], ["blue beanie", false, "hat"]], "robbery", "get out of sight"]], [["PHPB", 3, [["your face", true, "face"], ["heavyset", true, "build"], ["olive jacket", false, "top"], ["black jeans", true, "pants"], ["brown beanie", true, "hat"], ["dark hair", true, "hair"], ["a gray Tamuro Plover", false, "car"]], "homicide", "stay out of sight"], ["HCSO", 2, [["olive jacket", false, "top"], ["a gray Tamuro Plover", false, "car"], ["plate KRD 417", false, "plate"]], "homicide, from PHPB", "900 ft more and they turn back"]], []][state]
 			loads.manifest = {} if state == 0 else {7: range(state * 3).map(func(i: int) -> Array: return [goods[i % goods.size()], 0.5 + i * 0.05])}
 			if state in [1, 3]:
 				hud.radio.hear("DISPATCH", "Caller says robbery, 1st Avenue near Cedar Street. They're looking for somebody heavyset in an olive jacket and black jeans, brown beanie.")
 			hud.cargo.tell(7, ["marquess", "packmule"][state % 2])
 			hud.small.marks = marks
-			hud.small.head = "WED 12:34 PM"
-			hud.small.street = "Tamarack Street"
+			hud.small.needed = true
+			hud.small.night = state == 2
+			hud.small.limit = 13.4
+			hud.small.left = 800.0 if state > 1 else 0.0
+			hud.small.next = {"kind": ["left", "sharp_right", "ramp", "arrive", "back"][state], "street": "Cedar Street", "far": 90.0, "then": "right"}
 			for speed: float in [-1.0, 25.0]:
+				hud.small.device = "" if speed < 0.0 else ["clip", "nav", "tablet", "moto", "rally"][state]
 				hud.small.tell(0.5, Vector2(-79, 200), state * 1.3, speed)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			n += 1
 		var r := hud.small.rect()
 		var all := Rect2(Vector2.ZERO, hud.small.size)
-		check(all.encloses(r) and r.position.y > 60.0, "the map fits at %d%% (%s)" % [roundi(s * 100), r])
+		check(all.encloses(r) and r.size.x > 60.0, "the map fits at %d%% (%s)" % [roundi(s * 100), r])
 		for z: float in [0.5, 1.2, 3.0]:
 			hud.big.open(Vector2(-79, 200))
 			hud.big.marks = marks
@@ -181,12 +285,17 @@ func _panels() -> void:
 		hud.big.shut()
 	Settings.put("hud/size", 1.0)
 	# Up on the small map is the way we look.
+	hud.small.needed = true
 	hud.small.tell(10.0, Vector2(0, 0), 0.0, -1.0)
 	var mid := hud.small.to_map(Vector2.ZERO)
 	check(hud.small.to_map(Vector2(0, -10)).y < mid.y - 5.0, "facing north, north is up")
 	hud.small.tell(10.0, Vector2(0, 0), PI * 0.5, -1.0)
 	check(hud.small.to_map(Vector2(-10, 0)).y < mid.y - 5.0 and absf(hud.small.to_map(Vector2(-10, 0)).x - mid.x) < 0.5, "facing west, west is up")
 	check((hud.small.sheet.get_transform() * Vector2(-10, 0)).distance_to(hud.small.to_map(Vector2(-10, 0))) < 0.5, "and the streets lie under the marks")
+	hud.small.needed = false
+	for i in 3:
+		hud.small.tell(10.0, Vector2.ZERO, 0.0, -1.0)
+	check(hud.small.rect() == Rect2(), "on foot with nowhere to go there is no map")
 	hud.big.cross = Vector2(100, 50)
 	check(hud.big.to_map(Vector2(100, 50)).is_equal_approx(hud.big.size * 0.5), "the cross is in the middle of the big map")
 	for want: Array in [["less", false, true], ["none", false, false], ["full", true, true]]:

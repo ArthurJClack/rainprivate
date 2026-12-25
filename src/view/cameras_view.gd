@@ -21,6 +21,11 @@ var cameras: Cameras
 var focus := 0.0                   # 0 .. 1
 var _lights: MultiMeshInstance3D
 var _shops: MultiMeshInstance3D
+var _thin: MultiMeshInstance3D     # the posts a car takes down
+var _nth: Dictionary = {}          # camera number -> which of those it is
+var _falls: Dictionary = {}        #   and how far over, while it goes
+var _turned: Array = []            # cameras something happened to since the last frame
+var _loops: Array = []             # the ones that blink
 var _states := PackedInt32Array()
 var _fields: Dictionary = {}       # camera number -> MeshInstance3D
 var _felt: Dictionary = {}         # camera number -> [points in world coordinates, how many are done]
@@ -34,14 +39,19 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	position = world.from_world(0.0, 0.0, 0.0)       # what is in here has world coordinates
 	var by := {K.SHOP: [], K.CLOUD: [], K.READER: []}
-	var domes: Array = []
+	var domes: Array = []              # small ones on a wall
+	var thin: Array = []
 	for c in cameras.list:
-		(by[c.kind] as Array if not c.cloud else domes).append(c)
+		(domes if c.cloud or c.wall else (thin if c.solar else by[c.kind] as Array)).append(c)
 		_states.append(-1)
+	_turned = cameras.list.duplicate()
+	cameras.turned.connect(func(c: Cameras.Cam) -> void: _turned.append(c))
 	_shops = _many(by[K.SHOP], _bracket())
 	var boxes := {}                    # two cameras may share one
 	var indoors: Array = []
 	for c: Cameras.Cam in by[K.SHOP] + domes:
+		if c.box == Vector3.INF:
+			continue
 		if c.box_turn == INF:
 			boxes[c.box] = c.turn
 		else:
@@ -55,6 +65,9 @@ func _ready() -> void:
 		mm_.set_instance_transform(i, Transform3D(Basis(Vector3.UP, boxes.values()[i]), boxes.keys()[i]))
 	_many(by[K.CLOUD], _dome())
 	_many(by[K.READER], _reader())
+	_thin = _many(thin, _solar())
+	for i in thin.size():
+		_nth[(thin[i] as Cameras.Cam).n] = i
 	_lights = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -67,8 +80,7 @@ func _ready() -> void:
 	mm.mesh = ball
 	mm.instance_count = cameras.list.size()
 	for c in cameras.list:
-		var off := Vector3(0.0, -0.05, 0.05) if c.kind == K.SHOP else Vector3(0.0, 0.16, 0.12)
-		mm.set_instance_transform(c.n, Transform3D(Basis(), c.at + Basis(Vector3.UP, c.yaw + PI if c.kind == K.SHOP else c.turn) * off))
+		mm.set_instance_transform(c.n, Transform3D(Basis(), _light_at(c)))
 		mm.set_instance_color(c.n, Color.BLACK)
 	_lights.multimesh = mm
 	var m := StandardMaterial3D.new()
@@ -79,6 +91,14 @@ func _ready() -> void:
 	add_child(_lights)
 
 
+static func _light_at(c: Cameras.Cam) -> Vector3:
+	if c.solar:
+		return c.at + Basis(Vector3.UP, c.turn) * Vector3(0.0, 0.13, -0.02)
+	if c.kind == K.SHOP or c.wall:
+		return c.at + Basis(Vector3.UP, c.yaw + PI if not c.wall else c.turn) * Vector3(0.0, -0.05, 0.05)
+	return c.at + Basis(Vector3.UP, c.turn) * Vector3(0.0, 0.16, 0.12)
+
+
 func _many(list: Array, mesh: ArrayMesh) -> MultiMeshInstance3D:
 	var n := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
@@ -87,7 +107,7 @@ func _many(list: Array, mesh: ArrayMesh) -> MultiMeshInstance3D:
 	mm.instance_count = list.size()
 	for i in list.size():
 		var c: Cameras.Cam = list[i]
-		var stretch := Vector3(1, 1, 1) if c.kind != K.READER else Vector3(absf(c.arm), 1, 1)
+		var stretch := Vector3(1, 1, 1) if c.kind != K.READER or c.solar else Vector3(absf(c.arm), 1, 1)
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, c.turn) * Basis.from_scale(stretch), c.foot))
 	n.multimesh = mm
 	n.material_override = Pursuit._painted(0.5)
@@ -173,19 +193,65 @@ static func _reader() -> ArrayMesh:
 	return t.commit()
 
 
+## A thin post at the curb: a panel turned to the south, a box and one lens that looks down the road (-z).
+static func _solar() -> ArrayMesh:
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Pursuit._block(t, Vector3(0.26, 0.06, 0.26), Vector3(0, 0.03, 0), GRAY)
+	Pursuit._block(t, Vector3(0.075, 4.1, 0.075), Vector3(0, 2.05, 0), DARK)
+	Pursuit._block(t, Vector3(0.16, 0.2, 0.3), Vector3(0, 3.5, -0.08), PALE)
+	Pursuit._block(t, Vector3(0.18, 0.02, 0.36), Vector3(0, 3.61, -0.11), PALE)          # its hood
+	Pursuit._block(t, Vector3(0.1, 0.1, 0.03), Vector3(0, 3.52, -0.24), DARK)
+	Pursuit._block(t, Vector3(0.1, 0.04, 0.03), Vector3(0, 3.44, -0.24), Color(0.16, 0.02, 0.03))
+	Pursuit._block(t, Vector3(0.2, 0.26, 0.12), Vector3(0, 2.9, 0.08), GRAY)             # its battery
+	var tilt := deg_to_rad(38.0)
+	var lean := Basis(Vector3.RIGHT, -tilt)       # the panel: a dark sheet in a pale frame, its back pale too
+	var mid := Vector3(0, 4.14, 0)
+	for q: Array in [[Vector2(0.36, 0.3), 0.0, PALE, true], [Vector2(0.36, 0.3), -0.012, GRAY, false], [Vector2(0.33, 0.27), 0.004, Color(0.012, 0.022, 0.06), true]]:
+		var h: Vector2 = q[0]
+		var p := [Vector3(-h.x, q[1], -h.y), Vector3(h.x, q[1], -h.y), Vector3(h.x, q[1], h.y), Vector3(-h.x, q[1], h.y)]
+		t.set_color(q[2])
+		for i: int in ([0, 1, 2, 0, 2, 3] if bool(q[3]) else [0, 2, 1, 0, 3, 2]):
+			t.add_vertex(mid + lean * (p[i] as Vector3))
+	t.generate_normals()
+	return t.commit()
+
+
+## Standing, or lying where the car went, with a little way to fall.
+func _topple(c: Cameras.Cam, delta: float) -> void:
+	var k: float = move_toward(float(_falls.get(c.n, 0.0)), 1.0 if c.state == St.DOWN else 0.0, delta * 1.9 if c.state == St.DOWN else 9.0)
+	_falls[c.n] = k
+	var over := Basis(Vector3.UP, c.turn) * Vector3.RIGHT
+	var angle := ease(k, 2.4) * deg_to_rad(87.0)
+	_thin.multimesh.set_instance_transform(int(_nth[c.n]), Transform3D(Basis(over, -angle) * Basis(Vector3.UP, c.turn), c.foot + Vector3.UP * 0.05 * k))
+	if k <= 0.0 or k >= 1.0:
+		_falls.erase(c.n)
+
+
 ## Every frame.
 func update(delta: float, eye: Vector3, on: bool) -> void:
 	var t0 := Cost.begin()
 	position = world.from_world(0.0, 0.0, 0.0)
 	var blink := fmod(Clock.tick_count * Clock.DT, 1.6) < 0.8
-	for c in cameras.list:
+	if blink != _blinks:
+		_turned.append_array(_loops)
+	for c: Cameras.Cam in _turned:
 		if _states[c.n] != c.state or c.state == St.LOOPED and blink != _blinks:
-			if c.state == St.BROKEN and _states[c.n] >= 0:
+			if c.state == St.LOOPED and not _loops.has(c):
+				_loops.append(c)
+			elif c.state != St.LOOPED:
+				_loops.erase(c)
+			if c.state in [St.BROKEN, St.DOWN] and _states[c.n] >= 0:
 				_break(c)
+			if c.solar and (c.state == St.DOWN or _states[c.n] == St.DOWN):
+				_falls[c.n] = 0.0 if c.state == St.DOWN else 1.0
 			_states[c.n] = c.state
 			var glow: Color = COLORS[c.kind] * 2.2 if c.state == St.ON else (COLORS[c.kind] * 1.4 if c.state == St.LOOPED and blink else Color(0.01, 0.01, 0.01))
 			_lights.multimesh.set_instance_color(c.n, glow)
+	_turned.clear()
 	_blinks = blink
+	for n: int in _falls.keys():
+		_topple(cameras.list[n], delta)
 	focus = move_toward(focus, float(on), delta * 5.0)
 	_look_through(eye)
 	Cost.end(&"cameras_view", t0)
@@ -234,7 +300,7 @@ func _feel(c: Cameras.Cam, rays: int) -> int:
 		var a := c.yaw + (TAU * lines.size() / spokes if all else lerpf(-c.wide, c.wide, float(lines.size()) / spokes))
 		var dir := Vector3(-sin(a), 0, -cos(a))
 		var line := PackedVector3Array()
-		var street := c.foot.y - (float(cameras.row.shop.high) if c.kind == K.SHOP else 0.0)
+		var street := c.foot.y - (float(cameras.row.shop.high) if c.kind == K.SHOP or c.wall else 0.0)
 		var last := _ground(c.at, street + 1.6, street)
 		rays -= 1
 		line.append(last)

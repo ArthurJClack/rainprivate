@@ -1,6 +1,7 @@
 {
-	"_schema": "Where things can be hidden (src/items/stashes.gd). guns / bags: how many go in; cash always does. big: liters of the biggest bag or case. s: seconds to open it, dig: to make it. name: what it is called. kinds of walls by building style: brick, board or vent, each a row of its own. every: one building in so many has one, homes too for `floor`.",
+	"_schema": "Where things can be hidden (src/items/stashes.gd). guns / bags: how many go in; cash always does. big: liters of the biggest bag or case. s: seconds to open it, dig: to make it. grave: a hole for somebody dead. name: what it is called. kinds of walls by building style: brick, board or vent, each a row of its own. every: one building in so many has one, homes too for `floor`.",
 	"hole": {"name": "THE HOLE", "guns": 6, "bags": 3, "big": 120, "s": 1.6, "dig": 3.2},
+	"grave": {"name": "THE GRAVE", "guns": 6, "bags": 3, "big": 120, "s": 1.6, "dig": 6.5},
 	"floor": {"name": "THE FLOORBOARD", "guns": 4, "bags": 2, "big": 45, "s": 1.0, "every": 3},
 	"brick": {"name": "THE LOOSE BRICK", "guns": 2, "bags": 0, "big": 0, "s": 0.8},
 	"board": {"name": "THE LOOSE BOARD", "guns": 3, "bags": 0, "big": 0, "s": 0.8},

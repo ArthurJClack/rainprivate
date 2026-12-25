@@ -11,6 +11,8 @@ const Combat := preload("res://src/combat/combat.gd")
 const Liquids := preload("res://src/world/liquids.gd")
 const Moving := preload("res://src/world/moving.gd")
 const Props := preload("res://src/props/props.gd")
+const Haul := preload("res://src/actors/haul.gd")
+const Jostle := preload("res://src/actors/jostle.gd")
 const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
@@ -20,6 +22,9 @@ const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const Minds := preload("res://src/pop/minds.gd")
+const Social := preload("res://src/pop/social.gd")
+const Intent := preload("res://src/combat/intent.gd")
+const Rack := preload("res://src/items/gunrack.gd")
 const Tempers := preload("res://src/pop/tempers.gd")
 const Lifecycle := preload("res://src/pop/lifecycle.gd")
 const Police := preload("res://src/police/police.gd")
@@ -27,6 +32,7 @@ const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const Cash := preload("res://src/economy/cash.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -49,7 +55,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -60,6 +66,8 @@ var left: Persist = null           # what lies about
 var combat: Combat = null
 var cars: Cars = null
 var props: Props = null
+var haul: Haul = null              # who drags whom
+var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
@@ -68,6 +76,9 @@ var strays: Strays = null
 var scrap: Scrap = null                 # what came off cars
 var town: Town = null              # null: a map without streets
 var residents: Residents = null    # null: nobody lives on this map
+var social: Social = null          # what is said across the street, and who minds a gun that shows
+var intent: Intent = null          # what shots past somebody, or into a leg, do
+var rack: Rack = null              # long guns in the trunk of one's own car
 var tempers: Tempers = null        # what makes them angry, and what they do then
 var minds: Minds = null            # what they notice and say
 var police: Police = null
@@ -85,6 +96,7 @@ var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
 var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
+var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
 var holdup: Holdup = null          # stores and who robs them
 var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
 var tow := Tow.new()
@@ -183,6 +195,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			left.found.connect(func(n: int) -> void:
 				if left.things[n].k == "body":
 					police.come_across(left.things[n].at))
+			intent = Intent.new()
+			intent.setup(minds, tempers)
+			intent.police = police
+			police.intent = intent
+			to.add_child(intent)
+			social = Social.new()
+			social.setup(minds, tempers, police, places.get("names", []))
+			social.intent = intent
+			police.social = social
+			to.add_child(social)
 			lifecycle = Lifecycle.new()
 			lifecycle.setup(minds, tempers, police, left)
 			to.add_child(lifecycle)
@@ -217,6 +239,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			life.town = town
 			to.add_child(life)
 			police.life = life
+			rack = Rack.new()
+			for part: String in ["players", "cars", "loads", "theft", "life"]:
+				rack.set(part, get(part))
+			to.add_child(rack)
 			impound = Impound.new()
 			impound.setup(life, doors, props)
 			to.add_child(impound)
@@ -248,6 +274,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			for part: String in ["players", "residents", "minds", "tempers", "security", "burglary", "police", "weather"]:
 				pockets.set(part, get(part))
 			to.add_child(pockets)
+			cash = Cash.new()
+			for part: String in ["combat", "police", "cameras", "burglary", "residents", "loads", "left"]:
+				cash.set(part, get(part))
+			cash.graph = town.graph
+			var around: Array = (places.blocks as Array) + (places.get("props", []) as Array).map(func(p: Array) -> Array: return [p[1], p[3], 0.3]) + (places.seats as Array).map(func(s: Dictionary) -> Array: return [s.x, s.z, 0.5])
+			cash.setup(players, world, inside, around)
+			police.cash = cash
+			if burglary != null:
+				burglary.cash = cash
+			to.add_child(cash)
 			stashes = Stashes.new()
 			stashes.setup(left, loads, places)
 			stashes.inside = interiors
@@ -271,7 +307,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	to.add_child(identity)
 	if residents != null:
 		phone = Phone.new()
-		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity", "vault"]:
+		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity", "vault", "cash"]:
 			phone.set(part, get(part))
 		to.add_child(phone)
 		if story != null:
@@ -292,5 +328,21 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if impound != null:
 		impound.home = tow.home
 	to.add_child(tow)
+	jostle = Jostle.new()
+	jostle.name = "Jostle"
+	jostle.setup(players, combat, props)
+	jostle.residents = residents
+	if tempers != null:
+		jostle.barged.connect(tempers.barged)
+	to.add_child(jostle)
+	haul = Haul.new()
+	haul.name = "Haul"
+	haul.setup(world, players)
+	haul.minds = minds
+	haul.strays = strays
+	haul.loads = loads
+	haul.left = left
+	haul.cars = cars
+	to.add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)

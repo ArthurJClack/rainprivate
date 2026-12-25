@@ -1,0 +1,12 @@
+{
+	"_schema": "Ridealong (src/phone/apps/ridealong/app.gd): body cams of other players. rate = pictures a second over the line to whoever is too far off to be drawn, size = px of those, quality = 0 to 1 of how they are packed, most = bytes one may have, near = m within which this machine draws the picture itself, fps = pictures a second then.",
+	"rate": 2.5,
+	"size": [112, 84],
+	"quality": 0.3,
+	"most": 4000,
+	"near": 90.0,
+	"fps": 15.0,
+	"alone": "Nobody else is in town.",
+	"shut": "Doesn't let you",
+	"about": "Nobody sees yours until you let them. An eye on your screen says when somebody is watching."
+}

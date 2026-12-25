@@ -22,6 +22,7 @@ const TABLE := "res://data/items/stashes.json"
 const REACH := 1.35
 const SHOWN := 45.0                # m at which a spot is looked up
 const DIG := 1 << 30               # what near() says for a new hole
+const GRAVE := 1 << 27             # and for a hole that somebody dead goes into
 const WALL := 1 << 28              # and for a wall: this + the building's number
 const FLOOR := 1 << 29             # and for a floor: this + the door's number
 const EVERY := 3                   # ticks
@@ -163,6 +164,8 @@ func near(b: Body) -> int:
 			best = n
 	if best == 0 and (b.holds != 0 and _is_load(b) or b.holds == 0 and b.arms.cur != Arms.Slot.FISTS) and soft(b):
 		return DIG
+	if best == 0 and b.holds == 0 and b.arms.cur == Arms.Slot.FISTS and b.hauler != null and int(b.hauler.call(&"grave", b)) != 0 and soft(b):
+		return GRAVE
 	return best
 
 
@@ -177,12 +180,14 @@ func soft(b: Body) -> bool:
 
 
 func _row(n: int) -> Dictionary:
+	if n == GRAVE:
+		return table.grave
 	return table[(spots[n] as Spot).row] if spots.has(n) else table.hole
 
 
 ## The number of what is in there, in persist.gd, or 0.
 func thing_at(n: int) -> int:
-	if n == DIG:
+	if n == DIG or n == GRAVE:
 		return 0
 	if not spots.has(n):
 		return n
@@ -196,6 +201,8 @@ func thing_at(n: int) -> int:
 func word(b: Body, n: int) -> String:
 	if players.mine() == b and String(me.doing) != "":
 		return "%s %d%%" % [me.doing, roundi(float(me.part) * 100.0)]
+	if n == GRAVE:
+		return "BURY THEM"
 	var what := _hands(b)
 	if n == DIG:
 		return "BURY " + what
@@ -224,7 +231,9 @@ func use(b: Body, n: int) -> void:
 	if peer == 0 or _work.has(peer):
 		return
 	var row := _row(n)
-	_work[peer] = [n, 0.0, b.at(), float(row.dig if n == DIG else row.s)]
+	_work[peer] = [n, 0.0, b.at(), float(row.dig if n == DIG or n == GRAVE else row.s)]
+	if n == GRAVE:
+		b.hauler.call(&"seen", b)
 	var at := b.at()
 	Net.calls.send(&"dug", [at.x, at.y, at.z, "hole" if not spots.has(n) else (spots[n] as Spot).row])
 
@@ -290,7 +299,10 @@ func _go_on(peer: int) -> void:
 		Net.calls.send(&"stash_me", ["DIGGING" if not spots.has(n) else "OPENING IT", float(w[1]) / float(w[3])], peer)
 		return
 	_stop(peer)
-	_swap(peer, b, n)
+	if n == GRAVE:
+		_bury(peer, b)
+	else:
+		_swap(peer, b, n)
 
 
 func _stop(peer: int) -> void:
@@ -300,6 +312,24 @@ func _stop(peer: int) -> void:
 
 func _note(peer: int, t: String) -> void:
 	Net.calls.send(&"stash_note", t, peer)
+
+
+## Somebody dead, into the ground where they lie.
+func _bury(peer: int, b: Body) -> void:
+	var id := int(b.hauler.call(&"grave", b))
+	if id == 0:
+		return
+	var at: Vector3 = b.hauler.call(&"where", id)
+	var k := left.put("hole", at, b.yaw, {"_in": {"guns": [], "cash": 0, "loads": [], "dead": 0}})
+	if k == 0:
+		_note(peer, "TOO MUCH HAS BEEN DUG UP AROUND HERE")
+		return
+	var n := int(b.hauler.call(&"bury", id))
+	if n == 0:
+		left.drop(k, "emptied")
+		return
+	left.things[k]["_in"].dead = n
+	_note(peer, "BURIED")
 
 
 ## Something in, or something out.
@@ -348,7 +378,11 @@ func _swap(peer: int, b: Body, n: int) -> void:
 
 
 func _out(peer: int, b: Body, k: int, had: Dictionary) -> void:
-	if not (had.loads as Array).is_empty():
+	if int(had.get("dead", 0)) != 0:
+		b.hauler.call(&"dig_up", int(had.dead), left.things[k].at, b.yaw)
+		had.dead = 0
+		_note(peer, "DUG UP")
+	elif not (had.loads as Array).is_empty():
 		var l: Loads.Load = loads.all.get(int((had.loads as Array).pop_back()))
 		if l != null:
 			loads.unhide(l, b)
@@ -363,12 +397,17 @@ func _out(peer: int, b: Body, k: int, had: Dictionary) -> void:
 		Wallet.change(peer, int(had.cash), &"stash")
 		_note(peer, "TOOK $%d" % int(had.cash))
 		had.cash = 0
-	if (had.loads as Array).is_empty() and (had.guns as Array).is_empty() and int(had.cash) == 0:
+	if int(had.get("dead", 0)) == 0 and (had.loads as Array).is_empty() and (had.guns as Array).is_empty() and int(had.cash) == 0:
 		left.drop(k, "emptied")
 
 
 ## Somebody else came across a hole, or it was one too many.
 func _lost(_n: int, t: Dictionary, why: String) -> void:
+	if why != "emptied" and t.has("_in"):
+		var dead: Dictionary = left.things.get(int(t["_in"].get("dead", 0)), {})
+		if not dead.is_empty():        # a dog, a gardener: from here on they lie in the open, and the police hear of it
+			dead.erase("trunk")
+			dead["_put"] = 0.0
 	if why != "emptied" and t.has("_in") and loads != null:
 		for id: int in t["_in"].loads:
 			if loads.all.has(id):

@@ -14,6 +14,8 @@ const Dogs := preload("res://src/view/dogs.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Ragdoll := preload("res://src/view/ragdoll.gd")
+const Hull := preload("res://src/vehicles/hull.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Cast := preload("res://src/story/cast.gd")
 const Officer := preload("res://src/police/officer.gd")
@@ -67,6 +69,8 @@ func update(delta: float) -> void:
 	var me := players.mine()
 	var my_id := Players.id_of(Net.my_peer())
 	crowd.begin(delta, get_viewport().get_camera_3d())
+	_cars_about(get_viewport().get_camera_3d())
+	_in_tow()
 	dogs.begin()
 	if me != null:
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
@@ -89,6 +93,37 @@ func update(delta: float) -> void:
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
+
+
+## Whoever is dragged hangs in the hands of whoever does it.
+func _in_tow() -> void:
+	for p: Person in shown.values():
+		p.held = Vector3.INF
+	for p: Person in shown.values():
+		if not p.hauls:
+			continue
+		var who: Person = null
+		var least := 1.2
+		var there := p.transform * Vector3(0.0, 0.0, -1.12)      # an arm's length ahead: src/actors/haul.gd
+		for o: Person in shown.values():
+			if o.doll != null and o.position.distance_to(there) < least:
+				least = o.position.distance_to(there)
+				who = o
+		if who != null:
+			who.held = p.global_transform * Vector3(0.0, 0.46, -0.62)
+
+
+## What those who fall may land on, as it is drawn this frame.
+func _cars_about(cam: Camera3D) -> void:
+	Ragdoll.hulls = []
+	if fleet == null or cam == null or not shown.values().any(func(p: Person) -> bool: return p.doll != null):
+		return
+	for r: Cars.Row in fleet.cars.near_:
+		if Cars.Models.bike(r.model) or r.at.distance_squared_to(cam.position + Vector3(world.offset_x, 0, world.offset_z)) > 3600.0:
+			continue
+		var xf := fleet.drawn(r.id)
+		if xf.basis.y.y > 0.5:
+			Ragdoll.hulls.append([xf, xf.affine_inverse(), Cars.Models.row(r.model).shape, r.vel])
 
 
 ## Whoever sits at the wheel of the traffic, in the cars that are close enough to look into.
@@ -172,8 +207,8 @@ func try_on(wear: PackedByteArray) -> void:
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
-		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
-		"gun": _shown(b.arms.gun()), "back": b.back, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
+		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0) if b.drags == 0 else Players.HAULS / 255.0, "under": b.at().y < Body.FLOAT - 0.35,
+		"gun": _shown(b.arms.gun()), "back": b.back, "back_two": b.back_two, "hip": b.hip, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 
 
@@ -197,10 +232,11 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var mode := x[3] & 15
 	var spot := x.decode_s16(7)
 	var seats: Array = players.spots.seats
+	var guns := Players.guns_of(x)
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5] & 15, "kick": (x[5] >> 4) / 15.0, "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
-		"gun": _shown(Players.Arms.Guns.id_of(x[10])), "back": Players.Arms.Guns.id_of(x[11]) if x[11] != 0 else "", "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
+		"gun": _shown(guns[0]), "back": guns[1], "back_two": guns[2], "hip": guns[3], "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
 	if mode == Body.Mode.RIDE and fleet != null:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)

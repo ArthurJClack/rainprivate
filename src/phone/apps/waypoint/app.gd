@@ -88,7 +88,8 @@ func page(name: String, arg: Variant) -> Dictionary:
 			for k: String in row.styles:
 				out.append(line(title(String(row.styles[k].name)), String(row.styles[k].sub), "", ["do", "style", k], k == _style()))
 			out.append(head("Directions"))
-			out.append(line("Say when to turn", "Over the small map while you drive", "On" if bool(Settings.value("map/turns")) else "Off", ["do", "turns"]))
+			out.append(line("Turn by turn", "On the GPS while you drive", "On" if bool(Settings.value("map/turns")) else "Off", ["do", "turns"]))
+			out.append(line("Voice", "Reads the turns out", "On" if bool(Settings.value("map/voice")) else "Off", ["do", "voice"]))
 			return {"title": "How to get there", "rows": out}
 	return {}
 
@@ -128,6 +129,7 @@ func pages() -> Array:
 func did(what: String, arg: Variant) -> Array:
 	match what:
 		"style": Settings.put("map/route", String(arg))
+		"voice": Settings.put("map/voice", not bool(Settings.value("map/voice")))
 		"turns": Settings.put("map/turns", not bool(Settings.value("map/turns")))
 		"unmark": phone.crew.call(&"put", Vector3.INF)
 		"search": return ["go", "results", String(arg[0])]

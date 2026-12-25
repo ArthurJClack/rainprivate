@@ -230,9 +230,11 @@ func _row(r: Dictionary, y: float, hot: bool) -> void:
 
 # ------------------------------------------------------------------------------------------------------------------ the glass
 func _draw() -> void:
+	if shell == null or shell.phone == null:
+		return                         # none in this game
 	var t0 := Cost.begin()
 	draw_rect(Rect2(Vector2.ZERO, Vector2(WIDE, TALL) * k), BACK)
-	if shell == null:
+	if shell == null or not is_instance_valid(shell.phone):      # gone with the world it was in
 		return
 	if shell.app == "":
 		_first_page()
