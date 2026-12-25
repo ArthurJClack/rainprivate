@@ -76,6 +76,7 @@ const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
 const GpsVoice := preload("res://src/view/gps_voice.gd")
+const CarRadio := preload("res://src/view/car_radio.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
 const Cast := preload("res://src/story/cast.gd")
@@ -124,6 +125,7 @@ var gun_hud := hud.gun
 var crew := Crew.new()
 var dash_sounds := DashSounds.new()
 var gps_voice := GpsVoice.new()
+var car_radio := CarRadio.new()
 var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
@@ -432,6 +434,7 @@ func _ready() -> void:
 	add_child(crew)
 	add_child(gps_voice)
 	add_child(dash_sounds)
+	add_child(car_radio)
 	lookout.players = players
 	lookout.cars = cars
 	lookout.combat = combat
@@ -646,6 +649,7 @@ func _process(delta: float) -> void:
 		_hold_phone(delta, me)
 	hud.foot.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
+	_tell_radio(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
 	_tell_cams(delta, me)
@@ -1430,8 +1434,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
-				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["radio", "RADIO"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+				if bike and a[0] == "window" or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
 			if Cars.Models.row(r.model).shape.has("police"):
@@ -1472,6 +1476,24 @@ func _tell_car(delta: float, me: Body) -> void:
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
 	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
+
+
+## The radio of the car we sit in, from any seat, and the ones that go by.
+func _tell_radio(delta: float, me: Body) -> void:
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE and me.way_t >= 1.0 else null
+	var current := false
+	if r != null and r.car != null and CarRadio.has(r.model):
+		var drives := cars.mine() == r
+		current = car_hud.dash.reads.on if drives else r.look[16] & Cars.F.RUNNING != 0
+		var pressed := Controls.hit("radio") or Controls.pad and Controls.held("wheel") and Controls.hit("view")
+		if pressed and life != null and current and not hud.big.visible and (drives or not me.arms.armed()):
+			var to := CarRadio.after(r)
+			r.life.r = to                  # ours at once, the host's word follows
+			life.ask("radio%d" % to)
+			hud.story.note("RADIO: %s" % CarRadio.stations()[to - 1].name if to > 0 else "RADIO OFF")
+	var up := bridges != null and bridges.spans.any(func(s: Drawbridge.Span) -> bool: return s.shut())
+	car_radio.update(delta, r, current, cars.near_, cam.global_position, {"weather": weather.kind, "heat": int(police.me.get("heat", 0)) if police != null else 0,
+		"at": me.at(), "bridge": up, "graph": town.graph if town != null else null})
 
 
 ## The maps: M opens the big one. While it is open the mouse is the cross on it, and what we do with our hands waits.

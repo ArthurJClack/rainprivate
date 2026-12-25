@@ -217,7 +217,7 @@ func update(delta: float) -> void:
 		stick.y = -stick.y
 	yaw = wrapf(yaw - stick.x * PAD_SPEED * delta, -PI, PI)
 	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
-	if hit("view"):
+	if hit("view") and not (pad and riding and held("wheel")):      # that is the radio
 		first_person = not first_person
 	if riding:
 		stance = 0

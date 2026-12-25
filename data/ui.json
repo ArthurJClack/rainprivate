@@ -115,6 +115,8 @@
 		["IN USE", "", "clock"]
 	],
 	"notices": [
+		["RADIO: *", "radio", "plain", "{1}"],
+		["RADIO OFF", "radio", "bad"],
 		["YOUR HANDS ARE FULL", "hands", "bad"],
 		["YOU CAN'T CARRY*", "bag", "bad"],
 		["POCKETS FULL. BRING*", "bag", "bad"],

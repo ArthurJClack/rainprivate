@@ -149,7 +149,7 @@ func _life(r: Cars.Row) -> Dictionary:
 ## What everybody can see of it.
 static func _seen(r: Cars.Row) -> Dictionary:
 	var out := {}
-	for k: String in ["t", "p", "f", "d", "nospare", "held", "h", "seal"]:
+	for k: String in ["t", "p", "f", "d", "nospare", "held", "h", "seal", "r"]:
 		if r.life.has(k) and typeof(r.life[k]) == TYPE_INT and int(r.life[k]) != 0:
 			out[k] = r.life[k]
 	if int(r.life.get("p", 0)) == 0 and r.theft.has("vin"):
@@ -908,6 +908,12 @@ func _asked(peer: int, x: Variant) -> void:
 		return
 	if what == "flip":
 		_flip(peer, b, r)
+		return
+	if what.begins_with("radio"):      # whoever sits in it may turn the dial
+		if r != null:
+			r.life.r = clampi(int(what.trim_prefix("radio")), -1, 64)
+			tell(r)
+			cars._keep(r)
 		return
 	var list: Array = _offers_to(peer).get("list", [])
 	if not list.any(func(o: Array) -> bool: return o[0] == what):
