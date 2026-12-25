@@ -21,6 +21,11 @@
 - **What one can do**: posters, doing it up, insurance (`ups`).
 - **A sign** (`firms.write`, `paint`): the owner's own words over the door, in one of nine letterings and seven colors (`sign`), on every machine (`firms.signs`) and
   in Waypoint. src/view/own_signs.gd hangs it in front of the old one, which is part of the baked house. The little signs over the sidewalk stay.
+- **Under the counter** (`counter`, `leave`, `_deal`, `_looked`; numbers in `under`): a smuggled case in the hands, the register of one's own shop, and whoever
+  works there puts it by their feet. Somebody honest won't: hire somebody else. The cases really lie there, so anybody can carry one off again. They sell
+  one after the other while the shop is open, better than at the pier, and the money goes into the books, so never more a day than those take. The more cases, and the more
+  they smell, the likelier somebody talks: then the phone buzzes, the police are called, and after a game hour and a half they have looked behind the counter. What is still there by then is gone, with what was
+  in the books, and the shop is shut for a day.
 - **Partners** (`share`, `part`): up to three other players get the keys and an equal share of whatever it brings, can answer the staff and use the books. Selling, the sign
   and who is in are the owner's.
 - **Staff** (`_offered`, `hire`): talk to somebody on the street (E) while you own a shop and there is one more thing to say: offer a job (F, Y on a pad).

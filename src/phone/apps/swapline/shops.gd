@@ -5,6 +5,7 @@ extends "res://src/phone/app.gd"
 const Firms := preload("res://src/economy/firms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Streets := preload("res://src/roads/streets.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
 const LIST := 14                   # for sale at once on one page
 
 
@@ -87,6 +88,13 @@ func _own(p: Vault.Place, r: Dictionary) -> Dictionary:
 	out.append(line("Staff", ", ".join((r.staff as Array).map(func(x: Array) -> String: return x[1])), _state(p, r) if float(r.shut) <= Clock.game_s else "Closed", ["go", "shop_staff", p.i], not firms().willing.is_empty()))
 	if int(r.dirty) > 0:
 		out.append(line("In the books", "Clean at closing time", "%s of %s" % [money(int(r.dirty)), money(Firms.books(p))]))
+	if not (r.under as Array).is_empty() or float(r.get("tip", 0.0)) > 0.0:
+		var worth_ := 0
+		var names := {}
+		for x: Array in r.under:
+			worth_ += int(x[1])
+			names[title(String((Loads.rows.get(x[0], {}) as Dictionary).get("name", "")))] = true
+		out.append(line("Under the counter", "The police are on their way" if float(r.get("tip", 0.0)) > 0.0 else ", ".join(names.keys()), money(worth_), [], float(r.get("tip", 0.0)) > 0.0))
 	var days: Array = r.log
 	for i in mini(days.size(), 3):
 		out.append(line(["Last time", "Before that", "And before"][i], "", money(int(days[i]))))
