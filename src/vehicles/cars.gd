@@ -586,6 +586,7 @@ func settings() -> void:
 	var r := mine()
 	if r != null and r.car != null:
 		var sim := String(Settings.value("driving/handling")) == "sim"
+		towing.help_back = bool(Settings.value("driving/trailer"))
 		Handling.apply(r.car, "sim" if sim else "arcade", bool(Settings.value("driving/auto_clutch")), bool(Models.row(r.model).abs))
 
 
@@ -937,6 +938,7 @@ func act(what: String) -> void:
 			if Models.row(r.model).shape.get("police", false):
 				r.windows = r.windows & ~BEACON | int({0: 64, 64: 96}.get(r.windows & BEACON, 0))
 		"window": r.windows ^= 1
+		"unhitch": towing.from_seat(r)
 		"engine":
 			if c.drivetrain.running:
 				c.engine_off()

@@ -82,6 +82,9 @@ func setup(p_players: Players, p_props: Props, p_cars: Cars) -> void:
 
 func _ready() -> void:
 	add_child(bags)
+	props.ties.room = _room_to
+	cars.towing.full = func(car: int) -> bool: return props.ties.any(car) or manifest.has(car) and in_the_open((cars.rows[car] as Cars.Row).model)
+	props.ties.changed.connect(func(car: int) -> void: _weigh(cars.rows.get(car)))
 	Net.calls.on(&"cargo", func(_from: int, x: Array) -> void:
 		_load_up(int(x[0]), x[1]))
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).boots = self)
@@ -289,7 +292,7 @@ func used(car: int) -> float:
 
 
 func weight(car: int) -> float:
-	var sum := float(BODY[1]) * int(bodies.get(car, 0))
+	var sum := float(BODY[1]) * int(bodies.get(car, 0)) + props.ties.kg(car)
 	for x: Array in manifest.get(car, []):
 		sum += float(Props.rows[row_of(x[0]).case].mass) + (float(x[2]) if x.size() > 2 else 0.0)
 	return sum
@@ -374,7 +377,8 @@ func near(b: Body, reach: float = REACH) -> int:
 	if b.mode != Body.Mode.GROUND or b.stun > 0.0:
 		return 0
 	var goods := _goods(b.holds)
-	if b.holds != 0 and goods == "":
+	var street := b.holds != 0 and goods == ""      # a crate, a cone: src/props/ties.gd
+	if street and not props.ties.takes(b.holds - 1):
 		return 0
 	if rows.has(goods):                # a case, and an open bag at their feet
 		var bag := bags.open_near(b, goods)
@@ -386,13 +390,13 @@ func near(b: Body, reach: float = REACH) -> int:
 	for r: Cars.Row in cars.near_:
 		if r.at.distance_squared_to(at) > 25.0 or r.trip != null or r.npc or r.vel.length() > 0.7 or Basis(r.q).y.y < 0.5:
 			continue
-		if b.holds == 0 and (not manifest.has(r.id) or closed.has(r.id)) or int(r.life.get("seal", 0)) == 1:      # seal: src/economy/rounds.gd
+		if b.holds == 0 and (not manifest.has(r.id) and not props.ties.any(r.id) or closed.has(r.id)) or int(r.life.get("seal", 0)) == 1:      # seal: src/economy/rounds.gd
 			continue
 		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not in_the_open(r.model):
 			continue
 		var p := r.xf() * behind(r.model)
 		var d := Vector2(p.x - at.x, p.z - at.z).length()
-		if d < least and absf(p.y - at.y) < 1.2:
+		if d < least and absf(p.y - at.y) < 1.2 and (not street or props.ties.slot(r.id, b.holds - 1) != null):
 			least = d
 			best = r.id
 	return best
@@ -401,6 +405,10 @@ func near(b: Body, reach: float = REACH) -> int:
 func word(b: Body, car: int) -> String:
 	if car < 0:
 		return "PUT IN THE " + String(Bags.rows[_goods(-car)].name)
+	if b.holds == 0 and props.ties.any(car):
+		return "TAKE OUT " + props.called(int((props.ties.of[car] as Array)[-1]) + 1)
+	if b.holds != 0 and _goods(b.holds) == "":
+		return "PUT IN THE BED"
 	if b.holds == 0:
 		return "TAKE OUT " + String(Props.rows[row_of((manifest[car] as Array)[-1][0]).case].name)
 	var r: Cars.Row = cars.rows[car]
@@ -409,7 +417,20 @@ func word(b: Body, car: int) -> String:
 
 
 func fits_in(goods: String, car: int) -> bool:
+	if props.ties.any(car) and _room_to(car, 1) < props.ties.reach(car):
+		return false
 	return used(car) + float(row_of(goods).liters) <= float(Models.row((cars.rows[car] as Cars.Row).model).get("room", 300))
+
+
+## How far back from the cab a bed is free: cases stand at its tail. more: with that many on top. The car's space.
+func _room_to(car: int, more: int = 0) -> float:
+	var r: Cars.Row = cars.rows.get(car)
+	var n := (manifest.get(car, []) as Array).size() + more
+	if r == null or n == 0 or not in_the_open(r.model):
+		return INF
+	var bed: Array = Models.row(r.model).shape.bed
+	var deep := maxi(int((float(bed[1]) - float(bed[0]) - 0.72) / 0.46) + 1, 1)      # as src/view/cargo_view.gd piles them
+	return float(bed[1]) - 0.68 - (mini(ceili(n * 0.5), deep) - 1) * 0.46
 
 
 func handle(car: int) -> Vector3:
@@ -424,6 +445,25 @@ func use(b: Body, car: int) -> void:
 	var goods := _goods(b.holds)
 	if car < 0:
 		bags.fill(b, -car - 1)
+		return
+	if goods == "" and (b.holds != 0 or props.ties.any(car)):
+		if b.again:
+			return
+		var i := b.holds - 1
+		if b.holds == 0:
+			if Net.is_host():
+				props.ties.untie(car, b)
+		elif Net.is_host():
+			b.toss = 0.0
+			if props.live.has(i):
+				(props.live[i] as Props.Live).holder = 0
+			props._held.erase(i)
+			b.holds = 0
+			props.ties.tie(i, car)
+		else:
+			b.toss = 0.0
+			props.take_away(i)
+			b.holds = 0
 		return
 	if goods != "":
 		if not fits_in(goods, car):
@@ -476,7 +516,7 @@ func _goods(holds: int) -> String:
 func _tick(dt: float) -> void:
 	if Clock.tick_count % 30 == 0:
 		for r: Cars.Row in cars.near_:
-			if manifest.has(r.id) or bodies.has(r.id) or r.car.cargo_kg > 0.0:
+			if manifest.has(r.id) or bodies.has(r.id) or props.ties.any(r.id) or r.car.cargo_kg > 0.0:
 				_weigh(r)
 	if not Net.is_host() or Game.state == null:
 		return

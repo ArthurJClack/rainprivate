@@ -39,7 +39,7 @@ func _ready() -> void:
 	Under.wetness = 0.0
 	Under.pools = 0.0
 	Models.prepare()
-	for one: Callable in [] if OS.get_environment("HANDS") != "" else [_stands.bind("landing"), _stands.bind("dovetail"), _pulls.bind("timberline", "dovetail"), _pulls.bind("overlook", "lunchbox"), _pulls.bind("timberline", "stowaway"), _backs, _straps]:
+	for one: Callable in [] if OS.get_environment("HANDS") != "" else [_stands.bind("landing"), _stands.bind("dovetail"), _pulls.bind("timberline", "dovetail"), _pulls.bind("overlook", "lunchbox"), _pulls.bind("timberline", "stowaway"), _backs, _backs_with_help.bind("timberline", "landing", 1.0), _backs_with_help.bind("overlook", "stowaway", -1.0), _straps]:
 		_left += 1
 		_do(one)
 	while _left > 0:
@@ -455,6 +455,7 @@ func _by_hand() -> void:
 	var small := cars.add("landing", 0, truck.xf() * Vector3(7.0, float(Models.row("landing").shape.ride) - float(Models.row("timberline").shape.ride), 0), Basis(truck.q).get_euler().y)
 	await _wait(1.0)
 	await _bikes(truck, small, "scree")
+	await _seat(truck, small)
 	await _shut()
 	Game.close_world()
 
@@ -489,3 +490,65 @@ func _bikes(truck: Cars.Row, into: Cars.Row, id: String) -> void:
 	await _wait(6.0)
 	check(bike.pulled == null and into.decked == 0 and cars.vacant(bike.id, 0) and absf((into.xf().affine_inverse() * bike.at).y - high) < 0.25, name_ + "and out again")
 	cars.remove(bike.id)
+
+
+## The help on: the trailer goes where the stick points, and comes in line again when it is let go.
+func _backs_with_help(tower: String, id: String, way: float) -> void:
+	var rig := await _rig(tower, id)
+	var c: Car = rig[0]
+	var t: Trailer = rig[1]
+	var hook: Vector3 = rig[2]
+	var name_ := "%s backs a %s up: " % [tower, id]
+	var drive := func(stick: float) -> void:
+		c.stick = stick
+		c.steer_input = stick
+		c.throttle_input = 0.3 if c.speed > -1.8 else 0.0
+		c.rig = Vector3(hook.z - c.wheels[2].position.z, (t.wheels[0].position.z + t.wheels[2].position.z) * 0.5 - t.cup().z, t.basis.z.signed_angle_to(c.basis.z, Vector3.UP))
+	c.select(Car.Sel.REVERSE)
+	t.rotate_y(0.12)                   # not quite straight to begin with
+	var most := [0.0]
+	await _steps([c, t], 9.0, func(_n: int) -> void: drive.call(0.0))
+	_say("%s fold %.1f, %.1f m/s" % [name_, _fold(rig), c.speed])
+	check(absf(_fold(rig)) < 4.0 and c.speed < -1.0, name_ + "straight, hands off (%.1f degrees, %.1f m/s)" % [_fold(rig), c.speed])
+	var was := t.basis.z
+	await _steps([c, t], 7.0, func(_n: int) -> void:
+		drive.call(way)
+		most[0] = maxf(most[0], absf(_fold(rig))))
+	var turned := rad_to_deg(was.signed_angle_to(t.basis.z, Vector3.UP))      # its tail to the right: turned to the left
+	check(turned * way > 25.0, name_ + "it goes where the stick points (%.0f degrees)" % turned)
+	check(float(most[0]) < 60.0, name_ + "and never jackknifes (%.0f degrees)" % most[0])
+	await _steps([c, t], 9.0, func(_n: int) -> void: drive.call(0.0))
+	check(absf(_fold(rig)) < 5.0, name_ + "in line again (%.1f degrees)" % _fold(rig))
+
+
+## Off the ball and on again without getting out.
+func _seat(truck: Cars.Row, small: Cars.Row) -> void:
+	var ball := Pull.hook(Models.row(truck.model).shape, 1.0)
+	cars.put(small, truck.xf() * (ball + Vector3(0.3, 0, 0.35)) - Basis(truck.q) * Trailer.cup_of(Models.row(small.model)), truck.q)
+	await _wait(1.0)
+	check(await _aboard(truck), "in the seat")
+	await _wait(1.0)
+	check(cars.towing.seat_word(truck) == "HITCH", "the cup is over the ball (%s)" % cars.towing.seat_word(truck))
+	cars.act("unhitch")
+	await _wait(0.6)
+	check(truck.tows == small.id and small.pulled != null, "hitched from the seat")
+	check(truck.car.rig.y > 1.0, "the help knows the trailer (%s)" % truck.car.rig)
+	raw.throttle = 0.5
+	await _wait(2.0)
+	check(cars.towing.seat_word(truck) == "", "not while it rolls")
+	cars.act("unhitch")
+	check(truck.tows == small.id, "so nothing happens")
+	raw.throttle = 0.0
+	raw.brake = 1.0
+	for i in 600:
+		await get_tree().physics_frame
+		if truck.vel.length() < 0.1:
+			break
+	raw.brake = 0.0
+	raw.handbrake = 1.0
+	await _wait(0.5)
+	cars.act("unhitch")
+	await _wait(1.0)
+	check(truck.tows == 0 and small.pulled == null and truck.car.rig == Vector3.ZERO, "and dropped")
+	raw.handbrake = 0.0
+	await _off()
