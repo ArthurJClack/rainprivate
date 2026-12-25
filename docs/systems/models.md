@@ -4,7 +4,7 @@ What stands about in the street and in rooms, what lies on shelves and the signs
 
     py tools/blender/build.py                    whatever has no file yet
     py tools/blender/build.py bench "chair.*"    just these; --all for every one (about a minute)
-    py tools/blender/preview.py out.jpg furniture/chair "signs/.*" --cols 6 --size 1800     a picture; --lod 2, --night, --back
+    py tools/blender/preview.py out.jpg furniture/chair "signs/.*" --cols 6 --size 1800     a picture; --lod 2, --night, --back, --seat 1 for a car from the driver's seat
     py tools/blender/preview.py --unpack chair   build/chair.glb, to open in any program
 
 - `tools/blender/models/*.py`: one function per thing, `@model("furniture", "chair", 6)`, called with a Kit and which of the six it is.
@@ -26,6 +26,8 @@ shines, color = tint, its alpha = light that gets there. Material names say what
 | props | -z, `signal` +z | `src/view/things.gd`, by the id in data/props.json. Its boxes there still are what one bumps into |
 | furniture | +z | `src/view/interior_view.gd`, by the id in data/interiors/pieces.json, same there |
 | items | +z, lying or standing at the origin | nobody yet: books, records, food, cups, products, money, phones |
+| cabins | -z, the car's own zero | `src/view/car_view.gd`, by the car's id. The dials are drawn by `src/view/car_mesh.gd` in the opening left for them |
+| rims | faces the driver, hub at the origin | same, the steering wheel |
 | signs | +z, middle of the back at the origin | nobody yet: `<brand>` goes over the shop front, `<brand>_2` hangs out from the wall and is read from both sides |
 
 Something without a model is drawn from its boxes, so data can come first. What's still to be made: `docs/assets/wishlist.txt`

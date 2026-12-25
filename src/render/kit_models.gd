@@ -10,6 +10,7 @@ const KEEP := 260                  # models whose meshes stay in memory
 static var _table: Dictionary = {}
 static var _ready_: Dictionary = {}                  # file -> [[ [mesh, role], ... ] per level]
 static var _raw: Dictionary = {}                     # file -> what read_() gave, until meshes() wants it
+static var _asked: Dictionary = {}                   # file -> the task that reads it
 static var _lock := Mutex.new()
 static var _dressed: Dictionary = {}                 # [role, color, outside] -> material
 static var _night := 0.0
@@ -56,6 +57,14 @@ static func read_(folder: String, id: String, n: int) -> void:
 	_lock.unlock()
 
 
+## Main thread: this one will be needed before long, some other thread may get it ready.
+static func soon(folder: String, id: String, n: int) -> void:
+	var path := file(folder, id, n)
+	if _asked.has(path) or count(folder, id) <= n:
+		return
+	_asked[path] = WorkerThreadPool.add_task(read_.bind(folder, id, n), false, "model")
+
+
 ## Main thread. Per level of detail (0 = all of it): [[mesh, role], ...]. role: "" or a, b, cloth, wood, glass, ink.
 static func meshes(folder: String, id: String, n: int) -> Array:
 	var path := file(folder, id, n)
@@ -67,6 +76,9 @@ static func meshes(folder: String, id: String, n: int) -> Array:
 	_lock.unlock()
 	if not had.is_empty():
 		return had
+	if _asked.has(path):
+		WorkerThreadPool.wait_for_task_completion(int(_asked[path]))
+		_asked.erase(path)
 	read_(folder, id, n)
 	_lock.lock()
 	var raw: Array = _raw[path]

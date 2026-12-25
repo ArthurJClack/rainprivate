@@ -2,6 +2,8 @@ extends Node3D
 ## One car close by: doors, wheels, dials, lamps, headlight beams. src/view/fleet.gd says which cars get one and moves it.
 ## Reads the car and its row, writes nothing back.
 
+const Kit := preload("res://src/render/kit_models.gd")
+const CLOSE := Vector2(5.0, 14.0)   # m, where what is inside gives way to its second and third level of detail
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
@@ -26,7 +28,7 @@ var _doors: Array[Node3D] = []
 var _panes: Array = []             # the window of each door,
 var down: Dictionary = {}          #   door -> frame somebody last leaned out of it
 var _open := PackedFloat32Array()
-var _rim: MeshInstance3D
+var _rim: Node3D
 var _lids: Dictionary = {}         # Dents.Part -> the piece
 var _hung: Array = []              # [material, where it sits, is it glass] of everything that dents
 var _color := -1
@@ -74,7 +76,13 @@ func setup(p_row: Cars.Row) -> void:
 	_open.resize(_doors.size())
 	for i in 4:
 		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
-	_rim = _piece(_parts.rim.mesh, _plain, self)
+	if Kit.count("cabins", row.model) > 0:
+		add_child(Kit.node("cabins", row.model, 0, {}, false, CLOSE))
+	if Kit.count("rims", row.model) > 0:
+		_rim = Kit.node("rims", row.model, 0, {}, false, CLOSE)
+		add_child(_rim)
+	else:
+		_rim = _piece(_parts.rim.mesh, _plain, self)
 	_rim.position = _parts.rim.at
 
 

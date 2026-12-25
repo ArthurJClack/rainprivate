@@ -2,6 +2,7 @@
 
     python tools/blender/preview.py out.jpg bookcase shelf_wall_2 food      one picture, the models side by side in rows
     python tools/blender/preview.py out.jpg "food.*" --cols 7 --size 1600 --yaw 35 --pitch 20 --lod 0 --night
+    python tools/blender/preview.py out.jpg "cabins/.*" --seat 1            what the driver sees, a picture per car (2 = from the right rear)
     python tools/blender/preview.py --unpack bookcase                       build/bookcase.glb, for any program that opens .glb
 """
 import fnmatch
@@ -194,6 +195,8 @@ def inside(o):
     scene.eevee.taa_render_samples = 24
     scene.view_settings.view_transform = "Standard"
     big = o["size"]
+    if o["seat"]:
+        return seats(o, boxes, scene, co, cam)
     r.resolution_x, r.resolution_y = (big, max(16, int(big * high / wide))) if wide >= high else (max(16, int(big * wide / high)), big)
     r.image_settings.file_format = "JPEG"; r.image_settings.quality = 90
     r.filepath = o["out"]
@@ -202,8 +205,59 @@ def inside(o):
     os._exit(0)
 
 
+def seats(o, boxes, scene, co, cam):
+    """Every cabin with its wheel in place, one picture each, then all of them on one."""
+    import bpy
+    from mathutils import Euler, Matrix, Vector
+    sys.path.insert(0, HERE)
+    from models import cabin_space
+    rows = cabin_space.cars()
+    r = scene.render
+    each = o["size"] // (o["cols"] or 3)
+    r.resolution_x, r.resolution_y = each, each * 10 // 16
+    cam.type = "PERSP"; cam.angle = math.radians(82 if o["seat"] == 1 else 60); cam.clip_start = .02; cam.clip_end = 50
+    into = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    obs = {os.path.normpath(f): b[0] for f, b in zip(o["files"], boxes)}
+    for f, ob in obs.items():
+        name = os.path.basename(f)[:-7]
+        if os.path.basename(os.path.dirname(f)) != "cabins":
+            continue
+        c = cabin_space.of(rows[name])
+        for x in obs.values():
+            x.hide_render = True
+            x.rotation_euler = (0, 0, 0)
+            x.location = (0, 0, 0)
+        ob.hide_render = False
+        w = obs.get(os.path.normpath(os.path.join(os.path.dirname(os.path.dirname(f)), "rims", os.path.basename(f))))
+        hub = Vector((c.hub[0], c.hub[1] - c.ride, c.hub[2]))
+        if w:
+            w.hide_render = False
+            w.location = into @ hub
+            w.rotation_euler = (-c.tilt, 0, 0)
+        eye = hub + (Vector((.03, .30, .52)) if o["seat"] == 1 else Vector((1.5, 1.0, 2.0)))
+        to = hub + (Vector((.20, -.06, -.12)) if o["seat"] == 1 else Vector((.35, -.25, .25)))
+        co.location = into @ eye
+        co.rotation_euler = (into @ (to - eye)).to_track_quat("-Z", "Y").to_euler()
+        r.filepath = os.path.join(ROOT, "build", "seat_%s.png" % name)
+        bpy.ops.render.render(write_still=True)
+    print("DONE seats", flush=True)
+    os._exit(0)
+
+
+def together(o):
+    from PIL import Image
+    names = [os.path.basename(f)[:-7] for f in o["files"] if os.path.basename(os.path.dirname(f)) == "cabins"]
+    pics = [Image.open(os.path.join(ROOT, "build", "seat_%s.png" % n)).convert("RGB") for n in names]
+    cols = o["cols"] or 3
+    w, h = pics[0].size
+    out = Image.new("RGB", (w * cols, h * ((len(pics) + cols - 1) // cols)))
+    for i, p in enumerate(pics):
+        out.paste(p, (i % cols * w, i // cols * h))
+    out.save(o["out"], quality=90)
+
+
 def main(args):
-    o = {"cols": 0, "size": 1500, "yaw": 28.0, "pitch": 18.0, "lod": 0, "gap": .12, "night": False, "back": False}
+    o = {"cols": 0, "size": 1500, "yaw": 28.0, "pitch": 18.0, "lod": 0, "gap": .12, "night": False, "back": False, "seat": 0}
     rest = []
     if args and args[0] == "--unpack":
         for f in find(args[1:]):
@@ -226,6 +280,8 @@ def main(args):
     p = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", os.path.abspath(__file__), "--", json.dumps(o)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     bad = [x for x in p.stdout.splitlines() + p.stderr.splitlines() if "Error" in x or x.startswith(("DONE", "  File"))]
     print("\n".join(bad), len(o["files"]), "models")
+    if o["seat"]:
+        together(o)
     return 0
 
 

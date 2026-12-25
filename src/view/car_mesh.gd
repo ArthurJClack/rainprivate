@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Worked out in m above the road, minus z forward; _put() moves it down to the car's own zero.
 
+const Kit := preload("res://src/render/kit_models.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
 const PAINT := 0.0
@@ -824,18 +825,23 @@ func _inside(t: SurfaceTool) -> void:
 	# The dash: a shelf out to behind the steering wheel, the panel under it, a hood over the dials.
 	var rim := Models.rim(id)
 	var hub: Vector3 = (rim[0] as Vector3) + Vector3(0, ride, 0)
-	var edge := maxf(hub.z - 0.15, cowl + 0.2)
+	var modeled := not low and Kit.count("cabins", id) > 0       # then the dash, the seats and the rest hang in src/view/car_view.gd
+	var edge := hub.z - 0.15 if modeled else maxf(hub.z - 0.15, cowl + 0.2)
 	var top := minf(belt, hub.y + 0.17)
 	var deep := edge - cowl + 0.08
-	_box(t, Vector3(w * 1.98, 0.06, deep), Vector3(0, top - 0.03, edge - deep * 0.5 - 0.03), TRIM, PLAIN, 0.85)
-	_box(t, Vector3(w * 1.96, 0.26, 0.2), Vector3(0, top - 0.17, edge - 0.14), SEAT * 0.7, PLAIN, 0.85)
+	if not modeled:
+		_box(t, Vector3(w * 1.98, 0.06, deep), Vector3(0, top - 0.03, edge - deep * 0.5 - 0.03), TRIM, PLAIN, 0.85)
+		_box(t, Vector3(w * 1.96, 0.26, 0.2), Vector3(0, top - 0.17, edge - 0.14), SEAT * 0.7, PLAIN, 0.85)
 	var face := Vector3(me.x, top - 0.03, edge + 0.03)
-	_box(t, Vector3(0.40, 0.022, 0.15), face + Vector3(0, 0.075, -0.06), TRIM, PLAIN, 0.85)
-	for k: float in [-1.0, 1.0]:
-		_box(t, Vector3(0.025, 0.14, 0.12), face + Vector3(k * 0.19, 0.0, -0.06), TRIM, PLAIN, 0.85)
+	if not modeled:
+		_box(t, Vector3(0.40, 0.022, 0.15), face + Vector3(0, 0.075, -0.06), TRIM, PLAIN, 0.85)
+		for k: float in [-1.0, 1.0]:
+			_box(t, Vector3(0.025, 0.14, 0.12), face + Vector3(k * 0.19, 0.0, -0.06), TRIM, PLAIN, 0.85)
 	_soft()
 	var lean := Vector3(0, 0, -0.045)
 	_quad(t, face + Vector3(-0.178, -0.075, -0.015), face + Vector3(0.178, -0.075, -0.015), face + Vector3(0.178, 0.065, -0.015) + lean, face + Vector3(-0.178, 0.065, -0.015) + lean, Vector3.BACK, Color.WHITE, DIALS, 0.5, [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+	if modeled:
+		return
 	# Radio, vents, a tunnel with the lever on it.
 	_box(t, Vector3(0.2, 0.06, 0.02), Vector3(0.02, top - 0.11, edge - 0.03), BLACK, PLAIN, 0.35)
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0.02, top - 0.19, edge - 0.03), Color(0.03, 0.03, 0.032), PLAIN, 0.6)

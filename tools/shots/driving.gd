@@ -54,6 +54,9 @@ func _go() -> void:
 		await get_tree().create_timer(0.8).timeout
 		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 40_000:
 			await get_tree().process_frame
+		for other: int in play.cars.rows.keys():        # whatever is parked there by now
+			if other != play.cars.mine() and (play.cars.rows[other].at as Vector3).distance_to(AT) < 9.0:
+				play.cars.remove(other)
 		var row = play.cars.add(o.car, 0, AT, 0.0)
 		me.put(AT + Vector3(-1.5 if s != "drive_prompt" else 1.5, 0.1, 0.5))
 		await get_tree().create_timer(0.6).timeout

@@ -8,6 +8,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const CarView := preload("res://src/view/car_view.gd")
 const BikeView := preload("res://src/view/bike_view.gd")
 const BikeMesh := preload("res://src/view/bike_mesh.gd")
@@ -304,6 +305,8 @@ func _far(r: Cars.Row, xf: Transform3D) -> void:
 		_free(r.id)
 		s = []
 	if s.is_empty():
+		Kit.soon("cabins", r.model, 0)
+		Kit.soon("rims", r.model, 0)
 		var m := _batch(kind)
 		if (m.free as Array).is_empty():
 			return
