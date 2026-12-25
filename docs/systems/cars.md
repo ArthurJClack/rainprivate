@@ -10,7 +10,7 @@ F at a door gets in, F again gets out. Hold it at the passenger side to ride alo
   `pilot.gd`: a plain driver for tests, until 1.7.
 - `src/vehicles/car/electric.gd`: a car with a motor instead of an engine (`electric` and `kwh` in its row, docs/systems/carlife.md).
 - View: `drive.gd` (keys and pad), `fleet.gd` (draws them all), `car_mesh.gd` (bodies, from the shape row), `car_view.gd` (one close car: doors, dials, lamps),
-  `chase.gd` (camera, both views), `voices.gd` and `car_sound.gd` (sound), `src/ui/car_hud.gd`.
+  `chase.gd` (camera, both views), `voices.gd` and `car_sound.gd` (sound), `src/ui/car_hud.gd` (every car's own dash: dash.md).
 
 **The car decides the gearbox.** A manual never changes gear by itself, stalls, and needs the clutch; `driving/auto_clutch` works the pedal and
 nothing else. An automatic has P R N D, creeps and kicks down, and has a manual mode only if the real one would. No setting changes that.
