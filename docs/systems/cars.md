@@ -30,7 +30,7 @@ nothing else. An automatic has P R N D, creeps and kicks down, and has a manual 
 `drivetrain.breath`: a throttle is wide open for a slow engine long before the pedal is on the floor, so a quarter of the pedal is over half the pull at low revs.
 Close behind another car there is less air to push (`wake_of`). `src/view/feel.gd` puts tires, bumps and shifts into the pad (`driving/rumble`).
 
-**A car is a few numbers** (place, turn, look) everywhere on the map and only gets a body near a player (`_near`). Standing ones sleep. Far ones are
+**A car is a few numbers** (place, turn, look) everywhere on the map and only gets a body near a player (`_near`). Standing ones sleep (with somebody at the wheel they don't: `_settle` rubs away the rocking on stiff tires, test `still`). Far ones are
 one draw per model (MultiMesh, about 1,000 triangles); within 45 m it is the full mesh with doors, seats and dials.
 
 **Online**: whoever drives works out the physics and sends 50 bytes 30 times a second. The host believes it if they are at the wheel and the car
