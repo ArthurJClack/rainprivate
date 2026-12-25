@@ -150,7 +150,9 @@ func pages() -> Array:
 	if not list.is_empty():
 		out.append(["shop", (list[0] as Vault.Place).i])
 	for i: int in firms().mine:
-		out.append_array([["shop", i], ["shop_sell", i], ["shop_share", i]])
+		out.append_array([["shop", i], ["shop_sell", i]])
+		if bool(firms().mine[i].head) and not _others().is_empty():
+			out.append(["shop_share", i])
 	return out
 
 

@@ -202,6 +202,7 @@ func _ups() -> void:
 func _signs_() -> void:
 	await _owned()
 	var old := Firms.name_of(p)
+	await _wait(0.8)
 	Bank.change(1, 20_000 - Bank.has(1), "Test")
 	play.phone.ask("swapline", "shop_sign", ["Rusty Gull & sons <3", p.i])
 	await _wait(0.4)
