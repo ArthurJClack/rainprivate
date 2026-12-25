@@ -21,6 +21,8 @@ const Works := preload("res://src/traffic/works.gd")
 const Habits := preload("res://src/traffic/habits.gd")
 const Props := preload("res://src/props/props.gd")
 const Strays := preload("res://src/pop/strays.gd")
+const NEAR := 60.0                 # m from which they are told a little less exactly
+const LEAD := 0.12                 # m off a course may start out on purpose
 const FAR := 150.0                 # m from everybody: told loosely
 const FAR_LOOSE := 1.0
 const BULLET := 150.0              # J that leave a mark on a traffic light
@@ -252,32 +254,44 @@ func _tick(dt: float) -> void:
 	Cost.end(&"traffic", t0)
 
 
-func _far(at: Vector3) -> bool:
+## m to the nearest player, more or less.
+func _away(at: Vector3) -> float:
+	var least := INF
 	for e: Vector3 in traffic.eyes:
-		if absf(e.x - at.x) < FAR and absf(e.z - at.z) < FAR:
-			return false
-	return true
+		least = minf(least, maxf(absf(e.x - at.x), absf(e.z - at.z)))
+	return least
 
 
 ## Tells everyone only what they couldn't work out from the last word: most of the time it goes straight on.
 func _share(r: Cars.Row, t: Traffic.Trip) -> void:
-	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < -0.6 or t.v < 0.1) | (t.signals + 1) << 10 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	var flags := (r.windows & Cars.BEACON) << 1 | int(t.a < (-0.6 if t.told.is_empty() or int(t.told[5]) & 1 == 0 else -0.25) or t.v < 0.1) | (t.signals + 1) << 10 | int(r.honk > 0.0) << 3 | int(night) << 4 | int(t.v > 0.05) << 5
+	for s: int in r.riders:
+		if s < 4:
+			flags |= int(r.riders[s]) << 6 + s * 8
 	var yaw := atan2(-t.dir.x, -t.dir.z)
 	var due := t.told.is_empty() or int(t.told[5]) != flags
 	if not due:
 		var ago := (Clock.tick_count - int(t.told[0])) * Clock.DT
 		var loose := 0.1 if t.close else 0.25
+		var away := _away(r.at) if not t.close else 0.0
+		if away > NEAR:                # a word less for these is one more for those one can see
+			loose = FAR_LOOSE if away > FAR else lerpf(0.25, 0.5, (away - NEAR) / (FAR - NEAR))
 		var off := ((t.told[1] as Vector3) + (t.told[2] as Vector3) * ago).distance_squared_to(r.at)
 		due = off > loose * loose
 		due = due or absf(r.tilt - float(t.told[6])) > 0.07
 		due = due or absf(angle_difference(float(t.told[3]) + float(t.told[4]) * minf(ago, 0.25), yaw)) > (0.035 if t.close else 0.08)
 		# Far off nobody sees a meter, and there are so many of them that the near ones would have to wait for their word.
-		if due and off < FAR_LOOSE * FAR_LOOSE and _far(r.at):
+		if due and off < FAR_LOOSE * FAR_LOOSE and away > FAR:
 			due = false
 	if due or t.close:
 		r.look = cars.trip_look(r, t.a, t.bend, night)
 	if due:
 		var vel := r.vel if t.v > 0.05 else Vector3.ZERO
+		if t.v > 0.05 and absf(t.a) > 0.2:
+			# A word is a straight line at one speed. The one it will have in a moment keeps to the truth more than twice as
+			# long as the one it has now: first a little ahead of it, then a little behind.
+			var ahead := minf(sqrt(2.0 * LEAD / absf(t.a)), 0.9)
+			vel = t.dir * maxf(t.v + t.a * ahead, minf(t.v, 0.4))
 		t.told = [Clock.tick_count, r.at, vel, yaw, r.spin.y, flags, r.tilt]
 		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, vel, r.look, 5.0)
 

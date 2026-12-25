@@ -16,6 +16,7 @@ const B := Mesh_.B
 const THIGH := 0.42
 const SHIN := 0.41
 const Outfit := preload("res://src/clothing/outfit.gd")
+const BELT := preload("res://src/view/belt.tres")
 const CIG := preload("res://src/view/cigarette.tres")
 const ARM := 0.28
 const FORE := 0.26
@@ -98,6 +99,14 @@ var _fall := 0.0                   # m/s on the way down
 var _give := 0.0                   # m the knees gave when we came down
 var _give_v := 0.0
 var _fists := 0                    # punches in a row: right, left, a hook from the right, and again
+var _belt_left := true
+var _belt: Node3D = null    # across the chest, in a car
+var _sat := 0.0                     # s they sit there
+var _went := Vector3.INF            # the car's speed a frame ago
+var _sway := Vector2.ZERO           # rad they hang forward and to the right in it
+var _swayv := Vector2.ZERO
+var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
+var cold := 0.0                    # s they lie there without moving a finger
 var _guard := 0.0                  # s the fists stay up after one
 var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
@@ -332,6 +341,10 @@ func pose(delta: float, look: Dictionary) -> void:
 		if mode != Body.Mode.DOWN:
 			doll = null
 			_at_rest = false
+	if cold > 0.0:
+		cold -= delta
+		if cold <= 0.0 and doll != null and not _hurt_dead:
+			doll.alive = true              # and there they are again
 	_blend = minf(_blend + delta / (SWITCH if mode != Body.Mode.RISE else 0.38), 1.0)
 	if mode == Body.Mode.DOWN and doll != null:
 		_lie(delta)
@@ -369,6 +382,7 @@ func pose(delta: float, look: Dictionary) -> void:
 					_astride(delta, look.bike)
 				else:
 					_out = move_toward(_out, float(look.get("side", 0.0)), delta * 5.0)
+					_hangs(delta, look)
 					_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
 				if int(look.gesture) == 13 and not look.has("bike"):            # both hands under the dash
 					for side in 2:
@@ -384,6 +398,16 @@ func pose(delta: float, look: Dictionary) -> void:
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")), look.get("kit", PackedByteArray()), look.has("arms"))
 	_sling(look)
+	if _belt != null:
+		if mode != Body.Mode.RIDE:
+			_belt.visible = false
+		elif _belt.visible:
+			_buckle()
+	if mode != Body.Mode.RIDE:
+		_went = Vector3.INF
+		_sat = 0.0
+		_sway = Vector2.ZERO
+		_swayv = Vector2.ZERO
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] or mode == Body.Mode.RIDE and bool(look.aiming) and gun != ""
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
@@ -391,7 +415,10 @@ func pose(delta: float, look: Dictionary) -> void:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
-	elif (_swing_t < 1.0 or _guard > 0.0) and free:
+	elif (_swing_t < 1.0 or _guard > 0.0 or bool(look.aiming) and mode == Body.Mode.GROUND) and free:
+		_shield = move_toward(_shield, 1.0 if bool(look.aiming) and _swing_t >= 1.0 else 0.0, delta * 7.0)
+		if bool(look.aiming):
+			_guard = maxf(_guard, 0.4 + delta)
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
 		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
@@ -936,13 +963,54 @@ func _break_in(what: int, t: float) -> void:
 
 
 ## room: m from the floor to the roof lining. Whoever is too tall for it slides down and leans back.
+## Whoever sits in a car hangs in the belt when it brakes and leans out of the bends. Without a belt a crash takes them much further.
+func _hangs(delta: float, look: Dictionary) -> void:
+	_sat = _sat + delta if float(look.way) >= 1.0 and not bool(look.aiming) else 0.0
+	var on := float(look.way) >= 1.0 and not bool(look.aiming) and bool(look.get("belt", _sat >= float(look.get("click", 4.0))))
+	var goes: Vector3 = look.get("goes", Vector3.ZERO)
+	if _went != Vector3.INF and delta > 0.0:
+		var dv := Basis(Vector3.UP, -float(look.yaw)) * (goes - _went).limit_length(16.0)
+		_swayv += Vector2(dv.z, -dv.x) * 1.7
+	_went = goes
+	var dt := minf(delta, 0.04)
+	_swayv += (-_sway * 81.0 - _swayv * 13.0) * dt
+	_sway += _swayv * dt
+	var most := 0.6 if on else 1.0
+	if _sway.x > most or _sway.x < -0.12:
+		_swayv.x = 0.0
+	_sway = Vector2(clampf(_sway.x, -0.12, most), clampf(_sway.y, -0.45, 0.45))
+	if on and _belt == null:
+		_belt = Node3D.new()
+		for i in 2:
+			var part := MeshInstance3D.new()
+			part.mesh = BELT
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_belt.add_child(part)
+		skel.add_child(_belt)
+	if _belt != null:
+		_belt.visible = on
+		_belt_left = bool(look.get("left", true))
+
+
+## From above the shoulder by the door to the other hip.
+func _buckle() -> void:
+	var s := -1.0 if _belt_left else 1.0
+	var from: Array[Vector3] = [_at[B.CHEST] + _g[B.CHEST] * Vector3(s * 0.15, 0.21, -0.06), _at[B.CHEST] + _g[B.CHEST] * Vector3(s * 0.03, 0.04, -0.185),
+		_at[B.HIPS] + _g[B.HIPS] * Vector3(-s * 0.14, 0.08, -0.135)]
+	for i in 2:
+		var part: Node3D = _belt.get_child(i)
+		var way := from[i + 1] - from[i]
+		var x := way.cross(_g[B.CHEST] * Vector3.FORWARD).normalized()
+		part.transform = Transform3D(Basis(x, way * 1.04, x.cross(way).normalized()), (from[i] + from[i + 1]) * 0.5)
+
+
 func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 	var k := smoothstep(0.3, 0.95, t)
 	var duck := sin(clampf((t - 0.15) / 0.8, 0.0, 1.0) * PI)
 	var over := maxf(0.25 + SITTING - room, 0.0)
 	var down := minf(over, 0.09)
 	var lean := lerpf(0.0, maxf(0.16, acos(clampf(1.0 - (over - down) / SITTING, 0.85, 1.0))), k) - 0.75 * duck
-	var tip := func(a: float) -> Basis: return Basis(Vector3.BACK, -_out * a)      # over the sill, shoulders and head in the wind
+	var tip := func(a: float) -> Basis: return Basis(Vector3.BACK, -_out * a - _sway.y * a * 1.4) * Basis(Vector3.RIGHT, -_sway.x * a * 1.4)      # over the sill, shoulders and head in the wind
 	_torso(Vector3(_out * 0.2, lerpf(0.93, 0.25 - down, k) + absf(_out) * 0.05, 0.02), tip.call(0.3) * Basis(Vector3.RIGHT, lean * 0.6), tip.call(0.65) * Basis(Vector3.RIGHT, lean * 0.9), tip.call(0.6) * Basis(Vector3.RIGHT, lean + 0.01 * sin(_time * 1.5)))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
@@ -1200,7 +1268,8 @@ func _behind_it() -> float:
 
 ## dir: the way the hit pushes, in the space above us. strong: 1 = a hit that takes 40 health. The part that was hit is
 ## thrown and springs back; the pose underneath goes on.
-func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void:
+## twist: a fist from the side also turns the head, + = to the left as seen by whoever threw it.
+func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false, twist: float = 0.0) -> void:
 	_push = Vector3(dir.x, 0.0, dir.z).normalized() * strong
 	_push_zone = zone
 	_push_s = 0.6
@@ -1219,7 +1288,18 @@ func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void
 		# What stands up tips the way it's pushed, what hangs swings that way.
 		var lever := Vector3.UP if i <= B.HEAD else Vector3.DOWN
 		_offv[i] = (_offv[i] + lever.cross(d) * float(r[1]) * sqrt(float(react.spring)) * 1.9).limit_length(32.0)
+	if twist != 0.0:
+		var turn := Vector3.UP * twist * (13.0 if zone == 0 else 4.0)
+		_offv[B.HEAD] = (_offv[B.HEAD] + turn).limit_length(32.0)
+		_offv[B.CHEST] += turn * 0.3
 	_shaken = 1.2
+
+
+## How the last punch travels: + = to the left of whoever throws it. 0 with something in hand.
+func from_the_side() -> float:
+	if gun != "" or _swing_t >= 1.0:
+		return 0.0
+	return 1.0 if _fists % 3 == 2 else (0.25 if _fists % 2 == 0 else -0.25)
 
 
 func _spring(delta: float) -> void:
@@ -1267,7 +1347,9 @@ func _let_go(look: Dictionary) -> void:
 	var dead := _hurt_dead and _push_s > 0.0
 	doll = Ragdoll.new()
 	doll.own = _own
-	doll.alive = not dead and not (_at_rest and _hurt_dead)
+	doll.alive = not dead and not (_at_rest and _hurt_dead) and cold <= 0.0
+	if cold > 0.0:
+		doll.age = Ragdoll.Reflex.DYING     # like a sack
 	doll.wound = _push_zone if _push_s > 0.0 and _push.length() > 0.0 else -1
 	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)
 
@@ -1491,7 +1573,7 @@ func _punch(delta: float, yaw: float, pitch: float) -> void:
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var shoulder := _at[B.ARM_L + side * (B.ARM_R - B.ARM_L)]
-		var chin := shoulder + face * Vector3(-s * 0.09, -0.02 + 0.012 * sin(_time * 5.0 + side), -0.27 - 0.03 * s)
+		var chin := shoulder + face * Vector3(-s * 0.09, -0.02 + 0.012 * sin(_time * 5.0 + side), -0.27 - 0.03 * s) + face * Vector3(-s * 0.02, 0.15, 0.05) * _shield
 		var at := chin
 		if side == hits:
 			if hook:

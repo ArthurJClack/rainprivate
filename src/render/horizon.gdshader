@@ -15,4 +15,6 @@ void fragment() {
 	vec3 c = mix(rock, vec3(0.62, 0.68, 0.74), snow) * light;
 	float thick = mix(0.5, 0.72, UV2.x) * mix(1.0, 0.75, smoothstep(0.0, 900.0, UV.y));
 	ALBEDO = mix(c, haze, min(mix(thick + 0.28 * (1.0 - smoothstep(0.0, 260.0, UV.y)), 1.0, murk), 1.0));
+	// The tops are gone in the clouds before the feet are.
+	ALPHA = 1.0 - smoothstep(0.12, 0.7, murk) * smoothstep(60.0, 420.0 + 380.0 * UV2.x, UV.y);
 }

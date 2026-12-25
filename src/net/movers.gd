@@ -219,7 +219,9 @@ func write(peer: int, tick: int, room: int) -> PackedByteArray:
 		var id: int = o[1]
 		var s: Seg = _segs[id]
 		if b.get_size() + 26 + s.extra.size() > room:
-			v.dirty[id] = minf(float(v.dirty[id]) * (1.5 if int(v.known[id]) == Interest.Ring.FULL else 1.15), 1e6)
+			# Whoever just joined has hundreds of parked cars to hear about. What moves doesn't wait in line behind those.
+			var stands := s.vx == 0 and s.vz == 0 and not v.sent.has(id)
+			v.dirty[id] = minf(float(v.dirty[id]) * (1.06 if stands else (1.5 if int(v.known[id]) == Interest.Ring.FULL else 1.25)), 1e6)
 			continue
 		_put(b, id, s, tick, int(v.enter.get(id, -1)))
 		v.dirty.erase(id)

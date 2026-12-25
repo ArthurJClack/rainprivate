@@ -8,6 +8,7 @@ uniform float lands[48];
 uniform float amount = 0.0;            // 0 .. 1
 uniform vec3 tone = vec3(0.6);
 varying float ring;
+varying float near;                    // one right in front of the eye would be a white board
 
 void vertex() {
 	int e = int(COLOR.a * 47.99);
@@ -26,7 +27,7 @@ void vertex() {
 		at.y = g.y - drop;
 		float long_ = 0.012 + min(s * 0.09, 0.09);
 		vec3 side = normalize(cross(CAMERA_POSITION_WORLD - at, vec3(0.0, 1.0, 0.0)));
-		at += side * (UV.x - 0.5) * 0.016 + vec3(0.0, UV.y * long_, 0.0);
+		at += side * (UV.x - 0.5) * (0.005 + min(length(CAMERA_POSITION_WORLD - at), 12.0) * 0.0009) + vec3(0.0, UV.y * long_, 0.0);
 	} else if (s < falls + 0.22) {
 		ring = (s - falls) / 0.22;
 		at.y = lands[e] + 0.03;
@@ -34,6 +35,7 @@ void vertex() {
 	} else {
 		live = false;
 	}
+	near = smoothstep(0.5, 2.0, length(CAMERA_POSITION_WORLD - at));
 	VERTEX = live ? at : vec3(0.0, -9999.0, 0.0);
 }
 
@@ -41,5 +43,5 @@ void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float circle = smoothstep(0.55, 0.8, r) * smoothstep(1.0, 0.85, r) * (1.0 - ring) * 0.6;
 	ALBEDO = min(tone * 1.5, vec3(1.0));
-	ALPHA = ring > 0.0 ? circle : 0.75;
+	ALPHA = (ring > 0.0 ? circle : (1.0 - pow(abs(UV.x * 2.0 - 1.0), 2.0)) * smoothstep(1.0, 0.3, UV.y) * smoothstep(0.0, 0.12, UV.y) * 0.65) * near;
 }
