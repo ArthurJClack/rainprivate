@@ -374,6 +374,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		for part: String in ["players", "cars", "town", "police", "minds"]:
 			fares.set(part, get(part))
 		to.add_child(fares)
+		if phone != null:
+			phone.fares = fares
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF
@@ -386,10 +388,13 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	jostle.residents = residents
 	if tempers != null:
 		jostle.barged.connect(tempers.barged)
+	if town != null:
+		jostle.door_hit.connect(town.derail)
 	to.add_child(jostle)
 	haul = Haul.new()
 	haul.name = "Haul"
 	haul.setup(world, players)
+	haul.combat = combat
 	haul.minds = minds
 	haul.strays = strays
 	haul.loads = loads

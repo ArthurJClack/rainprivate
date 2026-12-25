@@ -29,6 +29,7 @@ class Ride:
 	var id := 0                    # the cab
 	var state := S.COMES
 	var by := 0                    # peer who waved
+	var phoned := false            # or rang for it: it comes from further off and waits longer
 	var t := 0.0                   # s in this state
 	var to := Vector3.INF
 	var end: Array = []            # [lane, m along it]
@@ -154,11 +155,91 @@ func _waved(peer: int, x: Variant) -> void:
 		rides.erase(r.id)
 
 
-## To whoever waved.
-func _fetch(one: Ride, r: Cars.Row, at: Vector3) -> bool:
+## Host: rings for a cab, to where they stand. "" = one is on its way, else why not: a line of data/phone/curbline.json.
+func order(peer: int) -> String:
+	var b: Body = players.bodies.get(peer)
+	if b == null or b.health <= 0.0 or b.mode == Body.Mode.RIDE:
+		return "busy"
+	if police != null and int(police.heat_of(peer)) > 0:
+		return "heat"
+	if ordered(peer) != null:
+		return ""
+	var c: Dictionary = table().phone
+	var end := town.ways().closest(b.at(), null, FASTEST)
+	if end.is_empty() or ((end[0] as Ways.Piece).at(float(end[1]))[0] as Vector3).distance_to(b.at()) > float(c.street):
+		return "road"
+	var free: Array = town.traffic.trips.filter(func(t: Traffic.Trip) -> bool: return Models.fare(t.model) == "cab" and _is_free(cars.rows.get(t.id)) and t.at.distance_to(b.at()) < float(c.near))
+	free.sort_custom(func(x: Traffic.Trip, y: Traffic.Trip) -> bool: return x.at.distance_squared_to(b.at()) < y.at.distance_squared_to(b.at()))
+	for t: Traffic.Trip in free.slice(0, 3):
+		if _phoned(peer, cars.rows[t.id], b.at()):
+			return ""
+	var r := _from_afar(b.at(), end[0])
+	return "" if r != null and _phoned(peer, r, b.at()) else "none"
+
+
+func _is_free(r: Cars.Row) -> bool:
+	return r != null and r.npc and r.trip != null and r.riders.is_empty() and not rides.has(r.id)
+
+
+func _phoned(peer: int, r: Cars.Row, at: Vector3) -> bool:
+	var one := Ride.new()
+	one.id = r.id
+	one.by = peer
+	one.phoned = true
+	rides[r.id] = one
+	if not _fetch(one, r, at, float(table().phone.comes)):
+		rides.erase(r.id)
+		return false
+	_tell_busy()
+	return true
+
+
+## None about: one turns up some streets away, where nobody looks.
+func _from_afar(at: Vector3, to: Ways.Piece) -> Cars.Row:
+	var c: Dictionary = table().phone
+	var ways := town.ways()
+	var good: Array = ways.lanes.filter(func(p: Ways.Piece) -> bool:
+		if p.ends or p.length < 50.0 or p.speed > FASTEST:
+			return false
+		var d := (p.at(p.length * 0.4)[0] as Vector3).distance_to(at)
+		return d > float(c.from[0]) and d < float(c.from[1]))
+	for n in mini(good.size(), 12):
+		var k := _dice.randi() % good.size()
+		var p: Ways.Piece = good[k]
+		good.remove_at(k)
+		if ways.way(p, to.lane).is_empty():
+			continue
+		var r := town.send_out("fareway", p, p.length * 0.4, float(c.from[0]) * 0.8, 0)
+		if r != null:
+			return r
+	return null
+
+
+## The cab on its way to them, or waiting: null = none.
+func ordered(peer: int) -> Ride:
+	for one: Ride in rides.values():
+		if one.by == peer and one.phoned and one.state <= S.WAITS:
+			return one
+	return null
+
+
+func cancel(peer: int) -> void:
+	var one := ordered(peer)
+	if one != null:
+		_free(one)
+
+
+## m it still has to drive to them.
+func still(one: Ride) -> float:
+	var r: Cars.Row = cars.rows.get(one.id)
+	return town.traffic.still(r.trip, float(one.end[1])) if r != null and r.trip != null and one.state == S.COMES and not one.end.is_empty() else 0.0
+
+
+## To whoever waved. most: m it may be.
+func _fetch(one: Ride, r: Cars.Row, at: Vector3, most: float = float(table().cab.comes)) -> bool:
 	if not _send(one, r.trip, at):
 		return false
-	if town.traffic.still(r.trip, float(one.end[1])) > float(table().cab.comes):
+	if town.traffic.still(r.trip, float(one.end[1])) > most:
 		_let_drive(r.trip)
 		return false
 	one.state = S.COMES
@@ -381,13 +462,20 @@ func _drive(one: Ride, dt: float) -> void:
 	one.ask -= dt
 	if t == null:                      # hit by something: its driver finds back to the road alone
 		one.ask = 1.0
+		if one.phoned and one.state <= S.WAITS and one.t > 60.0:
+			_free(one)
 		return
 	var who := _in(one.id)
 	var stands := t.rest > 0.0
 	match one.state:
 		S.COMES:
 			var b: Body = players.bodies.get(one.by)
-			if b == null or b.at().distance_to(one.to) > 70.0 or one.t > 120.0 or police != null and int(police.heat_of(one.by)) > 0:
+			var off := b.at().distance_to(one.to) if b != null else INF
+			if one.phoned and off < INF and off > 45.0 and one.ask <= 0.0 and not t.piece.turn and not stands:
+				one.ask = 5.0              # they walked on: after them
+				if _send(one, t, b.at()):
+					off = 0.0
+			if b == null or off > (70.0 if not one.phoned else 160.0) or one.t > (120.0 if not one.phoned else 300.0) or one.phoned and b.mode == Body.Mode.RIDE and b.ride != one.id or police != null and int(police.heat_of(one.by)) > 0:
 				_free(one)
 			elif stands:
 				r.honk = 0.15
@@ -396,7 +484,7 @@ func _drive(one: Ride, dt: float) -> void:
 				_keep_on(one, t)
 		S.WAITS:
 			var b: Body = players.bodies.get(one.by)
-			if b == null or one.t > float(table().cab.waits) and not (b.mode == Body.Mode.RIDE and b.ride == one.id):
+			if b == null or one.t > float((table().phone if one.phoned else table().cab).waits) and not (b.mode == Body.Mode.RIDE and b.ride == one.id):
 				_free(one)
 		S.ASKS:
 			if who.is_empty():

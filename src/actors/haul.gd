@@ -1,6 +1,7 @@
 extends Node
 ## Dragging somebody who can't walk: by the arms, backwards, as fast as that goes. Body.drags is who (it is part of a
 ## body's state, so our own hands don't wait for the host), and on the host this node takes them along.
+## And taking hold of somebody who stands, to throw them: fists up (src/actors/body.gd guards), then the use button.
 ## Whoever sees it, and doesn't know better, thinks what anybody would (data/pop/deeds.json, body_moved).
 
 const Players := preload("res://src/actors/players.gd")
@@ -22,6 +23,8 @@ const LOST := 2.3                  # m at which the hands slip
 const SPEED := 1.45                # m/s, and when in a hurry
 const HURRY := 2.0
 const SEEN := 120                  # steps between looks at who is watching
+const GRAB := 1.15                 # m to somebody one can get by the collar
+const AGAIN := 70                  # steps between two throws
 const LYING := Body.Mode.DOWN
 
 var world: Origin
@@ -31,7 +34,10 @@ var strays: Strays = null          # with these four the dead go into trunks as 
 var loads: Loads = null
 var left: Persist = null
 var cars: Cars = null
+var combat: Node = null            # src/combat/combat.gd: host, for throwing people
 var _step := 0
+var _up: Dictionary = {}           # body -> [frame, who stands there]
+var _threw: Dictionary = {}        # who threw -> step
 var _wait: Dictionary = {}         # body -> steps since it asked for what is in a trunk
 var _near: Dictionary = {}         # body -> [step, who]
 var _seen: Dictionary = {}         # who drags -> step of the last look
@@ -45,7 +51,9 @@ func setup(p_world: Origin, p_players: Players) -> void:
 func _ready() -> void:
 	process_physics_priority = -12     # before anybody who is dragged takes their step
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).hauler = self)
-	players.left.connect(func(_peer: int) -> void: _near.clear())
+	players.left.connect(func(_peer: int) -> void:
+		_near.clear()
+		_up.clear())
 	for b: Body in players.bodies.values():
 		b.hauler = self
 	Net.calls.on(&"trunk", func(_from: int, x: Array) -> void: _heard(int(x[0]), int(x[1])))
@@ -169,6 +177,55 @@ func _find(b: Body) -> int:
 	return own if own != 0 else trunk(b, true)
 
 
+## Who stands right in front of `b`. 0: nobody.
+func upright(b: Body) -> int:
+	var now := Engine.get_physics_frames()
+	var last: Array = _up.get(b, [-99, 0])
+	if now - int(last[0]) < 4:
+		return int(last[1])
+	var own := 0
+	var best := GRAB
+	var everyone := players.everyone()
+	var ids: Array = everyone.keys()
+	for id: int in Game.people.ids():
+		if not everyone.has(id):
+			ids.append(id)
+	for id: int in ids:
+		if Ids.kind_of(id) != Ids.Kind.PERSON:
+			continue
+		var at := Vector3.INF
+		var mode := 0
+		var o: Body = everyone.get(id)
+		if o != null:
+			at = o.at()
+			mode = o.mode
+		else:
+			var x := Game.people.extra(id)
+			if x.size() != Players.LOOKS:
+				continue
+			var p := Game.people.position(id, players.view_tick() if not Net.is_host() else Clock.tick_count)
+			at = Vector3(p[0], p[1], p[2])
+			mode = x[3] & 15
+		var to := (at - b.at()) * Vector3(1, 0, 1)
+		if o == b or not mode in [Body.Mode.GROUND, Body.Mode.REEL, Body.Mode.COVER] or absf(at.y - b.at().y) > 0.6 or to.length() > best or to.normalized().dot(b.forward()) < 0.6:
+			continue
+		best = to.length()
+		own = id
+	_up[b] = [now, own]
+	return own
+
+
+## Host: round once, and off they go.
+func _throw(peer: int, b: Body) -> void:
+	var id := b.throws
+	b.throws = 0
+	if combat == null or not b.guards() or upright(b) != id or _step - int(_threw.get(peer, -AGAIN)) < AGAIN:
+		return
+	_threw[peer] = _step
+	b.stamina = maxf(b.stamina - 0.12, 0.0)
+	combat.call(&"heave", Players.id_of(peer), id, (b.forward() + b.wants.limit_length(3.0) * 0.12).normalized())
+
+
 ## Somebody dead at the feet of `b`, for src/items/stashes.gd to dig a hole for. 0: nobody.
 func grave(b: Body) -> int:
 	var id := near(b)
@@ -238,6 +295,8 @@ func _physics_process(_dt: float) -> void:
 	_step += 1
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
+		if b.throws != 0:
+			_throw(peer, b)
 		if b.drags == 0:
 			continue
 		if Ids.kind_of(b.drags) == Ids.Kind.CAR:

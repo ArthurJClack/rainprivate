@@ -35,6 +35,7 @@ var runs: Runs = null
 var crew: Crew = null
 var story: Dictionary = {}         # src/story/intro.gd `me`
 var theft: Theft = null
+var cab: Array = []                # the one we ordered: src/phone/apps/curbline
 var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
@@ -88,6 +89,10 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	if life != null:
 		for s: Dictionary in life.marks(me):
 			marks.append({"kind": "gas", "at": Vector2((float(s.x0) + float(s.x1)) * 0.5, (float(s.z0) + float(s.z1)) * 0.5), "color": Look.LOW})
+	if not cab.is_empty() and me.ride != int(cab[0]):
+		var c: Cars.Row = cars.rows.get(int(cab[0]))
+		var c_at: Vector3 = c.at if c != null else cab[3]
+		marks.append({"kind": "cab", "at": Vector2(c_at.x, c_at.z), "color": Color(0.95, 0.73, 0.05)})
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})

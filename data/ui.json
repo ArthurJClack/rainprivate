@@ -39,6 +39,7 @@
 		["PICKING IT*", "Pick"],
 		["UNLOCK IT", "Unlock"],
 		["HOLD ON", "Hold On"],
+		["THROW THEM", "Throw"],
 		["LET GO ON THE GREEN", "", "hands"],
 		["GOING THROUGH THEIR POCKETS", "", "hands"],
 		["GO THROUGH THEIR POCKETS", "Search"],

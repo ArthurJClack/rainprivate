@@ -6,6 +6,8 @@ extends Node
 ##   bowl     somebody thrown takes others along
 ##   thing    a trash can, a crate, a cone with some speed on it
 ##   thump    somebody comes down hard: what stands about there jumps, what is light breaks, a hood has a dent
+##   slam     somebody flies into a wall: that hurts, and makes a noise
+##   door     somebody gets out of a car right into whoever comes along beside it
 ##   crowd    people who have bodies don't stand inside each other
 
 const Players := preload("res://src/actors/players.gd")
@@ -27,6 +29,7 @@ const Hull := preload("res://src/vehicles/hull.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
 const SOFT := ["drywall"]           # cardboard, bags and foam never bruise
 
+signal door_hit(row: RefCounted)   # a car door opened in front of a bike of the traffic
 signal barged(id: int, by: int)    # somebody was run into, on their feet still or not
 
 var players: Players
@@ -38,6 +41,8 @@ var _row: Dictionary = {}
 var _met: Dictionary = {}          # Vector2i(hash) -> step from which it counts again
 var _step := 0
 var _drops: Dictionary = {}        # who is on the way down -> step they get there
+var _slam: Dictionary = {}
+var _outs: Dictionary = {}         # who is on their way out of a car -> true
 var _went: Dictionary = {}         # who is off their feet -> [m/s a step ago, the car they lay on]
 
 
@@ -46,6 +51,7 @@ func setup(p_players: Players, p_combat: Combat, p_props: Props) -> void:
 	combat = p_combat
 	props = p_props
 	_row = (JSON.parse_string(FileAccess.get_file_as_string(Combat.REACTIONS)) as Dictionary).bump
+	_slam = (JSON.parse_string(FileAccess.get_file_as_string(Combat.REACTIONS)) as Dictionary).slam
 
 
 func _ready() -> void:
@@ -74,6 +80,12 @@ func _physics_process(_dt: float) -> void:
 				_bowl(id, b, v, people)
 			if speed > 1.0 and not players.bodies.values().has(b):
 				props.walked_into(b)
+		elif b.mode == Body.Mode.RIDE:
+			if b.way_high and not _outs.has(id):
+				_outs[id] = true
+				_door(id, b, people)
+			elif not b.way_high:
+				_outs.erase(id)
 		elif _went.has(id):
 			_went.erase(id)
 			_drops.erase(id)
@@ -181,7 +193,34 @@ func _lands(id: int, b: Body) -> void:
 			_count("dented")
 	elif r == null and b.landed > THUMP:
 		_thump(b.at(), b.landed)
+	if r == null and _went.has(id) and int(was[1]) == 0 and b.is_on_wall():
+		var lost := ((was[0] as Vector3) - b.velocity) * Vector3(1, 0, 1)
+		var n := b.get_wall_normal() * Vector3(1, 0, 1)
+		var hard := -lost.dot(n.normalized()) - float(_slam.from)
+		if hard > 0.0 and n.length() > 0.7 and _new(id, 1):
+			combat.strike(id, Targets.Zone.CHEST, b.at() + Vector3.UP * 0.9, hard * float(_slam.cost) + 2.0, 0)
+			_count("slammed")
 	_went[id] = [b.velocity, int(r.id) if r != null else 0]
+
+
+## The door of a car swings open, and there is somebody beside it, or a bicycle on its way past.
+func _door(id: int, b: Body, people: Dictionary) -> void:
+	var r: Object = props.cars.rows.get(b.ride) if props.cars != null else null
+	if r == null or props.cars.Models.bare(r.model):
+		return
+	var s: Dictionary = props.cars.Models.seats(r.model)[b.spot]
+	var xf: Transform3D = r.xf()
+	var at := xf * (s.out as Vector3)
+	var out := (xf.basis.x * float(s.side)) * Vector3(1, 0, 1)
+	for o: Array in _about(at, id, people, 0.75):
+		if _new(id, o[0]):
+			combat.stagger(o[0], out.normalized() * 2.8, 0.5)
+			barged.emit(int(o[0]), id)
+			_count("doored")
+	for q: Object in props.cars.near_.duplicate():
+		if q != r and bool(q.npc) and props.cars.Models.bike(q.model) and (q.vel as Vector3).length() > 2.0 and (q.at as Vector3).distance_to(at) < 1.7:
+			door_hit.emit(q)
+			_count("doored")
 
 
 ## v: m/s they came down with.
