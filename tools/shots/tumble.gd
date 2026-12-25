@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir", "heave"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -223,6 +223,13 @@ func _stir() -> void:
 	play.combat.knock(id, Vector3(0, 0.4, 2.0), 1.0)
 	who.stun = 60.0
 	await _sheet("stir", [60, 200, 400, 520, 600, 700, 820, 900])
+
+
+func _heave() -> void:
+	var p: Array = await _pair()
+	eye = Vector3(4.2, 1.5, -0.8)
+	play.combat.heave(p[1], p[0], Vector3(0, 0, -1))
+	await _sheet("heave", [2, 6, 11, 17, 24, 32, 44, 70])
 
 
 func _tackle() -> void:

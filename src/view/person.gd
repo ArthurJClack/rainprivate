@@ -105,6 +105,8 @@ var _sat := 0.0                     # s they sit there
 var _went := Vector3.INF            # the car's speed a frame ago
 var _sway := Vector2.ZERO           # rad they hang forward and to the right in it
 var _swayv := Vector2.ZERO
+var _swayed := 1.0
+var _heave := 9.0                  # s since they threw somebody
 var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
 var cold := 0.0                    # s they lie there without moving a finger
 var _guard := 0.0                  # s the fists stay up after one
@@ -415,6 +417,8 @@ func pose(delta: float, look: Dictionary) -> void:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
+	elif _heave < 0.62 and free:
+		_throw(delta)
 	elif (_swing_t < 1.0 or _guard > 0.0 or bool(look.aiming) and mode == Body.Mode.GROUND) and free:
 		_shield = move_toward(_shield, 1.0 if bool(look.aiming) and _swing_t >= 1.0 else 0.0, delta * 7.0)
 		if bool(look.aiming):
@@ -1253,6 +1257,22 @@ func kick(id: String) -> void:
 	_jolt = minf(_jolt * 0.4 + 0.5 + float((Guns.row(id, gun_kit).kick as Array)[0]) * 0.2, 1.6)
 	if rig != null:
 		rig.fire()
+
+
+func heave() -> void:
+	_heave = 0.0
+	_swayed = -1.0 if randf() < 0.5 else 1.0
+
+
+## Both arms out with somebody at the end of them, then after them.
+func _throw(delta: float) -> void:
+	_heave += delta
+	var out := smoothstep(0.0, 0.10, _heave) * (1.0 - smoothstep(0.34, 0.62, _heave))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var shoulder := _at[B.ARM_L if side == 0 else B.ARM_R]
+		var to := shoulder + _g[B.CHEST] * Vector3(-s * 0.05 + _swayed * 0.10 * out, lerpf(-0.10, 0.10, smoothstep(0.05, 0.3, _heave)), -0.30 - 0.26 * out)
+		_arm(side, to, Vector3(s, -0.7, 0.2))
 
 
 func swing() -> void:

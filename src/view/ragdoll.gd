@@ -26,6 +26,8 @@ const ROUNDS := 5
 const FASTEST := 19.0              # m/s any point may go
 const LEASH := 0.22
 const GIVES := 1.22                # times its length a limb stretches before it lets go of what it hangs on
+const TOPPLES := 0.6               # s
+const TIPS := 11.0                 # m/s2 it tips them over with
 const STILL := 0.035               # m/s
 const SLEEP := 0.5                 # s of that
 const LONGEST := 6.0               # s until it is left alone whatever it does (draped over an edge it can rock for ever)
@@ -45,6 +47,7 @@ var p := PackedVector3Array()
 var asleep := false
 var age := 0.0
 var alive := false                 # they do something about it: src/view/reflex.gd
+var goes := Vector3.ZERO           # which way they were going when they lost their feet, 0 .. 1 how much: that is where the head ends up
 var wound := -1                    # the zone that hurts, src/combat/targets.gd
 var lying := 0.0                   # s the trunk has been on something
 var own := 0.0                     # nobody flails like the next one
@@ -83,6 +86,7 @@ func start(points: PackedVector3Array, velocity: Vector3, push: Dictionary, limp
 	_side.resize(COUNT)
 	_sidel.resize(COUNT)
 	_hold = hold
+	goes = (velocity * Vector3(1, 0, 1) / 4.0).limit_length(1.1) if Vector2(velocity.x, velocity.z).length() > 1.0 else Vector3.ZERO
 	# A hand that was through a wall while they stood there comes back out.
 	if space != null:
 		for i in range(1, COUNT):
@@ -170,6 +174,11 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 		lying += DT
 	elif lying > 0.0 and clearance(P.HIPS) > 0.34:
 		lying = 0.0
+	if goes != Vector3.ZERO and age < TOPPLES and lying <= 0.0 and _near.is_empty():
+		for i: int in [P.HEAD, P.NECK, P.SH_L, P.SH_R]:
+			p[i] += goes * TIPS * DT * DT
+		p[P.AN_L] += Vector3.UP * TIPS * goes.length() * DT * DT
+		p[P.AN_R] += Vector3.UP * TIPS * goes.length() * DT * DT
 	stir = maxf(stir - DT, 0.0)
 	Reflex.act(self)
 	_start = _was.duplicate()

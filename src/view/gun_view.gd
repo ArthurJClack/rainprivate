@@ -70,6 +70,7 @@ func _ready() -> void:
 	add_child(impacts)
 	combat.shot.connect(_shot)
 	combat.swung.connect(_swung)
+	combat.heaved.connect(_heaved)
 	combat.struck.connect(_struck)
 	combat.hit.connect(_hit)
 	combat.back.connect(func(id: int) -> void:
@@ -150,6 +151,14 @@ func _swung(id: int, _gun: String) -> void:
 		p.swing()
 		var w := world.to_world(p.position)
 		sound.say("swing", Vector3(w[0], w[1] + 1.3, w[2]), -4.0, 3.0)
+
+
+func _heaved(id: int) -> void:
+	var p: Person = people.shown.get(id)
+	if p != null:
+		p.heave()
+		var w := world.to_world(p.position)
+		sound.say("swing", Vector3(w[0], w[1] + 1.2, w[2]), -2.0, 3.0, 0.8)
 
 
 func _struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet) -> void:

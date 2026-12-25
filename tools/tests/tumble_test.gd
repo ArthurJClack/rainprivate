@@ -99,6 +99,9 @@ func _go() -> void:
 	_box(Vector3(-20, 1.5, 3.0), Vector3(8, 3, 0.4))           # a wall, its face at z 2.8
 	_box(Vector3(-40, 0.3, 2.6), Vector3(4, 0.6, 1.2))         # knee high
 	_box(Vector3(-60, 1.0, 0), Vector3(6, 2.0, 4))             # a dock, its edge at z 2
+	for i in 9:                                                # stairs down toward +z, from 1.8 m
+		_box(Vector3(-100, 0.9 - i * 0.1, 0.3 * i), Vector3(4, 1.8 - i * 0.2, 0.3))
+	_box(Vector3(-100, 0.9, -1.65), Vector3(4, 1.8, 3.0))
 	_box(Vector3(-80, 2.0, 0), Vector3(8, 1, 30), 0.52)        # 30 degrees down toward +z
 	players = Players.new()
 	players.setup(world, Spots.new(), null)
@@ -118,6 +121,7 @@ func _go() -> void:
 	add_child(jostle)
 	haul = Haul.new()
 	haul.setup(world, players)
+	haul.combat = combat
 	add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)
@@ -132,6 +136,9 @@ func _go() -> void:
 	await _getting_up()
 	await _hanging_on()
 	await _fists()
+	await _throwing()
+	await _doors()
+	await _stairs()
 	await _landing()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
@@ -304,6 +311,73 @@ func _things() -> void:
 	combat.knock(dead, Vector3(6, 4, 0), 1.0)
 	await _steps(60)
 	check(players.strays[dead].at().x > 72.0, "a blast throws whoever lies there (%.1f m)" % (players.strays[dead].at().x - 70.0))
+
+
+## By the collar, and into a wall.
+func _throwing() -> void:
+	var me := players.mine()
+	if me.mode != M.GROUND:
+		me.rise()
+	me.put(Vector3(-17, 0.05, 0.4))     # clear of whoever the walls had before
+	me.arms.cur = 0
+	cmd = Cmd.new()
+	cmd.yaw = PI
+	await _steps(30)
+	var id := _someone(Vector3(-17, 0.05, 1.3))
+	var b: Body = players.strays[id]
+	await _steps(20)
+	check(haul.upright(me) == 0 or me.prompt() != "THROW", "no fists up, no throwing")
+	cmd.buttons = Cmd.B.AIM
+	await _steps(20)
+	check(haul.upright(me) == id and me.prompt() == "THROW", "somebody to get hold of ('%s')" % me.prompt())
+	jostle.hits.clear()
+	_look_at(b)
+	cmd.buttons = Cmd.B.AIM | Cmd.B.USE
+	await _steps(3)
+	cmd.buttons = Cmd.B.AIM
+	await _steps(70)
+	check(seen.has(M.DOWN) and b.at().z > 1.9, "off they go (%s, z %.1f)" % [seen, b.at().z])
+	check(jostle.hits.has("slammed") and combat.wounds[id].health < 95.0, "into the wall, and that hurts (%.0f left)" % combat.wounds[id].health)
+	cmd = Cmd.new()
+
+
+## Out of a car, with somebody right beside it.
+func _doors() -> void:
+	var me := players.mine()
+	me.put(Vector3(150, 0.05, 20))
+	var r := cars.add("plover", 0, Vector3(150, 0.45, 24.0), 0.0)
+	await _steps(20)
+	me._get_in(r.id, 0, 0.99)
+	await _steps(20)
+	var out: Vector3 = r.xf() * (Cars.Models.seats("plover")[0].out as Vector3)
+	var id := _someone(Vector3(out.x, 0.05, out.z), 0.0)
+	await _steps(10)
+	_look_at(players.strays[id])
+	jostle.hits.clear()
+	cmd.buttons = Cmd.B.ENTER
+	await _steps(2)
+	cmd = Cmd.new()
+	await _steps(50)
+	check(seen.has(M.REEL) and jostle.hits.has("doored"), "a door in the ribs (%s, %s)" % [seen, jostle.hits])
+	await _steps(60)
+	cars.remove(r.id)
+
+
+## Who falls at the top of the stairs lies at the bottom of them.
+func _stairs() -> void:
+	players.mine().put(Vector3(-96, 0.05, 12))
+	var id := _someone(Vector3(-100, 1.85, -0.35))
+	var b: Body = players.strays[id]
+	await _steps(20)
+	combat.knock(id, Vector3(0, 0.5, 2.2), 1.0)
+	await _steps(150)
+	check(b.at().y < 0.4 and b.at().z > 2.0, "down the whole flight (%s)" % b.at())
+	id = _someone(Vector3(-100, 1.85, -2.2))
+	b = players.strays[id]
+	await _steps(20)
+	combat.knock(id, Vector3(0, 0.3, 0.6), 0.2)
+	await _steps(90)
+	check(b.at().y > 1.6, "but not from further back (%s)" % b.at())
 
 
 ## One, two and a hook; fists held up in front; and out cold before dead.
