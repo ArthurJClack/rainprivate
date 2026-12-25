@@ -12,9 +12,10 @@ const Spots := preload("res://src/actors/spots.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Moves := preload("res://src/actors/moves.gd")
+const Tumble := preload("res://src/actors/tumble.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK, REEL }
 enum Task { HANDLE, SLIM, SMASH, RELAY, PULL, CARE }
 enum Stance { STAND, CROUCH, PRONE }
 
@@ -58,6 +59,7 @@ const KICK_FOR := 0.6              # s, the foot lands KICK_AT before the end
 const KICK_AT := 0.3
 const SHOULDER := 5.0              # m/s from which running into a door is trying to break it
 const AIR_FOR := 45.0              # s under water
+const THROWN := 17.0               # m/s at most that anyone is thrown
 
 const PHONE := {5: 14, 6: 8}         # what Controls.READS and CALLS look like: src/view/person.gd
 var world: Origin
@@ -240,7 +242,7 @@ func step(c: Cmd) -> void:
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
 	wants = Vector3.ZERO
-	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR] and not (mode == Mode.BREAK and task == Task.CARE):
+	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR, Mode.REEL] and not (mode == Mode.BREAK and task == Task.CARE):
 		holds = 0
 		toss = 0.0
 	if slung != 0 and health <= 0.0:
@@ -263,6 +265,8 @@ func step(c: Cmd) -> void:
 			_lie()
 		Mode.RISE:
 			_get_up()
+		Mode.REEL:
+			Tumble.reel(self, wish)
 		Mode.RIDE:
 			_riding(c, pressed)
 		Mode.BREAK:
@@ -347,7 +351,7 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	mode = Mode.DOWN
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
-	velocity = (velocity + push).limit_length(11.0)
+	velocity = (velocity + push).limit_length(THROWN)
 	_set_stance(Stance.PRONE)
 
 
@@ -366,11 +370,14 @@ func rise() -> void:
 ## Slides to a stop, wherever that is.
 func _lie() -> void:
 	var wet := position.y < FLOAT + water()
-	if is_on_floor() or wet:
-		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 7.5 * DT)
+	var on := Tumble.carried(self)
+	if (is_on_floor() or wet) and not on:
+		var flat := Vector3(velocity.x, 0.0, velocity.z)
+		flat = Tumble.slide(self, flat) if not wet else flat.move_toward(Vector3.ZERO, 7.5 * DT)
 		velocity.x = flat.x
 		velocity.z = flat.z
-	velocity.y = maxf(velocity.y - GRAVITY * FALLING * DT, -24.0) if not wet else 0.0
+	if not on:
+		velocity.y = maxf(velocity.y - GRAVITY * FALLING * DT, -24.0) if not wet else 0.0
 	floor_snap_length = 0.3 if velocity.y <= 0.0 else 0.0
 	var falling := -velocity.y
 	move_and_slide()
@@ -1480,7 +1487,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.BREAK) as Mode
+	mode = mini(head & 15, Mode.REEL) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1

@@ -49,6 +49,7 @@ var _push := Vector3.ZERO          # the last hit, for the fall that may come of
 var _push_zone := 1
 var _push_s := 0.0                 # s it still counts
 var _hurt_dead := false
+var _at_rest := false              # first seen lying there
 var _gear := 0                     # the one in when the hand last went to the lever
 var _lever := 0.0                  # s the hand is still busy there
 var _turn := 0.0                   # getting up: from how they lay to the way they face
@@ -233,6 +234,7 @@ func pose(delta: float, look: Dictionary) -> void:
 			_lay_there(yaw)
 		if mode != Body.Mode.DOWN:
 			doll = null
+			_at_rest = false
 	_blend = minf(_blend + delta / (SWITCH if mode != Body.Mode.RISE else 0.38), 1.0)
 	if mode == Body.Mode.DOWN and doll != null:
 		_lie(delta)
@@ -250,6 +252,7 @@ func pose(delta: float, look: Dictionary) -> void:
 		Body.Mode.REST: _rest(bool(look.get("lean", false)))
 		Body.Mode.RISE: _rise(float(look.way))
 		Body.Mode.HANG: _hang(delta)
+		Body.Mode.REEL: _reel(delta)
 		Body.Mode.BREAK:
 			if stance == Body.Stance.CROUCH:
 				_kneel()
@@ -571,6 +574,19 @@ func _ground(delta: float) -> void:
 		_foot_y[side] = lerpf(float(_foot_y[side]), want, 1.0 - exp(-20.0 * delta))
 
 
+## Feet that run after a body that is somewhere else already, arms out for what isn't there.
+func _reel(delta: float) -> void:
+	_walk(delta, false)
+	var flat := Vector3(_v.x, 0.0, _v.z)
+	var k := smoothstep(0.2, 2.6, flat.length())
+	var tip := Vector3.UP.cross(flat.normalized()) * k if k > 0.0 else Vector3.ZERO
+	for o: Array in [[B.HIPS, 0.10], [B.SPINE, 0.20], [B.CHEST, 0.16], [B.HEAD, -0.26]]:
+		_off[o[0]] = _off[o[0]].lerp(tip * float(o[1]), 1.0 - exp(-18.0 * delta))
+	_shaken = maxf(_shaken, 0.5)
+	for side in 2:
+		_swing(side, 0.25 + (0.35 + 0.4 * k) * sin(_time * 10.0 + side * 2.3 + _seed), 0.35 + 0.75 * k + 0.22 * sin(_time * 8.0 + side * 1.7), 0.55)
+
+
 func _air() -> void:
 	var k := clampf(_v.y / 5.0, -1.0, 1.0)
 	_torso(Vector3(0, 0.95, 0), Basis(Vector3.RIGHT, -0.1), Basis(Vector3.RIGHT, -0.15), Basis(Vector3.RIGHT, -0.2 - 0.1 * k))
@@ -873,6 +889,11 @@ func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void
 	_push_zone = zone
 	_push_s = 0.6
 	_hurt_dead = fatal
+	if doll != null:                   # down already: what was hit jumps
+		var at := doll.p[(HIT_POINTS[zone] as Array)[0]]
+		doll.poke(at, _push * 1.8, 0.45)
+		doll.alive = doll.alive and not fatal
+		return
 	var d := basis.transposed() * _push
 	for r: Array in (react.jerk as Dictionary)[ZONES[zone]]:
 		var i := Mesh_.NAMES.find(String(r[0]))
@@ -910,6 +931,7 @@ func _let_go(look: Dictionary) -> void:
 	if _at[B.HIPS] == Vector3.ZERO:
 		_rise(0.0)                     # first seen lying: they lie
 		_hurt_dead = true
+		_at_rest = true
 		_push_s = 0.0
 	var here := get_parent_node_3d().global_transform * transform if is_inside_tree() else transform
 	var pts := PackedVector3Array([_at[B.HIPS], _at[B.NECK], _at[B.HEAD] + _g[B.HEAD] * Vector3(0, 0.12, 0), _at[B.ARM_L], _at[B.ARM_R], _at[B.FORE_L], _at[B.FORE_R], _at[B.HAND_L], _at[B.HAND_R],
@@ -925,6 +947,8 @@ func _let_go(look: Dictionary) -> void:
 		push[i[0]] = (push.get(i[0], Vector3.ZERO) as Vector3) + speed * float(i[1])
 	var dead := _hurt_dead and _push_s > 0.0
 	doll = Ragdoll.new()
+	doll.alive = not dead and not (_at_rest and _hurt_dead)
+	doll.wound = _push_zone if _push_s > 0.0 and _push.length() > 0.0 else -1
 	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)
 
 

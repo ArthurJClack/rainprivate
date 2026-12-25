@@ -42,6 +42,8 @@ const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 t
 const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
+const Hull := preload("res://src/vehicles/hull.gd")
+const EJECT := 17.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
@@ -149,6 +151,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Hull.here = []
 	Net.quick.off(&"drive")
 	Net.calls.off(&"car_state")
 	Net.calls.off(&"car_back")
@@ -462,6 +465,7 @@ func _physics_process(dt: float) -> void:
 	if drives != _mine:
 		_change(drives)
 	_near(dt)
+	Hull.here = near_
 	bumps.step(dt)
 	bodywork.step(dt)
 	for r: Row in near_:
@@ -1191,12 +1195,22 @@ func _threw(r: Row, why: String, vel: Vector3) -> void:
 	_off_with(r, why, vel)
 
 
+## A car whose physics are ours came to a stop much too fast. l: m/s, its own space. Whoever isn't held by anything goes on
+## through the windshield.
+func crashed(r: Row, l: Vector3) -> void:
+	var dv := l.length()
+	if dv < EJECT or l.z < dv * 0.75 or r.pilot != null or r.riders.is_empty() and not r.npc:
+		return
+	var before := r.vel - Basis(r.q) * l
+	_threw(r, "glass", before * 0.6 + Vector3.UP * 2.2)
+
+
 func _claims_off(from: int, d: Array) -> void:
 	if not Net.is_host() or d.size() != 3 or not d[0] is int or not d[1] is String or not d[2] is Vector3:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and String(d[1]) != "glass" or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1209,8 +1223,10 @@ func _off_with(r: Row, why: String, vel: Vector3) -> void:
 	for seat: int in r.riders.keys():
 		came_off.emit(r, int(r.riders[seat]), vel, why)
 	if r.npc:
+		var was := r.vel
 		r.vel = vel
 		bail(r)
+		r.vel = was if why == "glass" else vel
 		came_off.emit(r, 0, vel, why)
 
 

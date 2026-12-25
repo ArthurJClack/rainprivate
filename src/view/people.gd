@@ -14,6 +14,8 @@ const Dogs := preload("res://src/view/dogs.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Ragdoll := preload("res://src/view/ragdoll.gd")
+const Hull := preload("res://src/vehicles/hull.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Cast := preload("res://src/story/cast.gd")
 const Officer := preload("res://src/police/officer.gd")
@@ -67,6 +69,7 @@ func update(delta: float) -> void:
 	var me := players.mine()
 	var my_id := Players.id_of(Net.my_peer())
 	crowd.begin(delta, get_viewport().get_camera_3d())
+	_cars_about(get_viewport().get_camera_3d())
 	dogs.begin()
 	if me != null:
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
@@ -89,6 +92,19 @@ func update(delta: float) -> void:
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
+
+
+## What those who fall may land on, as it is drawn this frame.
+func _cars_about(cam: Camera3D) -> void:
+	Ragdoll.hulls = []
+	if fleet == null or cam == null or not shown.values().any(func(p: Person) -> bool: return p.doll != null):
+		return
+	for r: Cars.Row in fleet.cars.near_:
+		if Cars.Models.bike(r.model) or r.at.distance_squared_to(cam.position + Vector3(world.offset_x, 0, world.offset_z)) > 3600.0:
+			continue
+		var xf := fleet.drawn(r.id)
+		if xf.basis.y.y > 0.5:
+			Ragdoll.hulls.append([xf, xf.affine_inverse(), Cars.Models.row(r.model).shape, r.vel])
 
 
 ## Whoever sits at the wheel of the traffic, in the cars that are close enough to look into.

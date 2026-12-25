@@ -11,6 +11,7 @@ const Combat := preload("res://src/combat/combat.gd")
 const Liquids := preload("res://src/world/liquids.gd")
 const Moving := preload("res://src/world/moving.gd")
 const Props := preload("res://src/props/props.gd")
+const Jostle := preload("res://src/actors/jostle.gd")
 const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
@@ -60,6 +61,7 @@ var left: Persist = null           # what lies about
 var combat: Combat = null
 var cars: Cars = null
 var props: Props = null
+var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
@@ -292,5 +294,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if impound != null:
 		impound.home = tow.home
 	to.add_child(tow)
+	jostle = Jostle.new()
+	jostle.name = "Jostle"
+	jostle.setup(players, combat, props)
+	jostle.residents = residents
+	if tempers != null:
+		jostle.barged.connect(tempers.barged)
+	to.add_child(jostle)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)

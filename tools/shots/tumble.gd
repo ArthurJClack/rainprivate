@@ -1,0 +1,164 @@
+extends "res://tools/shots/chases.gd"
+## Falling, frame by frame: godot --path . --fixed-fps 60 res://tools/shots/tumble.tscn [-- name ...]. Each is a sheet of
+## eight moments, build/shots/tumble_<name>.png.
+
+const Jostle := preload("res://src/actors/jostle.gd")
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass"]
+const HALF := Vector2i(640, 360)
+
+var cam := Camera3D.new()
+var eye := Vector3.ZERO            # from who it watches
+var who: Body = null
+var n := 0
+
+
+func _go() -> void:
+	get_tree().current_scene = null
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	get_viewport().disable_3d = true
+	var want := OS.get_cmdline_user_args()
+	Game.to_play("waterfront")
+	Clock.game_s = 9.0 * Days.DAY + 12.0 * Days.H
+	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
+		await get_tree().process_frame
+	play = get_tree().current_scene
+	police = play.police
+	me = play.players.mine()
+	play.players.read_input = func() -> Cmd: return cmd
+	play.town.set_busy(0.0)
+	me.put(AT + Vector3(-9, 0.2, 0))
+	await _load()
+	play.world.add_child(cam)
+	cam.fov = 42.0
+	process_priority = 100
+	for r: Cars.Row in play.cars.rows.values():
+		if r.at.distance_to(AT) < 60.0:
+			play.cars.remove(r.id)
+	for s: String in SETS:
+		if want.is_empty() or want.has(s):
+			await call("_" + s)
+	Game.close_world()
+	get_tree().quit()
+
+
+func _process(_d: float) -> void:
+	if who != null and is_instance_valid(who):
+		cam.make_current()
+		cam.position = who.get_global_transform_interpolated().origin + eye
+		cam.look_at(who.get_global_transform_interpolated().origin + Vector3.UP * 0.6)
+
+
+func _someone(at: Vector3, yaw: float) -> int:
+	n += 1
+	var id := (Players.Ids.Kind.PERSON << Players.Ids.SHIFT) | (0x800000 + 5000 + n)
+	play.strays.lend(id, at, yaw, Vector3.ZERO, at + Vector3(0, 0, 40))
+	play.strays.lead(id, func(_b: Body) -> Cmd: return Cmd.new(), Callable())
+	return id
+
+
+## moments: steps after now.
+func _sheet(name_: String, moments: Array) -> void:
+	var sheet := Image.create(HALF.x * 4, HALF.y * 2, false, Image.FORMAT_RGB8)
+	var k := 0
+	for f in range(int(moments[-1]) + 1):
+		get_viewport().disable_3d = f < int(moments[k]) - 1      # only what is kept is drawn
+		await get_tree().process_frame
+		if f == int(moments[k]):
+			await RenderingServer.frame_post_draw
+			var i := get_viewport().get_texture().get_image()
+			i.convert(Image.FORMAT_RGB8)
+			i.resize(HALF.x, HALF.y)
+			sheet.blit_rect(i, Rect2i(Vector2i.ZERO, HALF), Vector2i(HALF.x * (k % 4), HALF.y * (k / 4)))
+			k += 1
+	get_viewport().disable_3d = true
+	sheet.save_png("res://build/shots/tumble_%s.png" % name_)
+	print("shot ", name_)
+
+
+func _steps(k: int) -> void:
+	for i in k:
+		await get_tree().physics_frame
+
+
+func _by_car(model: String, v: float, name_: String, moments: Array) -> void:
+	var id := _someone(AT + Vector3(0.2, 0.1, -3), 1.2)
+	who = play.players.strays[id]
+	eye = Vector3(5.6, 1.5, 1.0)
+	var r: Cars.Row = play.cars.add(model, 1, AT + Vector3(0, 0.45, 9), 0.0)
+	r.keep = true
+	await _steps(30)
+	r.car.wake()
+	r.car.drivetrain.gear = 0
+	r.car.linear_velocity = Vector3(0, 0, -v)
+	await _sheet(name_, moments)
+	play.cars.remove(r.id)
+	await _steps(5)
+
+
+func _hood() -> void:
+	await _by_car("plover", 11.0, "hood", [44, 52, 58, 64, 72, 84, 110, 150])
+
+
+func _roof() -> void:
+	await _by_car("kite", 22.0, "roof", [22, 26, 30, 34, 40, 48, 60, 100])
+
+
+func _shove() -> void:
+	var id := _someone(AT, 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.6, 1.0, 0.6)
+	await _steps(30)
+	play.combat.stagger(id, Vector3(0, 0, 3.6), 0.6)
+	await _sheet("shove", [2, 7, 12, 18, 24, 32, 42, 60])
+
+
+func _tackle() -> void:
+	var id := _someone(AT + Vector3(0, 0, -3), PI)
+	who = play.players.strays[id]
+	eye = Vector3(5.0, 1.2, 1.5)
+	me.put(AT + Vector3(0, 0.1, 6))
+	cmd = Cmd.new()
+	await _steps(30)
+	cmd.move = Vector2(0, 1)
+	cmd.buttons = Cmd.B.SPRINT
+	for i in 200:
+		await _steps(1)
+		if me.at().z < AT.z - 0.4:
+			cmd.buttons |= Cmd.B.JUMP
+		if not (play.get_node("Jostle").hits as Dictionary).is_empty():
+			break
+	cmd = Cmd.new()
+	await _sheet("tackle", [1, 6, 12, 18, 26, 36, 50, 80])
+	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+func _crate() -> void:
+	var id := _someone(AT, 0.4)
+	who = play.players.strays[id]
+	eye = Vector3(4.2, 1.2, 1.0)
+	await _steps(30)
+	play.combat.strike(id, 0, who.at() + Vector3.UP * 1.6, 30.0, 0)
+	play.combat.knock(id, Vector3(0, 0.9, 3.2), 0.6)
+	await _sheet("crate", [2, 8, 14, 20, 28, 38, 60, 90])
+
+
+func _shot() -> void:
+	var id := _someone(AT, 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.6, 1.6, -1.6)
+	await _steps(30)
+	play.guns._from[1] = AT + Vector3(0, 1.4, -10)
+	play.combat.strike(id, 2, who.at() + Vector3.UP * 1.05, 120.0, 1)
+	await _sheet("shot", [2, 10, 18, 26, 36, 60, 100, 170])
+
+
+func _drop() -> void:
+	var id := _someone(AT + Vector3(0, 7.0, 0), 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(6.5, 0.8, 1.0)
+	play.combat.knock(id, Vector3(0, 0.5, -2.5), 1.0)
+	await _sheet("drop", [4, 14, 22, 30, 38, 46, 56, 90])
+
+
+func _glass() -> void:
+	pass
