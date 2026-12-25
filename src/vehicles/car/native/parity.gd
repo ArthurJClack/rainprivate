@@ -112,6 +112,7 @@ func run(nat: RefCounted, cases: int, rng_seed: int) -> bool:
 				seen["event %d" % int(_events[i][0])] = true
 		# Which branches this run reached (so a quiet pass can't be an empty one).
 		if d.tc_k > 0.0: seen["converter"] = true
+		if d.tc_k > 0.0 and d.tc_lock > 0.0: seen["lockup clutch"] = true
 		if not d.turbo.is_empty(): seen["turbo"] = true
 		if d.als_active: seen["anti-lag"] = true
 		if d.launching: seen["launch control"] = true
@@ -256,9 +257,14 @@ func _random_drivetrain(d: Drivetrain) -> void:
 	d.shift_time = _u(0.08, 0.4)
 	d.clutch_capacity = _u(150.0, 900.0)
 	d.tc_k = 0.0
-	if _p(0.2):
+	if _p(0.35):
 		d.tc_tr = _u(1.6, 2.4)
 		d.tc_k = _u(1500.0, 2800.0) * Drivetrain.RPM_TO_RAD / sqrt(_u(80.0, 400.0))
+		if _p(0.6):
+			d.tc_lock = 0.0 if _p(0.3) else _u(0.0, 1.0)
+			d.box_ratio = 0.0 if _p(0.4) else _u(2.0, 14.0)
+			d.box_share = 1.0 if _p(0.4) else _u(0.0, 1.0)
+			d.freewheel = _p(0.3)
 	d.lash_deg = 0.0 if _p(0.1) else _u(0.5, 4.0)
 	d.shaft_k = _u(12000.0, 30000.0)
 	d.shaft_zeta = _u(0.05, 0.3)
