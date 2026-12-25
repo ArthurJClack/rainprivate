@@ -23,7 +23,8 @@ const SCOOPED := 0.9               # m: a hood that starts lower goes under whoe
 const STEEP := 0.955               # up of a floor that holds whoever lies on it (17 degrees)
 const DRAG := 6.5                  # m/s2 a car's sheet metal holds on with
 const HOLDS := 7.5                 # and how much more hands do, with all their strength
-const ARMS := 13.0                 # s that lasts
+const ARMS := 11.0                 # s that lasts
+const TUGS := 0.9                 # and how much faster it goes for every m/s2 more
 const MOVES := 2.0                 # m/s of a car worth holding on to
 const OFF := 1.1                   # m/s toward the edge of a car that stands
 
@@ -144,7 +145,8 @@ static func carried(b: Object) -> bool:
 		b.velocity.y = 0.0
 	var hangs := hangs_on(b, car)
 	if hangs:
-		b.stamina = maxf(b.stamina - DT / ARMS, 0.0)
+		var tug := (with - flat).length() / DT      # m/s2 it pulls at them: holding on through that is what tires
+		b.stamina = maxf(b.stamina - DT / ARMS * (1.0 + clampf(tug - 2.0, 0.0, 14.0) * TUGS), 0.0)
 		b.winded = b.winded or b.stamina <= 0.0
 		b._rest = 0.0
 		if up <= 0.0:                  # arms pull them down to it over every bump

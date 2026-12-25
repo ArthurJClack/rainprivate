@@ -8,6 +8,7 @@ extends Node
 const Weather := preload("res://src/world/weather.gd")
 const Traffic := preload("res://src/traffic/traffic.gd")
 const Ways := preload("res://src/traffic/ways.gd")
+const Hull := preload("res://src/vehicles/hull.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -289,6 +290,8 @@ func _in_the_way() -> void:
 			continue
 		if works != null and works.waves(b):       # they know what they are doing, and so does everybody else
 			continue
+		if b.mode == Body.Mode.DOWN and _rides_on(b):
+			continue
 		var o := Traffic.Thing.new()
 		o.at = b.at()
 		o.vel = b.velocity * Vector3(1, 0, 1)
@@ -332,6 +335,17 @@ func _in_the_way() -> void:
 		# One parked by the curb is in nobody's way.
 		if r.vel.length_squared() < 0.01:
 			_still[r.id] = [r.at, list if _near_a_lane(list, half) else null]
+
+
+## On top of one of ours? Its driver will want to know.
+func _rides_on(b: Body) -> bool:
+	var on := Hull.under(cars.near_, b.at(), 0.3)
+	if not on.has("up"):
+		return false
+	var r: Cars.Row = on.row
+	if r.trip != null and b.health > 0.0:
+		(r.trip as Traffic.Trip).rider = 0.3
+	return true
 
 
 func _near_a_lane(list: Array[Traffic.Thing], half: float) -> bool:

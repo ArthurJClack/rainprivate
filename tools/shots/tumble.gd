@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -341,3 +341,15 @@ func _splat() -> void:
 	eye = Vector3(4.6, 1.6, -2.4)
 	await _sheet("splat", [20, 40, 50, 56, 62, 76, 110, 200])
 	play.cars.remove(r.id)
+
+
+func _crawl() -> void:
+	n += 1
+	var id: int = play.residents.folk.all[23].id
+	who = play.strays.lend(id, AT, 0.4, Vector3.ZERO, AT + Vector3(0, 0, 6))
+	eye = Vector3(3.0, 1.0, 0.4)
+	await _steps(20)
+	play.guns._from[1] = AT + Vector3(0, 1.4, 10)
+	play.combat.strike(id, 2, who.at() + Vector3.UP * 1.05, 78.0, 1)
+	await _sheet("crawl", [20, 90, 130, 160, 190, 240, 300, 360])
+	who = null
