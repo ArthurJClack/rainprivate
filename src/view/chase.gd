@@ -5,6 +5,7 @@ extends RefCounted
 const Eyes := preload("res://src/view/eyes.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Person := preload("res://src/view/person.gd")
 const EYE := 0.94                  # m above where the feet would be
 const HOLD := 1.3                  # s a look to the side stays
 
@@ -55,7 +56,9 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 		var eye := Vector3(0, EYE, -0.04)
 		var held := xf.basis.orthonormalized()
 		if Models.bike(model):         # bent over the bars, and the head leans less than the bike
-			var a := deg_to_rad(float(Models.row(model).shape.tuck)) if seat == 0 else 0.1
+			var bs: Dictionary = Models.row(model).shape
+			var bars := Vector3(0, float(bs.bars[1]) - float(bs.ride), float(bs.bars[0])) - at
+			var a := Person.bend(Vector3(0, 0.33, 0.02), bars, deg_to_rad(float(bs.tuck))) if seat == 0 else 0.1
 			eye = Vector3(0, 0.32 + 0.66 * cos(a), -0.66 * sin(a) + 0.04) if not bool(Models.row(model).shape.get("stand", false)) else Vector3(0, 1.62, -0.12)
 			held = held.slerp(Basis.looking_at(ahead), 0.4)
 		# The head lags behind what the car does.

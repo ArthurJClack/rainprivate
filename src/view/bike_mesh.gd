@@ -392,7 +392,7 @@ func _fork(t: SurfaceTool) -> void:
 	var nose := legs + ahead * 0.6
 	match look:
 		"naked":
-			_loft(t, [[nose.z - 0.17, 0.90, 0.05, 0.05, 0.5], [nose.z - 0.10, 0.92, 0.10, 0.11, 0.5], [nose.z + 0.03, 0.96, 0.11, 0.10, 0.5]], Color.WHITE, PAINT)
+			_loft(t, [[nose.z - 0.17, 0.885, 0.05, 0.045, 0.5], [nose.z - 0.10, 0.89, 0.10, 0.085, 0.5], [nose.z + 0.03, 0.90, 0.11, 0.055, 0.5]], Color.WHITE, PAINT)
 			_box(t, Vector3(0.13, 0.07, 0.03), Vector3(0, 0.885, nose.z - 0.155), LAMP, HEAD, 0.1, Basis(Vector3.RIGHT, -0.3), 0.35)
 		"cafe", "cruiser", "moped":
 			_lamp(t, Vector3(0, minf(by - 0.13, 0.92), nose.z - 0.13), {"cafe": 0.088, "cruiser": 0.1, "moped": 0.065}[look], -1.0, HEAD, 0.12, CHROME if look != "moped" else Color.WHITE, METAL if look != "moped" else PAINT)
@@ -404,7 +404,7 @@ func _fork(t: SurfaceTool) -> void:
 			_box(t, Vector3(0.21, 0.035, 0.05), Vector3(0, 0.86, nose.z - 0.10), LAMP, HEAD, 0.05, Basis(), 0.4)
 			_loft(t, [[nose.z - 0.10, 0.90, 0.10, 0.03, 0.6], [nose.z + 0.02, 0.95, 0.08, 0.04, 0.5]], Color.WHITE, PAINT)
 	if look in ["naked", "cafe", "cruiser", "volt", "moped", "dirt"]:
-		_dash(t, Vector3(0, by - 0.02, bz - 0.12), 0.06 if look != "cafe" else 0.075, 0.45)
+		_dash(t, Vector3(0, by + (0.015 if look == "naked" else -0.02), bz - 0.12), 0.06 if look != "cafe" else 0.075, 0.45)
 
 
 ## Grips where the rider's hands go, levers, mirrors.
@@ -436,7 +436,7 @@ func _handles(t: SurfaceTool, r: float) -> void:
 		if not bicycle and look != "kick" and look != "super" and not look in DIRTY and not (look == "police"):
 			_bar(t, [grip + Vector3(-k * 0.08, 0.01, 0), grip + Vector3(-k * 0.05, 0.13, -0.03)], 0.005, DARK)
 			_loft(t, [[grip.z - 0.05, grip.y + 0.17, 0.035, 0.022, 0.3], [grip.z - 0.028, grip.y + 0.17, 0.055, 0.035, 0.3]], DARK, PLAIN, 0.4, Vector3(grip.x - k * 0.03, 0, 0))
-			_box(t, Vector3(0.10, 0.062, 0.004), Vector3(grip.x - k * 0.03, grip.y + 0.17, grip.z - 0.024), CHROME, METAL, 0.03, Basis(), 0.4)
+			_box(t, Vector3(0.10, 0.062, 0.004), Vector3(grip.x - k * 0.03, grip.y + 0.17, grip.z - 0.024), CHROME, MIRROR, 0.03, Basis(), 0.4)
 		if look == "adv" or look == "dirt" and not bool(s.get("fender", false)):
 			_box(t, Vector3(0.14, 0.09, 0.02), grip + Vector3(0, -0.005, -0.075), DARK, PLAIN, 0.6, Basis(Vector3.UP, -k * 0.2), 0.4)
 
@@ -650,7 +650,7 @@ func _super(t: SurfaceTool, paint: Color) -> void:
 			_box(t, Vector3(0.085, 0.032, 0.03), Vector3(k * 0.075, 0.815, -0.745), LAMP, HEAD, 0.08, Basis(Vector3.UP, k * -0.45) * Basis(Vector3.RIGHT, -0.4), 0.4)
 			_bar(t, [Vector3(k * 0.15, 0.95, -0.52), Vector3(k * 0.25, 1.02, -0.55)], 0.008, DARK, PLAIN)
 			_box(t, Vector3(0.11, 0.06, 0.03), Vector3(k * 0.30, 1.03, -0.55), DARK, PLAIN, 0.4, Basis(), 0.4)
-			_box(t, Vector3(0.095, 0.05, 0.004), Vector3(k * 0.30, 1.03, -0.532), CHROME, METAL, 0.03)
+			_box(t, Vector3(0.095, 0.05, 0.004), Vector3(k * 0.30, 1.03, -0.532), CHROME, MIRROR, 0.03)
 	if low:
 		_box(t, Vector3(0.16, 0.05, 0.03), Vector3(0, 0.815, -0.75), LAMP, HEAD, 0.08)
 	_loft(t, [[-0.40, 0.25, 0.10, 0.05, 0.6], [-0.26, 0.22, 0.155, 0.085, 0.6], [0.05, 0.20, 0.15, 0.065, 0.6], [0.24, 0.20, 0.09, 0.03, 0.5]], paint, PAINT, 0.22)

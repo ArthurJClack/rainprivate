@@ -12,6 +12,8 @@ const Sheet := preload("res://src/ui/map_sheet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const WIDE := 250.0
 const TALL := 500.0
+const ICONS := 124.0               # where the apps begin, and from one row to the next
+const ICON_ROW := 82.0
 const TOP := 62.0                  # where the rows begin
 const MAP := 190.0
 const EDGE := 12.0
@@ -299,7 +301,7 @@ func _first_page() -> void:
 	var ids: Array = Phone.table().keys()
 	for i in ids.size():
 		var r: Dictionary = Phone.table()[ids[i]]
-		var at := Vector2(24.0 + (i % Shell.ACROSS) * 74.0, 136.0 + floorf(float(i) / Shell.ACROSS) * 88.0)
+		var at := Vector2(24.0 + (i % Shell.ACROSS) * 74.0, ICONS + floorf(float(i) / Shell.ACROSS) * ICON_ROW)
 		var hot := i == shell.pick
 		var col := Color(String(r.color))
 		if hot:
@@ -316,8 +318,10 @@ func _first_page() -> void:
 		if n > 0:
 			draw_circle((at + Vector2(52, 3)) * k, 8.5 * k, Color(0.86, 0.22, 0.2))
 			_text(str(mini(n, 99)), at.x + 52.0, at.y + 3.5, 10.5, Color.WHITE, bold, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
-	var y := 330.0
+	var y := maxf(ICONS + ceilf(float(ids.size()) / Shell.ACROSS) * ICON_ROW + 2.0, 330.0)      # under the apps, however many there are
 	for n: Dictionary in shell.notes.slice(0, 3):
+		if y + 44.0 > TALL - 14.0:
+			break
 		_box(Rect2(EDGE, y, WIDE - EDGE * 2.0, 44.0), CARD)
 		draw_circle(Vector2(EDGE + 11.0, y + 14.0) * k, 4.0 * k, Color(String(Phone.table()[n.app].color)))
 		_text(String(n.title), EDGE + 21.0, y + 14.0, 11.5, INK, bold, 190.0)

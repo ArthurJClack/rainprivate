@@ -18,6 +18,7 @@ const BACKUP := 7.0
 const DIALS := 8.0
 const THIRD := 9.0
 const STRIPE := 10.0
+const MIRROR := 11.0
 const RIM := 0.93                  # how much of its width the hood and the trunk lid take
 const LIP := 0.05                  # m of the body in front of the hood and behind the trunk
 const BLACK := Color(0.012, 0.012, 0.013)
@@ -270,9 +271,11 @@ func _box(t: SurfaceTool, size: Vector3, at: Vector3, color: Color, what: float 
 		_soft()
 		for q: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]:
 			var p: Array = []
+			var uv: Array = []
 			for i: int in q:
 				p.append(at + turn * Vector3(ring[i].x, ring[i].y, h.z * k))
-			_quad(t, p[0], p[1], p[2], p[3], turn * Vector3(0, 0, k), color, what, rough)
+				uv.append(Vector2(ring[i].x / size.x, ring[i].y / size.y) if what == MIRROR else Vector2.ZERO)
+			_quad(t, p[0], p[1], p[2], p[3], turn * Vector3(0, 0, k), color, what, rough, uv)
 
 
 # ------------------------------------------------------------------------------------------------------------- panels
@@ -800,7 +803,7 @@ func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
 	if is_equal_approx(float(d.z0), float(s.doors[0])):
 		var at := Vector3(side * (half + 0.09), float(s.belt) + 0.085, float(s.cowl[0]) + 0.34)
 		_box(t, Vector3(0.2, 0.125, 0.085) if kind != "pickup" else Vector3(0.2, 0.24, 0.09), at, Color.WHITE if not boxy else BLACK, PAINT if not boxy else PLAIN, 0.4, Basis(Vector3.UP, side * 0.16), 0.3)
-		_box(t, Vector3(0.165, 0.095, 0.01), at + Vector3(0, 0, 0.044), Color(0.3, 0.33, 0.35), METAL, 0.04, Basis(Vector3.UP, side * 0.16), 0.1)
+		_box(t, Vector3(0.165, 0.095, 0.01), at + Vector3(0, 0, 0.044), Color(0.3, 0.33, 0.35), MIRROR, 0.04, Basis(Vector3.UP, side * 0.16), 0.1)
 		_box(t, Vector3(0.1, 0.035, 0.05), at + Vector3(-side * 0.1, -0.05, 0.0), BLACK, PLAIN, 0.6)
 
 
@@ -928,7 +931,7 @@ func _extras(t: SurfaceTool) -> void:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
 	# Mirror inside, antenna.
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
-	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), METAL, 0.05)
+	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), MIRROR, 0.05)
 	_box(t, Vector3(0.004, 0.55, 0.004), Vector3(half * 0.8, _shoulder(float(s.cowl[0]) - 0.15) + 0.28, float(s.cowl[0]) - 0.12), BLACK, PLAIN, 0.4)
 
 

@@ -107,6 +107,7 @@ var _sway := Vector2.ZERO           # rad they hang forward and to the right in 
 var _swayv := Vector2.ZERO
 var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
 var cold := 0.0                    # s they lie there without moving a finger
+var _closed := 0.0                 # 0 open hands .. 1 fists
 var _guard := 0.0                  # s the fists stay up after one
 var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
@@ -143,6 +144,7 @@ func dress(o: Dictionary) -> void:
 	add_child(skel)
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = _made(o)
+	_closed = 0.0
 	_mesh.skin = skel.create_skin_from_rest_transforms()
 	_mesh.material_override = _cloth()
 	_bleed()
@@ -446,7 +448,23 @@ func pose(delta: float, look: Dictionary) -> void:
 	elif _held != null:
 		_shine(bool(look.get("lit", false)))
 	_spring(delta)
+	_close(delta, look, free)
 	_apply()
+
+
+## Fingers: round whatever they hold, in a fist to hit, half shut when running, loose otherwise.
+func _close(delta: float, look: Dictionary, free: bool) -> void:
+	var to := 0.15 + 0.5 * smoothstep(2.0, 5.0, _v.length())
+	var mode := int(look.mode)
+	if free and (gun != "" or _swing_t < 1.0 or _guard > 0.0 or bool(look.get("carry", false))) or mode in [Body.Mode.RIDE, Body.Mode.LADDER, Body.Mode.HANG]:
+		to = 1.0
+	elif _phone != null and _phone.visible:
+		to = 0.6
+	elif mode == Body.Mode.SWIM or int(look.gesture) > 0:
+		to = 0.0
+	if absf(to - _closed) > 0.01 and _mesh.get_blend_shape_count() > 0:
+		_closed = move_toward(_closed, to, delta * 9.0)
+		_mesh.set_blend_shape_value(0, _closed)
 
 
 func _apply() -> void:
@@ -1038,6 +1056,16 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 		_arm(side, (_at[B.HIPS] + Vector3(s * 0.13, 0.1, -0.26)).lerp(at, on), Vector3(s * 0.7, -1, 0.3))
 
 
+## rad a rider bends forward until the arms reach the bars. The view in first person bends as far (chase.gd).
+static func bend(hips: Vector3, bars: Vector3, tuck: float) -> float:
+	for i in 8:
+		var arm := Vector3(0, hips.y + cos(tuck) * 0.47, hips.z - sin(tuck) * 0.47)
+		if arm.distance_to(Vector3(0, bars.y, bars.z)) < 0.47 or tuck > 1.15:
+			break
+		tuck += 0.06
+	return tuck
+
+
 ## On a bike, or getting on. b: src/view/fleet.gd _straddle().
 func _astride(delta: float, b: Dictionary) -> void:
 	var k := smoothstep(0.35, 1.0, float(b.k))
@@ -1055,11 +1083,8 @@ func _astride(delta: float, b: Dictionary) -> void:
 	# As far down as the arms need to get there.
 	var hands: Array = b.hands
 	var far := ((hands[0] as Vector3) + (hands[1] as Vector3)) * 0.5
-	for i in 8:
-		var arm := Vector3(0, hips.y + cos(tuck) * 0.47, hips.z - sin(tuck) * 0.47)
-		if behind or arm.distance_to(Vector3(0, far.y, far.z)) < 0.47 or tuck > 1.15:
-			break
-		tuck += 0.06
+	if not behind:
+		tuck = bend(hips, far, tuck)
 	var a := lerpf(0.25 * sin(k * PI), tuck, k)
 	var roll := Basis(Vector3.BACK, 0.25 * float(b.lean) * k)
 	_torso(hips, roll * Basis(Vector3.RIGHT, -a * 0.55), roll * Basis(Vector3.RIGHT, -a * 0.95), roll * Basis(Vector3.RIGHT, -a * 1.08 + 0.01 * sin(_time * 1.5)))
