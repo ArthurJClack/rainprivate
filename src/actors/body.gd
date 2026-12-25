@@ -50,6 +50,7 @@ const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
 const OUT := 99.0                  # stun of someone who won't get up by themselves
 const RISE_FOR := 1.15             # s from the ground to the feet
+const LOW_FROM := 0.3               # of the way up
 const HURTS := 2.1                 # times that for somebody close to dead
 const GET_IN := 1.15               # s from the street to the seat
 const GET_OUT := 0.95
@@ -275,7 +276,7 @@ func step(c: Cmd) -> void:
 		Mode.DOWN:
 			_lie()
 		Mode.RISE:
-			_get_up()
+			_get_up(c)
 		Mode.REEL:
 			Tumble.reel(self, wish)
 		Mode.RIDE:
@@ -415,14 +416,17 @@ func _lie() -> void:
 			_set_stance(Stance.STAND)
 
 
-func _get_up() -> void:
+## Whoever wants to stay low gets no further than all fours.
+func _get_up(c: Cmd) -> void:
 	way_t = minf(way_t + DT / (RISE_FOR * lerpf(HURTS, 1.0, smoothstep(15.0, 65.0, health)) * (1.0 if legs > 0.95 else 1.25)), 1.0)
 	velocity.x *= 0.8
 	velocity.z *= 0.8
 	velocity.y -= GRAVITY * DT
 	floor_snap_length = 0.3
 	move_and_slide()
-	if way_t >= 1.0:
+	if c.stance == Stance.PRONE and way_t >= LOW_FROM:
+		mode = Mode.GROUND
+	elif way_t >= 1.0:
 		mode = Mode.GROUND
 		_set_stance(Stance.STAND)
 

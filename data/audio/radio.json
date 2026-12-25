@@ -1,0 +1,67 @@
+{
+"_schema": "What is on the car radio (src/view/car_radio.gd, docs/systems/radio.md). stations, in the order of the dial: id, name as it shows, songs = [file in assets/audio/radio without .ogg, its length in s], voice = which of the computer's voices speaks, lines = said over the start of a song. news: true = no songs of its own but news over its bed, from `news`. likes: model -> stations its owner may have on, more often = likelier; no row = any. news: a pattern for each kind of item; {place} {weather} {hour} are filled in. always = goes round when nothing happened.",
+"stations": [
+	{"id": "slackwater", "name": "SLACKWATER 88.7", "voice": 0, "songs": [["low_tide", 97.2], ["dry_socks", 94.3]], "lines": [
+		"Slackwater, eighty eight seven. Nothing is moving, and that is fine.",
+		"You're with Slackwater. If you can hear the rain, turn us up a little. If you can't, wait.",
+		"This is Slackwater. Slow is smooth, and smooth is a parking ticket.",
+		"Eighty eight seven. That was somebody's nephew. He's very good."]},
+	{"id": "kcas", "name": "KCAS 90.3", "voice": 1, "news": true, "songs": [["desk", 63.5]], "lines": []},
+	{"id": "lantern", "name": "THE LANTERN 91.5", "voice": 2, "songs": [["last_ferry", 119.9], ["lamp_in_the_window", 105.3]], "lines": [
+		"The Lantern, ninety one five. Pull up a chair. Not that one, that one's Walt's.",
+		"Good evening from The Lantern. It is always evening at The Lantern.",
+		"That's a trio. There used to be four of them. We don't bring it up.",
+		"Ninety one five. The kitchen is closed, the band is not."]},
+	{"id": "knot", "name": "THE KNOT 94.1", "voice": 3, "songs": [["wet_cement", 106.4], ["rent_is_due", 94.9]], "lines": [
+		"Ninety four one, The Knot! Recorded in a garage. The car was still in it.",
+		"The Knot! If your speakers are rattling, that's the song.",
+		"That band broke up during that song. You can hear it.",
+		"You're tied up with The Knot. Our lawyer says we have to stop saying that."]},
+	{"id": "cold", "name": "COLD STORAGE 99.3", "voice": 4, "songs": [["loading_bay", 110.2], ["night_shift", 113.7]], "lines": [
+		"Cold Storage. Ninety nine three. Below zero since midnight.",
+		"This is Cold Storage. The bass is load bearing. Do not remove it.",
+		"Cold Storage, live from a warehouse. We can't say which one. We don't know either.",
+		"Keep it cold."]},
+	{"id": "timber", "name": "TIMBER 104.5", "voice": 5, "songs": [["highway_nine", 114.3], ["the_mill_shut", 78.5]], "lines": [
+		"Timber, one oh four five. Songs about trucks, by people with trucks.",
+		"You're listening to Timber. The mill shut, but the radio didn't.",
+		"One oh four five. This next one's about a dog. They're all about a dog.",
+		"Timber. If a tree falls and nobody hears it, call the station."]},
+	{"id": "crossing", "name": "NIGHT CROSSING 107.7", "voice": 6, "songs": [["headlights", 114.3], ["rain_on_chrome", 112.6]], "lines": [
+		"Night Crossing. One oh seven seven. Keep both hands on the wheel, and one on the dial.",
+		"This is Night Crossing. It's nineteen eighty something. Don't check.",
+		"You are crossing at night. We are crossing with you.",
+		"One oh seven seven. All our machines were bought at an auction."]}
+],
+"likes": {
+	"marquess": ["lantern", "lantern", "kcas", "crossing"], "plover": ["kcas", "kcas", "slackwater", "lantern"], "wren": ["slackwater", "knot", "cold", "kcas"],
+	"sleet": ["cold", "cold", "crossing", "knot"], "kite": ["crossing", "crossing", "cold", "slackwater"], "timberline": ["timber", "timber", "timber", "knot"],
+	"packmule": ["knot", "timber", "kcas", "slackwater"], "vandal": ["knot", "knot", "crossing", "timber"], "estate22": ["kcas", "kcas", "lantern", "slackwater"],
+	"overlook": ["timber", "kcas", "knot", "lantern"], "raijin": ["crossing", "crossing", "cold", "cold"], "sorano160": ["knot", "crossing", "cold", "slackwater"],
+	"lumen": ["slackwater", "kcas", "cold", "slackwater"], "hookline": ["timber", "timber", "knot", "kcas"], "cityworks": ["timber", "kcas", "timber", "lantern"]
+},
+"news": {
+	"id": ["K, Cascara. Ninety point three. It's {hour}.", "It's {hour}, and this is ninety point three, public radio for the State of Cascara."],
+	"weather": {
+		"clear": ["No rain. We checked twice. Drivers are reminded that the bright thing is the sun."],
+		"overcast": ["The weather. Gray, with a chance of a different gray."],
+		"drizzle": ["The weather. Drizzle. It isn't rain until you admit it."],
+		"rain": ["The weather. Rain. More on that as it continues."],
+		"downpour": ["Heavy rain over Port Halloway. If you are driving, slow down. If you are parked uphill, look behind you."],
+		"fog": ["Fog on the sound and in the streets. Ferries run late, and drivers should assume that everybody else is there."],
+		"windstorm": ["A wind warning for the whole coast. Tie down what you like. Let go of the rest."],
+		"snow": ["Cold rain in the city, snow on the hills. Every hill in Port Halloway is now a decision."]},
+	"wanted": ["Police are looking for a suspect around {place}. They ask everybody to stay calm, and to stop filming.", "A police operation is under way near {place}. Expect delays, and helicopters."],
+	"manhunt": ["Breaking news. Every available unit is out near {place}. Residents are asked to lock their doors and stay away from their windows."],
+	"bridge": ["Traffic. The drawbridge is up for a ship. The ship has thanked nobody."],
+	"always": [
+		"The city council voted tonight to study the viaduct. It is the ninth study. The viaduct has not commented.",
+		"Port officials say that no containers are missing. Asked how many there should be, they said, about this many.",
+		"A house on the hill sold today for two million dollars. It is a garage. It does not come with the car.",
+		"Cascara State Ferries apologizes for the eight fifteen, which left at eight fourteen.",
+		"A man in Port Halloway has returned a library book after forty one years. He says he didn't like the ending.",
+		"The harbor seal known as Gary has been seen on Pier 44 again. Please do not feed Gary. Gary knows what he did.",
+		"Teachers and the school district are talking again. Not to each other, but it's a start.",
+		"Coffee will cost more from Monday. We asked people on the street for their opinion, and can't broadcast it."]
+}
+}

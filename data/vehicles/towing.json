@@ -1,0 +1,13 @@
+{
+  "_schema": "Towing (src/vehicles/towing/). ball = m above the road the hitch ball sits, and behind the rear bumper. hitch: kg a car is made to pull, by class; cars: the same for one model, 0 = it has no ball. strap: k = N per m of stretch, c = N per m/s, holds = N it snaps at, long = [shortest, longest] m, reach = m between two hooks it can still be hung on. winch: m/s, reach = m behind the deck, aside = m off its middle, rad = how crooked. load: a bike into a bed: reach = m from the tail, over = m it may be longer than the bed. reach = m the coupler can be from the ball. work = s of hands for each job. knock = m/s lost at once that throws a trailer off its ball; roll = rad it leans against the car that does the same.",
+  "ball": [0.46, 0.1],
+  "hitch": {"pickup": 3800, "suv": 2700, "van": 2600, "wagon": 1500, "sedan": 1000, "hatch": 600, "coupe": 0},
+  "cars": {"hookline": 6500, "patrol": 0, "patrol_suv": 0, "patrol_slick": 0, "lifeline": 0, "longliner": 0, "bulwark": 0, "raijin": 0, "sorano160": 0, "wren": 0},
+  "strap": {"k": 60000, "c": 4500, "holds": 52000, "long": [3.2, 7.0], "reach": 6.5},
+  "winch": {"speed": 1.3, "reach": 9.0, "aside": 1.9, "rad": 0.7},
+  "load": {"reach": 2.6, "over": 0.25},
+  "reach": 1.7,
+  "work": {"hitch": 1.0, "unhitch": 0.8, "strap": 1.2, "unstrap": 0.6, "load": 1.4, "winch": 0.8, "lower": 0.8},
+  "knock": 11.0,
+  "roll": 1.0
+}

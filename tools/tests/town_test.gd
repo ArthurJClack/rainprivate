@@ -52,10 +52,12 @@ func _go() -> void:
 		if not r.npc and absf(r.at.x - AT.x) < 5.0 and absf(r.at.z - AT.z) < 90.0:
 			cars.remove(r.id)
 	await _stands_in_the_road(me)
+	await _on_the_roof(me)
 	await _crash(me)
 	_unsaved()
 	await _costs(me)
 	await _guest_sees(me)
+	await _crawls(me)                  # last: an ambulance with its lights on stirs the traffic up
 	Game.to_menu()
 	await get_tree().process_frame
 	done("TOWN")
@@ -91,7 +93,7 @@ func _stands_in_the_road(me: Body) -> void:
 
 
 ## A car like the others, `m` behind AT in its lane.
-func _send(m: float) -> Traffic.Trip:
+func _send(m: float, kind: String = "normal", model: String = "plover") -> Traffic.Trip:
 	var best = null
 	for p in town.traffic.ways.lanes:
 		var s := preload("res://src/traffic/driver.gd")._nearest(p, AT)
@@ -102,7 +104,85 @@ func _send(m: float) -> Traffic.Trip:
 	for k in range(town.traffic.trips.size() - 1, -1, -1):      # a clear lane
 		if town.traffic.trips[k].piece == best[0]:
 			town.traffic.remove(town.traffic.trips[k])
-	return town.traffic._start(best[0], best[1], 0.0)
+	var t := town.traffic._start(best[0], best[1], 0.0, model)
+	if t != null:
+		t.habits = Traffic.Habits.of(kind, town.traffic.rng)
+	return t
+
+
+## We land on the roof of one: this driver stands on the brakes, that one tries to shake us off.
+func _on_the_roof(me: Body) -> void:
+	for shakes: bool in [false, true]:
+		me.rise()
+		me.stamina = 1.0
+		me.winded = false
+		me.put(AT + Vector3(5.0, 0.4, 0))
+		var t := _send(34.0, "aggressive" if shakes else "cautious")
+		var r: Cars.Row = cars.rows[t.id]
+		var was_boarded := [false]
+		var on := func(x: Traffic.Trip) -> void:
+			was_boarded[0] = true
+			x.shakes = shakes
+		town.traffic.boarded.connect(on)
+		await _until(func() -> bool: return r.car != null and r.vel.length() > 6.0, 6.0)
+		cmd = Cmd.new()
+		cmd.buttons = Cmd.B.USE
+		var shape: Dictionary = Cars.Models.row(r.model).shape
+		me.put(r.xf() * Vector3(0, float(shape.height) - float(shape.ride) + 0.05, (float(shape.roof[0]) + float(shape.roof[1])) * 0.5))
+		me.velocity = r.vel
+		me.fall(Vector3.ZERO, 0.5)
+		var stood := 99.0
+		var hardest := 0.0
+		var fastest := 0.0
+		var off := 99.0
+		for n in 60 * 13:
+			await get_tree().physics_frame
+			hardest = minf(hardest, t.a)
+			fastest = maxf(fastest, t.v)
+			if t.v < 0.3:
+				stood = minf(stood, n / 60.0)
+			if off > 90.0 and n > 30 and t.rider <= 0.0:
+				off = n / 60.0
+				if shakes:
+					break
+			if not shakes and off < 90.0 and n > off * 60.0 + 200:
+				break
+		town.traffic.boarded.disconnect(on)
+		cmd = Cmd.new()
+		note("on the roof, shakes %s: stood %.1f s, off %.1f s, brakes %.1f, up to %.1f m/s, now %.1f, strength %.2f, a %s driving a %s" % [shakes, stood, off, hardest, fastest, t.v, me.stamina, t.habits.kind, t.model])
+		check(was_boarded[0] and hardest < -6.0, "a driver notices somebody on the roof")
+		if shakes:
+			check(off > 2.0 and off < 13.0, "this one shakes us off (%.1f s)" % off)
+		else:
+			check(stood < 5.0 and off < 9.0, "that one stops, and we get off (%.1f, %.1f s)" % [stood, off])
+		await _until(func() -> bool: return me.mode == Body.Mode.GROUND, 5.0)
+
+
+## Whoever is badly hurt gets no further than all fours, and tries to get away on them.
+func _crawls(me: Body) -> void:
+	me.rise()
+	var id: int = play.residents.folk.all[23].id
+	var at := AT + Vector3(9.0, 0.4, -14.0)
+	me.put(at + Vector3(0, 0.1, 4.0))
+	var b: Body = play.strays.lend(id, at, 0.0, Vector3.ZERO, me.at())
+	await get_tree().create_timer(0.4).timeout
+	play.combat.strike(id, 2, b.at() + Vector3.UP, 78.0, 1)
+	await _until(func() -> bool: return b.mode == Body.Mode.DOWN, 1.0)
+	var from := b.at()
+	var low := 0
+	var stood := 0
+	for n in 60 * 14:
+		await get_tree().physics_frame
+		if not is_instance_valid(b) or b.is_queued_for_deletion():
+			break
+		if b.mode == Body.Mode.GROUND:
+			from = b.at() if low == 0 else from
+			low += int(b.stance == Body.Stance.PRONE)
+			stood += int(b.stance == Body.Stance.STAND)
+			if low > 300:
+				break
+	check(low > 200 and stood == 0, "somebody badly hurt crawls (%d steps, %d on their feet)" % [low, stood])
+	check(is_instance_valid(b) and b.at().distance_to(from) > 0.8, "away from us (%.1f m)" % (b.at().distance_to(from) if is_instance_valid(b) else 0.0))
 
 
 ## Into the side of one: it is thrown about like any car, its driver comes to and drives on or gives up.

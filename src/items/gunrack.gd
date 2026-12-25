@@ -32,7 +32,7 @@ func near(b: Body) -> int:
 	var peer := int(players.bodies.find_key(b)) if players.bodies.find_key(b) != null else 0
 	var id := int(theft.own(peer)) if Net.is_host() else (int(theft.my_car) if peer == Net.my_peer() else 0)
 	var r: Cars.Row = cars.rows.get(id)
-	if r == null or Models.bike(r.model) or r.vel.length() > 0.7 or r.at.distance_squared_to(b.at()) > 25.0:
+	if r == null or Models.bare(r.model) or r.vel.length() > 0.7 or r.at.distance_squared_to(b.at()) > 25.0:
 		return 0
 	var n := of(r).size()
 	if b.arms.cur == Arms.Slot.FISTS and (n == 0 or loads.near(b) != 0) or b.arms.cur != Arms.Slot.FISTS and (n >= MOST or not b.arms.armed()):

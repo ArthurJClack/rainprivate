@@ -116,6 +116,8 @@ func _week() -> void:
 	var due := 0
 	var kept := 0
 	var idle: Array = []
+	var night := [0, 0]
+	var never := range(walks.doors.size()).filter(func(i: int) -> bool: return r.folk.all_night(String(walks.doors[i].brand), "cafe") and r.folk.staff.has(i))
 	var busiest := 0
 	var met := 0
 	var home: Dictionary = {}          # slot -> hours at home since eight
@@ -137,6 +139,9 @@ func _week() -> void:
 				asleep += int(home[slot] >= 6)
 				if home[slot] < 6 and short.size() < 6: short.append([r.lives[slot].one.title, r.lives[slot].one.shift, home[slot]])
 			home.clear()
+		if hour in [1, 2, 3, 4] and Clock.day() > 0:
+			night[0] += never.size()
+			night[1] += never.filter(func(i: int) -> bool: return r.open.has(i)).size()
 		for l in r.lives:
 			met += int(l.mode == M.OUT and l.plan[l.k].act == Days.Act.MEET and l.plan[l.k].with >= 0 and r.lives[l.plan[l.k].with].mode == M.OUT)
 		for door: int in r.folk.staff:     # an hour after opening, and until an hour before the end
@@ -154,6 +159,8 @@ func _week() -> void:
 	check(nights >= 6 and asleep > nights * 300 * 0.97, "they sleep at home (%.1f of 300 have six hours a night, %s)" % [float(asleep) / nights, short])
 	check(kept > due * 0.985, "shops open on time and stay open (%d of %d, %s)" % [kept, due, idle])
 	check(early < due * 0.01, "and not when they shouldn't (%d)" % early)
+	note("%s never close: open in %d of %d small hours" % [never.map(func(i: int) -> String: return String(walks.doors[i].name)), night[1], night[0]])
+	check(night[1] > night[0] * 0.8, "somewhere there is coffee at four")
 	check(busiest > 70 and busiest < 240, "the streets fill up by day")
 	check(met > 20, "friends meet")
 	check(r.lives.all(func(l: Residents.Life) -> bool: return l.mode == M.GONE or maxf(l.plan[l.k].until, r._leaves(l)) > Clock.game_s - 7200.0), "nobody is stuck in the past")

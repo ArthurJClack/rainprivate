@@ -11,9 +11,11 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 **Cars** (`src/vehicles/hull.gd` is where the sheet metal is)
 - `Tumble.hit_by_car`: a hood lower than 0.9 m goes under whoever it hits, so they come up over it, the windshield and the roof. A van takes them along.
 - Lying on a car they are carried with it (`Tumble.carried`), slide with braking and turning, and roll off one that stands if they are alive.
-- Alive and with USE held they hang on (`Tumble.hangs_on`): twice the grip, for 13 s of stamina, less as the arms tire. Hard braking, a swerve or a crash
+- Alive and with USE held they hang on (`Tumble.hangs_on`): twice the grip, for 11 s of stamina, less as the arms tire. Hard braking, a swerve or a crash
   still throws them off. Two in three of the city's people do it by themselves. Whoever lands on a car that drives goes flat on it (`aboard`), so one can
   jump onto a passing car and ride along. The button shows only while there is something to hold.
+- The harder the car pulls at them the faster that goes. Its driver notices (`Traffic._shake`): most stand on the brakes, hotheads speed up and brake
+  until whoever it is comes off, and then they get away from there.
 - Whoever comes down on a car leaves a dent there (`Jostle._lands`), and the glass suffers.
 - Under 4.4 m/s a bumper only makes people stagger.
 - A crash that stops the car by more than 17 m/s or so throws people out through the glass (`cars.crashed`, why `"glass"`). They start on the hood with the car's speed.
@@ -44,6 +46,9 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
   `dead` in it, and their row has `trunk` -1. The hole can be dug up again, and one by a sidewalk is found some day: then they lie in the open.
 
 **Getting up**: 1.15 s, up to 2.1 times that close to dead, and a quarter more with a bad leg. Whoever is sore stops on all fours for a breath.
+
+Somebody of the city's with less than 27 health gets no further than all fours and crawls away from whoever did it for 6 s (`Strays._weak`), then
+waits for an ambulance as a patient. Whoever holds the button for lying down stays down there as well.
 
 **The camera** (`src/view/eyes.gd _fall`) goes with the middle of the ragdoll instead of the feet, further back the faster they fly, leans a little and
 shakes when a landing or a wall takes the speed away.

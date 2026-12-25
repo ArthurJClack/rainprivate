@@ -1,0 +1,121 @@
+extends Node3D
+## Straps and winch cables: src/vehicles/towing/towing.gd says which there are. A strap hangs in a bow while it is slack
+## and shivers when it is tight. Child of the floating origin, like the fleet.
+
+const Origin := preload("res://src/world/origin.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Towing := preload("res://src/vehicles/towing/towing.gd")
+const Pull := preload("res://src/vehicles/towing/pull.gd")
+const Fleet := preload("res://src/view/fleet.gd")
+const TowSound := preload("res://src/view/tow_sound.gd")
+const PARTS := 14
+const SEEN := 90.0
+
+var world: Origin
+var cars: Cars
+var fleet: Fleet
+var _ropes: Dictionary = {}        # what is pulled -> MeshInstance3D
+var _webbing := StandardMaterial3D.new()
+var _wire := StandardMaterial3D.new()
+var _time := 0.0
+var _sound: TowSound = null
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void: position = Vector3.ZERO)
+	_webbing.albedo_color = Color(0.86, 0.50, 0.05)
+	_webbing.roughness = 0.85
+	_webbing.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_wire.albedo_color = Color(0.32, 0.32, 0.33)
+	_wire.metallic = 0.7
+	_wire.roughness = 0.45
+	_wire.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+func update(delta: float, eye: Vector3) -> void:
+	_time += delta
+	if fleet.voices != null:
+		if _sound == null:
+			_sound = TowSound.new(fleet.voices, cars)
+		_sound.update(delta, eye)
+	var keep := {}
+	for l: Towing.Link in cars.towing.links.values():
+		var a: Cars.Row = cars.rows.get(l.by)
+		var b: Cars.Row = cars.rows.get(l.what)
+		if a == null or b == null or a.car == null or b.car == null or l.kind == Towing.BALL:
+			continue
+		var fa := fleet.drawn(l.by)
+		var fb := fleet.drawn(l.what)
+		if fa.origin.distance_to(eye) > SEEN:
+			continue
+		var sa: Dictionary = Models.row(a.model).shape
+		var sb: Dictionary = Models.row(b.model).shape
+		if l.kind == Towing.DECK and Models.bike(b.model):
+			if l.t >= 1.0:
+				keep[l.what] = true
+				_tie_down(_rope(l), fa, fb, sa, sb)
+			continue
+		var from: Vector3
+		var to: Vector3
+		var slack := 0.0
+		if l.kind == Towing.STRAP:
+			from = fa * Pull.hook(sa, 1.0)
+			to = fb * Pull.hook(sb, l.end)
+			slack = maxf(l.long - from.distance_to(to), 0.0)
+		else:
+			var near := -1.0 if l.seat.basis.z.z > 0.0 else 1.0
+			from = fa * Vector3(0, float(sa.flat) - float(sa.ride) + 0.16, float(sa.bed[0]) + 0.3)
+			to = fb * Pull.hook(sb, near)
+		keep[l.what] = true
+		_draw_rope(_rope(l), from, to, slack, 0.028 if l.kind == Towing.STRAP else 0.007, l.pull)
+	for id: int in _ropes.keys():
+		if not keep.has(id):
+			(_ropes[id] as Node).queue_free()
+			_ropes.erase(id)
+
+
+func _rope(l: Towing.Link) -> ImmediateMesh:
+	if not _ropes.has(l.what):
+		var m := MeshInstance3D.new()
+		m.mesh = ImmediateMesh.new()
+		m.material_override = _webbing if l.kind == Towing.STRAP or Models.bike((cars.rows[l.what] as Cars.Row).model) else _wire
+		add_child(m)
+		_ropes[l.what] = m
+	return (_ropes[l.what] as MeshInstance3D).mesh
+
+
+## A bike in a bed: a strap from the bars and one from the seat down to either side.
+func _tie_down(m: ImmediateMesh, fa: Transform3D, fb: Transform3D, sa: Dictionary, sb: Dictionary) -> void:
+	m.clear_surfaces()
+	var low := Towing.floor_of(sa) + 0.06 - float(sa.ride)
+	var wide := float(sa.width) * 0.5 - 0.24
+	var back := fa.affine_inverse()
+	for p: Vector3 in [Vector3(0, float(sb.bars[1]) - 0.08, float(sb.bars[0])), Vector3(0, float(sb.seat[1]) - 0.1, float(sb.seat[0]) + 0.15)]:
+		for k: float in [-1.0, 1.0]:
+			var from := fb * (p + Vector3(k * 0.1, -float(sb.ride), 0))
+			var on := back * from
+			_draw_rope(m, from, fa * Vector3(k * wide, low, clampf(on.z, float(sa.bed[0]) + 0.1, float(sa.bed[1]) - 0.05)), 0.0, 0.016, 0.0, false)
+
+
+## A band as wide as `w` to either side, in two crossed strips so it is there from every angle.
+func _draw_rope(m: ImmediateMesh, from: Vector3, to: Vector3, slack: float, w: float, pull: float, only: bool = true) -> void:
+	if only:
+		m.clear_surfaces()
+	var way := (to - from).normalized()
+	var side := way.cross(Vector3.UP).normalized() * w
+	var up := side.cross(way).normalized() * w * 0.35
+	var low := minf(sqrt(slack * from.distance_to(to) * 0.375), 0.38)
+	var shiver := sin(_time * 90.0) * clampf(pull / 40000.0, 0.0, 1.0) * 0.012
+	for across: Vector3 in [side, up]:
+		m.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		var n := across.cross(way).normalized()
+		for i in PARTS + 1:
+			var k := float(i) / PARTS
+			var at := from.lerp(to, k) + Vector3.DOWN * 4.0 * k * (1.0 - k) * low + Vector3.UP * sin(k * PI) * shiver
+			m.surface_set_normal(n)
+			m.surface_add_vertex(at - across)
+			m.surface_set_normal(n)
+			m.surface_add_vertex(at + across)
+		m.surface_end()

@@ -51,10 +51,10 @@ hit it and the wreck comes off. All of them are cars you can steal and people yo
 a car, or sit in its way, and they honk, come closer, and the hotheads get out (`Works._raged`).
 
 **The curb**: some look for a place, back in, get out and go through a door; others come out of one and drive off. A parked one is in the save, a driving
-one isn't. Vans stop in the second row for a delivery, buses at every shelter. Everybody slows down past a wreck.
+one isn't. Vans stop in the second row for a delivery, buses at every shelter, over at the curb: `Spots` keeps parked cars away from them (`data.bays`, `traffic.bus_bays`). Who gets on and off: `src/pop/riders.gd`. Everybody slows down past a wreck.
 
 A person who left their car is a stray (`strays.step_out`) with a list of steps, see `Works.Person`. They need `Stray.pose` for what their arms do.
 
 Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash steal rage curb bus guest`). Pictures: `tools/shots/rules.tscn`.
 
-Not here yet: railway crossings (the map has no rails), people who get on and off the bus, the ferry lanes, alleys.
+Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.

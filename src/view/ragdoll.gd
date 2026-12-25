@@ -93,7 +93,6 @@ func start(points: PackedVector3Array, velocity: Vector3, push: Dictionary, limp
 		_limp[i] = float(limp.arms) if i >= P.EL_L and i <= P.WR_R else (float(limp.legs) if i >= P.KN_L else (float(limp.head) if i == P.HEAD else 0.0))
 	age = 0.0
 	lying = 0.0
-	own = float(get_instance_id() % 628) * 0.01
 	_calm = 0.0
 	asleep = false
 
@@ -234,6 +233,9 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 		_sweep(space, i)
 	_regain(space)
 	for i in COUNT:
+		var went := p[i] - _start[i]       # whatever put it right, nobody's hand is anywhere at once
+		if went.length_squared() > most * most:
+			p[i] = _start[i] + went.limit_length(most)
 		fastest = maxf(fastest, p[i].distance_squared_to(_was[i]))
 	_calm = _calm + DT if sqrt(fastest) < STILL * DT * (1.0 + maxf(age - 2.0, 0.0) * 5.0) + 0.0004 else 0.0
 	asleep = _calm > SLEEP or age > LONGEST

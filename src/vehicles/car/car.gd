@@ -28,14 +28,6 @@ const YAW_DRAG := 2.0
 const PITCH_CL := 0.01              # Cl per degree of nose-up
 const PITCH_FRONT := 0.65           # share of it at the front
 const ROLL_K := 0.015               # lift lost per degree of roll
-## How much of the air ahead a car `ahead` m in front of our nose spares us: its wake is about a car wide and closes again
-## over a few lengths. off: m to the side, width: its own, share: its speed over ours.
-static func wake_of(ahead: float, off: float, width: float, share: float) -> float:
-	if ahead <= 0.0 or ahead > 45.0:
-		return 0.0
-	return 0.45 * exp(-ahead / 11.0) * clampf(1.0 - absf(off) / (width * (0.55 + ahead * 0.012)), 0.0, 1.0) * clampf(share, 0.0, 1.0)
-
-
 const PNEU_TRAIL := 0.25            # of the patch length
 const LAYER := 16                   # vehicles
 const MASK := 1 | 16 | 32           # the world, cars, loose things. People stop at a car, a car doesn't at people
@@ -83,6 +75,9 @@ var grip := 1.0                     # x the tires'
 var steering := Steering.new()
 var box: AutoBox = null             # an automatic's brain, see fit_box; null: a manual, or Shitbox Rally's own rule
 var trailing := 0.0                 # kg hanging on the hitch
+var rolls := false                  # nobody in it, but it is being pulled: no brake on, out of gear
+var deck_kg := 0.0                  # another car stands on it, its weight and where: src/vehicles/towing/towing.gd
+var deck_at := Vector3.ZERO
 
 # --- the car
 var fuel_tank := 50.0
@@ -422,10 +417,14 @@ func step(dt: float) -> void:
 				selector = Sel.DRIVE
 		elif selector == Sel.DRIVE:
 			drivetrain.update_auto(throttle, absf(speed) / maxf(wheels[2].radius, 0.1))
-	if not driven and not bare:
+	if rolls and not driven:
+		pass
+	elif not driven and not bare:
 		handbrake = 1.0
 	elif selector == Sel.PARK and auto_box:
 		handbrake = maxf(handbrake, 1.0)       # the pawl
+	elif auto_box and handbrake > 0.5 and throttle < 0.05 and absf(speed) < 2.0:
+		brake = maxf(brake, 0.3)               # or the front axle of a truck in D drags the locked rear one along
 	if clamped:                              # it jams against the body: nothing turns
 		handbrake = 1.0
 		brake = 1.0
@@ -499,6 +498,7 @@ func step(dt: float) -> void:
 	_update_temperatures(dt)
 	_apply_wheel_forces(dt, xf, up)
 	_wheel_reaction(dt, xf)
+	_settle(dt, xf)
 	_intake_air(dt)
 	var v := linear_velocity
 	_apply_aero(xf, v)
@@ -509,6 +509,34 @@ func step(dt: float) -> void:
 
 func _help(dt: float) -> void:
 	steering.help(dt, self)
+
+
+const CALM_V := 3.0                # m/s it has to be under
+const RUB := 0.35                  # share of the sideways creep of an axle that goes every step
+
+
+## A tire that hardly rolls is a spring sideways, and one worked out sixty times a second pushes a little too late every time:
+## a light car, or one that stands high, would rock a few millimeters at a red light for good. The rubber rubs that away.
+func _settle(dt: float, xf: Transform3D) -> void:
+	if bare or asleep:
+		return
+	var calm := 1.0 - linear_velocity.length() / CALM_V
+	if calm <= 0.0:
+		return
+	var com := xf.basis * center_of_mass
+	var side := xf.basis.x
+	for a: int in [0, 2]:
+		var l: Wheel = wheels[a]
+		var r: Wheel = wheels[a + 1]
+		if not l.contact or not r.contact:
+			continue
+		var at := (l.contact_point + r.contact_point) * 0.5 - xf.origin
+		var arm := at - com
+		var v := (linear_velocity + angular_velocity.cross(arm)).dot(side)
+		var turn := xf.basis.transposed() * arm.cross(side)
+		var give := 1.0 / mass + turn.x * turn.x / inertia.x + turn.y * turn.y / inertia.y + turn.z * turn.z / inertia.z
+		var most := (l.load + r.load) * 0.2 * dt
+		apply_impulse(side * clampf(-v * RUB * calm / give, -most, most), at)
 
 
 ## Parked, engine off and still for a second: asleep until something bumps it.
@@ -580,8 +608,8 @@ func _fuel(dt: float) -> void:
 	_mass_t -= dt
 	if _mass_t <= 0.0:
 		_mass_t = 1.0
-		mass = _dry_mass + fuel_l * 0.74 + cargo_kg
-		var com := _com.lerp(cargo_at, cargo_kg / mass)
+		mass = _dry_mass + fuel_l * 0.74 + cargo_kg + deck_kg
+		var com := _com.lerp(cargo_at, cargo_kg / mass).lerp(deck_at, deck_kg / mass)
 		if not com.is_equal_approx(center_of_mass):
 			center_of_mass = com
 
@@ -1081,6 +1109,14 @@ func _apply_wheel_forces(dt: float, xf: Transform3D, up: Vector3) -> void:
 				if fw.length() > cap:
 					fw = fw.normalized() * cap
 				apply_force(fw, w.contact_point - xf.origin)
+
+
+## How much of the air ahead a car `ahead` m in front of our nose spares us: its wake is about a car wide and closes again
+## over a few lengths. off: m to the side, width: its own, share: its speed over ours.
+static func wake_of(ahead: float, off: float, width: float, share: float) -> float:
+	if ahead <= 0.0 or ahead > 45.0:
+		return 0.0
+	return 0.45 * exp(-ahead / 11.0) * clampf(1.0 - absf(off) / (width * (0.55 + ahead * 0.012)), 0.0, 1.0) * clampf(share, 0.0, 1.0)
 
 
 ## Drag, lift per axle and side air. Still air until there is weather.
