@@ -113,6 +113,12 @@ const GunStore := preload("res://src/crime/gun_store.gd")
 const Smith := preload("res://src/combat/smith.gd")
 const Kit := preload("res://src/combat/kit.gd")
 
+var _asked := ""                    # what _prompt() and _choices() found, and in which physics step
+var _asked_at := -1
+var _offers: Array = []
+var _listed := false
+var _does: Dictionary = {}           # what _doing() said last
+var _ask_again := 0.0
 var world: Origin
 var sky: SkyView
 var sea := SeaView.new()
@@ -613,7 +619,7 @@ func _process(delta: float) -> void:
 		_converse(me)
 	_ride_along(delta, me)
 	_tell_story(delta, me)
-	controls.use_loads = me.prompt() == "" and _near == 0
+	controls.use_loads = _prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
 	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
@@ -883,6 +889,29 @@ func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 		rain.update(delta, weather, eye, sky.tone)
 
 
+## What the use button would do and everything else there is to do here. Working it out takes a look at every door, car and
+## thing around, and a dozen places ask: once a physics step does for all of them.
+func _prompt() -> String:
+	_ask()
+	return _asked
+
+
+func _choices() -> Array:
+	_ask()
+	if not _listed:
+		_listed = true
+		_offers = players.mine().choices(_asked)
+	return _offers
+
+
+func _ask() -> void:
+	var now := Engine.get_physics_frames()
+	if now != _asked_at:
+		_asked_at = now
+		_listed = false
+		_asked = players.mine().prompt()
+
+
 # ---------------------------------------------------------------------------------------------------------- talking
 ## Who stands in front of us, and what we say to them. E starts it, then 1 to 5 or the d-pad.
 func _converse(me: Body) -> void:
@@ -926,7 +955,7 @@ func _converse(me: Body) -> void:
 	if _near == 0:
 		return
 	if _talk == 0:
-		if me.prompt() == "" and (Controls.hit("use") and _dip.is_empty() or _tapped):
+		if _prompt() == "" and (Controls.hit("use") and _dip.is_empty() or _tapped):
 			_talk = _near
 			if _near == Garage.id():
 				garage.page = ""
@@ -939,7 +968,7 @@ func _converse(me: Body) -> void:
 				runs.ask(_near, -1)
 			else:
 				minds.speak(_near, "greet")
-		elif me.prompt() == "" and people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())) and Controls.hit("enter") and me.arms.raised <= 0.0:
+		elif _prompt() == "" and people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())) and Controls.hit("enter") and me.arms.raised <= 0.0:
 			minds.speak(_near, "pet")
 		return
 	if _near == Garage.id():
@@ -1023,7 +1052,7 @@ func _fingers(me: Body) -> void:
 	var busy := not pockets.mine.is_empty()
 	var was := _dip
 	_dip = {}
-	if (_talk == 0 or busy) and not Controls.phone and me.health > 0.0 and me.mode == Body.Mode.GROUND and (busy or me.prompt() == ""):
+	if (_talk == 0 or busy) and not Controls.phone and me.health > 0.0 and me.mode == Body.Mode.GROUND and (busy or _prompt() == ""):
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 		var least := 1.9
@@ -1074,7 +1103,7 @@ func _dip_prompts(list: Array) -> void:
 	var at := cam.unproject_position(p)
 	if not pockets.mine.is_empty():
 		list.append({"act": "", "text": "GOING THROUGH THEIR POCKETS" if bool(pockets.mine.loose) else "LET GO ON THE GREEN", "hold": false, "at": at})
-	elif players.mine().prompt() == "" and _dip.what != "":
+	elif _prompt() == "" and _dip.what != "":
 		list.append({"act": "use", "text": "GO THROUGH THEIR POCKETS" if bool(_dip.easy) else "HOLD TO LIFT THE " + String(Pockets.table().pockets[_dip.what].name), "hold": true, "at": at})
 
 
@@ -1101,7 +1130,7 @@ func _talk_prompts(list: Array) -> void:
 		return
 	var at := cam.unproject_position(p)
 	if _talk == 0:
-		if players.mine().prompt() == "":
+		if _prompt() == "":
 			if people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())):
 				list.append({"act": "enter", "text": "PET THE DOG", "hold": false, "at": at + Vector2(0, 34)})
 			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and _near != Garage.id() and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
@@ -1167,7 +1196,7 @@ func _choose(me: Body) -> void:
 ## The food cart or the musician in front of us: E buys or tips, held it takes what is in the case.
 func _at_stand(delta: float, me: Body) -> void:
 	_stand = null
-	if stands != null and _talk == 0 and _dip.is_empty() and me.prompt() == "" and me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0 and not Controls.phone and me.choices().is_empty() and not me.arms.armed():
+	if stands != null and _talk == 0 and _dip.is_empty() and _prompt() == "" and me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0 and not Controls.phone and _choices().is_empty() and not me.arms.armed():
 		var s: Stands.Stand = stands.by(me.at())
 		if s != null and ((s.at - me.at()) * Vector3(1, 0, 1)).normalized().dot(Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))) > 0.45:
 			_stand = s
@@ -1196,7 +1225,7 @@ func _ride_along(delta: float, me: Body) -> void:
 	if fares == null:
 		return
 	var ground := me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0
-	if ground and _near == 0 and _talk == 0 and _whom == 0 and me.choices().is_empty() and not me.arms.armed() and (police == null or int(police.me.heat) == 0):
+	if ground and _near == 0 and _talk == 0 and _whom == 0 and _choices().is_empty() and not me.arms.armed() and (police == null or int(police.me.heat) == 0):
 		_cab = fares.in_sight(me.at() + Vector3.UP * me.eye(), -cam.global_basis.z)
 	if _stand != null:
 		_cab = 0
@@ -1266,7 +1295,13 @@ func _tell_story(delta: float, me: Body) -> void:
 		var at := me.at()
 		hud.story.tell(delta, story.me if not busy else {}, at, mark)
 	if not out:
-		hud.hints.watch(delta, _doing(me))
+		_hurt_car -= delta
+		_pulled -= delta
+		_ask_again -= delta
+		if _ask_again <= 0.0:              # nobody needs a hint sooner than this
+			_ask_again = 0.12
+			_does = _doing(me)
+		hud.hints.watch(delta, _does)
 
 
 ## What goes on right now, by the names data/hints.json has a line for.
@@ -1290,7 +1325,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("bike_lean", two and r.car != null and _seated > 14.0 and r.vel.length() > 6.0)
 	add.call("pedal", two and r.car != null and _seated > 8.0 and Cars.Models.pedal(r.model) and not (r.car as Cars.Bike).row.shape.has("stand"))
 	add.call("stick", r != null and r.car != null and r.car.manual() and not (two and Cars.Models.pedal(r.model)))
-	add.call("locked", ground and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("LOCKED")))
+	add.call("locked", ground and _choices().any(func(c: Dictionary) -> bool: return String(c.text).begins_with("LOCKED")))
 	add.call("cold", r != null and r.car != null and r.car.cold and _seated > 0.0)
 	add.call("beeps", r != null and theft_hud.beeping())
 	add.call("dealer", r != null and theft != null and _seated > 0.0 and r.trip == null and r.id != theft.my_car and me.keys.has(r.id))
@@ -1299,10 +1334,11 @@ func _doing(me: Body) -> Dictionary:
 	add.call("ride", controls.riding and r == null and _seated > 0.0)
 	add.call("crash", controls.riding and _hurt_car > 0.0)
 	add.call("low_fuel", r != null and r.car != null and life != null and not Cars.Models.pedal(r.model) and Life.share(r) < 0.15)
-	add.call("flat", ground and me.prompt().contains("SPARE"))
-	add.call("plate", ground and me.prompt().contains("PLATE"))
-	add.call("station", life != null and ground and not life._site_at(me.at()).is_empty())
-	add.call("held", life != null and ground and not life._site_at(me.at()).is_empty() and life._site_at(me.at()).kind == "impound")
+	add.call("flat", ground and _prompt().contains("SPARE"))
+	add.call("plate", ground and _prompt().contains("PLATE"))
+	var site: Dictionary = life._site_at(me.at()) if life != null and ground else {}
+	add.call("station", not site.is_empty())
+	add.call("held", not site.is_empty() and site.kind == "impound")
 	add.call("pocket", not _dip.is_empty() and not bool(_dip.easy))
 	add.call("pockets", pockets != null and not pockets.items.is_empty() and ground)
 	add.call("leans", me.mode == Body.Mode.RIDE and me.spot > 0 and me.arms.armed())
@@ -1327,7 +1363,7 @@ func _doing(me: Body) -> Dictionary:
 	if burglary != null and ground:
 		var in_: Variant = burglary.inside.at(me.at())
 		var theirs: bool = in_ != null and burglary.trespasses(Net.my_peer(), in_)
-		add.call("break_in", not theirs and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).contains("PICK")))
+		add.call("break_in", not theirs and _choices().any(func(c: Dictionary) -> bool: return String(c.text).contains("PICK")))
 		add.call("panel", theirs and burglary.state(in_) != null and int(burglary.state(in_).alarm) == Burglary.A.COUNTS)
 		add.call("burglar", theirs)
 		add.call("swag", not burglary.mine.is_empty() and not theirs)
@@ -1339,15 +1375,13 @@ func _doing(me: Body) -> Dictionary:
 	if vault != null:
 		add.call("basket", not vault.basket.is_empty())
 		add.call("casing", vault.fresh > 0.0)
-		add.call("dial", ground and me.prompt().contains("DIAL"))
+		add.call("dial", ground and _prompt().contains("DIAL"))
 	add.call("map", hud.big.visible)
 	add.call("phone", not hud.phone.on() and not hud.phone.shell.fresh().is_empty())
 	add.call("phone_out", hud.phone.on())
 	add.call("flipper", r != null and me.gear & Theft.Gear.FLIPPER != 0)
 	add.call("rides", feeds != null and feeds.ride != null and not feeds.ride.can.is_empty())
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
-	_hurt_car -= get_process_delta_time()
-	_pulled -= get_process_delta_time()
 	return out
 
 
@@ -1520,7 +1554,8 @@ func _tell_car(delta: float, me: Body) -> void:
 	_seated = _seated + delta if controls.riding else 0.0
 	if controls.cannon and _seated < 12.0:
 		list.append({"act": "fire", "text": "WATER CANNON", "hold": true, "at": Vector2.INF})
-	for c: Dictionary in me.choices():
+	for one: Dictionary in _choices():
+		var c := one.duplicate()          # the list is shared, the place on screen is only ours
 		var at: Vector3 = c.at
 		c.at = Vector2.INF
 		if at != Vector3.INF:

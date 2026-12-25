@@ -998,9 +998,10 @@ func _grabs() -> int:
 
 ## Everything within reach and what the buttons would do with it: [{act (data/controls.json), text, hold, at (world, or
 ## INF: about ourselves)}]. The first one of an act is what a press of it does.
-func choices() -> Array:
+## known: what prompt() has just said, if somebody asked.
+func choices(known: Variant = null) -> Array:
 	var out: Array = []
-	var say := prompt()
+	var say: String = known if known != null else prompt()
 	if mode == Mode.DOWN:
 		return [{"act": "use", "text": say, "hold": true, "at": Vector3.INF}] if say != "" else []
 	if say != "":
