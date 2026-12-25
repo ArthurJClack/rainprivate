@@ -46,12 +46,16 @@ func _shots() -> void:
 	cam.fov = 50.0
 	_quick()
 	var want := OS.get_cmdline_user_args()
-	for p: Array in [["sign", _s_sign], ["crew", _s_crew], ["cop", _s_cop], ["tow", _s_tow], ["crash", _s_crash], ["rage", _s_rage], ["bus", _s_bus], ["fire", _s_fire], ["cannon", _s_cannon], ["night", _s_night]]:
+	for p: Array in _pictures():
 		if want.is_empty() or want.has(p[0]):
 			await (p[1] as Callable).call()
 			_tidy()
 	Game.close_world()
 	get_tree().quit()
+
+
+func _pictures() -> Array:
+	return [["sign", _s_sign], ["crew", _s_crew], ["cop", _s_cop], ["tow", _s_tow], ["crash", _s_crash], ["rage", _s_rage], ["bus", _s_bus], ["fire", _s_fire], ["cannon", _s_cannon], ["night", _s_night]]
 
 
 func _look(a: Vector3, at: Vector3) -> void:

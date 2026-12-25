@@ -12,6 +12,7 @@ const District := preload("res://src/world/district.gd")
 const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
+const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Eyes := preload("res://src/view/eyes.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -193,6 +194,7 @@ var rain := Rain.new()
 var steps := Steps.new()
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
+var birds: Birds = null            # pigeons, gulls and crows
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
@@ -340,6 +342,15 @@ func _ready() -> void:
 	world.add_child(steps)
 	ambience.world = world
 	add_child(ambience)
+	if town != null:
+		birds = Birds.new()
+		birds.world = world
+		birds.cars = cars
+		birds.people = people.shown
+		world.add_child(birds)
+		combat.shot.connect(func(_id: int, _gun: String, from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void: birds.scare(from, 75.0))
+		if liquids != null:
+			liquids.boomed.connect(func(at: Vector3, _power: float) -> void: birds.scare(at, 140.0))
 	guns = GunView.new()
 	guns.world = world
 	guns.combat = combat
@@ -629,6 +640,8 @@ func _process(delta: float) -> void:
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
+	if birds != null:
+		birds.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
