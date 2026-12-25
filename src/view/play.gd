@@ -65,6 +65,7 @@ const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
 const Face := preload("res://src/ui/dash/face.gd")
+const DashSounds := preload("res://src/view/dash_sounds.gd")
 const GpsVoice := preload("res://src/view/gps_voice.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
@@ -103,6 +104,7 @@ var combat: Combat
 var guns: GunView
 var gun_hud := hud.gun
 var crew := Crew.new()
+var dash_sounds := DashSounds.new()
 var gps_voice := GpsVoice.new()
 var lookout := Lookout.new()
 var assist := Assist.new()
@@ -360,6 +362,7 @@ func _ready() -> void:
 	crew.players = players
 	add_child(crew)
 	add_child(gps_voice)
+	add_child(dash_sounds)
 	lookout.players = players
 	lookout.cars = cars
 	lookout.combat = combat
@@ -1218,6 +1221,7 @@ func _tell_car(delta: float, me: Body) -> void:
 		job_hud.tell(delta, me.at(), mark)
 	car_hud.beside = hud.small.rect().end.x
 	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
+	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
 	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
 	hud.radio.beside = hud.cargo.right()
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")

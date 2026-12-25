@@ -8,9 +8,13 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Dash := preload("res://src/ui/dash/dash.gd")
 const GAP := 10.0                  # units to whatever is beside it
+const SHAKES := 2.2                # units it may jump, at most
 
 var dash := Dash.new()
 var beside := 0.0                  # px from the left that the GPS takes
+var _shake := 0.0                  # units it is off its place, and how fast
+var _shake_v := 0.0
+var _vy := 0.0
 var _up := 0.0                     # 0 away .. 1 there
 
 
@@ -35,6 +39,7 @@ func tell(delta: float, r: Cars.Row, first: bool, dark: bool, cold: bool) -> voi
 		if units.x > 0.0 and units.x * k > room:      # big text on a narrow screen
 			k = room / units.x
 		dash.tell(delta, r, k, dark, cold)
+		_jolt(delta, r.vel.y)
 	if not (at_wheel and first):
 		dash.glass_off()
 	dash.visible = _up > 0.0
@@ -42,8 +47,17 @@ func tell(delta: float, r: Cars.Row, first: bool, dark: bool, cold: bool) -> voi
 		var wide := dash.size
 		var x := maxf((size.x - wide.x) * 0.5, beside + GAP * Look.k(self))
 		x = minf(x, size.x - wide.x)
-		dash.position = Vector2(x, size.y - wide.y * smoothstep(0.0, 1.0, _up)).round()
+		dash.position = Vector2(x, size.y - wide.y * smoothstep(0.0, 1.0, _up) + (_shake + SHAKES * 0.5) * Look.k(self)).round()
 	Cost.end(&"car_hud", t0)
+
+
+## Bumps and curbs come through to it.
+func _jolt(delta: float, vy: float) -> void:
+	var dt := minf(delta, 0.05)
+	_shake_v += clampf(vy - _vy, -2.5, 2.5) * 22.0
+	_vy = vy
+	_shake_v += (-_shake * 900.0 - _shake_v * 22.0) * dt
+	_shake = clampf(_shake + _shake_v * dt, -SHAKES * 0.5, SHAKES * 0.5)
 
 
 ## Where it is on the screen, px; nothing while it is away.

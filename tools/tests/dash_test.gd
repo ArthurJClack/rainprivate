@@ -7,6 +7,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Dash := preload("res://src/ui/dash/dash.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const Trinkets := preload("res://src/ui/dash/trinkets.gd")
+const DashSounds := preload("res://src/view/dash_sounds.gd")
 const Icons := preload("res://src/ui/dash/icons.gd")
 const Paint := preload("res://src/ui/dash/paint.gd")
 const Guide := preload("res://src/roads/guide.gd")
@@ -29,6 +30,7 @@ func _go() -> void:
 	await _draws()
 	_devices()
 	_things()
+	_sounds()
 	await _map()
 	_turns()
 	_words()
@@ -158,6 +160,27 @@ func _things() -> void:
 		t.feel(1.0 / 60.0, Vector3.ZERO, Quaternion())
 	check(t.things[0].y == 0.0 and t._still > 0.3 and absf(t.things[0].x) <= 26.0, "until it lies still again")
 	t.queue_free()
+
+
+func _sounds() -> void:
+	var s := DashSounds.new()
+	add_child(s)
+	var reads := Dash.Readings.new()
+	reads.on = true
+	reads.lamps = {"battery": true}
+	for i in 40:
+		s.tell(0.1, 5, "marquess", reads)
+	check(s.clicks == 0 and s.chimes == 0, "what was lit when we got in is no news")
+	for i in 6:
+		reads.lamps = {"battery": true, "left": true} if i % 2 == 0 else {"battery": true}
+		s.tell(0.3, 5, "marquess", reads)
+	check(s.clicks == 6 and s.chimes == 0, "a signal ticks, on and off (%d)" % s.clicks)
+	reads.lamps["fuel"] = true
+	for i in 100:
+		s.tell(0.1, 5, "marquess", reads)
+	check(s.chimes == 1, "a new lamp chimes once (%d)" % s.chimes)
+	s.tell(0.1, 0, "", reads)
+	s.queue_free()
 
 
 static func _apart(a: Color, b: Color) -> float:

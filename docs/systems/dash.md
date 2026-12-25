@@ -15,6 +15,7 @@ In the cockpit the panel on screen goes away: the same dash, needles and all, is
 | `data/gps.json` | the GPS units (case, day and night colors, notes, voice), the words, the places of the button |
 | `src/roads/guide.gd` | turn by turn: what comes next, when to say it, the limit. No view in it. |
 | `src/ui/minimap.gd` | the unit's screen: map, next turn, how far, the limit. On foot the plain small map. |
+| `src/view/dash_sounds.gd` | the relay of the turn signals, a chime for a new lamp |
 | `src/view/gps_voice.gd` | two notes and the computer's own voice |
 
 **A new car** needs a row in `data/dashes.json` with its id; the test says so. No code. A new kind of part is a function `_<kind>` in `face.gd`.
