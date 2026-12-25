@@ -19,6 +19,8 @@ const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vecto
 const NOISE := {"wood": "wood", "sheet_metal": "metal", "glass": "glass", "concrete": "stone", "drywall": "draw"}
 
 const BENT := 70.0                 # m within which a bent post has a mesh of its own; past it, it only leans
+const TALL := 300.0                # m of reach from which a kind gets a simpler mesh for the far ones
+const CLOSE := 90.0                # m: where that one begins
 const HURRY := 4                   # kinds a frame drawn anew because one of them changed
 
 class Kind:
@@ -27,10 +29,12 @@ class Kind:
 	var all: PackedInt32Array      # numbers
 	var many: Array[MultiMesh] = []
 	var nodes: Array[MultiMeshInstance3D] = []      # of each of them
-	var slot: Dictionary = {}      # number -> place in the MultiMesh
+	var away: Array[MultiMesh] = []       # simpler, for untouched ones far off
+	var slot: Dictionary = {}      # number -> place in `many`, or -1 - place in `away`
 	var reach := 100.0
 	var pools: MultiMesh = null
 	var glow: MultiMesh = null     # street lamps: what shines, in the color it has now
+	var far_glow: MultiMesh = null
 	var lit: Dictionary = {}       # number -> place among the pools
 	var cuts: Array = []           # BentMesh.Part of each of `many`, for posts
 	var head := Vector3.ZERO       # where a lamp's light comes from, its own space
@@ -115,14 +119,17 @@ func _ready() -> void:
 	props.spilt.connect(_spilt)
 
 
-## A row of props.json as meshes: [[mesh, name of its material], ...].
-static func pieces_of(row: Dictionary) -> Array:
+## A row of props.json as meshes: [[mesh, name of its material], ...]. plain: no round edges, nothing small.
+static func pieces_of(row: Dictionary, plain: bool = false) -> Array:
 	var out: Array = []
 	var m := Merge.new()
 	for p: Array in row.parts:         # [material, size, middle, color, shine, turn about x, round]
 		var turn := Basis(Vector3.RIGHT, float(p[5])) if p.size() > 5 else Basis()
 		var c: Array = p[3]
-		if p.size() > 6:
+		var size := Props._vec(p[1])
+		if plain and String(p[0]) != "glow" and maxf(size.x, maxf(size.y, size.z)) < 0.3:
+			continue
+		if p.size() > 6 and not (plain and String(p[0]) != "glow"):
 			var a := SoftBox.arrays(Props._vec(p[1]), Color(float(c[0]), float(c[1]), float(c[2])), absf(float(p[4])), p[6])
 			if float(p[4]) < 0.0:      # says itself how bright it is: src/render/painted.gdshader
 				(a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).fill(Vector2(-float(p[4]), -2.0))
@@ -143,6 +150,11 @@ func _build(k: Kind) -> void:
 		if k.row.has("head") and String(p[1]) == "glow":
 			k.glow = k.many[-1]
 		k.nodes.append(get_child(-1))
+	if k.reach >= TALL:
+		for p: Array in pieces_of(k.row, true):
+			k.away.append(_many(p[0], k.all.size(), _material(p[1]), false))
+			if k.glow != null and String(p[1]) == "glow":
+				k.far_glow = k.away[-1]
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -221,7 +233,7 @@ func update(delta: float, eye: Vector3) -> void:
 	_all = false
 	for i: int in props.stirring:
 		var k: Kind = by_id.get(props.list[i][0])
-		if k != null and k.slot.has(i):
+		if k != null and int(k.slot.get(i, -1)) >= 0:
 			var l: Props.Live = props.live.get(i)
 			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _still(i), i)
 	_burn(delta)
@@ -317,6 +329,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 	_eye = eye
 	var had := crooked.keys().filter(func(i: int) -> bool: return props.list[i][0] == k.id) if k.row.has("bend") else []
 	var n := 0
+	var away := 0
 	var lit := 0
 	var ex := eye.x + world.offset_x
 	var ez := eye.z + world.offset_z
@@ -340,11 +353,18 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var xf := _local(props.home[i]) if not known else _still(i)
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
-		_lay(k, n, xf, i if known else -1)
-		for mm: MultiMesh in k.many:
-			mm.set_instance_color(n, Color.WHITE)
-		k.slot[i] = n
-		n += 1
+		if not known and not k.away.is_empty() and dx * dx + dz * dz > CLOSE * CLOSE:
+			for mm: MultiMesh in k.away:
+				mm.set_instance_transform(away, xf)
+				mm.set_instance_color(away, Color.WHITE)
+			k.slot[i] = -1 - away
+			away += 1
+		else:
+			_lay(k, n, xf, i if known else -1)
+			for mm: MultiMesh in k.many:
+				mm.set_instance_color(n, Color.WHITE)
+			k.slot[i] = n
+			n += 1
 		if k.pools != null and (not known or stands(i)):
 			var p: Array = props.list[i]
 			var half := float(k.row.pool[1])
@@ -364,6 +384,8 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			_uncrook(i)
 	for mm: MultiMesh in k.many:
 		mm.visible_instance_count = n
+	for mm: MultiMesh in k.away:
+		mm.visible_instance_count = away
 	if k.pools != null:
 		k.pools.visible_instance_count = lit
 
@@ -386,7 +408,11 @@ func _shine(k: Kind, i: int) -> void:
 	var c := Lamps.color(lamps.all[i], how) if lamps != null and lamps.all.has(i) else Lamps.WARM
 	_shines[i] = how
 	var burns := Color(c.r * how, c.g * how, c.b * how)
-	k.glow.set_instance_color(k.slot[i], burns)
+	var n: int = k.slot[i]
+	if n >= 0:
+		k.glow.set_instance_color(n, burns)
+	elif k.far_glow != null:
+		k.far_glow.set_instance_color(-1 - n, burns)
 	if crooked.has(i):
 		(crooked[i] as Crooked).parts[k.many.find(k.glow)].set_instance_color(0, burns)
 	how *= 0.62 / maxf(c.get_luminance(), 0.3)      # white looks brighter than orange, but lights a street no better

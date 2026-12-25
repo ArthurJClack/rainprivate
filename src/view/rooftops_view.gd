@@ -10,11 +10,14 @@ const Cost := preload("res://src/core/cost.gd")
 const CELL := 64.0
 const STEP := 20.0                 # m the eye moves until the list is gone through again
 const SIDES := 10                  # of a drum
+const CLOSE := 100.0               # m: from there on only the big parts of it
+const SMALL := 0.3                 # m: what has two sides shorter than this is not a big part
 
 class Kind:
 	var reach := 100.0
 	var cells: Dictionary = {}     # Vector2i -> [Transform3D, world]
 	var many: Array[MultiMesh] = []
+	var away: Array[MultiMesh] = []       # the same, simpler, for the far ones
 
 var world: Origin
 var kinds: Array[Kind] = []
@@ -43,6 +46,9 @@ func setup(p_world: Origin, places: Array) -> void:
 	for id: String in by:
 		for part: Array in pieces_of(Roofs.table[id]):
 			(by[id] as Kind).many.append(_many(part[0], int(count[id]), part[1]))
+		for part: Array in pieces_of(Roofs.table[id], true):
+			(by[id] as Kind).away.append(_many(part[0], int(count[id]), part[1]))
+			(get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _ready() -> void:
@@ -54,13 +60,17 @@ func _ready() -> void:
 		_next = kinds.size())
 
 
-## A row of data/rooftops.json as meshes: [[mesh, material], ...].
-static func pieces_of(row: Dictionary) -> Array:
+## A row of data/rooftops.json as meshes: [[mesh, material], ...]. far: without its small parts.
+static func pieces_of(row: Dictionary, far: bool = false) -> Array:
 	var m := Merge.new()
 	for p: Array in row.parts:
+		if far and String(p[0]) != "glow" and _slight(_vec(p[1])):
+			continue
 		var c: Array = p[3]
 		m.box(StringName(p[0]), 0, _vec(p[1]), Transform3D(Basis(Vector3.RIGHT, float(p[6])), _vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[5]), float(p[4])))
 	for d: Array in row.get("drums", []):
+		if far and _slight(Vector3(maxf(float(d[1][0]), float(d[1][1])) * 2.0, maxf(float(d[1][0]), float(d[1][1])) * 2.0, float(d[1][2]))):
+			continue
 		_drum(m, StringName(d[0]), _vec(d[1]), _vec(d[2]), d[3], float(d[4]))
 	var out: Array = []
 	for part: Dictionary in m.commit():
@@ -69,6 +79,10 @@ static func pieces_of(row: Dictionary) -> Array:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
 			out.append([mesh, s[0]])
 	return out
+
+
+static func _slight(size: Vector3) -> bool:
+	return int(size.x < SMALL) + int(size.y < SMALL) + int(size.z < SMALL) > 1
 
 
 ## shape: radius below, radius above, height.
@@ -155,16 +169,25 @@ func _put(k: Kind) -> void:
 	if _from == Vector3.INF:
 		return
 	var n := 0
+	var away := 0
 	var far := k.reach + STEP
 	var here := Vector2(_from.x, _from.z)
 	for x in range(floori((here.x - far) / CELL), floori((here.x + far) / CELL) + 1):
 		for z in range(floori((here.y - far) / CELL), floori((here.y + far) / CELL) + 1):
 			for t: Transform3D in k.cells.get(Vector2i(x, z), []):
-				if Vector2(t.origin.x, t.origin.z).distance_squared_to(here) > far * far:
+				var d := Vector2(t.origin.x, t.origin.z).distance_squared_to(here)
+				if d > far * far:
 					continue
 				var xf := Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
+				if d > CLOSE * CLOSE:
+					for mm in k.away:
+						mm.set_instance_transform(away, xf)
+					away += 1
+					continue
 				for mm in k.many:
 					mm.set_instance_transform(n, xf)
 				n += 1
 	for mm in k.many:
 		mm.visible_instance_count = n
+	for mm in k.away:
+		mm.visible_instance_count = away
