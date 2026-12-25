@@ -127,6 +127,7 @@ func _go() -> void:
 	await _people()
 	await _things()
 	await _through_glass()
+	await _drops_down()
 	await _dragging()
 	await _getting_up()
 	await _hanging_on()
@@ -348,6 +349,22 @@ func _fists() -> void:
 	await _steps(200)
 	check(foe.mode == M.DOWN, "and they lie there for a while")
 	combat.hit.disconnect(note_)
+
+
+## Somebody drops where they stood, and somebody slides by: what is light and close moves, what is further off doesn't.
+func _drops_down() -> void:
+	players.mine().put(Vector3(62, 0.05, 12))
+	await _steps(40)
+	var at := props.place(2).origin
+	props.lay(2, Vector3(70, 0.0, 9), 0.0)
+	await _steps(30)
+	at = props.place(2).origin
+	var id := _someone(at + Vector3(0.75, 0.05, 0))
+	await _steps(10)
+	at = props.place(2).origin
+	combat.knock(id, Vector3(0, 0.3, 0), 0.5)
+	await _steps(60)
+	check(props.place(2).origin.distance_to(at) > 0.05, "somebody dropped beside a box, and it hopped (%.2f m)" % props.place(2).origin.distance_to(at))
 
 
 func _through_glass() -> void:
