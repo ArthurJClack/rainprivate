@@ -259,7 +259,7 @@ func _caught() -> void:
 	cmd.slot = 0
 	await _until(func() -> bool: return notes.any(func(n: Array) -> bool: return n[0] == "arrested"), 120.0)
 	check(notes.any(func(n: Array) -> bool: return n[0] == "arrested"), "they put the cuffs on")
-	check(Wallet.has(1) == 60, "it costs $180 ($%d left)" % Wallet.has(1))
+	check(notes.has(["arrested", 240]) and Wallet.has(1) == 0, "$180 of it is the fine, the rest is evidence ($%d left, %s)" % [Wallet.has(1), notes])
 	check(me.arms.has("harbor_9") == 0, "and the gun")
 	check(lines.any(func(x: Array) -> bool: return Officer.is_one(int(x[0]))), "they say something about it")
 	await _wait(4.0)

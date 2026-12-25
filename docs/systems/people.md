@@ -37,4 +37,4 @@ Far ones carry no gun, cast no shadow and have no mosaic: there is nothing on th
 Tests: `ragdoll` (100 hits on a floor, stairs, a wall and an edge) and `puppet` (200 people, cost, both borders). Both take pictures with `-- shots`: build/shots/fall_*.png, crowd_*.png.
 `shootout` has knockdowns, trips and falls in the real game.
 
-Not here: motion matching (1.8a), which needs recorded clips we don't have, so walking stays by rules. Ragdolls don't push props or each other. Nobody staggers over several steps yet.
+Not here: motion matching (1.8a), which needs recorded clips we don't have, so walking stays by rules. Staggering, cars, tackles and what people do while they fall: docs/systems/tumble.md.

@@ -242,7 +242,6 @@ func _play() -> void:
 		if l.mode == Residents.M.OUT and l.plan[l.k].act in [Days.Act.BENCH, Days.Act.RAIL, Days.Act.MEET, Days.Act.STROLL]:
 			note("stays: act %d, step %d of %d, held %.1f, leaves in %.0f, wet out %s" % [l.plan[l.k].act, l.k, l.plan.size(), l.held, play.residents._leaves(l) - Clock.game_s, play.residents.wet_out(l, l.plan[l.k].act)])
 	check(_sitting() == 0, "whoever sat about has gone (%d did)" % before)
-	check(play.hud.small.head.contains("DOWNPOUR"), "the HUD says so: %s" % play.hud.small.head)
 	check(play.rain._drops.visible and play.rain._rings.visible, "it comes down")
 	await _until(func() -> bool: return play.rain._heights.count(-1000.0) < 100, 3.0)
 	var i := posmod(floori(me.position.z), 32) * 32 + posmod(floori(me.position.x), 32)

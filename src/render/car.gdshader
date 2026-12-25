@@ -11,6 +11,8 @@ uniform vec3 stripe = vec3(0.0);
 uniform vec4 lamps = vec4(0.0);         // head, tail, left, right: 0 .. 1, brakes push the tail to 2
 uniform vec4 more = vec4(0.0);          // reverse, dash light, brake, dirt
 uniform vec4 dials = vec4(0.0);         // speed and revs as a share of the scale, where red starts, fuel
+uniform sampler2D cluster : source_color, filter_linear, repeat_disable;      // the dash of whoever sits at the wheel: src/ui/dash/dash.gd
+uniform float cluster_wide = 0.0;       // how much wider than high it is, 0 = there is none
 global uniform float wetness;
 uniform int dead = 0;                    // lamps that are broken: head left, right, tail left, right
 uniform float blood = 0.0;               // on the front of it
@@ -135,6 +137,12 @@ void fragment() {
 		c = UV.x < 0.5 ? dial(p * 1.08, dials.x, 2.0, 8.0) : dial(p * 1.08, dials.y, dials.z, 9.0);
 		EMISSION = c * mix(0.10, 0.9, extra.y);
 		c = c * 0.6 + 0.006;
+		if (cluster_wide > 0.0) {
+			vec2 q = vec2(UV.x, (UV.y - 0.5) * cluster_wide / 2.54 + 0.5);
+			vec4 seen = q.y >= 0.0 && q.y <= 1.0 ? textureLod(cluster, q, 0.0) : vec4(0.0);
+			EMISSION = seen.rgb * seen.a * mix(0.16, 0.7, extra.y);
+			c = mix(vec3(0.012), seen.rgb * 0.75, seen.a);
+		}
 		rough = 0.5;
 	} else if (what > 8.5) {
 		shine = extra.z * 4.0;

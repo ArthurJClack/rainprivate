@@ -11,6 +11,8 @@ const Combat := preload("res://src/combat/combat.gd")
 const Liquids := preload("res://src/world/liquids.gd")
 const Moving := preload("res://src/world/moving.gd")
 const Props := preload("res://src/props/props.gd")
+const Haul := preload("res://src/actors/haul.gd")
+const Jostle := preload("res://src/actors/jostle.gd")
 const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
@@ -28,6 +30,7 @@ const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const Cash := preload("res://src/economy/cash.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -50,7 +53,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -61,6 +64,8 @@ var left: Persist = null           # what lies about
 var combat: Combat = null
 var cars: Cars = null
 var props: Props = null
+var haul: Haul = null              # who drags whom
+var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
@@ -87,6 +92,7 @@ var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
 var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
+var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
 var holdup: Holdup = null          # stores and who robs them
 var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
 var tow := Tow.new()
@@ -254,6 +260,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			for part: String in ["players", "residents", "minds", "tempers", "security", "burglary", "police", "weather"]:
 				pockets.set(part, get(part))
 			to.add_child(pockets)
+			cash = Cash.new()
+			for part: String in ["combat", "police", "cameras", "burglary", "residents", "loads", "left"]:
+				cash.set(part, get(part))
+			cash.graph = town.graph
+			var around: Array = (places.blocks as Array) + (places.get("props", []) as Array).map(func(p: Array) -> Array: return [p[1], p[3], 0.3]) + (places.seats as Array).map(func(s: Dictionary) -> Array: return [s.x, s.z, 0.5])
+			cash.setup(players, world, inside, around)
+			police.cash = cash
+			if burglary != null:
+				burglary.cash = cash
+			to.add_child(cash)
 			stashes = Stashes.new()
 			stashes.setup(left, loads, places)
 			stashes.inside = interiors
@@ -277,7 +293,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	to.add_child(identity)
 	if residents != null:
 		phone = Phone.new()
-		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity", "vault"]:
+		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity", "vault", "cash"]:
 			phone.set(part, get(part))
 		to.add_child(phone)
 		if story != null:
@@ -298,6 +314,18 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if impound != null:
 		impound.home = tow.home
 	to.add_child(tow)
+	jostle = Jostle.new()
+	jostle.name = "Jostle"
+	jostle.setup(players, combat, props)
+	jostle.residents = residents
+	if tempers != null:
+		jostle.barged.connect(tempers.barged)
+	to.add_child(jostle)
+	haul = Haul.new()
+	haul.name = "Haul"
+	haul.setup(world, players)
+	haul.minds = minds
+	to.add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)
 

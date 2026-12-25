@@ -111,6 +111,12 @@ var efficiency := 0.9
 var tc_k := 0.0           # capacity factor K (rad/s per sqrt(N m)): the impeller takes (w_e / K)^2
 var tc_tr := 2.0          # torque ratio at stall
 var tc_ratio := 1.0       # torque multiplication right now (HUD / benches)
+## An automatic's own brain (auto_box.gd) sets these four every tick. As they stand here the box is Shitbox Rally's: it
+## jumps to the next ratio and locks its converter by a rule of thumb (_tc_locked).
+var tc_lock := -1.0       # the converter's lockup clutch: 0 open .. 1 clamped, -1 = the old rule
+var box_ratio := 0.0      # what turns the turbine right now, final drive included: a shift glides from one gear's to the next's. 0 = the gear's
+var box_share := 1.0      # how much of the turbine's torque gets through while one clutch hands over to the other
+var freewheel := false    # a one-way clutch: the wheels can't turn the engine
 var shift_time := 0.25
 ## What kind of box (car def "gearbox_kind", upgrades.gd gearbox part): "synchro" (every road car's
 ## manual), "dog" (straight-cut dog box: no synchros, takes clutchless shifts, quick, whines),
@@ -218,6 +224,12 @@ func _idle_air() -> float:
 	var on_i := torque_on(idle_rpm)
 	var off_i := torque_off(idle_rpm)
 	return clampf(-off_i / maxf(on_i - off_i, 1.0), 0.0, 1.0)
+
+
+## How full the cylinders get with the pedal there. A throttle is wide open for a slow engine long before the pedal is on
+## the floor: a quarter of the way down is over half of what there is at 1,500 rpm, and about a third near the limiter.
+static func breath(pedal: float, revs: float) -> float:
+	return 1.0 - pow(1.0 - clampf(pedal, 0.0, 1.0), lerpf(3.0, 1.3, clampf(revs, 0.0, 1.0)))
 
 
 func rpm() -> float:
@@ -688,6 +700,10 @@ func npack(b: PackedFloat64Array, n_sub: int, h: float, dt: float, throttle: flo
 	b[NL.C_EFFICIENCY] = efficiency
 	b[NL.C_TC_K] = tc_k
 	b[NL.C_TC_TR] = tc_tr
+	b[NL.C_TC_LOCK] = tc_lock
+	b[NL.C_BOX_RATIO] = box_ratio
+	b[NL.C_BOX_SHARE] = box_share
+	b[NL.C_FREEWHEEL] = 1.0 if freewheel else 0.0
 	b[NL.C_GEAR] = gear
 	b[NL.C_PENDING_GEAR] = pending_gear
 	b[NL.C_SHIFT_TIMER] = shift_timer
@@ -995,7 +1011,7 @@ func step(dt: float, wheels: Array, throttle: float, clutch_pedal: float, auto_c
 	var conv := tc_k > 0.0 and (gear != 0 or (is_shifting() and pending_gear != 0)) and _driven.size() > 0 and not _tc_locked(omega_d)
 	if conv:
 		# An automatic pulls through its shifts (one clutch hands over to the next).
-		g = gear_ratio(pending_gear if is_shifting() else gear)
+		g = gear_ratio(pending_gear if is_shifting() else gear) if box_ratio == 0.0 else box_ratio
 		omega_d = carrier * g
 		e = 0.0
 	# (A converter's "engagement" is its speed ratio: how much of the engine the wheels are keeping up with.)
@@ -1003,9 +1019,19 @@ func step(dt: float, wheels: Array, throttle: float, clutch_pedal: float, auto_c
 	# A cooked clutch slips: capacity fades from 250 C, to about half by 550 C.
 	var fade := clampf(1.0 - (clutch_temp - 250.0) / 600.0, 0.5, 1.0)
 	var capacity := clutch_capacity * e * fade
+	var turbine := 0.0
 	if conv:
 		_converter(omega_d, g)
 		capacity = 0.0
+		turbine = clutch_torque * tc_ratio
+		if tc_lock > 0.0 and g != 0.0:
+			# The lockup clutch beside the oil: what it would take to turn both together, as far as it is clamped.
+			var i_d := inertia_sum / (g * g) + 0.01
+			var inv := dt * (1.0 / engine_inertia + 1.0 / i_d)
+			var hold := (omega_e - omega_d + dt * ((engine_torque - clutch_torque) / engine_inertia - (load_sum / g + turbine) / i_d)) / inv
+			hold = clampf(hold, 0.0 if freewheel else -clutch_capacity * tc_lock, clutch_capacity * tc_lock)
+			clutch_torque += hold
+			turbine += hold
 
 	var tors := torsion and torsion_on and g != 0.0 and inertia_sum > 0.0 and not conv
 	var locked := false
@@ -1034,7 +1060,7 @@ func step(dt: float, wheels: Array, throttle: float, clutch_pedal: float, auto_c
 	if conv:
 		wind = 0.0
 		_wind_v = 0.0
-		shaft_torque = clutch_torque * tc_ratio * g * efficiency
+		shaft_torque = turbine * g * efficiency * box_share
 	elif tors:
 		_wind_step(dt, g, carrier, load_sum, inertia_sum, locked and clutch_torque == cl0)
 	else:
@@ -1105,6 +1131,8 @@ func _converter(omega_d: float, g: float) -> void:
 		var f := 1.0 if sr < TC_COUPLE else clampf((1.0 - sr) / (1.0 - TC_COUPLE), 0.0, 1.0)
 		clutch_torque = pow(we / tc_k, 2.0) * f
 		tc_ratio = lerpf(tc_tr, 1.0, clampf(sr / TC_COUPLE, 0.0, 1.0))
+	elif freewheel:
+		clutch_torque = 0.0
 	else:
 		# Overrun: the wheels drive the engine through the oil (engine braking, weaker).
 		var sr2 := clampf(we / maxf(omega_d, 1.0), 0.0, 1.0)
@@ -1115,7 +1143,7 @@ func _converter(omega_d: float, g: float) -> void:
 ## Lockup: in the top two gears (3rd and up), once the turbine turns past 1400 rpm, the converter's
 ## clutch locks it solid (no slip losses on the highway). Below that it's the fluid coupling.
 func _tc_locked(omega_d: float) -> bool:
-	return gear >= gears.size() - 1 and gear >= 3 and omega_d > 1400.0 * RPM_TO_RAD and not is_shifting()
+	return tc_lock < 0.0 and gear >= gears.size() - 1 and gear >= 3 and omega_d > 1400.0 * RPM_TO_RAD and not is_shifting()
 
 
 ## The shafts' wind-up over this substep, once the clutch (and the lash) have settled what goes

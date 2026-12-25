@@ -14,6 +14,7 @@ const Replay := preload("res://src/core/replay.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
+const Shapes := preload("res://src/vehicles/car/hull.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
@@ -42,6 +43,8 @@ const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 t
 const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
+const Hull := preload("res://src/vehicles/hull.gd")
+const EJECT := 17.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
@@ -149,6 +152,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Hull.here = []
 	Net.quick.off(&"drive")
 	Net.calls.off(&"car_state")
 	Net.calls.off(&"car_back")
@@ -462,10 +466,13 @@ func _physics_process(dt: float) -> void:
 	if drives != _mine:
 		_change(drives)
 	_near(dt)
+	Hull.here = near_
 	bumps.step(dt)
 	bodywork.step(dt)
 	for r: Row in near_:
 		_run(r, dt)
+		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
+			r.car.draft = _wake(r)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
 		if r.at.y < 7.0:
 			flood.call(&"step", r, world.offset_x, world.offset_z, dt, players.bodies)
@@ -640,6 +647,8 @@ func _make(r: Row) -> void:
 	else:
 		c = Car.new()
 		c.setup(Models.spec(r.model), Ids.number_of(r.id))
+	if not Models.bike(r.model):
+		c.fit_box(r.model)
 	c.name = "Car%d" % Ids.number_of(r.id)
 	c.manual_mode = bool(Models.row(r.model).get("manual_mode", false))
 	c.set_meta(&"material", "sheet_metal")
@@ -718,9 +727,29 @@ func _run(r: Row, dt: float) -> void:
 	_follow(r, c, dt)
 
 
+## How much of the air the car ahead takes for this one.
+func _wake(r: Row) -> float:
+	var v := r.vel.length()
+	if v < 12.0:
+		return 0.0
+	var ahead := r.vel / v
+	var right := ahead.cross(Vector3.UP)
+	var most := 0.0
+	var nose := -float(Models.row(r.model).shape.nose)
+	for o: Row in near_:
+		var to := o.at - r.at
+		var along := to.dot(ahead)
+		if o == r or along <= 0.0 or along > 50.0 or absf(to.y) > 3.0:
+			continue
+		var s: Dictionary = Models.row(o.model).shape
+		most = maxf(most, Car.wake_of(maxf(along - nose - float(s.back), 0.5), to.dot(right), float(s.width), o.vel.dot(ahead) / v))
+	return most
+
+
 ## From following to being simulated here, with the speed it had.
 func _let_loose(r: Row) -> void:
 	var c := r.car
+	Shapes.guard(c, ours(r))
 	c.freeze = false
 	c.set_physics_process(true)
 	c.wake()
@@ -1191,12 +1220,22 @@ func _threw(r: Row, why: String, vel: Vector3) -> void:
 	_off_with(r, why, vel)
 
 
+## A car whose physics are ours came to a stop much too fast. l: m/s, its own space. Whoever isn't held by anything goes on
+## through the windshield.
+func crashed(r: Row, l: Vector3) -> void:
+	var dv := l.length()
+	if dv < EJECT or l.z < dv * 0.75 or r.pilot != null or r.riders.is_empty() and not r.npc:
+		return
+	var before := r.vel - Basis(r.q) * l
+	_threw(r, "glass", before * 0.6 + Vector3.UP * 2.2)
+
+
 func _claims_off(from: int, d: Array) -> void:
 	if not Net.is_host() or d.size() != 3 or not d[0] is int or not d[1] is String or not d[2] is Vector3:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and String(d[1]) != "glass" or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1209,8 +1248,10 @@ func _off_with(r: Row, why: String, vel: Vector3) -> void:
 	for seat: int in r.riders.keys():
 		came_off.emit(r, int(r.riders[seat]), vel, why)
 	if r.npc:
+		var was := r.vel
 		r.vel = vel
 		bail(r)
+		r.vel = was if why == "glass" else vel
 		came_off.emit(r, 0, vel, why)
 
 
