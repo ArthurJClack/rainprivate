@@ -22,6 +22,7 @@ class Bullet:
 	var age := 0.0
 	var shooter := 0
 	var gun := ""
+	var harm := 1.0                # of what the round does in somebody, times
 	var pellet := 0
 	var seed_ := 0
 	var skips := 0

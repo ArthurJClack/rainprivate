@@ -5,6 +5,7 @@ extends Node
 ##   charge   somebody runs into somebody: they stumble, or go down if it comes from behind. A jump takes both to the ground
 ##   bowl     somebody thrown takes others along
 ##   thing    a trash can, a crate, a cone with some speed on it
+##   thump    somebody comes down hard: what stands about there jumps, what is light breaks, a hood has a dent
 ##   crowd    people who have bodies don't stand inside each other
 
 const Players := preload("res://src/actors/players.gd")
@@ -19,6 +20,9 @@ const APART := 0.46                # m they keep, with bodies
 const AGAIN := 50                  # steps until the same two count again
 const FREE := 40                   # steps somebody's own throw can't hit them
 const PERSON := 75.0               # kg
+const THUMP := 3.6                 # m/s of a landing from which anything notices
+const Hull := preload("res://src/vehicles/hull.gd")
+const Dents := preload("res://src/vehicles/dents.gd")
 const SOFT := ["drywall"]           # cardboard, bags and foam never bruise
 
 signal barged(id: int, by: int)    # somebody was run into, on their feet still or not
@@ -31,6 +35,7 @@ var hits: Dictionary = {}          # what came of it, for the debug page and tes
 var _row: Dictionary = {}
 var _met: Dictionary = {}          # Vector2i(hash) -> step from which it counts again
 var _step := 0
+var _went: Dictionary = {}         # who is off their feet -> [m/s a step ago, the car they lay on]
 
 
 func setup(p_players: Players, p_combat: Combat, p_props: Props) -> void:
@@ -55,10 +60,13 @@ func _physics_process(_dt: float) -> void:
 		var v := b.velocity * Vector3(1, 0, 1)
 		var speed := v.length()
 		if b.mode == Body.Mode.DOWN:
+			_lands(id, b)
 			if speed > 3.6:
 				_bowl(id, b, v, people)
 			if speed > 1.0 and not players.bodies.values().has(b):
 				props.walked_into(b)
+		elif _went.has(id):
+			_went.erase(id)
 		elif speed > float(_row.run) and b.mode in [Body.Mode.GROUND, Body.Mode.AIR]:
 			_charge(id, b, v, people)
 	for i: int in props.stirring:
@@ -69,6 +77,9 @@ func _physics_process(_dt: float) -> void:
 		for k: Vector2i in _met.keys():
 			if int(_met[k]) < _step:
 				_met.erase(k)
+		for id: int in _went.keys():
+			if not people.has(id):
+				_went.erase(id)
 	Cost.end(&"jostle", t0)
 
 
@@ -142,6 +153,43 @@ func _bowl(id: int, b: Body, v: Vector3, people: Dictionary) -> void:
 			combat.stagger(o[0], way * meets * 0.6, 0.6)
 		b.velocity -= way * meets * 0.4
 		_count("bowled")
+
+
+## Off their feet: on the ground or on a car, how hard?
+func _lands(id: int, b: Body) -> void:
+	var was: Array = _went.get(id, [b.velocity, 0])
+	var on := Hull.under(Hull.here, b.at()) if props.cars != null else {}
+	var r: Object = on.get("row") if on.has("up") else null
+	if r != null and int(was[1]) != int(r.id):
+		var v := (was[0] as Vector3) - (on.vel as Vector3)
+		if v.length() > THUMP:
+			var back := (r.xf() as Transform3D).affine_inverse()
+			var p := back * (b.at() + Vector3.UP * float(on.up))
+			var way := (back.basis * v.normalized() + Vector3.DOWN).normalized()
+			props.cars.bodywork.deal(r, Dents.crash(r.model, p, way, clampf(v.length() * 0.45, 2.3, 6.5), 0.45))
+			_count("dented")
+	elif r == null and b.landed > THUMP:
+		_thump(b.at(), b.landed)
+	_went[id] = [b.velocity, int(r.id) if r != null else 0]
+
+
+## v: m/s they came down with.
+func _thump(at: Vector3, v: float) -> void:
+	for i: int in props.about(at, 2.0):
+		var l: Props.Live = props.live.get(i)
+		if l == null or l.holder != 0 or props._bolted(l):
+			continue
+		var p := props.place(i).origin
+		var to := (p - at) * Vector3(1, 0, 1)
+		var far := maxf(to.length() - l.half, 0.0)
+		if far > 1.1 or absf(p.y - at.y) > 0.8:
+			continue
+		var k := 1.0 - far / 1.1
+		if far < 0.35 and float(l.row.break) > 0.0 and 0.5 * PERSON * v * v * 0.3 > float(l.row.break):
+			props.smash(i, to.normalized() * v * 0.3)
+		else:
+			props.shove(i, (to.normalized() * 0.7 + Vector3.UP * 0.6) * minf(v * 0.4, 3.0) * k * minf(l.body.mass, 40.0))
+		_count("thumped")
 
 
 func _thing(i: int, people: Dictionary) -> void:

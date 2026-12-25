@@ -487,6 +487,15 @@ func give(peer: int, x: Array) -> void:
 	_tell(peer)
 
 
+## Host: they put that on, there and then; what was in its place goes home.
+func dress(peer: int, x: Array) -> void:
+	var d := _of(peer)
+	var w := PackedByteArray(d.wear)
+	_swap(d, w, x.duplicate())
+	d.wear = Array(w)
+	_tell(peer)
+
+
 func give_to(key: String, x: Array) -> void:
 	if _all.has(key):
 		(_all[key].closet as Array).append(x.duplicate())

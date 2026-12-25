@@ -387,6 +387,10 @@
 		{"rect": [4400, -800, 5100, 800], "n": 350}
 	],
 	"lots": {
+		"old_mill_3_0_e_2": {"use": "shop", "brand": "gunworks"},
+		"northgate_1_2_w_0": {"use": "shop", "brand": "northline_arms"},
+		"stadiums_1_1_w_4": {"use": "shop", "brand": "northline_arms"},
+		"greenvale_2_0_e_2": {"use": "shop", "brand": "valley_gunworks"},
 		"old_mill_2_0_w_1": {"use": "gas", "brand": "ridgeline"},
 		"old_mill_2_3_w_2": {"use": "charge", "brand": "volta"},
 		"campus_1_2_w_2": {"use": "charge", "brand": "volta"},
