@@ -477,6 +477,7 @@ func _ready() -> void:
 		players.spots.taken = _taken
 		speech = Speech.new()
 		speech.people = people
+		speech.fleet = fleet
 		world.add_child(speech)
 		minds.said.connect(speech.say)
 		minds.petted.connect(func(id: int, who: int) -> void: people.dogs.pet(id, who, Minds.PETS))
@@ -1203,6 +1204,13 @@ func _ride_along(delta: float, me: Body) -> void:
 	if _cab != 0 and Controls.hit("use"):
 		fares.wave(_cab)
 		controls.nod(1)
+	if Controls.held("social") and not Controls.phone:
+		var says: Array = fares.says()
+		for i in says.size():
+			if Controls.hit("say_%d" % (i + 1)):
+				fares.speak(says[i][0])
+				controls.nod(1)
+				break
 	fares.head_for(lookout.goal())
 	fares.dark = maxf(float(fares.dark) - delta, 0.0)
 	_hold_on = _hold_on + delta if fares.can_skip() and Controls.held("use") else 0.0
@@ -1223,6 +1231,13 @@ func _fare_prompts(list: Array, me: Body) -> void:
 	if r == null or not Cars.fare(r, me.spot):
 		return
 	var meter: Array = fares.cab
+	if not meter.is_empty() and Controls.held("social"):
+		var says: Array = fares.says()
+		for i in says.size():
+			add.call("say_%d" % (i + 1), says[i][1])
+		return
+	if not meter.is_empty() and (_seated < 14.0 or Controls.held("wheel")):
+		add.call("social", "TALK", true)
 	if not meter.is_empty() and lookout.goal() == Vector3.INF and not hud.big.visible:
 		add.call("map", "WHERE TO")
 	if fares.can_skip() and (_seated < 14.0 or Controls.held("wheel") or _hold_on > 0.0):

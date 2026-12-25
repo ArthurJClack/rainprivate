@@ -71,8 +71,15 @@ func _s_in() -> void:
 	play.crew.marks[1] = to
 	await _wait(6.0)
 	await _keep("in")
+	play.fares.speak("chat")
+	Input.action_press(&"p_social")
+	await _wait(0.9)
+	await _keep("talk")
+	Input.action_release(&"p_social")
 	play.controls.first_person = true
 	await _wait(0.5)
+	play.fares.speak("chat")
+	await _wait(0.8)
 	await _keep("in_first")
 	play.controls.first_person = false
 
