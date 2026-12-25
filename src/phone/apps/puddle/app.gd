@@ -152,7 +152,7 @@ func _soon(what: Callable) -> void:
 
 ## Something nobody said lately.
 func _new_one(list: Array) -> String:
-	var left := list.filter(func(t: String) -> bool: return not t in _said)
+	var left := list.filter(func(t: String) -> bool: return not t in _said and not _posts().any(func(p: Array) -> bool: return String(p[3]) == t))
 	var out := pick(left if not left.is_empty() else list, _dice)
 	_said.append(out)
 	if _said.size() > 30:

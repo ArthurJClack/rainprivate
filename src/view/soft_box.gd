@@ -6,12 +6,13 @@ const FACES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.B
 
 
 ## how: m the edges are rounded, all of them; or [axis, m]: just the ones along "x", "y" or "z", half its width makes it round.
+## A third number is how wide it still is at the far end of that axis: 0 a point, 1 as wide as here.
 static func arrays(size: Vector3, color: Color, shine: float, how: Variant) -> Array:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var idx := PackedInt32Array()
 	if how is Array:
-		_rolled(size, String(how[0]), float(how[1]), v, n, idx)
+		_rolled(size, String(how[0]), float(how[1]), float(how[2]) if (how as Array).size() > 2 else 1.0, v, n, idx)
 	else:
 		_pillow(size * 0.5, float(how), v, n, idx)
 	var c := PackedColorArray()
@@ -39,8 +40,8 @@ static func _pillow(h: Vector3, r_: float, v: PackedVector3Array, n: PackedVecto
 		var hu := absf(h.dot(up))
 		var hs := absf(h.dot(side))
 		var at := v.size()
-		var us := [-hu, -hu + r * 0.42, -hu + r, hu - r, hu - r * 0.42, hu]
-		var ss := [-hs, -hs + r * 0.42, -hs + r, hs - r, hs - r * 0.42, hs]
+		var us := _rows(hu, r)
+		var ss := _rows(hs, r)
 		for u: float in us:
 			for s: float in ss:
 				var p := f * absf(h.dot(f)) + up * u + side * s
@@ -48,17 +49,33 @@ static func _pillow(h: Vector3, r_: float, v: PackedVector3Array, n: PackedVecto
 				var out := (p - q).normalized()
 				v.append(q + out * r)
 				n.append(out)
-		for i in 5:
-			for j in 5:
-				var k := at + i * 6 + j
-				idx.append_array([k, k + 6, k + 1, k + 1, k + 6, k + 7])
+		var wide := ss.size()
+		for i in us.size() - 1:
+			for j in wide - 1:
+				var k := at + i * wide + j
+				idx.append_array([k, k + wide, k + 1, k + 1, k + wide, k + wide + 1])
 
 
-static func _rolled(size: Vector3, axis: String, r_: float, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
+## Where a face is cut across: its two edges in steps, finer on what is big, and no empty strip between edges that meet.
+static func _rows(half: float, r: float) -> Array[float]:
+	var out: Array[float] = [-half]
+	if r >= 0.09:
+		out.append(-half + r * 0.42)
+	out.append(-half + r)
+	if half - r > 0.002:
+		out.append(half - r)
+	if r >= 0.09:
+		out.append(half - r * 0.42)
+	out.append(half)
+	return out
+
+
+static func _rolled(size: Vector3, axis: String, r_: float, taper: float, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
 	var turn: Basis = ALONG[axis]      # its y runs along the axis
 	var h := Vector3(absf(size.dot(turn.x)), absf(size.dot(turn.y)), absf(size.dot(turn.z))) * 0.5
 	var r := minf(r_, minf(h.x, h.z))
-	var steps := 4
+	var steps := 2 if r < 0.05 else (3 if r < 0.13 else 4)      # nobody counts the sides of a pole
+	var tilt := (1.0 - taper) * minf(h.x, h.z) / maxf(h.y * 2.0, 0.001)
 	var rim: Array[Vector3] = []
 	var out: Array[Vector3] = []
 	for corner in 4:
@@ -71,15 +88,15 @@ static func _rolled(size: Vector3, axis: String, r_: float, v: PackedVector3Arra
 	var m := rim.size()
 	for y: float in [-h.y, h.y]:
 		for k in m:
-			v.append(turn * (rim[k] + Vector3(0, y, 0)))
-			n.append(turn * out[k])
+			v.append(turn * (rim[k] * (taper if y > 0.0 else 1.0) + Vector3(0, y, 0)))
+			n.append(turn * (out[k] + Vector3(0, tilt, 0)).normalized())
 	for k in m:
 		var l := (k + 1) % m
 		idx.append_array([k, l, m + k, m + k, l, m + l])
 	for y: float in [-h.y, h.y]:
 		var at := v.size()
 		for k in m:
-			v.append(turn * (rim[k] + Vector3(0, y, 0)))
+			v.append(turn * (rim[k] * (taper if y > 0.0 else 1.0) + Vector3(0, y, 0)))
 			n.append(turn * Vector3(0, signf(y), 0))
 		for k in range(1, m - 1):
 			idx.append_array([at, at + k, at + k + 1] if y > 0.0 else [at, at + k + 1, at + k])
