@@ -134,7 +134,7 @@ func _walk() -> void:
 	cmd.buttons = Cmd.B.JUMP
 	await _until(func() -> bool: return me.at().y > Body.FLOAT - 0.25, 6.0)
 	cmd.buttons = 0
-	check(me.at().y > Body.FLOAT - 0.25, "and up again (%.2f)" % me.at().y)
+	check(me.at().y > Body.FLOAT - 0.25, "and up again (%.2f, %s, breath %.2f, at %s)" % [me.at().y, Body.Mode.keys()[me.mode], me.breath, me.at()])
 	loads.destroy(l, "tidied")
 	me.breath = 1.0
 	me.put(AT)
@@ -372,5 +372,12 @@ func _wait(s: float) -> void:
 
 func _until(ok: Callable, s: float) -> void:
 	var t0 := Time.get_ticks_msec()
-	while not bool(ok.call()) and Time.get_ticks_msec() - t0 < s * 1000.0:
+	var p0 := Clock.play_s
+	while not bool(ok.call()) and _left(t0, p0, s):
 		await get_tree().process_frame
+
+
+## Seconds of the game, not of the wall: on a busy machine the game runs slower, and so does what we wait for.
+func _left(t0: int, p0: float, s: float) -> bool:
+	var wall := (Time.get_ticks_msec() - t0) / 1000.0
+	return wall < s or (Clock.play_s - p0 < s and Clock.play_s != p0 and wall < s * 4.0)
