@@ -552,6 +552,54 @@ func _curb() -> void:
 		o.keep = false
 
 
+## Somebody with a long way to go gets on, and somebody who is out of sight gets off.
+func _riders(p: Ways.Piece, s: float, r: Cars.Row) -> void:
+	var residents: Node = play.residents
+	var riders: RefCounted = residents.riders
+	check(riders._halts.has(r.trip), "it is known who takes it")
+	if not riders._halts.has(r.trip):
+		return
+	var h: RefCounted = riders._halts[r.trip]
+	var way: Array = p.at(s)
+	var right: Vector3 = (way[1] as Vector3).cross(Vector3.UP)
+	check((h.door - way[0]).dot(right) > 1.0 and h.door.distance_to(way[0]) < 5.0, "its door is at the curb")
+	h.off = 0
+	h.on.clear()
+	var far: RefCounted = null
+	var near: RefCounted = null
+	for l: RefCounted in residents.lives:
+		if not riders._walks(l) or residents.close.has(l.one.id):
+			continue
+		if far == null and riders._to_go(l, h.door) > 250.0 and riders._stop_for(l, h.door) != Vector3.INF:
+			far = l
+		elif near == null and l != far:
+			near = l
+	check(far != null and near != null, "two on their way")
+	if far == null or near == null:
+		return
+	# One comes along the sidewalk.
+	var goal: int = far.plan[far.k].place
+	riders._put(far, h.door + (way[1] as Vector3) * -9.0 + right)
+	h.on.append(far)
+	riders._waits[far] = h
+	h.to[far] = riders._stop_for(near, h.door) if riders._stop_for(near, h.door) != Vector3.INF else (way[0] as Vector3) + Vector3(900, 0, 0)
+	residents._follow(far, PackedVector3Array([far.at, h.door]), PackedInt64Array(), PackedVector3Array())
+	far.fled = true
+	var was: int = riders.stats.on
+	check(residents.out.has(far.one.id) and far.at.distance_to(h.door) > 5.0, "somebody hurries to it")
+	var got: bool = await _when(func() -> bool: return int(riders.stats.on) > was, 14.0)
+	check(got and far.at.distance_to(h.door) > 50.0 and far.plan[far.k].place == goal, "gets on, and is off to the same place (%.0f m away)" % far.at.distance_to(h.door))
+	check(h.on.is_empty() and riders._waits.is_empty(), "nobody is left standing")
+	# And one of those who are out of sight gets off.
+	near.pts = PackedVector3Array([near.at, h.door + right * 20.0])
+	near.due = 0
+	near.at = h.door + Vector3(400, 0, 300)
+	was = riders.stats.off
+	if (r.trip as Traffic.Trip).rest > 0.0:
+		var ok: bool = riders._get_off(h)
+		check(ok and int(riders.stats.off) == was + 1, "somebody gets off")
+
+
 func _bus() -> void:
 	var stops: Dictionary = town.traffic.bus_stops
 	note("%d lanes with bus stops" % stops.size())
@@ -569,6 +617,7 @@ func _bus() -> void:
 		var got: bool = await _when(func() -> bool: return (r.trip as Traffic.Trip).rest > 0.0, 30.0)
 		check(got and r.at.distance_to(p.at(s)[0]) < 3.0, "it does (%.1f m off)" % r.at.distance_to(p.at(s)[0]))
 		var at := r.at
+		await _riders(p, s, r)
 		got = await _when(func() -> bool: return r.at.distance_to(at) > 12.0, 40.0)
 		var t: Traffic.Trip = r.trip
 		check(got, "and goes on (%s)" % ["" if got else ["off the rails"] if t == null else [t.v, t.rest, t.errand, t.stuck, t.s, t.piece.length, t.side]])

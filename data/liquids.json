@@ -1,15 +1,15 @@
 {
-	"_schema": "Liquids that spill (src/world/spill.gd, liquids.gd). film = mm that stay behind before any of it runs on (thick stuff more), flow = % of the slope's difference that moves in a step of 0.2 s, dry = ml a 0.5 m square loses to the air in 5 s, soak = to soft ground, grip = share of a tire's grip left on it, slip = m/s from which people fall in it (0 never), color [r, g, b] sRGB, clear = 0 .. 1 how much one sees through, burn = ml a burning square eats in a step (0: doesn't burn), flash = steps until a burning square lights the next one, catch = share of bullets that light it, stains = stays as a stain. barrels: what is in the barrels that stand about, [kind, how many of 100]. drum = liters in one.",
+	"_schema": "Liquids that spill (src/world/spill.gd, liquids.gd). film = mm that stay behind before any of it runs on (thick stuff more), flow = % of the slope's difference that moves in a step of 0.2 s, dry = ml a 0.5 m square loses to the air in 5 s, soak = to soft ground, grip = share of a tire's grip left on it, slip = m/s from which people fall in it (0 never), color [r, g, b] sRGB, clear = 0 .. 1 how much one sees through, burn = ml a burning square eats in a step (0: doesn't burn), flash = steps until a burning square lights the next one, rain = share of burning squares that a downpour puts out in a s, catch = share of bullets that light it, stains = stays as a stain. barrels: what is in the barrels that stand about, [kind, how many of 100]. drum = liters in one.",
 	"rows": {
 		"water": {"film": 1.2, "flow": 45, "dry": 14, "soak": 90, "grip": 0.8, "slip": 0, "color": [0.20, 0.22, 0.23], "clear": 0.55, "burn": 0},
-		"gas": {"film": 1.0, "flow": 48, "dry": 9, "soak": 40, "grip": 0.72, "slip": 0, "color": [0.24, 0.20, 0.13], "clear": 0.5, "burn": 2, "flash": 1, "catch": 0.35},
-		"diesel": {"film": 1.6, "flow": 34, "dry": 2, "soak": 30, "grip": 0.45, "slip": 6.0, "color": [0.17, 0.13, 0.07], "clear": 0.35, "burn": 2, "flash": 6, "catch": 0.03},
-		"oil": {"film": 2.6, "flow": 16, "dry": 0, "soak": 14, "grip": 0.28, "slip": 4.0, "color": [0.045, 0.036, 0.028], "clear": 0.05, "burn": 2, "flash": 11, "catch": 0.01, "stains": true},
+		"gas": {"film": 1.0, "flow": 48, "dry": 9, "soak": 40, "grip": 0.72, "slip": 0, "color": [0.24, 0.20, 0.13], "clear": 0.5, "burn": 2, "flash": 1, "rain": 0.04, "catch": 0.35},
+		"diesel": {"film": 1.6, "flow": 34, "dry": 2, "soak": 30, "grip": 0.45, "slip": 6.0, "color": [0.17, 0.13, 0.07], "clear": 0.35, "burn": 2, "flash": 6, "rain": 0.06, "catch": 0.03},
+		"oil": {"film": 2.6, "flow": 16, "dry": 0, "soak": 14, "grip": 0.28, "slip": 4.0, "color": [0.045, 0.036, 0.028], "clear": 0.05, "burn": 2, "flash": 11, "rain": 0.08, "catch": 0.01, "stains": true},
 		"coolant": {"film": 1.2, "flow": 42, "dry": 8, "soak": 60, "grip": 0.7, "slip": 0, "color": [0.12, 0.42, 0.20], "clear": 0.4, "burn": 0},
 		"blood": {"film": 1.5, "flow": 22, "dry": 2, "soak": 30, "grip": 0.8, "slip": 0, "color": [0.25, 0.018, 0.014], "clear": 0.1, "burn": 0, "stains": true},
 		"paint": {"film": 3.2, "flow": 13, "dry": 3, "soak": 10, "grip": 0.5, "slip": 4.5, "color": [0.12, 0.30, 0.52], "clear": 0.0, "burn": 0, "stains": true},
 		"beer": {"film": 1.2, "flow": 44, "dry": 12, "soak": 80, "grip": 0.8, "slip": 0, "color": [0.55, 0.36, 0.10], "clear": 0.5, "burn": 0},
-		"embers": {"film": 9.0, "flow": 1, "dry": 0, "soak": 0, "grip": 1.0, "slip": 0, "color": [0.05, 0.045, 0.04], "clear": 0.1, "burn": 4, "flash": 4, "catch": 0}
+		"embers": {"film": 9.0, "flow": 1, "dry": 0, "soak": 0, "grip": 1.0, "slip": 0, "color": [0.05, 0.045, 0.04], "clear": 0.1, "burn": 4, "flash": 4, "rain": 0.3, "catch": 0}
 	},
 	"barrels": [["gas", 26], ["diesel", 16], ["oil", 16], ["paint", 12], ["water", 14], ["beer", 6], ["", 10]],
 	"drum": 60

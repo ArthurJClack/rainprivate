@@ -318,6 +318,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	liquids.setup(world, players, combat, cars, props)
 	liquids.loads = loads
 	liquids.minds = minds
+	liquids.weather = weather
 	liquids.residents = residents
 	if loads != null:
 		loads.bags.fuel = liquids

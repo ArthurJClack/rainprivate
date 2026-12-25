@@ -812,6 +812,8 @@ func _converse(me: Body) -> void:
 				runs.ask(_near, -1)
 			else:
 				minds.speak(_near, "greet")
+		elif me.prompt() == "" and people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())) and Controls.hit("enter") and me.arms.raised <= 0.0:
+			minds.speak(_near, "pet")
 		return
 	if _near == Garage.id():
 		for i in garage.options().size():
@@ -832,7 +834,7 @@ func _converse(me: Body) -> void:
 				_talk = 0
 				return
 		return
-	for i in range(1, Minds.SAYS.size()):
+	for i in range(1, Minds.LISTED):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
 
@@ -973,6 +975,8 @@ func _talk_prompts(list: Array) -> void:
 	var at := cam.unproject_position(p)
 	if _talk == 0:
 		if players.mine().prompt() == "":
+			if people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())):
+				list.append({"act": "enter", "text": "PET THE DOG", "hold": false, "at": at + Vector2(0, 34)})
 			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and _near != Garage.id() and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
 		return
 	if Runs.is_one(_near) or Cast.is_one(_near):
@@ -980,7 +984,7 @@ func _talk_prompts(list: Array) -> void:
 		for i in what.size():
 			list.append({"act": "say_%d" % (i + 1), "text": what[i], "hold": false, "at": at})
 		return
-	for i in range(1, Minds.SAYS.size()):
+	for i in range(1, Minds.LISTED):
 		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
 
 

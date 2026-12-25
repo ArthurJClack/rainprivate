@@ -1352,6 +1352,8 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0
 				_arm(side, _at[B.HIPS] + Vector3(s * 0.025, 0.02, -0.19), Vector3(s, -0.8, 0.2))
+		MORE + 8:                      # stroking a dog
+			_arm(1, _at[B.HIPS] + Vector3(0.05 + 0.02 * sin(_time * 5.0), 0.02, -0.46 + 0.09 * sin(_time * 5.0)), Vector3(0.8, -0.6, 0.3))
 		MORE + HAULS:                  # somebody under the arms
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

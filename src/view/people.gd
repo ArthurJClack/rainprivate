@@ -77,6 +77,9 @@ func update(delta: float) -> void:
 		look.merge(first)
 		if fleet != null and me.mode == Body.Mode.RIDE:
 			fleet.sit(look, me.ride, me.spot, me.way_t)
+		dogs.note(my_id, look.at, me.velocity.length() if me.mode != Body.Mode.RIDE else 0.0, look.raised)
+		if dogs.pets(my_id):
+			_pets(look)
 		crowd.show_one(my_id, look, _outfit, true)
 		if glass != null and own() != null and own().glass == null:
 			own().glass = glass
@@ -244,10 +247,22 @@ func _other(id: int, tick: float, delta: float) -> void:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)
 	if marks.has(id):
 		look.mark = marks[id]
+	if shown.has(id) and mode != Body.Mode.RIDE:
+		dogs.note(id, at, (look.vel as Vector3).length(), look.raised)
+	if dogs.pets(id):
+		_pets(look)
 	crowd.show_one(id, look, _outfit)
 	if x[4] & Players.WITH_DOG != 0 and shown.has(id):
 		var n: Person = shown[id]
 		dogs.show_one(id, at, yaw, look.vel, n.position + n.basis * n.hand_at(0), delta)
+
+
+## Down to the dog, a hand on its back.
+static func _pets(look: Dictionary) -> void:
+	if int(look.mode) == Body.Mode.GROUND and (look.vel as Vector3).length() < 0.4 and not bool(look.raised):
+		look.stance = Body.Stance.CROUCH
+		look.gesture = 15
+		look.way = 8 / 255.0
 
 
 func _name(id: int, n: Person) -> void:
