@@ -14,6 +14,7 @@ const STEEL := Color(0.22, 0.23, 0.24)
 
 static var _d: Dictionary = {}
 static var _faces: Dictionary = {}
+static var _bulb_parts: Dictionary = {}
 
 var m: Merge
 var n: Vector3
@@ -490,10 +491,20 @@ func _bulbs(at: Vector3, wide: float, high: float) -> void:
 	var ny := maxi(int(high / 0.24), 2)
 	for k in nx + 1:
 		for e: float in [-0.5, 0.5]:
-			_glow(Vector3(0.055, 0.055, 0.05), at + right * (float(k) / nx - 0.5) * wide + Vector3.UP * e * high, Color(1.0, 0.82, 0.5), 4.5 if k % 2 == 0 else 2.6)
+			_bulb(at + right * (float(k) / nx - 0.5) * wide + Vector3.UP * e * high, k % 2 == 0)
 	for k in range(1, ny):
 		for e: float in [-0.5, 0.5]:
-			_glow(Vector3(0.055, 0.055, 0.05), at + right * e * wide + Vector3.UP * (float(k) / ny - 0.5) * high, Color(1.0, 0.82, 0.5), 4.5 if k % 2 == 0 else 2.6)
+			_bulb(at + right * e * wide + Vector3.UP * (float(k) / ny - 0.5) * high, k % 2 == 0)
+
+
+## Drawn once and repeated: some signs have a hundred.
+func _bulb(at: Vector3, bright: bool) -> void:
+	var key: StringName = &"bulb" if bright else &"bulb_dim"
+	if not _bulb_parts.has(key):
+		var one := Merge.new()
+		one.box(&"glow", C.PROPS, Vector3(0.055, 0.055, 0.05), Transform3D.IDENTITY, Color(1.0, 0.82, 0.5), Vector2(4.5 if bright else 2.6, 0.0))
+		_bulb_parts[key] = one.commit()[0].surfaces
+	m.copy(key, C.PROPS, _bulb_parts[key], Transform3D(turn, at))
 
 
 ## The same tools turned to one side of a sign that is seen from both.

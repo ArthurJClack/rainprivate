@@ -6,6 +6,8 @@ live upstairs are upstairs.
 - `src/interiors/plan.gd` works a room out from its address (use, name, width, depth, height, seed): static, no nodes, no Game, the same on every
   machine, about 8 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
   `pieces.json` every piece of furniture as boxes, with where one stands to use it and what there may be to take. A new kind of shop is a row there.
+- `src/interiors/decor.gd` adds what hangs on walls and ceilings, lies in corners and stands on the counter, from `data/interiors/decor.json`: looks only, nobody
+  bumps into it, with its own dice, so a new row never moves furniture. Every kind of room at a glance: `res://tools/shots/kits.tscn`.
 - The bake (`buildings.gd`) cuts the front open: a real door, real panes, `places.rooms` with kind "plan", inner doors in `places.gates`, and a hole
   in the ground below (`map_source.gd` `holes`). Behind the panes a painted picture of the room (`backdrop.gdshader`) that disappears closer than 26 m.
 - `interiors.gd` makes the rooms within 46 m of a player (host: of every player) and drops them at 54 m. It also has the keys: shops are open while

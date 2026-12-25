@@ -62,7 +62,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
-2.9 population 2,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
+2.9 population 3,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
 2.10 what is left behind stays: guns, the dead, car parts, holes, loose bricks (docs/systems/persist.md; test `persist`).
 2.11 liquids and fire: spills, leaking barrels and cars, gas trails, explosions, jerrycans (docs/systems/liquids.md; test `liquids`; `liquids.spill(kind, at, ml)`, `liquids.blast(at, power, who)`).
 2.12 masks, helmets, unknown suspects, fake papers (docs/systems/identity.md; test `identity`; `Masks.cover(id)`, `identity.strange`).
@@ -73,4 +73,5 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.17 hospitals, jail, death, newcomers, visitors (docs/systems/lifecycle.md; test `lifecycle`; `residents.send_away(l, why, until)`; slots from `folk.locals` on are visitors).
 2.18 who people are: bodies, hair, walks, habits, taste, voices, minds, life stories, dogs (docs/systems/generator.md; test `generator`; everything comes out of `one.n` through src/pop/generator.gd, `Gen.told` holds age and salt).
 2.19 store security: three tiers, back doors with pins, codes, wires, recorders, safes, guards, shoplifting, the Jotter app (docs/systems/store_security.md; test `store`; `StoreRules.tier/has`, `Room.spot([x, z])` knows the stairs).
+2.22 rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `kits.tscn`, `signs.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

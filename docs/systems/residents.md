@@ -1,10 +1,10 @@
 # Residents
 
-2,000 people live and work in the whole city (`halloway`), 300 in the small one, always the same ones for a world seed: as many as the doors make room for,
+3,000 people live and work in the whole city (`halloway`), 300 in the small one, always the same ones for a world seed: as many as the doors make room for,
 `people`, `doors` and `most` in `templates.json`. The host works out all of them, with or without a player of its own.
 
 **Who** (`src/pop/folk.gd`, rows in `data/pop/templates.json` and `names.json`)
-- Each has a slot (0 to 1999, `Folk.TURN` has room for 4096) and a turn: who has lived there before them. The id is made of both, and so are name, age, home, job, shift, pay,
+- Each has a slot (0 to 2999, `Folk.TURN` has room for 4096) and a turn: who has lived there before them. The id is made of both, and so are name, age, home, job, shift, pay,
   car, gun, traits, friends and clothes. Nothing of that is saved, only the turns.
 - Homes are real front doors within `far` of the job: a day is 48 minutes, so a long walk to work eats the evening.
 - Someone who dies is gone for good. Two days later somebody new has the home and the job (`Game.state.people`: `turns`, `gone`).
@@ -30,7 +30,7 @@ from the road graph and `places.json` (0.1 s). `places.blocks` from the bake is 
 **Online**: near ones go out through `Game.people` like players, only when a guess from the last word would be 7 cm (real) or 30 cm (light) off. Clothes come
 from the id.
 
-**Cost**, on the slow test machine: 2,000 people 0.3 ms a tick with nobody near, 1.0 ms p95 with eight players all over town, 0.8 KB/s to the busiest of them.
+**Cost**, on the slow test machine: 2,000 people (it was 2,000 then) 0.3 ms a tick with nobody near, 1.0 ms p95 with eight players all over town, 0.8 KB/s to the busiest of them.
 Loading works out everybody's day on all cores.
 
 Tests: `pop2k` (the whole city: a week at 150 times the speed with nobody stuck, eight players, bytes), `pop` (a whole week: sleep, shops on time, tiers, crosswalks, crowds, flight; `-- near` and `-- ways` for parts), `city` (the real game: shot, run over,
