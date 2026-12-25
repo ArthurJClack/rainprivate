@@ -26,8 +26,9 @@ Tests: `bumps`, `clutter`. Pictures: `around.tscn -- around_alley around_fire ar
 
 ## Sidewalks and streets
 
-How they are made and how they wear follows the standard plans of Seattle and Portland, a city's list of sidewalk defects, and the federal manual on
-pavement distress. What each part of the picture stands for:
+Read for this: the federal manual on pavement distress (cracks, wheel tracks, patches), Vancouver WA's list of sidewalk defects (heaves over 1/2 inch, cracks,
+spalling, ponding, slopes of 1 in 12) and Seattle's page on roadway pavement. Sizes of scoring, slabs, gutters and domes are common practice from memory,
+not measured off a city's standard plans. What each part of the picture stands for:
 
 | in the city | in the game |
 |---|---|
