@@ -39,6 +39,7 @@ func _hull() -> void:
 		if cs is CollisionShape3D:
 			remove_child(cs)
 			cs.free()
+	set_meta(&"guards", [])            # the bars were among them: hull.gd
 	var t: Dictionary = row.trailer
 	var ride := float(row.shape.ride)
 	var wide := float(row.shape.width)
