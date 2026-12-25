@@ -1,12 +1,12 @@
 extends "res://tools/shots/rules.gd"
 ## The bus and cabs: build/shots/rides_*.png. Names after -- take just those.
-##   godot --path . res://tools/shots/rides.tscn -- [wave in bus inside]
+##   godot --path . res://tools/shots/rides.tscn -- [wave in first bus inside]
 
 const Fares := preload("res://src/traffic/fares.gd")
 
 
 func _pictures() -> Array:
-	return [["wave", _s_wave], ["in", _s_in], ["bus", _s_ride.bind(false)], ["inside", _s_ride.bind(true)]]
+	return [["wave", _s_wave], ["in", _s_in], ["first", _s_first], ["bus", _s_ride.bind(false)], ["inside", _s_ride.bind(true)]]
 
 
 func _keep(s: String) -> void:
@@ -76,10 +76,20 @@ func _s_in() -> void:
 	await _wait(0.9)
 	await _keep("talk")
 	Input.action_release(&"p_social")
+
+
+## What the driver says, from the back seat.
+func _s_first() -> void:
+	var r: Cars.Row = await _cab()
+	play.fares.wave(r.id)
+	await _when(func() -> bool: return r.trip.rest > 0.0, 30.0)
+	me._get_in(r.id, 3)
+	await _when(func() -> bool: return me.way_t >= 1.0, 5.0)
+	_own_view()
 	play.controls.first_person = true
-	await _wait(0.5)
-	play.fares.speak("chat")
-	await _wait(0.8)
+	await _wait(5.0)
+	play.speech.say(r.id, "I don't ask what's in the bag. That's my whole secret.", 60.0)       # slow pictures take longer than they talk
+	await _wait(0.3)
 	await _keep("in_first")
 	play.controls.first_person = false
 

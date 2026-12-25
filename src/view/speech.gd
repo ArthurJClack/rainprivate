@@ -30,6 +30,8 @@ func say(id: int, text: String, s: float) -> void:
 		l = Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
+		l.render_priority = 21         # after windshields, which show what was drawn before them
+		l.outline_render_priority = 20
 		l.font = Look.FONT
 		l.font_size = 48
 		l.outline_size = 14
@@ -69,8 +71,11 @@ func _put(id: int, l: Label3D) -> void:
 	if people._at.has(id):
 		l.position = (people._at[id][0] as Vector3) + Vector3.UP * 2.0
 		return
-	var seat := fleet.drawn(id) * (Models.seats((fleet.cars.rows[id] as Fleet.Cars.Row).model)[0].at as Vector3)
-	l.position = seat + Vector3.UP * (1.75 if seat.distance_to(_eye) > 2.4 else 1.3)      # from in there: under the roof
+	var seat: Vector3 = Models.seats((fleet.cars.rows[id] as Fleet.Cars.Row).model)[0].at
+	var xf := fleet.drawn(id)
+	l.position = xf * seat + Vector3.UP * 1.75
+	if l.position.distance_to(_eye) < 2.4:       # from in there: by the mirror
+		l.position = xf * Vector3(0.0, seat.y + 0.88, seat.z - 0.75)
 
 
 func _there(id: int) -> bool:
