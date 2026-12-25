@@ -14,6 +14,7 @@ const HASH := 4.0
 const LANE_OUT := 14.0             # m a ramp's end lies from the middle of its half of the freeway, for the first bit
 const RAMP := 270.0                # m
 const RAMP_WIDTH := 5.0
+const SPAN := 16.0                 # m on both sides of the middle that swing up: src/world/drawbridge.gd
 const BOXES := ["a5432f", "2f5d8a", "3d6b4f", "b8862f", "8d9396", "6b3a5a", "c46a2c", "40474d"]      # shipping lines
 const CROPS := {"tulips": ["c22f3a", "e0b32e", "b0489a", "e8e2d4"], "berries": ["2f4a26", "3a5a2c"], "hay": []}
 
@@ -397,8 +398,46 @@ func _link(l: Dictionary) -> void:
 	g.add_edge(a, on, cls, _spaced(pa, deck[0], 20.0), more)
 	var over := more.duplicate()
 	over.merge({"deck": l.deck, "frames": true}, true)
-	g.add_edge(on, off, cls, _smooth(deck, 10.0), over)
+	var way := _smooth(deck, 10.0)
+	if String(l.name).ends_with("Bridge"):
+		way = _opens(l, way, over)
+	g.add_edge(on, off, cls, way, over)
 	g.add_edge(off, b, cls, _spaced(deck[deck.size() - 1], pb, 20.0), more.duplicate())
+
+
+## The middle of a bridge that opens is left out of the road: src/world/drawbridge.gd puts it in. Straight on both sides of the
+## middle, so that the two halves lie flush with what is around them.
+func _opens(l: Dictionary, way: PackedVector3Array, more: Dictionary) -> PackedVector3Array:
+	var mid := _v(l.via[2])
+	var first := -1
+	var last := 0
+	for k in way.size():
+		if _flat(way[k] - mid).length() < SPAN - 0.1:
+			first = k if first < 0 else first
+			last = k
+	var a := _out(way[first - 1], way[first], mid)
+	var b := _out(way[last + 1], way[last], mid)
+	var out := way.slice(0, first)
+	out.append_array([a, mid, b])
+	out.append_array(way.slice(last + 1))
+	more.span = [mid.x, mid.z, SPAN]
+	if not s.places.has("bridges"):
+		s.places.bridges = []
+	s.places.bridges.append({"name": l.name, "a": [a.x, a.y, a.z], "mid": [mid.x, mid.y, mid.z], "b": [b.x, b.y, b.z], "half": float(more.width) * 0.5, "walk": more.walk})
+	return out
+
+
+## Where the way from p (outside) to q (inside) is SPAN from the middle.
+static func _out(p: Vector3, q: Vector3, mid: Vector3) -> Vector3:
+	var lo := 0.0
+	var hi := 1.0
+	for k in 20:
+		var t := (lo + hi) * 0.5
+		if _flat(p.lerp(q, t) - mid).length() > SPAN:
+			lo = t
+		else:
+			hi = t
+	return p.lerp(q, lo)
 
 
 ## Straight on the map, with the slope eased in and out.
@@ -1057,6 +1096,8 @@ func _bridges() -> void:
 			var floor_y: float = ground.call(q.x, q.z)
 			if gone < 30.0 or q.y - floor_y < 4.2 or _road_at(q.x, q.z) == 1:
 				continue
+			if e.has("span") and Vector2(q.x - float(e.span[0]), q.z - float(e.span[1])).length() < SPAN + 8.0:
+				continue               # that is where the ships go
 			gone = 0.0
 			if e.name == f.name and q.x > float(f.pontoons[0]) and q.x < float(f.pontoons[1]):
 				continue
@@ -1080,7 +1121,14 @@ func _bridges() -> void:
 				_box("concrete", Vector3(5.0, 30.0, 6.0), Vector3(at.x, mid.y - 7.0, at.z), pale, turn)
 				_box("facade", Vector3(4.4, 4.0, 5.0), Vector3(at.x, mid.y + 10.0, at.z), Color(0.1, 0.2, 0.17, 1.0), turn, Merge.Class.ALWAYS, Vector2(2.5, 3.0))
 				_box("paint", Vector3(5.4, 0.5, 6.4), Vector3(at.x, mid.y + 12.2, at.z), Color(0.08, 0.15, 0.13), turn)
-			_box("paint", Vector3(0.7, 1.9, 34.0), mid + turn.x * a * 8.6 + Vector3.UP * 0.2, Color(0.1, 0.24, 0.2), turn)
+		for b: Dictionary in s.places.get("bridges", []):
+			if b.name != l.name:
+				continue
+			for q: Array in [b.a, b.b]:    # the end of the fixed part, to be seen when the halves are up
+				var at := _v(q)
+				var off := _flat(at - mid).normalized()
+				_box("concrete", Vector3((float(b.half) + float(b.walk) + 0.3) * 2.0, 2.4, 0.5), at + off * 0.26 - Vector3.UP * 1.24, Color(0.5, 0.5, 0.48), turn)
+				_box("paint", Vector3(float(b.half) * 2.0, 0.05, 0.3), at + off * 0.15 + Vector3.UP * 0.005, Color(0.3, 0.3, 0.28), turn)
 
 
 ## Its frames keep off the streets below, and it ends in tunnels.

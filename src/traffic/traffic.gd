@@ -98,6 +98,7 @@ var pace := 1.0                    # times that in this weather
 var time := 0.0                    # s, what the lights go by
 var eyes := PackedVector3Array()   # where players are
 var _on: Dictionary = {}           # piece -> its trips, the first in front
+var shut: Dictionary = {}          # piece -> m along it where a bridge is up: nobody past that
 var _held: Dictionary = {}         # turn -> how many have it
 var _next_id := 1
 var _bag: Array = []
@@ -542,6 +543,8 @@ func _move(t: Trip, dt: float) -> void:
 			arrived.emit(t)
 	if t.goal == -2.0:
 		acc = -HARD
+	if not shut.is_empty() and shut.has(p) and t.s < float(shut[p]) - t.length * 0.5 + 1.5:
+		acc = minf(acc, _follow(v, 0.0, maxf(float(shut[p]) - t.s - t.length * 0.5 + GAP, 0.05)))
 	if not t.errand.is_empty():
 		acc = minf(acc, _stop_for(t, v, dt))
 	if not trouble.is_empty() and t.wild < 0.0:
@@ -576,6 +579,24 @@ func _move(t: Trip, dt: float) -> void:
 			return
 	_let_go(t)
 	_place(t, dt)
+
+
+## Lanes that go through a place are closed there, `back` m before it, or open again.
+func close(at: Vector3, back: float, on: bool) -> void:
+	for p in ways.lanes:
+		if p.turn or p.pts.is_empty():
+			continue
+		for k in p.pts.size() - 1:
+			var a := p.pts[k]
+			var ab := p.pts[k + 1] - a
+			var t := clampf((at - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+			var off := a + ab * t - at
+			if absf(off.y) < 4.0 and Vector2(off.x, off.z).length() < 9.0:
+				if on:
+					shut[p] = maxf(p.cum[k] + ab.length() * t - back, 0.0)
+				else:
+					shut.erase(p)
+				break
 
 
 ## The lists are in order of who is in front: past somebody who stands there means past them in the list too.
