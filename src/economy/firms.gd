@@ -18,6 +18,7 @@ const Wallet := preload("res://src/economy/wallet.gd")
 const Bank := preload("res://src/economy/bank.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Life := Residents.Life
+const Folk := preload("res://src/pop/folk.gd")
 const TABLE := "res://data/economy/firms.json"
 const DESK := 5                    # what near() in store_security.gd says for the counter of one's own shop
 const DAY := 86400.0
@@ -39,6 +40,8 @@ var taken: Dictionary = {}         # shop's number -> name of whoever has it, on
 var mine: Dictionary = {}          # our own: shop's number -> what the host says about it
 var signs: Dictionary = {}         # shop's number -> [what its owner had written over it, lettering, colors], on every machine
 var fresh: Dictionary = {}         # door -> true: it changed hands lately, on every machine
+var willing: Array = []            # our own: who said they would work for us, [slot, name, what they are like, $ in advance]
+var _willing: Dictionary = {}      # host: peer -> slots of those, the last one first
 var _rows: Dictionary = {}         # host: place id -> {key, name, price, since, day, today, dirty, open, was, ups, more, till, shut, seen, log, ask, next}
 var _of: Dictionary = {}           # place id -> Vault.Place
 var _dice: RandomNumberGenerator
@@ -66,6 +69,7 @@ func _ready() -> void:
 	Clock.tick.connect(_tick)
 	Net.player_ready.connect(_welcome)
 	Net.player_left.connect(_left)
+	vault.minds.offers = _offered
 	Events.shop_robbed.connect(_robbed)
 	Events.bank_pulled.connect(_pulled)
 	_count()
@@ -82,6 +86,7 @@ func _exit_tree() -> void:
 	Clock.tick.disconnect(_tick)
 	Net.player_ready.disconnect(_welcome)
 	Net.player_left.disconnect(_left)
+	vault.minds.offers = Callable()
 	Events.shop_robbed.disconnect(_robbed)
 	Events.bank_pulled.disconnect(_pulled)
 
@@ -193,8 +198,128 @@ func _peer_of(key: String) -> int:
 
 ## Works behind its counter, whether they are there right now or not.
 func clerk_of(p: Vault.Place) -> String:
-	var staff: Array = vault.residents.folk.staff.get(p.room.door, [])
-	return vault.residents.folk.all[int(staff[0])].name if not staff.is_empty() else "Somebody"
+	if not Net.is_host():
+		var there: Array = (mine.get(p.i, {}) as Dictionary).get("staff", [])
+		return there[0][1] if not there.is_empty() else "Somebody"
+	var staff := _staff(p)
+	return staff[0].name if not staff.is_empty() else "Somebody"
+
+
+## Host: everybody at its counter. Whoever guards the door is sent by somebody else.
+func _staff(p: Vault.Place) -> Array[Folk.One]:
+	var out: Array[Folk.One] = []
+	var folk := vault.residents.folk
+	for slot: int in folk.staff.get(p.room.door, []):
+		if not folk.all[slot].job.get("guard", false):
+			out.append(folk.all[slot])
+	return out
+
+
+# --------------------------------------------------------------------------------------------------------------- who works there
+## What anybody can see of them. That somebody helps themselves to the till comes out later.
+static func like(o: Folk.One) -> String:
+	var out: Array[String] = ["%d" % o.age]
+	for t: String in table().staff.like:
+		var x: Array = table().staff.like[t]
+		var v := float(o.traits[t])
+		if v > 0.6:
+			out.append(String(x[0]))
+		elif v < 0.4:
+			out.append(String(x[1]))
+	return ", ".join(out)
+
+
+## Times the takings, for how they are with people.
+func charm(p: Vault.Place) -> float:
+	var staff := _staff(p)
+	if staff.is_empty():
+		return 1.0
+	var sum := 0.0
+	for o in staff:
+		sum += float(o.traits.social)
+	return lerpf(float(table().staff.friendly[0]), float(table().staff.friendly[1]), sum / staff.size())
+
+
+## $ they want to see before they start.
+func advance(o: Folk.One) -> int:
+	return maxi(roundi(vault.residents.folk.table().jobs[0].pay[0] * float(table().staff.advance) * lerpf(0.8, 1.5, float(o.traits.greedy)) / 10.0) * 10, 10)
+
+
+## A player offers work to somebody on the street: what they say to that.
+func _offered(peer: int, l: Life, liked: float) -> String:
+	var line := "job_yes"
+	var row: String = l.one.title
+	if not _rows.values().any(func(r: Dictionary) -> bool: return Wallet.key_of(peer) in _keys(r)):
+		return ""
+	if l.one.work >= 0:
+		line = "job_has"
+	elif liked < -0.25:
+		line = "job_no"
+	elif l.one.slot >= vault.residents.folk.locals:
+		line = "job_new"
+	elif row == "retired":
+		line = "job_old"
+	else:
+		var list: Array = _willing.get_or_add(peer, [])
+		list.erase(l.one.slot)
+		list.push_front(l.one.slot)
+		list.resize(mini(list.size(), int(table().staff.list)))
+		_tell(peer)
+		if phone != null:
+			phone.buzz(peer, "swapline", l.one.name, "Would work for you", ["go", "shop_staff", _own_of(peer)])
+	return vault.minds.talk.line(l.one.slot, line)
+
+
+## The shop of theirs closest to them.
+func _own_of(peer: int) -> int:
+	var best := -1
+	var least := INF
+	for id: String in _rows:
+		var p: Vault.Place = _of.get(id)
+		if p != null and has(peer, p):
+			var d := p.room.at.distance_squared_to((vault.players.bodies[peer] as Body).at())
+			if d < least:
+				least = d
+				best = p.i
+	return best
+
+
+## One of those who would takes the place of somebody who works there.
+func hire(peer: int, p: Vault.Place, new: int, old: int) -> bool:
+	var folk := vault.residents.folk
+	if not has(peer, p) or not (_willing.get(peer, []) as Array).has(new) or folk.all[new].work >= 0 or not _staff(p).any(func(o: Folk.One) -> bool: return o.slot == old):
+		return false
+	var a := vault.residents.lives[new]
+	var b := vault.residents.lives[old]
+	if a.mode in [Residents.M.GONE, Residents.M.BODY] or not Bank.pay(peer, advance(a.one), "%s: %s" % [name_of(p), a.one.name]):
+		return false
+	vault.residents.trade(a, b)
+	for list: Array in _willing.values():
+		list.erase(new)
+	((_rows[p.id] as Dictionary).get("short", {}) as Dictionary).erase(old)
+	vault.minds.say(a, vault.minds.talk.line(new, "job_start"))
+	vault.minds.say(b, vault.minds.talk.line(old, "fired"))
+	vault.minds.deed_seen("favor", a, peer, 0.95)
+	vault.minds.deed_seen("fired", b, peer, 0.95)
+	buzz_all(p, name_of(p), "%s works here now, %s doesn't" % [a.one.name, b.one.name])
+	for other: int in vault.players.bodies:
+		_tell(other)
+	return true
+
+
+## What went from the till into a pocket. They remember who; the owner only sees who was there.
+func _skim(p: Vault.Place, r: Dictionary, sum: int) -> int:
+	var t: Dictionary = table().staff
+	var out := 0
+	for o in _staff(p):
+		if float(o.traits.honest) < float(t.steals) and _dice.randf() < float(t.odds):
+			var some := roundi(sum * _between(t.takes))
+			if some > 0:
+				out += some
+				o.cash += some
+				var short: Dictionary = r.get_or_add("short", {})
+				short[o.slot] = int(short.get(o.slot, 0)) + 1
+	return mini(out, sum)
 
 
 func note(peer: int, text: String) -> void:
@@ -486,17 +611,22 @@ func rate(p: Vault.Place, r: Dictionary) -> float:
 	for u: String in r.ups:
 		if float(r.ups[u]) == 0.0 or float(r.ups[u]) > Clock.game_s:
 			out *= float(table().ups[u].more)
+	out *= charm(p)
 	return out * float(r.more) if float(r.till) > Clock.game_s else out
 
 
 ## They count the till, and it goes to the bank.
 func _settle(p: Vault.Place, r: Dictionary) -> void:
 	var sum := maxi(roundi(float(r.today)), 0)
+	var gone := _skim(p, r, sum)
+	sum -= gone
 	var clean := roundi(int(r.dirty) * (1.0 - float(table().tax)))
 	if sum + clean > 0:
 		var each := (sum + clean) / _keys(r).size()
 		_pay_all(p, sum + clean, name_of(p))
 		buzz_all(p, name_of(p), "$%d today" % each if each == sum + clean else "$%d today, $%d of it yours" % [sum + clean, each])
+		if gone > 0:
+			buzz_all(p, name_of(p), "The till is $%d short" % gone)
 		(r.log as Array).push_front(sum + clean)
 		(r.log as Array).resize(mini((r.log as Array).size(), KEEPS))
 	r.today = 0.0
@@ -625,6 +755,7 @@ func _welcome(peer: int) -> void:
 func _left(peer: int) -> void:
 	_said.erase(peer)
 	_in.erase(peer)
+	_willing.erase(peer)
 
 
 ## What everybody may know, and what only they do.
@@ -640,8 +771,13 @@ func _tell(peer: int) -> void:
 			r.head = heads(peer, _of[id])
 			r.crew = (r.get("crew", []) as Array).map(func(c: Array) -> Array: return [c[1], String(c[0]) == Wallet.key_of(peer)])
 			r.today = maxi(int(float(r.today) / 5.0) * 5, 0)
+			var short: Dictionary = r.get("short", {})
+			r.staff = _staff(_of[id]).map(func(o: Folk.One) -> Array: return [o.slot, o.name, like(o), int(short.get(o.slot, 0)), o.shift.x, o.shift.y])
 			own[(_of[id] as Vault.Place).i] = r
-	var now := [taken, fresh, own, signs]
+	var may: Array = (_willing.get(peer, []) as Array).map(func(slot: int) -> Array:
+		var o := vault.residents.folk.all[slot]
+		return [slot, o.name, like(o), advance(o)])
+	var now := [taken, fresh, own, signs, may]
 	var text := str(now)
 	if _said.get(peer, "") != text:
 		_said[peer] = text
@@ -656,4 +792,5 @@ func _told(_from: int, x: Array) -> void:
 		_rename()
 		_doors_for = -1
 	mine = x[2]
+	willing = x[4]
 	changed.emit()

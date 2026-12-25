@@ -84,7 +84,7 @@ func _own(p: Vault.Place, r: Dictionary) -> Dictionary:
 			var x: Dictionary = a.yes if yes else a.no
 			var sum := Firms.cost(p, float(x.get("cost", 0.0)))
 			out.append(button(String(x.say) + (", %s" % money(sum) if sum > 0 else (", +%s" % money(-sum) if sum < 0 else "")), ["ask", "shop_say", [p.i, yes]], int(phone.apps.cedar.sum) < sum))
-	out.append(line(firms().clerk_of(p), "Behind the counter", _state(p, r) if float(r.shut) <= Clock.game_s else "Closed"))
+	out.append(line("Staff", ", ".join((r.staff as Array).map(func(x: Array) -> String: return x[1])), _state(p, r) if float(r.shut) <= Clock.game_s else "Closed", ["go", "shop_staff", p.i], not firms().willing.is_empty()))
 	if int(r.dirty) > 0:
 		out.append(line("In the books", "Clean at closing time", "%s of %s" % [money(int(r.dirty)), money(Firms.books(p))]))
 	var days: Array = r.log
@@ -134,6 +134,44 @@ func share(arg: Variant) -> Dictionary:
 	return {"title": "Who?", "empty": "Nobody else is around.", "rows": _others().map(func(q: int) -> Dictionary: return line(phone.name_of(q), "", ">", ["ask", "shop_share", [p.i, q]]))}
 
 
+func staff(arg: Variant) -> Dictionary:
+	var p := _place(arg)
+	if p == null or firms() == null or not firms().mine.has(p.i):
+		return {}
+	var out: Array = []
+	for x: Array in firms().mine[p.i].staff:
+		out.append(line(String(x[1]), String(x[2]), "%s to %s" % [_clock(x[4]), _clock(x[5])], ["go", "shop_post", [p.i, x[0]]]))
+		if int(x[3]) > 0:
+			out.append(words("The till was short %s with %s behind the counter." % ["once" if int(x[3]) == 1 else "%d times" % int(x[3]), String(x[1]).get_slice(" ", 0)]))
+	out.append(head("Would work for you"))
+	for x: Array in firms().willing:
+		out.append(line(String(x[1]), String(x[2]), ""))
+	if firms().willing.is_empty():
+		out.append(words("Nobody yet. Ask people on the street."))
+	return {"title": Firms.name_of(p), "rows": out}
+
+
+static func _clock(h: float) -> String:
+	var k := posmod(floori(h), 24)
+	return "%d %s" % [posmod(k - 1, 12) + 1, "am" if k < 12 else "pm"]
+
+
+## Who should have that one's place?
+func post_(arg: Variant) -> Dictionary:
+	var p := _place((arg as Array)[0]) if arg is Array and (arg as Array).size() == 2 else null
+	if p == null or firms() == null or not firms().mine.has(p.i):
+		return {}
+	var who: Array = (firms().mine[p.i].staff as Array).filter(func(x: Array) -> bool: return x[0] == arg[1])
+	if who.is_empty():                 # not any more
+		return staff(p.i)
+	var out: Array = [big(String(who[0][1]), String(who[0][2])), head("Give the job to")]
+	for x: Array in firms().willing:
+		out.append(line(String(x[1]), String(x[2]), money(int(x[3])), ["ask", "shop_hire", [p.i, x[0], arg[1]]] if int(phone.apps.cedar.sum) >= int(x[3]) else []))
+	if firms().willing.is_empty():
+		out.append(words("Ask people on the street if they want a job."))
+	return {"title": Firms.name_of(p), "rows": out}
+
+
 ## Nobody sells a shop by pressing one button too many.
 func sure(arg: Variant) -> Dictionary:
 	var p := _place(arg)
@@ -150,7 +188,9 @@ func pages() -> Array:
 	if not list.is_empty():
 		out.append(["shop", (list[0] as Vault.Place).i])
 	for i: int in firms().mine:
-		out.append_array([["shop", i], ["shop_sell", i]])
+		out.append_array([["shop", i], ["shop_sell", i], ["shop_staff", i]])
+		for x: Array in firms().mine[i].staff:
+			out.append(["shop_post", [i, x[0]]])
 		if bool(firms().mine[i].head) and not _others().is_empty():
 			out.append(["shop_share", i])
 	return out
@@ -164,6 +204,10 @@ func asked(peer: int, does: String, arg: Variant) -> void:
 		var q := _place((arg as Array)[1]) if arg is Array and (arg as Array).size() == 2 else null
 		if q != null:
 			firms().write(peer, q, phone.clean((arg as Array)[0]))
+		return
+	if does == "shop_hire":            # [which shop, who, instead of whom]
+		if arg is Array and (arg as Array).size() == 3 and arg[1] is int and arg[2] is int and _place(arg[0]) != null:
+			firms().hire(peer, _place(arg[0]), arg[1], arg[2])
 		return
 	var two: Array = arg if arg is Array and (arg as Array).size() == 2 else [arg, null]
 	var p := _place(two[0])

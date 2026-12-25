@@ -31,11 +31,12 @@ const TALK_FAR := 3.6              # m a player can be off to be heard
 const RAYS := 6                    # looks past walls in a tick
 const AIM_FAR := 22.0              # m at which someone minds a gun pointed at them
 const CALLERS := 2                 # who call the police about one thing
-const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe", "pet"]      # what a player can say, and the dog they pet
+const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe", "pet", "job"]      # what a player can say, and the dog they pet
 const LISTED := 6                  # that many of them are in the list on screen
 const PETS := 4.0                  # s
 
 signal said(id: int, text: String, s: float)      # on every machine
+var offers := Callable()           # (peer, Life, how much they like them) -> what they say to a job: src/economy/firms.gd
 signal said_to(peer: int, l: Life, what: String)      # host: a player said something to them
 signal petted(id: int, who: int)      # on every machine: a player has a hand on their dog
 signal done(what: String, by: int, at: Vector3, case: int, loud: float)      # host: somebody did something, seen or not
@@ -651,6 +652,8 @@ func _on_say(peer: int, x: Variant) -> void:
 					mark = "pet"
 				petted.emit(l.one.id, Players.id_of(peer))
 				Net.calls.send(&"petted", [l.one.id, Players.id_of(peer)])
+		"job":
+			t = offers.call(peer, l, like) if offers.is_valid() else ""
 		"insult":
 			t = talk.line(slot, "insult_back" if brave > 0.55 else "insult_hurt")
 			mark = "insult"

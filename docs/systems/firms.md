@@ -23,10 +23,16 @@
   in Waypoint. src/view/own_signs.gd hangs it in front of the old one, which is part of the baked house. The little signs over the sidewalk stay.
 - **Partners** (`share`, `part`): up to three other players get the keys and an equal share of whatever it brings, can answer the staff and use the books. Selling, the sign
   and who is in are the owner's.
+- **Staff** (`_offered`, `hire`): talk to somebody on the street (E) while you own a shop and there is one more thing to say: offer a job (F, Y on a pad).
+  Whoever is between jobs, or a student, says yes unless they can't stand you, and is on the shop's Staff page from then on (the last four). There they get
+  the place of somebody who works there now: some money in advance, and they walk over and start. `residents.trade(new, old)` swaps the two for good
+  (`people.posts` in the save, applied last in folk.gd): job, title, hours, so the town's numbers stay the same. Everybody can see how friendly, brave and steady
+  they are. Friendly ones bring in up to a fifth more (`charm`), brave ones may pull a gun on a robber (`react` in holdup.gd), and one who isn't honest helps
+  themselves to the till on some days (`_skim`): the phone says how much is short, the page counts how often. Whoever lost their place remembers it (`fired`).
 - **Selling** gives 80 % back, and half of what doing it up cost. After 60 real days without its owner a shop is sold for them.
 
 `Game.state.stores.firms[map][place id]` has them. Everybody knows what is taken and by whom (`taken`), the owner alone knows how it
 is doing (`mine`): message `firms`. `vault.owned(b, p)` is the question anybody else asks. Our own are on the maps (mark `shop`,
 yellow while somebody there wants an answer).
 
-Not in yet: hiring by hand, other players' raids on the books.
+Not in yet: other players' raids on the books.

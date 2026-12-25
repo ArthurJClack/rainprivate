@@ -1043,6 +1043,7 @@ func _converse(me: Body) -> void:
 				Net.calls.send(&"window_say", String(police.window[0][i]), 0 if not Net.is_host() else Net.my_peer())
 				police.window = []
 				break
+	controls.offering = _talk != 0 and _may_hire()
 	if _near == 0:
 		return
 	if _talk == 0:
@@ -1084,6 +1085,13 @@ func _converse(me: Body) -> void:
 	for i in range(1, Minds.LISTED):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
+	if _may_hire() and Controls.hit("enter"):
+		minds.speak(_near, "job")
+
+
+## A shop of our own, so there is something to offer.
+func _may_hire() -> bool:
+	return firms != null and not firms.mine.is_empty() and Players.is_city(_near) and _prompt() == ""
 
 
 ## The social key held: whoever is nearest to the middle of the screen, as far as a voice goes. True: 1 to 4 are ours.
@@ -1233,6 +1241,8 @@ func _talk_prompts(list: Array) -> void:
 		return
 	for i in range(1, Minds.LISTED):
 		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
+	if _may_hire():
+		list.append({"act": "enter", "text": "OFFER A JOB", "hold": false, "at": at})
 
 
 ## Does one of the locals sit there?

@@ -28,6 +28,7 @@ var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
 var _nod := 0                      # a gesture that goes with what we said
 var _nod_t := 0.0                  # s of it left
+var offering := false               # to someone, who can be offered a job: that button gets us into no car
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 static var away := false           # a menu is open: nothing we press means anything out there
 var calling := false               # the phone is at our ear
@@ -283,7 +284,7 @@ func command() -> Cmd:
 		c.aim_yaw = yaw
 		c.aim_pitch = pitch
 		c.slot = slot
-		c.buttons = (Cmd.B.ENTER if held("enter") else 0) | (Cmd.B.FIRST if first_person else 0)
+		c.buttons = (Cmd.B.ENTER if held("enter") and not offering else 0) | (Cmd.B.FIRST if first_person else 0)
 		if passenger and not phone and not wheel and not mapping:      # out of the window
 			c.buttons |= Cmd.B.AIM if held("aim") else 0
 			c.hands |= (Cmd.H.FIRE if held("fire") else 0) | (Cmd.H.RELOAD if held("reload") else 0)
@@ -293,7 +294,7 @@ func command() -> Cmd:
 		c.gesture = _with_phone()
 		return c
 	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
-		if held(a[0]):
+		if held(a[0]) and not (offering and a[0] == "enter"):
 			c.buttons |= int(a[1])
 	if first_person:
 		c.buttons |= Cmd.B.FIRST

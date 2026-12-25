@@ -45,6 +45,6 @@ static func settle(state: RefCounted, map: String, props: int, spares: int) -> v
 		c["owner"] = -1
 		c["whose"] = false
 	p["park"] = true                   # src/vehicles/cars.gd fills the curbs again
-	for what: String in ["minds", "turns", "gone", "away", "stayed", "died", "marks", "graves", "ward", "jail"]:        # other people live here
+	for what: String in ["minds", "turns", "gone", "away", "stayed", "posts", "died", "marks", "graves", "ward", "jail"]:        # other people live here
 		(state.people as Dictionary).erase(what)
 	(state.doors as Dictionary).clear()
