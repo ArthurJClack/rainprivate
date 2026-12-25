@@ -217,7 +217,7 @@ static func set_night(k: float) -> void:
 
 
 ## A whole model as nodes, the finer levels only up close. near: m, how far away the first and second level give way.
-static func node(folder: String, id: String, n: int, colors: Dictionary = {}, outside: bool = false, near: Vector2 = Vector2(7, 20), far: float = 0.0) -> Node3D:
+static func node(folder: String, id: String, n: int, colors: Dictionary = {}, outside: bool = false, near: Vector2 = Vector2(7, 20), far: float = 0.0, shadow: bool = true) -> Node3D:
 	var out := Node3D.new()
 	var levels := meshes(folder, id, n)
 	for lod in 3:
@@ -227,7 +227,7 @@ static func node(folder: String, id: String, n: int, colors: Dictionary = {}, ou
 			m.material_override = material(s[1], colors.get(s[1], Color.WHITE), outside)
 			m.visibility_range_begin = [0.0, near.x, near.y][lod]
 			m.visibility_range_end = [near.x, near.y, far][lod]
-			if s[1] == "glass" or s[1] == "ink" or lod == 2:
+			if not shadow or s[1] == "glass" or s[1] == "ink" or lod == 2:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			out.add_child(m)
 	return out

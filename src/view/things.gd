@@ -9,7 +9,7 @@ const GunView := preload("res://src/view/gun_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Kit := preload("res://src/render/kit_models.gd")
-const NEAR := Vector2(22.0, 60.0)  # m, where a model gives way to its second and third level of detail, more for big things
+const NEAR := Vector2(16.0, 42.0)  # m, where a model gives way to its second and third level of detail, more for big things
 const PIECES := 420
 const PIECE_LIFE := 9.0            # s
 const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
@@ -119,10 +119,13 @@ func _build(k: Kind) -> void:
 	else:
 		k.near = NEAR * clampf(Kit.box(model[0], model[1], 0).size.length() / 1.6, 0.5, 2.0)
 	for look in k.looks:
-		for level: Array in Kit.meshes(model[0], model[1], look):
+		var levels := Kit.meshes(model[0], model[1], look)
+		for lod in levels.size():
+			var level: Array = levels[lod]
 			var list: Array[MultiMesh] = []
+			var shadow := lod < 2      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
 			for s: Array in level:
-				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), s[1] != "glass" and s[1] != "ink"))
+				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
 			k.many.append(list)
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()

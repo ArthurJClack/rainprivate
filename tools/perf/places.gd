@@ -37,6 +37,9 @@ func _go() -> void:
 	var out := {}
 	for p: Array in PLACES:
 		var kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.kind_of(r.of.use, r.of.name) == p[1])
+		if kind.is_empty():
+			print("no %s among %d rooms" % [p[1], play.interiors.all.size()])
+			continue
 		var r: Rooms.Room = kind[int(p[2]) % kind.size()]
 		var way := Basis(Vector3.UP, r.yaw)
 		me.put(r.at + way.z * 3.0 + Vector3.UP * 0.3)
@@ -69,8 +72,26 @@ func _go() -> void:
 		ms.sort()
 		out[p[0]] = {"fps": snappedf(n / TURN, 0.1), "median_ms": snappedf(ms[n / 2], 0.01), "p99_ms": snappedf(ms[mini(n * 99 / 100, n - 1)], 0.01), "draws": roundi(draws / n), "tris": roundi(tris / n), "vram_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)}
 		print("%s %s" % [p[0], JSON.stringify(out[p[0]])])
+		print("    " + _heavy(play.things))
 	var f := FileAccess.open("res://build/perf/places.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "\t"))
 	f.close()
 	Game.close_world()
 	get_tree().quit()
+
+
+## The street things with the most triangles on the picture right now, without their shadows.
+func _heavy(things: Node) -> String:
+	var rows: Array = []
+	for k: Object in things.kinds:
+		var n := 0
+		var sum := 0
+		for list: Array in k.many:
+			for mm: MultiMesh in list:
+				n = maxi(n, mm.visible_instance_count)
+				for s in mm.mesh.get_surface_count():
+					var a: PackedInt32Array = mm.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
+					sum += a.size() / 3 * mm.visible_instance_count
+		rows.append([sum, k.id])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	return ", ".join(rows.slice(0, 14).map(func(r: Array) -> String: return "%s %dk" % [r[1], roundi(r[0] / 1000.0)]))
