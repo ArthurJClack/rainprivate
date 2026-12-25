@@ -1,6 +1,6 @@
 # Gunsmith and guns in first person
 
-T with a gun in hand opens it: at a bench (the table on Pier 42, the safehouse, a gun store) every part can be changed, anywhere else
+6 with a gun in hand opens it: at a bench (the table on Pier 42, the safehouse, a gun store) every part can be changed, anywhere else
 only what slides and the distance the sights are set for. V is first person.
 
 - `data/gunsmith.json`: every part, where it goes on each gun, the ready-made builds. Its `_schema` explains the rows. A new part is a row; never reuse an `n`.
@@ -19,6 +19,10 @@ the two, the finer one can aim. `zero`: the angle that brings the bullet back to
 
 **The renderer**: with GL Compatibility a SubViewport's picture is sRGB already. The scope reads it without `source_color`, makes it linear itself,
 and an unshaded ALBEDO is taken as sRGB again.
+
+**Up close.** `src/render/gun.gdshader` draws steel, polymer and wood by where on the gun they are: brushed grain, finish that wears through on the slanted edges,
+grips shiny from hands. It fades out within 3 m. Cases leave our own gun at `gun_rig.port()` and bounce on the ground. `gun_rig.heat` fills with every shot and
+fades in about 14 s; above 0.3 the barrel smokes (looks only).
 
 **Keys**: 6 gunsmith, Y how it fires, L lamp and laser, Shift holds the breath, the wheel changes a scope's magnification while aiming.
 

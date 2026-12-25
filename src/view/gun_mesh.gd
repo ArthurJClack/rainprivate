@@ -9,6 +9,8 @@ const Kit := preload("res://src/combat/kit.gd")
 const STUFF := {"steel": [Color(0.020, 0.021, 0.024), 0.42, 0.55], "dark": [Color(0.006, 0.006, 0.007), 0.62, 0.2], "bright": [Color(0.22, 0.22, 0.23), 0.3, 0.8], "polymer": [Color(0.013, 0.013, 0.014), 0.78, 0.0],
 	"rubber": [Color(0.007, 0.007, 0.007), 0.95, 0.0], "wood": [Color(0.075, 0.030, 0.012), 0.5, 0.0], "brass": [Color(0.42, 0.24, 0.06), 0.35, 0.8], "glass": [Color(0.03, 0.02, 0.06), 0.06, 0.0], "red": [Color(0.24, 0.025, 0.015), 0.5, 0.25],
 	"red_lens": [Color(0.3, 0.01, 0.01), 0.1, 0.0], "glow_dot": [Color(0.35, 0.9, 0.3), 0.6, 0.0]}
+const SURFACE := preload("res://src/render/gun.gdshader")
+const FINISH := {"steel": 0, "dark": 0, "bright": 0, "red": 0, "polymer": 1, "rubber": 1, "wood": 2}      # its `kind`
 const SIDES := 14                  # of a tube
 const TOOTH := 0.01                # m from one rail tooth to the next
 const MOST := 90
@@ -53,6 +55,7 @@ static func _sew(boxes: Array, sides: int) -> ArrayMesh:
 		if not tools.has(name):
 			tools[name] = SurfaceTool.new()
 			(tools[name] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+			(tools[name] as SurfaceTool).set_color(Color.BLACK)      # white: an edge, where the finish goes first
 		var xf := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(float(p[3]))), (b[1] as Vector3) + Guns.vec(p[2]))
 		var size := Guns.vec(p[1])
 		match String(p[4]) if p.size() > 4 else "box":
@@ -94,7 +97,9 @@ static func _prism(t: SurfaceTool, ring: PackedVector2Array, hz: float, xf: Tran
 		var flat := Vector3(b.y - a.y, a.x - b.x, 0).normalized()
 		var na := Vector3(a.x, a.y, 0).normalized() if smooth else flat
 		var nb := Vector3(b.x, b.y, 0).normalized() if smooth else flat
+		t.set_color(Color.WHITE if not smooth and absf(flat.x * flat.y) > 0.1 else Color.BLACK)
 		_quad(t, xf, na, nb, Vector3(a.x, a.y, hz), Vector3(a.x, a.y, -hz), Vector3(b.x, b.y, -hz), Vector3(b.x, b.y, hz))
+	t.set_color(Color.BLACK)
 	for s: float in [1.0, -1.0]:
 		t.set_normal(xf.basis * Vector3(0, 0, s))
 		for i in range(1, n - 1):
@@ -136,19 +141,30 @@ static func _quad(t: SurfaceTool, xf: Transform3D, na: Vector3, nb: Vector3, a: 
 		t.add_vertex(xf * (x[1] as Vector3))
 
 
-static func material(name: String) -> StandardMaterial3D:
-	if not _stuff.has(name):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = (STUFF[name][0] as Color).linear_to_srgb()
-		m.roughness = float(STUFF[name][1])
-		m.metallic = float(STUFF[name][2])
-		m.metallic_specular = 0.4
-		if name == "glow_dot":
-			m.emission_enabled = true
-			m.emission = Color(0.25, 0.9, 0.3)
-			m.emission_energy_multiplier = 0.8
-		_stuff[name] = m
-	return _stuff[name]
+static func material(name: String) -> Material:
+	if _stuff.has(name):
+		return _stuff[name]
+	var c: Color = (STUFF[name][0] as Color).linear_to_srgb()
+	if FINISH.has(name):
+		var f := ShaderMaterial.new()
+		f.shader = SURFACE
+		f.set_shader_parameter("tint", c)
+		f.set_shader_parameter("rough", float(STUFF[name][1]))
+		f.set_shader_parameter("metal", float(STUFF[name][2]))
+		f.set_shader_parameter("kind", int(FINISH[name]))
+		_stuff[name] = f
+		return f
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = float(STUFF[name][1])
+	m.metallic = float(STUFF[name][2])
+	m.metallic_specular = 0.4
+	if name == "glow_dot":
+		m.emission_enabled = true
+		m.emission = Color(0.25, 0.9, 0.3)
+		m.emission_energy_multiplier = 0.8
+	_stuff[name] = m
+	return m
 
 
 ## Height of the line the eye looks along over the top of the gun, m above the grip.

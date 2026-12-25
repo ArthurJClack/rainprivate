@@ -22,6 +22,7 @@ var _eye: Camera3D = null
 var _lamp: SpotLight3D = null
 var _dot: MeshInstance3D = null
 var _since := 9.0                  # s since it went off
+var heat := 0.0                    # 0 cold .. 1 a magazine in one go
 var _turned := 0.0                 # of the cylinder, chambers
 var _open := 0.0
 
@@ -157,14 +158,26 @@ func mouth() -> Vector3:
 	return Guns.vec(g.muzzle)
 
 
+## Seconds since the last shot.
+func rested() -> float:
+	return _since
+
+
+## Where the cases come out, the same way.
+func port() -> Vector3:
+	return Vector3(0.022, float(g.muzzle[1]) + 0.004, -0.075 if String(g.slot) == "long" else -0.03)
+
+
 func fire() -> void:
 	_since = 0.0
 	_turned += 1.0
+	heat = minf(heat + 0.012 + float(g.get("weight", 2.0)) * 0.002 + float((g.voice as Array)[3]) * 0.018, 1.0)
 
 
 ## Every frame. looking: 0 .. 1 through the scope; at: what the barrel points at, in the space of the origin's children.
 func animate(delta: float, a: Arms, looking: float) -> void:
 	_since += delta
+	heat = maxf(heat - delta * 0.07, 0.0)
 	var mode := String(g.get("mode", ""))
 	var done := a.loaded()
 	var mine: Dictionary = a.carried[a.cur]
