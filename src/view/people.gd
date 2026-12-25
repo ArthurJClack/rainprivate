@@ -103,8 +103,11 @@ func _in_tow() -> void:
 		if not p.hauls:
 			continue
 		var who: Person = null
+		var least := 1.2
+		var there := p.transform * Vector3(0.0, 0.0, -1.12)      # an arm's length ahead: src/actors/haul.gd
 		for o: Person in shown.values():
-			if o.doll != null and o.position.distance_to(p.position) < (2.0 if who == null else who.position.distance_to(p.position)):
+			if o.doll != null and o.position.distance_to(there) < least:
+				least = o.position.distance_to(there)
 				who = o
 		if who != null:
 			who.held = p.global_transform * Vector3(0.0, 0.46, -0.62)

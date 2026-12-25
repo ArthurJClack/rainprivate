@@ -347,12 +347,12 @@ func _follow(u: RefCounted, s: Stop, r: Cars.Row, d: float, v: float, dt: float)
 # ------------------------------------------------------------------------------------------------------ at the window
 ## 0 .. 1: how likely an officer beside this car notices what is in there.
 func notices(r: Cars.Row) -> float:
-	if police.loads == null or not police.loads.manifest.has(r.id):
+	if police.loads == null or not police.loads.manifest.has(r.id) and not police.loads.bodies.has(r.id):
 		return 0.0
 	if Loads.in_the_open(r.model):
 		return 1.0
-	var clean := 1.0
-	for x: Array in police.loads.manifest[r.id]:
+	var clean := 1.0 if not police.loads.bodies.has(r.id) else 0.6
+	for x: Array in police.loads.manifest.get(r.id, []):
 		clean *= 1.0 - (float(x[3]) if x.size() > 3 else float(Loads.rows[x[0]].smell))
 	return 1.0 - clean
 
@@ -361,7 +361,7 @@ func notices(r: Cars.Row) -> float:
 func _holds(car: int) -> bool:
 	if police.loads == null:
 		return false
-	return not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
+	return police.loads.bodies.has(car) or not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
 
 
 ## Everything in that car is evidence from now on. What it was for, or "" if there was nothing.
@@ -370,6 +370,10 @@ func seize(car: int) -> String:
 	var what := ""
 	if police.loads == null:
 		return what
+	if police.loads.bodies.has(car):   # nothing else in there matters after that
+		worst = 99
+		what = "killing"
+		police.loads.evidence.call(car)
 	for l: Loads.Load in police.loads.aboard(car):
 		var row: Dictionary = Loads.rows[l.goods]
 		if int(row.level) > worst:

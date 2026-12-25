@@ -122,9 +122,10 @@ func update(delta: float, space: PhysicsDirectSpaceState3D, root: Vector3) -> vo
 				age = minf(age, 2.0)
 	if asleep:
 		# Still where the body is? A lift, a car or the host may have moved it.
-		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1:
+		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1 or absf(root.y - p[0].y) > 1.2:
 			asleep = false
 			_calm = 0.0
+			age = minf(age, 2.0)
 		return
 	var now := Engine.get_process_frames()
 	if now != _busy_at:
@@ -221,6 +222,9 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 			p[i] += off
 			_was[i] += off - (off.limit_length(0.004) if not jump else Vector3.ZERO)
 			if jump:
+				if p[i].y < root.y + 0.05:     # it fell where there was no street yet
+					p[i].y = root.y + 0.05
+					_was[i].y = p[i].y
 				_start[i] = p[i]
 				_side[i] = Vector3.ZERO
 	var fastest := 0.0
