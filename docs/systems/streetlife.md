@@ -23,3 +23,13 @@ lamps and washing across alleys, litter, weeds.
 **Inside** see docs/systems/interiors.md: `data/interiors/decor.json`.
 
 Tests: `bumps`, `clutter`. Pictures: `around.tscn -- around_alley around_fire around_curb`, `rooms.tscn` for one room of every kind.
+
+## Speed humps
+
+`src/roads/humps.gd`, rows in `data/humps.json` by road class: which share of the side streets and alleys in town has them, how high and
+long they are, and how fast a driver takes one. `Humps.mark()` picks the places when a map is baked and leaves them in the road graph
+(`edge.humps`, m along). `road_bake.gd` makes them out of real ground, so wheels and feet need no code of their own;
+`Humps.lift(x, z)` gives the same shape as a number.
+
+Traffic slows down for them (`Ways.Piece.humps`), with its lights on it hardly does. It drives along a flat line, so the view
+(`fleet.gd`, `_feel`) lifts and tilts every car within 70 m by what is under its four corners: humps, swells and potholes. Test: `humps`.

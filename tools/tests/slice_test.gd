@@ -223,6 +223,9 @@ func _robs(r: Cars.Row) -> void:
 	Clock.tick.connect(aim)
 	cmd.buttons = Cmd.B.AIM
 	await _until(func() -> bool: return store.phase != Holdup.P.QUIET, 5.0)
+	if store.phase == Holdup.P.QUIET:
+		note("clerk %s, at %s mode %d; we are at %s mode %d, gun %s aims %s, points %s" % [store.clerk != null, store.clerk.at if store.clerk != null else Vector3.ZERO, store.clerk.mode if store.clerk != null else -1,
+			me.at(), me.mode, me.arms.armed(), me.aiming, store.clerk != null and Holdup._points_at(me, store.clerk.at)])
 	check(store.phase != Holdup.P.QUIET, "a gun, and it is a robbery")
 	store.how = Holdup.How.COMPLY       # which of the three they do is holdup_test's business
 	await _until(func() -> bool: return store.phase == Holdup.P.BAG, 25.0)

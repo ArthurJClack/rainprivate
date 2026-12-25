@@ -24,6 +24,7 @@ const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
 const PROTOCOL := 6                # raise it when messages change shape
+const AWAKE := 15                  # words from the world after which somebody has it loaded
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
 const HELLO_FOR := 12.0            # s after joining in which it is twice that: the whole city at once
@@ -69,6 +70,7 @@ var _waiting: Dictionary = {}      # link -> time it connected
 var _credit: Dictionary = {}       # number -> bytes it may still be sent
 var _tick := 0
 var _view := Vector3.ZERO
+var _awake := 0                    # client: how often it has told where it looks from, in this world
 var _has_view := false
 var _late_in: Array = []           # [due, link, bytes]
 var _late_out: Array = []          # [due, link, bytes, reliable]
@@ -290,6 +292,7 @@ func leave() -> void:
 	_hosting = true
 	_me = 1
 	_joined = false
+	_awake = 0
 	players.clear()
 	info = {}
 	_by_link.clear()
@@ -405,6 +408,7 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 
 # --------------------------------------------------------------------------------------------------------- joining
 func _connected(link: int) -> void:
+	_wait_up_to(link, 40.0, 60.0)
 	if _hosting:
 		if Replay.now != null:
 			Replay.now.wire(Replay.K.LINK, link)
@@ -458,6 +462,14 @@ func _on_hello(link: int, body: PackedByteArray) -> void:
 	_share_roster()
 
 
+## How long the other end may be silent before it counts as gone. Someone who comes in loads a city first and answers nothing
+## for as long as that takes: until they look at the world, it is a lot.
+func _wait_up_to(link: int, least: float, most: float) -> void:
+	var p := multiplayer.multiplayer_peer
+	if active and p is ENetMultiplayerPeer and link in multiplayer.get_peers():
+		(p as ENetMultiplayerPeer).get_peer(link).set_timeout(32, int(least * 1000.0), int(most * 1000.0))
+
+
 func _refuse(link: int, why: String) -> void:
 	_send(link, Op.REFUSE, why.to_utf8_buffer(), true, null)
 	# Long enough for the message to get there; a client that got it has left by then.
@@ -477,6 +489,7 @@ func _on_welcome(body: PackedByteArray) -> void:
 ## Client: the world is up, send me everything.
 func ready_up() -> void:
 	if active and not _hosting:
+		_has_view = false
 		_send(1, Op.READY, PackedByteArray(), true, null)
 
 
@@ -655,6 +668,10 @@ func _client_out() -> void:
 		return
 	_tick = Clock.tick_count
 	var b := StreamPeerBuffer.new()
+	if _has_view:
+		_awake += 1
+		if _awake == AWAKE:
+			_wait_up_to(1, 5.0, 30.0)
 	b.put_u8(1 if _has_view else 0)
 	b.put_float(_view.x)
 	b.put_float(_view.y)
@@ -674,6 +691,9 @@ func _on_report(n: int, body: PackedByteArray) -> void:
 	var z := body.decode_float(9)
 	var here := body[0] == 1 and is_finite(x) and is_finite(y) and is_finite(z)
 	if here:
+		p["seen"] = int(p.get("seen", 0)) + 1
+		if int(p.seen) == AWAKE:
+			_wait_up_to(int(p.link), 5.0, 30.0)
 		p.x = x
 		p.y = y
 		p.z = z
