@@ -13,6 +13,7 @@ const SHOTS := {
 	"around_woods": [15.0, Vector3(416.6, 39.2, 100), Vector3(405, 52.0, 100), Vector3(620, 62.0, 190)],
 	"around_porch": [22.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_hill": [16.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
+	"around_gables": [15.0, Vector3(909, 34.3, 60), Vector3(903, 39.0, 84), Vector3(890, 38.5, 60)],
 	"around_yards": [16.0, Vector3(909, 34.3, 60), Vector3(925, 44.0, 20), Vector3(950, 34.0, 62)],
 	"around_doors": [16.0, Vector3(909, 34.3, 60), Vector3(903, 36.2, 52), Vector3(925, 35.0, 66)],
 	"around_flowers": [15.0, Vector3(182, 11.4, -2700), Vector3(178.5, 12.8, -2705), Vector3(172.5, 11.2, -2708)],

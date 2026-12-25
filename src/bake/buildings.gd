@@ -284,6 +284,17 @@ func _paint(size: Vector3, xf: Transform3D, c: Color, cls: int = C.PROPS) -> voi
 	_m.box(&"paint", cls, size, xf, c)
 
 
+const FRONT: Array[Vector3] = [Vector3.BACK]
+const WALLED: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK]
+const UPRIGHT: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
+const ROUND: Array[Vector3] = Merge.SIDES
+
+
+## Painted wood, only the sides of it that anybody sees: there are a lot of houses.
+func _board(cls: int, size: Vector3, xf: Transform3D, c: Color, sides: Array[Vector3]) -> void:
+	_m.box(&"paint", cls, size, xf, c, Vector2.ZERO, sides)
+
+
 ## Glass with a made-up room behind it, lit at night if `lit`.
 func _pane(size: Vector3, xf: Transform3D, lit: bool, seed_v: float) -> void:
 	_m.box(&"glow", C.PROPS, size, xf, Color(1.0, 0.72, 0.42) if lit else Color(0.05, 0.06, 0.07), Vector2(1.0 if lit else 0.0, 1.0 + seed_v))
@@ -451,6 +462,10 @@ func _lot(p: Dictionary) -> void:
 	if not p.coarse:
 		_passage = hall
 		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec, inside, rooms)
+		if float(s.pitch) > 0.0:
+			_dress(p, mid, n, w, deep * 0.5, h, float(s.pitch), trim, seed_v)
+		elif float(s.cornice) >= 0.3:
+			_brackets(fmid, n, w, h1, float(s.cornice), trim * 0.9)
 		if not hall.is_empty():
 			_rear(p, s, fmid - n * deep, -n, w, tint, seed_v, -float(hall[0]), float(hall[2]))
 			(src.places.rooms[-1] as Dictionary).back = hall
@@ -525,6 +540,81 @@ func _gable(at: Vector3, n: Vector3, w: float, half: float, pitch: float, tint: 
 		var uv: Array[Vector2] = [Vector2(-len_, 0), Vector2(-len_, slope), Vector2(len_, slope), Vector2(len_, 0)]
 		_m.quad(&"facade", C.ALWAYS, [eave - a, top - a, top + a, eave + a] as Array[Vector3], uv, Color(roof, PLAIN), info)
 		_m.quad(&"facade", C.ALWAYS, [eave + a, top + a, top - a, eave - a] as Array[Vector3], uv, Color(roof.darkened(0.5), PLAIN), info)
+
+
+## What a wooden house has on it: boards at the corners and along the roof, gutters with their pipes, a chimney, something in the
+## gable, a footing of concrete. Its own dice, so nothing else changes.
+func _dress(p: Dictionary, mid: Vector3, n: Vector3, w: float, half: float, h: float, pitch: float, trim: Color, seed_v: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(p.seed) + 7919
+	var right := Vector3.UP.cross(n)
+	var turn := Basis(right, Vector3.UP, n)
+	var white := trim * 0.85
+	var rise := w * pitch
+	var lean := atan(pitch)
+	var long := Vector2(w + 0.5, (w + 0.5) * pitch).length()
+	for k: float in [-1.0, 1.0]:
+		for e: float in [-1.0, 1.0]:
+			_board(C.BUILDINGS, Vector3(0.15, h - 0.55, 0.15), Transform3D(turn, mid + right * k * (w - 0.045) + n * e * (half - 0.045) + Vector3.UP * (h * 0.5 + 0.12)), white, UPRIGHT)
+			# Along the edge of the roof, front and back.
+			var slope := Basis(right.rotated(n, -k * lean), Vector3.UP.rotated(n, -k * lean), n)
+			var middle := mid + right * k * (w + 0.5) * 0.5 + Vector3.UP * (h + rise + 0.05 - (w + 0.5) * 0.5 * pitch) + n * e * (half + 0.45)
+			_board(C.BUILDINGS, Vector3(long, 0.22, 0.05), Transform3D(slope, middle - slope.y * 0.09), white, ROUND)
+		var eave := mid + right * k * (w + 0.55) + Vector3.UP * (h - pitch * 0.5 - 0.03)
+		_board(C.BUILDINGS, Vector3(0.12, 0.11, half * 2.0 + 0.9), Transform3D(turn, eave), white * 0.9, ROUND)
+		var foot := mid + right * k * (w + 0.06) + n * (half - 0.25)
+		_board(C.PROPS, Vector3(0.07, h - pitch * 0.5 - 0.35, 0.07), Transform3D(turn, foot + Vector3.UP * (h - pitch * 0.5 - 0.35) * 0.5), white * 0.9, UPRIGHT)
+		var knee := Basis(right.rotated(n, k * 0.55), Vector3.UP.rotated(n, k * 0.55), n)
+		_board(C.PROPS, Vector3(0.55, 0.07, 0.07), Transform3D(knee, foot + right * k * 0.24 + Vector3.UP * (h - pitch * 0.5 - 0.22)), white * 0.9, ROUND)
+		_board(C.PROPS, Vector3(0.30, 0.07, 0.07), Transform3D(turn, foot + right * k * 0.13 + Vector3.UP * 0.06), white * 0.9, ROUND)
+		_trim(Vector3(0.08, 0.44, half * 2.0 + 0.08), Transform3D(turn, mid + right * k * w + Vector3.UP * 0.2), Color(0.30, 0.29, 0.27), seed_v)
+	# The gable: a board across, and a vent, a small window or two of them.
+	var face := mid + n * half
+	_board(C.BUILDINGS, Vector3(w * 2.0 - 0.12, 0.2, 0.06), Transform3D(turn, face + n * 0.02 + Vector3.UP * (h - 0.09)), white, WALLED)
+	_trim(Vector3(w * 2.0 + 0.08, 0.44, 0.05), Transform3D(turn, face + Vector3.UP * 0.2), Color(0.30, 0.29, 0.27), seed_v, C.PROPS)
+	var which := r.randi() % 4
+	var up := face + Vector3.UP * (h + rise * 0.40)
+	if which == 0 or rise < 2.0:
+		_board(C.BUILDINGS, Vector3(0.62, 0.82, 0.07), Transform3D(turn, up + n * 0.02), white, WALLED)
+		for i in 5:
+			_board(C.PROPS, Vector3(0.46, 0.085, 0.03), Transform3D(Basis(right, Vector3.UP.rotated(right, 0.6), n.rotated(right, 0.6)), up + n * 0.065 + Vector3.UP * (i - 2.0) * 0.13), white * 0.6, FRONT)
+	else:
+		for q: float in ([0.0] if which < 3 else [-0.5, 0.5]):
+			var at := up + right * q * 1.15
+			_board(C.BUILDINGS, Vector3(0.95, 1.2, 0.08), Transform3D(turn, at + n * 0.02), white, WALLED)
+			_pane(Vector3(0.75, 1.0, 0.04), Transform3D(turn, at + n * 0.055), r.randf() < 0.3, seed_v + q)
+			_board(C.PROPS, Vector3(0.75, 0.045, 0.05), Transform3D(turn, at + n * 0.065), white, FRONT)
+			_board(C.PROPS, Vector3(0.045, 1.0, 0.05), Transform3D(turn, at + n * 0.065), white, FRONT)
+			_board(C.PROPS, Vector3(1.1, 0.07, 0.16), Transform3D(turn, at + n * 0.07 - Vector3.UP * 0.63), white, WALLED)
+	if which == 2:                         # braces under the eaves
+		for k: float in [-0.72, 0.72]:
+			var at := face + right * k * w + Vector3.UP * (h + rise * (1.0 - absf(k)) - 0.32)
+			_board(C.PROPS, Vector3(0.12, 0.12, 0.45), Transform3D(turn, at + n * 0.22 + Vector3.UP * 0.12), white * 0.9, WALLED)
+			_board(C.PROPS, Vector3(0.09, 0.09, 0.52), Transform3D(Basis(right, Vector3.UP.rotated(right, -0.8), n.rotated(right, -0.8)), at + n * 0.19 - Vector3.UP * 0.10), white * 0.9, WALLED)
+	# On the roof.
+	_board(C.BUILDINGS, Vector3(0.26, 0.05, half * 2.0 + 0.9), Transform3D(turn, mid + Vector3.UP * (h + rise + 0.05)), Color(0.07, 0.07, 0.075), ROUND)
+	var side := -1.0 if r.randf() < 0.5 else 1.0
+	if r.randf() < 0.7:
+		var x := side * w * r.randf_range(0.12, 0.5)
+		var at := mid + right * x + n * half * r.randf_range(-0.55, 0.3)
+		var roof := h + rise - absf(x) * pitch
+		var top := h + rise + 0.75
+		var brick := _lin(["7a4a3a", "6b4038", "8a6a55", "75706a"][r.randi() % 4])
+		_trim(Vector3(0.72, top - roof + 0.6, 0.56), Transform3D(turn, at + Vector3.UP * (top + roof - 0.6) * 0.5), brick, seed_v, C.BUILDINGS, "brick")
+		_trim(Vector3(0.86, 0.12, 0.70), Transform3D(turn, at + Vector3.UP * top), Color(0.32, 0.31, 0.29), seed_v)
+		_drum(&"paint", at + Vector3.UP * (top + 0.05), 0.13, 0.11, 0.34, Color(0.33, 0.14, 0.08))
+	var pipe := -side * w * 0.45
+	_drum(&"paint", mid + right * pipe - n * half * 0.4 + Vector3.UP * (h + rise * 0.55 - 0.15), 0.05, 0.05, 0.6, Color(0.25, 0.25, 0.25))
+
+
+## Under the cornice of a flat-roofed one.
+func _brackets(at: Vector3, n: Vector3, w: float, h: float, out: float, c: Color) -> void:
+	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
+	var many := maxi(roundi(w * 2.0 / 1.15), 2)
+	for i in many + 1:
+		var x := lerpf(-w + 0.12, w - 0.12, float(i) / many)
+		_board(C.PROPS, Vector3(0.13, 0.13, out * 0.5), Transform3D(turn, at + turn.x * x + n * out * 0.25 + Vector3.UP * (h - 0.91)), c, WALLED)
+		_board(C.PROPS, Vector3(0.13, 0.11, out * 0.3), Transform3D(turn, at + turn.x * x + n * out * 0.15 + Vector3.UP * (h - 1.02)), c, WALLED)
 
 
 ## The tower's top: a lit frame and its name.

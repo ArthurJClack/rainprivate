@@ -166,10 +166,13 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 	return m
 
 
-## A closed box, `size` across, centered on the transform's origin.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO) -> void:
+const SIDES: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+
+
+## A closed box, `size` across, centered on the transform's origin. sides: only these of it, for what sits against a wall.
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, sides: Array[Vector3] = SIDES) -> void:
 	var h := size * 0.5
-	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+	for n: Vector3 in sides:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
 		var r := u.cross(n)
 		var mid := n * h
