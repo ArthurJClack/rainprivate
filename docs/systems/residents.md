@@ -53,9 +53,10 @@ the traffic is still its own. More people on the street who don't live here come
 ## Food carts and street musicians
 `src/world/stands.gd`, looks and sound in `src/view/stands_view.gd`, numbers in `data/world/stands.json`, test `stands`, pictures `stands.tscn`.
 - **Where**: `Stands.plan(places)` picks the spots from the baked map before anybody reads it: along the curb between two lamps, away from
-  corners, hydrants and bus stops, where there are doors enough of the kinds in `likes`. Carts are put among `props` (so they can be run over),
+  corners, hydrants and bus stops, where there are doors enough of the kinds in `likes`. The empty carts the bake puts out (`foodcart`,
+  data/scenes.json) are taken over first. Carts are put among `props` (so they can be run over),
   everything among `blocks`, which `Walks` leads people round. Every machine comes to the same list; nothing has to be baked again.
-- **Who**: somebody who lives within 420 m and has no job. `residents.hire()` puts it into their day as a step; they walk over, and go home at
+- **Who**: somebody who lives within 900 m and has no job. `residents.hire()` puts it into their day as a step; they walk over, and go home at
   the end of `hours`, when it rains or when the cart is gone. Out of sight they are there at once.
 - **What**: E buys. `heals` gives health back past what resting would (`Wounds.eat`), `wakes` is time in which running doesn't tire
   (`Body.awake`). E tips a musician, held it takes what is in the case (deed `tip_theft`). Passers-by buy, stop and listen, and throw something in.

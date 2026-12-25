@@ -21,6 +21,7 @@ class Set:
 	var coins: Array[MeshInstance3D] = []
 	var music: AudioStreamPlayer3D
 	var open := 0.0
+	var fresh := true
 
 var world: Origin
 var stands: Stands
@@ -81,13 +82,17 @@ func update(delta: float, eye: Vector3, dark: float) -> void:
 
 func _show(v: Set, s: Stands.Stand, delta: float, eye: Vector3, dark: float) -> void:
 	var on := s.who != 0
-	v.open = move_toward(v.open, 1.0 if on else 0.0, delta * 1.4)
+	var to := 1.0 if on else 0.0
+	var turns := v.open != to or v.fresh
+	v.fresh = false
+	v.open = move_toward(v.open, to, delta * 1.4)
 	var at := _local(s.at)
 	v.node.position = at
-	v.node.rotation = Vector3(0, s.yaw, 0)
 	if s.prop >= 0:
-		v.node.visible = stands.stands(s)
-		v.top.scale = Vector3(lerpf(0.13, 1.0, v.open), lerpf(2.6, 1.0, v.open), lerpf(0.13, 1.0, v.open))
+		if _look == 0.5:
+			v.node.visible = stands.stands(s)
+		if turns:
+			v.top.scale = Vector3(lerpf(0.13, 1.0, v.open), lerpf(2.6, 1.0, v.open), lerpf(0.13, 1.0, v.open))
 		v.steam.emitting = on and v.node.visible
 		v.bulb.visible = on and dark > 0.15
 		v.lamp.visible = v.bulb.visible and v.node.visible and at.distance_to(eye) < 60.0
@@ -108,6 +113,7 @@ func _make(s: Stands.Stand) -> Set:
 	var v := Set.new()
 	v.node = Node3D.new()
 	add_child(v.node)
+	v.node.rotation.y = s.yaw
 	v.open = 1.0 if s.who != 0 else 0.0
 	if s.row.has("prop"):
 		_cart(v, s)

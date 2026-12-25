@@ -95,6 +95,7 @@ func _cash() -> int:
 func _places(map: String) -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Baker.dir_of(map) + "/places.json"))
 	var before := (d.props as Array).size()
+	var dead := (d.props as Array).filter(func(p: Array) -> bool: return p[0] == "foodcart").size()
 	var t0 := Time.get_ticks_msec()
 	var all := Stands.plan(d)
 	var took := Time.get_ticks_msec() - t0
@@ -103,7 +104,8 @@ func _places(map: String) -> void:
 		kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
 	note("%s: %s in %d ms" % [map, kinds, took])
 	check(kinds.size() == (Stands.table().kinds as Dictionary).size() and took < 400, "some of each on %s" % map)
-	check((d.props as Array).size() - before == all.filter(func(s: Stands.Stand) -> bool: return s.row.has("prop")).size(), "the carts are among the things in the street")
+	check((d.props as Array).size() - before + dead == all.filter(func(s: Stands.Stand) -> bool: return s.row.has("prop")).size(), "the carts are among the things in the street, no empty one is left (%d)" % dead)
+	check(not (d.props as Array).any(func(p: Array) -> bool: return p[0] == "foodcart"), "none")
 	check(Stands.plan(d) == all, "twice is once")
 	var walks := Walks.new(Graph.from_data(d.roads), d.doors, d.seats, Walks.blocks_of(d))
 	var tight := 0

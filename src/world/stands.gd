@@ -35,6 +35,7 @@ class Stand:
 	var at := Vector3.ZERO         # the middle of the cart, or the feet of who plays
 	var yaw := 0.0                 # its back is to the street
 	var prop := -1                 # number in props.list
+	var side := 1.0                # which end of the cart they stand at
 	var who := 0                   # everywhere: the person who is there and at it, 0 = nobody
 	var tips := 0
 	# Host:
@@ -52,7 +53,7 @@ class Stand:
 
 	## Where whoever runs it stands.
 	func post() -> Vector3:
-		return at + along() * 1.28 + out() * 0.05 if row.has("prop") else at
+		return at + along() * 1.28 * side + out() * 0.05 if row.has("prop") else at
 
 	## Where one stands to buy something, or to put something into the case.
 	func front() -> Vector3:
@@ -112,6 +113,7 @@ static func plan(places: Dictionary) -> Array[Stand]:
 			if not uses.is_empty():
 				spots.append([Vector3(at.x, float(p[2]), at.y), yaw, uses])
 				break
+	_take_over(places, out_, doors, things, near)
 	var busy := 0
 	for d: Dictionary in places.doors:
 		busy += int(d.use in ["shop", "cafe", "bar", "offices"])
@@ -119,7 +121,7 @@ static func plan(places: Dictionary) -> Array[Stand]:
 	var most := 0
 	for kind: String in t.kinds:
 		var row: Dictionary = t.kinds[kind]
-		var n := maxi(roundi(float(row.per) * busy / 100.0), 1)
+		var n := maxi(roundi(float(row.per) * busy / 100.0), 1) - out_.filter(func(s: Stand) -> bool: return s.kind == kind).size()
 		var rated: Array = []
 		for s: Array in spots:
 			var sum := 0.0
@@ -146,15 +148,57 @@ static func plan(places: Dictionary) -> Array[Stand]:
 				s.yaw = float(r[1][1])
 				out_.append(s)
 				break
+	for s in out_:
+		if s.row.has("prop") and not _free_end(s, things) and _free_end(s, things, -1.0):
+			s.side = -1.0
 	var blocks: Array = places.get_or_add("blocks", [])
 	for s in out_:
 		if s.row.has("prop"):
-			(places.props as Array).append([s.row.prop, s.at.x, s.at.y, s.at.z, s.yaw])
+			if s.prop == -1:
+				(places.props as Array).append([s.row.prop, s.at.x, s.at.y, s.at.z, s.yaw])
 			blocks.append([s.post().x, s.post().z, 0.3])
 		else:
 			blocks.append([s.at.x, s.at.z, 0.3])
 			blocks.append([(s.at + s.out() * 0.75).x, (s.at + s.out() * 0.75).z, 0.4])
 	return out_
+
+
+## The empty carts of data/scenes.json: somebody works at those. The kind that fits, and not the same one everywhere.
+static func _take_over(places: Dictionary, out_: Array[Stand], doors: Dictionary, things: Dictionary, near: float) -> void:
+	var kinds: Dictionary = table().kinds
+	var many: Dictionary = {}
+	for i in (places.props as Array).size():
+		var p: Array = places.props[i]
+		if p[0] != "foodcart":
+			continue
+		var s := Stand.new()
+		s.n = out_.size()
+		s.at = Vector3(float(p[1]), float(p[2]), float(p[3]))
+		s.yaw = float(p[4])
+		var best := -1.0
+		for kind: String in kinds:
+			if not kinds[kind].has("prop"):
+				continue
+			var sum := 0.1
+			for d: Array in _about(Vector2(s.at.x, s.at.z), doors, near):
+				if (d[0] as Vector2).distance_to(Vector2(s.at.x, s.at.z)) < near:
+					sum += float(kinds[kind].likes.get(d[1], 0.0))
+			sum /= 1.0 + 1.5 * float(many.get(kind, 0))
+			if out_.any(func(o: Stand) -> bool: return o.kind == kind and o.at.distance_to(s.at) < 70.0):
+				sum *= 0.1
+			if sum > best:
+				best = sum
+				s.kind = kind
+		many[s.kind] = int(many.get(s.kind, 0)) + 1
+		s.row = kinds[s.kind]
+		s.prop = i
+		places.props[i] = [s.row.prop, s.at.x, s.at.y, s.at.z, s.yaw]
+		out_.append(s)
+
+
+static func _free_end(s: Stand, things: Dictionary, side: float = 1.0) -> bool:
+	var p := s.at + s.along() * 1.28 * side
+	return not _about(Vector2(p.x, p.z), things, 16.0).any(func(x: Array) -> bool: return (x[0] as Vector2).distance_to(Vector2(p.x, p.z)) < 0.6)
 
 
 static func _grid(list: Array, cell: float) -> Dictionary:
@@ -189,6 +233,7 @@ func setup(p_players: Players, p_props: Props, p_residents: Residents) -> void:
 	all = plan(players.spots.data)
 	for s in all:
 		s.who = 0
+		s.prop = -1
 		if s.row.has("prop"):
 			for i in range(props.spares - 1, -1, -1):
 				if props.list[i][0] == s.row.prop and props.home[i].origin.distance_squared_to(s.at) < 0.01:
@@ -241,7 +286,10 @@ func by(at: Vector3) -> Stand:
 func stands(s: Stand) -> bool:
 	if s.prop < 0:
 		return true
-	return not props.broken(s.prop) and props.place(s.prop).origin.distance_to(s.at) < 0.5 and props.place(s.prop).basis.y.y > 0.9
+	if props.broken(s.prop):
+		return false
+	var xf := props.place(s.prop)
+	return xf.origin.distance_squared_to(s.at) < 0.25 and xf.basis.y.y > 0.9
 
 
 func buy(s: Stand) -> void:
@@ -330,9 +378,9 @@ func _tell(s: Stand) -> void:
 func _tick(dt: float) -> void:
 	var t0 := Cost.begin()
 	if not all.is_empty():
-		for k in 2:
-			_turn = (_turn + 1) % all.size()
-			_look(all[_turn], dt * all.size() / 2.0)
+		_turn = (_turn + 1) % maxi(all.size(), 12)      # each of them about twice a second
+		if _turn < all.size():
+			_look(all[_turn], dt * maxi(all.size(), 12))
 	Cost.end(&"stands", t0)
 
 
@@ -356,12 +404,13 @@ func _look(s: Stand, dt: float) -> void:
 		if k < l.k:                    # that is over, whatever happened to them
 			_over(s)
 			return
-		if l.k == k and l.mode != M.BODY and l.mode != M.WALK and (not fine or wet):
+		if not fine or wet:
 			if not fine:
-				_say(s, "wreck")
 				s.rest = now + 3600.0
-				l.gesture = Residents.HANDS
-				residents.halt(l, 2.5, s.at)
+				if s.who != 0 and l.scared <= 0.0:
+					_say(s, "wreck")
+					l.gesture = Residents.HANDS
+					residents.halt(l, 2.5, s.at)
 			s.step.until = now
 			_over(s)
 			return
@@ -395,16 +444,17 @@ func _find(s: Stand, until: float) -> void:
 	var from := absi(Rng.mix(residents.folk.world_seed, "stand %s %d %d" % [s.kind, roundi(s.at.x), roundi(s.at.z)]))
 	var n := residents.folk.locals
 	for k in n:
-		var l := residents.lives[(from + k * 7) % n]
+		var l := residents.lives[(from + k) % n]
 		if l.one.work >= 0 or l.one.age < 18 or l.one.age > 74 or not l.mode in [M.IN, M.WALK] or l.plan.is_empty() or minds.busy.has(l):
 			continue
-		if residents.walks.door(l.one.home).distance_to(s.at) > 420.0 or all.any(func(o: Stand) -> bool: return o.life == l):
+		if residents.walks.door(l.one.home).distance_to(s.at) > 900.0 or all.any(func(o: Stand) -> bool: return o.life == l):
 			continue
 		var step := residents.hire(l, residents.walks.nearest(s.at), s.post(), s.post() + s.out(), until, int(s.row.get("gesture", 0)))
 		if step != null:
 			s.life = l
 			s.step = step
 			return
+	s.rest = Clock.game_s + 900.0      # nobody has time
 
 
 ## Those who walk by: one buys something, some stop to listen.
