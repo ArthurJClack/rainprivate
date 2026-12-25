@@ -11,6 +11,7 @@ extends RefCounted
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
 
 const Service := preload("res://src/bake/service.gd")
+const Garden := preload("res://src/bake/garden.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
@@ -122,6 +123,7 @@ func _pad(p: Dictionary) -> void:
 	if p.get("mat", "") == "lawn":
 		_lawn(p)
 		return
+	var mat := &"tarmac" if p.get("mat", "") == "tarmac" else &"concrete"
 	var xs := _cut(p.xs, p.ys)
 	var holes := _holes_in(p)
 	var zs: Array = [float(p.z0)]
@@ -145,7 +147,7 @@ func _pad(p: Dictionary) -> void:
 				var ya := lerpf(y0, y1, (a.x - x0) / (x1 - x0))
 				var yb := lerpf(y0, y1, (b.x - x0) / (x1 - x0))
 				var q: Array[Vector3] = [Vector3(a.x, ya, b.y) - _o, Vector3(a.x, ya, a.y) - _o, Vector3(b.x, yb, a.y) - _o, Vector3(b.x, yb, b.y) - _o]
-				_m.quad(&"concrete", C.ALWAYS, q, [Vector2(a.x, b.y), Vector2(a.x, a.y), Vector2(b.x, a.y), Vector2(b.x, b.y)] as Array[Vector2], Color(0.86, 0.86, 0.84))
+				_m.quad(mat, C.ALWAYS, q, [Vector2(a.x, b.y), Vector2(a.x, a.y), Vector2(b.x, a.y), Vector2(b.x, b.y)] as Array[Vector2], Color(0.86, 0.86, 0.84))
 			# Its sides, for alleys and the odd gap.
 			if i == 0 or i == xs.size() - 2:
 				for k: int in [0, 1]:
@@ -883,6 +885,8 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 		real = _open(at, n, w, gh, rooms, x, 0.62, 1, trim * 0.8, "front_%s" % ["red", "blue", "green", "oak", "white"][r.randi() % 5], r.randf() < 0.5, p, rec)
 	for k in 3:
 		_trim(Vector3(1.9, 0.17 * (3 - k), 0.32), Transform3D(turn, top + n * (0.75 + k * 0.32) + Vector3.UP * 0.085 * (3 - k)), trim * 0.8, 3.0, C.BUILDINGS)
+	if p.get("lawn", false):
+		Garden.make(self, p, at, n, w, x)
 	_trim(Vector3(1.9, 0.51, 0.62), Transform3D(turn, top + n * 0.3 + Vector3.UP * 0.255), trim * 0.8, 3.0, C.BUILDINGS)
 	if rooms.is_empty():
 		_door(top + Vector3.UP * STEP_UP, n, 0.95, 2.1, [_lin("5b2a24"), _lin("23405a"), _lin("33513f"), _lin("6a5632")][color], false, p, rec)
@@ -1208,5 +1212,6 @@ func _street_tree(t: Array) -> void:
 	_at(at)
 	var k := float(t[3])
 	_m.copy(&"broadleaf", C.ALWAYS, Structures.tree_parts(1), Transform3D(Basis(Vector3.UP, at.z).scaled(Vector3(k, k * 1.15, k)), at - _o))
-	_m.box(&"paint", C.PROPS, Vector3(1.1, 0.06, 1.1), Transform3D(Basis(), at - _o + Vector3.UP * 0.02), IRON * 1.5)
+	if t.size() < 5:
+		_m.box(&"paint", C.PROPS, Vector3(1.1, 0.06, 1.1), Transform3D(Basis(), at - _o + Vector3.UP * 0.02), IRON * 1.5)
 	_m.block(Vector3(0.3, 3.0, 0.3), Transform3D(Basis(), at - _o + Vector3.UP * 1.5), Merge.Kind.WOOD)

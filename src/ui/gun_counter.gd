@@ -12,7 +12,7 @@ const Outfit := preload("res://src/clothing/outfit.gd")
 const GunMesh := preload("res://src/view/gun_mesh.gd")
 const Smithy := preload("res://src/ui/smithy.gd")
 const Marks := preload("res://src/ui/gun_marks.gd")
-const VFont := preload("res://src/ui/vfont.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
 const Look := preload("res://src/ui/look.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -216,16 +216,16 @@ func _draw() -> void:
 		_numbers(g[picks[row]][0], k)
 	_carrier(Vector2(size.x - 190.0 * k, size.y - 128.0 * k), k)
 	var cash := "$%d" % money
-	VFont.draw(self, Vector2(size.x - 36.0 * k - VFont.width(cash, 20.0 * k), 40.0 * k), cash, 20.0 * k, Look.LOW if _no > 0.0 else Look.INK, 2.2 * k)
+	Marks.text(self, Vector2(size.x - 36.0 * k - Marks.wide(cash, 20.0 * k), 40.0 * k), cash, 20.0 * k, Look.LOW if _no > 0.0 else Look.INK)
 	var x := 104.0 * k
-	for key: Array in ([[["W", "S"], ""], [["A", "D"], ""], [["E"], "BUY"], [["O"], "DONE"]] if not Controls.pad else [[["UP", "DOWN"], ""], [["<", ">"], ""], [["X"], "BUY"], [["B"], "DONE"]]):
+	for key: Array in ([[["W", "S"], ""], [["A", "D"], ""], [["E"], "Buy"], [[Prompts.cap("outer", false)], "Done"]] if not Controls.pad else [[["UP", "DOWN"], ""], [["<", ">"], ""], [["X"], "Buy"], [["B"], "Done"]]):
 		for c: String in key[0]:
-			var w := maxf(18.0 * k, VFont.width(c, 9.0 * k) + 10.0 * k)
-			draw_rect(Rect2(x, size.y - 40.0 * k, w, 18.0 * k), Look.INK)
-			VFont.draw(self, Vector2(x + (w - VFont.width(c, 9.0 * k)) * 0.5, size.y - 35.2 * k), c, 9.0 * k, Color(0.05, 0.07, 0.08), 1.5 * k)
+			var w := maxf(18.0 * k, Marks.wide(c, 9.0 * k) + 10.0 * k)
+			Marks.cap(self, Rect2(x, size.y - 40.0 * k, w, 18.0 * k), k, 1.0)
+			Marks.text(self, Vector2(x + (w - Marks.wide(c, 9.0 * k)) * 0.5, size.y - 35.2 * k), c, 9.0 * k, Color(0.05, 0.07, 0.08))
 			x += w + 4.0 * k
-		VFont.draw(self, Vector2(x + 4.0 * k, size.y - 36.0 * k), key[1], 10.0 * k, Color(Look.INK, 0.9), 1.3 * k)
-		x += VFont.width(key[1], 10.0 * k) + 24.0 * k
+		Marks.text(self, Vector2(x + 4.0 * k, size.y - 36.0 * k), key[1], 10.0 * k, Color(Look.INK, 0.9))
+		x += Marks.wide(key[1], 10.0 * k) + 24.0 * k
 	Cost.end(&"gun_counter", t0)
 
 
@@ -241,7 +241,7 @@ func _tile(x: Array, box: Rect2, on: bool, k: float) -> void:
 			var c: Dictionary = arms.carried[x[0]]
 			draw_texture_rect(_thumb(c.gun, box.size).get_texture(), box, false, Color(1, 1, 1, a * 0.55))
 			var n := "+%d" % int(GunStore.box(arms, x[0])[1])
-			VFont.draw(self, box.position + Vector2(8, 9) * k, n if x[2] else str(int(c.spare)), 15.0 * k, Color(Look.INK, a), 1.8 * k)
+			Marks.text(self, box.position + Vector2(8, 9) * k, n if x[2] else str(int(c.spare)), 15.0 * k, Color(Look.INK, a))
 		CARRIER:
 			_vest(box.get_center(), box.size.y * 0.8, Outfit.colors[x[0]][1], a)
 			if GunStore.carries(_me()) and PackedByteArray(GunStore.piece(x[0])).slice(0, 2) == GunStore.Clothes.wear(_me()).slice(Outfit.ARMOR * 3, Outfit.ARMOR * 3 + 2):
@@ -253,7 +253,7 @@ func _tile(x: Array, box: Rect2, on: bool, k: float) -> void:
 	if int(x[1]) != 0:
 		var far := int(x[1]) > money
 		var t := "$%d" % int(x[1]) if int(x[1]) > 0 else "+$%d" % -int(x[1])
-		VFont.draw(self, Vector2(box.get_center().x - VFont.width(t, 12.0 * k) * 0.5, box.end.y + 8.0 * k), t, 12.0 * k, Look.LOW if far else Color(Look.INK, a), 1.5 * k)
+		Marks.text(self, Vector2(box.get_center().x - Marks.wide(t, 12.0 * k) * 0.5, box.end.y + 8.0 * k), t, 12.0 * k, Look.LOW if far else Color(Look.INK, a))
 
 
 ## What it is worth having for: longer is better.

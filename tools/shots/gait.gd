@@ -11,6 +11,8 @@ const WAYS := {
 	"start": [[0.3, 0.0, 0.0, 0.0], [0.8, 1.7, 0.0, 0.0], [0.8, 4.3, 0.0, 0.0], [0.6, 6.9, 0.0, 0.0], [0.8, 0.0, 0.0, 0.0]],
 	"corner": [[0.6, 4.3, 0.0, 0.0], [0.5, 4.3, 1.5, 1.5], [0.6, 4.3, 1.5, 1.5], [0.5, 4.3, -1.5, -1.5], [0.4, 4.3, -1.5, -1.5]],
 	"land": [[0.2, 0.0, 0.0, 0.0], [0.7, 0.0, 0.0, 0.0, 1], [1.0, 0.0, 0.0, 0.0]],
+	"punch": [[1.6, 0.0, 0.0, 0.0, 9]],
+	"film": [[1.34, 0.0, 0.0, 0.0, 10]],        # ten people with their phones up
 	"idle": [[12.0, 0.0, 0.0, 0.0]]}
 
 
@@ -67,7 +69,15 @@ func _ready() -> void:
 				up = 5.0 - 15.0 * (float(i) / 30.0) if mode == 1 else 0.0
 				at += (vel + Vector3.UP * up) / 30.0
 				at.y = maxf(at.y, 0.0)
-				p.pose(1.0 / 30.0, _look(at, yaw, vel + Vector3.UP * up, mode))
+				if mode == 9 and i % 12 == 0 and i < 36:
+					p.swing()
+				if mode == 10 and i % 2 == 0:
+					p.dress(Person.outfit(i * 5 + 3))
+				var look := _look(at, yaw, vel + Vector3.UP * up, mode if mode < 9 else 0)
+				if mode == 10:
+					look.gesture = Person.MORE
+					look.way = 1.0 / 255.0
+				p.pose(1.0 / 30.0, look)
 				n += 1
 				if n % every != 0:
 					continue

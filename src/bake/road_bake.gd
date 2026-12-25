@@ -137,6 +137,9 @@ func _edge(i: int) -> void:
 	var s: float = _trims.get(Vector2i(i, 0), 0.0)
 	for k in p.size() - 1:
 		var mid := (p[k] + p[k + 1]) * 0.5
+		if e.has("span") and Vector2(mid.x - float(e.span[0]), mid.z - float(e.span[1])).length() < float(e.span[2]):
+			s += p[k].distance_to(p[k + 1])        # this piece moves: src/world/drawbridge.gd
+			continue
 		var o := _corner(mid)
 		var m := _merger(mid)
 		var a := p[k] - o

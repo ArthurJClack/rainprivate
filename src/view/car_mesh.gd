@@ -917,6 +917,8 @@ func _extras(t: SurfaceTool) -> void:
 		_ambulance(t)
 	if s.has("band"):
 		_livery(t)
+	if s.has("armor"):
+		_plates(t)
 	if bool(s.get("rack", false)):
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
@@ -924,6 +926,44 @@ func _extras(t: SurfaceTool) -> void:
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
 	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), METAL, 0.05)
 	_box(t, Vector3(0.004, 0.55, 0.004), Vector3(half * 0.8, _shoulder(float(s.cowl[0]) - 0.15) + 0.28, float(s.cowl[0]) - 0.12), BLACK, PLAIN, 0.4)
+
+
+## An armored truck: ribs and a stripe down the box, a port to look and shoot through, a vent on the roof and steel in front.
+func _plates(t: SurfaceTool) -> void:
+	var c := Color(String(s.armor)).srgb_to_linear()
+	var steel := Color(0.12, 0.13, 0.125)
+	var from := float((s.doors as Array)[-1]) + 0.1
+	var to := _back() - 0.12
+	var top := float(s.height) - 0.2
+	var y := float(s.belt)
+	for k: float in [-1.0, 1.0]:
+		_soft()
+		var by := Vector3(k * 0.035, 0, 0)
+		_quad(t, _side_at(k, from, y - 0.42) + by, _side_at(k, to, y - 0.42) + by, _side_at(k, to, y - 0.18) + by, _side_at(k, from, y - 0.18) + by, Vector3(k, 0, 0), c, PLAIN, 0.4)
+		var z := from + 0.1
+		while z < to:                  # upright ribs, a bolt at either end of each
+			var foot := _side_at(k, z, y)
+			_box(t, Vector3(0.03, top - y, 0.05), Vector3(foot.x * 0.965, (top + y) * 0.5, z), Color.WHITE, PAINT, 0.4)
+			for h: float in [y + 0.06, top - 0.06]:
+				_box(t, Vector3(0.05, 0.03, 0.03), Vector3(foot.x * 0.97, h, z), steel, METAL, 0.4)
+			z += 0.62
+		var port := _side_at(k, (from + to) * 0.5 - 0.05, y)
+		_box(t, Vector3(0.05, 0.16, 0.3), Vector3(port.x * 0.965, y + 0.42, port.z), steel, METAL, 0.45)
+		_box(t, Vector3(0.06, 0.05, 0.05), Vector3(port.x * 0.97, y + 0.24, port.z), BLACK, METAL, 0.4)
+		_box(t, Vector3(0.09, 0.14, 0.05), Vector3(k * half * 0.93, y + 0.12, float(s.cowl[0]) + 0.16), BLACK, PLAIN, 0.4)
+	for k: float in [-1.0, 1.0]:       # two doors at the back, no window: a rim, hinges, and the wheel that turns the bolts
+		var end := float(s.back) - 0.045
+		_box(t, Vector3(half * 0.8, top - y + 0.06, 0.09), Vector3(k * half * 0.41, (top + y) * 0.5, end), Color.WHITE, PAINT, 0.4)
+		for h: float in [y + 0.2, top - 0.2]:
+			_box(t, Vector3(0.16, 0.07, 0.05), Vector3(k * half * 0.74, h, end + 0.055), steel, METAL, 0.4)
+	_box(t, Vector3(0.26, 0.26, 0.05), Vector3(half * 0.2, y + 0.3, float(s.back) + 0.015), steel, METAL, 0.35)
+	_box(t, Vector3(0.34, 0.05, 0.05), Vector3(half * 0.2, y + 0.3, float(s.back) + 0.05), Color(0.45, 0.46, 0.44), METAL, 0.3)
+	_box(t, Vector3(0.05, 0.34, 0.05), Vector3(half * 0.2, y + 0.3, float(s.back) + 0.05), Color(0.45, 0.46, 0.44), METAL, 0.3)
+	_box(t, Vector3(0.5, 0.12, 0.5), Vector3(0, float(s.height) + 0.05, (from + to) * 0.5), steel, METAL, 0.5)
+	_box(t, Vector3(half * 1.9, 0.3, 0.12), Vector3(0, _sill(_nose()) + 0.18, _nose() - 0.05), steel, METAL, 0.45)
+	for k: float in [-0.5, 0.5]:
+		_box(t, Vector3(0.07, 0.5, 0.07), Vector3(k * half, _sill(_nose()) + 0.42, _nose() - 0.07), steel, METAL, 0.45)
+	_box(t, Vector3(half * 1.8, 0.08, 0.32), Vector3(0, _sill(_back()) - 0.02, _back() + 0.16), steel, METAL, 0.6)       # the step at the back
 
 
 ## An ambulance: a red band down the sides, a cross on each and lamps on the roof and at the back.
