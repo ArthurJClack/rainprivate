@@ -349,6 +349,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	liquids.minds = minds
 	liquids.weather = weather
 	liquids.residents = residents
+	if strays != null:
+		strays.ablaze = liquids.ablaze
 	if loads != null:
 		loads.bags.fuel = liquids
 	if vault != null:

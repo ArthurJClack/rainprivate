@@ -283,6 +283,23 @@ func _trail() -> void:
 	me.put(AT + Vector3(8, 0, 0))
 	await _until(func() -> bool: return liquids.alight.is_empty(), 6.0)
 	check(liquids.alight.is_empty() and me.health > 0.0, "and one stops burning")
+	var others: Array = []
+	for i in 5:                        # each has their own nerves
+		var id: int = (Players.Ids.Kind.PERSON << Players.Ids.SHIFT) | (0x800000 + 6000 + i)
+		var there := AT + Vector3(12 + i * 1.5, 0, 6)
+		play.strays.lend(id, there, 0.0, Vector3.ZERO, there + Vector3(0, 0, -5))
+		others.append(play.strays.players.strays[id])
+		liquids.alight[id] = Liquids.ALIGHT
+	await _wait(0.3)
+	check(others.any(func(b: Body) -> bool: return Vector2(b.velocity.x, b.velocity.z).length() > 1.5), "somebody on fire runs")
+	var rolled := {}
+	await _until(func() -> bool:
+		for b: Body in others:
+			if b.stance == Body.Stance.PRONE and b.mode == Body.Mode.GROUND:
+				rolled[b] = true
+		return liquids.alight.is_empty(), 6.0)
+	check(rolled.size() >= 4 and liquids.alight.is_empty(), "then drops and rolls until it is out (%d of 5)" % rolled.size())
+	check(others.all(func(b: Body) -> bool: return b.health > 25.0), "which saves them (%s)" % [others.map(func(b: Body) -> int: return int(b.health))])
 	await _until(func() -> bool: return liquids.flames.is_empty(), 90.0)
 	check(liquids.flames.is_empty(), "it burns out")
 

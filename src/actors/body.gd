@@ -1046,7 +1046,7 @@ func prompt() -> String:
 
 ## Fists up and somebody right in front of us: who that is, 0 = nobody.
 func _grabs() -> int:
-	return int(hauler.call(&"upright", self)) if hauler != null and guards() and stamina > 0.12 else 0
+	return int(hauler.call(&"upright", self)) if hauler != null and guards() and arms.cur == 0 and stamina > 0.12 else 0
 
 
 ## Everything within reach and what the buttons would do with it: [{act (data/controls.json), text, hold, at (world, or
