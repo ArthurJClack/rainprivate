@@ -160,22 +160,23 @@ static func _soft() -> Array:
 static func _conifer() -> Array:
 	var near := Merge.new()
 	_cone(near, 0.0, 2.6, 0.22, 0.16, 5, Color(0.10, 0.075, 0.05))
-	_cone(near, 1.5, 12.4, 1.15, 0.0, 6, Color(0.018, 0.036, 0.02))
+	_cone(near, 2.4, 12.8, 0.17, 0.02, 5, Color(0.09, 0.07, 0.05))
+	_cone(near, 2.6, 12.0, 0.72, 0.0, 6, Color(0.026, 0.050, 0.026))
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 71
-	for k in 10:
-		var t := k / 9.0
+	for k in 12:
+		var t := k / 11.0
 		var y := lerpf(1.9, 11.6, t)
-		var r := lerpf(3.1, 0.75, pow(t, 0.85))
+		var r := lerpf(3.1, 0.9, pow(t, 0.9))
 		var c := Color(0.075, 0.145, 0.07).lerp(Color(0.12, 0.21, 0.09), t)
-		var n := 7 if k < 6 else 5
+		var n := 7 if k < 7 else 6
 		for i in n:
 			var a := TAU * (i + k * 0.41) / n + dice.randf_range(-0.2, 0.2)
 			var out := Vector3(cos(a), 0, sin(a))
 			var tip := out * r * dice.randf_range(0.85, 1.12) + Vector3.UP * (y - r * dice.randf_range(0.22, 0.45))
 			var roll := dice.randf_range(0.3, 0.75) * (1.0 if i % 2 == 0 else -1.0)
 			var side := Vector3(-sin(a), 0, cos(a)) * cos(roll) + Vector3.UP * sin(roll)
-			_card(near, out * 0.1 + Vector3.UP * (y + 0.35), tip, side * r * 0.5, 1, c * dice.randf_range(0.8, 1.2))
+			_card(near, out * 0.1 + Vector3.UP * (y + 0.35), tip, side * r * 0.62, 1, c * dice.randf_range(0.8, 1.2))
 	for i in 3:                            # the top
 		var a := TAU * i / 3.0
 		_card(near, Vector3.UP * 10.9, Vector3.UP * 13.4, Vector3(cos(a), 0, sin(a)) * 0.55, 1, Color(0.12, 0.21, 0.09))

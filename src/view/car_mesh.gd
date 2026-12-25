@@ -627,6 +627,11 @@ func _front_low(t: SurfaceTool) -> void:
 	var tall := _shoulder(_nose()) - lo
 	if not (boxy or kind in ["pickup", "van"]):
 		_patch(t, -1.0, -0.55, 0.55, lo + tall * 0.14, lo + tall * 0.30, BLACK, PLAIN, 0.8, 0.004)
+	if _has("fogs") and not low:
+		for k: float in [-0.72, 0.72]:
+			var at := _face(-1.0, k, lo + tall * 0.22, 0.004)
+			_disc(t, at, 0.052, Vector3.FORWARD, LAMP, HEAD, 0.1)
+			_hoop(t, at + Vector3(0, 0, -0.010), Vector3.FORWARD, 0.050, 0.062, 0.03, BLACK, PLAIN, 0.4)
 	# The plate itself can come off: src/view/car_life_view.gd.
 
 
@@ -652,7 +657,8 @@ func _front(t: SurfaceTool) -> void:
 	var y0 := lo + tall * 0.60
 	var y1 := lo + tall * 0.93
 	var round_ := bool(s.get("lamps_round", false))
-	if bool(s.get("popups", false)):
+	var popup := bool(s.get("popups", false))
+	if popup:
 		_patch(t, -1.0, -0.86, -0.62, y0, lo + tall * 0.74, AMBER, LEFT)
 		_patch(t, -1.0, 0.62, 0.86, y0, lo + tall * 0.74, AMBER, RIGHT)
 		_patch(t, -1.0, -0.5, 0.5, y0, lo + tall * 0.72, BLACK, PLAIN, 0.7)
@@ -662,17 +668,36 @@ func _front(t: SurfaceTool) -> void:
 	elif round_:
 		_patch(t, -1.0, -0.92, 0.92, y0, y1, BLACK, PLAIN, 0.7)
 		for k: float in [-0.78, -0.52, 0.52, 0.78]:
-			_disc(t, _face(-1.0, k, (y0 + y1) * 0.5, 0.03), 0.075, Vector3.FORWARD, LAMP, HEAD, 0.1)
+			var at := _face(-1.0, k, (y0 + y1) * 0.5, 0.03)
+			_disc(t, at, 0.075, Vector3.FORWARD, LAMP, HEAD, 0.1)
+			if not low:
+				_hoop(t, at, Vector3.FORWARD, 0.072, 0.085, 0.022, CHROME, METAL, 0.2)
+		if not low:
+			for i in 5:
+				var y := lerpf(y0, y1, (i + 1.0) / 6.0)
+				_patch(t, -1.0, -0.4, 0.4, y - 0.004, y + 0.004, CHROME, METAL, 0.3, 0.018)
 	else:
-		_patch(t, -1.0, -0.94, -0.56, y0, y1, LAMP, HEAD, 0.08, 0.014)
-		_patch(t, -1.0, 0.56, 0.94, y0, y1, LAMP, HEAD, 0.08, 0.014)
+		for k: float in [-0.94, 0.56]:
+			if low:
+				_patch(t, -1.0, k, k + 0.38, y0, y1, LAMP, HEAD, 0.08, 0.014)
+			else:
+				_headlamp(t, k, k + 0.38, y0, y1)
 		_patch(t, -1.0, -0.99, -0.945, y0, y1, AMBER, LEFT, 0.2, 0.012)
 		_patch(t, -1.0, 0.945, 0.99, y0, y1, AMBER, RIGHT, 0.2, 0.012)
-		_patch(t, -1.0, -0.52, 0.52, y0 + 0.01, y1 - 0.01, BLACK, PLAIN, 0.6, 0.006)
-		var bars := 1 if kind in ["coupe", "hatch"] else 3
-		for i in bars:
-			var y := lerpf(y0, y1, (i + 1.0) / (bars + 1.0))
-			_patch(t, -1.0, -0.5, 0.5, y - 0.008, y + 0.008, CHROME, METAL, 0.25, 0.018)
+		if low:
+			_patch(t, -1.0, -0.52, 0.52, y0 + 0.01, y1 - 0.01, BLACK, PLAIN, 0.6, 0.006)
+		else:
+			_grille(t, y0 + 0.01, y1 - 0.01)
+	if not low:
+		if _has("badge"):
+			var up := _face(-1.0, 0.0, (y0 + y1) * 0.5, 0.036)
+			if popup or _has("none"):
+				up = _face(-1.0, 0.0, lo + tall * 0.88, 0.006)
+			_hoop(t, up, Vector3.FORWARD, 0.030, 0.040, 0.012, CHROME, METAL, 0.2)
+			_disc(t, up + Vector3(0, 0, -0.004), 0.031, Vector3.FORWARD, _enamel(), PLAIN, 0.2)
+			_box(t, Vector3(0.036, 0.007, 0.004), up + Vector3(0, 0, -0.007), CHROME, METAL, 0.2, Basis(Vector3.FORWARD, 0.5))
+			_box(t, Vector3(0.007, 0.036, 0.004), up + Vector3(0, 0, -0.007), CHROME, METAL, 0.2, Basis(Vector3.FORWARD, 0.5))
+		_flanks(t)
 
 
 func _rear(t: SurfaceTool) -> void:
@@ -692,8 +717,166 @@ func _rear(t: SurfaceTool) -> void:
 		_patch(t, 1.0, minf(a, b), maxf(a, b), y0 + third, y1, RED, TAIL, 0.15)
 		_patch(t, 1.0, minf(lerpf(a, b, 0.45), b), maxf(lerpf(a, b, 0.45), b), y0, y0 + third, AMBER, LEFT if k < 0.0 else RIGHT, 0.15)
 		_patch(t, 1.0, minf(a, lerpf(a, b, 0.45)), maxf(a, lerpf(a, b, 0.45)), y0, y0 + third, LAMP, BACKUP, 0.15)
-		# Tailpipe.
-	_disc(t, Vector3(half * 0.55, lo + 0.03, z + 0.09), 0.032, Vector3.BACK, BLACK, PLAIN, 0.9)
+		if not low:                    # ribs across the glass, and a bright line round it
+			for i in 3:
+				var y := lerpf(y0 + third, y1, (i + 1.0) / 4.0)
+				_patch(t, 1.0, minf(a, b), maxf(a, b), y - 0.003, y + 0.003, RED * 0.3, PLAIN, 0.3, 0.019)
+			for y: float in [y0 - 0.004, y1 + 0.004]:
+				_patch(t, 1.0, minf(a, b), maxf(a, b), y - 0.004, y + 0.004, CHROME if boxy or kind == "sedan" else TRIM, METAL, 0.3, 0.018)
+	# Tailpipe.
+	var pipe := Vector3(half * 0.55, lo + 0.03, z + 0.09)
+	_disc(t, pipe, 0.032, Vector3.BACK, BLACK, PLAIN, 0.9)
+	if low:
+		return
+	for k: float in ([-1.0, 1.0] if _has("fogs") and kind == "coupe" else [1.0]):
+		var at := Vector3(pipe.x * k, pipe.y, pipe.z)
+		_disc(t, at, 0.032, Vector3.BACK, BLACK, PLAIN, 0.9)
+		_hoop(t, at + Vector3(0, 0, 0.012), Vector3.BACK, 0.031, 0.038, 0.16, CHROME, METAL, 0.3)
+	if _has("badge"):
+		var at := _face(1.0, 0.0, lo + tall * 0.95, 0.004)
+		_hoop(t, at, Vector3.BACK, 0.022, 0.030, 0.010, CHROME, METAL, 0.2)
+		_disc(t, at + Vector3(0, 0, 0.004), 0.023, Vector3.BACK, _enamel(), PLAIN, 0.2)
+	_lock(t, _face(1.0, 0.16, lo + tall * 0.95, 0.004), Vector3.BACK)
+
+
+## One of the words of `face` in data/cars.json.
+func _has(word: String) -> bool:
+	return word in String(s.get("face", "")).split(" ")
+
+
+## What the middle of its maker's badge is colored.
+func _enamel() -> Color:
+	var maker := String(Models.row(id).name).get_slice(" ", 0)
+	return [Color(0.24, 0.012, 0.014), Color(0.012, 0.03, 0.16), Color(0.02, 0.02, 0.022), Color(0.01, 0.09, 0.05)][absi(hash(maker)) % 4]
+
+
+## A lamp behind glass: a dark bowl with a bright frame, two reflectors in it.
+func _headlamp(t: SurfaceTool, u0: float, u1: float, y0: float, y1: float) -> void:
+	var y := (y0 + y1) * 0.5
+	if _has("twin"):
+		_patch(t, -1.0, u0, u1, y0, y1, BLACK, PLAIN, 0.5, 0.006)
+	else:
+		_patch(t, -1.0, u0, u1, y0, y1, LAMP, HEAD, 0.08, 0.014)
+	var r := minf((y1 - y0) * 0.42, (u1 - u0) * _wide(_nose()) * 0.23)
+	for k: float in [0.26, 0.74]:
+		var at := _face(-1.0, lerpf(u0, u1, k), y, 0.020)
+		if _has("twin"):
+			_disc(t, at, r, Vector3.FORWARD, LAMP, HEAD, 0.08)
+			_hoop(t, at, Vector3.FORWARD, r * 0.96, r * 1.10, 0.016, CHROME, METAL, 0.2)
+		else:
+			_hoop(t, at, Vector3.FORWARD, r * 0.86, r * 0.96, 0.004, CHROME, METAL, 0.2)
+			_disc(t, at + Vector3(0, 0, -0.003), r * 0.26, Vector3.FORWARD, LAMP * 1.3, HEAD, 0.05)
+	for e: float in [y0 - 0.004, y1 + 0.004]:
+		_patch(t, -1.0, u0, u1, e - 0.004, e + 0.004, CHROME if not boxy else BLACK, METAL, 0.25, 0.018)
+
+
+func _grille(t: SurfaceTool, y0: float, y1: float) -> void:
+	if _has("none"):                   # electric: nothing to cool there, one thin line
+		_patch(t, -1.0, -0.52, 0.52, lerpf(y0, y1, 0.42), lerpf(y0, y1, 0.52), BLACK, PLAIN, 0.2, 0.006)
+		return
+	if _has("wide"):                   # a thin mouth
+		var m := (y0 + y1) * 0.5
+		y0 = lerpf(y0, m, 0.35)
+		y1 = lerpf(y1, m, 0.35)
+	_patch(t, -1.0, -0.52, 0.52, y0, y1, BLACK, PLAIN, 0.8, 0.004)
+	var flat := 0
+	var up := 0
+	var c := CHROME
+	if _has("bars"):
+		flat = 5
+	elif _has("slats"):
+		flat = 1
+		up = 25
+	elif _has("grid"):
+		flat = 4
+		up = 15
+	elif _has("mesh"):
+		flat = 7
+		up = 23
+		c = Color(0.03, 0.03, 0.032)
+	elif _has("wide"):
+		flat = 2
+		c = Color(0.05, 0.05, 0.053)
+	elif _has("slots"):
+		up = 8
+		c = Color.WHITE
+	elif _has("split"):
+		flat = 3
+	for i in flat:
+		var y := lerpf(y0, y1, (i + 1.0) / (flat + 1.0))
+		_patch(t, -1.0, -0.51, 0.51, y - 0.0045, y + 0.0045, c, METAL, 0.25, 0.016)
+	var wide := 0.012 if _has("slots") else 0.0032
+	for i in up:
+		var u := lerpf(-0.51, 0.51, (i + 1.0) / (up + 1.0))
+		_slat(t, u, wide * 1.6 if _has("slots") else wide, y0, y1, c, PAINT if _has("slots") else METAL, 0.014)
+	if _has("split"):
+		_slat(t, 0.0, 0.02, y0, y1, Color.WHITE, PAINT, 0.022)
+	if not _has("slots") and not _has("mesh"):         # its frame
+		for y: float in [y0, y1]:
+			_patch(t, -1.0, -0.52, 0.52, y - 0.006, y + 0.006, CHROME, METAL, 0.22, 0.020)
+		for u: float in [-0.52, 0.52]:
+			_slat(t, u, 0.007, y0, y1, CHROME, METAL, 0.020)
+
+
+## Something upright on the front. u, w: across, as a share of half the width.
+func _slat(t: SurfaceTool, u: float, w: float, y0: float, y1: float, color: Color, what: float, out: float) -> void:
+	_soft()
+	_quad(t, _face(-1.0, u - w, y0, out), _face(-1.0, u + w, y0, out), _face(-1.0, u + w, y1, out), _face(-1.0, u - w, y1, out), Vector3.FORWARD, color, what, 0.3)
+	for k: float in [-1.0, 1.0]:
+		_soft()
+		_quad(t, _face(-1.0, u + k * w, y0, out), _face(-1.0, u + k * w, y1, out), _face(-1.0, u + k * w, y1, 0.0), _face(-1.0, u + k * w, y0, 0.0), Vector3(k, 0, 0), color, what, 0.4)
+
+
+## Down the sides: a lamp at each corner, the flap over the filler and the line round it.
+func _flanks(t: SurfaceTool) -> void:
+	var y := lerpf(clear, float(s.belt), 0.60)
+	for k: float in [-1.0, 1.0]:
+		for e: Array in [[_nose() + 0.26, AMBER, LEFT if k < 0.0 else RIGHT], [_back() - 0.24, RED, TAIL]]:
+			var turn := Basis(Vector3.UP, -k * signf(float(e[0])) * 0.10)
+			_box(t, Vector3(0.012, 0.036, 0.115), _side_at(k, e[0], y) + Vector3(k * 0.002, 0, 0), BLACK, PLAIN, 0.5, turn)
+			_box(t, Vector3(0.012, 0.024, 0.100), _side_at(k, e[0], y) + Vector3(k * 0.006, 0, 0), e[1], e[2], 0.15, turn)
+	if s.has("electric") or s.has("bed"):
+		return
+	var z := float(arches[1][0]) + 0.02
+	var h := float(arches[1][1]) + float(arches[1][2]) + 0.09
+	if h + 0.17 > _shoulder(z) - 0.02 or h < clear:
+		h = _shoulder(z) - 0.2
+	if h - 0.01 < float(arches[1][1]) + float(arches[1][2]):
+		return
+	for e: Array in [[z - 0.075, z + 0.075, h, h + 0.005], [z - 0.075, z + 0.075, h + 0.145, h + 0.15], [z - 0.075, z - 0.070, h, h + 0.15], [z + 0.070, z + 0.075, h, h + 0.15]]:
+		_soft()
+		var by := Vector3(0.0035, 0, 0)
+		_quad(t, _side_at(1.0, e[0], e[2]) + by, _side_at(1.0, e[1], e[2]) + by, _side_at(1.0, e[1], e[3]) + by, _side_at(1.0, e[0], e[3]) + by, Vector3.RIGHT, BLACK, PLAIN, 0.8)
+
+
+func _lock(t: SurfaceTool, at: Vector3, n: Vector3) -> void:
+	_hoop(t, at, n, 0.008, 0.013, 0.006, CHROME, METAL, 0.3)
+	_disc(t, at, 0.009, n, BLACK, METAL, 0.5)
+
+
+## A ring that stands off a surface, or a pipe when it is long. at: the middle of its front edge; long: how far back it goes.
+func _hoop(t: SurfaceTool, at: Vector3, n: Vector3, inner: float, outer: float, long: float, color: Color, what: float, rough: float) -> void:
+	if low:
+		return
+	var x := n.cross(Vector3.UP).normalized() if absf(n.y) < 0.9 else Vector3.RIGHT
+	var y := n.cross(x).normalized()
+	var many := 16 if outer > 0.02 else 8
+	_soft()
+	var face := _group
+	_soft()
+	var side := _group
+	_soft()
+	var bore := _group
+	for i in many:
+		var a := x * cos(TAU * i / many) + y * sin(TAU * i / many)
+		var b := x * cos(TAU * (i + 1) / many) + y * sin(TAU * (i + 1) / many)
+		_group = face
+		_quad(t, at + a * inner, at + b * inner, at + b * outer, at + a * outer, n, color, what, rough)
+		_group = side
+		_quad(t, at + a * outer, at + b * outer, at + b * outer - n * long, at + a * outer - n * long, a + b, color, what, rough)
+		_group = bore
+		_quad(t, at + a * inner, at + b * inner, at + b * inner - n * minf(long, 0.05), at + a * inner - n * minf(long, 0.05), -a - b, color * 0.5, what, rough)
+	_group = bore
 
 
 func _disc(t: SurfaceTool, at: Vector3, r: float, n: Vector3, color: Color, what: float, rough: float) -> void:
@@ -801,6 +984,9 @@ func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
 	var z := float(d.z1) - 0.13
 	var y := lerpf(clear, float(s.belt), 0.80)
 	_box(t, Vector3(0.03, 0.026, 0.13), _side_at(side, z, y) + Vector3(side * 0.012, 0, 0), CHROME if boxy else BLACK, METAL if boxy else PLAIN, 0.35)
+	_box(t, Vector3(0.012, 0.050, 0.165), _side_at(side, z, y) + Vector3(-side * 0.001, 0, 0), TRIM, PLAIN, 0.7)
+	if is_equal_approx(float(d.z0), float(s.doors[0])):
+		_lock(t, _side_at(side, z + 0.045, y - 0.055) + Vector3(side * 0.003, 0, 0), Vector3(side, 0, 0))
 	# The card on the inside: an armrest and a pull.
 	_box(t, Vector3(0.05, 0.045, minf(0.5, float(d.z1) - float(d.z0) - 0.2)), Vector3(side * (half * 0.90 - 0.045), lerpf(clear, float(s.belt), 0.66), (float(d.z0) + float(d.z1)) * 0.5 + 0.05), SEAT, PLAIN, 0.85)
 	if is_equal_approx(float(d.z0), float(s.doors[0])):
@@ -937,6 +1123,12 @@ func _extras(t: SurfaceTool) -> void:
 	if bool(s.get("rack", false)):
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
+			for i in 4:                    # its feet
+				var z := lerpf(float(s.roof[0]) + 0.2, float(s.roof[1]) - 0.2, i / 3.0)
+				_box(t, Vector3(0.032, 0.09, 0.07), Vector3(k * _narrow() * 0.86, _edge() + 0.035, z), BLACK, PLAIN, 0.5)
+		for i in 2:
+			var z := lerpf(float(s.roof[0]), float(s.roof[1]), 0.25 + 0.5 * i)
+			_box(t, Vector3(_narrow() * 1.72, 0.022, 0.05), Vector3(0, _edge() + 0.09, z), BLACK, PLAIN, 0.5)
 	# Mirror inside, antenna.
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
 	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), MIRROR, 0.05)
@@ -993,7 +1185,10 @@ func _pumper(t: SurfaceTool) -> void:
 	for k: float in [-1.0, 1.0]:
 		var by := Vector3(k * 0.02, 0, 0)
 		_soft()
-		_quad(t, _side_at(k, _nose() + 0.35, y - 0.34) + by, _side_at(k, to, y - 0.34) + by, _side_at(k, to, y - 0.14) + by, _side_at(k, _nose() + 0.35, y - 0.14) + by, Vector3(k, 0, 0), white, PLAIN, 0.35)
+		for i in 14:                   # the body rounds off toward its ends: in pieces it keeps to it
+			var a := lerpf(_nose() + 0.35, to, i / 14.0)
+			var b := lerpf(_nose() + 0.35, to, (i + 1) / 14.0)
+			_quad(t, _side_at(k, a, y - 0.34) + by, _side_at(k, b, y - 0.34) + by, _side_at(k, b, y - 0.14) + by, _side_at(k, a, y - 0.14) + by, Vector3(k, 0, 0), white, PLAIN, 0.35)
 		var n := 4
 		var long := (to - from) / n
 		for i in n:
