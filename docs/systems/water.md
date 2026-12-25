@@ -30,7 +30,7 @@ everybody works it out from the same clock and the same wind, so a crate floats 
     boat, else host and client would correct each other all the way. `constant_linear_velocity` takes loose things along.
   - Others are seen a moment late, the boat isn't. `Boats.deck_at(p, tick)` finds where on the deck they stood; used to draw them
     (`people.gd`) and to judge shots (`targets.gd`).
-  - View: `boats_view.gd`. Who steers and who sits in the locked cabin is only a picture; bullets stop at its walls. The foam behind comes
+  - View: `boats_view.gd`. At night two lamps light the cabin and two the decks (`_lamps`). Who steers and who sits in the locked cabin is only a picture; bullets stop at its walls. The foam behind comes
     from the timetable too. The boards on the quay say when the next one comes, the map shows docks and boats.
 - **The cove** beside the ferry pier has a beach that is only there at low water, with stairs down.
 - Bullets stop at the water.
