@@ -329,6 +329,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	haul.name = "Haul"
 	haul.setup(world, players)
 	haul.minds = minds
+	haul.strays = strays
+	haul.loads = loads
+	haul.left = left
+	haul.cars = cars
 	to.add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)

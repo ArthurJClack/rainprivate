@@ -9,7 +9,13 @@ const Cmd := preload("res://src/actors/cmd.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Strays := preload("res://src/pop/strays.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
+const Persist := preload("res://src/core/persist.gd")
+const Cars := preload("res://src/vehicles/cars.gd")
+const Lock := preload("res://src/vehicles/security/lock.gd")
 const DT := 1.0 / 60.0
+const TRUNK := 1.7                 # m to the spot behind a car
 const REACH := 1.35                # m from the feet of one to the middle of the other
 const ARM := 1.12                  # m between them on the way
 const LOST := 2.3                  # m at which the hands slip
@@ -21,7 +27,12 @@ const LYING := Body.Mode.DOWN
 var world: Origin
 var players: Players
 var minds: Object = null           # src/pop/minds.gd
+var strays: Strays = null          # with these four the dead go into trunks as well
+var loads: Loads = null
+var left: Persist = null
+var cars: Cars = null
 var _step := 0
+var _wait: Dictionary = {}         # body -> steps since it asked for what is in a trunk
 var _near: Dictionary = {}         # body -> [step, who]
 var _seen: Dictionary = {}         # who drags -> step of the last look
 
@@ -37,10 +48,86 @@ func _ready() -> void:
 	players.left.connect(func(_peer: int) -> void: _near.clear())
 	for b: Body in players.bodies.values():
 		b.hauler = self
+	Net.calls.on(&"trunk", func(_from: int, x: Array) -> void: _heard(int(x[0]), int(x[1])))
+	if not Net.is_host() or loads == null or left == null:
+		return
+	loads.evidence = func(car: int) -> void:
+		for n in _in(car):
+			left.drop(n, "found")
+	left.went.connect(func(_n: int, t: Dictionary, _why: String) -> void:
+		if t.has("trunk"):
+			_count(int(t.trunk)))
+	Net.player_ready.connect(func(peer: int) -> void:
+		for car: int in loads.bodies:
+			Net.calls.send(&"trunk", [car, loads.bodies[car]], peer))
+	for t: Dictionary in left.things.values():
+		if t.has("trunk"):
+			_count(int(t.trunk))
+
+
+func _exit_tree() -> void:
+	Net.calls.off(&"trunk")
+
+
+# --------------------------------------------------------------------------------------------------------------- trunks
+## Host: the dead in that car, by their number in persist.gd.
+func _in(car: int) -> Array[int]:
+	var out: Array[int] = []
+	for n: int in left.things:
+		if int((left.things[n] as Dictionary).get("trunk", 0)) == car:
+			out.append(n)
+	return out
+
+
+func _count(car: int) -> void:
+	var many := _in(car).size()
+	_heard(car, many)
+	for peer: int in Net.players:
+		if peer != Net.my_peer() and Net.is_ready(peer):
+			Net.calls.send(&"trunk", [car, many], peer)
+
+
+func _heard(car: int, many: int) -> void:
+	if loads == null:
+		return
+	if many > 0:
+		loads.bodies[car] = many
+	else:
+		loads.bodies.erase(car)
+
+
+## The car behind which `b` stands, its lid not locked: with room for one more, or with somebody in it. 0: none.
+func trunk(b: Body, full: bool) -> int:
+	if loads == null or cars == null:
+		return 0
+	var best := 0
+	var least := TRUNK
+	for r: Cars.Row in cars.near_:
+		if r.at.distance_squared_to(b.at()) > 36.0 or r.trip != null or r.npc or r.vel.length() > 0.7 or Basis(r.q).y.y < 0.5 or Cars.Models.bike(r.model):
+			continue
+		if full and not loads.bodies.has(r.id) or not full and loads.used(r.id) + float(Loads.BODY[0]) > float(Cars.Models.row(r.model).get("room", 300)):
+			continue
+		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not Loads.in_the_open(r.model):
+			continue
+		var p := r.xf() * Loads.behind(r.model)
+		var d := Vector2(p.x - b.at().x, p.z - b.at().z).length()
+		if d < least and absf(p.y - b.at().y) < 1.2:
+			least = d
+			best = r.id
+	return best
+
+
+func _dead(id: int) -> bool:
+	var b: Body = players.strays.get(id)
+	if b != null:
+		return b.stun >= Body.OUT
+	return not Net.is_host()           # only for the word on the prompt; the host knows
 
 
 ## Where somebody lies, in the space around us. INF: they don't.
 func where(id: int) -> Vector3:
+	if Ids.kind_of(id) == Ids.Kind.CAR:
+		return loads.handle(id) if loads != null and cars.rows.has(id) else Vector3.INF
 	var b: Body = players.strays.get(id)
 	if b == null:
 		b = players.bodies.get(Players.peer_of(id)) if not Players.is_city(id) else null
@@ -62,7 +149,7 @@ func near(b: Body) -> int:
 	if now - int(last[0]) >= 6:        # asked every frame, for the prompt
 		last = [now, _find(b)]
 		_near[b] = last
-	return int(last[1]) if int(last[1]) == 0 or where(int(last[1])) != Vector3.INF else 0
+	return int(last[1]) if int(last[1]) == 0 or Ids.kind_of(int(last[1])) == Ids.Kind.CAR or where(int(last[1])) != Vector3.INF else 0
 
 
 func _find(b: Body) -> int:
@@ -79,16 +166,32 @@ func _find(b: Body) -> int:
 			continue
 		best = at.distance_to(b.at())
 		own = id
-	return own
+	return own if own != 0 else trunk(b, true)
 
 
 func word(b: Body) -> String:
-	return "LET GO" if b.drags != 0 else "DRAG"
+	if b.drags != 0:
+		return "LET GO" if not _dead(b.drags) or trunk(b, false) == 0 else "PUT THEM IN"
+	return "DRAG" if Ids.kind_of(near(b)) == Ids.Kind.PERSON else "PULL THEM OUT"
 
 
 ## The step of somebody who drags: facing them, going the other way. False: they let go.
 func pull(b: Body, c: Cmd, wish: Vector3, pressed: int) -> bool:
+	if Ids.kind_of(b.drags) == Ids.Kind.CAR:       # out of its trunk: the host's word is on the way
+		b.velocity = Vector3(0.0, b.velocity.y, 0.0)
+		_wait[b] = int(_wait.get(b, 0)) + 1
+		if int(_wait[b]) < 45:
+			return true
+		_wait.erase(b)
+		return false
+	_wait.erase(b)
 	var at := where(b.drags)
+	if pressed & Cmd.B.USE and Net.is_host() and not b.again and strays != null and _dead(b.drags):
+		var car := trunk(b, false)
+		if car != 0 and strays.pack(b.drags, car) != 0:
+			_count(car)
+			loads.open_lid(car, Loads.OPEN_FOR)
+			return false
 	if at == Vector3.INF or at.distance_to(b.at()) > LOST or b.stun > 0.0 or b.mode != Body.Mode.GROUND \
 			or pressed & (Cmd.B.USE | Cmd.B.JUMP | Cmd.B.ENTER) or c.buttons & Cmd.B.AIM or c.hands & Cmd.H.FIRE:
 		return false
@@ -115,6 +218,13 @@ func _physics_process(_dt: float) -> void:
 		var b: Body = players.bodies[peer]
 		if b.drags == 0:
 			continue
+		if Ids.kind_of(b.drags) == Ids.Kind.CAR:
+			_out_of(b)
+			continue
+		if _step % 6 == 0 and loads != null and _dead(b.drags):
+			var car := trunk(b, false)
+			if car != 0:
+				loads.open_lid(car, 0.6)
 		var t: Body = players.strays.get(b.drags, players.bodies.get(Players.peer_of(b.drags)) if not Players.is_city(b.drags) else null)
 		if t == null or t.mode != LYING:
 			continue                   # pull() lets go
@@ -129,4 +239,26 @@ func _physics_process(_dt: float) -> void:
 			_seen[peer] = _step
 			if minds != null and t.stun >= Body.OUT:
 				minds.call(&"deed", "body_moved", Players.id_of(peer), b.at(), 0.0)
+	if _step % 60 == 0 and loads != null and not loads.bodies.is_empty():
+		for car: int in loads.bodies.keys():
+			if not cars.rows.has(car):
+				for n in _in(car):
+					left.drop(n, "gone")
 	Cost.end(&"haul", t0)
+
+
+func _out_of(b: Body) -> void:
+	var car := b.drags
+	b.drags = 0
+	var there := _in(car)
+	if there.is_empty() or not cars.rows.has(car) or trunk(b, true) != car:
+		return
+	var n := there[-1]
+	var id := int(left.things[n].id)
+	var r: Cars.Row = cars.rows[car]
+	var out := Basis(r.q).z * Vector3(1, 0, 1)
+	b.yaw = atan2(out.x, out.z)        # to the car; they come out between the two
+	strays.unpack(n, b.at() + b.forward() * 0.45, b.yaw)
+	_count(car)
+	loads.open_lid(car, Loads.OPEN_FOR)
+	b.drags = id
