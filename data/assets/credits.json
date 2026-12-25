@@ -1,5 +1,6 @@
 {
 	"_schema": "Who made each model or folder of textures: path from the repository root -> {author, source, license}. source = how or where it was made. A folder's row covers everything in it.",
 	"assets/materials": {"author": "project", "source": "tools/textures/make.py", "license": "own"},
+	"assets/effects": {"author": "project", "source": "tools/textures/marks.py", "license": "own"},
 	"addons/sbr_native": {"author": "project, with parts of Engine Simulator by Ange Yaghi", "source": "native/ (native/THIRD_PARTY.md)", "license": "own, MIT"}
 }

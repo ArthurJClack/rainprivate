@@ -1,6 +1,6 @@
 extends Node3D
-## What shooting looks and sounds like: flashes, bullets in the air, dust, sparks, holes, casings, guns on the ground, and
-## the range on Pier 42. Listens to src/combat/combat.gd and never writes back. Child of the floating origin.
+## What shooting looks and sounds like: flashes, bullets in the air, bits that fly, casings, guns on the ground, and the range
+## on Pier 42. What a hit leaves behind is src/view/impacts.gd. Listens to src/combat/combat.gd and never writes back. Child of the floating origin.
 
 const Combat := preload("res://src/combat/combat.gd")
 const Ballistics := preload("res://src/combat/ballistics.gd")
@@ -11,8 +11,8 @@ const GunMesh := preload("res://src/view/gun_mesh.gd")
 const Sound := preload("res://src/view/gun_sound.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
-const BITS := 420
-const HOLES := 180
+const Impacts := preload("res://src/view/impacts.gd")
+const BITS := 640
 const LIGHTS := 3
 const FLASH := 0.045               # s
 const LOOK := {"wood": Color(0.3, 0.24, 0.18), "drywall": Color(0.47, 0.46, 0.44), "car_door": Color(0.12, 0.2, 0.28), "steel_plate": Color(0.3, 0.3, 0.32)}
@@ -21,11 +21,10 @@ var world: Origin
 var combat: Combat
 var people: People
 var sound: Sound
+var impacts: Impacts
 var _bits := MultiMesh.new()
-var _b: Array = []                 # {p, v, size, grow, life, age, color, glow, fall, seed}; a ring
+var _b: Array = []                 # {p, v, size, grow, life, age, color, glow, fall, seed, floor, blood}; a ring
 var _b_next := 0
-var _holes := MultiMesh.new()
-var _h_next := 0
 var _streaks := ImmediateMesh.new()
 var _quick: Array = []             # [from, to, color, width, s left]: what was over within the frame
 var _offs: Dictionary = {}         # shooter -> from where bullets start to where the muzzle is
@@ -47,7 +46,6 @@ func _ready() -> void:
 	sound.world = world
 	add_child(sound)
 	_bits = _many(BITS, "res://src/render/bits.gdshader", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	_holes = _many(HOLES, "res://src/render/hole.gdshader", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for i in BITS:
 		_b.append({})
 	var s := MeshInstance3D.new()
@@ -65,6 +63,9 @@ func _ready() -> void:
 		l.visible = false
 		add_child(l)
 		_lights.append(l)
+	impacts = Impacts.new()
+	impacts.guns = self
+	add_child(impacts)
 	combat.shot.connect(_shot)
 	combat.swung.connect(_swung)
 	combat.struck.connect(_struck)
@@ -158,21 +159,7 @@ func _struck(at: Vector3, normal: Vector3, material: String, what: String, bulle
 	else:
 		sound.say("blow" if material == "flesh" else String(row.sound), at, 0.0, 4.0)
 	dust.a = 0.75
-	if material == "water":
-		for i in 9:
-			_bit(p, Vector3(_dice.randf_range(-0.7, 0.7), _dice.randf_range(1.5, 4.5), _dice.randf_range(-0.7, 0.7)), 0.09, 0.25, 0.7, Color(0.5, 0.55, 0.57, 0.8), 0.0, 1.0)
-		return
-	var n := 3 if bullet != null and bullet.pellet > 0 else 7
-	if material == "flesh":
-		for i in n:
-			_bit(p, -normal * _dice.randf_range(0.2, 1.5) + _any() * 0.7, 0.035, 0.12, 0.35, dust, 0.0, 0.8)
-		return
-	for i in n:
-		_bit(p + normal * 0.03, normal * _dice.randf_range(0.4, 2.2) + _any() * 0.8, 0.05, 0.5, _dice.randf_range(0.3, 0.9), dust, 0.0, 0.25)
-	for i in int(float(row.spark) * 5.0):
-		_bit(p + normal * 0.02, normal * _dice.randf_range(1.0, 5.0) + _any() * 3.0, 0.02, 0.0, _dice.randf_range(0.12, 0.3), Color(4.0, 2.0, 0.6, 1.0), 1.0, 1.0)
-	if what != "blow":
-		_hole(p, normal, dust, 0.05 if bullet == null or bullet.area < 0.6 else 0.065)
+	impacts.struck(p, normal, material, what, bullet, dust)
 
 
 func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, _sure: bool) -> void:
@@ -193,20 +180,11 @@ func _any() -> Vector3:
 	return Vector3(_dice.randf_range(-1, 1), _dice.randf_range(-1, 1), _dice.randf_range(-1, 1))
 
 
-## fall: share of gravity. Things that start above zero size and grow are dust; the rest are hard bits.
-func _bit(p: Vector3, v: Vector3, size: float, grow: float, life: float, c: Color, glow: float, fall: float) -> void:
-	_b[_b_next] = {"p": p, "v": v, "size": size, "grow": grow, "life": life, "age": 0.0, "c": c, "glow": glow, "fall": fall, "seed": _dice.randf()}
+## fall: share of gravity. Things that start above zero size and grow are dust; the rest are hard bits. floor_: how high the ground
+## is, where a bit bounces and stays; blood: 1 a drop that leaves a mark there, 2 under the open sky.
+func _bit(p: Vector3, v: Vector3, size: float, grow: float, life: float, c: Color, glow: float, fall: float, floor_: float = -INF, blood: int = 0) -> void:
+	_b[_b_next] = {"p": p, "v": v, "size": size, "grow": grow, "life": life, "age": 0.0, "c": c, "glow": glow, "fall": fall, "seed": _dice.randf(), "floor": floor_, "blood": blood}
 	_b_next = (_b_next + 1) % BITS
-
-
-func _hole(p: Vector3, n: Vector3, c: Color, size: float) -> void:
-	var up := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT
-	var x := up.cross(n).normalized()
-	var b := Basis(x, n.cross(x), n).rotated(n, _dice.randf() * TAU).scaled(Vector3.ONE * size * _dice.randf_range(0.85, 1.25))
-	_holes.set_instance_transform(_h_next, Transform3D(b, p + n * 0.006))
-	_holes.set_instance_color(_h_next, c)
-	_holes.set_instance_custom_data(_h_next, Color(_dice.randf(), 0, 0, 0))
-	_h_next = (_h_next + 1) % HOLES
 
 
 # ------------------------------------------------------------------------------------------------------- every frame
@@ -233,6 +211,16 @@ func update(delta: float) -> void:
 			v *= exp(-4.0 * delta)
 		b.v = v
 		b.p = (b.p as Vector3) + v * delta
+		if (b.p as Vector3).y < float(b.floor):
+			b.p.y = float(b.floor) + 0.004
+			if int(b.blood) != 0:
+				impacts.landed(b.p, v, float(b.size), int(b.blood) == 2)
+				b.age = b.life
+			elif v.y < -0.8:
+				b.v = Vector3(v.x * 0.5, v.y * -0.28, v.z * 0.5)
+			else:
+				b.v = Vector3.ZERO
+				b.fall = 0.0
 		var k := float(b.age) / float(b.life)
 		var size := float(b.size) + float(b.grow) * sqrt(k)
 		_bits.set_instance_transform(i, Transform3D(face.scaled(Vector3.ONE * size), b.p))
@@ -244,6 +232,7 @@ func update(delta: float) -> void:
 		if l.visible:
 			l.light_energy *= exp(-delta * 38.0)
 			l.visible = l.light_energy > 0.1
+	impacts.update(delta)
 	_ground_guns()
 	_pose_dummies(delta)
 	_listen_to_hands()

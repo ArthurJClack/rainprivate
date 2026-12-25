@@ -279,6 +279,7 @@ func _ready() -> void:
 	guns.combat = combat
 	guns.people = people
 	world.add_child(guns)
+	guns.impacts.watch(liquids, weather)
 	things = Things.new()
 	things.world = world
 	things.props = props
