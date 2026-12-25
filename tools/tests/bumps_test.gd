@@ -44,7 +44,7 @@ func _shape() -> void:
 	var steep := 0.0
 	var low := 0.0
 	var high := 0.0
-	var holes := {"tarmac_bumpy": 0, "tarmac_washed": 0, "tarmac_broken": 0}
+	var holes := {"tarmac_bumpy": 0, "tarmac_washed": 0, "tarmac_broken": 0, "tarmac_slabs": 0}
 	var flat := true
 	for s: String in holes:
 		for line in 40:
@@ -65,6 +65,12 @@ func _shape() -> void:
 	check(low > -0.13 and low < -0.03 and high > 0.012 and high < 0.05, "streets go from %.0f to +%.0f mm" % [low * 1000.0, high * 1000.0])
 	note("deep holes met in 48 km: %s" % holes)
 	check(int(holes.tarmac_bumpy) > 20 and int(holes.tarmac_broken) > 2 * int(holes.tarmac_bumpy), "alleys are worse than streets")
+	# Slabs: the road steps at every joint, and there is one every 4.8 m.
+	var steps := 0
+	for i in 400:
+		var x := i * Under.SLAB
+		steps += int(absf(Under.relief(x + 0.09, 3.0, "tarmac_slabs") - Under.relief(x - 0.09, 3.0, "tarmac_slabs")) > 0.004)
+	check(steps > 160, "%d of 400 joints of a concrete street can be felt" % steps)
 	# The world is the same wherever local zero is.
 	var a := Under.relief(412.3, -871.9, "tarmac_broken")
 	Under.offset = Vector2(384, -896)
@@ -79,8 +85,8 @@ func _shape() -> void:
 func _go() -> void:
 	for id: String in ["marquess", "kite", "packmule"]:
 		var felt := {}
-		for s: String in ["tarmac", "tarmac_bumpy", "tarmac_washed", "tarmac_broken"]:
-			felt[s] = await _ride(id, s, {"tarmac": 14.0, "tarmac_bumpy": 14.0, "tarmac_washed": 11.0, "tarmac_broken": 7.0}[s])
+		for s: String in ["tarmac", "tarmac_bumpy", "tarmac_slabs", "tarmac_washed", "tarmac_broken"]:
+			felt[s] = await _ride(id, s, {"tarmac": 14.0, "tarmac_bumpy": 14.0, "tarmac_slabs": 14.0, "tarmac_washed": 11.0, "tarmac_broken": 7.0}[s])
 			note("%s on %s: %s" % [id, s, felt[s]])
 		check(float(felt.tarmac_bumpy.shake) > 0.15 + float(felt.tarmac.shake) and float(felt.tarmac_bumpy.shake) > 0.25, "%s: a street is felt (%.2f against %.2f m/s2)" % [id, felt.tarmac_bumpy.shake, felt.tarmac.shake])
 		check(float(felt.tarmac_bumpy.shake) < 2.2, "%s: but isn't a rally stage" % id)

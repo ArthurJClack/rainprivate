@@ -101,4 +101,5 @@ Hits and blood: holes by material, chips, spray, drips, prints, wounds that show
 The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
 Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `humps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
+Sidewalks with ramps, round corners, slabs lifted by roots, gutters and drains, streets of concrete slabs (docs/systems/streetlife.md; test `sidewalks`; `"surface": "tarmac_slabs"` on a street that runs along x).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.
