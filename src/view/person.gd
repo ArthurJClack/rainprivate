@@ -3,6 +3,7 @@ extends Node3D
 ## plant and swing by the distance covered, so they don't slide; hands and feet go where a ladder, an edge or the
 ## ground is. Reads a look (see show()) and never writes anything back.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Head := preload("res://src/view/head_mesh.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -164,6 +165,7 @@ func dress(o: Dictionary) -> void:
 		n.visible = not headless
 		hold.add_child(n)
 		_over.append(n)
+	Lamplight.touch(skel)
 	cover_face(int(o.get("hides", 0)))
 	_now.resize(B.size())
 	_now.fill(Quaternion())

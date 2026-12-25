@@ -3,6 +3,7 @@ extends "res://tools/tests/test_base.gd"
 ## match the tables, the sun keeps its hours, a guest has the host's weather, and it survives a save.
 ## `-- only <part ...>` runs just those: rules sun ground play guest.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
@@ -233,6 +234,16 @@ func _play() -> void:
 	await _wait(2.0)
 	var before := _sitting()
 	check(not play.town.night and play.town.traffic.pace == 1.0, "a clear noon: no lights")
+	var lit := func() -> int: return play.lamplight.get_children().filter(func(l: SpotLight3D) -> bool: return l.visible and l.light_energy > 0.1).size()
+	check(lit.call() == 0, "no street lamp shines at noon")
+	w.hold(23.0)
+	var home := me.at()
+	me.put((play.props.home[play.things.by_id["lamp"].all[0]] as Transform3D) * Vector3(0.6, 0.2, -0.9))
+	await _wait(2.0)
+	check(lit.call() > 0, "at night they do (%d), on people and cars" % lit.call())
+	check(play.people.own()._mesh.layers & Lamplight.LAYER != 0, "that is us")
+	me.put(home)
+	w.hold(13.0)
 	w.turn("downpour", true)
 	await _wait(3.0)
 	check(play.town.night and play.town.traffic.pace < 0.85, "a downpour: lights on, slower")

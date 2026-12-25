@@ -40,6 +40,9 @@ wind. Clients glide between two of them and draw on their own; drops are not the
 ## Drawing
 - Shaders read global uniforms: `wetness`, `pools`, `snow_line`, `air` (wind to x, wind to z, haze, rain).
 - Clouds and stars: a dome (`clouds.gdshader`): heaps lit from the sun's side with dark bellies, thin ice above them, the sun shining through where it is thin. Colors by the height of the sun: `HOURS` in `sky.gd`.
+- Street lamps: what they do to the ground is painted on (`light_pool.gdshader`). The nearest five also get a real light that falls on people and
+  cars only (`src/view/lamplight.gd`, visual layer bit 16; a new kind of moving thing calls `Lamplight.touch(node)`).
+- Rain on car windows (`car_glass.gdshader`): beads, and drops that run down, measured on the pane itself; the wipers take them off.
 - Drops: 9,000 in a box that wraps round the camera, one draw, and 700 rings where they land, one more. A few rays a frame keep
   a 32 x 32 m map of how high the roofs are, so nothing falls indoors, under a pier or in the car.
 
@@ -48,7 +51,7 @@ wind. Clients glide between two of them and draw on their own; drops are not the
 never changes, so they give the same result every time. Pictures: `res://tools/shots/weather.tscn`.
 
 ## Not yet
-Wipers, umbrellas, power cuts (4.13), and real recordings of rain. Nobody has listened to the generated sounds by ear.
+Umbrellas, power cuts (4.13), and real recordings of rain. Nobody has listened to the generated sounds by ear.
 
 ## The city to the ear
 src/view/ambience.gd: a hum of streets that follows the hour, the hiss of wet roads, and now and then something far off (`FAR`: horns, gulls near the
