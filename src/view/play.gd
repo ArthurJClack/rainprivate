@@ -218,6 +218,7 @@ var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
+var jail: Node = null
 var washers: Node = null           # the machines in a laundry
 var firms: Node = null             # shops players own
 var dye: Node = null               # packs of dye in stolen money
@@ -515,6 +516,8 @@ func _ready() -> void:
 		linen.name = "WardView"
 		world.add_child(linen)
 		ward.noted.connect(hud.story.note)
+	if jail != null:
+		jail.noted.connect(hud.story.note)
 	if washers != null:
 		var suds := WashersView.new()
 		suds.world = world

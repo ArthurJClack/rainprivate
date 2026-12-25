@@ -35,6 +35,7 @@
 	"gunworks": {"use": [], "text": "GRANITE GUNWORKS", "color": "d8d2c0", "look": "board", "open": [8, 20]},
 	"northline_arms": {"use": [], "text": "NORTHLINE ARMS", "color": "8ec7ff", "look": "neon", "open": [9, 21]},
 	"valley_gunworks": {"use": [], "text": "VALLEY GUNWORKS", "color": "d9c08a", "look": "board", "open": [7, 19]},
+	"city_jail": {"use": [], "text": "HALLOWAY CITY JAIL", "color": "9fc0ff", "look": "neon", "open": [0, 24], "titles": ["deputy", "jailer", "clerk"]},
 	"mercy_point": {"use": [], "text": "MERCY POINT HOSPITAL", "color": "dff4ff", "look": "neon", "open": [0, 24], "titles": ["nurse", "doctor", "orderly"]},
 	"ternstone": {"use": [], "text": "TERNSTONE JEWELERS", "color": "ffe2a8", "look": "neon", "open": [10, 19]},
 	"pell_wick": {"use": [], "text": "PELL & WICK JEWELERS", "color": "f2ead2", "look": "board", "open": [10, 18]},

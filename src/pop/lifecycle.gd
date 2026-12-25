@@ -50,6 +50,7 @@ class Offence:
 	var hold := -1.0               # s since an officer has them
 
 signal taken(l: Life, by: int)          # host: to the hospital, and whose doing that was (0 = nobody we know of)
+signal locked(l: Life, what: String)      # host: arrested, and for that
 signal changed                         # any machine: marks or signs
 
 var residents: Residents
@@ -339,6 +340,7 @@ func jail(l: Life) -> void:
 	offences.erase(l)
 	var days := float(row.jail.days[o.what]) if o != null else 1.0
 	count.jail += 1
+	locked.emit(l, o.what if o != null else "swing")
 	residents.send_away(l, "jail", (Clock.day() + days) * Days.DAY + 10.0 * HOUR if days > 1.0 else Clock.game_s + Days.DAY)
 
 

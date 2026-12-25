@@ -14,7 +14,7 @@
 		{"use": "offices", "rank": 2, "need": 1, "hours": [8, 17], "shift": 8.5, "title": ["bookkeeper", "claims adjuster", "paralegal", "receptionist", "draftsman", "broker"], "pay": [950, 2600], "days": [0, 1, 2, 3, 4], "smoke": 1, "leave": true}
 	],
 	"guard": {"use": "guard", "guard": true, "title": ["security guard"], "pay": [640, 860], "days": [0, 1, 2, 3, 4, 5, 6], "smoke": 1, "leave": false},
-	"all_night": {"ends": ["_diner", "_donuts"], "always": ["mercy_point"], "share": 0.5, "shifts": [[6, 15], [14.5, 23], [22.5, 30]]},
+	"all_night": {"ends": ["_diner", "_donuts"], "always": ["mercy_point", "city_jail"], "share": 0.5, "shifts": [[6, 15], [14.5, 23], [22.5, 30]]},
 	"idle": [
 		{"share": 0.10, "title": "retired", "pay": [380, 700], "outings": 3},
 		{"share": 0.08, "title": "between jobs", "pay": [0, 240], "outings": 4},
