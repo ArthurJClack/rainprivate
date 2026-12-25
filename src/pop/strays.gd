@@ -89,7 +89,7 @@ func _exit_tree() -> void:
 func _dragged(r: Cars.Row, by: int) -> void:
 	var seat: Dictionary = Cars.Models.seats(r.model)[0]
 	var out := Basis(r.q) * Vector3(float(seat.side), 0, 0.35)
-	var at := (r.xf() if not Cars.Models.bike(r.model) else Cars.flat(r)) * (seat.out as Vector3) + out * 0.5 + Vector3.UP * 0.35
+	var at := (r.xf() if not Cars.Models.bare(r.model) else Cars.flat(r)) * (seat.out as Vector3) + out * 0.5 + Vector3.UP * 0.35
 	var id := id_of(r.id)
 	var thief: Body = players.bodies.get(by)
 	if by != 0:
@@ -109,7 +109,7 @@ func _dragged(r: Cars.Row, by: int) -> void:
 	b.put(at)
 	b.yaw = atan2(-out.x, -out.z)
 	b.velocity = r.vel
-	b.fall(out * 2.6 + Vector3.UP * 0.8 if not Cars.Models.bike(r.model) or by != 0 else Vector3.ZERO, DOWN_FOR)
+	b.fall(out * 2.6 + Vector3.UP * 0.8 if not Cars.Models.bare(r.model) or by != 0 else Vector3.ZERO, DOWN_FOR)
 	list.append(s)
 	players.strays[id] = b
 	_tell(s)                           # now, or they are nowhere for a moment

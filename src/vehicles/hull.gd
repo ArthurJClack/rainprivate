@@ -18,6 +18,8 @@ static func top(s: Dictionary, z: float) -> float:
 	var roof: Array = s.roof
 	var deck: Array = s.deck
 	var high := float(s.height)
+	if s.has("trailer"):               # a tongue, then a deck or a box
+		return 0.55 if z < float(deck[0]) else (high if s.has("cargo") else float(s.get("flat", 0.58)))
 	if z < float(cowl[0]):
 		return lerpf(float(s.hood[0]), float(s.hood[1]), clampf(inverse_lerp(float(s.nose), float(cowl[0]), z), 0.0, 1.0))
 	if z < float(roof[0]):
