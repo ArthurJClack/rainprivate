@@ -26,6 +26,7 @@ var cars: Cars
 var players: Players
 var near: Dictionary = {}          # car -> CarView
 var night := false
+var rain := 0.0                    # what comes down, 0 .. 1
 var voices: Voices = null          # null: silent
 var sounds: Dictionary = {}        # car -> CarSound
 var _shut: Dictionary = {}         # car -> how far its doors were open
@@ -148,6 +149,7 @@ func update(delta: float, cam: Camera3D) -> void:
 				add_child(v)
 				near[r.id] = v
 			v.transform = xf
+			v.rain = rain
 			v.update(delta, eye, _doors(r), night, _time)
 			continue
 		if v != null:

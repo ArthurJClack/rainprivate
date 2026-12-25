@@ -488,7 +488,7 @@ func _process(delta: float) -> void:
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = weather.gloomy
-	Fleet.CarView.rain = weather.values.rain
+	fleet.rain = weather.values.rain
 	if town != null:
 		signals.update()
 	fleet.first = riding and first

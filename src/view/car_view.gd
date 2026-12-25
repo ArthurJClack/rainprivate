@@ -39,7 +39,7 @@ var _was_v := Vector3.ZERO
 var _lamps := Vector4(-1, 0, 0, 0)
 var _dash := Vector4(-1, 0, 0, 0)
 var _more := Vector4(-1, 0, 0, 0)
-static var rain := 0.0             # what comes down, 0 .. 1: src/view/play.gd
+var rain := 0.0                    # what comes down, 0 .. 1: src/view/fleet.gd
 var wiping := -1.0                 # the wipers, 0 .. TAU for once up and down; -1 parked
 var _pause := 0.0                  # s until they go again
 
