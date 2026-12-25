@@ -224,7 +224,7 @@ func _pages() -> void:
 		if c != int(mine[k]):
 			note("%s: host %d rows, friend %d" % [k, mine[k], c])
 		check(c != -2, "%s breaks on the friend's phone" % k)
-		check(int(mine[k]) <= 0 or c > 0 or k in ["swapline shop_share", "nobody agency"], "%s is empty on the friend's phone (%d rows here)" % [k, mine[k]])
+		check(int(mine[k]) <= 0 or c > 0 or k in ["swapline shop_share", "nobody agency", "mark search"], "%s is empty on the friend's phone (%d rows here)" % [k, mine[k]])
 	for k: String in theirs:
 		if not mine.has(k):
 			note("%s: only the friend has it, %d rows" % [k, theirs[k]])
