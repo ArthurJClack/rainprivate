@@ -8,7 +8,7 @@ const NAMES := "res://data/pop/names.json"
 var known: Array = []              # ours: identity.summary()
 var names: Dictionary = {"list": [], "use": 0}
 var _said: Dictionary = {}         # host: peer -> what they were told
-static var _words: Dictionary = {}
+var _words: Dictionary = {}         # not static: a script that is loaded while playing and has a static keeps every script it preloads
 
 
 func start() -> void:
@@ -71,7 +71,7 @@ func badge() -> int:
 	return known.filter(func(a: Dictionary) -> bool: return bool(a.knows)).size()
 
 
-static func crime(what: String) -> String:
+func crime(what: String) -> String:
 	if _words.is_empty():
 		_words = (JSON.parse_string(FileAccess.get_file_as_string("res://data/police/lines.json")) as Dictionary).radio_words
 	var s := String(_words.get(what, what.replace("_", " ")))
