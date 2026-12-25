@@ -5,7 +5,7 @@ const Birds := preload("res://src/view/birds.gd")
 
 
 func _pictures() -> Array:
-	return [["birds", _s_birds]]
+	return [["birds", _s_birds], ["cycle", _s_cycle]]
 
 
 func _s_birds() -> void:
@@ -31,3 +31,21 @@ func _s_birds() -> void:
 		_look(Vector3(a[0], a[1], a[2]) + out * 3.0 + Vector3(0.8, 0.9, 0), Vector3(a[0], a[1], a[2]))
 		await _shot(row[0] + "_up")
 		Engine.time_scale = 1.0
+
+
+## Somebody on a bicycle, and a car going round them.
+func _s_cycle() -> void:
+	var p := _near_lane(110.0)
+	await _set_up(_walkway(p, 60.0, 8.0))
+	var r: Cars.Row = town.send_out("rainline", p, 34.0, 4.5, 0)
+	r.trip.legs = 4.5
+	var c: Cars.Row = town.send_out("marquess", p, 14.0, 8.0, 1)
+	await _when(func() -> bool: return c.trip == null or r.trip == null or c.trip.s > r.trip.s - 1.5 and r.trip.s > 40.0, 14.0)
+	Engine.time_scale = 0.01
+	var way: Vector3 = p.at(r.trip.s)[1] if r.trip != null else Vector3.FORWARD
+	var out := Vector3(-way.z, 0, way.x)
+	_look(r.at + way * 5.0 + out * 2.4 + Vector3.UP * 1.3, r.at + Vector3.UP * 0.6)
+	await _shot("cycle")
+	_look(r.at - way * 5.5 + out * 0.6 + Vector3.UP * 1.8, r.at + way * 3.0 + Vector3.UP * 0.6)
+	await _shot("cycle_back")
+	Engine.time_scale = 1.0

@@ -25,6 +25,12 @@ const DENSE := 1.4                 # the blocks are longer out there, so the sam
 const BUS := "longliner"
 const FEW := 10                    # steps a second for those nobody is near
 
+const LEGS := Vector2(4.4, 7.4)    # m/s somebody pedals, the slowest and the fastest
+const HUG := -0.95                 # m left of the lane's line a bicycle rides: by the parked cars
+const PAST := 1.15                 # and a car that goes past one
+const PASSING := 0.7               # m out: past enough not to be behind it any more
+const SLOW := 14.5                 # m/s: where bicycles go
+
 class Trip:
 	var id := 0
 	var model := ""
@@ -56,6 +62,9 @@ class Trip:
 	var path := PackedInt32Array() # lanes it takes, for those who know where they are going
 	var goal := -1.0               # m along the last of them where it stops, -1: it drives on
 	var round_ := 0.0              # s it still goes round something its own way, with lights
+	var legs := 0.0                # m/s at most, on a bicycle; 0 = it has an engine
+	var hug := 0.0                 # m left of its line, so minus: bicycles, by the parked cars
+	var past := 0.0                # s left of going past a bicycle
 	var gives := 0.0               # s it keeps right for a bike that comes past between the lanes
 	var pulled := 0.0              # s it stays over to the right for someone with lights
 	var habits: Habits = null      # who drives
@@ -102,6 +111,7 @@ var shut: Dictionary = {}          # piece -> m along it where a bridge is up: n
 var _held: Dictionary = {}         # turn -> how many have it
 var _next_id := 1
 var _bag: Array = []
+var _motors: Array = []            # the same without bicycles
 var keeps := Callable()            # (Trip) -> bool: somebody still needs that one
 var on_call: Array[Trip] = []       # those with lights on
 var _round: Array[Trip] = []       # those over the center line
@@ -145,6 +155,8 @@ func _init(p_ways: Ways, p_rng: RandomNumberGenerator) -> void:
 	for id: String in models:
 		for n in roundi(float(models[id]) * 2.0):
 			_bag.append(id)
+			if not Models.pedal(id):
+				_motors.append(id)
 
 
 ## Cars all over the map, as if they had been driving for a while.
@@ -227,6 +239,11 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 	if model == "" and not bus_stops.is_empty() and bus_stops.has(p) and p.length > 60.0 and buses * int(Habits.rules().bus) < trips.size():
 		model = BUS
 	t.model = _bag[rng.randi() % _bag.size()] if model == "" else model
+	if model == "" and Models.pedal(t.model) and (p.speed > SLOW or p.right != null or wet > 0.5):
+		t.model = _motors[rng.randi() % _motors.size()]
+	if Models.pedal(t.model):
+		t.legs = rng.randf_range(LEGS.x, LEGS.y)
+		t.hug = HUG
 	buses += int(t.model == BUS)
 	t.color = rng.randi() % (Models.row(t.model).colors as Array).size() if color < 0 else color
 	var shape: Dictionary = Models.row(t.model).shape
@@ -235,7 +252,7 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 	t.mood = t.habits.speed
 	t.piece = p
 	t.s = s
-	t.v = p.speed * 0.7
+	t.v = p.speed * 0.7 if t.legs == 0.0 else t.legs * 0.8
 	_choose(t)
 	_place(t, 0.0)
 	list.insert(i, t)
@@ -258,7 +275,7 @@ func _driver(model: String) -> Habits:
 ## Something to stop for on this lane?
 func _plan(t: Trip) -> void:
 	var p := t.piece
-	if t.duty != 0 or p.turn or not t.errand.is_empty() or not t.path.is_empty():
+	if t.duty != 0 or p.turn or t.legs > 0.0 or not t.errand.is_empty() or not t.path.is_empty():
 		return
 	var r: Dictionary = Habits.rules()
 	if t.model == BUS:
@@ -365,17 +382,17 @@ func _choose(t: Trip) -> void:
 				return
 	var sum := 0.0
 	for n in t.piece.next:
-		sum += _like(n)
+		sum += _like(n, t)
 	var x := rng.randf() * sum
 	for n in t.piece.next:
-		x -= _like(n)
+		x -= _like(n, t)
 		t.turn = n
 		if x <= 0.0:
 			break
 
 
-func _like(n: Ways.Piece) -> float:
-	return n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
+func _like(n: Ways.Piece, t: Trip) -> float:
+	return (0.001 if t.legs > 0.0 and n.to.speed > SLOW else 1.0) * n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
 
 
 ## Host: lights on or off, and where to. path: lanes from the one it is on; goal: m along the last, -1 to keep driving.
@@ -515,6 +532,9 @@ func _move(t: Trip, dt: float) -> void:
 			t.aside = _middle(t)
 	elif not t.errand.is_empty() and (t.rest > 0.0 or t.aside == float(t.errand.side)):
 		pass
+	elif t.past > 0.0 and t.pulled <= 0.0:
+		t.past -= dt
+		t.aside = PAST if t.past > 0.0 and not p.turn else 0.0
 	elif t.pulled > 0.0:
 		t.pulled -= dt
 		if not p.turn and t.aside <= 0.0:
@@ -524,6 +544,11 @@ func _move(t: Trip, dt: float) -> void:
 		t.gives -= dt
 		if not p.turn and t.aside <= 0.0:
 			t.aside = -0.42 if t.gives > 0.0 else 0.0
+	if t.legs > 0.0:
+		top = minf(top, t.legs * rush)
+		t.hug = move_toward(t.hug, HUG if not p.turn else HUG * 0.4, 0.8 * dt)
+	elif not p.turn and t.duty == 0 and t.errand.is_empty() and t.length < 6.5:
+		_pass(t)
 	# Slower for the turn that comes.
 	var left_ := p.length - t.s
 	if not p.turn and not on_way:
@@ -533,7 +558,7 @@ func _move(t: Trip, dt: float) -> void:
 			top = minf(top, maxf(p.speed * 0.55, 4.0))
 	if not p.turn and t.turn != null and t.turn.speed < top:
 		top = minf(top, sqrt(t.turn.speed * t.turn.speed * (rush if not on_way else 1.7) + 2.0 * (1.8 if not on_way else 3.4) * maxf(left_, 0.0)))
-	var acc := h.pull * (1.0 - pow(v / maxf(top, 0.5), 4.0)) if v <= top else -minf((v - top) * 1.5, EASE)
+	var acc := (h.pull if t.legs == 0.0 else 0.9) * (1.0 - pow(v / maxf(top, 0.5), 4.0)) if v <= top else -minf((v - top) * 1.5, EASE)
 	if on_way:
 		acc *= 2.1
 	acc = minf(acc, _behind(t, v))
@@ -552,7 +577,7 @@ func _move(t: Trip, dt: float) -> void:
 		acc = minf(acc, _dodge(t, v))
 		if t.gone:
 			return
-	if p.beside > 0.0 and t.duty == 0 and t.side == 0.0 and t.aside == 0.0 and t.errand.is_empty() and (_beat + t.id) % 16 == 0:
+	if p.beside > 0.0 and t.duty == 0 and t.legs == 0.0 and t.side == 0.0 and t.aside == 0.0 and t.errand.is_empty() and (_beat + t.id) % 16 == 0:
 		_change_lanes(t, acc)
 		p = t.piece
 		left_ = p.length - t.s
@@ -580,6 +605,21 @@ func _move(t: Trip, dt: float) -> void:
 			return
 	_let_go(t)
 	_place(t, dt)
+
+
+## A bicycle in front, and enough street left before the next corner: wide round it. They ride by the parked cars, so there
+## is room without going over the center line.
+func _pass(t: Trip) -> void:
+	for o: Trip in _on[t.piece]:
+		if o.legs == 0.0:
+			continue
+		var ahead := o.s - t.s
+		var room := (o.length + t.length) * 0.5
+		if ahead > -room - 2.0 and (ahead < room + 1.0 or ahead < room + 8.0 + maxf(t.v - o.v, 0.0) * 2.2 and (t.side > PASSING or t.piece.length - o.s > 26.0)):
+			if t.past <= 0.0 and t.side < PASSING and ahead < room:
+				continue               # it is beside us at a red light: wait for it to go
+			t.past = 0.7
+			return
 
 
 ## Lanes that go through a place are closed there, `back` m before it, or open again.
@@ -726,7 +766,7 @@ func _behind(t: Trip, v: float) -> float:
 		return least
 	var list: Array[Trip] = _on[p]
 	var i := list.find(t)
-	while i > 0 and (list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
+	while i > 0 and (list[i - 1].legs > 0.0 and t.side > PASSING or list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
 		i -= 1                         # that one stands: _look_out() goes round it
 	var way := p.length - t.s
 	var worst := PULL
@@ -960,8 +1000,8 @@ func _place(t: Trip, dt: float) -> void:
 			dir = (dir + Vector3(dir.z, 0, -dir.x) * (t.side - was) / (t.v * dt)).normalized()
 	elif t.side == 0.0 and not _round.is_empty():
 		_round.erase(t)
-	if t.side != 0.0:
-		t.at += Vector3(dir.z, 0, -dir.x) * t.side
+	if t.side != 0.0 or t.hug != 0.0:
+		t.at += Vector3(dir.z, 0, -dir.x) * (t.side + t.hug)
 	elif t.blink != 0 and t.aside == 0.0:
 		t.blink = 0
 	if t.habits.sway > 0.0 and not t.piece.turn:
@@ -1012,7 +1052,7 @@ func _look_out(t: Trip, v: float, dt: float) -> float:
 	var hit := _first(t, near, t.aside, far) if not near.is_empty() else []
 	if hit.is_empty():
 		t.stuck = maxf(t.stuck - dt * 2.0, 0.0)
-		if t.aside != 0.0 and t.errand.is_empty() and t.duty != 2 and t.pulled <= 0.0 and t.gives <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near) and _lane_free(t):
+		if t.aside != 0.0 and t.errand.is_empty() and t.duty != 2 and t.pulled <= 0.0 and t.gives <= 0.0 and t.past <= 0.0 and _first(t, near, 0.0, 16.0).is_empty() and not _beside(t, near) and _lane_free(t):
 			t.aside = 0.0
 		return PULL
 	var o: Thing = hit[1]
@@ -1044,12 +1084,12 @@ static func _splits(t: Trip, o: Thing) -> bool:
 
 ## The first thing on its path, `side` m left of the line: [m ahead, thing] or [].
 func _first(t: Trip, near: Array[Thing], side: float, far: float) -> Array:
-	var half := 1.0
+	var half := 1.0 if t.legs == 0.0 else 0.45
 	var m := 0.0
 	while m <= far:
 		var p := _ahead(t, m)
 		var d: Vector3 = p[1]
-		var at: Vector3 = (p[0] as Vector3) + Vector3(d.z, 0, -d.x) * move_toward(t.side, side, maxf(m - 1.5, 0.0) * 0.75)
+		var at: Vector3 = (p[0] as Vector3) + Vector3(d.z, 0, -d.x) * (move_toward(t.side, side, maxf(m - 1.5, 0.0) * 0.75) + t.hug)
 		for o in near:
 			var off := o.at + o.vel * minf(m / maxf(t.v, 4.0), 1.2) - at
 			var along := off.dot(d)

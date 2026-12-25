@@ -53,3 +53,8 @@ Wipers, umbrellas, power cuts (4.13), and real recordings of rain. Nobody has li
 ## The city to the ear
 src/view/ambience.gd: a hum of streets that follows the hour, the hiss of wet roads, and now and then something far off (`FAR`: horns, gulls near the
 water, crows, a dog at night, a ship, a train). Less of it indoors and in a car. Own bus "City", `audio/city`. Test: `sound`.
+
+## Birds
+`src/view/birds.gd`, rows in `data/world/birds.json`: pigeons, gulls near the water, crows. They walk about, peck, make room for somebody
+who strolls by and are off when somebody comes too close, a car does or a gun goes off; then they come down elsewhere, now and then on a
+roof. Gone at night and in heavy rain. Only looks: every machine has its own. Test `birds`, pictures `tools/shots/birds.tscn`.
