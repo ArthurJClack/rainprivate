@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -260,3 +260,39 @@ func _trunk() -> void:
 	me.drags = 0
 	play.cars.remove(r.id)
 	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+## What whoever is hit sees of it.
+func _view() -> void:
+	who = null
+	(play.cam as Camera3D).make_current()
+	play.combat.wounds[Players.id_of(1)].mend()
+	me.rise()
+	me.put(AT + Vector3(0.2, 0.1, -3))
+	me.yaw = 1.2
+	play.controls.yaw = 0.9
+	play.controls.pitch = -0.12
+	var r: Cars.Row = play.cars.add("plover", 1, AT + Vector3(0, 0.45, 9), 0.0)
+	r.keep = true
+	await _steps(30)
+	r.car.wake()
+	r.car.linear_velocity = Vector3(0, 0, -12.0)
+	await _sheet("view", [40, 52, 58, 66, 76, 90, 120, 190])
+	play.cars.remove(r.id)
+	me.rise()
+	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+func _up() -> void:
+	var id := _someone(AT, 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.0, 1.0, 0.4)
+	await _steps(20)
+	play.guns._from[1] = AT + Vector3(0, 1.4, -10)
+	play.combat.strike(id, 2, who.at() + Vector3.UP * 1.05, 75.0, 1)
+	await _steps(5)
+	for i in 400:
+		if who.mode == Body.Mode.RISE:
+			break
+		await _steps(1)
+	await _sheet("up", [2, 18, 34, 50, 70, 90, 110, 130])

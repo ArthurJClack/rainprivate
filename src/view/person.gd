@@ -998,6 +998,13 @@ func shift(by: Vector3) -> void:
 		doll.shift(by)
 
 
+## The middle of somebody who falls or lies there, in the space we are drawn in. INF: they don't.
+func fallen() -> Vector3:
+	if doll == null:
+		return Vector3.INF
+	return get_parent_node_3d().global_transform.affine_inverse() * doll.p[Ragdoll.P.HIPS].lerp(doll.p[Ragdoll.P.NECK], 0.4)
+
+
 func _lie(delta: float) -> void:
 	var up := get_parent_node_3d().global_transform
 	doll.held = held
@@ -1034,6 +1041,8 @@ const UP_BACK := [[0.0, 0.14, 0.0, 1.5, 0.75, 0.7, 0.0], [0.28, 0.14, 0.0, 0.25,
 
 
 func _rise(t: float) -> void:
+	if _sore != 0:                     # stays on all fours for a breath, then the rest
+		t = remap(t, 0.0, 0.3, 0.0, 0.5) if t < 0.3 else (remap(t, 0.3, 0.68, 0.5, 0.6) if t < 0.68 else remap(t, 0.68, 1.0, 0.6, 1.0))
 	var keys: Array = UP_BACK if _face_up else UP_FRONT
 	var a: Array = keys[0]
 	var b: Array = keys[-1]

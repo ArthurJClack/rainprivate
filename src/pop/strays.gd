@@ -260,7 +260,8 @@ func _lay(n: int) -> Body:
 	return s.body
 
 
-## Somebody dead goes into a trunk: only a row from now on, which it answers with. 0: that isn't somebody dead.
+## Somebody dead goes into a trunk, or (car -1) into the ground: only a row from now on, which it answers with. 0: that
+## isn't somebody dead.
 func pack(id: int, car: int) -> int:
 	for i in list.size():
 		var s := list[i]

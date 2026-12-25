@@ -28,6 +28,6 @@ earth can dig it up.
 
 **Cost**: 0.01 ms a tick, 0.08 at most.
 
-Test: `persist` (parts list gun dead trunk parts dig wall floor bags tow again guest). Pictures: `res://tools/shots/left.tscn` (`-- street hole wall floor`).
+Test: `persist` (parts list gun dead trunk grave parts dig wall floor bags tow again guest). Pictures: `res://tools/shots/left.tscn` (`-- street hole wall floor`).
 
-Dragging the dead, and trunks: docs/systems/tumble.md. Not here yet: police dogs at a hole.
+Dragging the dead, trunks and graves: docs/systems/tumble.md. Not here yet: police dogs at a hole.
