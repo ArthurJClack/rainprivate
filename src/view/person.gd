@@ -63,6 +63,8 @@ var _hurt_dead := false
 var _at_rest := false              # first seen lying there
 var _gear := 0                     # the one in when the hand last went to the lever
 var _lever := 0.0                  # s the hand is still busy there
+var _rose := 0.0                   # how far up they were, and
+var _still_to := 0.0               #   what is left to turn when they stop halfway
 var _turn := 0.0                   # getting up: from how they lay to the way they face
 var _face_up := false
 static var react: Dictionary = {}  # data/anim/reactions.json
@@ -323,6 +325,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		_from_hips = _hips
 		if mode == Body.Mode.RISE and doll != null:
 			_lay_there(yaw)
+		_still_to = _turn * (1.0 - smoothstep(0.15, 0.95, _rose)) if mode == Body.Mode.GROUND and _rose > 0.0 else 0.0
+		_rose = 0.0
 		if mode != Body.Mode.DOWN:
 			doll = null
 			_at_rest = false
@@ -331,7 +335,11 @@ func pose(delta: float, look: Dictionary) -> void:
 		_lie(delta)
 		return
 	if mode == Body.Mode.RISE:
-		rotation.y = yaw + _turn * (1.0 - smoothstep(0.15, 0.95, float(look.way)))
+		_rose = float(look.way)
+		rotation.y = yaw + _turn * (1.0 - smoothstep(0.15, 0.95, _rose))
+	elif absf(_still_to) > 0.01:
+		_still_to *= exp(-3.0 * delta)
+		rotation.y = yaw + _still_to
 	if mode == Body.Mode.RIDE and look.has("tilt"):
 		basis = ((look.tilt as Basis) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * tall)
 	_torso(Vector3(0, 0.95, 0), Basis(), Basis(), Basis())
@@ -1256,6 +1264,7 @@ func _let_go(look: Dictionary) -> void:
 		push[i[0]] = (push.get(i[0], Vector3.ZERO) as Vector3) + speed * float(i[1])
 	var dead := _hurt_dead and _push_s > 0.0
 	doll = Ragdoll.new()
+	doll.own = _own
 	doll.alive = not dead and not (_at_rest and _hurt_dead)
 	doll.wound = _push_zone if _push_s > 0.0 and _push.length() > 0.0 else -1
 	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)

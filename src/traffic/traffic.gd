@@ -78,6 +78,9 @@ class Trip:
 	var rest := 0.0                # s it still stands there
 	var blocks: Array[Thing] = []  # and what the others have to go round
 	var anger := 0.0               # 1: they get out
+	var rider := 0.0               # s somebody was last on its hood or its roof, 0 = nobody
+	var ridden := 0.0              # s since they landed there
+	var shakes := false            # and the driver wants them off, rather than stop
 	var told: Array = []           # [tick, at, velocity, heading, turn rate, flags]: src/traffic/town.gd's
 
 class Thing:                       # what isn't traffic and can be in the way
@@ -96,6 +99,7 @@ signal arrived(t: Trip)              # it stands at its goal
 signal halted(t: Trip)               # it stopped for its errand
 signal resumed(t: Trip)              # and is done
 signal crashed(a: Trip, b: Trip)     # one of them went in blind
+signal boarded(t: Trip)              # somebody landed on it
 signal raged(t: Trip, at: int)       # they have had enough of that thing
 
 var ways: Ways
@@ -594,6 +598,9 @@ func _move(t: Trip, dt: float) -> void:
 		acc = minf(acc, _look_out(t, v, dt))
 	elif t.stuck > 0.0:
 		t.stuck = 0.0
+	if t.rider > 0.0:
+		acc = _shake(t, v, acc, dt)
+		rush *= 1.6
 	acc = clampf(acc, -HARD, h.pull * rush if not on_way else PULL * 2.1)
 	t.a = acc
 	t.v = maxf(v + acc * dt, 0.0)
@@ -620,6 +627,29 @@ func _pass(t: Trip) -> void:
 				continue               # it is beside us at a red light: wait for it to go
 			t.past = 0.7
 			return
+
+
+## Somebody lies on the hood. Most stand on the brakes; the others go, and brake, and go, until whoever it is is gone.
+func _shake(t: Trip, v: float, acc: float, dt: float) -> float:
+	if t.ridden == 0.0:
+		t.shakes = t.duty == 0 and rng.randf() < 0.2 + 0.5 * t.habits.rage
+		boarded.emit(t)
+	t.rider -= dt
+	t.ridden += dt
+	if t.horn < -1.1:
+		t.horn = 0.4
+		honked.emit(t)
+	if t.rider <= 0.0:                 # off: and away from here
+		t.ridden = 0.0
+		t.rider = 0.0
+		t.scared = maxf(t.scared, 7.0)
+		return acc
+	if t.ridden < 0.35 + t.habits.react * 0.5:
+		return acc
+	if not t.shakes or t.ridden > 14.0:
+		return -HARD
+	t.scared = maxf(t.scared, 1.0)
+	return -HARD if fmod(t.ridden, 2.3) > 1.55 and v > 5.0 else (acc + 1.6 if acc > 0.0 else acc)
 
 
 ## Lanes that go through a place are closed there, `back` m before it, or open again.
