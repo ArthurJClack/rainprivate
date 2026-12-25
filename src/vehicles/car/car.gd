@@ -14,6 +14,7 @@ const Shell := preload("res://src/vehicles/car/shell.gd")
 const Damage := preload("res://src/vehicles/car/damage.gd")
 const Hull := preload("res://src/vehicles/car/hull.gd")
 const Steering := preload("res://src/vehicles/car/steering.gd")
+const AutoBox := preload("res://src/vehicles/car/auto_box.gd")
 const Under := preload("res://src/world/underfoot.gd")
 const NATIVE := preload("res://src/vehicles/car/native/native.gd")
 const NL := preload("res://src/vehicles/car/native/layout.gd")
@@ -27,6 +28,14 @@ const YAW_DRAG := 2.0
 const PITCH_CL := 0.01              # Cl per degree of nose-up
 const PITCH_FRONT := 0.65           # share of it at the front
 const ROLL_K := 0.015               # lift lost per degree of roll
+## How much of the air ahead a car `ahead` m in front of our nose spares us: its wake is about a car wide and closes again
+## over a few lengths. off: m to the side, width: its own, share: its speed over ours.
+static func wake_of(ahead: float, off: float, width: float, share: float) -> float:
+	if ahead <= 0.0 or ahead > 45.0:
+		return 0.0
+	return 0.45 * exp(-ahead / 11.0) * clampf(1.0 - absf(off) / (width * (0.55 + ahead * 0.012)), 0.0, 1.0) * clampf(share, 0.0, 1.0)
+
+
 const PNEU_TRAIL := 0.25            # of the patch length
 const LAYER := 16                   # vehicles
 const MASK := 1 | 16 | 32           # the world, cars, loose things. People stop at a car, a car doesn't at people
@@ -72,6 +81,8 @@ var steer_help := 0.0               # 0 .. 1, src/vehicles/car/steering.gd
 var stick := 0.0                    # what the thumb asks, before any shaping
 var grip := 1.0                     # x the tires'
 var steering := Steering.new()
+var box: AutoBox = null             # an automatic's brain, see fit_box; null: a manual, or Shitbox Rally's own rule
+var trailing := 0.0                 # kg hanging on the hitch
 
 # --- the car
 var fuel_tank := 50.0
@@ -123,6 +134,7 @@ var airborne := false
 var surface_under := "tarmac"
 var wetness := 0.0
 var air_speed := 0.0
+var draft := 0.0                    # share of the air a car ahead takes for us: src/vehicles/cars.gd
 var tcs_cut := 0.0
 var esc_active := 0.0
 var lift_front := 0.0
@@ -282,7 +294,15 @@ func gear_text() -> String:
 	var g := gear_now()
 	if manual():
 		return "R" if g < 0 else ("N" if g == 0 else str(g))
-	return ["P", "R", "N", "D%d" % maxi(g, 1), "M%d" % maxi(g, 1)][selector]
+	return ["P", "R", "N", "D%d" % maxi(g, 1), ("M%d" if manual_mode else "L%d") % maxi(g, 1)][selector]
+
+
+## The automatic this model left the factory with (data/vehicles/gearboxes.json).
+func fit_box(model: String) -> void:
+	if manual() or not motor.is_empty() or not drivetrain.box_kind in ["auto", "dct"]:
+		return
+	box = AutoBox.new()
+	box.setup(drivetrain, AutoBox.style_of(model, drivetrain.box_kind))
 
 
 ## True if the lever moved.
@@ -304,14 +324,14 @@ func _ask(by: int) -> bool:
 		var to := clampi(g + by, 1, drivetrain.gears.size())
 		var revs := absf(speed) / maxf(wheels[2].radius, 0.1) * drivetrain.gear_ratio(to) * 60.0 / TAU
 		return revs < drivetrain.rev_limit and drivetrain.shift_to(to, speed)      # it won't let you blow it up
-	return select(clampi(selector + by, Sel.PARK, Sel.DRIVE))
+	return select(clampi(selector + by, Sel.PARK, Sel.MANUAL if box != null else Sel.DRIVE))
 
 
 ## The lever of an automatic. P and R only at a crawl.
 func select(to: int) -> bool:
 	if manual() or to == selector or (to == Sel.PARK and absf(speed) > 1.5) or (to == Sel.REVERSE and speed > 2.5) or (to >= Sel.DRIVE and speed < -2.5):
 		return false
-	if to == Sel.MANUAL and not manual_mode:
+	if to == Sel.MANUAL and not manual_mode and box == null:
 		return false
 	selector = to as Sel
 	match to:
@@ -392,7 +412,15 @@ func step(dt: float) -> void:
 			if selector == Sel.REVERSE:
 				throttle = brake_input
 				brake = throttle_input
-		if selector == Sel.DRIVE:
+		if box != null:
+			box.hold = selector == Sel.MANUAL and not manual_mode
+			box.tick(dt, throttle if drivetrain.running else 0.0, brake, speed, wheels[2].radius, selector == Sel.DRIVE or box.hold, mass + trailing)
+			if selector == Sel.MANUAL and manual_mode and gear_now() > 1 and speed * drivetrain.gear_ratio(gear_now() - 1) / maxf(wheels[2].radius, 0.1) < drivetrain.idle_rpm * 1.5 * TAU / 60.0:
+				drivetrain.shift_to(gear_now() - 1, speed)      # it won't let you stall it either
+			# Paddles left alone at a steady cruise: it takes over again, like the real ones.
+			if selector == Sel.MANUAL and manual_mode and drivetrain.since_shift > 10.0 and throttle < 0.5 and rpm() < drivetrain.rev_limit * 0.45:
+				selector = Sel.DRIVE
+		elif selector == Sel.DRIVE:
 			drivetrain.update_auto(throttle, absf(speed) / maxf(wheels[2].radius, 0.1))
 	if not driven and not bare:
 		handbrake = 1.0
@@ -416,9 +444,14 @@ func step(dt: float) -> void:
 	var clutch := clutch_input
 	if handbrake_input > 0.05 and drivetrain.layout != "FWD" and handbrake_clutch:
 		clutch = maxf(clutch, clampf(handbrake_input * 1.5, 0.0, 1.0))
+	if not bare and drivetrain.running and throttle < 1.0:
+		# With a clutch only as far as it is in: pulling away the help reads the pedal for its revs.
+		throttle = lerpf(throttle, Drivetrain.breath(throttle, rpm() / maxf(drivetrain.rev_limit, 1.0)), 1.0 if drivetrain.tc_k > 0.0 else drivetrain.engagement)
 	throttle = _traction_control(dt, throttle)
 	throttle = _stability_control(dt, throttle)
 	throttle = _shift_throttle(throttle, on_clutch)
+	if box != null:
+		throttle = maxf(throttle, box.creep) * (1.0 - box.cut)
 	drivetrain.update(dt)
 
 	wetness = Under.wetness
@@ -629,7 +662,7 @@ func rpm() -> float:
 ## Everything that makes this car the car it is now, for saves and for handing it to another machine.
 func state() -> Dictionary:
 	return {"fluids": fluids.state(), "damage": damage.state(), "fuel": fuel_l, "gear": gear_now(), "sel": selector, "running": drivetrain.running, "rpm": rpm(),
-		"lights": light_mode, "wheels": wheels.map(func(w: Wheel) -> Array: return [w.tread_mm, w.psi_cold, w.leak, w.rim_bend, w.bent_toe, w.bent_camber, w.tyre_temp, w.brake_temp, w.omega])}
+		"lights": light_mode, "oil": box.oil_c if box != null else 0.0, "wheels": wheels.map(func(w: Wheel) -> Array: return [w.tread_mm, w.psi_cold, w.leak, w.rim_bend, w.bent_toe, w.bent_camber, w.tyre_temp, w.brake_temp, w.omega])}
 
 
 func restore(s: Dictionary) -> void:
@@ -639,6 +672,8 @@ func restore(s: Dictionary) -> void:
 	fuel_l = float(s.fuel)
 	drivetrain.fuel_out = fuel_l <= 0.0
 	light_mode = int(s.lights)
+	if box != null:
+		box.oil_c = maxf(float(s.get("oil", 60.0)), 20.0)
 	selector = int(s.sel) as Sel
 	drivetrain.gear = int(s.gear)
 	drivetrain.pending_gear = drivetrain.gear
@@ -1051,7 +1086,7 @@ func _apply_wheel_forces(dt: float, xf: Transform3D, up: Vector3) -> void:
 ## Drag, lift per axle and side air. Still air until there is weather.
 func _apply_aero(xf: Transform3D, v: Vector3) -> void:
 	air_speed = v.length()
-	var air_k := air_rho / RHO
+	var air_k := air_rho / RHO * (1.0 - draft)
 	# Meeting the air at an angle it is a worse shape: a held slide costs speed.
 	var lat := xf.basis.x.dot(v)
 	var yaw_k := 1.0 + YAW_DRAG * lat * lat / maxf(air_speed * air_speed, 1.0)

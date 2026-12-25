@@ -337,6 +337,7 @@ func _work(peer: int, what: String) -> void:
 				Dossier.other[r.id] = int(r.theft.vin)
 				Dossier.bare.erase(r.id)
 				r.life.erase("p")
+				r.life.erase("h")
 				r.theft.erase("told")      # that was another car
 				if theft.bugs(r).is_empty():
 					theft.calling.erase(r.id)

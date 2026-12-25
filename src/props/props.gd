@@ -265,7 +265,7 @@ func _physics_process(dt: float) -> void:
 	_carry()
 	for peer: int in players.bodies:
 		if Net.is_host() or peer == Net.my_peer():
-			_walked_into(players.bodies[peer])
+			walked_into(players.bodies[peer])
 	if cars != null:
 		for r: Cars.Row in cars.near_:
 			_driven_into(r, dt)
@@ -518,6 +518,11 @@ func smash(i: int, vel: Vector3) -> void:
 
 
 ## We do something to it: our version counts for a while.
+## Steps since step n, as let_by has them.
+func since(n: int) -> int:
+	return _step - n
+
+
 func _touch(l: Live) -> void:
 	l.own = OWN
 	if l.body.freeze and not _bolted(l) and l.holder == 0:
@@ -527,10 +532,10 @@ func _touch(l: Live) -> void:
 
 # ------------------------------------------------------------------------------------------------------ what moves them
 ## People push what is loose out of their way.
-func _walked_into(b: Body) -> void:
-	if not b.mode in [Body.Mode.GROUND, Body.Mode.AIR, Body.Mode.DOWN]:
+func walked_into(b: Body) -> void:
+	if not b.mode in [Body.Mode.GROUND, Body.Mode.AIR, Body.Mode.DOWN, Body.Mode.REEL]:
 		return
-	var v := b.wants if b.mode != Body.Mode.DOWN else b.velocity * Vector3(1, 0, 1)
+	var v := b.wants if not b.mode in [Body.Mode.DOWN, Body.Mode.REEL] else b.velocity * Vector3(1, 0, 1)
 	var speed := v.length()
 	if speed < 0.5:
 		return

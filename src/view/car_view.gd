@@ -38,6 +38,8 @@ var _sway_v := 0.0
 var _was_v := Vector3.ZERO
 var _lamps := Vector4(-1, 0, 0, 0)
 var _dash := Vector4(-1, 0, 0, 0)
+var _cluster: Texture2D = null
+var _cluster_wide := 0.0
 var _more := Vector4(-1, 0, 0, 0)
 var rain := 0.0                    # what comes down, 0 .. 1: src/view/fleet.gd
 var wiping := -1.0                 # the wipers, 0 .. TAU for once up and down; -1 parked
@@ -236,6 +238,16 @@ func _wipe(delta: float, on: bool) -> void:
 		_pause = 0.0 if rain > 0.45 else lerpf(3.5, 0.6, rain / 0.45)
 		wiping = wiping - TAU if on and rain > 0.45 else -1.0
 	(_hung[1][0] as ShaderMaterial).set_shader_parameter("wipe", Vector2(wiping, round_))
+
+
+## The picture for the panel with the dials, null: the plain ones.
+func cluster(t: Texture2D, wide: float) -> void:
+	if t == _cluster and is_equal_approx(wide, _cluster_wide):
+		return
+	_cluster = t
+	_cluster_wide = wide
+	_paint.set_shader_parameter("cluster", t)
+	_paint.set_shader_parameter("cluster_wide", wide if t != null else 0.0)
 
 
 ## rad the steering wheel is turned, + = right.

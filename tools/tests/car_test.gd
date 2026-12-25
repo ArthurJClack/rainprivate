@@ -150,13 +150,13 @@ func _gearboxes() -> void:
 				raw.throttle = 1.0
 				await _steps(240)
 				check(changes.is_empty() and c.gear_now() == 0 and absf(c.speed) < 0.5, "%s stays in neutral however hard you rev it (%s, gear %d)" % [id, preset, c.gear_now()])
-				raw.throttle = 0.4
+				raw.throttle = 0.25
 				cars.act("gear_up")
 				await _steps(60)
 				raw.throttle = 1.0
 				await _steps(420)
 				check(changes.size() == 1 and c.gear_now() == 1, "%s stays in first on the limiter (%s, %s)" % [id, preset, changes])
-				check(c.speed > 6.0, "and pulls away in it (%.0f m/s)" % c.speed)
+				check(c.speed > 6.0, "%s pulls away in it (%s, %.0f m/s, %.0f rpm, clutch %.2f, %s)" % [id, preset, c.speed, c.rpm(), c.drivetrain.engagement, c.surface_under])
 				cars.act("gear_up")
 				await _steps(90)
 				check(c.gear_now() == 2, "%s takes second when asked" % id)

@@ -11,7 +11,7 @@ const ROWS := {
 		["video/sway", "CAMERA MOVEMENT"], ["video/vsync", "VSYNC"], ["video/ps2_filter", "PS2 LOOK"]],
 	"sound": [["audio/master", "EVERYTHING"], ["audio/sfx", "EFFECTS"], ["audio/city", "THE CITY AROUND YOU"], ["audio/steps", "FOOTSTEPS"]],
 	"controls": [["aim/mouse", "MOUSE SPEED"], ["aim/scoped", "MOUSE SPEED AIMING"], ["aim/invert", "MOUSE UPSIDE DOWN"], ["aim/pad", "STICK SPEED"], ["aim/pad_invert", "STICK UPSIDE DOWN"], ["aim/slowdown", "STICK SLOWS ON PEOPLE"], ["aim/magnetism", "STICK FOLLOWS PEOPLE"]],
-	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["map/turns", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"]]}
+	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["map/voice", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["cams/share", "CREW SEES YOUR CAMERA"]]}
 const HINTS := {
 	"video/edges": "TAKES THE STAIRS OUT OF SLANTED LINES. COSTS THE GRAPHICS CARD SOMETHING: TURN IT OFF FIRST IF THE GAME RUNS SLOWLY.",
 	"video/resolution": "WHAT THE GAME IS DRAWN AT BEFORE IT FILLS YOUR SCREEN.",
@@ -20,6 +20,9 @@ const HINTS := {
 	"video/vsync": "OFF: FASTER, BUT THE PICTURE CAN TEAR.",
 	"audio/city": "THE HUM OF THE STREETS, GULLS, HORNS FAR OFF, THE NIGHT.",
 	"aim/scoped": "ON TOP OF THE OTHER ONE, WHILE YOU AIM.",
+	"hud/cams": "A SMALL PICTURE FROM EVERY CAMERA THAT SEES YOU.",
+	"cams/share": "FRIENDS IN YOUR CREW MAY LOOK THROUGH YOUR BODY CAM.",
+	"driving/rumble": "TIRES, BUMPS AND GEARS THROUGH THE CONTROLLER WHILE YOU DRIVE.",
 	"map/turns": "ARROWS OVER THE SMALL MAP WHILE YOU DRIVE TO A MARK.",
 	"hud/show": "FULL, LESS (NO MAP, CLOCK, CARGO OR RADIO) OR NONE. U CHANGES IT IN THE GAME.",
 	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",

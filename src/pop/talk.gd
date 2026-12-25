@@ -8,7 +8,7 @@ const Walks := preload("res://src/pop/walks.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Gen := preload("res://src/pop/generator.gd")
 const TABLE := "res://data/pop/lines.json"
-const DEEDS := {"shots": "was shooting", "arson": "set something on fire", "explosion": "blew something up", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "break_in": "kicked a door in", "burglary": "robbed a place", "shoplifting": "walked out without paying", "trespass": "was where only staff goes", "pickpocket": "had a hand in somebody's pocket", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
+const DEEDS := {"shots": "was shooting", "arson": "set something on fire", "explosion": "blew something up", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "body_moved": "was dragging a dead body", "break_in": "kicked a door in", "burglary": "robbed a place", "shoplifting": "walked out without paying", "trespass": "was where only staff goes", "pickpocket": "had a hand in somebody's pocket", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
 	"killing": "killed somebody", "threat": "was waving a gun in people's faces", "gun_out": "was walking around with a gun"}
 const BLOCK := 85.0                # m
 
