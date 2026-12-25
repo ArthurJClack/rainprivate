@@ -35,6 +35,7 @@ const KIND := "jail"
 const EVERY := 10                  # ticks
 
 signal noted(text: String)         # our own screen
+signal opened(k: int)              # any machine: the door of that cell
 
 static var _t: Dictionary = {}
 static var _prices: Dictionary = {}
@@ -74,6 +75,7 @@ func _ready() -> void:
 		if p.kind == KIND and p.room.door >= 0 and place == null:
 			place = p
 	Net.calls.on(&"jail_note", func(_from: int, x: String) -> void: noted.emit(x))
+	Net.calls.on(&"jail_door", func(_from: int, x: int) -> void: opened.emit(x))
 	Net.calls.on(&"jail", func(_from: int, x: Dictionary) -> void: me = x)
 	if not Net.is_host() or Game.state == null:
 		return
@@ -97,7 +99,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	vault.jail = null
-	for n: StringName in [&"jail", &"jail_note"]:
+	for n: StringName in [&"jail", &"jail_note", &"jail_door"]:
 		Net.calls.off(n)
 	if Clock.tick.is_connected(_tick):
 		Clock.tick.disconnect(_tick)
@@ -449,6 +451,7 @@ func _let_go(peer: int, sum: int) -> void:
 
 ## The door is open: in front of it, and from there on their own.
 func _step_out(l: Life) -> void:
+	Net.calls.send(&"jail_door", int(cells[l]))
 	var cell: Dictionary = place.room.row.beds[int(cells[l])]
 	var out := Basis(Vector3.UP, place.room.yaw_of(cell)) * Vector3(0, 0, -1.0)
 	l.at = Vector3(l.at.x, place.room.at.y, l.at.z) + out * (1.0 if l.pose == 0 else 1.9)

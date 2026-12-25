@@ -73,6 +73,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
+const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
 const WashersView := preload("res://src/view/washers_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
@@ -518,6 +519,11 @@ func _ready() -> void:
 		ward.noted.connect(hud.story.note)
 	if jail != null:
 		jail.noted.connect(hud.story.note)
+		var bars := JailView.new()
+		bars.world = world
+		bars.jail = jail
+		bars.name = "JailView"
+		world.add_child(bars)
 	if washers != null:
 		var suds := WashersView.new()
 		suds.world = world

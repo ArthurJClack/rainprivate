@@ -413,6 +413,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		stands.combat = combat
 		stands.weather = weather
 		to.add_child(stands)
+		if phone != null:
+			phone.stands = stands
 	if town != null and combat != null:
 		hoses = Hoses.new()
 		for part: String in ["liquids", "players", "cars", "combat", "minds", "residents"]:

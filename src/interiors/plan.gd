@@ -474,6 +474,10 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 			if row.has("stand"):
 				var up := b * Vector3(row.stand[0], 0.0, row.stand[1])
 				_out.beds[-1].up = [snappedf((u + up.x) * _m, 0.01), snappedf(z + up.z, 0.01)]
+			if row.has("door"):            # where its hinge is, and the other side of it
+				for x: float in [float(row.door[0]), float(row.door[0]) - float(row.door[2])]:
+					var e := b * Vector3(x, 0.0, float(row.door[1]))
+					(_out.beds[-1].get_or_add("door", []) as Array).append([snappedf((u + e.x) * _m, 0.001), snappedf(z + e.z, 0.001)])
 	_look = hash([_look, piece, snappedf(u, 0.1), snappedf(z, 0.1)])
 
 

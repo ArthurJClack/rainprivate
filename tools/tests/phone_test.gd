@@ -169,6 +169,10 @@ func _way() -> void:
 	for i in doors.size():
 		if String(doors[i].get("name", "")) != "" and (phone.residents.walks.door(i) as Vector3).distance_to(me.at()) > (phone.residents.walks.door(far_) as Vector3).distance_to(me.at()):
 			far_ = i
+	for k: String in ["hospital", "jail"]:
+		check((app.page("list", k).rows as Array).size() == 1, "the %s is on the map" % k)
+	var carts: Array = app.page("carts", null).rows
+	check(carts.size() >= 2 and (carts[0].go as Array)[0] == "route", "%d food carts: %s, %s" % [carts.size(), carts[0].text, carts[0].sub])
 	Settings.put("map/route", "fast")
 	shell.open("waypoint", "place", far_)
 	shell.run(["route", phone.residents.walks.door(far_)], "waypoint")
