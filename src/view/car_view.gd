@@ -4,6 +4,7 @@ extends Node3D
 
 const Kit := preload("res://src/render/kit_models.gd")
 const CLOSE := Vector2(5.0, 14.0)   # m, where what is inside gives way to its second and third level of detail
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
@@ -82,9 +83,12 @@ func setup(p_row: Cars.Row) -> void:
 	for i in 4:
 		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
 	if Kit.count("cabins", row.model) > 0:
-		add_child(Kit.node("cabins", row.model, 0, {}, false, CLOSE))
+		var cabin := Kit.node("cabins", row.model, 0, {}, false, CLOSE)
+		Lamplight.touch(cabin)
+		add_child(cabin)
 	if Kit.count("rims", row.model) > 0:
 		_rim = Kit.node("rims", row.model, 0, {}, false, CLOSE)
+		Lamplight.touch(_rim)
 		add_child(_rim)
 	else:
 		_rim = _piece(_parts.rim.mesh, _plain, self)
@@ -177,6 +181,7 @@ func _piece(mesh: ArrayMesh, m: Material, to: Node3D) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = m
+	n.layers |= Lamplight.LAYER
 	to.add_child(n)
 	return n
 

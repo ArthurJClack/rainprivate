@@ -13,6 +13,7 @@ const SHADERS := {
 	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
 	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader"}
 
+static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
 static var _made: Dictionary = {}
 
 
@@ -34,9 +35,20 @@ static func prepare() -> void:
 		made[n] = m
 	for n: String in WEARS:
 		Textures.wear(made[n], String(WEARS[n]))
+	(made["foliage"] as ShaderMaterial).set_shader_parameter("leaves", _with_mipmaps("res://assets/effects/leaves.png"))
 	made["glow"] = made["paint"]       # drawn the same; only the baker cares that nothing bumps into it
 	Textures.start()
 	_made = made
+
+
+## Pictures come in without them.
+static func _with_mipmaps(path: String) -> Texture2D:
+	var img := (load(path) as Texture2D).get_image()
+	if img == null:
+		return null                    # without a screen there is none
+	img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func named(n: String) -> Material:
@@ -45,6 +57,7 @@ static func named(n: String) -> Material:
 
 ## 0 = day, 1 = night: lit windows, signs and lamps.
 static func set_night(k: float) -> void:
+	night_now = k
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)
 	Kit.set_night(k)

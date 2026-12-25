@@ -925,6 +925,8 @@ func _extras(t: SurfaceTool) -> void:
 		_livery(t)
 	if s.has("armor"):
 		_plates(t)
+	if bool(s.get("engine", false)):
+		_pumper(t)
 	if bool(s.get("rack", false)):
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
@@ -970,6 +972,59 @@ func _plates(t: SurfaceTool) -> void:
 	for k: float in [-0.5, 0.5]:
 		_box(t, Vector3(0.07, 0.5, 0.07), Vector3(k * half, _sill(_nose()) + 0.42, _nose() - 0.07), steel, METAL, 0.45)
 	_box(t, Vector3(half * 1.8, 0.08, 0.32), Vector3(0, _sill(_back()) - 0.02, _back() + 0.16), steel, METAL, 0.6)       # the step at the back
+
+
+## A fire engine: shutters down the sides with what is behind them, a white band, a ladder and the cannon on the roof.
+func _pumper(t: SurfaceTool) -> void:
+	var white := Color(0.72, 0.72, 0.68)
+	var steel := Color(0.42, 0.44, 0.45)
+	var red := Color(0.30, 0.008, 0.006)
+	var from := float((s.doors as Array)[-1]) + 0.2
+	var to := _back() - 0.15
+	var top := float(s.height) - 0.32
+	var y := float(s.belt)
+	for k: float in [-1.0, 1.0]:
+		var by := Vector3(k * 0.02, 0, 0)
+		_soft()
+		_quad(t, _side_at(k, _nose() + 0.35, y - 0.34) + by, _side_at(k, to, y - 0.34) + by, _side_at(k, to, y - 0.14) + by, _side_at(k, _nose() + 0.35, y - 0.14) + by, Vector3(k, 0, 0), white, PLAIN, 0.35)
+		var n := 4
+		var long := (to - from) / n
+		for i in n:
+			var z := from + (i + 0.5) * long
+			var foot := _side_at(k, z, y)
+			if i == 1:                 # the pump: dials, and mouths for the hoses
+				_box(t, Vector3(0.05, top - y + 0.1, long - 0.1), Vector3(foot.x * 0.985, (top + y) * 0.5, z), Color(0.16, 0.165, 0.17), METAL, 0.45)
+				for m in 6:
+					_box(t, Vector3(0.05, 0.13, 0.13), Vector3(foot.x * 0.99, y + 0.3 + 0.3 * (m / 3), z - 0.32 + 0.32 * (m % 3)), white if m < 3 else steel, METAL, 0.3)
+				for m: float in [-0.3, 0.3]:
+					_box(t, Vector3(0.16, 0.15, 0.15), Vector3(foot.x * 0.99, y + 0.08, z + m), CHROME, METAL, 0.25)
+				continue
+			for m in 9:                # slats
+				var h := y + 0.04 + (top - y) * (m + 0.5) / 9.0
+				_box(t, Vector3(0.04, (top - y) / 9.0 - 0.015, long - 0.14), Vector3(foot.x * 0.985, h, z), steel, METAL, 0.4)
+			_box(t, Vector3(0.07, 0.04, long * 0.6), Vector3(foot.x * 0.99, y + 0.09, z), CHROME, METAL, 0.25)
+	for side: float in [-1.0, 1.0]:    # the ladder, on its right half
+		_box(t, Vector3(0.05, 0.09, to - from - 0.2), Vector3(half * 0.52 + side * 0.22, float(s.height) + 0.17, (from + to) * 0.5 + 0.2), steel, METAL, 0.35)
+	var r := from + 0.4
+	while r < to:
+		_box(t, Vector3(0.44, 0.04, 0.04), Vector3(half * 0.52, float(s.height) + 0.17, r), steel, METAL, 0.35)
+		r += 0.36
+	_box(t, Vector3(0.34, 0.24, 1.7), Vector3(-half * 0.55, float(s.height) + 0.13, to - 1.4), Color(0.50, 0.42, 0.12), PLAIN, 0.9)       # hose, folded
+	# The cannon: src/world/hoses.gd muzzle().
+	var at := Vector3(0, float(s.height), float(s.roof[0]) + 1.75)
+	_box(t, Vector3(0.36, 0.1, 0.36), at + Vector3(0, 0.04, 0), BLACK, PLAIN, 0.6)
+	_box(t, Vector3(0.13, 0.4, 0.13), at + Vector3(0, 0.25, 0), red, METAL, 0.35)
+	_box(t, Vector3(0.12, 0.12, 0.62), at + Vector3(0, 0.5, -0.2), red, METAL, 0.35)
+	_box(t, Vector3(0.17, 0.17, 0.12), at + Vector3(0, 0.5, -0.52), BLACK, METAL, 0.4)
+	# Lamps on the roof, at the back and in the grille, and a bumper to stand on.
+	var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.5, 0.14, 0.26), Vector3(k * 0.62, float(s.height) + 0.08, float(s.roof[0]) + 0.35), red, PLAIN, 0.12)
+		_box(t, Vector3(0.26, 0.12, 0.05), Vector3(k * half * 0.7, float(s.height) - 0.2, _back() - 0.02), red, PLAIN, 0.12)
+		_box(t, Vector3(0.16, 0.08, 0.05), Vector3(k * half * 0.5, y - 0.3, _nose() - 0.02), red, PLAIN, 0.12)
+		_box(t, Vector3(0.2, 0.07, 0.2), Vector3(k * 0.42, float(s.height) + 0.05, z), red, PLAIN, 0.12)
+	_box(t, Vector3(half * 2.0, 0.26, 0.3), Vector3(0, _sill(_nose()) + 0.16, _nose() - 0.14), CHROME, METAL, 0.25)
+	_box(t, Vector3(half * 1.9, 0.08, 0.4), Vector3(0, _sill(_back()) + 0.02, _back() + 0.18), steel, METAL, 0.5)
 
 
 ## An ambulance: a red band down the sides, a cross on each and lamps on the roof and at the back.

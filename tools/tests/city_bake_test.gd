@@ -7,7 +7,7 @@ const Graph := preload("res://src/roads/graph.gd")
 const SPARE := "user://tests/city_bake"
 const CELL_KB := 480               # a full cell on disk (the fullest has 453, gardens and back halls included)
 const TILE_KB := 800               # a far tile
-const KM2_MB := 6.0                # all of a map, by the km2 it covers
+const KM2_MB := 6.5                # all of a map, by the km2 it covers (6.1 with leaves on the trees)
 
 
 func _ready() -> void:
@@ -24,7 +24,12 @@ func _more(src: MapSource) -> void:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + f)
 	var baker := Baker.new()
-	check(baker.bake(Baker.source_of(map), dir, "test") == OK, "it bakes a second time, from nothing")
+	var fresh: MapSource = Baker.source_of(map)
+	check(baker.bake(fresh, dir, "test") == OK, "it bakes a second time, from nothing")
+	if map == "halloway":                  # only a few have a ramp of the freeway behind them
+		var lawns: Array = fresh.parcels.filter(func(p: Dictionary) -> bool: return bool(p.get("lawn", false)))
+		var bare := lawns.filter(func(p: Dictionary) -> bool: return bool(p.get("through", false))).size()
+		check(lawns.size() > 200 and bare < lawns.size() / 20.0, "back yards have something in them (%d of %d don't)" % [bare, lawns.size()])
 	var one := _sums(Baker.dir_of(map))
 	var two := _sums(dir)
 	var other := two.keys().filter(func(f: String) -> bool: return one.get(f, "") != two[f])

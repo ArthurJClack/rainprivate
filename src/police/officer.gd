@@ -84,6 +84,41 @@ func _put_away(c: Cmd) -> void:
 	c.slot = body.arms.cur if police.on_edge(self) and body.arms.armed() else 0
 
 
+## Behind their car, across the road.
+func posted() -> bool:
+	return unit.state == police.S.HOLD and body != null
+
+
+## It comes right at them, or past them: aim, and out of the way if it doesn't stop.
+func _hold_the_road(c: Cmd, b: Body, at: Vector3, d: float, shoot: bool) -> void:
+	# Somebody who brakes for them has understood. They fire at a gun, or at a car that means to go through them.
+	var v := b.velocity * Vector3(1, 0, 1)
+	var to_me := (at - b.at()) * Vector3(1, 0, 1)
+	shoot = shoot and (b.aiming or b.arms.raised > 0.0 or v.length() > 9.0 and d < 34.0 and v.normalized().dot(to_me.normalized()) > 0.94)
+	if shoot:
+		_shoot(c, b, at, d)
+	else:
+		c.slot = body.arms.has(String(police.row_of(self).sidearm))
+		c.buttons |= Cmd.B.AIM
+		var to := b.at() + Vector3.UP - body.barrel()
+		c.yaw = atan2(-to.x, -to.z)
+		c.aim_yaw = c.yaw
+		c.aim_pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	c.stance = Body.Stance.CROUCH if d > 12.0 and not shoot else Body.Stance.STAND
+	if v.length() < 5.0 or d > v.length() * 1.3:
+		return
+	var way := v.normalized()
+	var off := to_me - way * to_me.dot(way)
+	if to_me.dot(way) > 0.0 and off.length() < 4.0:
+		var run := off.normalized() if off.length() > 0.2 else way.cross(Vector3.UP)
+		c.stance = Body.Stance.STAND
+		c.hands = 0
+		c.buttons = Cmd.B.SPRINT
+		c.yaw = atan2(-run.x, -run.z)
+		c.aim_yaw = c.yaw
+		c.move = Vector2(0, 1)
+
+
 # ------------------------------------------------------------------------------------------------------- someone to catch
 func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 	var b: Body = t.body
@@ -97,6 +132,10 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 	if under > 0 and int(t.level) >= 2:      # bullets that close: down first
 		_ready_for = 0.0
 		c = police.intent.duck(c, body, police.intent.from_of(id), under == 2)
+		return
+	if posted():
+		if clear:
+			_hold_the_road(c, b, at, d, bool(t.shoot))
 		return
 	if bool(t.shoot) and clear and d < 48.0:
 		_shoot(c, b, at, d)

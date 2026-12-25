@@ -193,6 +193,12 @@ func replace(slot: int) -> One:
 
 
 # -------------------------------------------------------------------------------------------------------------- work
+## Somewhere to sit at four in the morning. The same ones in every world: the sign decides.
+func all_night(brand: String, use: String) -> bool:
+	var row: Dictionary = _table.all_night
+	return use == "cafe" and (row.ends as Array).any(func(e: String) -> bool: return brand.ends_with(e)) and float(absi(hash("night" + brand)) % 1000) < float(row.share) * 1000.0
+
+
 func _jobs() -> void:
 	var places: Array = []             # [rank, dice, door, row, from, to]
 	for i in walks.doors.size():
@@ -207,6 +213,11 @@ func _jobs() -> void:
 			if to <= from:
 				to += 24.0
 			var r := _dice("post", i, 0)
+			if all_night(String(walks.doors[i].brand), String(row.use)):
+				hours[i] = Vector2(6.0, 15.0)
+				for s: Array in _table.all_night.shifts:
+					places.append([float(row.rank) + r.randf(), i, row, Vector2(float(s[0]), float(s[1]))])
+				continue
 			var long := float(row.shift)
 			if to - from > long * 2.0:     # nobody covers a whole night: open as long as two can manage
 				from = maxf(from, 6.0)

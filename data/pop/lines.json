@@ -69,6 +69,8 @@
 	"face_shop": ["Face where I can see it, please.", "Take that off in here, would you?", "No masks in the shop. Sorry. Rules."],
 	"face_bank": ["Sir or ma'am, your face. Now, please.", "We need to see your face in here."],
 	"gun": ["Is that a gun?", "Whoa. Nope.", "Put that away, man.", "I didn't see anything."],
+	"pet_dog": ["That's {pet}. Hands off the ears.", "{pet} likes you. {pet} likes everyone.", "Oh, now you've done it. {pet} won't let you go.", "Go on, {pet} doesn't bite."],
+	"pet_no": ["Not my dog, you don't.", "Hands off my dog."],
 	"bribe_take": ["I never saw you. Thanks.", "Saw what?", "My memory's terrible anyway."],
 	"bribe_gift": ["Uh. Sure? Thanks!", "For me? What's the catch?", "You're my new best friend."],
 	"bribe_no": ["Keep your money. I know what I saw.", "You can't buy this one.", "Put that away. It's insulting."],

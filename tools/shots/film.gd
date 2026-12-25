@@ -4,11 +4,16 @@ extends Node
 ## Frames before the line "film from <n>" are the world loading. tools/film.py runs it and cuts the film into a sheet.
 
 const Cmd := preload("res://src/actors/cmd.gd")
+const Models := preload("res://src/vehicles/models.gd")
+const Pull := preload("res://src/vehicles/towing/pull.gd")
+const Trailer := preload("res://src/vehicles/towing/trailer.gd")
+const Towing := preload("res://src/vehicles/towing/towing.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const B := Cmd.B
 const STREET := Vector3(49.6, 13.4, 118.0)
 ## name -> {at, yaw, pitch, car, night, weather, acts: [[s, what is held], ...]}. On foot: move, b (buttons), stance, yaw (turned
-## to over the act), first. In a car: gas, brake, steer, hand.
+## to over the act), first. In a car: gas, brake, steer, hand. `pulls` is a trailer behind the car, `load` what gets winched onto
+## it; `tow` in an act: "load" starts the winch, "snap" tears the trailer off.
 const SCENES := {
 	"walk": {"at": Vector3(43.4, 13.3, 118), "yaw": 0.0, "pitch": -0.12, "acts": [[0.8, {}], [1.5, {"move": Vector2(0, 1), "b": B.WALK}], [1.4, {"move": Vector2(0, 1)}], [1.2, {"move": Vector2(0, 1), "b": B.SPRINT}], [0.7, {}],
 		[0.8, {"move": Vector2(0, -1)}], [0.8, {"move": Vector2(1, 0)}], [0.8, {"move": Vector2(-1, 0)}], [0.6, {}], [0.2, {"b": B.JUMP}], [1.0, {}]]},
@@ -17,6 +22,8 @@ const SCENES := {
 	"skid": {"at": STREET, "yaw": 0.0, "pitch": -0.3, "car": "kite", "dry": true, "acts": [[0.3, {}], [3.4, {"gas": 1.0}], [0.9, {"steer": 0.5, "hand": 1.0}], [1.5, {"hand": 1.0}], [1.6, {}]]},
 	"hydrant": {"at": Vector3(54.0, 13.4, 118.0), "yaw": -0.35, "pitch": -0.17, "car": "plover", "dry": true, "acts": [[0.3, {}], [5.0, {"gas": 0.6}], [1.5, {}]]},
 	"rain": {"at": STREET, "yaw": 0.0, "pitch": -0.17, "car": "wren", "weather": "downpour", "first": true, "acts": [[0.4, {}], [4.0, {"gas": 0.7}], [1.4, {"brake": 0.8}]]},
+	"tow": {"at": STREET, "yaw": 0.0, "pitch": -0.2, "car": "timberline", "pulls": "landing", "dry": true, "acts": [[0.5, {}], [5.0, {"gas": 0.6}], [1.2, {"brake": 0.6}], [1.5, {"gas": 0.7}], [0.1, {"tow": "snap"}], [1.5, {}]]},
+	"winch": {"at": STREET, "yaw": 0.0, "pitch": -0.2, "car": "timberline", "pulls": "dovetail", "load": "wren", "dry": true, "acts": [[0.5, {}], [0.1, {"tow": "load"}], [7.0, {}]]},
 	"street": {"at": Vector3(43.4, 13.3, 118), "yaw": 0.25, "pitch": -0.04, "busy": 1.0, "acts": [[8.0, {}]]}}
 
 var _hold: Dictionary = {}
@@ -76,8 +83,24 @@ func _go() -> void:
 		me.put(s.at)
 		await get_tree().process_frame
 	var row: Object = null
+	var bed: Object = null
+	var load_: Object = null
 	if s.has("car"):
+		if s.has("pulls"):                 # what the last film left standing there
+			for old in play.cars.rows.values():
+				if old.at.distance_to(s.at) < 60.0:
+					play.cars.remove(old.id)
 		row = play.cars.add(s.car, 0, s.at, _yaw)
+		if s.has("pulls"):
+			var turned := Basis(Vector3.UP, _yaw)
+			bed = play.cars.add(s.pulls, 0, (s.at as Vector3) + turned * (Pull.hook(Models.row(s.car).shape, 1.0) - Trailer.cup_of(Models.row(s.pulls))), _yaw)
+			var l := Towing.Link.new()
+			l.kind = Towing.BALL
+			l.by = row.id
+			l.what = bed.id
+			play.cars.towing.link(l)
+			if s.has("load"):
+				load_ = play.cars.add(s.load, 2, bed.at + turned * Vector3(0, 0, float(Models.row(s.pulls).shape.back) + 3.5), _yaw)
 		me.put(s.at + Vector3(-1.5, 0.1, 0.5))
 		for i in 20:
 			await get_tree().process_frame
@@ -97,6 +120,13 @@ func _go() -> void:
 		_hold = a[1]
 		if _hold.has("first"):
 			play.controls.first_person = bool(_hold.first)
+		if _hold.get("tow", "") == "snap":
+			play.cars.towing.cut(bed.id, "snap")
+		elif _hold.get("tow", "") == "load":
+			var l := Towing.Link.new()
+			l.what = load_.id
+			play.cars.towing._load(l, bed, load_)
+			play.cars.towing.link(l)
 		var from := _yaw
 		var n := int(float(a[0]) * 30.0)
 		var shifted := -99

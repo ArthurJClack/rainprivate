@@ -498,6 +498,7 @@ func step(dt: float) -> void:
 	_update_temperatures(dt)
 	_apply_wheel_forces(dt, xf, up)
 	_wheel_reaction(dt, xf)
+	_settle(dt, xf)
 	_intake_air(dt)
 	var v := linear_velocity
 	_apply_aero(xf, v)
@@ -508,6 +509,34 @@ func step(dt: float) -> void:
 
 func _help(dt: float) -> void:
 	steering.help(dt, self)
+
+
+const CALM_V := 3.0                # m/s it has to be under
+const RUB := 0.35                  # share of the sideways creep of an axle that goes every step
+
+
+## A tire that hardly rolls is a spring sideways, and one worked out sixty times a second pushes a little too late every time:
+## a light car, or one that stands high, would rock a few millimeters at a red light for good. The rubber rubs that away.
+func _settle(dt: float, xf: Transform3D) -> void:
+	if bare or asleep:
+		return
+	var calm := 1.0 - linear_velocity.length() / CALM_V
+	if calm <= 0.0:
+		return
+	var com := xf.basis * center_of_mass
+	var side := xf.basis.x
+	for a: int in [0, 2]:
+		var l: Wheel = wheels[a]
+		var r: Wheel = wheels[a + 1]
+		if not l.contact or not r.contact:
+			continue
+		var at := (l.contact_point + r.contact_point) * 0.5 - xf.origin
+		var arm := at - com
+		var v := (linear_velocity + angular_velocity.cross(arm)).dot(side)
+		var turn := xf.basis.transposed() * arm.cross(side)
+		var give := 1.0 / mass + turn.x * turn.x / inertia.x + turn.y * turn.y / inertia.y + turn.z * turn.z / inertia.z
+		var most := (l.load + r.load) * 0.2 * dt
+		apply_impulse(side * clampf(-v * RUB * calm / give, -most, most), at)
 
 
 ## Parked, engine off and still for a second: asleep until something bumps it.

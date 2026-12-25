@@ -450,6 +450,27 @@
 		{"k": "line", "at": [[387, 66], [395, 66], [398, 60], [402, 75], [407, 51], [411, 69], [413, 66], [421, 66]], "c": "c9a227", "w": 2.4},
 		{"k": "lamps", "at": [384, 98], "list": ["engine", "battery", "handbrake", "flat"], "step": [12, 0], "s": 3.8}
 	]},
+	"hosewright": {"size": [436, 116], "glow": "ffffff", "gps": "fleet", "ink": "f0e9c8", "glows": 0.3, "parts": [
+		{"k": "panel", "at": [4, 26], "size": [428, 90], "r": [14, 14, 0, 0], "slant": 8, "skin": "plastic", "c": "2a2c2e"},
+		{"k": "panel", "at": [12, 31], "size": [412, 5], "r": 1, "skin": "flat", "c": "c8201a"},
+		{"k": "panel", "at": [24, 40], "size": [210, 70], "r": 6, "skin": "plastic", "c": "101213", "edge": "7b8080"},
+		{"k": "strip", "of": "speed", "at": [40, 46], "size": [178, 22], "max": 100, "by": 10, "sub": 2, "h": 6.5, "needle": "ff3020"},
+		{"k": "strip", "of": "fuel", "at": [54, 76], "size": [54, 9], "max": 1, "by": 0.5, "sub": 2, "figures": false, "needle": "ff3020"},
+		{"k": "strip", "of": "temp", "at": [140, 76], "size": [54, 9], "max": 1, "by": 0.5, "sub": 2, "figures": false, "needle": "ff3020"},
+		{"k": "lever", "at": [46, 99], "gap": 13, "h": 6, "mark": "box", "hot": "ff5a4a", "list": ["P", "R", "N", "D", "L"]},
+		{"k": "drums", "at": [196, 99], "h": 6.5},
+		{"k": "lamps", "at": [36, 78], "list": ["left"], "s": 4},
+		{"k": "lamps", "at": [222, 78], "list": ["right"], "s": 4},
+		{"k": "panel", "at": [246, 42], "size": [128, 66], "r": 4, "skin": "metal", "c": "8a8f90"},
+		{"k": "rockers", "at": [252, 47], "size": [27, 18], "list": ["beacon", "siren", "lock", "trunk"]},
+		{"k": "rockers", "at": [252, 69], "size": [27, 14], "list": ["low", "high", "", "trailer"]},
+		{"k": "panel", "at": [252, 87], "size": [114, 16], "r": 2, "skin": "screen", "c": "021008", "edge": "223322"},
+		{"k": "figure", "of": "clock", "at": [276, 95], "h": 8, "c": "5aff8a"},
+		{"k": "cells", "of": "volts", "at": [306, 91], "n": 16, "c": "5aff8a", "size": [54, 8]},
+		{"k": "panel", "at": [384, 44], "size": [40, 40], "r": 20, "skin": "flat", "c": "ffffff"},
+		{"k": "line", "at": [[387, 66], [395, 66], [398, 60], [402, 75], [407, 51], [411, 69], [413, 66], [421, 66]], "c": "c8201a", "w": 2.4},
+		{"k": "lamps", "at": [384, 98], "list": ["engine", "battery", "handbrake", "flat"], "step": [12, 0], "s": 3.8}
+	]},
 	"shrike6": {"size": [240, 104], "glow": "ff5a4a", "gps": "moto", "sweep": true, "parts": [
 		{"k": "panel", "at": [0, 86], "size": [240, 7], "r": 3.5, "skin": "metal", "c": "17181a"},
 		{"k": "panel", "at": [0, 82], "size": [34, 15], "r": 6, "skin": "leather", "c": "141414"},

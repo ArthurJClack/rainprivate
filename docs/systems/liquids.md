@@ -21,13 +21,21 @@ diesel, oil, coolant, water, beer, blood, paint, and `embers` for what is left o
 
 ## Fire
 - Lit by a bullet (`catch`: gas easily, diesel hardly), by hand (crouch at the edge with empty hands: LIGHT IT), or by other fire.
-- It runs along a trail (`flash`: steps per square), eats what lies there (`burn`) and leaves soot. Enough water on it puts it out.
+- It runs along a trail (`flash`: steps per square), eats what lies there (`burn`) and leaves soot. Enough water on it puts it out, and out in the open so does rain (`rain`): wood quickly, burning gas hardly.
 - People in it catch fire for about three seconds: 25 health a second, half of that outside the flames. Lying down is four times as
   fast to be rid of it, water at once. Residents run, drivers get out.
 - A car that stands in flames for 7 seconds blows up (`explode`), a barrel of gas or diesel as well. `blast(at, power, who)` hurts, throws
   and dents what is near; walls help. The car stays as a black wreck until the tow truck comes.
 - Wooden things burn down in 3 seconds and are fire themselves for a moment.
 - Deeds: `arson` and `explosion`. Whoever lit the last fire is to blame for what it does.
+
+## The fire engine
+`src/world/hoses.gd`, numbers in `data/world/fire.json`, drawn by `src/view/hose_view.gd`; test `hoses`; pictures `rules.tscn -- fire cannon`.
+What has burned for `sees` s near a player gets somebody to call. An engine (`hosewright`) comes with lights on, stops 11 to 24 m short of it, one
+of the crew takes the hose there and puts out the nearest flames until nothing burns, and off it goes. Works like any other job of
+`src/traffic/works.gd`: stolen or wrecked on the way, they send another.
+Whoever sits at its wheel has the cannon on the roof with FIRE, looking where it should go: it puts out fires, pushes people over, and
+runs dry after `tank` s. It fills by itself, `plug` times as fast beside a hydrant. Jets go to everybody as `Net.quick "jet"`.
 
 ## On oil
 Tires ask `Underfoot.grease()` and get `grip` of what they had. People who run over oil (`slip`, m/s) fall.
@@ -40,5 +48,4 @@ get the whole puddle too. What fire does to health, cars and things is the host'
 ## Costs
 At most 28 puddles of 420 squares. 20 spills together stay under 0.5 ms a tick (test). Puddles nobody is within 260 m of are dropped.
 
-Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything, rain
-doesn't put fires out.
+Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything.

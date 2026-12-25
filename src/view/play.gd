@@ -2,6 +2,7 @@ extends Node3D
 ## On foot in a baked map: the world, everyone in it, a camera and the HUD. The rules are in src/actors/.
 ## Keys: data/controls.json. Esc goes back to the menu.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
@@ -11,6 +12,8 @@ const SkyView := preload("res://src/view/sky.gd")
 const District := preload("res://src/world/district.gd")
 const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
+const HoseView := preload("res://src/view/hose_view.gd")
+const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Eyes := preload("res://src/view/eyes.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -76,6 +79,7 @@ const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
 const GpsVoice := preload("res://src/view/gps_voice.gd")
+const CarRadio := preload("res://src/view/car_radio.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
 const Cast := preload("res://src/story/cast.gd")
@@ -125,6 +129,7 @@ var gun_hud := hud.gun
 var crew := Crew.new()
 var dash_sounds := DashSounds.new()
 var gps_voice := GpsVoice.new()
+var car_radio := CarRadio.new()
 var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
@@ -139,6 +144,7 @@ var pieces: ScrapView
 var earth: StashView = null
 var graves: MemorialView = null
 var puddles: LiquidView = null
+var jets: HoseView = null          # water in the air
 var doors: Doors = null            # null: none on this map
 var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
@@ -174,6 +180,7 @@ var _way := PackedVector2Array()    # to the mark on the map
 var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
+var lamplight: Lamplight
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
 var speech: Speech
@@ -184,6 +191,7 @@ var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
 var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
+var hoses: Node = null             # fire engines
 var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -194,6 +202,7 @@ var rain := Rain.new()
 var steps := Steps.new()
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
+var birds: Birds = null            # pigeons, gulls and crows
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
@@ -357,6 +366,15 @@ func _ready() -> void:
 	world.add_child(steps)
 	ambience.world = world
 	add_child(ambience)
+	if town != null:
+		birds = Birds.new()
+		birds.world = world
+		birds.cars = cars
+		birds.people = people.shown
+		world.add_child(birds)
+		combat.shot.connect(func(_id: int, _gun: String, from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void: birds.scare(from, 75.0))
+		if liquids != null:
+			liquids.boomed.connect(func(at: Vector3, _power: float) -> void: birds.scare(at, 140.0))
 	guns = GunView.new()
 	guns.world = world
 	guns.combat = combat
@@ -368,6 +386,10 @@ func _ready() -> void:
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
+	lamplight = Lamplight.new()
+	lamplight.world = world
+	lamplight.things = things
+	world.add_child(lamplight)
 	pieces = ScrapView.new()
 	pieces.world = world
 	pieces.players = players
@@ -382,6 +404,12 @@ func _ready() -> void:
 	puddles.guns = guns
 	puddles.people = people
 	world.add_child(puddles)
+	if hoses != null and fleet != null:
+		jets = HoseView.new()
+		jets.world = world
+		jets.hoses = hoses
+		jets.fleet = fleet
+		world.add_child(jets)
 	if stashes != null:
 		earth = StashView.new()
 		earth.world = world
@@ -434,6 +462,7 @@ func _ready() -> void:
 		speech.people = people
 		world.add_child(speech)
 		minds.said.connect(speech.say)
+		minds.petted.connect(func(id: int, who: int) -> void: people.dogs.pet(id, who, Minds.PETS))
 	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
@@ -443,6 +472,7 @@ func _ready() -> void:
 	add_child(crew)
 	add_child(gps_voice)
 	add_child(dash_sounds)
+	add_child(car_radio)
 	lookout.players = players
 	lookout.cars = cars
 	lookout.combat = combat
@@ -568,6 +598,7 @@ func _process(delta: float) -> void:
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
+	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
 	controls.update(delta)
 	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
@@ -639,12 +670,17 @@ func _process(delta: float) -> void:
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
+	if birds != null:
+		birds.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
 	things.update(delta, cam.position)
+	lamplight.update(delta, cam.position)
 	pieces.update(cam.position)
 	puddles.update(delta, cam.position)
+	if jets != null:
+		jets.update(delta, cam.position)
 	if earth != null:
 		earth.update()
 	graves.update()
@@ -658,6 +694,7 @@ func _process(delta: float) -> void:
 		_hold_phone(delta, me)
 	hud.foot.tell(me.stamina, me.breath, not me.arms.armed() and (me.aiming or first), Streamer.state_of(Streamer.Cells.at(p.x, p.z)) != Streamer.State.FULL)
 	_tell_car(delta, me)
+	_tell_radio(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
 	_tell_cams(delta, me)
@@ -881,6 +918,8 @@ func _converse(me: Body) -> void:
 				runs.ask(_near, -1)
 			else:
 				minds.speak(_near, "greet")
+		elif me.prompt() == "" and people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())) and Controls.hit("enter") and me.arms.raised <= 0.0:
+			minds.speak(_near, "pet")
 		return
 	if _near == Garage.id():
 		for i in garage.options().size():
@@ -901,7 +940,7 @@ func _converse(me: Body) -> void:
 				_talk = 0
 				return
 		return
-	for i in range(1, Minds.SAYS.size()):
+	for i in range(1, Minds.LISTED):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
 
@@ -1042,6 +1081,8 @@ func _talk_prompts(list: Array) -> void:
 	var at := cam.unproject_position(p)
 	if _talk == 0:
 		if players.mine().prompt() == "":
+			if people.dogs.all.has(_near) and not people.dogs.pets(Players.id_of(Net.my_peer())):
+				list.append({"act": "enter", "text": "PET THE DOG", "hold": false, "at": at + Vector2(0, 34)})
 			list.append({"act": "use", "text": "GO ON" if Cast.is_one(_near) and _near != Garage.id() and bool(story.me.get("talk", false)) else "TALK", "hold": false, "at": at})
 		return
 	if Runs.is_one(_near) or Cast.is_one(_near):
@@ -1049,7 +1090,7 @@ func _talk_prompts(list: Array) -> void:
 		for i in what.size():
 			list.append({"act": "say_%d" % (i + 1), "text": what[i], "hold": false, "at": at})
 		return
-	for i in range(1, Minds.SAYS.size()):
+	for i in range(1, Minds.LISTED):
 		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
 
 
@@ -1379,6 +1420,8 @@ func _tell_car(delta: float, me: Body) -> void:
 	var list: Array = []
 	var r := cars.mine()
 	_seated = _seated + delta if controls.riding else 0.0
+	if controls.cannon and _seated < 12.0:
+		list.append({"act": "fire", "text": "WATER CANNON", "hold": true, "at": Vector2.INF})
 	for c: Dictionary in me.choices():
 		var at: Vector3 = c.at
 		c.at = Vector2.INF
@@ -1442,8 +1485,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
-				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["radio", "RADIO"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+				if bike and a[0] == "window" or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
 			if Cars.Models.row(r.model).shape.has("police"):
@@ -1484,6 +1527,24 @@ func _tell_car(delta: float, me: Body) -> void:
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
 	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
+
+
+## The radio of the car we sit in, from any seat, and the ones that go by.
+func _tell_radio(delta: float, me: Body) -> void:
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE and me.way_t >= 1.0 else null
+	var current := false
+	if r != null and r.car != null and CarRadio.has(r.model):
+		var drives := cars.mine() == r
+		current = car_hud.dash.reads.on if drives else r.look[16] & Cars.F.RUNNING != 0
+		var pressed := Controls.hit("radio") or Controls.pad and Controls.held("wheel") and Controls.hit("view")
+		if pressed and life != null and current and not hud.big.visible and (drives or not me.arms.armed()):
+			var to := CarRadio.after(r)
+			r.life.r = to                  # ours at once, the host's word follows
+			life.ask("radio%d" % to)
+			hud.story.note("RADIO: %s" % CarRadio.stations()[to - 1].name if to > 0 else "RADIO OFF")
+	var up := bridges != null and bridges.spans.any(func(s: Drawbridge.Span) -> bool: return s.shut())
+	car_radio.update(delta, r, current, cars.near_, cam.global_position, {"weather": weather.kind, "heat": int(police.me.get("heat", 0)) if police != null else 0,
+		"at": me.at(), "bridge": up, "graph": town.graph if town != null else null})
 
 
 ## The maps: M opens the big one. While it is open the mouse is the cross on it, and what we do with our hands waits.

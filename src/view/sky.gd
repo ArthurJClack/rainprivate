@@ -183,7 +183,7 @@ func _paint(w: Weather) -> void:
 	_env.fog_sky_affect = smoothstep(0.3, 0.95, fog)
 	# The glow of the city keeps unlit walls readable at night.
 	_env.ambient_light_sky_contribution = day
-	_env.ambient_light_energy = lerpf(1.45, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
+	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
 	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.35 * closed, day) * float(Settings.value("video/brightness"))
 	Mats.set_night(1.0 - smoothstep(0.12, 0.8, day * (1.0 - 0.25 * closed) * (1.0 - 0.35 * fog)))
 	if _hills != null:
@@ -195,6 +195,8 @@ func _paint(w: Weather) -> void:
 		var lit := (c[1] as Color).lerp(Color.WHITE, 0.45 * day) * lerpf(0.55, 1.0, day)
 		_clouds.set_shader_parameter("bright", _rgb(lit.lerp(gray * 1.28, closed)))
 		_clouds.set_shader_parameter("shade", _rgb((lit * 0.62).lerp(gray * 0.94, closed)))
+		_clouds.set_shader_parameter("sun", up.normalized())
+		_clouds.set_shader_parameter("glow", _rgb(c[2]) * float(c[3]) * lerpf(0.55, 0.16, closed) * (1.0 - fog))
 		# The engine takes the color of its fog as it stands, without turning it linear: this matches that.
 		_clouds.set_shader_parameter("mist", Vector3(horizon.r, horizon.g, horizon.b))
 		_clouds.set_shader_parameter("misty", clampf(rain * 0.7 + fog * 1.6, 0.0, 1.0))

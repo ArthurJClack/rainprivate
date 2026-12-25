@@ -145,6 +145,10 @@ func _posture(xf: Transform3D) -> void:
 	_roll = angular_velocity.dot(ahead)
 
 
+func _settle(_dt: float, _xf: Transform3D) -> void:
+	pass                               # the rider holds it
+
+
 func step(dt: float) -> void:
 	var said := [throttle_input, brake_input, handbrake_input, clutch_input]
 	_posture(global_transform)

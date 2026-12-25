@@ -31,10 +31,13 @@ const TALK_FAR := 3.6              # m a player can be off to be heard
 const RAYS := 6                    # looks past walls in a tick
 const AIM_FAR := 22.0              # m at which someone minds a gun pointed at them
 const CALLERS := 2                 # who call the police about one thing
-const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe"]      # what a player can say
+const SAYS := ["greet", "chat", "way", "insult", "threaten", "bribe", "pet"]      # what a player can say, and the dog they pet
+const LISTED := 6                  # that many of them are in the list on screen
+const PETS := 4.0                  # s
 
 signal said(id: int, text: String, s: float)      # on every machine
 signal said_to(peer: int, l: Life, what: String)      # host: a player said something to them
+signal petted(id: int, who: int)      # on every machine: a player has a hand on their dog
 signal done(what: String, by: int, at: Vector3, case: int, loud: float)      # host: somebody did something, seen or not
 
 signal carried(l: Life, peer: int, kind: String, how: float)      # host: somebody noticed a player's gun: hip, back, hand
@@ -98,6 +101,7 @@ func setup(p_residents: Residents, p_combat: Combat, p_doors: Doors, props: Arra
 func _ready() -> void:
 	Net.calls.on(&"say", _on_say, true)
 	Net.calls.on(&"line", func(_from: int, x: Array) -> void: said.emit(int(x[0]), String(x[1]), float(x[2])))
+	Net.calls.on(&"petted", func(_from: int, x: Array) -> void: petted.emit(int(x[0]), int(x[1])))
 	Net.calls.on(&"cash", func(_from: int, x: int) -> void: money = x)
 	if not Net.is_host():
 		return
@@ -114,7 +118,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for n: StringName in [&"say", &"line", &"cash"]:
+	for n: StringName in [&"say", &"line", &"cash", &"petted"]:
 		Net.calls.off(n)
 
 
@@ -625,6 +629,17 @@ func _on_say(peer: int, x: Variant) -> void:
 		"way":
 			var door := _ask(peer, l.at)
 			t = talk.line(slot, "way_no") if like < -0.35 else (talk.line(slot, "way_none") if door < 0 else talk.way(slot, l.at, door))
+		"pet":
+			if not residents.with_dog(l):
+				return
+			if like < -0.35:
+				t = talk.line(slot, "pet_no")
+			else:
+				t = talk.line(slot, "pet_dog", {"pet": l.one.mind.called}) if _may(l, "pet_said", 8.0) else ""
+				if _may(l, "pet", 150.0):
+					mark = "pet"
+				petted.emit(l.one.id, Players.id_of(peer))
+				Net.calls.send(&"petted", [l.one.id, Players.id_of(peer)])
 		"insult":
 			t = talk.line(slot, "insult_back" if brave > 0.55 else "insult_hurt")
 			mark = "insult"
@@ -645,7 +660,8 @@ func _on_say(peer: int, x: Variant) -> void:
 			return
 	if mark != "":
 		deed_seen(mark, l, peer, 0.95)
-	say(l, t)
+	if t != "":
+		say(l, t)
 	if residents.halt(l, 7.0 if what != "insult" or brave > 0.55 else 1.6, b.at()) and what != "insult":
 		l.gesture = Residents.TALK
 

@@ -49,6 +49,7 @@ var props: Props
 var loads: Node = null             # src/smuggling/loads.gd
 var minds: Node = null
 var residents: Node = null
+var weather: Node = null
 var left: Node = null
 var pools: Dictionary = {}         # number -> Spill
 var flames: Dictionary = {}        # square -> [Spill, number in it], every machine
@@ -275,6 +276,24 @@ func burning(at: Vector3, r: float = 0.4) -> bool:
 			if not f.is_empty() and at.y - (f[0] as Spill).high[int(f[1])] / 1000.0 < 1.6 and at.y - (f[0] as Spill).high[int(f[1])] / 1000.0 > -0.6:
 				return true
 	return false
+
+
+## Host: water from a hose on what burns round there. share: of it that goes out. How many squares did.
+func douse(at: Vector3, r: float, share: float) -> int:
+	var out := 0
+	for c: Vector2i in flames.keys():
+		var f: Array = flames[c]
+		var p: Spill = f[0]
+		var i := int(f[1])
+		if Vector2((c.x + 0.5) * Spill.SIDE - at.x, (c.y + 0.5) * Spill.SIDE - at.z).length_squared() > r * r or absf(p.high[i] / 1000.0 - at.y) > 2.5:
+			continue
+		if p.fire[i] != 0 and _dice.randf() < share:
+			_do(p, ["o", PackedInt32Array([i])])
+			out += 1
+	for key: String in _heat.keys():       # what was about to go cools down again
+		if _dice.randf() < share:
+			_heat[key] = maxi(int(_heat[key]) - 6, 0)
+	return out
 
 
 # ------------------------------------------------------------------------------------------- asked by a body, on every machine
@@ -595,6 +614,7 @@ func _scorch() -> void:
 				_do(p, ["l", n])
 			elif p.kind == "water" and p.ml[n] > 260 and mine.fire[i] != 0:
 				_do(mine, ["o", PackedInt32Array([i])])
+	_rain_on_fire()
 	var people := players.everyone()
 	for id: int in people:
 		var b: Body = people[id]
@@ -604,7 +624,7 @@ func _scorch() -> void:
 			alight[id] = ALIGHT
 		if not alight.has(id):
 			continue
-		alight[id] = int(alight[id]) - (4 if b.stance == Body.Stance.PRONE or b.mode == Body.Mode.DOWN else 1)
+		alight[id] = int(alight[id]) - (4 if b.stance == Body.Stance.PRONE or b.mode == Body.Mode.DOWN else 1) - int(weather != null and float(weather.values.rain) > 0.3)
 		if int(alight[id]) <= 0 or b.mode == Body.Mode.SWIM or b.stun >= Body.OUT:
 			alight.erase(id)
 			continue
@@ -653,6 +673,22 @@ func _scorch() -> void:
 			_heat[key] = int(_heat[key]) - 1
 			if int(_heat[key]) <= 0:
 				_heat.erase(key)
+
+
+## Out in the open the rain gets it, sooner or later. Burning fuel swims on the water and takes the longest.
+func _rain_on_fire() -> void:
+	var rain: float = weather.values.rain if weather != null else 0.0
+	if rain < 0.08 or flames.is_empty():
+		return
+	for f: Array in flames.values():
+		var p: Spill = f[0]
+		var i := int(f[1])
+		if p.fire[i] == 0 or _dice.randf() > rain * float(p.row.get("rain", 0.12)) * EVERY * Clock.DT:
+			continue
+		var at := Vector3((p.squares[i].x + 0.5) * Spill.SIDE, p.high[i] / 1000.0, (p.squares[i].y + 0.5) * Spill.SIDE)
+		if combat._wall(at + Vector3.UP * 0.4, at + Vector3.UP * 40.0).is_empty():
+			_do(p, ["o", PackedInt32Array([i])])
+			used.rained = int(used.get("rained", 0)) + 1
 
 
 func _cook(i: int, at: Vector3, hot: Dictionary) -> void:

@@ -327,6 +327,10 @@ func hold(u: RefCounted, dt: float) -> void:
 		return
 	if h.has("swing"):
 		_swing(u, h, dt)
+	elif String(h.what) == "block":
+		_man(u, h, c)
+		if u.state != police.S.HOLD:
+			return
 	if int(h.strip) != 0 and strips.has(int(h.strip)):
 		# Once they are past it is pulled back, before anybody else drives over it.
 		var r := _car_of(c)
@@ -368,6 +372,38 @@ func _set_up(u: RefCounted, h: Dictionary, now: float) -> void:
 		h.strip = lay((h.at as Vector3), atan2(dir.x, dir.z), wide)
 
 
+## A car across the road with nobody in it: they stand behind it, guns out. Once whoever it is for stops, they are who gets there.
+func _man(u: RefCounted, h: Dictionary, c: Case) -> void:
+	if not h.has("man"):
+		if police._off(u.row.at) > police.NEAR or u.crew.all(func(o: RefCounted) -> bool: return o.dead):
+			return
+		h.man = true
+		u.row.pilot = null
+		if u.row.car != null:
+			u.row.car.park()
+			u.row.car.driven = false
+		police._doors(u)
+		_use("manned")
+		for o: RefCounted in u.crew:
+			if o.body != null:
+				var side := u.row.xf().basis.z as Vector3
+				o.goal = u.row.at + (h.dir as Vector3) * 2.0 + side * (1.3 if o.seat == 0 else -1.5)
+				o.job = police.Officer.Job.FOLLOW
+				o.wait = 0.3
+		return
+	for o: RefCounted in u.crew:
+		if o.body != null and o.job == police.Officer.Job.FOLLOW and (((o.goal - o.body.at()) as Vector3) * Vector3(1, 0, 1)).length() < 0.9 or u.t > 45.0:
+			o.job = police.Officer.Job.STAND
+	var b: Object = police._nearest_suspect(u)
+	if b != null and b.at().distance_to(u.row.at) < 45.0 and (b.velocity as Vector3).length() < 1.2 and c.state == Book.State.CHASE:
+		h.still = float(h.get("still", 0.0)) + 1.0 / Clock.TICK_HZ
+		if float(h.still) > 1.0:
+			u.hold = {}
+			police._go(u, police.S.OUT)
+	else:
+		h.still = 0.0
+
+
 ## Round in one go, tires and all.
 func _swing(u: RefCounted, h: Dictionary, dt: float) -> void:
 	var s: Array = h.swing
@@ -382,7 +418,10 @@ func done(u: RefCounted) -> void:
 	if int(u.hold.get("strip", 0)) != 0:
 		_pull_in(int(u.hold.strip))
 	u.hold = {}
-	police._drive_on(u)
+	if u.crew.any(func(o: RefCounted) -> bool: return o.body != null):
+		police._go(u, police.S.BACK)       # into the car first
+	else:
+		police._drive_on(u)
 
 
 func lay(at: Vector3, yaw: float, half: float) -> int:
