@@ -53,11 +53,11 @@ func _go() -> void:
 			cars.remove(r.id)
 	await _stands_in_the_road(me)
 	await _on_the_roof(me)
-	await _crawls(me)
 	await _crash(me)
 	_unsaved()
 	await _costs(me)
 	await _guest_sees(me)
+	await _crawls(me)                  # last: an ambulance with its lights on stirs the traffic up
 	Game.to_menu()
 	await get_tree().process_frame
 	done("TOWN")

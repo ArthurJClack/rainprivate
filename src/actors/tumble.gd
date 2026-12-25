@@ -22,6 +22,7 @@ const TRIP := 1.7                  # m/s over something knee high
 const SCOOPED := 0.9               # m: a hood that starts lower goes under whoever it hits
 const STEEP := 0.955               # up of a floor that holds whoever lies on it (17 degrees)
 const DRAG := 6.5                  # m/s2 a car's sheet metal holds on with
+const SPENT := 2.6                 # and for somebody whose arms gave out
 const HOLDS := 7.5                 # and how much more hands do, with all their strength
 const ARMS := 11.0                 # s that lasts
 const TUGS := 0.9                 # and how much faster it goes for every m/s2 more
@@ -153,7 +154,7 @@ static func carried(b: Object) -> bool:
 			b.velocity.y = car.y + up * 12.0
 	if car.length() < 1.0 and b.health > 0.0:
 		with += (on.side as Vector3) * OFF
-	flat = flat.move_toward(with, (DRAG + (HOLDS * (0.35 + 0.65 * b.stamina) if hangs else 0.0)) * DT)
+	flat = flat.move_toward(with, ((DRAG if not b.winded or b.health <= 0.0 else SPENT) + (HOLDS * (0.35 + 0.65 * b.stamina) if hangs else 0.0)) * DT)
 	b.velocity = Vector3(flat.x, b.velocity.y, flat.z)
 	return true
 

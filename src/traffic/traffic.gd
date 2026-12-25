@@ -605,7 +605,7 @@ func _shake(t: Trip, v: float, acc: float, dt: float) -> float:
 	if not t.shakes or t.ridden > 14.0:
 		return -HARD
 	t.scared = maxf(t.scared, 1.0)
-	return -HARD if fmod(t.ridden, 2.3) > 1.55 and v > 3.0 else acc
+	return -HARD if fmod(t.ridden, 2.3) > 1.55 and v > 5.0 else (acc + 1.6 if acc > 0.0 else acc)
 
 
 ## The lists are in order of who is in front: past somebody who stands there means past them in the list too.
