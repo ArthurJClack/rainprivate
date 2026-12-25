@@ -92,7 +92,8 @@ func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}, p_stayed: Dictio
 	stayed = p_stayed
 	world_seed = p_seed
 	var t := table()
-	var n := mini(int(float(t.people) * maxf(walks.doors.size() / float(t.doors), 1.0)), int(t.most))
+	var much := walks.doors.size() / float(t.doors)
+	var n := mini(int(float(t.people) * (much * float(t.crowd) if much > 1.0 else 1.0)), int(t.most))
 	locals = n
 	for slot in n:
 		all.append(_make(slot, int(turns.get(slot, 0))))
