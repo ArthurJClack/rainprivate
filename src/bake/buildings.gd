@@ -21,7 +21,6 @@ const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
-const SoftBox := preload("res://src/view/soft_box.gd")
 const Scenes := preload("res://src/bake/scenes.gd")
 const Grime := preload("res://src/bake/grime.gd")
 const C := Merge.Class
@@ -285,13 +284,6 @@ func _trim(size: Vector3, xf: Transform3D, tint: Color, seed_v: float, cls: int 
 
 func _paint(size: Vector3, xf: Transform3D, c: Color, cls: int = C.PROPS) -> void:
 	_m.box(&"paint", cls, size, xf, c)
-
-
-## A steel pipe full of concrete that keeps trucks off the frame of a door: a black band, scraped where bumpers meet it.
-func _guard_post(foot: Transform3D) -> void:
-	for p: Array in [[0.20, 0.86, 0.43, "c9a227", 0.10], [0.206, 0.10, 0.66, "1b1c1e", 0.103], [0.206, 0.07, 0.36, "8a7a4a", 0.103], [0.30, 0.03, 0.015, "4a4a48", 0.15]]:
-		_m.add(&"paint", C.PROPS, SoftBox.arrays(Vector3(p[0], p[1], p[0]), _lin(p[3]), 0.1, ["y", p[4]]), foot * Transform3D(Basis(), Vector3(0, p[2], 0)))
-	_m.add(&"paint", C.PROPS, SoftBox.arrays(Vector3(0.20, 0.14, 0.20), _lin("c9a227"), 0.1, 0.07), foot * Transform3D(Basis(), Vector3(0, 0.86, 0)))
 
 
 ## Glass with a made-up room behind it, lit at night if `lit`.
@@ -847,7 +839,7 @@ func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 		_m.quad(&"glow", C.PROPS, [low + drop + b, low + b, low + a, low + drop + a] as Array[Vector3], none, col * 0.5)
 
 
-## Loading doors, a bumper under each, and a small door for people.
+## Loading doors, a post on either side of each, and a small door for people.
 func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerator, p: Dictionary, rec: Dictionary, rooms: Dictionary) -> void:
 	var right := Vector3.UP.cross(n)
 	var turn := Basis(right, Vector3.UP, n)
@@ -865,7 +857,8 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 			_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
 		_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
 		for e: float in [-1.0, 1.0]:
-			_guard_post(Transform3D(turn, mid + right * e * (dw * 0.5 + 0.3) + n * 0.35))
+			var post := _o + mid + right * e * (dw * 0.5 + 0.3) + n * 0.35       # keeps trucks off the frame, as long as it stands
+			src.places.props.append(["bollard", snappedf(post.x, 0.001), snappedf(post.y, 0.001), snappedf(post.z, 0.001), 0.0])
 		_glow(Vector3(0.5, 0.16, 0.3), Transform3D(turn, mid + Vector3.UP * minf(3.95, gh - 0.4) + n * 0.25), Color(1.0, 0.66, 0.32), 3.5)
 		_wash(Transform3D(turn, mid), minf(3.95, gh - 0.4), 2.6, Color(1.0, 0.66, 0.32))
 
