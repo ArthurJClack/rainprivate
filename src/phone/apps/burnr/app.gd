@@ -38,6 +38,7 @@ func start() -> void:
 
 
 func stop() -> void:
+	_later.clear()                   # each of them holds on to this app
 	if _dice == null:
 		return
 	if phone.minds != null:

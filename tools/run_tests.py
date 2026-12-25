@@ -29,7 +29,7 @@ WINDOW = {"merge"}
 # Not ours, as far as we can tell: without a screen the engine's stand-in renderer (servers/rendering/dummy) hands out meshes to several threads
 # without a lock, and now and then one gets lost. Only its own lines, and only from there.
 DUMMY = re.compile(r"^ERROR: (?:(?:Attempting to use an uninitialized RID|Attempting to initialize the wrong RID|Initializing already initialized RID)\n   at: get_or_null \(\./core/templates/rid_owner\.h|Parameter \"mem\" is null\.\n   at: initialize_rid \(\./core/templates/rid_owner\.h|Parameter \"(?:m|multimesh)\" is null\.\n   at: _?(?:multi)?mesh_\w+ \(servers/rendering/dummy/|"
-                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|[1-4] RID allocations of type 'N13RendererDummy(?:9DummyMesh|15MaterialStorage11DummyShader)E' were leaked).*$", re.M)
+                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|[1-4] RID allocations of type 'N13RendererDummy(?:9DummyMesh|15MaterialStorage11DummyShader|11MeshStorage14DummyMultiMesh)E' were leaked).*$", re.M)
 ERRORS = re.compile(r"^(SCRIPT ERROR|USER ERROR|ERROR|Parse Error)", re.M)
 
 

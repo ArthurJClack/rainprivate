@@ -3,6 +3,7 @@
     python tools/blender/preview.py out.jpg bookcase shelf_wall_2 food      one picture, the models side by side in rows
     python tools/blender/preview.py out.jpg "food.*" --cols 7 --size 1600 --yaw 35 --pitch 20 --lod 0 --night
     python tools/blender/preview.py out.jpg "cabins/.*" --seat 1            what the driver sees, a picture per car (2 = from the right rear)
+    python tools/blender/preview.py out.jpg --gun foundry_15+holo+can_rifle --gun wasp --yaw 90      guns with what is on them
     python tools/blender/preview.py --unpack bookcase                       build/bookcase.glb, for any program that opens .glb
 """
 import fnmatch
@@ -120,16 +121,20 @@ def inside(o):
     X = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
     boxes = []
     for path in o["files"]:
-        doc, get = read(path)
-        node = next(n for n in doc["nodes"] if n["name"].endswith("_LOD%d" % o["lod"]))
         P, Nn, U, S, C, F, M = [], [], [], [], [], [], []
         base = 0
-        for pr in doc["meshes"][node["mesh"]]["primitives"]:
+        todo = []
+        for one, at in (path if isinstance(path, list) else [[path, [0, 0, 0]]]):
+            doc, get = read(one)
+            node = next(n for n in doc["nodes"] if n["name"].endswith("_LOD%d" % o["lod"]))
+            todo += [(doc, get, at, pr) for pr in doc["meshes"][node["mesh"]]["primitives"]]
+        path = path[0][0] if isinstance(path, list) else path
+        for doc, get, at, pr in todo:
             a = pr["attributes"]
             role = doc["materials"][pr["material"]]["name"]
             p, n, u, u2, c = (get(a[k]) for k in ("POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"))
             i = get(pr["indices"]).reshape(-1, 3)
-            P.append(p); Nn.append(n); U.append(u); C.append(c); F.append(i + base)
+            P.append(p + np.array(at, "f")); Nn.append(n); U.append(u); C.append(c); F.append(i + base)
             S.append(np.stack([u2[:, 1], c[:, 3], u2[:, 0]], 1))
             M += [(role, int(x)) for x in np.floor(u2[i[:, 0], 0] + .001)]
             base += len(p)
@@ -205,6 +210,30 @@ def inside(o):
     os._exit(0)
 
 
+def armed(text):
+    """foundry_15+holo+can_rifle -> every model of that gun with those parts on it (data/gunsmith.json), and where each goes."""
+    with open(os.path.join(ROOT, "data", "gunsmith.json"), encoding="utf-8") as f:
+        d = json.load(f)
+    gun, *extra = text.split("+")
+    g = d["guns"][gun]
+    on = {s: row["own"] for s, row in g["slots"].items()}
+    for e in extra:
+        slot = d["parts"][e]["slot"]
+        on[slot] = e
+    part = {s: d["parts"][i] for s, i in on.items()}
+    tip = g["tip"] - part["barrel"].get("long", 0)
+    out = [[f, [0, 0, 0]] for f in find(["guns/%s(__.*)?" % gun])]
+    for s, i in on.items():
+        row, p = g["slots"][s], part[s]
+        at = [0, g["bore"], tip] if s == "muzzle" else [row.get("x", 0), row["at"][0] - (.014 if row.get("under") else 0), row["at"][1]] if "at" in row else [0, 0, 0]
+        if "relief" in p:
+            at[2] = g["eye"][1] - p["relief"] - p["back"]
+        out += [[f, at] for f in find(["guns/%s(__(?!front).*)?" % i])]
+        if "front" in p:
+            out += [[f, [0, at[1], row["rail"][1] + p["half"]]] for f in find(["guns/%s__front" % i])]
+    return out
+
+
 def seats(o, boxes, scene, co, cam):
     """Every cabin with its wheel in place, one picture each, then all of them on one."""
     import bpy
@@ -258,7 +287,7 @@ def together(o):
 
 def main(args):
     o = {"cols": 0, "size": 1500, "yaw": 28.0, "pitch": 18.0, "lod": 0, "gap": .12, "night": False, "back": False, "seat": 0}
-    rest = []
+    rest, guns = [], []
     if args and args[0] == "--unpack":
         for f in find(args[1:]):
             with open(os.path.join(ROOT, "build", os.path.basename(f)[:-3]), "wb") as g:
@@ -268,11 +297,13 @@ def main(args):
     for a in it:
         if a in ("--night", "--back"):
             o[a[2:]] = True
+        elif a == "--gun":
+            guns.append(armed(next(it)))
         elif a.startswith("--"):
             o[a[2:]] = type(o[a[2:]])(float(next(it)))
         else:
             rest.append(a)
-    o["out"], o["files"] = os.path.abspath(rest[0]), find(rest[1:])
+    o["out"], o["files"] = os.path.abspath(rest[0]), find(rest[1:]) + guns
     if not o["files"]:
         print("no such model")
         return 1
