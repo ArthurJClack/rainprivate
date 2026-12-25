@@ -131,6 +131,7 @@ func dress(o: Dictionary) -> void:
 	_mesh.mesh = _made(o)
 	_mesh.skin = skel.create_skin_from_rest_transforms()
 	_mesh.material_override = _cloth()
+	_bleed()
 	skel.add_child(_mesh)
 	_mesh.skeleton = NodePath("..")
 	var hold := BoneAttachment3D.new()
@@ -172,6 +173,8 @@ var _seed := 0.0
 var _still := 0.0                      # s they have been standing
 var _shades := false
 var _soiled := Vector4.ZERO
+const SPANS: Array[Vector2] = [Vector2(1.6, 1.78), Vector2(1.18, 1.42), Vector2(0.95, 1.12), Vector2(0.98, 1.38), Vector2(0.98, 1.38), Vector2(0.3, 0.82), Vector2(0.3, 0.82)]
+var _wounds := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])      # by zone: how bad, how high up
 var _second: MeshInstance3D = null     # and the other one
 var _slung_two := ""
 var _slung_two_kit := PackedByteArray()
@@ -201,7 +204,7 @@ func soil(wet: float, dirt: float, blood: float, torn: float = 0.0) -> void:
 	if now == _soiled:
 		return
 	_soiled = now
-	if wet + dirt + blood + torn < 0.02:
+	if wet + dirt + blood + torn < 0.02 and _wounds.count(Vector2.ZERO) == _wounds.size():
 		_mesh.material_override = _cloth()
 		return
 	if _mesh.material_override == _shared:
@@ -211,6 +214,53 @@ func soil(wet: float, dirt: float, blood: float, torn: float = 0.0) -> void:
 	m.set_shader_parameter("dirt", dirt)
 	m.set_shader_parameter("blood", blood)
 	m.set_shader_parameter("torn", torn)
+
+
+## Blood where they were hit. zone: Targets.Zone, by: 0 .. 1 more of it, high: m over their feet, INF = who knows.
+func wound(zone: int, by: float, high: float = INF) -> void:
+	var span: Vector2 = SPANS[zone]
+	if high == INF or not on_foot() or prone() or _low > 0.2:
+		high = randf_range(span.x, span.y)
+	if _wounds[zone].x < 0.01:
+		_wounds[zone].y = clampf(high / tall, span.x, span.y)
+	_wounds[zone].x = minf(_wounds[zone].x + by, 1.0)
+	_bleed()
+
+
+func wounds() -> PackedVector2Array:
+	return _wounds.duplicate()
+
+
+func wounded(w: PackedVector2Array) -> void:
+	_wounds = w.duplicate()
+	_bleed()
+
+
+func mend() -> void:
+	_wounds.fill(Vector2.ZERO)
+	_bleed()
+
+
+func _bleed() -> void:
+	if _mesh == null or _mesh.material_override == _shared and _wounds.count(Vector2.ZERO) == _wounds.size():
+		return
+	if _mesh.material_override == _shared:
+		_mesh.material_override = _shared.duplicate()
+	(_mesh.material_override as ShaderMaterial).set_shader_parameter("wounds", _wounds)
+
+
+## Walking about, or lying flat on the ground on purpose; not riding, falling or swimming.
+func on_foot() -> bool:
+	return doll == null and _kind / 3 == Body.Mode.GROUND
+
+
+func prone() -> bool:
+	return _kind % 3 == 1
+
+
+## m/s, the way they go, in the space above us.
+func going() -> Vector3:
+	return Basis(Vector3.UP, rotation.y) * _v
 
 
 static func _cloth() -> ShaderMaterial:
