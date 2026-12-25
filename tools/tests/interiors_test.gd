@@ -612,7 +612,7 @@ func _upstairs() -> void:
 				await _wait(0.03)
 				t += 0.03
 				for n: int in play.doors.around(me.at(), 1.2):
-					if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0:
+					if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
 						doors.use(n, me.at())
 			cmd.move = Vector2.ZERO
 			if absf(me.at().y - to.y) > 0.55 or t >= 6.0:
