@@ -74,8 +74,23 @@ static func cap(act: String, pad: bool, sony: bool = false) -> String:
 				joy = AXES.get((e as InputEventJoypadMotion).axis, ["", ""])
 		_caps[act] = [key, joy[0], joy[1]]
 	var c: Array = _caps[act]
-	var on_pad: String = c[2 if sony else 1]
-	return on_pad if pad else String(c[0])
+	if not pad:
+		return String(c[0])
+	var b := Controls.button_of(act)
+	if int(b[0]) < 0:
+		return String(c[2 if sony else 1])
+	var on_it := String((PAD.get(b[0], ["", ""]) as Array)[1 if sony else 0])
+	if Controls.layered():
+		return on_it if b[1] or Controls.with_of(int(b[0])) == "" else ""      # that button is something else now
+	return String(PAD[Controls.LAYER][1 if sony else 0]) + "+" + on_it if b[1] and on_it != "" else on_it
+
+
+## An Xbox letter as it is on the pad in hand.
+static func shape(c: String) -> String:
+	for b: int in PAD:
+		if PAD[b][0] == c:
+			return PAD[b][1 if _sony else 0]
+	return c
 
 
 ## Every frame. items: {act, text, hold, at: where on screen in px, or INF}.
@@ -203,6 +218,8 @@ func _row(s: Dictionary, at: Vector2, a: float, k: float) -> void:
 static func cap_wide(c: String, k: float) -> float:
 	if c == "":
 		return 0.0
+	if c.contains("+"):                # two at once
+		return cap_wide(c.get_slice("+", 0), k) + 5.0 * k + cap_wide(c.get_slice("+", 1), k)
 	if c in ["LMB", "RMB", "MMB", "MOUSE"]:
 		return 18.0 * k
 	return CAP * k if c.length() == 1 or c == c.to_lower() else maxf(Look.wide(c, 13.0 * k) + 13.0 * k, CAP * k)
@@ -210,6 +227,11 @@ static func cap_wide(c: String, k: float) -> float:
 
 ## The button itself on any canvas: the big map has a row of them too.
 static func button(on: CanvasItem, c: String, r: Rect2, a: float, k: float, hold: bool, fill: float) -> void:
+	if c.contains("+"):
+		var one := cap_wide(c.get_slice("+", 0), k)
+		button(on, c.get_slice("+", 0), Rect2(r.position, Vector2(one, r.size.y)), a, k, false, 0.0)
+		button(on, c.get_slice("+", 1), Rect2(r.position + Vector2(one + 5.0 * k, 0), Vector2(r.size.x - one - 5.0 * k, r.size.y)), a, k, hold, fill)
+		return
 	var down := fill > 0.0
 	var mid := r.get_center()
 	var face := Color(Look.GO if down and not hold else Look.INK, a)

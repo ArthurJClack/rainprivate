@@ -49,7 +49,7 @@ static func words(t: String) -> String:
 	for i in range(2, list.size()):    # 1st and Juniper: streets keep their capital
 		if list[i - 1] == "and" and list[i - 2][0].is_valid_int():
 			list[i] = list[i].capitalize()
-	return " ".join(list).replace(" i ", " I ").replace(" id", " ID")
+	return " ".join(list).replace(" i ", " I ").replace(" id", " ID").replace("Gps", "GPS").replace("Hud", "HUD")
 
 
 ## One step toward being there or not.

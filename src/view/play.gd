@@ -706,6 +706,8 @@ func _process(delta: float) -> void:
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
 	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
+	controls.aiming = me.arms.armed() and me.arms.ads > 0.5
+	Controls.choosing = controls.talking or Controls.held("social") or not _board().is_empty() or vault != null and not vault.more().is_empty() or rounds != null and not rounds.more().is_empty()
 	controls.update(delta)
 	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
@@ -826,7 +828,7 @@ func _hold_phone(delta: float, me: Body) -> void:
 	if p.on():
 		if not can or busy or me.arms_full() or Controls.hit("phone"):
 			p.put_away()
-	elif Controls.hit("phone") and can and not busy and not (Controls.pad and controls.talking):
+	elif Controls.hit("phone") and can and not busy and not (Controls.pad and _hops(me)):      # that button is for hopping on a bicycle
 		if me.arms_full():
 			hud.story.note("YOUR HANDS ARE FULL")
 		else:
@@ -835,6 +837,10 @@ func _hold_phone(delta: float, me: Body) -> void:
 	p.aside = 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
+
+
+func _hops(me: Body) -> bool:
+	return cars.rows.has(me.ride) and me.spot == 0 and me.mode == Body.Mode.RIDE and String(Cars.Models.row(cars.rows[me.ride].model).kind) in Cars.Bike.HOPS
 
 
 ## The cameras that have us and the crew's cams, and our plate.
@@ -1137,6 +1143,15 @@ func _address(me: Body) -> bool:
 				controls.nod([1, 4, 0, 2][i])
 				break
 	return true
+
+
+func _other_prompts(list: Array, me: Body) -> void:
+	var g := me.arms.row()
+	for a: Array in [["social", "TALK TO SOMEBODY", social != null], ["stash", "POCKETS", pockets != null], ["outer", "JACKET OFF OR ON", clothes.place(me) == Clothes.Place.NONE and gun_store.store(me.at()) == null], ["drop", "PUT IT DOWN", me.holds != 0 or me.arms.cur != 0],
+			["lamp", "FLASHLIGHT", me.arms.armed() and (bool(g.get("light", false)) or bool(g.get("laser", false)))], ["select", "SINGLE OR AUTO", me.arms.armed() and String(g.get("mode", "")) == "auto"],
+			["call_car", "CALL YOUR CAR", true], ["hud", "MORE OR LESS ON SCREEN", true]]:
+		if bool(a[2]):
+			list.append({"act": a[0], "text": a[1], "hold": a[0] == "social", "at": Vector2.INF})
 
 
 func _address_prompts(list: Array) -> void:
@@ -1541,7 +1556,7 @@ func _pick_from_board(me: Body) -> void:
 		pockets.show()
 	if Controls.hit("stash") and me.mode == Body.Mode.RIDE and me.way_t >= 1.0:
 		life.ask("stash")
-	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and Controls.hit("say_1"):
+	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and (Controls.hit("say_1") or Controls.pad and Controls.hit("feed_big")):
 		life.ask("help")
 		return
 	if _talk != 0 or social != null and Controls.held("social") or police != null and not police.window.is_empty():
@@ -1716,6 +1731,8 @@ func _tell_car(delta: float, me: Body) -> void:
 			var p := world.from_world(g.x, g.y, g.z)
 			if where == Clothes.Place.SHOP or not cam.is_position_behind(p):
 				list.append({"act": "outer", "text": ["", "CHANGE CLOTHES", "CHANGE CLOTHES", "TRY SOMETHING ON"][where], "hold": false, "at": cam.unproject_position(p) if where != Clothes.Place.SHOP else Vector2.INF})
+	if controls.wheel and _whom == 0:      # what else there is, while it is held
+		_other_prompts(list, me)
 	if not _board().is_empty() and _talk == 0:
 		var board := _board()
 		list.append({"act": "", "text": String(board.title), "hold": false, "at": Vector2.INF})
@@ -1806,7 +1823,7 @@ func _tell_radio(delta: float, me: Body) -> void:
 	if r != null and r.car != null and CarRadio.has(r.model):
 		var drives := cars.mine() == r
 		current = car_hud.dash.reads.on if drives else r.look[16] & Cars.F.RUNNING != 0
-		var pressed := Controls.hit("radio") or Controls.pad and Controls.held("wheel") and Controls.hit("view")
+		var pressed := Controls.hit("radio")
 		if pressed and life != null and current and not hud.big.visible and (drives or not me.arms.armed()):
 			var to := CarRadio.after(r)
 			r.life.r = to                  # ours at once, the host's word follows
@@ -1822,12 +1839,14 @@ func _tell_map(delta: float, me: Body) -> void:
 	if Controls.hit("hud"):
 		hud.next()
 	var at := me.at()
-	var quick := controls.riding and cars.mine() != null and not hud.big.visible and (Controls.hit("gps") or Controls.pad and Controls.held("wheel") and Controls.hit("map"))
+	var quick := controls.riding and cars.mine() != null and not hud.big.visible and Controls.hit("gps")
 	if quick:
 		_quick(at)
 	elif Controls.hit("map"):
 		if hud.big.visible:
 			hud.big.shut()
+			if Controls.pad:           # MENU twice: the map, then the menu
+				hud.pause.open()
 		else:
 			hud.big.open(Vector2(at.x, at.z))
 	controls.mapping = hud.big.visible
@@ -1937,6 +1956,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()
+		elif e is InputEventJoypadButton:      # B is for crouching
+			pass
 		else:
 			hud.pause.open()
 			get_viewport().set_input_as_handled()
