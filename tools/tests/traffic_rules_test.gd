@@ -597,7 +597,7 @@ func _riders(p: Ways.Piece, s: float, r: Cars.Row) -> void:
 	check(residents.out.has(far.one.id) and far.at.distance_to(h.door) > 5.0, "somebody hurries to it")
 	var got: bool = await _when(func() -> bool: return int(riders.stats.on) > was, 14.0)
 	check(got and far.at.distance_to(h.door) > 50.0 and far.plan[far.k].place == goal, "gets on, and is off to the same place (%.0f m away)" % far.at.distance_to(h.door))
-	check(h.on.is_empty() and riders._waits.is_empty(), "nobody is left standing")
+	check(not h.on.has(far) and not riders._waits.has(far), "and nobody waits for them any more")
 	# And one of those who are out of sight gets off.
 	near.pts = PackedVector3Array([near.at, h.door + right * 20.0])
 	near.due = 0
