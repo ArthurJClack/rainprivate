@@ -17,6 +17,8 @@ const ON_FOOT := 1.45              # px per m
 const FAST := 0.62
 const STAYS := 5.0                 # s it stays on foot after there was a reason to
 const PICK := 2.6                  # s the four places are up after the button
+const BOOT := 1.3                  # s a unit takes to come up
+const ROOMY := 170.0               # units a screen has to be wide for the minutes
 const OVER := 1.12                 # times the limit from which the sign turns red
 const FINE := 2.0
 
@@ -26,6 +28,7 @@ var device := ""                   # a row of data/gps.json, "" = on foot, or no
 var night := false
 var next: Dictionary = {}          # src/roads/guide.gd next()
 var left := 0.0                    # m to go, 0 = no way
+var takes := 0.0                   # s that will be
 var limit := 0.0                   # m/s
 var needed := false                # on foot: there is a reason to show it
 var picked := -1                   # which place the button is on
@@ -37,6 +40,7 @@ var _top := Control.new()
 var _show := 0.0
 var _stay := 0.0
 var _pick_t := 0.0
+var _boot := 0.0
 var _zoom := ON_FOOT
 var _at := Vector2.ZERO
 var _yaw := 0.0
@@ -85,7 +89,10 @@ func tell(delta: float, at: Vector2, yaw: float, speed: float) -> void:
 	_full = maxf(_full, left) if left > 0.0 else 0.0
 	var k := Look.k(self)
 	var now := [device if driving else "", night, k, size]
+	_boot = maxf(_boot - delta, 0.0)
 	if now != _shows:
+		if now[0] != "" and (_shows.is_empty() or _shows[0] != now[0]):
+			_boot = BOOT
 		_shows = now
 		_dress(row, k)
 	if _show <= 0.0:
@@ -166,6 +173,10 @@ func _over() -> void:
 	var ink := _of("ink", Look.INK)
 	var bar := _of("bar", Color(0.02, 0.03, 0.03))
 	var on_bar := _of("barink", ink)
+	if _boot > 0.0 and not _face.design.is_empty():
+		_wake(all, k, bar, on_bar)
+		Cost.end(&"hud", t0)
+		return
 	var top := 0.0
 	var turning := not next.is_empty() and left > 0.0
 	if turning:
@@ -189,6 +200,11 @@ func _over() -> void:
 			_top.draw_rect(Rect2(0, y - 15.0 * k, w, 15.0 * k), Color(bar, 0.85))
 			Icons.draw(_top, "flag", Vector2(9.0 * k, y - 7.5 * k), 4.2 * k, on_bar)
 			_words(t, Vector2(17.0 * k, y - 7.5 * k), 7.0 * k, on_bar)
+			if takes > 0.0 and _screen.size.x >= ROOMY and device != "":
+				var least := "%d MIN" % maxi(ceili(takes / 60.0), 1)
+				var x := w + 3.0 * k
+				_top.draw_rect(Rect2(x, y - 15.0 * k, Paint.wide(least, 7.0 * k) + 8.0 * k, 15.0 * k), Color(bar, 0.85))
+				_words(least, Vector2(x + 4.0 * k, y - 7.5 * k), 7.0 * k, on_bar)
 	if limit > 0.0 and device != "":
 		_sign(Vector2(all.size.x - 15.0 * k, all.size.y - 21.0 * k), k)
 	if _pick_t > 0.0:
@@ -207,6 +223,22 @@ func _over() -> void:
 	else:                              # glass
 		_top.draw_colored_polygon(PackedVector2Array([Vector2(all.size.x * 0.62, 0), Vector2(all.size.x * 0.86, 0), Vector2(all.size.x * 0.5, all.size.y), Vector2(all.size.x * 0.26, all.size.y)]), Color(1, 1, 1, 0.035))
 	Cost.end(&"hud", t0)
+
+
+## It has just been switched on: its maker's pin, and a bar that fills.
+func _wake(all: Rect2, k: float, bar: Color, on_bar: Color) -> void:
+	var u := 1.0 - _boot / BOOT
+	_top.draw_rect(all, bar)
+	var c := Color(on_bar, clampf(u * 5.0, 0.0, 1.0))
+	var at := all.size * Vector2(0.5, 0.42)
+	var s := 13.0 * k
+	_top.draw_colored_polygon(PackedVector2Array([at + Vector2(0, s * 1.15), at + Vector2(-s * 0.62, -s * 0.05), at + Vector2(s * 0.62, -s * 0.05)]), c)
+	_top.draw_circle(at + Vector2(0, -s * 0.35), s * 0.7, c, true, -1.0, true)
+	_top.draw_circle(at + Vector2(0, -s * 0.35), s * 0.28, bar, true, -1.0, true)
+	var w := all.size.x * 0.4
+	var y := all.size.y * 0.76
+	_top.draw_rect(Rect2(all.size.x * 0.3, y, w, 3.0 * k), Color(on_bar, 0.2))
+	_top.draw_rect(Rect2(all.size.x * 0.3, y, w * smoothstep(0.1, 0.9, u), 3.0 * k), _of("way", Look.GO))
 
 
 func _words(t: String, at: Vector2, h: float, c: Color) -> void:

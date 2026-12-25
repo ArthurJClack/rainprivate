@@ -14,7 +14,7 @@ const AT := Vector3(-67.0, 5.05, 60.0)
 const TO := Vector3(170, 21.5, -250)
 ## name -> {car, first, night, pick (the row of places), big (text)}
 const SHOTS := {
-	"dash_marquess": {"car": "marquess"}, "dash_wren": {"car": "wren", "night": true}, "dash_sleet": {"car": "sleet"}, "dash_timberline": {"car": "timberline"},
+	"dash_plover": {"car": "plover"}, "dash_marquess": {"car": "marquess"}, "dash_wren": {"car": "wren", "night": true}, "dash_sleet": {"car": "sleet"}, "dash_timberline": {"car": "timberline"},
 	"dash_raijin": {"car": "raijin", "night": true}, "dash_rally": {"car": "sorano160"}, "dash_patrol": {"car": "patrol", "night": true}, "dash_lumen": {"car": "lumen"},
 	"dash_bus": {"car": "longliner"}, "dash_shrike": {"car": "shrike6"}, "dash_bicycle": {"car": "rainline"}, "dash_big": {"car": "estate22", "big": true},
 	"dash_pick": {"car": "vandal", "pick": true}, "dash_cockpit": {"car": "overlook", "first": true}, "dash_cockpit_night": {"car": "sleet", "first": true, "night": true}}
@@ -111,10 +111,10 @@ func _load() -> void:
 
 func _sheet(night: bool) -> void:
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	get_window().size = Vector2i(1800, 900)
+	get_window().size = Vector2i(1800, 1040)
 	RenderingServer.set_default_clear_color(Color(0.10, 0.11, 0.12) if night else Color(0.45, 0.5, 0.52))
 	await get_tree().process_frame
-	var at := Vector2(8, 6)
+	var at := Vector2(8, 24)
 	var high := 0.0
 	for id: String in Face.rows():
 		var d := Dash.new()
@@ -126,9 +126,10 @@ func _sheet(night: bool) -> void:
 		d._needles = {"speed": 47.0, "revs": d.reads.red * 0.62, "fuel": 0.66, "temp": 0.5, "oil": 0.6, "volts": 0.7, "boost": 9.0, "power": 0.5, "air": 0.85, "odo": 84213.4, "trip": 12.6, "clock": 15.7 * 3600.0,
 			"gear": "3" if Models.manual(id) else "D", "cog": 3, "range": 143.0, "pct": 66.0}
 		d.reads.lamps = {"left": true, "low": true}
+		d._things.dress(int(at.x * 7.0 + at.y), id, Face.rows()[id] if not Models.bike(id) else {})
 		d.show_as(1.0, Models.color(id, 0).linear_to_srgb(), night, night, 0, 5, (s.engine.gears as Array).size() if s.has("engine") else 1)
 		if at.x + d.size.x > get_window().size.x:
-			at = Vector2(8, at.y + high + 8)
+			at = Vector2(8, at.y + high + 24)
 			high = 0.0
 		d.position = at
 		at.x += d.size.x + 14

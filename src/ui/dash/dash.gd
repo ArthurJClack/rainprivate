@@ -6,6 +6,7 @@ const Face := preload("res://src/ui/dash/face.gd")
 const Readings := preload("res://src/ui/dash/readings.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Trinkets := preload("res://src/ui/dash/trinkets.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const FINE := 2.0
@@ -19,6 +20,8 @@ var k := 1.0                       # px a unit
 var _still := SubViewport.new()
 var _face := Face.new()
 var _moves := Face.new(true)
+var _things := Trinkets.new()
+var _whose := 0                    # the car those are from
 var _glass: SubViewport = null
 var _glass_face: Face = null
 var _glass_moves: Face = null
@@ -35,6 +38,7 @@ func _init() -> void:
 	add_child(_still)
 	_still.add_child(_face)
 	add_child(_moves)
+	add_child(_things)
 
 
 static func _view(v: SubViewport) -> void:
@@ -56,6 +60,10 @@ func tell(delta: float, r: Cars.Row, p_k: float, dark: bool, cold: bool) -> void
 		model = r.model
 		_needles.clear()
 		_ran = false
+	if _whose != r.id:
+		_whose = r.id
+		_things.dress(r.id, model, Face.rows().get(model, {}) if not Models.bike(model) else {})
+	_things.feel(delta, r.vel, r.q)
 	var runs := c.drivetrain.running or not c.motor.is_empty() and reads.on
 	if runs and not _ran and bool((Face.rows().get(model, {}) as Dictionary).get("sweep", false)):
 		_sweep = SWEEP
@@ -96,6 +104,9 @@ func show_as(p_k: float, paint: Color, lit: bool, dark: bool, cracked: int, seed
 			f.red = reads.red
 			f.queue_redraw()
 		_moves.scale = Vector2(k, k)
+		_things.scale = Vector2(k, k)
+		_things.dark = dark
+		_things.queue_redraw()
 		_face.scale = Vector2(k, k) * FINE
 		size = units() * k
 		_still.size = Vector2i((units() * k * FINE).ceil()).max(Vector2i(2, 2))

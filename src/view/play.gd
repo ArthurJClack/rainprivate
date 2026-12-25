@@ -1275,6 +1275,7 @@ func _guide(r: Cars.Row, me: Body) -> void:
 	small.device = gps if gps != "none" else ""
 	small.night = weather.gloomy
 	small.left = lookout.left if lookout.way.size() > 1 else 0.0
+	small.takes = lookout.guide.takes(lookout.left) if small.left > 0.0 else 0.0
 	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) else 0.0
 	small.next = lookout.guide.next(lookout.left) if r != null and small.left > 0.0 and bool(Settings.value("map/turns")) else {}
 	small.needed = small.left > 0.0 or police != null and int(police.me.get("heat", 0)) > 0 or hud.big.visible

@@ -10,6 +10,7 @@ In the cockpit the panel on screen goes away: the same dash, needles and all, is
 | `src/ui/dash/dash.gd` | the still half once, into a picture at twice the size; the moving half when something moved; `glass()` = all of it for the cockpit |
 | `src/ui/dash/readings.gd` | what the instruments show, out of the car: `v` (numbers), `lamps`, `on` (there is current) |
 | `src/ui/dash/paint.gd`, `icons.gd` | wood, metal, leather, rings, seven segments; the lamps' pictures |
+| `src/ui/dash/trinkets.gd`, `data/trinkets.json` | what stands on top: which things is up to the car's id, and they nod, lean and slide with how it is driven |
 | `src/ui/car_hud.gd` | where the dash is, when it comes and goes; `rect()` for whoever must keep clear |
 | `data/gps.json` | the GPS units (case, day and night colors, notes, voice), the words, the places of the button |
 | `src/roads/guide.gd` | turn by turn: what comes next, when to say it, the limit. No view in it. |

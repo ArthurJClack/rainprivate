@@ -6,6 +6,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Dash := preload("res://src/ui/dash/dash.gd")
 const Face := preload("res://src/ui/dash/face.gd")
+const Trinkets := preload("res://src/ui/dash/trinkets.gd")
 const Icons := preload("res://src/ui/dash/icons.gd")
 const Paint := preload("res://src/ui/dash/paint.gd")
 const Guide := preload("res://src/roads/guide.gd")
@@ -27,6 +28,7 @@ func _go() -> void:
 	_designs()
 	await _draws()
 	_devices()
+	_things()
 	await _map()
 	_turns()
 	_words()
@@ -113,6 +115,49 @@ func _devices() -> void:
 		check(Voice._two(float(d.tone[0]), float(d.tone[1])).data.size() > 1000, "that sound")
 	for q: Array in t.quick:
 		check(q[0] in Icons.NAMES and q[1] in ["home", "gas", "garage", "off"], "%s is a place" % q[1])
+
+
+## What stands on a dash: the same for the same car, on its edge, and it goes the way it is thrown.
+func _things() -> void:
+	var some := 0
+	var seen: Dictionary = {}
+	for id in 400:
+		var of := Trinkets.of(id, "marquess")
+		some += int(not of.is_empty())
+		check(of == Trinkets.of(id, "marquess") and of.size() <= Trinkets.MOST and not of.has("donuts"), "car %d has its own %s" % [id, of])
+		for t: String in of:
+			seen[t] = true
+	check(some > 200 and some < 340, "most cars have something (%d of 400)" % some)
+	check(seen.size() >= 10, "of all kinds (%d)" % seen.size())
+	for t: String in Trinkets.rows():
+		var row: Dictionary = Trinkets.rows()[t]
+		check(row.moves in ["nods", "leans", "slides"] and (row.moves == "nods") == row.has("head"), "%s moves in a way there is" % t)
+		for m: String in row.get("cars", []):
+			check(Face.rows().has(m), "%s is for a car there is (%s)" % [t, m])
+	for id: String in Models.ids():
+		var d: Dictionary = Face.rows()[id]
+		var y := Trinkets.top(d, float(d.size[0]) * 0.2)
+		check(y >= -2.0 and y < float(d.size[1]) * 0.7, "%s has an edge to stand on (%.0f)" % [id, y])
+	var t := Trinkets.new()
+	add_child(t)
+	var one := 0
+	while Trinkets.of(one, "marquess") != ["duck"]:
+		one += 1
+	t.dress(one, "marquess", Face.rows().marquess)
+	var v := Vector3(0, 0, -10)
+	for i in 60:
+		t.feel(1.0 / 60.0, v, Quaternion())
+	check(t.things.size() == 1 and t.things[0].x == 0.0, "straight on it stays where it is")
+	for i in 60:
+		v.x -= 8.0 / 60.0
+		t.feel(1.0 / 60.0, v, Quaternion())
+	check(t.things[0].x > 3.0, "in a left turn it slides to the right (%.1f)" % t.things[0].x)
+	t.feel(1.0 / 60.0, Vector3.ZERO, Quaternion())
+	check(t.things[0].vy > 10.0, "and a crash throws it up")
+	for i in 240:
+		t.feel(1.0 / 60.0, Vector3.ZERO, Quaternion())
+	check(t.things[0].y == 0.0 and t._still > 0.3 and absf(t.things[0].x) <= 26.0, "until it lies still again")
+	t.queue_free()
 
 
 static func _apart(a: Color, b: Color) -> float:
