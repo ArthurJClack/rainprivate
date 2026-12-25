@@ -83,7 +83,7 @@ var sat := 0.0                      # s they have sat still in a car: the belt g
 var spot := -1                     # the ladder or seat in use
 var stun := 0.0                    # s of recovering from a hard landing
 var task := Task.HANDLE            # Mode.BREAK: what we do to the car `ride`; way_t is how far that is
-var wire := 0.0                    # 0 .. 1 at the wheel: until it starts
+var wire := 0.0                    # 0 .. 1 at the wheel: until it starts. -1 on a bus or in a cab: we want out
 var keys: Dictionary = {}          # cars whose key we have: src/vehicles/security/security.gd
 var gear := 0                      # gadgets for cars we have on us: src/vehicles/security/gear.gd
 var knack := 0.0                   # 0 .. 1: how good we are with locks
@@ -1080,6 +1080,9 @@ func choices() -> Array:
 			if d.has("bike"):
 				out.append({"act": "enter", "text": String(d.bike) if wheel else "GET ON", "hold": false, "at": handle})
 				return out
+			if d.has("fare"):
+				out.append({"act": "enter", "text": "GET ON THE BUS" if String(d.fare) == "bus" else "GET IN THE CAB", "hold": false, "at": handle})
+				return out
 			out.append({"act": "enter", "text": "DRIVE" if wheel and int(d.seat) < 2 else "GET IN", "hold": false, "at": handle})
 			if int(d.seat) == 1 and wheel:
 				out.append({"act": "enter", "text": "RIDE ALONG", "hold": true, "at": handle})
@@ -1399,9 +1402,13 @@ func _riding(c: Cmd, pressed: int) -> void:
 		if way_t >= 1.0 and spot == 1 and c.buttons & Cmd.B.ENTER == 0 and bool(rides.call(&"vacant", ride, 0)):
 			spot = 0                   # nobody at the wheel: slides over. Holding the button means staying a passenger
 			way_t = 0.85
-	elif pressed & Cmd.B.ENTER == 0:
+	elif pressed & Cmd.B.ENTER == 0 and not (wire < 0.0 and velocity.length() < 0.4):
 		if spot == 0:
 			_wire(c)
+	elif bool(p.get("fare", false)) and velocity.length() > 0.9:
+		wire = 0.0 if wire < 0.0 else -1.0       # the bell: out once it stands (src/traffic/fares.gd)
+		if wire < 0.0 and not again:
+			rides.call(&"touch", ride, "bell", self, spot)
 	else:
 		var out: Dictionary = rides.call(&"way_out", ride, spot, _room.bind(Stance.STAND))
 		if out.is_empty():

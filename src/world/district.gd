@@ -38,6 +38,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const Cash := preload("res://src/economy/cash.gd")
 const Rounds := preload("res://src/economy/rounds.gd")
 const Hoses := preload("res://src/world/hoses.gd")
+const Fares := preload("res://src/traffic/fares.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -60,7 +61,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -105,6 +106,7 @@ var loads: Loads = null            # smuggled goods, and who wants them
 var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
 var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
+var fares: Fares = null            # riding the bus, and cabs
 var hoses: Hoses = null            # fire engines, and what comes out of them
 var rounds: Rounds = null          # the armored truck that fills them
 var holdup: Holdup = null          # stores and who robs them
@@ -355,6 +357,11 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			hoses.set(part, get(part))
 		hoses.works = town.works
 		to.add_child(hoses)
+	if town != null and town.traffic != null or not Net.is_host() and town != null:
+		fares = Fares.new()
+		for part: String in ["players", "cars", "town", "police", "minds"]:
+			fares.set(part, get(part))
+		to.add_child(fares)
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

@@ -81,6 +81,7 @@ A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/
 2.21 greet, taunt, calm, provoke (hold T), who started it, warning and wounding shots, guns that show, a trunk rack (docs/systems/talk.md; test `talk`; `social.judge`, `intent.how(id)`, `strays.nerve`). Phase 2 is done.
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).
 The fire engine: comes when something burns, a hose, a water cannon on the roof (docs/systems/liquids.md; test `hoses`; `works.call_fire`).
+Riding the bus and yellow cabs: a cab one waves down drives to the map's mark, with a meter, and can be skipped (docs/systems/traffic.md; test `fares`; `Models.fare(id)`, `Cars.fare(r, seat)`, `town.ways().closest(at)`; pictures `rides.tscn`).
 Birds that scatter (docs/systems/weather.md; test `birds`; `birds.scare(at, reach)`) and bicycles in the traffic (docs/systems/traffic.md; test `traffic_rules` part `pedal`). `parked` checks that every car stays put when nobody is in it.
 The armored truck that fills the cash machines, and robbing it (docs/systems/rounds.md; test `rounds`; `works.call_cash`, `Row.life.seal`).
 Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).

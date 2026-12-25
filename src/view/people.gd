@@ -174,7 +174,7 @@ func _someone(id: int) -> Dictionary:
 		Outfit.put(coat, "rain_pants")
 		Outfit.put(coat, "hard_hat", "yellow")
 		return Outfit.look(n, coat)
-	if r != null and Cars.Models.row(r.model).has("works") and String(Cars.Models.row(r.model).works) != "bus":
+	if r != null and Cars.Models.row(r.model).has("works") and Cars.Models.fare(r.model) == "":
 		var vest := Outfit.dressed(n, "dock").duplicate()
 		Outfit.put(vest, "hi_vis")
 		return Outfit.look(n, vest)

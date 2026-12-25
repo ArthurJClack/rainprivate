@@ -3,9 +3,9 @@
 	"cars": 150,
 	"lanes_m": 30400,
 	"hours": [0.25, 0.18, 0.14, 0.12, 0.16, 0.3, 0.55, 0.85, 1.0, 0.85, 0.75, 0.8, 0.85, 0.85, 0.85, 0.9, 1.0, 1.0, 0.9, 0.75, 0.6, 0.55, 0.45, 0.35],
-	"models": {"marquess": 5, "plover": 9, "wren": 6, "sleet": 4, "kite": 2, "timberline": 6, "packmule": 6, "vandal": 1, "estate22": 5, "overlook": 6, "raijin": 0.5, "sorano160": 0.5,
+	"models": {"marquess": 5, "plover": 9, "wren": 6, "sleet": 4, "kite": 2, "timberline": 6, "packmule": 6, "fareway": 4, "vandal": 1, "estate22": 5, "overlook": 6, "raijin": 0.5, "sorano160": 0.5,
 		"lumen": 3, "gull150": 1, "stray7": 0.5, "longshore": 0.5, "trailhead": 0.5, "shrike6": 0.5, "pier800": 0.5, "volt": 0.5, "teacup": 0.5,
-		"rainline": 1.5, "rootline": 1, "onegear": 1.5, "packhorse": 0.5, "curbhop": 0.5},
+		"rainline": 2.5, "rootline": 1.5, "onegear": 2.5, "packhorse": 1, "curbhop": 1},
 	"classes": {
 		"freeway": {"keep": 0, "mind": 1.0},
 		"main": {"keep": 2.0, "mind": 1.0},

@@ -34,7 +34,7 @@
 		"One oh seven seven. All our machines were bought at an auction."]}
 ],
 "likes": {
-	"marquess": ["lantern", "lantern", "kcas", "crossing"], "plover": ["kcas", "kcas", "slackwater", "lantern"], "wren": ["slackwater", "knot", "cold", "kcas"],
+	"marquess": ["lantern", "lantern", "kcas", "crossing"], "fareway": ["kcas", "crossing", "kcas", "slackwater"], "plover": ["kcas", "kcas", "slackwater", "lantern"], "wren": ["slackwater", "knot", "cold", "kcas"],
 	"sleet": ["cold", "cold", "crossing", "knot"], "kite": ["crossing", "crossing", "cold", "slackwater"], "timberline": ["timber", "timber", "timber", "knot"],
 	"packmule": ["knot", "timber", "kcas", "slackwater"], "vandal": ["knot", "knot", "crossing", "timber"], "estate22": ["kcas", "kcas", "lantern", "slackwater"],
 	"overlook": ["timber", "kcas", "knot", "lantern"], "raijin": ["crossing", "crossing", "cold", "cold"], "sorano160": ["knot", "crossing", "cold", "slackwater"],

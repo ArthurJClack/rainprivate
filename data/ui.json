@@ -27,7 +27,7 @@
 		["SMASH THE WINDOW", "Smash"],
 		["TRY THE DOOR", "Open"],
 		["PULL THEM OUT", "Pull Out"],
-		["RIDE ALONG", "Passenger Seat"],
+		["GET ON THE BUS", "Bus  $2"], ["GET IN THE CAB", "Cab"], ["WAVE THE CAB DOWN", "Taxi"], ["WHERE TO", "Where To?"], ["SKIP THE RIDE", "Skip"], ["PULL OVER", "Stop Here"], ["RING THE BELL", "Next Stop"], ["RIDE ALONG", "Passenger Seat"],
 		["PET THE DOG", "Pet"],
 		["WATER CANNON", "Water"],
 		["NOW! LET GO", "Let Go"],
