@@ -107,6 +107,22 @@ NEW = {
     "patio_set": ("PATIO SET", 60, WOOD, 0, 0, True, (.25, .11, .04), .4, {}),
     "patio_set__plastic": ("PATIO SET", 22, CLOTH, 0, 0, True, (.75, .74, .7), .4, {"floats": 1.4}),
     "fuel_tank": ("FUEL TANK", 420, METAL, 0, 0, True, (.45, .03, .02), .85, {}),
+    "ground_cover": ("MANHOLE", 60, METAL, 0, 0, False, (.05, .045, .04), 1, {}),
+    "ground_cover__drain": ("DRAIN", 40, METAL, 0, 0, False, (.05, .045, .04), 1, {}),
+    "ground_cover__tree": ("TREE GRATE", 80, METAL, 0, 0, False, (.05, .045, .04), 1, {}),
+    "road_barrier": ("BARRICADE", 14, WOOD, 0, 700, True, (.75, .3, .1), .9, {"pieces": 8, "floats": 1.4}),
+    "road_barrier__crowd": ("BARRIER", 18, METAL, 0, 0, True, (.35, .37, .38), .9, {}),
+    "road_barrier__water": ("BARRIER", 320, CLOTH, 0, 0, True, (.75, .12, .01), .8, {}),
+    "road_barrier__drum": ("ROAD DRUM", 14, CLOTH, 0, 0, True, (.75, .12, .01), .8, {"floats": 1.6}),
+    "wall_box": ("GAS METER", 16, METAL, 9, 0, False, (.25, .29, .3), .9, {}),
+    "wall_box__electric": ("METER", 22, METAL, 9, 0, False, (.25, .29, .3), .9, {}),
+    "wall_box__alarm": ("FIRE BELL", 6, METAL, 5, 0, False, (.5, .03, .02), .9, {}),
+    "wall_box__hose": ("FIRE HOSE", 34, METAL, 9, 0, False, (.5, .03, .02), .95, {}),
+    "fire_escape": ("FIRE ESCAPE", 420, METAL, 0, 0, False, (.03, .04, .04), 1, {}),
+    "wall_ladder": ("LADDER", 70, METAL, 0, 0, False, (.25, .29, .3), 1, {}),
+    "string_lights": ("LIGHTS", 3, METAL, 1, 0, False, (.02, .02, .02), 1, {}),
+    "string_lights__neon": ("NEON SIGN", 4, METAL, 2, 0, False, (.02, .02, .02), 1, {}),
+    "newsstand": ("NEWSSTAND", 380, WOOD, 0, 0, True, (.015, .07, .035), .95, {}),
 }
 # What one bumps into, where lines, puddles or flowers make the model bigger than the thing.
 BOX = {

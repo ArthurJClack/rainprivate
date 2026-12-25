@@ -8,6 +8,8 @@ ALL = []                                 # (folder, id, variant, function, optio
 
 def model(folder, name, count=1, **options):
     def take(fn):
+        if any(a[:3] == (folder, name, 0) for a in ALL):
+            raise ValueError("two models called %s/%s" % (folder, name))
         for n in range(count):
             ALL.append((folder, name, n, fn, options))
         return fn
