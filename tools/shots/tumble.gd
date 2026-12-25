@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir", "heave"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir", "heave", "boot"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -230,6 +230,18 @@ func _heave() -> void:
 	eye = Vector3(4.2, 1.5, -0.8)
 	play.combat.heave(p[1], p[0], Vector3(0, 0, -1))
 	await _sheet("heave", [2, 6, 11, 17, 24, 32, 44, 70])
+
+
+func _boot() -> void:
+	var p: Array = await _pair()
+	eye = Vector3(3.0, 1.1, -0.4)
+	play.combat.knock(p[0], Vector3(0, 0.3, -0.6), 1.0)
+	for i in 70:
+		await get_tree().process_frame
+	var b: Body = play.strays.players.strays[p[1]]
+	b.arms.cool = 0.0
+	play.combat._swing(p[1], b, play.combat.Guns.row("fists"), Clock.tick_count + Clock.alpha(), false)
+	await _sheet("boot", [1, 6, 11, 14, 17, 22, 30, 50])
 
 
 func _tackle() -> void:

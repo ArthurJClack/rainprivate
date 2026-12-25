@@ -71,6 +71,7 @@ var ear := Vector3.INF             # where bullets are heard passing, world; the
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
 var _react: Dictionary = {}        # data/anim/reactions.json
+var _kicks: Array = []              # feet on their way: [steps left, by, who, dir, ours]
 var _rows: Dictionary = {}         # id -> [which blow of a row, tick]
 var _steady: Dictionary = {}       # host: id -> physics frame until which nothing makes them reel again
 
@@ -242,7 +243,9 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 	if g.is_empty():
 		return
 	if not g.has("caliber"):
-		swung.emit(id, gun)
+		var dir_ := Vector3(b.decode_half(21), 0.0, b.decode_half(25)).normalized()
+		var under := _under(id, Vector3(b.decode_float(9), b.decode_float(13), b.decode_float(17)), dir_, players.view_tick()) if gun == "fists" else 0
+		swung.emit(id, gun if under == 0 else "kick")
 		return
 	var from := Vector3(b.decode_float(9), b.decode_float(13), b.decode_float(17))
 	var dir := Vector3(b.decode_half(21), b.decode_half(23), b.decode_half(25)).normalized()
@@ -250,6 +253,12 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 
 
 func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
+	if not b.arms.armed() and b.arms.cur == 0:
+		var flat := (b.aim_dir() * Vector3(1, 0, 1)).normalized()
+		var who := _under(id, b.barrel(), flat, seen)
+		if who != 0:
+			_kick(id, who, flat, mine)
+			return
 	swung.emit(id, "" if g.is_empty() else b.arms.gun())
 	var hook := not b.arms.armed() and _in_a_row(id) % 3 == 2
 	var from := b.barrel()
@@ -269,6 +278,50 @@ func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
 			return
 		if a == 0.0 and not wall.is_empty():
 			struck.emit(wall.at, wall.normal, wall.material, "blow", null)
+
+
+## Who lies right in front of somebody's feet, with nobody on their feet in between. from: their hands. 0: nobody.
+func _under(id: int, from: Vector3, dir: Vector3, seen: float) -> int:
+	var best := 0
+	var least := float(_react.kick.reach)
+	for o: int in targets.ids():
+		if o == id:
+			continue
+		var w := targets.when(o, seen)
+		var to := (w[0] as Vector3) - from
+		var high := to.y
+		to.y = 0.0
+		var d := to.length()
+		if d > 1.6 or high < -2.2 or high > 0.0 or to.normalized().dot(dir) < 0.35 and d > 0.5:
+			continue
+		if int(w[2]) != 2:
+			if to.normalized().dot(dir) > 0.8 and d < 1.3 and int(w[2]) == 0:
+				return 0
+		elif d < least:
+			least = d
+			best = o
+	return best
+
+
+func _kick(id: int, who: int, dir: Vector3, mine: bool) -> void:
+	swung.emit(id, "kick")
+	_kicks.append([14, id, who, dir, mine])
+
+
+## The foot is there.
+func _lands(id: int, who: int, dir: Vector3, mine: bool) -> void:
+	var by := _body(id)
+	if by == null or by.mode != Body.Mode.GROUND or not targets.ids().has(who):
+		return
+	var at := (targets.when(who, INF)[0] as Vector3) + Vector3.UP * 0.2
+	if (at - by.at()).length() > float(_react.kick.reach) + 0.5:
+		return
+	_land(id, who, Targets.Zone.BELLY if hash(Clock.tick_count) % 3 != 0 else Targets.Zone.CHEST, at, float(_react.kick.harm), Net.is_host(), mine)
+	struck.emit(at, -dir, "flesh", "blow", null)
+	var b := _body(who)
+	if Net.is_host() and b != null and b.mode == Body.Mode.DOWN:
+		b.velocity += dir * float(_react.kick.push)
+		b.stun = maxf(b.stun, float(_react.kick.down))
 
 
 ## Which blow of a row this is, from 0. Every screen counts the same way (person.gd swing()).
@@ -319,6 +372,12 @@ func _physics_process(_delta: float) -> void:
 		if not _fly(flying[i]):
 			flying[i] = flying[-1]
 			flying.pop_back()
+	for i in range(_kicks.size() - 1, -1, -1):
+		var k: Array = _kicks[i]
+		k[0] -= 1
+		if int(k[0]) <= 0:
+			_kicks.remove_at(i)
+			_lands(k[1], k[2], k[3], k[4])
 	if Net.is_host():
 		_care()
 	Cost.end(&"combat", t0)

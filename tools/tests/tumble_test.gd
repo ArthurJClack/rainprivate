@@ -137,6 +137,7 @@ func _go() -> void:
 	await _hanging_on()
 	await _fists()
 	await _throwing()
+	await _kicking()
 	await _doors()
 	await _stairs()
 	await _landing()
@@ -339,6 +340,37 @@ func _throwing() -> void:
 	check(seen.has(M.DOWN) and b.at().z > 1.9, "off they go (%s, z %.1f)" % [seen, b.at().z])
 	check(jostle.hits.has("slammed") and combat.wounds[id].health < 95.0, "into the wall, and that hurts (%.0f left)" % combat.wounds[id].health)
 	cmd = Cmd.new()
+
+
+## A fist finds nobody on the ground: a foot does.
+func _kicking() -> void:
+	var me := players.mine()
+	me.put(Vector3(-60, 0.05, 30))
+	cmd = Cmd.new()
+	cmd.yaw = PI
+	cmd.aim_yaw = PI
+	await _steps(20)
+	var id := _someone(Vector3(-60, 0.05, 30.8))
+	var b: Body = players.strays[id]
+	await _steps(5)
+	var blows: Array = []
+	var see := func(_id: int, gun: String) -> void: blows.append(gun)
+	combat.swung.connect(see)
+	cmd.hands = Cmd.H.FIRE
+	await _steps(2)
+	cmd.hands = 0
+	await _steps(40)
+	combat.knock(id, Vector3(0, 0.2, 0.1), 1.0)
+	await _steps(30)
+	var health: float = combat.wounds[id].health
+	var z := b.at().z
+	cmd.hands = Cmd.H.FIRE
+	await _steps(2)
+	cmd.hands = 0
+	await _steps(30)
+	combat.swung.disconnect(see)
+	check(blows.size() == 2 and blows[0] != "kick" and blows[1] == "kick", "a fist, and then a foot (%s)" % [blows])
+	check(health - combat.wounds[id].health > 8.0 and b.at().z > z + 0.05 and b.mode == M.DOWN, "which hurts and shoves (%.0f, %.2f m)" % [health - combat.wounds[id].health, b.at().z - z])
 
 
 ## Out of a car, with somebody right beside it.

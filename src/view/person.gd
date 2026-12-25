@@ -106,6 +106,7 @@ var _went := Vector3.INF            # the car's speed a frame ago
 var _sway := Vector2.ZERO           # rad they hang forward and to the right in it
 var _swayv := Vector2.ZERO
 var _swayed := 1.0
+var _boots := 9.0                  # s since they kicked somebody on the ground
 var _heave := 9.0                  # s since they threw somebody
 var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
 var cold := 0.0                    # s they lie there without moving a finger
@@ -277,6 +278,16 @@ func prone() -> bool:
 	return _kind % 3 == 1
 
 
+## Hit a while ago, and it still shows.
+func hurts() -> bool:
+	return not _hurt_dead and (_sore != 0 or doll != null and doll.wound >= 0)
+
+
+## m/s on the way down.
+func falls() -> float:
+	return _fall if _kind / 3 == Body.Mode.AIR else 0.0
+
+
 ## m/s, the way they go, in the space above us.
 func going() -> Vector3:
 	return Basis(Vector3.UP, rotation.y) * _v
@@ -441,6 +452,9 @@ func pose(delta: float, look: Dictionary) -> void:
 		_still = 0.0
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
+	_boots += delta
+	if _boots < 0.5 and mode == Body.Mode.GROUND:
+		_stamp(_boots)
 	if int(look.gesture) == 0:
 		_doing = 0
 	for what: String in _tools:
@@ -1285,6 +1299,25 @@ func kick(id: String) -> void:
 	_jolt = minf(_jolt * 0.4 + 0.5 + float((Guns.row(id, gun_kit).kick as Array)[0]) * 0.2, 1.6)
 	if rig != null:
 		rig.fire()
+
+
+## At somebody on the ground: back, through, and home again.
+func boot() -> void:
+	_boots = 0.0
+
+
+func boots() -> bool:
+	return _boots < 0.5
+
+
+func _stamp(t: float) -> void:
+	var u := t / 0.5
+	var back := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.28, 0.42, u))
+	var out := smoothstep(0.28, 0.44, u) * (1.0 - smoothstep(0.62, 1.0, u))
+	_leg(0, Vector3(-0.09, ANKLE, 0.03))
+	_leg(1, Vector3(0.09, ANKLE + 0.16 * back + 0.16 * out, 0.42 * back - 0.80 * out), -0.6 * back + 0.25 * out, Vector3(0.1, 0.4, -1))
+	_swing(0, 0.7 * out - 0.3 * back, 0.35, 0.6)
+	_swing(1, -0.5 * out + 0.4 * back, 0.35, 0.5)
 
 
 func heave() -> void:

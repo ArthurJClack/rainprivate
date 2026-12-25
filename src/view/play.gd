@@ -77,6 +77,7 @@ const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
+const Cries := preload("res://src/view/cries.gd")
 const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
@@ -209,6 +210,7 @@ var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
 var steps := Steps.new()
+var cries := Cries.new()
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
 var birds: Birds = null            # pigeons, gulls and crows
@@ -375,6 +377,12 @@ func _ready() -> void:
 			var r := interiors.at(at)
 			return "" if r == null else ("wood" if String(r.of.use) == "apartments" else "stone")
 	world.add_child(steps)
+	cries.world = world
+	cries.crowd = people.shown
+	cries.me = steps.me
+	if liquids != null:
+		cries.on_fire = func() -> Array: return liquids.torches
+	world.add_child(cries)
 	ambience.world = world
 	add_child(ambience)
 	if town != null:
@@ -484,6 +492,9 @@ func _ready() -> void:
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
 	combat.hit.connect(_hit)
+	combat.hit.connect(cries.hit)
+	combat.swung.connect(func(id: int, _gun: String) -> void: cries.effort(id))
+	combat.heaved.connect(cries.effort)
 	add_child(hud)
 	crew.players = players
 	add_child(crew)
@@ -687,6 +698,7 @@ func _process(delta: float) -> void:
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
+	cries.update(delta, cam.global_position)
 	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
