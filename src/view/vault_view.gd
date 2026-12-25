@@ -17,6 +17,9 @@ var vault: Vault
 var guns: GunView
 var _on: Dictionary = {}           # Place -> {node, looks, bit, spark}
 var _time := 0.0
+var rounds: Node = null            # src/economy/rounds.gd: the same tools on the back of a truck
+var _trucks: Dictionary = {}       # car -> {node, kind, bit, body, spark}
+var _backs: Dictionary = {}        # car -> [node, how it stands]
 var _drills: AudioStreamPlayer3D
 var _clicks: AudioStreamPlayer3D
 var _gate: AudioStreamPlayer3D
@@ -85,8 +88,9 @@ func _process(delta: float) -> void:
 	for p: Vault.Place in _on.keys():
 		if not here.has(p):
 			_drop(p)
-	if drills != null:
-		var at := vault.safe_at(drills)
+	var truck := _tools_on_trucks(delta) if rounds != null else Vector3.INF
+	if drills != null or truck != Vector3.INF:
+		var at := vault.safe_at(drills) if drills != null else truck
 		_drills.position = world.from_world(at.x, at.y, at.z)
 		if not _drills.playing:
 			_drills.play()
@@ -156,21 +160,9 @@ func _build(p: Vault.Place, looks: Array) -> void:
 					Locks._box(front, Vector3(0.05 + 0.03 * (k % 3), 0.03, 0.05 + 0.02 * (k % 2)), Vector3(cos(a) * (0.2 + 0.07 * k), 0.09 - float(g[1]), 0.45 + sin(a) * 0.05 * k), DARK if k % 3 else Color(0.32, 0.36, 0.3))
 				Locks._box(front, Vector3(0.95, 0.004, 0.8), Vector3(0, 0.082 - float(g[1]), 0.5), Color(0.03, 0.028, 0.026))
 		if p.drill >= 0.0:
-			var body := Node3D.new()
-			body.position = Vector3(0.05, 0.02, 0.3)
-			front.add_child(body)
-			o.body = body
-			Locks._box(body, Vector3(0.09, 0.1, 0.24), Vector3.ZERO, Color(0.62, 0.3, 0.03))
-			Locks._box(body, Vector3(0.05, 0.16, 0.07), Vector3(0, -0.11, 0.06), DARK)
-			Locks._box(body, Vector3(0.28, 0.03, 0.03), Vector3(0, 0.03, -0.1), STEEL)
-			for k: float in [-1.0, 1.0]:   # the clamps that hold it there
-				Locks._box(body, Vector3(0.03, 0.03, 0.22), Vector3(0.13 * k, 0.03, -0.2), STEEL)
-			o.bit = Locks._box(body, Vector3(0.025, 0.025, 0.18), Vector3(0, 0.01, -0.2), Color(0.7, 0.7, 0.72))
-			o.spark = Locks._box(front, Vector3(0.05, 0.05, 0.05), Vector3(0.05, 0.03, 0.05), Color(1.0, 0.72, 0.3), 5.0)
+			_put_drill(front, o)
 		if p.fuse >= 0.0:
-			Locks._box(front, Vector3(0.12, 0.2, 0.05), Vector3(0.1, 0.02, 0.08), Color(0.55, 0.5, 0.4))
-			Locks._box(front, Vector3(0.012, 0.2, 0.012), Vector3(0.1, -0.16, 0.1), DARK)
-			o.spark = Locks._box(front, Vector3(0.05, 0.05, 0.05), Vector3(0.1, -0.26, 0.1), Color(1.0, 0.65, 0.25), 6.0)
+			_put_charge(front, o)
 	if p.cut and vault.wired(p):
 		var w := Vault.Plan.wires(p.room.back)
 		var box := Node3D.new()
@@ -183,3 +175,106 @@ func _build(p: Vault.Place, looks: Array) -> void:
 			var l := Locks._box(box, Vector3(0.012, 0.16 + 0.03 * (k % 3), 0.012), Vector3(-0.1 + 0.05 * k, -0.08 - 0.02 * (k % 2), 0.05 + 0.01 * k), [Color(0.5, 0.05, 0.03), Color(0.05, 0.2, 0.45), Color(0.55, 0.5, 0.05), Color(0.08, 0.35, 0.1), DARK][k])
 			l.rotation = Vector3(0.5, 0, 0.25 * (k - 2))
 	_stand(p)
+
+
+static func _put_drill(front: Node3D, o: Dictionary) -> void:
+	var body := Node3D.new()
+	body.position = Vector3(0.05, 0.02, 0.3)
+	front.add_child(body)
+	o.body = body
+	Locks._box(body, Vector3(0.09, 0.1, 0.24), Vector3.ZERO, Color(0.62, 0.3, 0.03))
+	Locks._box(body, Vector3(0.05, 0.16, 0.07), Vector3(0, -0.11, 0.06), DARK)
+	Locks._box(body, Vector3(0.28, 0.03, 0.03), Vector3(0, 0.03, -0.1), STEEL)
+	for k: float in [-1.0, 1.0]:   # the clamps that hold it there
+		Locks._box(body, Vector3(0.03, 0.03, 0.22), Vector3(0.13 * k, 0.03, -0.2), STEEL)
+	o.bit = Locks._box(body, Vector3(0.025, 0.025, 0.18), Vector3(0, 0.01, -0.2), Color(0.7, 0.7, 0.72))
+	o.spark = Locks._box(front, Vector3(0.05, 0.05, 0.05), Vector3(0.05, 0.03, 0.05), Color(1.0, 0.72, 0.3), 5.0)
+
+
+static func _put_charge(front: Node3D, o: Dictionary) -> void:
+	Locks._box(front, Vector3(0.12, 0.2, 0.05), Vector3(0.1, 0.02, 0.08), Color(0.55, 0.5, 0.4))
+	Locks._box(front, Vector3(0.012, 0.2, 0.012), Vector3(0.1, -0.16, 0.1), DARK)
+	o.spark = Locks._box(front, Vector3(0.05, 0.05, 0.05), Vector3(0.1, -0.26, 0.1), Color(1.0, 0.65, 0.25), 6.0)
+
+
+## The same on an armored truck. Returns where a drill is running, or INF.
+func _tools_on_trucks(delta: float) -> Vector3:
+	var runs := Vector3.INF
+	for id: int in _trucks.keys():
+		if not rounds.state.has(id) or int(rounds.state[id][0]) != int(_trucks[id].kind):
+			(_trucks[id].node as Node).queue_free()
+			_trucks.erase(id)
+	_doors()
+	for id: int in rounds.state:
+		var kind := int(rounds.state[id][0])
+		var r: RefCounted = rounds.cars.rows.get(id)
+		if r == null or kind == rounds.Do.LOCK:
+			continue
+		if not _trucks.has(id):
+			var n := Node3D.new()
+			add_child(n)
+			_trucks[id] = {"node": n, "kind": kind}
+			if kind == rounds.Do.DRILL:
+				_put_drill(n, _trucks[id])
+			else:
+				_put_charge(n, _trucks[id])
+		var o: Dictionary = _trucks[id]
+		var at: Vector3 = rounds.door(r)
+		var stuck := bool(rounds.state[id][2])
+		(o.node as Node3D).transform = Transform3D(Basis(r.q), world.from_world(at.x, at.y, at.z))
+		(o.spark as Node3D).visible = not stuck and randf() < (0.3 if o.has("bit") else 0.75)
+		if o.has("bit"):
+			(o.bit as Node3D).rotation.z += delta * (0.0 if stuck else 60.0)
+			(o.body as Node3D).position.z = 0.31 - 0.001 * int(rounds.state[id][1])
+			if not stuck:
+				runs = at
+	return runs
+
+
+## The rear doors of a truck that stands open: the dark in there, a door to each side, or black edges where they were.
+func _doors() -> void:
+	var here := {}
+	for r: RefCounted in rounds.cars.near_:
+		if String(r.model) != rounds.MODEL:
+			continue
+		var how := int(r.life.get("seal", 0))
+		if how < rounds.Seal.OPEN and int(r.windows) & rounds.Cars.BOOT != 0:
+			how = rounds.Seal.OPEN
+		if how < rounds.Seal.OPEN:
+			continue
+		here[r.id] = true
+		if not _backs.has(r.id) or int(_backs[r.id][1]) != how:
+			if _backs.has(r.id):
+				(_backs[r.id][0] as Node).queue_free()
+			_backs[r.id] = [_open_back(r.model, how == rounds.Seal.BLOWN), how]
+		(_backs[r.id][0] as Node3D).transform = Transform3D(Basis(r.q), world.from_world(r.at.x, r.at.y, r.at.z))
+	for id: int in _backs.keys():
+		if not here.has(id):
+			(_backs[id][0] as Node).queue_free()
+			_backs.erase(id)
+
+
+func _open_back(model: String, blown: bool) -> Node3D:
+	var s: Dictionary = rounds.Models.row(model).shape
+	var n := Node3D.new()
+	add_child(n)
+	var low := 0.72
+	var top := float(s.height) - 0.32
+	var w := float(s.width) * 0.78
+	var mid := Vector3(0, (low + top) * 0.5 - float(s.ride), float(s.back) + 0.01)
+	Locks._box(n, Vector3(w, top - low, 0.15), mid, Color(0.012, 0.013, 0.014))
+	for k in 2:                        # shelves with nothing much on them
+		Locks._box(n, Vector3(w - 0.1, 0.03, 0.02), mid + Vector3(0, -0.2 + 0.5 * k, 0.08), STEEL)
+	for k: float in [-1.0, 1.0]:
+		if blown:
+			Locks._box(n, Vector3(0.07, top - low + 0.1, 0.05), mid + Vector3(k * w * 0.5, 0, 0.07), DARK)
+			continue
+		var hinge := Node3D.new()
+		hinge.position = mid + Vector3(k * w * 0.5, 0, 0.09)
+		hinge.rotation.y = k * 1.95
+		n.add_child(hinge)
+		Locks._box(hinge, Vector3(w * 0.5, top - low, 0.07), Vector3(-k * w * 0.25, 0, 0), Color(0.34, 0.37, 0.35))
+		Locks._box(hinge, Vector3(0.05, 0.3, 0.05), Vector3(-k * w * 0.42, -0.1, 0.05), DARK)
+		for h: float in [-0.35, 0.35]:
+			Locks._box(hinge, Vector3(0.09, 0.05, 0.05), Vector3(-k * w * 0.5, h * (top - low), -0.03), STEEL)
+	return n

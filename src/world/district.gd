@@ -33,6 +33,7 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const Cash := preload("res://src/economy/cash.gd")
+const Rounds := preload("res://src/economy/rounds.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -55,7 +56,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -97,6 +98,7 @@ var loads: Loads = null            # smuggled goods, and who wants them
 var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
 var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
+var rounds: Rounds = null          # the armored truck that fills them
 var holdup: Holdup = null          # stores and who robs them
 var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
 var tow := Tow.new()
@@ -322,6 +324,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if vault != null:
 		vault.liquids = liquids
 	to.add_child(liquids)
+	if cash != null and town != null and loads != null and vault != null:
+		rounds = Rounds.new()
+		for part: String in ["cash", "loads", "police", "liquids", "players", "cars", "life", "combat", "burglary", "theft", "minds", "town"]:
+			rounds.set(part, get(part))
+		rounds.works = town.works
+		to.add_child(rounds)
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

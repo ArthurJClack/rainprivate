@@ -149,7 +149,7 @@ func _life(r: Cars.Row) -> Dictionary:
 ## What everybody can see of it.
 static func _seen(r: Cars.Row) -> Dictionary:
 	var out := {}
-	for k: String in ["t", "p", "f", "d", "nospare", "held", "h"]:
+	for k: String in ["t", "p", "f", "d", "nospare", "held", "h", "seal"]:
 		if r.life.has(k) and typeof(r.life[k]) == TYPE_INT and int(r.life[k]) != 0:
 			out[k] = r.life[k]
 	if int(r.life.get("p", 0)) == 0 and r.theft.has("vin"):

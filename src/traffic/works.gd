@@ -35,14 +35,14 @@ const POINT := 2
 const SQUARE := 32.0               # m, of the lists of what is where
 const SEEN := 110.0                # m from a player where people really get out
 const WINCH := 1.3                 # m/s
-const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol", "medic": "lifeline"}
+const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol", "medic": "lifeline", "cash": "bulwark"}
 
 ## Somebody who left their car.
 class Person:
 	var id := 0
 	var row: Cars.Row = null       # their car, null: they are on foot anyway
 	var body: Body
-	var steps: Array = []          # [what, ...]: go (where, how near), do (gesture, s, look at), say (kind), run (Callable), wait (Callable, gesture, look at), foe (peer, s), in, gone
+	var steps: Array = []          # [what, ...]: go (where, how near), do (gesture, s, look at), own (Callable), say (kind), run (Callable), wait (Callable, gesture, look at), foe (peer, s), in, gone
 	var t := 0.0                   # s at this step
 	var stuck := 0.0
 	var was := Vector3.INF
@@ -51,10 +51,15 @@ class Person:
 	var hit := 0.6
 	var stray: Strays.Stray = null
 	var done := Callable()         # (back in the car: bool)
+	var tough := false             # a shot doesn't make them drop everything: src/economy/rounds.gd
+	var robbed := Callable()       # (peer): somebody sits in their car
 	var over := false
 
 class Job:
-	var kind := ""                 # tow, fix, cop, medic
+	var kind := ""                 # tow, fix, cop, medic, cash
+	# cash: src/economy/rounds.gd
+	var plan := Callable()         # -> steps, once the truck stands there
+	var ended := Callable()        # (back in the truck: bool)
 	# medic: src/pop/lifecycle.gd has the patient
 	var alive := true
 	var still := Callable()        # is somebody still lying there?
@@ -252,6 +257,9 @@ func _mind(b: Body, p: Person) -> Cmd:
 			p.stray.pose = int(s[2])
 			if bool((s[1] as Callable).call()) or p.t > 200.0:
 				_next(p)
+		"own":                         # somebody else's idea: (Cmd, Body, Person) -> done
+			if bool((s[1] as Callable).call(c, b, p)):
+				_next(p)
 		"foe":
 			if _bother(c, b, p, int(s[1]), float(s[2])):
 				_next(p)
@@ -364,7 +372,7 @@ func _shot(peer: int, _s: Variant, _seen: float) -> void:
 		return
 	var at: Vector3 = (players.bodies[peer] as Body).at()
 	for p: Person in people.duplicate():
-		if p.body.at().distance_to(at) < 45.0:
+		if p.body.at().distance_to(at) < 45.0 and not p.tough:
 			_end(p, false)
 
 
@@ -387,6 +395,9 @@ func _tick(dt: float) -> void:
 				say(p, "theft")
 				if p.row.trip != null:
 					town.release(p.row)
+				if p.robbed.is_valid():
+					p.robbed.call(int(p.row.riders[0]))
+					continue
 				p.row = null
 				p.steps = [["do", PHONE, 7.0, p.body.at() + Basis(Vector3.UP, p.body.yaw) * Vector3.FORWARD * 3.0]]
 				p.t = 0.0
@@ -496,9 +507,21 @@ func call_medic(at: Vector3, wait: float, alive: bool, still: Callable, board: C
 	return j
 
 
+## An armored truck for a cash machine. plan, ended: see Job. board: what it leaves there when nobody sees it.
+func call_cash(at: Vector3, still: Callable, board: Callable, plan: Callable, ended: Callable) -> Job:
+	var j := _new("cash", at, 0.0)
+	j.still = still
+	j.board = board
+	j.plan = plan
+	j.ended = ended
+	return j
+
+
 ## Is it still there to be done?
 func _due(j: Job) -> bool:
 	match j.kind:
+		"cash":
+			return bool(j.still.call())
 		"medic":
 			return bool(j.still.call())
 		"tow":
@@ -513,7 +536,7 @@ func _due(j: Job) -> bool:
 ## The work itself.
 func _do(j: Job) -> void:
 	match j.kind:
-		"medic":
+		"medic", "cash":
 			j.board.call(null)
 		"tow":
 			if not carried.has(j.wreck.id):
@@ -581,7 +604,7 @@ func _begin(j: Job) -> void:
 	j.state = 2
 	j.t = 0.0
 	t.rest = 400.0
-	if j.kind != "cop":
+	if not j.kind in ["cop", "cash"]:
 		j.truck.windows = j.truck.windows & ~Cars.BEACON | 64
 	var finish := func(back: bool) -> void:
 		j.worker = null
@@ -593,9 +616,15 @@ func _begin(j: Job) -> void:
 			if j.kind == "cop" and int(control.said().get(j.node, 0)) == Out.COP:
 				town.lights(j.node, Out.DARK)
 		_drop(j)
+		if j.ended.is_valid():
+			var f := j.ended
+			j.ended = Callable()
+			f.call(back)
 	var steps: Array = []
 	var id := 0
 	match j.kind:
+		"cash":
+			steps = j.plan.call(j)
 		"tow":
 			var side := Basis(j.wreck.q).x * 2.2
 			if (j.truck.at - (j.wreck.at + side)).dot(Basis(j.truck.q).x) < (j.truck.at - (j.wreck.at - side)).dot(Basis(j.truck.q).x):
@@ -623,6 +652,8 @@ func _begin(j: Job) -> void:
 		if j.kind != "cop":
 			_do(j)
 		_drop(j)
+	elif j.kind == "cash":
+		j.worker.tough = true
 
 
 ## Until the officer lets the other side go, or isn't needed any more.
