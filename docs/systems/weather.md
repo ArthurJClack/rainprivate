@@ -40,7 +40,7 @@ wind. Clients glide between two of them and draw on their own; drops are not the
 ## Drawing
 - Shaders read global uniforms: `wetness`, `pools`, `snow_line`, `air` (wind to x, wind to z, haze, rain).
 - Clouds and stars: a dome (`clouds.gdshader`): heaps lit from the sun's side with dark bellies, thin ice above them, the sun shining through where it is thin. Colors by the height of the sun: `HOURS` in `sky.gd`.
-- Street lamps: what they do to the ground is painted on (`light_pool.gdshader`). The nearest five also get a real light that falls on people and
+- Street lamps: what they do to the ground is painted on (`light_pool.gdshader`, only where something flat is really there, so legs, wheels and posts stay out of it). The nearest five also get a real light that falls on people and
   cars only (`src/view/lamplight.gd`, visual layer bit 16; a new kind of moving thing calls `Lamplight.touch(node)`).
 - Rain on car windows (`car_glass.gdshader`): beads, and drops that run down, measured on the pane itself; the wipers take them off.
 - Drops: 9,000 in a box that wraps round the camera, one draw, and 700 rings where they land, one more. A few rays a frame keep

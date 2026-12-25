@@ -1805,7 +1805,7 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			_arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.13, -0.04, -0.03), Vector3(0.8, -1, 0.1))
 			_show_phone(_at[B.HEAD] + _g[B.HEAD] * Vector3(0.105, 0.045, -0.045), _g[B.HEAD] * Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3.BACK, 0.45))
 		READS:                         # reading it
-			var chest := _at[B.HEAD] + _g[B.CHEST] * Vector3(0.05, -0.20, -0.33)
+			var chest := _at[B.HEAD] + _g[B.CHEST] * (Vector3(0.05, -0.20, -0.33) if not headless else Vector3(0.09, -0.15, -0.37))
 			_arm(1, chest + Vector3(0.05, -0.10, 0.05), Vector3(0.7, -1, 0.1))
 			var to := (_at[B.HEAD] + Vector3(0, 0.08, -0.06) - chest).normalized()
 			_show_phone(chest, Basis.looking_at(-to, Vector3.UP))
