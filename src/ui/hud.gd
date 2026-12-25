@@ -19,6 +19,7 @@ const Hints := preload("res://src/ui/hints.gd")
 const PhoneHud := preload("res://src/ui/phone_hud.gd")
 const Pause := preload("res://src/ui/pause.gd")
 const Wardrobe := preload("res://src/ui/wardrobe.gd")
+const Smithy := preload("res://src/ui/smithy.gd")
 const SHOW := ["full", "less", "none"]
 
 var gun := Gun.new()
@@ -36,6 +37,7 @@ var dip := DipDial.new()
 var theft := TheftHud.new()
 var hints := Hints.new()
 var wardrobe := Wardrobe.new()
+var smithy := Smithy.new()
 var phone := PhoneHud.new()
 var pause := Pause.new()
 var _bare := false
@@ -43,7 +45,7 @@ var _bare := false
 
 func _ready() -> void:
 	pause.hints = hints
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, story, hints, big, phone, wardrobe, pause]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, story, hints, big, phone, wardrobe, smithy, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):

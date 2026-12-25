@@ -113,7 +113,7 @@ static func reach(gun: String, kit: PackedByteArray, what: String) -> Vector2:
 		return Vector2.ZERO
 	var p := part(gun, kit, "sight" if what == "front" else what)
 	var own := float(s.at[1])
-	if not s.has("rail") or not p.has("half") or not (p.mount as Array).has("rail"):
+	if not s.has("rail") or not p.has("half") or not (p.mount as Array).any(func(m: String) -> bool: return m in ["rail", "top"]):
 		return Vector2(own, own)
 	var half := float(p.half)
 	var back := float(s.rail[0]) - half

@@ -274,6 +274,8 @@ func _ready() -> void:
 	if lifecycle != null:
 		people.marks = lifecycle.marks
 	hud.wardrobe.clothes = clothes
+	hud.smithy.wanted.connect(smith.ask)
+	hud.smithy.clicked.connect(func(what: String) -> void: guns.sound.tick("dry" if what == "tick" else what, -14.0 if what == "tick" else -8.0, 1.7 if what == "tick" else 1.0))
 	hud.wardrobe.tried.connect(people.try_on)
 	clothes.noted.connect(hud.story.note)
 	clothes.changed.connect(func(id: int) -> void:
@@ -564,7 +566,7 @@ func _process(delta: float) -> void:
 func _hold_phone(delta: float, me: Body) -> void:
 	var p := hud.phone
 	var can := me.mode in [Body.Mode.GROUND, Body.Mode.REST, Body.Mode.COVER, Body.Mode.RIDE, Body.Mode.AIR] and me.health > 0.0 and me.wire <= 0.0
-	var busy := hud.pause.visible or hud.wardrobe.visible or hud.big.visible
+	var busy := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.big.visible
 	phone.money = minds.money if minds != null else 0
 	if p.on():
 		if not can or busy or me.arms_full() or Controls.hit("phone"):
@@ -597,7 +599,8 @@ func _cover() -> void:
 ## The outer layer off and on, or the wardrobe where there is one.
 func _dress(me: Body) -> void:
 	var w := hud.wardrobe
-	hud.bare(w.visible)
+	_work_on_guns(me)
+	hud.bare(w.visible or hud.smithy.visible)
 	if w.visible:
 		w.money = minds.money if minds != null else 0
 		if clothes.place(me) != w.place or hud.pause.visible:
@@ -611,6 +614,17 @@ func _dress(me: Body) -> void:
 		w.money = minds.money if minds != null else 0
 		w.turn = cam.best_mirror(me, people.own().position)
 		w.open(p, String(r.of.name) if r != null else ("WARDROBE" if p == Clothes.Place.HOME else "IN THE TRUNK"), Clothes.stock(r) if r != null else [])
+
+
+## The gun in hand on the table, or between the hands where there is none.
+func _work_on_guns(me: Body) -> void:
+	var s := hud.smithy
+	var c: Dictionary = me.arms.carried[me.arms.cur]
+	if s.visible:
+		if hud.pause.visible or me.health <= 0.0 or controls.riding or s.slot != me.arms.cur or String(c.get("gun", "")) != s.gun or s.bench and not smith.bench(me):
+			s.shut()
+	elif Controls.hit("smith") and Engine.get_process_frames() - s.shut_at > 2 and not controls.riding and not controls.mapping and me.arms.armed() and Kit.has(me.arms.gun()) and me.arms.loading <= 0.0 and me.health > 0.0:
+		s.open(me.arms.cur, me.arms.gun(), me.arms.kit(), smith.bench(me))
 
 
 ## The phone held on a car: focus, and the car in the middle of the picture.
@@ -902,7 +916,7 @@ func _choose(me: Body) -> void:
 
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
-	var out := hud.pause.visible or hud.wardrobe.visible
+	var out := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible
 	Controls.away = out or hud.phone.writing()
 	if DisplayServer.get_name() != "headless":
 		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
@@ -1175,6 +1189,8 @@ func _tell_car(delta: float, me: Body) -> void:
 	if _near != 0 and (pockets == null or pockets.mine.is_empty()):
 		_talk_prompts(list)
 	elif not controls.riding:
+		if me.arms.armed() and Kit.has(me.arms.gun()) and smith.bench(me):
+			list.append({"act": "smith", "text": "GUNSMITH", "hold": false, "at": Vector2.INF})
 		var where := clothes.place(me)
 		if where != Clothes.Place.NONE:
 			var g := clothes.handle(where, me)

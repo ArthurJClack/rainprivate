@@ -241,7 +241,7 @@ func command() -> Cmd:
 	c.stance = stance
 	c.slot = slot
 	if not wheel and not mapping:
-		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP], ["sling", Cmd.H.SLING]]:
+		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP], ["sling", Cmd.H.SLING], ["select", Cmd.H.SELECT], ["lamp", Cmd.H.LIGHT]]:
 			if held(a[0]):
 				c.hands |= int(a[1])
 		if use_loads and not away and Input.is_joy_button_pressed(0, JOY_BUTTON_X):

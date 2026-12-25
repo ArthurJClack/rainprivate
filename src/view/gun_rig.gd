@@ -207,8 +207,7 @@ func animate(delta: float, a: Arms, looking: float) -> void:
 		m.visible = gone < 0.98
 	if _lamp != null:
 		_lamp.visible = a.lit
-	if _view != null:
-		_look_through(looking)
+	look(looking)
 
 
 ## 0 .. 1: how far the fore-end is pulled, after a shot.
@@ -235,7 +234,10 @@ func _spin(k: String, y: float, by: float, z: float) -> void:
 		(_part[k] as Node3D).transform = Transform3D(r, Vector3(0, y, z) - r * Vector3(0, y, 0))
 
 
-func _look_through(looking: float) -> void:
+## 0 .. 1: how far the eye is behind the glass.
+func look(looking: float) -> void:
+	if _view == null:
+		return
 	var m: ShaderMaterial = _glass.material_override
 	var on := looking > 0.05
 	if on != (_view.render_target_update_mode == SubViewport.UPDATE_ALWAYS):
