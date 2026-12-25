@@ -10,6 +10,7 @@ const SHELL_BEVEL := 0.05
 const CABIN_TAPER_X := 0.9
 const CABIN_TAPER_Z := 0.78
 const CABIN_BEVEL := 0.12
+const GUARD := 0.82                 # x the tire's radius: the highest step it gets up
 
 
 static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
@@ -28,6 +29,41 @@ static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
 		cs.set_meta(&"new", (cs.shape as ConvexPolygonShape3D).points)
 		car.add_child(cs)
 	car.set_meta(&"shapes", made)       # what a bullet finds
+
+
+## What a tire can't climb it runs into. The wheels are rays, and rays step onto a 45 cm block in no time, which threw
+## trucks over; so in front of each front tire and behind each rear one sits a bar that reaches down to what a tire gets up.
+static func guards(car: Node3D, spec: Dictionary) -> void:
+	var made: Array = car.get_meta(&"shapes")
+	var low := INF
+	var wide := INF
+	for c: Dictionary in spec.boxes:
+		wide = float(c.size[0]) if float(c.offset[1]) - float(c.size[1]) * 0.5 < low else wide
+		low = minf(low, float(c.offset[1]) - float(c.size[1]) * 0.5)
+	for s: Dictionary in [spec.front, spec.rear]:
+		var r := float(s.radius)
+		var ground := float(s.position[1]) - (float(s.max_length) - float(s.comp0)) - r
+		var bottom := ground + r * GUARD
+		var top := low + SHELL_LIFT + 0.08
+		if top - bottom < 0.06:
+			continue
+		var way := signf(float(s.position[2]))
+		var box := BoxShape3D.new()
+		box.size = Vector3(minf(absf(float(s.position[0])) * 2.0 + float(s.width), wide) * 0.92, top - bottom, r * 0.3)
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		cs.position = Vector3(0, (top + bottom) * 0.5, float(s.position[2]) + way * r * 0.85)
+		car.add_child(cs)
+		made.append("sheet_metal")
+		if not car.has_meta(&"guards"):
+			car.set_meta(&"guards", [])
+		(car.get_meta(&"guards") as Array).append(cs)
+
+
+## A copy of somebody else's car goes where its driver says it is, whatever stands there: the bars would only hold it back.
+static func guard(car: Node3D, on: bool) -> void:
+	for cs: CollisionShape3D in car.get_meta(&"guards", []):
+		cs.disabled = not on
 
 
 ## The hulls as a crash left them. moved(point) -> how far it was pushed; none: as new.

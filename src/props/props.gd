@@ -657,8 +657,13 @@ func _jets() -> void:
 				l.body.apply_impulse(Vector3.UP * minf(l.body.mass * 0.9, 45.0), Vector3(0.05, 0, 0))
 		if cars != null:
 			for r: Cars.Row in cars.near_:
-				if r.car != null and cars.ours(r) and r.at.distance_to(at) < 3.0:
-					r.car.apply_impulse(Vector3.UP * 260.0, world.from_world(at.x, at.y, at.z) - r.car.position)
+				if r.car == null or not cars.ours(r) or r.at.distance_to(at) > 4.0:
+					continue
+				# Only what is right over it, and less than a car weighs on one wheel: it rocks, it doesn't take off.
+				var p := r.car.transform.affine_inverse() * world.from_world(at.x, at.y, at.z)
+				var box: AABB = r.car.body_box()
+				if absf(p.x) < box.size.x * 0.5 and absf(p.z) < box.size.z * 0.5 and r.car.basis.y.y > 0.8:
+					r.car.apply_impulse(Vector3.UP * 85.0, r.car.basis * p)
 
 
 # -------------------------------------------------------------------------------------------------------------- carrying

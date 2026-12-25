@@ -22,6 +22,7 @@ const KEYS := {"SPACE": "SPACE", "ESCAPE": "ESC", "UP": "up", "DOWN": "down", "L
 const ROUND := ["A", "B", "X", "Y", "cross", "circle", "square", "triangle"]
 const ARROWS := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
 
+static var _of := 0                    # Controls.changed then
 static var _caps: Dictionary = {}      # act -> [key cap, pad cap], from the input map
 
 var clear := Rect2()                   # px: what is down there already (the car's dash)
@@ -54,6 +55,9 @@ func _whose() -> void:
 
 ## What is on the button for an action: a word, or the name of a shape.
 static func cap(act: String, pad: bool, sony: bool = false) -> String:
+	if _of != Controls.changed:
+		_of = Controls.changed
+		_caps.clear()
 	if not _caps.has(act):
 		var key := ""
 		var joy: Array = ["", ""]
