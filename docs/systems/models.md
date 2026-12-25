@@ -5,6 +5,7 @@ What stands about in the street and in rooms, what lies on shelves and the signs
     py tools/blender/build.py                    every one of them (some minutes)
     py tools/blender/build.py bench "chair.*"    just these; --jobs 3 leaves the PC something
     py tools/blender/preview.py out.jpg furniture/chair "signs/.*" --cols 6 --size 1800     a picture; --lod 2, --night, --back, --seat 1 for a car from the driver's seat
+    py tools/blender/preview.py out.jpg --gun foundry_15+holo+can_rifle    a gun with parts on it
     py tools/blender/preview.py --unpack chair   build/chair.glb, to open in any program
 
 - `tools/blender/models/*.py`: one function per thing, `@model("furniture", "chair", 6)`, called with a Kit and which of the six it is.
@@ -29,9 +30,15 @@ shines, color = tint, its alpha = light that gets there. Material names say what
 | cabins | -z, the car's own zero | `src/view/car_view.gd`, by the car's id. The dials are drawn by `src/view/car_mesh.gd` in the opening left for them |
 | rims | faces the driver, hub at the origin | same, the steering wheel |
 | signs | +z, middle of the back at the origin | nobody yet: `<brand>` goes over the shop front, `<brand>_2` hangs out from the wall and is read from both sides |
+| guns | -z, the grip at the origin; a part has its zero where data/gunsmith.json puts it | `src/view/gun_mesh.gd`: `<gun>`, `<part>`, and `<gun>__slide` and so on for what moves by itself (slide, bolt, charge, pump, mag, trigger, hammer, cylinder), `<sight>__front` for the second half of one |
 
 A prop whose versions differ in shape is one id each, since each has its own box: `tires`, `tires__stack`. `tools/blender/prop_rows.py`
 writes the rows a new prop needs in data/props.json.
 
 Something without a model is drawn from its boxes, so data can come first. What's still to be made: `docs/assets/wishlist.txt`
 (`py tools/blender/wishlist.py` counts what is there).
+
+A gun model is one surface, `kit`: `gun_mesh.gd` sews all of a gun's parts into one mesh, the finest level for our own hands and the
+bench, the second for everybody else's. It has to fill the boxes of its row, or hands, bores and glass end up beside it.
+
+What the models cost: `godot --path . res://tools/perf/places.tscn` walks through a street, two shops, a bar and a home without a frame limit.
