@@ -345,7 +345,14 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 	if e.piece != t.piece:
 		if not t.piece.turn and t.path.is_empty():
 			t.errand = {}              # missed it
-		return PULL
+			return PULL
+		# It may be just round the corner, too close to begin with the brakes there.
+		var before := INF
+		if t.piece.turn and t.piece.to == e.piece:
+			before = t.piece.length - t.s
+		elif t.turn != null and t.turn.to == e.piece:
+			before = t.piece.length - t.s + t.turn.length
+		return _follow(v, 0.0, before + float(e.s) + GAP - 0.4) if before + float(e.s) < 90.0 else PULL
 	var left_: float = float(e.s) - t.s
 	if left_ < -2.0 or t.side > 0.6 and (left_ < 2.5 or not e.kind in ["tow", "fix", "cop"]):
 		t.errand = {}

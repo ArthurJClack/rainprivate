@@ -67,7 +67,14 @@ func look() -> void:
 	var left: Array = []
 	var idle := 0
 	var sunk: Array[int] = []
+	var boats := {}
 	for r: Cars.Row in cars.rows.values():
+		if Cars.Models.boat(r.model):
+			if r.riders.is_empty() and float(r.kept.get("fill", 0.0)) > 0.95 and _off(r.at) > 25.0:
+				sunk.append(r.id)
+			else:
+				boats[r.model] = int(boats.get(r.model, 0)) + 1
+			continue
 		if Cars.Models.trailer(r.model) and r.at.y > Sea.level - 3.0:
 			continue                   # it stands wherever it was left
 		if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
@@ -97,6 +104,24 @@ func look() -> void:
 			break                          # one at a time
 	if idle < roundi(_want * 0.9):
 		_bring()
+	_launch(boats)
+
+
+## For every boat that went down another one lies at the docks, once nobody is there to see it come.
+func _launch(have: Dictionary) -> void:
+	for id: String in Cars.Models.boats():
+		if int(have.get(id, 0)) >= int(Cars.Models.row(id).boat.stands):
+			continue
+		var dice := Game.state.rng.stream("boats")
+		var all := Cars.Berths.all(players.spots.data.get("docks", []))
+		if all.is_empty():
+			return
+		var b: Dictionary = all[dice.randi() % all.size()]
+		var at: Vector3 = Cars.Berths.lay(b, Cars.Models.row(id).shape)[0]
+		if _alone(at) and cars.rows.values().all(func(r: Cars.Row) -> bool: return not Cars.Models.boat(r.model) or Vector2(r.at.x - at.x, r.at.z - at.z).length() > 7.0):
+			cars.moor(id, b, dice)
+			brought += 1
+		return
 
 
 ## On its roof, without a wheel or with an engine that is done.

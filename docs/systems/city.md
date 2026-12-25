@@ -31,7 +31,7 @@ The two bridges to the port open for ships (`src/world/drawbridge.gd`, places.js
 with `span` [x, z, r] has no road there: the two moving halves lie in the gap. The host rings the bell every 4 to 9 minutes, the arms come down,
 `traffic.close()` holds the lanes, and it waits up to a minute for whoever is still on it. Everybody works out the tilt from the tick it began.
 What lies around a house on a lawn (paths, hedges, fences, beds, sheds, laundry) is `src/bake/garden.gd`, by the house's own seed. A lot with
-`through` has a ramp over its back and gets no backyard. Poles and wires: `city.gd _wires()`, clear of the ramps.
+`through` has a ramp over its back and gets no backyard. Power poles: `city.gd _wires()`, clear of the ramps; they break and their wires fall (docs/systems/props.md).
 
 Tests: `city_bake` (every lane, sidewalk, door and ladder, everything connected, the same bake twice, a change that writes only its own cells,
 sizes) and `city_life` (a save that moves in, traffic, people and patrols all over town). Pictures: `shots.tscn -- city_west city_port ...`.

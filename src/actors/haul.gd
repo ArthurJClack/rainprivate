@@ -117,9 +117,9 @@ func trunk(b: Body, full: bool) -> int:
 			continue
 		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not Loads.in_the_open(r.model):
 			continue
-		var p := r.xf() * Loads.behind(r.model)
+		var p := Loads.reach_at(r, b.at())
 		var d := Vector2(p.x - b.at().x, p.z - b.at().z).length()
-		if d < least and absf(p.y - b.at().y) < 1.2:
+		if d < least and absf(p.y - b.at().y) < (1.2 if not Cars.Models.boat(r.model) else 2.0):
 			least = d
 			best = r.id
 	return best

@@ -1282,17 +1282,16 @@ func _street_life(p: Dictionary) -> void:
 					_heap(at, r)
 
 
-## Poles along the streets with houses, and what hangs between them.
+## Poles along the streets with houses: things that can be run over. The wires between them hang themselves (src/view/power_view.gd),
+## from each one to the one before it in the list if it says 1.
 func _wires(p: Dictionary) -> void:
 	if not d.get("trees", false) or String(d.dress) != "calm":
 		return
-	const POLE := Color(0.105, 0.080, 0.060)
-	const WIRE := Color(0.012, 0.012, 0.013)
 	var r := RandomNumberGenerator.new()
 	r.seed = Rng.mix(int(d.seed), "wires")
 	for i in (d.avenues as Array).size():
 		var a: Dictionary = d.avenues[i]
-		var x := float(a.x) + (float(a.width) * 0.5 + 0.35) * (1.0 if i % 2 == 0 else -1.0)
+		var x := float(a.x) + (float(a.width) * 0.5 + 0.5) * (1.0 if i % 2 == 0 else -1.0)
 		var y := float(a.y) + LIFT
 		var before := Vector3.INF
 		var z := float(d.streets[0].z) + 19.0
@@ -1303,20 +1302,8 @@ func _wires(p: Dictionary) -> void:
 			z = at.z + 36.0
 			if at.z > float(d.streets[-1].z) - 9.0:
 				break
-			_box("paint", Vector3(0.26, 9.6, 0.26), at + Vector3.UP * 4.6, POLE, Basis(Vector3.UP, 0.4), Merge.Class.BUILDINGS)
-			_box("paint", Vector3(2.3, 0.12, 0.1), at + Vector3.UP * 8.9, POLE * 1.2, Basis(), Merge.Class.BUILDINGS)
-			for k: float in [-1.0, -0.4, 0.4, 1.0]:
-				_box("glow", Vector3(0.07, 0.14, 0.07), at + Vector3(k, 9.03, 0), Color(0.16, 0.2, 0.2), Basis(), Merge.Class.PROPS)
-			if r.randf() < 0.35:           # a transformer
-				_box("paint", Vector3(0.5, 0.95, 0.5), at + Vector3(0.0, 7.6, 0.42), Color(0.27, 0.29, 0.29), Basis(), Merge.Class.BUILDINGS)
-			if before != Vector3.INF and at.z - before.z < 75.0:
-				for w: Array in [[-1.0, 9.1, 0.7], [-0.4, 9.1, 0.75], [0.4, 9.1, 0.72], [1.0, 9.1, 0.7], [0.0, 6.6, 0.95]]:
-					var was := before + Vector3(w[0], w[1], 0)
-					for q in range(1, 7):  # it hangs
-						var t := q / 6.0
-						var to := before.lerp(at, t) + Vector3(w[0], float(w[1]) - float(w[2]) * 4.0 * t * (1.0 - t), 0)
-						_box("glow", Vector3(0.022, 0.022, was.distance_to(to)), (was + to) * 0.5, WIRE, Basis.looking_at(to - was), Merge.Class.BUILDINGS)
-						was = to
+			_prop("powerpole_can" if r.randf() < 0.35 else "powerpole", at, 0.0)
+			(s.places.props[-1] as Array).append(1 if before != Vector3.INF and at.z - before.z < 75.0 else 0)
 			before = at
 
 

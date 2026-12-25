@@ -80,6 +80,11 @@ func read(delta: float, r: Cars.Row, cold_out: bool = false) -> void:
 			["siren", r.windows & 32 != 0], ["beacon", r.windows & 64 != 0], ["cold", cold_out], ["gearbox", box != null and float(box.get(&"oil_c")) > OILY], ["trailer", r.tows != 0 or r.decked != 0]]:
 		if bool(l[1]) or _bulbs > 0.0 and runs and l[0] in ["engine", "oil", "battery", "temp", "handbrake"]:
 			lamps[l[0]] = true
+	if c is Cars.Boat:                 # its engine hangs outside: none of a car's lamps mean anything here
+		for l: String in ["oil", "battery", "temp", "handbrake", "flat", "gearbox", "slip"]:
+			lamps.erase(l)
+		if (c as Cars.Boat).fill > 0.04:
+			lamps["bilge"] = true
 	if pedal:
 		lamps.erase("battery")
 		lamps.erase("oil")

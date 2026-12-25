@@ -407,7 +407,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				else:
 					_out = move_toward(_out, float(look.get("side", 0.0)), delta * 5.0)
 					_hangs(delta, look)
-					_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall)
+					_ride(delta, float(look.way), look.get("wheel", {}), float(look.get("room", 9.0)) / tall, float(look.get("perch", 0.0)) / tall)
 				if int(look.gesture) == 13 and not look.has("bike"):            # both hands under the dash
 					for side in 2:
 						var s := -1.0 if side == 0 else 1.0
@@ -1063,7 +1063,7 @@ func _buckle() -> void:
 		part.transform = Transform3D(Basis(x, way * 1.04, x.cross(way).normalized()), (from[i] + from[i + 1]) * 0.5)
 
 
-func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
+func _ride(delta: float, t: float, wheel: Dictionary, room: float, perch: float = 0.0) -> void:
 	var k := smoothstep(0.3, 0.95, t)
 	var duck := sin(clampf((t - 0.15) / 0.8, 0.0, 1.0) * PI)
 	var over := maxf(0.25 + SITTING - room, 0.0)
@@ -1075,7 +1075,7 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 		var s := -1.0 if side == 0 else 1.0
 		# One leg goes in first.
 		var u := smoothstep(0.25, 0.7, t) if side == 0 else smoothstep(0.5, 0.95, t)
-		var foot := Vector3(s * 0.11, ANKLE, 0.0).lerp(Vector3(s * 0.12, ANKLE + 0.03, -0.70), u)
+		var foot := Vector3(s * 0.11, ANKLE, 0.0).lerp(Vector3(s * (0.12 + 0.12 * perch), ANKLE + 0.03 - perch, -0.70 + 0.55 * perch), u)
 		foot.y += 0.28 * sin(u * PI)
 		_leg(side, foot, 0.45 * u, Vector3(s * 0.25, 1, -0.5))
 		if wheel.is_empty() or t < 0.8:
@@ -1087,6 +1087,8 @@ func _ride(delta: float, t: float, wheel: Dictionary, room: float) -> void:
 		var a := clampf(float(wheel.turn), -1.15, 1.15)      # past that it slides through the hands
 		var at := Basis(Vector3.RIGHT, -float(wheel.tilt)) * (Vector3(cos(a - s * 0.12), -sin(a - s * 0.12), 0.12) * s * float(wheel.radius))
 		at = (wheel.at as Vector3) + at
+		if wheel.has("grips"):
+			at = wheel.grips[side]
 		if side == 1:
 			if int(wheel.gear) != _gear:
 				_gear = int(wheel.gear)

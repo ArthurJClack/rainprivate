@@ -11,7 +11,11 @@ uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 murk : source_color = vec3(0.045, 0.115, 0.105);      // what the water itself scatters back
 uniform vec3 takes = vec3(0.62, 0.24, 0.20);                       // of the light, per m
 uniform float mirror = 1.0;            // 0: only the sky is reflected
-uniform vec4 wakes[8];                 // x, z, m wide, how strong
+uniform vec4 wakes[12];                // x, z, m wide, how strong
+uniform int dry = 0;                   // boats near by: there is no sea in them. See hulls() in sea_view.gd
+uniform vec4 dry_in[24];
+uniform vec4 dry_size[8];
+uniform vec4 dry_rail[8];
 varying vec3 wp;
 varying float flat_;
 
@@ -60,7 +64,33 @@ float froth(vec2 p) {
 	return smoothstep(0.28, 0.72, a * 0.75 + b * 0.35);
 }
 
+// The same lines as plan() and rail() in src/vehicles/boat/boat.gd.
+bool aboard(vec3 p) {
+	for (int i = 0; i < dry; i++) {
+		vec4 q = vec4(p, 1.0);
+		vec3 a = vec3(dot(dry_in[i * 3], q), dot(dry_in[i * 3 + 1], q), dot(dry_in[i * 3 + 2], q));
+		vec4 s = dry_size[i];
+		float t = (a.z - s.y) / (s.z - s.y);
+		if (t < 0.0 || t > 0.995 || abs(a.x) > s.x) {
+			continue;
+		}
+		float w = s.x * (1.0 - pow(clamp((0.52 - t) / 0.52, 0.0, 1.0), 2.3) - 0.10 * smoothstep(0.6, 1.0, t));
+		float keel = s.w * 1.6 * pow(1.0 - min(t / 0.3, 1.0), 2.0);
+		float top = mix(dry_rail[i].x, dry_rail[i].y, smoothstep(0.0, 0.6, t));
+		float h = (a.y - keel) / s.w;       // 1: as high as the waterline
+		vec2 g = dry_rail[i].zw;
+		float share = h < 0.5 ? g.x * h * 2.0 : (h < 1.0 ? mix(g.x, g.y, h * 2.0 - 1.0) : mix(g.y, 1.0, clamp((a.y - keel - s.w) / max(top - keel - s.w, 0.01), 0.0, 1.0)));
+		if (h > 0.0 && a.y < top && abs(a.x) < w * share * 0.98 - 0.015) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void fragment() {
+	if (dry > 0 && aboard(wp)) {
+		discard;
+	}
 	float d = length(VERTEX);
 	bool below = !FRONT_FACING;
 	vec3 w = waves(wp.xz, max(d * 0.03, 0.4));
@@ -75,7 +105,7 @@ void fragment() {
 		slope += rings(wp.xz, air.w) * 0.16 * (1.0 - smoothstep(10.0, 30.0, d));
 	}
 	float churn = 0.0;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 12; i++) {
 		vec4 k = wakes[i];
 		if (k.w > 0.0) {
 			vec2 to = wp.xz - k.xy;

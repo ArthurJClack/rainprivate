@@ -288,7 +288,7 @@ func _find(b: Body) -> Dictionary:
 	for r: Cars.Row in cars.near_:
 		if r.at.distance_squared_to(at) > 22.0 or r.trip != null or r.npc or r.vel.length() > 0.4 or r.car == null:
 			continue
-		var bike := Models.bike(r.model)
+		var bike := Models.open(r.model)
 		if Models.trailer(r.model):
 			continue
 		if Basis(r.q).y.y < 0.6 and not bike:

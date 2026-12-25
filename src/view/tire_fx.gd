@@ -11,7 +11,7 @@ const CarView := preload("res://src/view/car_view.gd")
 const Surfaces := preload("res://src/world/surfaces.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
 const Cost := preload("res://src/core/cost.gd")
-const PUFFS := 420
+const PUFFS := 640
 const STRIPS := 900
 const STEP := 0.45                 # m, how long one strip gets
 const SLIDES := 1.8                # m/s of slip from which rubber stays on the road
@@ -85,7 +85,7 @@ func update(delta: float, cam: Camera3D) -> void:
 	_ink.set_shader_parameter("now", _time)
 	for id: int in fleet.near:
 		var r: Cars.Row = fleet.cars.rows.get(id)
-		if r != null and r.car != null:
+		if r != null and r.car != null and not Cars.Models.boat(r.model):
 			_car(delta, r, fleet.near[id])
 	for id: int in _trails.keys():
 		if not fleet.near.has(id):
@@ -244,7 +244,8 @@ func _hit(r: Cars.Row, dv: float, at: Vector3) -> void:
 		return
 	var p := world.from_world(at.x, at.y, at.z)
 	var here := world.global_transform * p
-	_spark(here, r.vel * 0.4, clampi(int(dv * 2.0), 3, 26))
+	if not Cars.Models.boat(r.model):
+		_spark(here, r.vel * 0.4, clampi(int(dv * 2.0), 3, 26))
 	for i in clampi(int(dv * 0.8), 1, 9):
 		_puff(here + _any(0.3), r.vel * 0.2 + _any(1.2) + Vector3.UP * 0.4, Color(0.34, 0.33, 0.31, 0.3), 0.25, 1.3, _dice.randf_range(0.6, 1.2), 0.0)
 
@@ -256,6 +257,11 @@ func _spark(at: Vector3, vel: Vector3, n: int) -> void:
 
 func _any(k: float) -> Vector3:
 	return Vector3(_dice.randf_range(-k, k), _dice.randf_range(-k, k) * 0.5, _dice.randf_range(-k, k))
+
+
+## For whoever else throws something up: src/view/skiffs_view.gd.
+func puff(at: Vector3, vel: Vector3, c: Color, size: float, grow: float, life: float, fall: float, hard: float = 0.0) -> void:
+	_puff(at, vel, c, size, grow, life, fall, 0.0, hard)
 
 
 ## at, vel: global. grow: m it gets wider by, life: s, fall: share of gravity, less than 0 rises.

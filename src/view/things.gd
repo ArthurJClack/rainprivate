@@ -63,6 +63,7 @@ var kinds: Array[Kind] = []
 var by_id: Dictionary = {}
 var pieces: Array[Piece] = []
 var crooked: Dictionary = {}       # number -> Crooked
+var dark: Dictionary = {}          # lamps without power: src/view/power_view.gd
 var _piece_mm: MultiMesh
 var _next := 0
 var _turn := 0
@@ -249,7 +250,14 @@ func _news(i: int) -> void:
 
 ## A lamp that is up and lit, and where anything is, local.
 func stands(i: int) -> bool:
-	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) == 0 and props.lean(i) < Poles.DARK
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) == 0 and props.lean(i) < Poles.DARK and not dark.has(i)
+
+
+## These lamps have no power, and all others do.
+func unplug(lamps: Dictionary) -> void:
+	for i: int in lamps.keys() + dark.keys():
+		_news(i)
+	dark = lamps
 
 
 ## Where the point p of a thing is, bent or not. Local.
@@ -365,7 +373,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 				mm.set_instance_color(n, Color.WHITE)
 			k.slot[i] = n
 			n += 1
-		if k.pools != null and (not known or stands(i)):
+		if k.pools != null and ((not known and not dark.has(i)) or stands(i)):
 			var p: Array = props.list[i]
 			var half := float(k.row.pool[1])
 			var mid := xf * Vector3(0, 0, float(k.row.pool[0]))
@@ -404,7 +412,7 @@ func shines(i: int) -> float:
 
 
 func _shine(k: Kind, i: int) -> void:
-	var how := lamps.now(i) if lamps != null and lamps.all.has(i) else (Materials.night_now if stands(i) else 0.0)
+	var how := 0.0 if dark.has(i) else lamps.now(i) if lamps != null and lamps.all.has(i) else (Materials.night_now if stands(i) else 0.0)
 	var c := Lamps.color(lamps.all[i], how) if lamps != null and lamps.all.has(i) else Lamps.WARM
 	_shines[i] = how
 	var burns := Color(c.r * how, c.g * how, c.b * how)

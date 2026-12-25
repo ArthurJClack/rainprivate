@@ -311,8 +311,19 @@ static func behind(model: String) -> Vector3:
 	return Vector3(0, -float(s.ride), float(s.back) + 0.5)
 
 
+## Where to stand to reach what is in it, in the world: a boat over either side, from the dock.
+static func reach_at(r: Cars.Row, at: Vector3) -> Vector3:
+	if not Models.boat(r.model):
+		return r.xf() * behind(r.model)
+	var s: Dictionary = Models.row(r.model).shape
+	var p := r.xf().affine_inverse() * at
+	return r.xf() * Vector3((1.0 if p.x > 0.0 else -1.0) * (float(s.width) * 0.5 + 0.35), 0.45, clampf(p.z, float(s.bed[0]), float(s.bed[1])))
+
+
 static func middle_of(model: String) -> Vector3:
 	var s: Dictionary = Models.row(model).shape
+	if Models.boat(model):
+		return Vector3(0, float(Models.row(model).boat.floor) + 0.2 - float(s.ride), (float(s.bed[0]) + float(s.bed[1])) * 0.5)
 	var from := float(s.bed[0]) if s.has("bed") else (float(s.back) - 1.6 if s.has("cargo") else maxf(float(s.deck[0]), float(s.back) - 1.1))
 	return Vector3(0, float(s.tail) - float(s.ride) - 0.35, (from + float(s.back)) * 0.5)
 
@@ -398,9 +409,11 @@ func near(b: Body, reach: float = REACH) -> int:
 			continue
 		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not in_the_open(r.model):
 			continue
-		var p := r.xf() * behind(r.model)
+		if street and Models.boat(r.model):
+			continue
+		var p := reach_at(r, at)
 		var d := Vector2(p.x - at.x, p.z - at.z).length()
-		if d < least and absf(p.y - at.y) < 1.2 and (not street or props.ties.slot(r.id, b.holds - 1) != null):
+		if d < least and absf(p.y - at.y) < (1.2 if not Models.boat(r.model) else 2.0) and (not street or props.ties.slot(r.id, b.holds - 1) != null):
 			least = d
 			best = r.id
 	return best
@@ -418,7 +431,7 @@ func word(b: Body, car: int) -> String:
 	if b.holds == 0:
 		return "TAKE OUT " + String(Props.rows[row_of((manifest[car] as Array)[-1][0]).case].name)
 	var r: Cars.Row = cars.rows[car]
-	var part := "THE BED" if in_the_open(r.model) else ("THE VAN" if Models.row(r.model).shape.has("cargo") else "THE TRUNK")
+	var part := "THE BOAT" if Models.boat(r.model) else "THE BED" if in_the_open(r.model) else ("THE VAN" if Models.row(r.model).shape.has("cargo") else "THE TRUNK")
 	return "PUT IN " + part if fits_in(_goods(b.holds), car) else "NO ROOM IN " + part
 
 
@@ -445,6 +458,8 @@ func handle(car: int) -> Vector3:
 	if car < 0:
 		return props.middle(-car)
 	var r: Cars.Row = cars.rows[car]
+	if Models.boat(r.model):
+		return r.xf() * (middle_of(r.model) + Vector3(0, 0.3, 0))
 	return r.xf() * (middle_of(r.model) * Vector3(1, 1, 0) + Vector3(0, 0.3, float(Models.row(r.model).shape.back)))
 
 

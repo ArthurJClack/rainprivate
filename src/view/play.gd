@@ -4,6 +4,7 @@ extends Node3D
 
 const Lamplight := preload("res://src/view/lamplight.gd")
 const RooftopsView := preload("res://src/view/rooftops_view.gd")
+const PowerView := preload("res://src/view/power_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
@@ -87,6 +88,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const SkiffsView := preload("res://src/view/skiffs_view.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
 const Cries := preload("res://src/view/cries.gd")
@@ -208,6 +210,7 @@ var _scan_t := 0.0
 var beacons: Beacons
 var lamplight: Lamplight
 var rooftops: RooftopsView
+var power: PowerView
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
 var speech: Speech
@@ -240,6 +243,7 @@ var weather := Weather.new()
 var rain := Rain.new()
 var steps := Steps.new()
 var cries := Cries.new()
+var skiffs := SkiffsView.new()     # wakes, spray, dry insides
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
 var birds: Birds = null            # pigeons, gulls and crows
@@ -328,6 +332,11 @@ func _ready() -> void:
 	tire_fx.world = world
 	tire_fx.fleet = fleet
 	world.add_child(tire_fx)
+	skiffs.world = world
+	skiffs.fleet = fleet
+	skiffs.sea = sea
+	skiffs.fx = tire_fx
+	world.add_child(skiffs)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -449,6 +458,12 @@ func _ready() -> void:
 	things.lamps = lamps
 	things.guns = guns
 	world.add_child(things)
+	power = PowerView.new()
+	power.world = world
+	power.props = props
+	power.things = things
+	power.guns = guns
+	world.add_child(power)
 	lamplight = Lamplight.new()
 	lamplight.world = world
 	lamplight.things = things
@@ -778,7 +793,7 @@ func _process(delta: float) -> void:
 		var xf := fleet.drawn(me.ride)
 		if not _riding:
 			chase.start(controls, xf.basis.get_euler().y)
-		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
+		chase.leaning = me.aiming and not Cars.Models.open(r.model)
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"), cars.towing.tail(r))
 	else:
 		cam.step = own.phase()
@@ -788,18 +803,20 @@ func _process(delta: float) -> void:
 	_hands(delta, me, own, first)
 	sky.follow(cam.position)
 	_stir()
+	skiffs.update(delta, cam.global_position)
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	cries.update(delta, cam.global_position)
-	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
 	things.update(delta, cam.position)
+	power.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
 	rooftops.update(cam.position)
 	var lit: Array = []
@@ -992,14 +1009,14 @@ func _stir() -> void:
 				sea.stir(at, 1.3, clampf(0.15 + v * 0.3, 0.0, 0.9))
 	for id: int in cars.about:
 		var r: Cars.Row = cars.rows[id]
-		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0:
+		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0 and not Cars.Models.boat(r.model):      # those make waves of their own
 			sea.stir(r.at, 4.2, clampf(0.25 + r.vel.length() * 0.1, 0.0, 1.0))
 
 
 ## Rain and snow, but none in the car we sit in.
 func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 	var eye := get_viewport().get_camera_3d().position
-	if riding:
+	if riding and not Cars.Models.boat((cars.rows[me.ride] as Cars.Row).model):
 		var r: Cars.Row = cars.rows[me.ride]
 		var shape: Dictionary = Cars.Models.row(r.model).shape
 		var size := Vector3(float(shape.width), float(shape.height), float(shape.back) - float(shape.nose))
@@ -1498,8 +1515,9 @@ func _doing(me: Body) -> Dictionary:
 	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
 	add.call("story", story != null and bool(story.me.get("talk", false)))
 	var two := r != null and Cars.Models.bike(r.model)
-	add.call("drive", r != null and r.car != null and not two and not r.car.manual() and _seated > 0.0)
-	add.call("street", r != null and not two and town != null and r.car != null and _seated > 25.0 and r.vel.length() > 4.0)
+	var wet := r != null and Cars.Models.boat(r.model)
+	add.call("drive", r != null and r.car != null and not two and not wet and not r.car.manual() and _seated > 0.0)
+	add.call("street", r != null and not two and not wet and town != null and r.car != null and _seated > 25.0 and r.vel.length() > 4.0)
 	add.call("bike", two and r.car != null and _seated > 0.0)
 	add.call("bike_lean", two and r.car != null and _seated > 14.0 and r.vel.length() > 6.0)
 	add.call("pedal", two and r.car != null and _seated > 8.0 and Cars.Models.pedal(r.model) and not (r.car as Cars.Bike).row.shape.has("stand"))
@@ -1795,24 +1813,25 @@ func _tell_car(delta: float, me: Body) -> void:
 		if lock[0] != "" and me.way_t >= 1.0:
 			list.append({"act": "use", "text": lock[0], "hold": true, "fill": me.wire, "at": Vector2.INF})
 		var bike := Cars.Models.bike(r.model)
+		var boat := Cars.Models.boat(r.model)
 		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
 		var hook := cars.towing.seat_word(r)
 		if hook == "HITCH" or hook != "" and Controls.held("wheel"):
 			add.call("unhitch", hook)
-		if weather.gloomy and c.light_mode == 0:
+		if weather.gloomy and c.light_mode == 0 and not (boat and Cars.Models.pedal(r.model)):
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
 			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["radio", "RADIO"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
-				if bike and a[0] == "window" or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
+				if (bike or boat) and a[0] == "window" or boat and (a[0] in ["signal_left", "signal_right", "hazards", "handbrake"] or a[0] in ["lights", "horn"] and Cars.Models.pedal(r.model)) or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
 			if Cars.Models.row(r.model).shape.has("police"):
 				add.call("siren", "LIGHTS AND SIREN")
-			if not c.manual() and not bike:
+			if not c.manual() and not bike and not boat:
 				add.call("gear_up", "LEVER UP")
 				add.call("gear_down", "LEVER DOWN")
-			if life != null and not bike:
+			if life != null and not bike and not boat:
 				add.call("stash", "GLOVEBOX")
 			if Life.trouble(r) != "":
 				add.call("say_1", "CALL ROADSIDE HELP, $60")
@@ -1849,7 +1868,7 @@ func _tell_car(delta: float, me: Body) -> void:
 	car_hud.beside = hud.small.rect().end.x
 	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
-	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
+	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) and not Cars.Models.pedal(r.model) else 0, car_hud)
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
 
@@ -1930,7 +1949,7 @@ func _guide(r: Cars.Row, me: Body) -> void:
 	small.night = weather.gloomy
 	small.left = lookout.left if lookout.way.size() > 1 else 0.0
 	small.takes = lookout.guide.takes(lookout.left) if small.left > 0.0 else 0.0
-	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) else 0.0
+	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) and not Cars.Models.boat(r.model) else 0.0
 	small.next = lookout.guide.next(lookout.left) if r != null and small.left > 0.0 and bool(Settings.value("map/turns")) else {}
 	small.needed = small.left > 0.0 or police != null and int(police.me.get("heat", 0)) > 0 or hud.big.visible
 	if small.device == "" or small.left <= 0.0:
