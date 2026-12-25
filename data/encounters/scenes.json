@@ -1,0 +1,312 @@
+{
+	"_schema": "Small things that happen near players (src/encounters/encounters.gd, docs/systems/encounters.md). every = [least, most] s between two for one player, first = s until the first. scenes: a row each. weight = how often, hours = when, h of the day (past 24 = into the night), purse = $ in play, cash = least the player has on them, share + most = purse as a share of that, on_foot = only near somebody who walks, wake = m a player has to come close before it begins (0 = at once), mark = a dot on the map, goal = hospital: where a ride goes. cast: role -> who can play it: traits [least, most], age, idle = without a job, near = m from the first one, bad = whoever hurts them did a good thing. beats: what goes on, `start` first. do = effects, say = [role, which of says], set = role -> what they do from now on ([verb, whom (a role, you, loot), ...]: stand (pose), go (how near, run), follow (how near, pose), aim, fight (gun, fists), away, stroll, sway, board, door), offers = what a player beside `role` can say ({sum}: the purse; cost $ or purse; ride = from a car with a free seat, on_foot = not from one), on = event -> next beat, or [[weight, beat], ...]; '' = nothing, end = over. time: [s, next], near role: [m, next]. always = `on` for every beat that doesn't say otherwise. events: time, near, far, there (they got where they were going), hit, down, dead, scared (a gun on them, or shots), gone, over and won (a fight), calm, taunt, provoke, greet (hold T), took (a player has the money), lost (somebody else has), loot (it lies there: asked at once), aboard, arrived, left.",
+	"every": [150, 290],
+	"first": 75,
+	"at": [24, 56],
+	"scenes": {
+		"mugging": {
+			"weight": 3.0,
+			"hours": [17, 30],
+			"purse": [40, 190],
+			"mark": true,
+			"cast": {"robber": {"brave": [0.45, 1], "honest": [0, 0.5], "age": [18, 48], "bad": true}, "victim": {"brave": [0, 0.6]}},
+			"always": {"down robber": "saved", "dead robber": "horror", "down victim": "runs", "dead victim": "runs", "gone victim": "runs", "gone robber": "end"},
+			"beats": {
+				"start": {"do": [["arm", "robber", "tillicum_six"]], "set": {"robber": ["go", "victim", 1.5], "victim": ["stand", "robber"]}, "on": {"there robber": "demand", "time": [9, "demand"], "hit robber": "turns", "scared robber": "bolts"}},
+				"demand": {"say": [["robber", "demand"]], "set": {"robber": ["aim", "victim"], "victim": ["stand", "robber", "hands"]}, "on": {"time": [7, "pleads"], "near robber": [8, "noticed"], "hit robber": "turns", "scared robber": [[7, "bolts"], [3, "turns"]], "calm robber": [[1, "bolts"], [2, "noticed"]], "taunt robber": "noticed", "provoke robber": "turns"}},
+				"pleads": {"say": [["victim", "plead"]], "on": {"time": [7, "taken"], "near robber": [8, "noticed"], "hit robber": "turns", "scared robber": [[7, "bolts"], [3, "turns"]], "calm robber": [[1, "bolts"], [2, "noticed"]], "taunt robber": "noticed", "provoke robber": "turns"}},
+				"noticed": {"say": [["robber", "back_off"]], "set": {"robber": ["aim", "you"]}, "on": {"time": [6, "taken"], "hit robber": "turns", "scared robber": [[6, "bolts"], [4, "turns"]], "calm robber": [[3, "bolts"], [4, "taken"]], "taunt robber": [[1, "turns"], [1, "bolts"]], "provoke robber": "turns", "near robber": [2.2, "turns"]}},
+				"turns": {"say": [["robber", "turns"], ["victim", "runs"]], "set": {"robber": ["fight", "you", "gun"], "victim": ["away"]}, "on": {"over robber": "bolts", "won robber": "bolts"}},
+				"taken": {"do": [["take", "robber", "victim"]], "say": [["robber", "got_it"], ["victim", "stop_them"]], "set": {"robber": ["away"], "victim": ["stand", "robber", "point"]}, "on": {"scared robber": [[6, "gives_up"], [4, "end"]], "hit robber": [[1, "gives_up"], [1, "taken_on"]], "gone robber": "lost", "time": [45, "lost"]}},
+				"taken_on": {"set": {"robber": ["away"]}, "on": {"scared robber": "gives_up", "hit robber": "gives_up", "gone robber": "lost", "time": [40, "lost"]}},
+				"gives_up": {"do": [["drop", "robber"], ["toss", "robber"]], "say": [["robber", "gives_up"]], "set": {"robber": ["stand", "you", "hands"], "victim": ["go", "robber", 3.0, "run"]}, "on": {"took": "holding", "lost": "lost", "time": [40, "lost"]}},
+				"bolts": {"do": [["disarm", "robber"]], "say": [["robber", "bolts"]], "set": {"robber": ["away"], "victim": ["go", "you", 2.4, "run"]}, "on": {"there victim": "thanks", "time": [9, "thanks"], "down robber": "thanks", "gone robber": "thanks"}},
+				"saved": {"do": [["offend", "robber", "weapon"]], "set": {"robber": ["away"], "victim": ["go", "you", 2.6, "run"]}, "on": {"took": "holding", "loot": "got_back", "there victim": "check", "time": [12, "check"], "down robber": "", "gone robber": ""}},
+				"got_back": {"say": [["victim", "it_is_there"]], "set": {"victim": ["stand", "you", "point"]}, "on": {"took": "holding", "lost": "lost", "time": [40, "lost"], "down robber": "", "gone robber": ""}},
+				"check": {"on": {"loot": "got_back", "time": [0.2, "thanks"], "down robber": "", "gone robber": ""}},
+				"holding": {"say": [["victim", "thats_mine"]], "set": {"victim": ["go", "you", 2.4, "run"]}, "offers": [{"role": "victim", "text": "GIVE IT BACK, ${sum}", "cost": "purse", "to": "given"}, {"role": "victim", "text": "KEEP IT", "to": "kept"}], "on": {"time": [45, "kept"], "far victim": "kept", "down robber": "", "gone robber": ""}},
+				"given": {"do": [["pay", "victim", [20, 60]], ["like", "victim", "favor"]], "say": [["victim", "thanks_back"]], "set": {"victim": ["stand", "you", "talk"]}, "on": {"time": [4, "end"], "down robber": "", "gone robber": ""}},
+				"kept": {"do": [["like", "victim", "kept"]], "say": [["victim", "kept"]], "set": {"victim": ["stand", "you", "fists"]}, "on": {"time": [3.5, "end"], "down robber": "", "gone robber": ""}},
+				"thanks": {"do": [["pay", "victim", [15, 50]], ["like", "victim", "favor"]], "say": [["victim", "thanks"]], "set": {"victim": ["stand", "you", "talk"]}, "on": {"time": [5, "end"], "down robber": "", "gone robber": ""}},
+				"horror": {"say": [["victim", "horror"]], "set": {"victim": ["away"]}, "on": {"time": [5, "end"], "dead robber": "", "down robber": "", "gone robber": ""}},
+				"lost": {"do": [["offend", "robber", "weapon"]], "say": [["victim", "lost"]], "set": {"victim": ["stand", "you", "phone"]}, "on": {"time": [5, "end"], "down robber": "", "gone robber": ""}},
+				"runs": {"set": {"robber": ["away"]}, "on": {"time": [6, "end"], "down victim": "", "dead victim": "", "gone victim": ""}}
+			},
+			"says": {
+				"demand": ["Wallet. Phone. Now.", "Don't scream. Just hand it over.", "You know how this goes. Empty your pockets."],
+				"plead": ["Okay! Okay. Please don't.", "Take it, just take it!", "It's in my jacket. I'm getting it!"],
+				"back_off": ["Keep walking! This isn't about you!", "Hey! You didn't see anything!", "One more step. Try me."],
+				"turns": ["You had to play hero!", "Wrong night for that!"],
+				"runs": ["Oh god, oh god!", "Run!"],
+				"got_it": ["Pleasure doing business.", "Don't follow me!"],
+				"stop_them": ["Stop them! They've got my wallet!", "Somebody! They took everything!"],
+				"gives_up": ["Alright! Alright! Take it!", "It's on the ground, see? We're good!"],
+				"bolts": ["Forget it! I'm out!", "Not worth it. Not worth it!"],
+				"it_is_there": ["My wallet! It's right there on the ground!", "There! They dropped it!"],
+				"thats_mine": ["You got it? That's mine, thank you!", "Oh thank god. That's my wallet."],
+				"thanks_back": ["All of it? You're one of the good ones. Here.", "I can't believe it. Please, take something."],
+				"thanks": ["You saved my life. Here, it's all I can spare.", "I thought that was it for me. Take this. Please."],
+				"kept": ["You're just as bad as they were!", "So that's how it is. I'll remember you."],
+				"horror": ["You killed them! Oh my god!", "What did you DO?"],
+				"lost": ["They're gone. I had rent in there.", "Great. Just great. I need to call my bank."]
+			}
+		},
+		"snatch": {
+			"wake": 22,
+			"weight": 2.5,
+			"hours": [8, 23],
+			"purse": [60, 260],
+			"mark": true,
+			"cast": {"robber": {"honest": [0, 0.5], "age": [16, 40], "bad": true}, "victim": {}},
+			"always": {"down robber": "dropped", "dead robber": "horror", "gone robber": "lost", "gone victim": "end", "dead victim": "end"},
+			"beats": {
+				"start": {"set": {"robber": ["go", "victim", 0.9, "run"], "victim": ["stroll"]}, "on": {"there robber": "grab", "time": [7, "grab"], "hit robber": "flops", "down robber": "flops", "gone robber": "end"}},
+				"flops": {"set": {"robber": ["away"]}, "on": {"time": [3, "end"], "gone robber": "end", "down robber": ""}},
+				"grab": {"do": [["take", "robber", "victim"], ["shove", "robber", "victim"]], "say": [["victim", "stop"]], "set": {"robber": ["away"], "victim": ["go", "robber", 2.0, "run"]}, "on": {"scared robber": "drops", "hit robber": [[2, "drops"], [1, "grab_on"]], "time": [14, "tired"]}},
+				"grab_on": {"on": {"scared robber": "drops", "hit robber": "drops", "time": [30, "lost"]}},
+				"tired": {"say": [["victim", "tired"]], "set": {"victim": ["stand", "robber", "point"]}, "on": {"scared robber": "drops", "hit robber": "drops", "time": [30, "lost"]}},
+				"drops": {"do": [["drop", "robber"]], "say": [["robber", "drops"]], "set": {"robber": ["away"], "victim": ["go", "loot", 2.5, "run"]}, "on": {"took": "holding", "lost": "lost", "time": [45, "lost"], "gone robber": "", "down robber": ""}},
+				"dropped": {"do": [["drop", "robber"]], "set": {"victim": ["go", "loot", 2.5, "run"]}, "on": {"took": "holding", "lost": "lost", "time": [45, "lost"], "gone robber": "", "down robber": ""}},
+				"holding": {"say": [["victim", "mine"]], "set": {"victim": ["go", "you", 2.4, "run"]}, "offers": [{"role": "victim", "text": "GIVE IT BACK, ${sum}", "cost": "purse", "to": "given"}, {"role": "victim", "text": "KEEP IT", "to": "kept"}], "on": {"time": [50, "kept"], "far victim": "kept", "gone robber": "", "down robber": ""}},
+				"given": {"do": [["pay", "victim", [25, 80]], ["like", "victim", "favor"]], "say": [["victim", "thanks"]], "set": {"victim": ["stand", "you", "talk"]}, "on": {"time": [4, "end"], "gone robber": "", "down robber": ""}},
+				"kept": {"do": [["like", "victim", "kept"]], "say": [["victim", "kept"]], "set": {"victim": ["stand", "you", "fists"]}, "on": {"time": [3.5, "end"], "gone robber": "", "down robber": ""}},
+				"horror": {"do": [["drop", "robber"]], "say": [["victim", "horror"]], "set": {"victim": ["away"]}, "on": {"time": [5, "end"], "dead robber": "", "gone robber": "", "down robber": ""}},
+				"lost": {"say": [["victim", "lost"]], "set": {"victim": ["stand", "you", "phone"]}, "on": {"time": [5, "end"], "gone robber": "", "down robber": ""}}
+			},
+			"says": {
+				"stop": ["My bag! STOP!", "Thief! Somebody stop that one!"],
+				"tired": ["I can't... somebody get them!", "They're getting away!"],
+				"drops": ["Take it! Take it!", "Okay! It's yours!"],
+				"mine": ["You got it! That's mine!", "My bag! You're an angel!"],
+				"thanks": ["My whole week was in there. Here, for you.", "Nobody does that. Nobody. Thank you."],
+				"kept": ["That's MY money! Unbelievable!", "You people are all the same."],
+				"horror": ["It was just a bag! Oh my god!"],
+				"lost": ["Gone. My keys, my cards, all of it.", "Did you even see which way?"]
+			}
+		},
+		"wallet": {
+			"mark": true,
+			"wake": 34,
+			"weight": 2.0,
+			"hours": [7, 23],
+			"purse": [35, 320],
+			"cast": {"owner": {"age": [24, 75]}},
+			"always": {"gone owner": "end", "dead owner": "end", "hit owner": "end"},
+			"beats": {
+				"start": {"do": [["lay", "owner"]], "set": {"owner": ["stroll"]}, "on": {"took": "feels", "lost": "end", "time": [75, "end"]}},
+				"feels": {"set": {"owner": ["stroll"]}, "on": {"time": [5, "back"]}},
+				"back": {"say": [["owner", "missing"]], "set": {"owner": ["go", "you", 2.4, "run"]}, "on": {"there owner": "asks", "time": [14, "asks"]}},
+				"asks": {"say": [["owner", "asks"]], "set": {"owner": ["follow", "you", 2.2, "talk"]}, "offers": [{"role": "owner", "text": "GIVE IT BACK, ${sum}", "cost": "purse", "to": "given"}, {"role": "owner", "text": "HAVEN'T SEEN IT", "to": "lied"}], "on": {"time": [25, "gives_up"], "far owner": "end"}},
+				"given": {"do": [["pay", "owner", [20, 90]], ["like", "owner", "favor"]], "say": [["owner", "thanks"]], "set": {"owner": ["stand", "you", "talk"]}, "on": {"time": [4, "end"]}},
+				"lied": {"say": [["owner", "believes"]], "on": {"time": [1, [[7, "end"], [3, "doubts"]]]}},
+				"doubts": {"do": [["like", "owner", "kept"]], "say": [["owner", "doubts"]], "set": {"owner": ["stand", "you", "point"]}, "on": {"time": [4, "end"]}},
+				"gives_up": {"say": [["owner", "gives_up"]], "on": {"time": [2, "end"]}}
+			},
+			"says": {
+				"missing": ["Wait. My wallet. Where's my wallet?", "No no no. I just had it."],
+				"asks": ["Did you see a wallet around here? Brown, falling apart?", "Sorry, you didn't find a wallet, did you?"],
+				"thanks": ["With the money still in it! In this town! Here.", "You have no idea. My kid's picture is in there. Take this."],
+				"believes": ["Okay. Thanks anyway.", "If you find it, my name's inside."],
+				"doubts": ["Funny. I just saw you bend down right there.", "You sure? You look like somebody who found a wallet."],
+				"gives_up": ["Forget it. It's gone.", "Never mind. Never mind."]
+			}
+		},
+		"stickup": {
+			"wake": 0,
+			"weight": 1.6,
+			"hours": [20, 29],
+			"on_foot": true,
+			"cash": 80,
+			"share": [0.3, 0.6],
+			"most": 900,
+			"cast": {"robber": {"brave": [0.45, 1], "honest": [0, 0.45], "age": [18, 45], "bad": true}},
+			"always": {"down robber": "floored", "dead robber": "end", "gone robber": "end"},
+			"beats": {
+				"start": {"set": {"robber": ["go", "you", 2.6]}, "on": {"there robber": "demand", "time": [25, "end"], "scared robber": "bolts", "hit robber": "fights"}},
+				"demand": {"do": [["arm", "robber", "tillicum_six"]], "say": [["robber", "demand"]], "set": {"robber": ["aim", "you"]}, "offers": [{"role": "robber", "text": "HAND OVER ${sum}", "cost": "purse", "to": "paid"}, {"role": "robber", "text": "NO", "to": [[45, "bluff"], [55, "fights"]]}], "on": {"time": [9, "last"], "scared robber": [[5, "bolts"], [5, "fights"]], "hit robber": "fights", "calm robber": [[2, "bluff"], [3, "last"]], "provoke robber": "fights", "taunt robber": [[1, "bluff"], [1, "fights"]], "far robber": "bluff"}},
+				"last": {"say": [["robber", "last"]], "offers": [{"role": "robber", "text": "HAND OVER ${sum}", "cost": "purse", "to": "paid"}, {"role": "robber", "text": "NO", "to": [[35, "bluff"], [65, "fights"]]}], "on": {"time": [6, [[4, "bluff"], [6, "fights"]]], "scared robber": [[5, "bolts"], [5, "fights"]], "hit robber": "fights", "far robber": "bluff", "provoke robber": "fights"}},
+				"paid": {"do": [["hold", "robber"]], "say": [["robber", "paid"]], "set": {"robber": ["away"]}, "on": {"hit robber": "yields", "scared robber": "yields", "time": [40, "end"]}},
+				"yields": {"do": [["drop", "robber"], ["toss", "robber"]], "say": [["robber", "yields"]], "set": {"robber": ["stand", "you", "hands"]}, "on": {"took": "end", "time": [12, "end"]}},
+				"bluff": {"do": [["disarm", "robber"]], "say": [["robber", "bluff"]], "set": {"robber": ["away"]}, "on": {"time": [8, "end"]}},
+				"bolts": {"say": [["robber", "bolts"]], "set": {"robber": ["away"]}, "on": {"time": [8, "end"]}},
+				"fights": {"say": [["robber", "fights"]], "set": {"robber": ["fight", "you", "gun"]}, "on": {"over robber": "bolts", "won robber": "bolts"}},
+				"floored": {"do": [["offend", "robber", "weapon"]], "on": {"time": [2, "end"], "down robber": "", "gone robber": "", "took": "end"}}
+			},
+			"says": {
+				"demand": ["Evening. Everything in your pockets. Slowly.", "You're in the wrong part of town. Cash. Now."],
+				"last": ["I'm not asking again.", "Three. Two."],
+				"paid": ["Smart. Stay smart.", "See? Nobody got hurt."],
+				"yields": ["Okay! Here! Here's your money!", "Take it back! Jesus!"],
+				"bluff": ["It's... it isn't even loaded, okay? Forget it!", "You're crazy. You're actually crazy."],
+				"bolts": ["Whoa! Whoa, I'm going!", "Never mind! Wrong person!"],
+				"fights": ["Your funeral!", "Have it your way!"]
+			}
+		},
+		"collapsed": {
+			"weight": 1.8,
+			"hours": [0, 24],
+			"purse": [25, 140],
+			"mark": true,
+			"cast": {"hurt": {"age": [45, 90]}},
+			"always": {"gone hurt": "end", "dead hurt": "end"},
+			"beats": {
+				"start": {"set": {"hurt": ["stand", "", "hurt"]}, "on": {"near hurt": [10, "asks"], "time": [80, "alone"]}},
+				"asks": {"say": [["hurt", "asks"]], "offers": [{"role": "hurt", "text": "CALL AN AMBULANCE", "to": "called"}, {"role": "hurt", "text": "TAKE THEIR WALLET", "to": "robbed"}], "on": {"time": [22, "asks"], "far hurt": "alone"}},
+				"called": {"do": [["like", "hurt", "favor"], ["pay", "hurt", [10, 40]]], "say": [["hurt", "thanks"]], "on": {"time": [2.5, "waits"]}},
+				"waits": {"do": [["sick", "hurt"]], "on": {"time": [0.1, "end"]}},
+				"robbed": {"do": [["loot", "hurt"], ["deed", "pickpocket"], ["like", "hurt", "kept"]], "say": [["hurt", "robbed"]], "on": {"time": [2.5, "waits"]}},
+				"alone": {"on": {"time": [0.1, "waits"]}}
+			},
+			"says": {
+				"asks": ["My chest... could you call somebody?", "I just need to sit down. No. No, I need a doctor.", "Hey. Please. I can't feel my arm."],
+				"thanks": ["Thank you. Take this. Buy yourself a coffee.", "Bless you. Stay with me a minute?"],
+				"robbed": ["What are you... no. No!", "Please. Not now."]
+			}
+		},
+		"spare_change": {
+			"wake": 0,
+			"weight": 1.6,
+			"hours": [8, 24],
+			"cast": {"beggar": {"idle": true, "age": [25, 75]}},
+			"always": {"gone beggar": "end", "dead beggar": "end", "hit beggar": "hurt"},
+			"beats": {
+				"start": {"set": {"beggar": ["go", "you", 2.4]}, "on": {"there beggar": "asks", "time": [25, "end"]}},
+				"asks": {"say": [["beggar", "asks"]], "set": {"beggar": ["follow", "you", 2.0, "talk"]}, "offers": [{"role": "beggar", "text": "GIVE $5", "cost": 5, "to": "five"}, {"role": "beggar", "text": "GIVE $50", "cost": 50, "to": "fifty"}, {"role": "beggar", "text": "GET LOST", "to": "lost"}], "on": {"time": [16, "leaves"], "far beggar": "leaves"}},
+				"five": {"do": [["like", "beggar", "met"]], "say": [["beggar", "five"]], "set": {"beggar": ["stand", "you", "wave"]}, "on": {"time": [3, "end"]}},
+				"fifty": {"do": [["like", "beggar", "favor"]], "say": [["beggar", "fifty"]], "set": {"beggar": ["stand", "you", "talk"]}, "on": {"time": [3.5, "tip"]}},
+				"tip": {"do": [["fence", "beggar"]], "on": {"time": [6, "end"]}},
+				"lost": {"do": [["like", "beggar", "insult"]], "say": [["beggar", "lost"]], "set": {"beggar": ["stand", "you"]}, "on": {"time": [2.5, "end"]}},
+				"leaves": {"say": [["beggar", "leaves"]], "on": {"time": [1.5, "end"]}},
+				"hurt": {"say": [["beggar", "hurt"]], "set": {"beggar": ["away"]}, "on": {"time": [5, "end"], "hit beggar": ""}}
+			},
+			"says": {
+				"asks": ["Spare a couple bucks? Ferry's six and I've got four.", "I won't lie to you, it's for a beer.", "Anything helps. Really. Anything."],
+				"five": ["That's kind. That's real kind.", "Look at you. Thanks."],
+				"fifty": ["Fifty? Are you... okay. Okay. Come here, I'll tell you something.", "Nobody's given me fifty since the cannery closed. Listen."],
+				"fence": ["{place}. Go in the back way with your questions. They pay for things and don't ask.", "You ever have something you can't sell? {place}. Tell them nothing."],
+				"no_fence": ["I had a tip for you, but they closed that place down. Stay dry."],
+				"lost": ["You have a blessed day too.", "Didn't cost you anything to say no nicely."],
+				"leaves": ["Worth a try.", "Alright. Alright."],
+				"hurt": ["I only ASKED!"]
+			}
+		},
+		"shells": {
+			"weight": 1.6,
+			"hours": [10, 22],
+			"on_foot": true,
+			"cast": {"dealer": {"honest": [0, 0.6], "age": [20, 65]}, "friend": {"honest": [0, 0.7], "near": 1.6}},
+			"always": {"gone dealer": "end", "dead dealer": "end", "down dealer": "end", "hit dealer": "brawl"},
+			"beats": {
+				"start": {"set": {"dealer": ["stand", "friend", "talk"], "friend": ["stand", "dealer"]}, "on": {"near dealer": [7, "pitch"], "time": [100, "end"]}},
+				"pitch": {"say": [["dealer", "pitch"]], "set": {"dealer": ["stand", "you", "talk"]}, "offers": [{"role": "dealer", "text": "BET $50", "cost": 50, "to": "first"}, {"role": "dealer", "text": "NOT TODAY", "to": "bye"}], "on": {"time": [25, "pitch"], "far dealer": "start"}},
+				"first": {"say": [["dealer", "shuffle"]], "on": {"time": [2.8, "first_pick"]}},
+				"first_pick": {"say": [["dealer", "where"]], "offers": [{"role": "dealer", "text": "LEFT", "to": [[8, "first_won"], [2, "first_lost"]]}, {"role": "dealer", "text": "MIDDLE", "to": [[8, "first_won"], [2, "first_lost"]]}, {"role": "dealer", "text": "RIGHT", "to": [[8, "first_won"], [2, "first_lost"]]}], "on": {"time": [20, "first_lost"], "far dealer": "end"}},
+				"first_won": {"do": [["win", "dealer", 100]], "say": [["dealer", "won"], ["friend", "shill"]], "on": {"time": [3, "again"]}},
+				"first_lost": {"say": [["dealer", "lost"]], "on": {"time": [3, "again"]}},
+				"again": {"say": [["dealer", "again"]], "offers": [{"role": "dealer", "text": "BET $200", "cost": 200, "to": "second"}, {"role": "dealer", "text": "WALK AWAY", "to": "bye"}], "on": {"time": [18, "bye"], "far dealer": "end"}},
+				"second": {"say": [["dealer", "shuffle"]], "on": {"time": [2.4, "second_pick"]}},
+				"second_pick": {"say": [["dealer", "where"]], "offers": [{"role": "dealer", "text": "LEFT", "to": [[15, "big_won"], [85, "big_lost"]]}, {"role": "dealer", "text": "MIDDLE", "to": [[15, "big_won"], [85, "big_lost"]]}, {"role": "dealer", "text": "RIGHT", "to": [[15, "big_won"], [85, "big_lost"]]}, {"role": "dealer", "text": "SHOW ME YOUR HAND", "to": [[6, "caught"], [4, "brawl"]]}], "on": {"time": [20, "big_lost"], "far dealer": "end"}},
+				"big_won": {"do": [["win", "dealer", 400]], "say": [["dealer", "ouch"]], "on": {"time": [3, "end"]}},
+				"big_lost": {"say": [["dealer", "lost"]], "offers": [{"role": "dealer", "text": "YOU PALMED IT", "to": [[5, "caught"], [5, "brawl"]]}, {"role": "dealer", "text": "FAIR ENOUGH", "to": "bye"}], "on": {"time": [12, "end"], "far dealer": "end"}},
+				"caught": {"do": [["win", "dealer", 200]], "say": [["dealer", "caught"]], "set": {"dealer": ["away"], "friend": ["away"]}, "on": {"time": [6, "end"], "hit dealer": ""}},
+				"brawl": {"say": [["dealer", "brawl"]], "set": {"friend": ["fight", "you", "fists"], "dealer": ["away"]}, "on": {"over friend": "end", "won friend": "end", "down friend": "end", "dead friend": "end", "gone friend": "end", "time": [40, "end"], "hit dealer": "", "gone dealer": ""}},
+				"bye": {"say": [["dealer", "bye"]], "on": {"time": [2, "end"]}}
+			},
+			"says": {
+				"pitch": ["Three cups, one pea. Fifty gets you a hundred.", "You look like somebody with good eyes. Fifty bucks says you don't."],
+				"shuffle": ["Round and round. Watch the pea, not my face.", "Here it goes. Follow it. Follow it."],
+				"where": ["So. Where is it?", "Talk to me. Which one?"],
+				"won": ["Would you look at that! A hundred, for the shark!", "Beginner's luck. Here's your hundred."],
+				"shill": ["No way! I lost twice on that!", "See? I told you it's real."],
+				"lost": ["Ohh. So close. So close!", "And that's the empty one. Happens."],
+				"again": ["Two hundred. Double or go home.", "Now for real money. Two hundred makes four."],
+				"ouch": ["...Four hundred. Yeah. Fine. I need a cigarette.", "You've done this before."],
+				"caught": ["Alright, keep your voice down! Here's your money!", "Shh! Take it back, take it, just shut up!"],
+				"brawl": ["You calling me a cheat? Hey! Deal with this one!", "Wrong thing to say to us, friend."],
+				"bye": ["Your loss. Next!", "I'm here till the cops are."]
+			}
+		},
+		"sidewalk_sale": {
+			"wake": 0,
+			"weight": 1.7,
+			"hours": [11, 26],
+			"on_foot": true,
+			"cast": {"seller": {"honest": [0, 0.55], "age": [18, 55]}},
+			"always": {"gone seller": "end", "dead seller": "end", "hit seller": "robbed", "down seller": "robbed"},
+			"beats": {
+				"start": {"set": {"seller": ["go", "you", 2.4]}, "on": {"there seller": "pitch", "time": [25, "end"]}},
+				"pitch": {"say": [["seller", "pitch"]], "set": {"seller": ["follow", "you", 2.0, "talk"]}, "offers": [{"role": "seller", "text": "BUY IT FOR $80", "cost": 80, "to": [[5, "good"], [5, "brick"]]}, {"role": "seller", "text": "OPEN THE BOX FIRST", "to": [[6, "opens"], [4, "nervous"]]}, {"role": "seller", "text": "NO THANKS", "to": "bye"}], "on": {"time": [20, "bye"], "far seller": "bye"}},
+				"opens": {"say": [["seller", "opens"]], "offers": [{"role": "seller", "text": "BUY IT FOR $80", "cost": 80, "to": "good"}, {"role": "seller", "text": "NO THANKS", "to": "bye"}], "on": {"time": [14, "bye"], "far seller": "bye"}},
+				"nervous": {"say": [["seller", "nervous"]], "set": {"seller": ["away"]}, "on": {"time": [6, "end"], "hit seller": "", "down seller": ""}},
+				"good": {"do": [["goods", [["LAPTOP", 260], ["CAMERA", 190], ["WATCH", 240], ["PHONE", 170]]]], "say": [["seller", "good"]], "on": {"time": [3, "end"]}},
+				"brick": {"do": [["note", "NOTHING IN THE BOX BUT A BRICK"]], "say": [["seller", "brick"]], "set": {"seller": ["away"]}, "on": {"hit seller": "refund", "scared seller": "refund", "down seller": "refund", "time": [25, "end"]}},
+				"refund": {"do": [["win", "seller", 80]], "say": [["seller", "refund"]], "set": {"seller": ["stand", "you", "hands"]}, "on": {"time": [4, "end"], "hit seller": "", "down seller": ""}},
+				"robbed": {"say": [["seller", "robbed"]], "set": {"seller": ["away"]}, "on": {"time": [5, "end"], "hit seller": "", "down seller": ""}},
+				"bye": {"say": [["seller", "bye"]], "on": {"time": [2, "end"]}}
+			},
+			"says": {
+				"pitch": ["Hey. Hey. Brand new, still in the box. Eighty.", "You need one of these? Fell off a truck. Eighty bucks and it's yours."],
+				"opens": ["See? Real. Told you.", "There. Happy? Eighty."],
+				"nervous": ["You a cop? You ask like a cop.", "Open it? It's... no, forget it."],
+				"good": ["Pleasure. You never met me.", "No refunds. No receipts either."],
+				"brick": ["Enjoy! Don't open it here!", "Great choice. Gotta go!"],
+				"refund": ["Okay! Okay, here's your eighty! It was a joke!", "Take it! Business is business!"],
+				"robbed": ["Help! I'm being robbed! Sort of!"],
+				"bye": ["Your loss.", "Somebody else'll take it."]
+			}
+		},
+		"drunk": {
+			"weight": 1.8,
+			"hours": [21, 28],
+			"cast": {"drunk": {"brave": [0.3, 1], "age": [21, 70]}},
+			"always": {"gone drunk": "end", "dead drunk": "end", "down drunk": "end", "hit drunk": "mad"},
+			"beats": {
+				"start": {"set": {"drunk": ["sway"]}, "on": {"near drunk": [6, "talks"], "time": [90, "end"]}},
+				"talks": {"say": [["drunk", "talks"]], "set": {"drunk": ["sway", "you"]}, "offers": [{"role": "drunk", "text": "$20 FOR A CAB", "cost": 20, "to": "cab"}, {"role": "drunk", "text": "GO HOME", "to": [[5, "goes"], [5, "mad"]]}, {"role": "drunk", "text": "TELL ME ABOUT IT", "to": "story"}], "on": {"time": [16, "talks"], "far drunk": "goes", "calm drunk": "goes", "provoke drunk": "mad", "taunt drunk": [[1, "mad"], [1, "story"]]}},
+				"story": {"do": [["like", "drunk", "chat"]], "say": [["drunk", "story"]], "offers": [{"role": "drunk", "text": "$20 FOR A CAB", "cost": 20, "to": "cab"}, {"role": "drunk", "text": "GO HOME", "to": "goes"}], "on": {"time": [9, "story"], "far drunk": "goes"}},
+				"cab": {"do": [["like", "drunk", "favor"]], "say": [["drunk", "cab"]], "set": {"drunk": ["stand", "you", "wave"]}, "on": {"time": [4, "end"]}},
+				"goes": {"say": [["drunk", "goes"]], "set": {"drunk": ["sway"]}, "on": {"time": [4, "end"]}},
+				"mad": {"say": [["drunk", "mad"]], "set": {"drunk": ["fight", "you", "fists"]}, "on": {"over drunk": "end", "won drunk": "end", "hit drunk": ""}}
+			},
+			"says": {
+				"talks": ["You. YOU. You look like my brother. I hate my brother.", "Is this... which way is up the hill?", "I'm fine! I'm FINE. Who moved the street?"],
+				"story": ["She took the boat. The BOAT. I built that boat.", "Nineteen years on the ferries. Never once saw a whale.", "They said, take the severance. So I took it. To the bar."],
+				"cab": ["You're a saint. A saint with a face. Somewhere.", "Taxi! TAXI! ...Is that a mailbox?"],
+				"goes": ["Yeah. Yeah, home. It's one of these.", "I'm going. I'm going. Don't push."],
+				"mad": ["Don't you tell ME!", "Oh, it's like THAT?"]
+			}
+		},
+		"lift": {
+			"weight": 1.8,
+			"hours": [0, 24],
+			"mark": true,
+			"goal": "hospital",
+			"cast": {"rider": {"age": [20, 60]}},
+			"always": {"gone rider": "end", "dead rider": "end", "hit rider": "scared_off"},
+			"beats": {
+				"start": {"set": {"rider": ["stand", "you", "wave"]}, "on": {"near rider": [14, "asks"], "time": [90, "end"]}},
+				"asks": {"say": [["rider", "asks"]], "set": {"rider": ["stand", "you", "wave"]}, "offers": [{"role": "rider", "text": "GET IN", "ride": true, "to": "boards"}, {"role": "rider", "text": "I'LL GET A CAR", "on_foot": true, "to": "waits"}], "on": {"time": [20, "asks"], "far rider": "start"}},
+				"waits": {"say": [["rider", "waits"]], "set": {"rider": ["stand", "you", "phone"]}, "offers": [{"role": "rider", "text": "GET IN", "ride": true, "to": "boards"}], "on": {"time": [120, "end"]}},
+				"boards": {"set": {"rider": ["board"]}, "on": {"aboard": "rides", "time": [16, "asks"]}},
+				"rides": {"do": [["goal"]], "say": [["rider", "go"]], "on": {"arrived": "there", "left": "dumped", "time": [14, "rides_on"]}},
+				"rides_on": {"say": [["rider", "chat"]], "on": {"arrived": "there", "left": "dumped", "time": [95, "late"]}},
+				"late": {"say": [["rider", "late"]], "on": {"arrived": "there_late", "left": "dumped", "time": [150, "dumped"]}},
+				"there": {"do": [["alight"], ["pay", "rider", [90, 160]], ["like", "rider", "favor"]], "say": [["rider", "there"]], "set": {"rider": ["door"]}, "on": {"there rider": "in", "time": [25, "in"]}},
+				"there_late": {"do": [["alight"], ["pay", "rider", [20, 50]], ["like", "rider", "favor"]], "say": [["rider", "there_late"]], "set": {"rider": ["door"]}, "on": {"there rider": "in", "time": [25, "in"]}},
+				"in": {"do": [["hospital", "rider"]], "on": {"time": [0.1, "end"]}},
+				"dumped": {"do": [["alight"], ["like", "rider", "insult"]], "say": [["rider", "dumped"]], "set": {"rider": ["stand", "you", "phone"]}, "on": {"time": [5, "end"]}},
+				"scared_off": {"say": [["rider", "dumped"]], "set": {"rider": ["away"]}, "on": {"time": [5, "end"], "hit rider": ""}}
+			},
+			"says": {
+				"asks": ["Do you have a car? I need the hospital. NOW.", "Please, drive me to the hospital! I'll pay you!"],
+				"waits": ["Hurry! Please hurry!", "Any car! I don't care whose!"],
+				"go": ["Go! Go! Mercy Point! Don't stop for anything!", "Hospital! Run the lights, I'll pay the ticket!"],
+				"chat": ["I ate something at that new place. I can feel my heartbeat in my teeth.", "It's my hand. Don't look at my hand. Just drive.", "If I pass out, keep driving."],
+				"late": ["Are you taking the scenic route?!", "I could have walked. I could have CRAWLED."],
+				"there": ["You're the best driver in Cascara. Here!", "We made it. We actually made it. Take this."],
+				"there_late": ["Next time I call the ambulance. Here. For the gas."],
+				"dumped": ["You can't just leave me here!", "Are you kidding me? I'm DYING!"]
+			}
+		}
+	}
+}
