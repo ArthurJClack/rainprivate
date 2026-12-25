@@ -326,6 +326,24 @@ func take_in(r: Row) -> void:
 	Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel, r.look, 5.0)
 
 
+## Host: the same for what nobody drives, on or behind one of those: src/traffic/hauls.gd.
+func bring(r: Row) -> void:
+	_add(r)
+
+
+## Host: a player drives it now, so what was only passing through goes into the save, with all it pulls and carries.
+func adopt(r: Row) -> void:
+	for n in Towing.MOST * 2:
+		if r == null or Game.state == null or r.trip != null:
+			return
+		if not Game.state.entities.has(r.id):
+			Game.state.entities.add(r.id, Cells.at(r.at.x, r.at.z))
+			_keep(r)
+		if r.decked != 0 and rows.has(r.decked):
+			adopt(rows[r.decked])
+		r = rows.get(r.tows)
+
+
 func _add(r: Row) -> void:
 	rows[r.id] = r
 	about[r.id] = r
@@ -518,7 +536,7 @@ func _physics_process(dt: float) -> void:
 	bumps.step(dt)
 	bodywork.step(dt)
 	for r: Row in near_:
-		if r.pulled != null and r.pulled.kind == Towing.DECK:
+		if r.pulled != null and (r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL):
 			continue                   # it goes where the truck goes
 		_run(r, dt)
 		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
@@ -784,7 +802,7 @@ func ours(r: Row) -> bool:
 	if r == null:                      # driven or towed off since
 		return false
 	if r.pulled != null and r.id != _mine:
-		if r.pulled.kind == Towing.DECK:
+		if r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL:
 			return false
 		var h: Row = towing.head(r)    # whoever drives the one in front has all of it
 		if h != r:
@@ -1053,8 +1071,8 @@ func _share(_dt: float) -> void:
 	for r: Row in near_:
 		if r.trip != null or not Game.cars.has(r.id):
 			continue
-		if r.pulled != null and r.pulled.kind == Towing.DECK and Clock.tick_count % (OFTEN * 10) != 0:
-			continue                   # who sees it up close knows what it stands on
+		if r.pulled != null and (r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL) and Clock.tick_count % (OFTEN * 10) != 0:
+			continue                   # who sees it up close knows what it stands on or hangs on
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 or r.mate and s == 1 else 0))

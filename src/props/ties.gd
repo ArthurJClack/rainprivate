@@ -71,7 +71,7 @@ func _heard(x: Array) -> void:
 	elif on.has(i):
 		_late[i] = LATE
 		var car := int(on[i][0])
-		(of[car] as Array).erase(i)
+		(of.get(car, []) as Array).erase(i)
 		changed.emit(car)
 
 
@@ -98,16 +98,17 @@ func _take(i: int) -> void:
 		return
 	var car := int(on[i][0])
 	on.erase(i)
-	(of[car] as Array).erase(i)
-	if (of[car] as Array).is_empty():
-		of.erase(car)
+	if of.has(car):                    # on a guest it was off the list before
+		(of[car] as Array).erase(i)
+		if (of[car] as Array).is_empty():
+			of.erase(car)
 	changed.emit(car)
 
 
 # ------------------------------------------------------------------------------------------------------------ what and where
 ## Is that something one can tie down at all?
 func takes(i: int) -> bool:
-	if i < 0 or i >= _props.spares or _props.broken(i):
+	if i < 0 or i >= _props.spares and i < _props.pool or _props.broken(i):
 		return false
 	var row: Dictionary = _props.row_of(i)
 	return float(row.mass) <= float(_table().kg) and not row.has("fixed") and (float(row.hold) <= 0.0 or _props.flags(i) & LOOSE != 0) and size_of(row).y < float(_table().high)

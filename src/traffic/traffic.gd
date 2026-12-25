@@ -29,6 +29,7 @@ const LEGS := Vector2(4.4, 7.4)    # m/s somebody pedals, the slowest and the fa
 const HUG := -0.95                 # m left of the lane's line a bicycle rides: by the parked cars
 const PAST := 1.15                 # and a car that goes past one
 const PASSING := 0.7               # m out: past enough not to be behind it any more
+const TIGHT := 3.6                 # m/s: a turn too narrow for a trailer
 const SLOW := 14.5                 # m/s: where bicycles go
 
 class Trip:
@@ -36,6 +37,7 @@ class Trip:
 	var model := ""
 	var color := 0
 	var length := 4.4
+	var trail := 0.0               # m of a trailer behind that
 	var piece: Ways.Piece
 	var s := 0.0                   # m along it, the car's middle
 	var v := 0.0
@@ -235,7 +237,7 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 	var i := 0
 	while i < list.size() and list[i].s > s:
 		i += 1
-	if (i > 0 and list[i - 1].s - s < 12.0) or (i < list.size() and s - list[i].s < 14.0 + list[i].v * 1.5):
+	if (i > 0 and list[i - 1].s - list[i - 1].trail - s < 12.0) or (i < list.size() and s - list[i].s < 14.0 + list[i].v * 1.5):
 		return null
 	var t := Trip.new()
 	t.id = _next_id
@@ -279,7 +281,7 @@ func _driver(model: String) -> Habits:
 ## Something to stop for on this lane?
 func _plan(t: Trip) -> void:
 	var p := t.piece
-	if t.duty != 0 or p.turn or t.legs > 0.0 or not t.errand.is_empty() or not t.path.is_empty():
+	if t.duty != 0 or p.turn or t.legs > 0.0 or t.trail > 0.0 or not t.errand.is_empty() or not t.path.is_empty():
 		return
 	var r: Dictionary = Habits.rules()
 	if t.model == BUS:
@@ -396,7 +398,7 @@ func _choose(t: Trip) -> void:
 
 
 func _like(n: Ways.Piece, t: Trip) -> float:
-	return (0.001 if t.legs > 0.0 and n.to.speed > SLOW else 1.0) * n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
+	return (0.001 if t.legs > 0.0 and n.to.speed > SLOW or t.trail > 0.0 and n.speed < TIGHT else 1.0) * n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
 
 
 ## Host: lights on or off, and where to. path: lanes from the one it is on; goal: m along the last, -1 to keep driving.
@@ -670,7 +672,7 @@ func _pass(t: Trip) -> void:
 			continue
 		var ahead := o.s - t.s
 		var room := (o.length + t.length) * 0.5
-		if ahead < -room - 2.0 or ahead > room + 8.0 + maxf(t.v - o.v, 0.0) * 2.2:
+		if ahead < -room - 2.0 - t.trail or ahead > room + 8.0 + maxf(t.v - o.v, 0.0) * 2.2:
 			continue
 		if t.past <= 0.0:              # is there time to get by before the corner?
 			var fast := minf(t.piece.speed * t.mood * pace, t.v + 3.0)
@@ -751,14 +753,14 @@ func _change_lanes(t: Trip, now: float) -> void:
 		var then := t.habits.pull
 		if i > 0:
 			var o := list[i - 1]
-			var free := o.s - s - (o.length + t.length) * 0.5
+			var free := o.s - o.trail - s - (o.length + t.length) * 0.5
 			if free < 5.0 or o.rest > 0.0:
 				continue
 			then = _keep(t, t.v, o.v, free)
 		var cost := 0.0
 		if i < list.size():
 			var o := list[i]
-			var free := s - o.s - (o.length + t.length) * 0.5
+			var free := s - t.trail - o.s - (o.length + t.length) * 0.5
 			if free < 6.0:
 				continue
 			var theirs := _keep(o, o.v, t.v, free)
@@ -856,7 +858,7 @@ func _behind(t: Trip, v: float) -> float:
 			worst = minf(worst, _follow(v, 0.0, p.length - o.s - t.s - (o.length + t.length) * 0.5 - 3.0))
 	if i > 0:
 		var o := list[i - 1]
-		return minf(worst, _keep(t, v, o.v, o.s - t.s - (o.length + t.length) * 0.5))
+		return minf(worst, _keep(t, v, o.v, o.s - o.trail - t.s - (o.length + t.length) * 0.5))
 	if t.side > 1.2 and p.other != null and not p.turn:       # out there ourselves, and somebody comes
 		for o: Trip in _on[p.other]:
 			var free := p.length - o.s - t.s - (o.length + t.length) * 0.5
@@ -866,8 +868,8 @@ func _behind(t: Trip, v: float) -> float:
 		for n in p.from.next:
 			if n != p:
 				for o: Trip in _on[n]:
-					if o.s > t.s and o.s - o.length * 0.5 < 11.0:
-						worst = minf(worst, _keep(t, v, o.v, o.s - t.s - (o.length + t.length) * 0.5))
+					if o.s > t.s and o.s - o.trail - o.length * 0.5 < 11.0:
+						worst = minf(worst, _keep(t, v, o.v, o.s - o.trail - t.s - (o.length + t.length) * 0.5))
 	if way > 60.0:
 		return worst
 	if not p.turn:
@@ -876,14 +878,14 @@ func _behind(t: Trip, v: float) -> float:
 			var on: Array[Trip] = _on[n]
 			if not on.is_empty():
 				var o := on[on.size() - 1]
-				if n == t.turn or o.s < o.length + 2.0:
-					worst = minf(worst, _keep(t, v, o.v, way + o.s - (o.length + t.length) * 0.5))
+				if n == t.turn or o.s < o.length + o.trail + 2.0:
+					worst = minf(worst, _keep(t, v, o.v, way + o.s - o.trail - (o.length + t.length) * 0.5))
 	var to: Ways.Piece = p.to if p.turn else (t.turn.to if t.turn != null else null)
 	if to != null:
 		var on: Array[Trip] = _on[to]
 		if not on.is_empty():
 			var o := on[on.size() - 1]
-			worst = minf(worst, _keep(t, v, o.v, way + (0.0 if p.turn else t.turn.length) + o.s - (o.length + t.length) * 0.5))
+			worst = minf(worst, _keep(t, v, o.v, way + (0.0 if p.turn else t.turn.length) + o.s - o.trail - (o.length + t.length) * 0.5))
 	return worst
 
 
@@ -974,7 +976,7 @@ func _room_beyond(t: Trip) -> bool:
 	if on.is_empty():
 		return true
 	var o := on[on.size() - 1]
-	return o.s - o.length * 0.5 + o.v * o.v / (2.0 * EASE) >= t.length + GAP + GONE
+	return o.s - o.trail - o.length * 0.5 + o.v * o.v / (2.0 * EASE) >= t.length + t.trail + GAP + GONE
 
 
 ## Everybody has to stop here: whoever did so first goes first. Some don't see it that way.
@@ -1054,7 +1056,7 @@ func _go_on(t: Trip) -> bool:
 func _let_go(t: Trip) -> void:
 	while not t.holds.is_empty():
 		var h := t.holds[0]
-		if t.piece == h or t.piece == h.from or (t.piece == h.to and t.s < t.length * 0.5 + GONE):
+		if t.piece == h or t.piece == h.from or (t.piece == h.to and t.s < t.length * 0.5 + t.trail + GONE):
 			return
 		_held[h] -= 1
 		t.holds.pop_front()
@@ -1184,7 +1186,7 @@ func _first(t: Trip, near: Array[Thing], side: float, far: float) -> Array:
 func _lane_free(t: Trip) -> bool:
 	if t.side > 0.6:
 		for o: Trip in _on[t.piece]:
-			if o != t and o.side < 0.6 and absf(o.s - t.s) < (o.length + t.length) * 0.5 + 1.5:
+			if o != t and o.side < 0.6 and absf(o.s - t.s) < t.trail + (o.length + t.length) * 0.5 + 1.5:
 				return false
 	return true
 
@@ -1193,7 +1195,8 @@ func _lane_free(t: Trip) -> bool:
 func _beside(t: Trip, near: Array[Thing]) -> bool:
 	for o in near:
 		var off := o.at - t.at
-		if absf(off.dot(t.dir)) < t.length * 0.5 + o.r + 1.5 and absf(off.x * t.dir.z - off.z * t.dir.x) < 6.0 and absf(off.y) < 2.5:
+		var on := off.dot(t.dir)
+		if on < t.length * 0.5 + o.r + 1.5 and on > -t.length * 0.5 - t.trail - o.r - 1.5 and absf(off.x * t.dir.z - off.z * t.dir.x) < 6.0 and absf(off.y) < 2.5:
 			return true
 	return false
 

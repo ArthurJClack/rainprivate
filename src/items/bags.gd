@@ -68,7 +68,7 @@ func setup(p_loads: Node, p_players: Players, p_props: Props, p_cars: Cars) -> v
 	props = p_props
 	cars = p_cars
 	props.lob = lob
-	first = props.list.size() - rows.size() * EACH
+	first = props.pool - rows.size() * EACH
 
 
 func _ready() -> void:

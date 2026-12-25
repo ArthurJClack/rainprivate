@@ -9,6 +9,7 @@ const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Trailer := preload("res://src/vehicles/towing/trailer.gd")
 const Towing := preload("res://src/vehicles/towing/towing.gd")
 const AT := Vector3(49.6, 13.4, 118.0)
+const BY := Vector3(52.0, 13.2, 30.0)          # where traffic comes by
 ## name -> {by, trailer, load, strap: model on a strap, t (of the way up the deck), walk: beside it on foot, turn, pitch, throttle, steer, s}
 const SHOTS := {
 	"tow_loaded": {"by": "timberline", "trailer": "dovetail", "load": "plover", "throttle": 0.5, "s": 3.5, "turn": 0.75, "pitch": -0.2},
@@ -19,6 +20,9 @@ const SHOTS := {
 	"tow_bed": {"by": "timberline", "bed": "longshore", "walk": Vector3(-2.6, 0.1, 4.8), "turn": -0.8, "pitch": -0.25},
 	"tow_freight": {"by": "timberline", "freight": ["pallet", "crate", "crate", "barrel", "cone", "box"], "walk": Vector3(-2.4, 0.1, 4.6), "turn": -0.8, "pitch": -0.3},
 	"tow_freight2": {"by": "timberline", "trailer": "landing", "freight": ["barrel", "barrel", "barrel", "crate", "crate", "crate"], "on": 1, "walk": Vector3(-3.4, 0.1, 7.4), "turn": -0.9, "pitch": -0.25},
+	"traffic_car": {"traffic": "timberline", "trailer": "dovetail", "load": "kite", "freight": 1, "walk": Vector3(5.6, 0.1, 0), "turn": 0.75, "pitch": -0.14},
+	"traffic_box": {"traffic": "packmule", "trailer": "stowaway", "walk": Vector3(5.6, 0.1, 0), "turn": 0.8, "pitch": -0.12},
+	"traffic_bed": {"traffic": "timberline", "trailer": "landing", "freight": 1, "walk": Vector3(5.6, 0.1, 0), "turn": 0.8, "pitch": -0.2},
 	"tow_strap": {"by": "timberline", "strap": "marquess", "throttle": 0.35, "s": 3.0, "turn": 1.2, "pitch": -0.12}}
 
 
@@ -51,7 +55,7 @@ func _go() -> void:
 		var o: Dictionary = SHOTS[s]
 		var me = play.players.mine()
 		press[0] = 0
-		me.put(AT + Vector3(-1.5, 0.1, 0.5))
+		me.put(AT + Vector3(-1.5, 0.1, 0.5) if not o.has("traffic") else BY + (o.walk as Vector3))
 		await get_tree().create_timer(0.8).timeout
 		var t0 := Time.get_ticks_msec()
 		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 40_000:
@@ -59,8 +63,8 @@ func _go() -> void:
 		for old in play.cars.rows.values():
 			if old.at.distance_to(AT) < 45.0:
 				play.cars.remove(old.id)
-		var made := _line_up(play.cars, o)
-		if o.has("freight"):
+		var made: Array = _line_up(play.cars, o) if not o.has("traffic") else _drive_by(play, o)
+		if o.has("freight") and not o.has("traffic"):
 			for id: String in o.freight:
 				for i in play.props.spares:
 					if play.props.row_of(i).name == play.props.rows[id].name and not play.props.ties.on.has(i) and play.props.ties.tie(i, made[int(o.get("on", 0))].id):
@@ -68,7 +72,11 @@ func _go() -> void:
 		await get_tree().create_timer(0.6).timeout
 		play.controls.first_person = false
 		play.controls.yaw = 0.0
-		if o.has("walk"):
+		if o.has("traffic"):
+			me.put(BY + (o.walk as Vector3))
+			while made[0].at.z > BY.z + 2.0:
+				await get_tree().physics_frame
+		elif o.has("walk"):
 			me.put(AT + (o.walk as Vector3))
 			await get_tree().create_timer(0.5).timeout
 		else:
@@ -91,12 +99,35 @@ func _go() -> void:
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
 		print("shot %s, %.1f m/s, links %d" % [s, made[0].vel.length(), play.cars.towing.links.size()])
 		get_viewport().disable_3d = true
+		if o.has("traffic"):
+			play.town.traffic.remove(made[0].trip)
+			made.clear()
 		for r in made:
 			play.cars.remove(r.id)
 		for i in 5:
 			await get_tree().physics_frame
 	Game.close_world()
 	get_tree().quit()
+
+
+## One of the traffic that comes up the avenue with that. [it, its trailer]
+func _drive_by(play: Node, o: Dictionary) -> Array:
+	var ways: Object = play.town.traffic.ways
+	for p in ways.lanes:
+		var s: float = p.nearest(BY)
+		if (p.at(s)[0] as Vector3).distance_to(BY) < 1.5 and s > 34.0:
+			var t: Object = play.town.traffic._start(p, s - 34.0, 0.0, o.traffic)
+			var r = play.cars.rows[t.id]
+			play.town.hauls.gone(r)
+			var b = play.town.hauls.hitch(r, t, o.trailer)
+			if o.has("load"):
+				if b.decked != 0:
+					play.town.hauls.gone(b)
+				play.town.hauls.carry(b, o.load)
+			if o.has("freight") and not play.props.ties.any(r.id):
+				play.town.hauls.fill(r)
+			return [r, b]
+	return []
 
 
 ## The truck and what it pulls, already tied together. [truck, ...]

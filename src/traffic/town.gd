@@ -19,6 +19,7 @@ const Cost := preload("res://src/core/cost.gd")
 const Signs := preload("res://src/traffic/control.gd")
 const Works := preload("res://src/traffic/works.gd")
 const Habits := preload("res://src/traffic/habits.gd")
+const Hauls := preload("res://src/traffic/hauls.gd")
 const Props := preload("res://src/props/props.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const NEAR := 60.0                 # m from which they are told a little less exactly
@@ -45,6 +46,7 @@ var combat: Node = null
 var residents: Node = null         # who drives; src/pop/residents.gd
 var control: Signs = null          # signs and lights, on every machine
 var works: Works = null
+var hauls := Hauls.new()           # host: trailers and what lies in beds
 var _sweep := 0.0
 var _still: Dictionary = {}        # car -> [where, its circles], for those that stand
 
@@ -72,6 +74,7 @@ func _ready() -> void:
 		props.struck.connect(_struck)
 		Clock.tick.connect(_watch)
 		Net.player_ready.connect(_welcome)
+	hauls.setup(self)
 	traffic.who = _who
 	traffic.keeps = func(t: Traffic.Trip) -> bool:
 		var r: Cars.Row = cars.rows.get(t.id)
@@ -200,11 +203,13 @@ func _came(t: Traffic.Trip) -> void:
 	r.npc = true
 	_dress(r, t)
 	cars.take_in(r)
+	hauls.pack(r, t)
 
 
 func _left(t: Traffic.Trip) -> void:
 	var r: Cars.Row = cars.rows.get(t.id)
 	if r != null and r.trip == t:
+		hauls.gone(r)
 		cars.remove(t.id)
 
 
@@ -250,6 +255,7 @@ func _tick(dt: float) -> void:
 				_dress(r, t)
 				r.moved = 0.0
 				_share(r, t)
+	hauls.step(dt)
 	_clear_up(dt)
 	Cost.end(&"traffic", t0)
 
@@ -322,7 +328,7 @@ func _in_the_way() -> void:
 			o.person = true
 			traffic.things.append(o)
 	for r: Cars.Row in cars.near_:
-		if r.trip != null:
+		if r.trip != null or r.pulled != null and cars.towing.railed(r):
 			continue
 		var kept: Array = _still.get(r.id, [])
 		if not kept.is_empty() and r.vel.length_squared() < 0.01 and (kept[0] as Vector3).distance_squared_to(r.at) < 0.003:
@@ -433,6 +439,7 @@ func back_on(r: Cars.Row, p: Ways.Piece, s: float) -> bool:
 	r.pilot = null
 	r.trip = t
 	r.firm = 0.0
+	hauls.again(r, t)
 	wrecks.erase(r)
 	return true
 

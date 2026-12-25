@@ -3,6 +3,8 @@ extends RefCounted
 ##
 ##   BALL    a trailer on the hitch: Jolt holds the two together, its brakes follow the pedal of the car in front
 ##   STRAP   from the ball of one car to either end of another: it only pulls, it can snap
+##   RAIL    a trailer behind a car that is on rails itself: no physics, its wheels follow the hitch. BALL as soon as that
+##           car comes off them (src/traffic/hauls.gd)
 ##   DECK    winched up on a flat bed: no physics of its own any more, it stands where the truck is and weighs on it
 ##
 ## A train of them belongs to whoever drives the first one: that machine works all of it out (cars.gd ours(), driver()).
@@ -15,7 +17,7 @@ const Trailer := preload("res://src/vehicles/towing/trailer.gd")
 const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Cost := preload("res://src/core/cost.gd")
 
-enum { BALL, STRAP, DECK }
+enum { BALL, STRAP, DECK, RAIL }
 enum Do { HITCH = 40, UNHITCH, TIE, UNTIE, WINCH, LOWER, STOW }
 
 const REACH := 1.15                # m to the spot where hands do it
@@ -35,6 +37,7 @@ class Link:
 	var joint := RID()
 	var pull := 0.0                # N in it, for whoever draws or hears it
 	var over := 0                  # steps it has been too much
+	var heel := Vector3.INF        # RAIL: world, on the road under its axles
 	var guarded: Array = []        # [the two bodies that don't collide with each other]
 
 	func pack() -> Array:
@@ -68,7 +71,13 @@ var _springs: Dictionary = {}      # truck's body -> its rear springs and inerti
 
 func setup(p_cars: Node) -> void:
 	cars = p_cars
-	Net.calls.on(&"tow", func(_from: int, x: Array) -> void: _add(Link.of(x)))
+	Net.calls.on(&"tow", func(_from: int, x: Array) -> void:
+		var l := Link.of(x)
+		var was: Link = links.get(l.what)
+		if was != null and was.by == l.by and (was.kind == BALL and l.kind == RAIL or was.kind == RAIL and l.kind == BALL):
+			_change(was, l.kind)       # it was on that ball all the time
+		else:
+			_add(l))
 	Net.calls.on(&"tow_cut", func(_from: int, x: Array) -> void: _cut(int(x[0]), String(x[1])))
 	Net.calls.on(&"tow_off", _claimed, true)
 	Net.calls.on(&"tow_on", func(from: int, x: Array) -> void:
@@ -182,6 +191,49 @@ func _let(l: Link) -> void:
 	if b != null and b.car is Trailer:
 		(b.car as Trailer).stand(true)
 		b.car.driven = false
+
+
+## The same two, on other terms: from the rails to the road or back.
+func _change(l: Link, kind: int) -> void:
+	if l.joint.is_valid():
+		PhysicsServer3D.free_rid(l.joint)
+		l.joint = RID()
+	l.kind = kind
+	l.heel = Vector3.INF
+
+
+## Host: the car in front was hit or its driver is gone, or it found the lane again. True: something changed.
+func on_terms(l: Link, a: Object) -> bool:
+	var kind := RAIL if a.trip != null else BALL
+	if l.kind == kind or l.kind != RAIL and l.kind != BALL:
+		return false
+	_change(l, kind)
+	if a.car != null:
+		a.car.trailing = 0.0
+		a.car.rig = Vector3.ZERO
+	if cars.rows.has(l.what):
+		cars._keep(cars.rows[l.what])
+	_tell(&"tow", l.pack())
+	return true
+
+
+## Host: somebody ran into that trailer. Off the rails with whoever pulls it, and it has its weight at once.
+func struck(b: Object) -> void:
+	var a = cars.rows.get(b.pulled.by) if b.pulled != null and b.pulled.kind == RAIL else null
+	if a != null and a.trip != null:
+		cars.hurt.emit(a)
+		on_terms(b.pulled, a)
+
+
+## Does it go where something on rails goes, however many of them are in between?
+func railed(r: Object) -> bool:
+	for n in MOST:
+		if r == null or r.trip != null:
+			return r != null
+		if r.pulled == null:
+			return false
+		r = cars.rows.get(r.pulled.by)
+	return false
 
 
 ## Host: hook it up and tell everybody.
@@ -300,8 +352,11 @@ func step(dt: float) -> void:
 		if Net.is_host() and b.trip != null:      # a tow truck has it now
 			cut(l.what, "gone")
 			continue
+		if Net.is_host() and on_terms(l, a):
+			continue
 		match l.kind:
 			BALL: _on_ball(l, a, b)
+			RAIL: follow(l, a, b, dt)
 			STRAP: _on_strap(l, a, b, dt)
 			DECK: _on_deck(l, a, b, dt)
 	Cost.end(&"towing", t0)
@@ -348,6 +403,61 @@ func _on_ball(l: Link, a: Object, b: Object) -> void:
 	a.car.rig = Vector3(hook.z - axle, own - t.cup().z, t.transform.basis.z.signed_angle_to(a.car.transform.basis.z, Vector3.UP)) if a.car.driven and help_back else Vector3.ZERO
 	if a.car.transform.basis.y.angle_to(t.transform.basis.y) > float(Pull.table().roll):
 		_off(l, "roll")
+
+
+## Where the axles are once the hitch is at `ahead`, `long` m of drawbar behind it, given where they were. back: away from the car.
+static func heel_after(heel: Vector3, ahead: Vector3, back: Vector3, long: float) -> Vector3:
+	if heel == Vector3.INF or heel.distance_to(ahead) > long * 2.0 or (ahead - heel).dot(back) > 0.0:
+		return ahead + back * long
+	return ahead + (heel - ahead).normalized() * long
+
+
+## Behind a car on rails: the axles are pulled after the hitch and never go sideways, which is all a trailer does at this
+## pace. Every machine works that out from where it has the car in front.
+func follow(l: Link, a: Object, b: Object, dt: float) -> void:
+	var sa: Dictionary = Models.row(a.model).shape
+	var on: Transform3D = a.xf()
+	if a.car != null and a.loose <= 0.0:
+		var p: Array = cars.world.to_world(a.car.position)
+		on = Transform3D(a.car.transform.basis, Vector3(p[0], p[1], p[2]))
+	elif a.trip != null:
+		on.origin += a.vel * a.moved
+	var hook := Pull.hook(sa, 1.0)
+	var ahead := on * Vector3(0, -float(sa.ride), hook.z)
+	var long := absf(Trailer.cup_of(Models.row(b.model)).z)
+	if l.heel == Vector3.INF and dt > 0.0:
+		l.heel = b.at - Basis(b.q).y * float(Models.row(b.model).shape.ride)
+	l.heel = heel_after(l.heel, ahead, on.basis.z, long)
+	var way := (ahead - l.heel) / long
+	var basis := Basis.looking_at(way)
+	var turn := (-on.basis.z).signed_angle_to(way, Vector3.UP)
+	b.at = l.heel + basis.y * float(Models.row(b.model).shape.ride)
+	b.q = basis.get_rotation_quaternion()
+	b.vel = way * a.vel.dot(way)
+	b.spin = Vector3.UP * a.vel.length() * -sin(turn) / long
+	b.moved = 0.0
+	b.far = false
+	b.signals = a.signals
+	var lamps: int = a.look[16] & (3 | cars.F.BRAKE | cars.F.LEFT | cars.F.RIGHT)
+	if b.look[16] != lamps:
+		b.look[16] = lamps
+	var t: Trailer = b.car as Trailer
+	if t == null:
+		return
+	if not t.jack.disabled:
+		t.stand(false)
+	var at := Transform3D(basis, cars.world.from_world(b.at.x, b.at.y, b.at.z))
+	if b.loose > 0.0:                  # hit here, and its own machine hasn't said so yet
+		cars._steer_to(b, t, at.origin, b.q, b.vel, dt)
+		return
+	if not t.freeze:
+		t.freeze = true
+		t.set_physics_process(false)
+		t.driven = false
+	t.transform = at
+	t.light_mode = lamps & 3
+	t.speed = b.vel.dot(way)
+	t.follow(dt)
 
 
 func _on_strap(l: Link, a: Object, b: Object, dt: float) -> void:
@@ -659,6 +769,12 @@ func _spots(a: Object) -> Array:
 	return out
 
 
+## Is there room for it behind what it stands on?
+func clear_behind(r: Object) -> bool:
+	var a = cars.rows.get(r.pulled.by)
+	return a != null and _clear(a, r, r.pulled)
+
+
 func _clear(a: Object, r: Object, l: Link) -> bool:
 	var foot: Vector3 = (a.xf() * l.foot).origin
 	for o in cars.near_:
@@ -741,6 +857,15 @@ func done(b: Body, what: int, id: int) -> bool:
 			if links.has(id) and (links[id] as Link).kind == DECK:
 				lower(id)
 	return false
+
+
+## It has always stood there: `r` on the deck or in the bed of `a`.
+func seat_on(l: Link, a: Object, r: Object) -> void:
+	r.at = a.at
+	r.q = a.q
+	_load(l, a, r)
+	l.from = l.foot
+	l.t = 1.0
 
 
 func _load(l: Link, a: Object, r: Object) -> void:

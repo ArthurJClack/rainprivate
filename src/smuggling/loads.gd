@@ -113,7 +113,7 @@ func _ready() -> void:
 		l.rec = Game.state.entities.section(id, &"load")
 		l.goods = String(l.rec.get("goods", ""))
 		l.n = int(l.rec.get("n", -1))
-		var fine := (rows.has(l.goods) or Bags.rows.has(l.goods)) and l.n >= props.spares and l.n < props.list.size() and not _by_n.has(l.n)
+		var fine := (rows.has(l.goods) or Bags.rows.has(l.goods)) and l.n >= props.spares and l.n < props.pool and not _by_n.has(l.n)
 		if not fine or (not cars.rows.has(int(l.rec.car)) if int(l.rec.car) != 0 else not hidden(l) and (not props.moved.has(l.n) or props.broken(l.n))):
 			Game.state.entities.remove(id)
 			continue
