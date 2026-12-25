@@ -591,6 +591,7 @@ func _ready() -> void:
 	if life != null:
 		for s: Dictionary in life.sites:
 			hud.big.add_shop(String(s.brand), Vector3((float(s.x0) + float(s.x1)) * 0.5, 0, (float(s.z0) + float(s.z1)) * 0.5))
+			lamplight.fixed.append_array(s.get("lamps", []))
 		lookout.life = life
 	if garage != null:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
