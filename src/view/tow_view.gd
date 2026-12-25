@@ -55,7 +55,7 @@ func update(delta: float, eye: Vector3) -> void:
 	for l: Towing.Link in cars.towing.links.values():
 		var a: Cars.Row = cars.rows.get(l.by)
 		var b: Cars.Row = cars.rows.get(l.what)
-		if a == null or b == null or a.car == null or b.car == null or l.kind == Towing.BALL:
+		if a == null or b == null or a.car == null or b.car == null or l.kind == Towing.BALL or l.kind == Towing.RAIL:
 			continue
 		var fa := fleet.drawn(l.by)
 		var fb := fleet.drawn(l.what)

@@ -19,9 +19,13 @@ static func settle(state: RefCounted, map: String, props: int, spares: int) -> v
 		var shift := props - first
 		var kept := {}
 		for i: int in p.get("moved", {}):
-			if i >= first:
+			if i >= first or shift == 0:      # only more of the others: the street is the same
 				kept[i + shift] = p.moved[i]
 		p.moved = kept
+		var tied := {}
+		for i: int in p.get("tied", {}):
+			tied[i + (shift if i >= first else 0)] = p.tied[i]
+		p.tied = tied
 		p.of = props + spares
 		for id: int in state.entities.of_kind(Ids.Kind.LOAD):
 			var l: Dictionary = state.entities.section(id, &"load")

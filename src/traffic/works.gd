@@ -784,6 +784,8 @@ func _hook(j: Job) -> void:
 	j.state = 3
 	j.t = 0.0
 	carried[j.wreck.id] = [j.truck, null]
+	if j.wreck.tows != 0:              # its trailer stays behind
+		cars.towing.cut(j.wreck.tows)
 
 
 ## Where it stands on the deck, in the truck's space.
