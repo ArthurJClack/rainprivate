@@ -15,6 +15,10 @@ run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.03, 0.04, 0.05, 1)
 boot_splash/show_image=false
 
+[audio]
+
+general/text_to_speech.windows=true
+
 [autoload]
 
 Events="*res://src/autoload/events.gd"
