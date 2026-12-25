@@ -375,7 +375,7 @@ func _on_strap(l: Link, a: Object, b: Object, dt: float) -> void:
 
 
 ## Where on the deck it is after `t` of its way, in the truck's space: along the ground to the foot of it, then up.
-static func place(l: Link) -> Transform3D:
+static func place(l: Link, hop: float = 0.0) -> Transform3D:
 	var first := maxf(l.from.origin.distance_to(l.foot.origin), 0.05)
 	var then := maxf(l.foot.origin.distance_to(l.seat.origin), 0.1)
 	var m := l.t * (first + then)
@@ -384,6 +384,7 @@ static func place(l: Link) -> Transform3D:
 	var k := minf((m - first) / then, 1.0)
 	var at := l.foot.interpolate_with(l.seat, k)
 	at.basis = Basis(Vector3.RIGHT, 0.14 * sin(k * PI)) * at.basis
+	at.origin.y += hop * sin(k * PI)   # over the tailgate
 	return at
 
 
@@ -392,7 +393,7 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 		var m := maxf(l.from.origin.distance_to(l.foot.origin) + l.foot.origin.distance_to(l.seat.origin), 0.5)
 		l.t = clampf(l.t + l.way * dt * float(Pull.table().winch.speed) / m, 0.0, 1.0)
 	a.ramp = l.way < 0.0 or l.t < 1.0
-	var at := place(l)
+	var at := place(l, 0.35 if not Models.row(a.model).shape.has("flat") else 0.0)
 	var on: Transform3D = a.xf() * at
 	b.at = on.origin
 	b.q = on.basis.get_rotation_quaternion()
@@ -419,7 +420,7 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 
 ## The weight of what stands on it, how hard that is to turn (own: by itself, kg m2), and springs that were made for it.
 func _burden(c: Object, kg: float, at: Vector3, own: Vector3) -> void:
-	if absf(c.deck_kg - kg) > 5.0:
+	if absf(c.deck_kg - kg) > 5.0 or c.asleep and absf(c.deck_kg - kg) > 0.01:
 		c._mass_t = 0.0
 		c.wake()
 	c.deck_kg = kg
@@ -509,7 +510,11 @@ func offer(b: Body) -> Dictionary:
 				else:
 					try.call(Do.HITCH, r.id, cup, "HITCH IT TO THE " + _name(a), float(work.hitch))
 			continue
-		if Models.bike(r.model) or not r.riders.is_empty():
+		if not r.riders.is_empty():
+			continue
+		if Models.bike(r.model):
+			if _bed_near(r) != null:
+				try.call(Do.WINCH, r.id, r.at, "LOAD IT UP", float(work.load))
 			continue
 		var truck = _deck_near(r)
 		if truck != null:
@@ -552,6 +557,30 @@ func _deck_near(r: Object) -> Object:
 		if back > -0.6 and back < float(t.reach) and absf(l.x) < float(t.aside) and absf(l.y) < 1.6 and absf(Basis(a.q).z.dot(Basis(r.q).z)) > cos(float(t.rad)):
 			return a
 	return null
+
+
+## The pickup or trailer that bike stands behind or beside the tail of.
+func _bed_near(r: Object) -> Object:
+	var own: Dictionary = Models.row(r.model).shape
+	var long := float(own.back) - float(own.nose)
+	var best: Object = null
+	var least := float(Pull.table().load.reach)
+	for a in cars.near_:
+		var s: Dictionary = Models.row(a.model).shape
+		if a == r or not s.has("bed") or a.decked != 0 or not _still(a) or a.pulled != null and a.pulled.kind != BALL:
+			continue
+		if long > float(s.back) - float(s.bed[0]) + float(Pull.table().load.over) or Basis(a.q).y.y < 0.9:
+			continue
+		var d := _flat(a.xf() * Vector3(0, 0, float(s.back) + 0.8), r.at)
+		if d < least and absf(a.at.y - r.at.y) < 1.5:
+			least = d
+			best = a
+	return best
+
+
+## m above the road of the floor something stands on.
+static func floor_of(s: Dictionary) -> float:
+	return float(s.get("flat", 0.58 if s.has("trailer") else 0.78))
 
 
 ## Beside the deck and behind it: where the levers are.
@@ -597,6 +626,8 @@ func at_work(b: Body, what: int, id: int) -> Dictionary:
 	if now.is_empty() or int(now.do) != what or int(now.car) != id or float(now.s) <= 0.0:
 		return {}
 	now.text = {Do.HITCH: "HITCHING IT", Do.UNHITCH: "UNHITCHING IT", Do.TIE: "HOOKING IT UP", Do.UNTIE: "UNHOOKING IT", Do.WINCH: "HOOKING IT UP", Do.LOWER: "LETTING IT DOWN"}[what]
+	if what == Do.WINCH and Models.bike(r.model):
+		now.text = "LOADING IT"
 	return now
 
 
@@ -632,7 +663,7 @@ func done(b: Body, what: int, id: int) -> bool:
 			cars.touched.emit(r, "tow", b)
 			return not Models.row(tie.by.model).has("works")
 		Do.WINCH:
-			var a = _deck_near(r)
+			var a = _bed_near(r) if Models.bike(r.model) else _deck_near(r)
 			if a == null or links.has(id):
 				return false
 			_load(l, a, r)
@@ -656,7 +687,7 @@ func _load(l: Link, a: Object, r: Object) -> void:
 	var mid := (float(own.nose) + float(own.back)) * 0.5 * (-1.0 if turned else 1.0)
 	var half := (float(own.back) - float(own.nose)) * 0.5
 	l.foot = Transform3D(way, Vector3(0, float(own.ride) - float(s.ride), float(s.back) + half + 0.4 - mid))
-	l.seat = Transform3D(way, Vector3(0, float(s.flat) + float(own.ride) - float(s.ride), (float(s.bed[0]) + float(s.bed[1])) * 0.5 - mid))
+	l.seat = Transform3D(way, Vector3(0, floor_of(s) + float(own.ride) - float(s.ride), maxf((float(s.bed[0]) + float(s.bed[1])) * 0.5, float(s.bed[0]) + half) - mid))
 	l.t = 0.0
 	l.way = 1.0
 

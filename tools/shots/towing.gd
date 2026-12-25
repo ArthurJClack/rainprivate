@@ -15,6 +15,8 @@ const SHOTS := {
 	"tow_chase": {"by": "timberline", "trailer": "dovetail", "load": "vandal", "throttle": 0.5, "s": 4.5},
 	"tow_winch": {"by": "timberline", "trailer": "dovetail", "load": "wren", "t": 0.45, "walk": Vector3(-5.0, 0.1, 6.5), "turn": -1.0, "pitch": -0.12},
 	"tow_box": {"by": "packmule", "trailer": "lunchbox", "throttle": 0.4, "s": 2.5, "steer": 0.35, "turn": 0.9, "pitch": -0.15},
+	"tow_bike": {"by": "timberline", "trailer": "landing", "load": "sidewinder", "walk": Vector3(-3.2, 0.1, 7.2), "turn": -0.9, "pitch": -0.2},
+	"tow_bed": {"by": "timberline", "bed": "longshore", "walk": Vector3(-2.6, 0.1, 4.8), "turn": -0.8, "pitch": -0.25},
 	"tow_strap": {"by": "timberline", "strap": "marquess", "throttle": 0.35, "s": 3.0, "turn": 1.2, "pitch": -0.12}}
 
 
@@ -95,7 +97,15 @@ func _line_up(cars: Object, o: Dictionary) -> Array:
 	var truck = cars.add(o.by, 0, AT, 0.0)
 	var made: Array = [truck]
 	var hook := Pull.hook(Models.row(o.by).shape, 1.0)
-	if o.has("trailer"):
+	if o.has("bed"):
+		var bike = cars.add(o.bed, 0, AT + Vector3(0, 0, 5.0), 0.0)
+		made.append(bike)
+		var l := Towing.Link.new()
+		l.what = bike.id
+		cars.towing._load(l, truck, bike)
+		l.t = 1.0
+		cars.towing.link(l)
+	elif o.has("trailer"):
 		var bed = cars.add(o.trailer, 0, AT + hook - Trailer.cup_of(Models.row(o.trailer)), 0.0)
 		made.append(bed)
 		_tie(cars, Towing.BALL, truck, bed)

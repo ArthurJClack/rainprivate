@@ -3,7 +3,6 @@ extends "res://src/vehicles/car/car.gd"
 ## jack to stand on while nothing pulls it. src/vehicles/towing/towing.gd hangs it on a ball and works its brakes.
 
 const Spec := preload("res://src/vehicles/towing/spec.gd")
-
 var row: Dictionary
 var jack: CollisionShape3D
 
