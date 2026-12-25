@@ -26,6 +26,7 @@ func _go() -> void:
 	get_viewport().disable_3d = true
 	Game.to_play("waterfront")
 	Game.state.police.clear()
+	Game.state.stores.erase("firms")
 	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
 	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
 		await get_tree().process_frame
