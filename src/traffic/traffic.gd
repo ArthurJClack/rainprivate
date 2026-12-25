@@ -622,11 +622,14 @@ func _pass(t: Trip) -> void:
 			continue
 		var ahead := o.s - t.s
 		var room := (o.length + t.length) * 0.5
-		if ahead > -room - 2.0 and (ahead < room + 1.0 or ahead < room + 8.0 + maxf(t.v - o.v, 0.0) * 2.2 and (t.side > PASSING or t.piece.length - o.s > 26.0)):
-			if t.past <= 0.0 and t.side < PASSING and ahead < room:
-				continue               # it is beside us at a red light: wait for it to go
-			t.past = 0.7
-			return
+		if ahead < -room - 2.0 or ahead > room + 8.0 + maxf(t.v - o.v, 0.0) * 2.2:
+			continue
+		if t.past <= 0.0:              # is there time to get by before the corner?
+			var fast := minf(t.piece.speed * t.mood * pace, t.v + 3.0)
+			if ahead < room or fast < o.v + 1.0 or t.s + (ahead + room + 3.0) / (fast - o.v) * fast > t.piece.length - 20.0:
+				continue
+		t.past = 0.7
+		return
 
 
 ## Somebody lies on the hood. Most stand on the brakes; the others go, and brake, and go, until whoever it is is gone.
@@ -796,7 +799,7 @@ func _behind(t: Trip, v: float) -> float:
 		return least
 	var list: Array[Trip] = _on[p]
 	var i := list.find(t)
-	while i > 0 and (list[i - 1].legs > 0.0 and t.side > PASSING or list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
+	while i > 0 and (list[i - 1].legs > 0.0 and t.side > PASSING and p.length - t.s > 16.0 or list[i - 1].rest > 0.0 and t.close or list[i - 1].side > 1.9 and list[i - 1].v < 0.5 and t.side < 0.6):
 		i -= 1                         # that one stands: _look_out() goes round it
 	var way := p.length - t.s
 	var worst := PULL
