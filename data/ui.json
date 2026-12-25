@@ -29,6 +29,7 @@
 		["PULL THEM OUT", "Pull Out"],
 		["GET ON THE BUS", "Bus  $2"], ["GET IN THE CAB", "Cab"], ["WAVE THE CAB DOWN", "Taxi"], ["WHERE TO", "Where To?"], ["SKIP THE RIDE", "Skip"], ["PULL OVER", "Stop Here"], ["RING THE BELL", "Next Stop"], ["RIDE ALONG", "Passenger Seat"],
 		["PET THE DOG", "Pet"],
+		["TIP FOR *", "Tip {n}"], ["* FOR $*", "{1}  {n}"], ["TAKE * OUT OF THE CASE", "Take {n}"],
 		["WATER CANNON", "Water"],
 		["NOW! LET GO", "Let Go"],
 		["FEEL FOR THE PIN*", "Slim Jim"],

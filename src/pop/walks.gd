@@ -13,8 +13,8 @@ const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbo
 	"payphone": 0.32, "vending": 0.45, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.15, "aboard": 0.32, "utility": 0.3, "bollard": 0.12, "drum": 0.3, "cart": 0.45, "mattress": 0.8,
 	"couch": 0.45, "oldtv": 0.36, "tires": 0.36, "milkcrate": 0.2, "bucket": 0.15, "cinder": 0.24, "cardbed": 0.6, "tent": 0.95, "firebarrel": 0.34, "wheelie_blue": 0.36, "wheelie_green": 0.36,
 	"toilet_box": 0.62, "foodcart": 0.45, "flowers": 0.42, "produce": 0.45, "umbrella": 0.25, "kiosk": 0.6, "genset": 0.45, "worklight": 0.28, "fencing": 0.15, "sandpile": 0.7, "ladder": 0.3,
-	"gumball": 0.18, "shoebox": 0.4, "stool_out": 0.2, "ashcan": 0.16, "mannequin": 0.2, "bag": 0.25, "box": 0.25}
-const LONG := {"bench": 0.6, "shelter": 1.25, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.65, "couch": 0.55, "foodcart": 0.4, "flowers": 0.4, "produce": 0.4, "kiosk": 0.6, "fencing": 1.05}
+	"gumball": 0.18, "shoebox": 0.4, "stool_out": 0.2, "ashcan": 0.16, "mannequin": 0.2, "bag": 0.25, "box": 0.25, "cart_dog": 0.4, "cart_coffee": 0.4, "cart_taco": 0.4}
+const LONG := {"bench": 0.6, "shelter": 1.25, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.65, "couch": 0.55, "foodcart": 0.4, "flowers": 0.4, "produce": 0.4, "kiosk": 0.6, "fencing": 1.05, "cart_dog": 0.6, "cart_coffee": 0.6, "cart_taco": 0.6}
 const BLOCK := 170.0
 const REACH := 32.0                # m from a sidewalk that a bench may be
 

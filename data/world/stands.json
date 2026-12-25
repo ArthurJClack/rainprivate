@@ -1,0 +1,156 @@
+{
+	"_schema": "Who stands on the sidewalk to sell or to play (src/world/stands.gd). prop = the cart from data/props.json, none = a musician. per = how many of them for each 100 doors of shops, cafes, bars and offices, at least one. likes = kind of door -> how much one within `near` m draws them. hours = from and to, h of the day (past 24 = into the night). sign = on its front. name and price: what one buys there; heals = health it gives back, more than resting would; wakes = s of running without getting tired. plays = the pieces (assets/audio/street) and gesture = how it looks. gives = $ in the case from somebody who stopped. apart = m between two of any kind. says: what they say when somebody buys, tips, takes the case or runs the cart over.",
+	"near": 62.0,
+	"apart": 95.0,
+	"stay": [
+		7.0,
+		18.0
+	],
+	"crowd": 4,
+	"kinds": {
+		"dog": {
+			"prop": "cart_dog",
+			"per": 0.9,
+			"likes": {
+				"shop": 2.0,
+				"offices": 1.0,
+				"bar": 0.6,
+				"cafe": 0.3
+			},
+			"hours": [
+				9.5,
+				21.0
+			],
+			"name": "HOT DOG",
+			"sign": "RED HOTS",
+			"price": 4,
+			"heals": 30,
+			"food": 1,
+			"canopy": [
+				"9c1f14",
+				"d9a520"
+			]
+		},
+		"coffee": {
+			"prop": "cart_coffee",
+			"per": 0.7,
+			"likes": {
+				"offices": 3.0,
+				"shop": 1.0,
+				"hotel": 1.0
+			},
+			"hours": [
+				6.0,
+				16.0
+			],
+			"name": "COFFEE",
+			"price": 3,
+			"wakes": 90.0,
+			"food": 2,
+			"canopy": [
+				"17332c",
+				"c9b088"
+			],
+			"sign": "PIER ROAST"
+		},
+		"taco": {
+			"prop": "cart_taco",
+			"per": 0.7,
+			"likes": {
+				"bar": 3.0,
+				"shop": 0.5,
+				"hotel": 1.0
+			},
+			"hours": [
+				15.5,
+				27.0
+			],
+			"name": "TACOS",
+			"price": 6,
+			"heals": 45,
+			"food": 1,
+			"canopy": [
+				"0f6a70",
+				"d06a1c"
+			],
+			"sign": "TACOS LUPE"
+		},
+		"guitar": {
+			"per": 0.7,
+			"likes": {
+				"cafe": 2.0,
+				"shop": 1.0,
+				"bar": 0.7
+			},
+			"hours": [
+				10.5,
+				23.0
+			],
+			"name": "TIP",
+			"price": 2,
+			"plays": [
+				"rain_waltz",
+				"slow_ferry"
+			],
+			"gesture": 9
+		},
+		"drums": {
+			"per": 0.4,
+			"likes": {
+				"shop": 2.0,
+				"bar": 1.0,
+				"offices": 0.5
+			},
+			"hours": [
+				11.5,
+				22.5
+			],
+			"name": "TIP",
+			"price": 2,
+			"plays": [
+				"buckets"
+			],
+			"gesture": 10
+		}
+	},
+	"gives": [
+		1,
+		3
+	],
+	"says": {
+		"dog": [
+			"Onions? Onions. There you go.",
+			"Mustard's on the side.",
+			"Best on the block. Only one on the block."
+		],
+		"coffee": [
+			"Careful, it's hot.",
+			"Black, right? You look like black.",
+			"That'll keep you up."
+		],
+		"taco": [
+			"Green one's mild. Red one isn't.",
+			"Extra lime. On me.",
+			"Last ones are always the best."
+		],
+		"tip": [
+			"Hey, thank you.",
+			"Appreciate it!",
+			"That's dinner. Thanks."
+		],
+		"took": [
+			"Hey! That's mine!",
+			"Are you serious? That's a day's work!",
+			"Put that back!"
+		],
+		"wreck": [
+			"My cart! My cart!",
+			"Are you kidding me?!",
+			"Twelve years I had that thing!"
+		],
+		"poor": [
+			"Come back when you've got it.",
+			"That's not enough, friend."
+		]
+	}
+}

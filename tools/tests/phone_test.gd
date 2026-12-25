@@ -630,8 +630,15 @@ func _wait(s: float) -> void:
 
 func _until(ok: Callable, s: float) -> bool:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < s * 1000.0:
+	var p0 := Clock.play_s
+	while _left(t0, p0, s):
 		if ok.call():
 			return true
 		await get_tree().process_frame
 	return ok.call()
+
+
+## Seconds of the game, not of the wall: on a busy machine the game runs slower, and so does what we wait for.
+func _left(t0: int, p0: float, s: float) -> bool:
+	var wall := (Time.get_ticks_msec() - t0) / 1000.0
+	return wall < s or (Clock.play_s - p0 < s and Clock.play_s != p0 and wall < s * 4.0)

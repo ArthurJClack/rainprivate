@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -179,6 +179,50 @@ func _belt() -> void:
 	play.hud.visible = true
 	play.cars.remove(r.id)
 	play.cars.remove(wall.id)
+
+
+## Down between what stands about there.
+func _among() -> void:
+	var near: Array = play.props.about(AT, 60.0)
+	var k := 0
+	for i: int in near:
+		if k < 5 and float(play.props.row_of(i).mass) < 20.0 and float(play.props.row_of(i).hold) <= 0.0:
+			play.props.lay(i, AT + Vector3(sin(k * 1.26) * 0.75, 0.05, cos(k * 1.26) * 0.75), k * 0.7)
+			k += 1
+	print("among ", k)
+	var id := _someone(AT, 0.4)
+	who = play.players.strays[id]
+	eye = Vector3(2.8, 1.7, 1.0)
+	await _steps(40)
+	play.combat.knock(id, Vector3(0, 0.6, 2.6), 1.0)
+	await _sheet("among", [1, 10, 18, 24, 28, 34, 44, 80])
+
+
+## Hit on the head, and on their feet again.
+func _hurt() -> void:
+	var id := _someone(AT, PI * 0.5)
+	who = play.players.strays[id]
+	eye = Vector3(2.4, 1.5, 0.8)
+	await _steps(30)
+	(play.people.shown[id] as Object).call(&"flinch", Vector3(-1, 0, 0), 0.6, 0)
+	play.strays.lead(id, func(b: Body) -> Cmd:
+		var c := Cmd.new()
+		c.yaw = b.yaw
+		c.move = Vector2(0, 0.35)
+		return c, Callable())
+	await _sheet("hurt", [2, 8, 30, 60, 90, 120, 150, 180])
+
+
+## Four who lie there, and what they do about it.
+func _stir() -> void:
+	var id := _someone(AT, 0.4)
+	who = play.players.strays[id]
+	eye = Vector3(2.0, 1.6, 1.2)
+	await _steps(30)
+	play.combat.strike(id, 2, who.at() + Vector3.UP * 1.0, 30.0, 0)
+	play.combat.knock(id, Vector3(0, 0.4, 2.0), 1.0)
+	who.stun = 60.0
+	await _sheet("stir", [60, 200, 400, 520, 600, 700, 820, 900])
 
 
 func _tackle() -> void:

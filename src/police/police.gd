@@ -1693,7 +1693,7 @@ func _physics_process(_delta: float) -> void:
 func _tell(id: int, b: Body, said: Array) -> void:
 	var at := b.at()
 	var x := Players.looks(b)
-	if Game.people.has(id) and said.size() == 2 and said[1] == x and (said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15:
+	if Game.people.has(id) and said.size() == 2 and said[1] == x and (said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15 and Game.people.velocity(id).length() < 0.05:
 		return
 	said.resize(2)
 	said[0] = at
