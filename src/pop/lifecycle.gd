@@ -162,6 +162,11 @@ func _calmed(l: Life) -> void:
 		_hold(p)
 
 
+## Something is wrong with them without anybody's doing: as soon as nobody leads them they wait for an ambulance.
+func sick(l: Life) -> void:
+	_hurt[l.one.id] = {"least": 30.0, "zones": {"chest": 70.0}}
+
+
 ## Down on one knee until somebody comes.
 func _hold(p: Patient) -> void:
 	var l := p.l
@@ -264,6 +269,8 @@ func hospital(l: Life) -> void:
 
 
 func _returned(l: Life, why: String) -> void:
+	if why == "riding":                # only sat in somebody's car: src/encounters/encounters.gd
+		return
 	_remember(l, why)
 	if _save.marks.has(l.one.slot):
 		_mark(l, int(_save.marks[l.one.slot][0]))
