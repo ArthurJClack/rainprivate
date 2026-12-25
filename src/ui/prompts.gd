@@ -125,8 +125,9 @@ func tell(delta: float, items: Array) -> void:
 		if act != "" and float(s.show) > 0.5 and Controls.hit(act):
 			_learn(text)
 		now[id] = s
+	var rows := now.size()
 	for id: String in _seen:
-		if not now.has(id) and float(_seen[id].show) > 0.0:
+		if not now.has(id) and float(_seen[id].show) > 0.0 and int(_seen[id].n) >= rows:      # its row is free: it fades
 			_seen[id].show = Look.fade(_seen[id].show, false, delta)
 			_seen[id].fill = 0.0
 			now[id] = _seen[id]
@@ -181,7 +182,7 @@ func _draw() -> void:
 	list.reverse()
 	for s: Dictionary in list:             # from the bottom up
 		var a := smoothstep(0.0, 1.0, float(s.show))
-		_row(s, Vector2(right + (1.0 - a) * 14.0 * k, y - ROW * k * 0.5), a, k)
+		_row(s, Vector2(right + (1.0 - a) * 14.0 * k, y - ROW * k * 0.5), smoothstep(0.5, 1.0, a), k)      # not before there is room for it
 		y -= ROW * k * a
 	Cost.end(&"prompts", t0)
 

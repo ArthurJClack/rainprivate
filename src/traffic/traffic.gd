@@ -606,6 +606,12 @@ func _move(t: Trip, dt: float) -> void:
 			top = minf(top, maxf(p.speed * 0.55, 4.0))
 	if not p.turn and t.turn != null and t.turn.speed < top:
 		top = minf(top, sqrt(t.turn.speed * t.turn.speed * (rush if not on_way else 1.7) + 2.0 * (1.8 if not on_way else 3.4) * maxf(left_, 0.0)))
+	for u in p.humps:                  # and over a hump
+		var to_go := u - t.s - 2.0
+		if to_go > -4.5:
+			var gently := p.slow * (t.mood * rush if not on_way else 1.8)
+			top = minf(top, sqrt(gently * gently + 2.0 * (1.5 if not on_way else 3.0) * maxf(to_go, 0.0)))
+			break
 	var acc := (h.pull if t.legs == 0.0 else 0.9) * (1.0 - pow(v / maxf(top, 0.5), 4.0)) if v <= top else -minf((v - top) * 1.5, EASE)
 	if on_way:
 		acc *= 2.1

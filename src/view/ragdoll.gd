@@ -49,6 +49,9 @@ var wound := -1                    # the zone that hurts, src/combat/targets.gd
 var lying := 0.0                   # s the trunk has been on something
 var own := 0.0                     # nobody flails like the next one
 var held := Vector3.INF            # somebody has them under the arms: where those hands are
+var stir := 0.0                    # s left of moving a little, long after they fell
+var stirs := 0                     # what they do about it: src/view/reflex.gd
+var _rests := 0.0
 var _near: Array = []              # those of the hulls close enough to matter
 var _was := PackedVector3Array()
 var _wants := PackedVector3Array() # the pose it still tries to hold, in the trunk's space
@@ -119,6 +122,15 @@ func update(delta: float, space: PhysicsDirectSpaceState3D, root: Vector3) -> vo
 				asleep = false
 				_calm = 0.0
 				age = minf(age, 2.0)
+	if asleep and alive:
+		_rests += delta
+		if _rests > 2.5 + 2.0 * absf(sin(own * 3.0 + stirs)):       # nobody who lives lies quite still
+			_rests = 0.0
+			stirs += 1
+			stir = 1.3
+			asleep = false
+			_calm = 0.0
+			age = 1.2
 	if asleep:
 		# Still where the body is? A lift, a car or the host may have moved it.
 		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1 or absf(root.y - p[0].y) > 1.2:
@@ -158,6 +170,7 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 		lying += DT
 	elif lying > 0.0 and clearance(P.HIPS) > 0.34:
 		lying = 0.0
+	stir = maxf(stir - DT, 0.0)
 	Reflex.act(self)
 	_start = _was.duplicate()
 	for i in COUNT:
@@ -308,7 +321,7 @@ func _joints() -> void:
 
 
 func _look(space: PhysicsDirectSpaceState3D, i: int) -> void:
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_was[i] + Vector3.UP * 0.12, _was[i] + Vector3.DOWN * (float(THICK[i]) + (0.35 if i != P.NECK else 1.6)), 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_was[i] + Vector3.UP * 0.12, _was[i] + Vector3.DOWN * (float(THICK[i]) + (0.35 if i != P.NECK else 1.6)), 1 | 32))      # 32: what stands and lies about
 	if not hit.is_empty() and (hit.normal as Vector3).y > 0.2:
 		_ground[i] = hit.normal
 		_level[i] = (hit.position as Vector3).dot(hit.normal)

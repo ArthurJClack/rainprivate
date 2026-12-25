@@ -41,7 +41,8 @@ var _many: MultiMesh
 var _looks: Image                  # row = slot, a texel per piece of clothing
 var _looks_tex: ImageTexture
 var _looks_new := false
-var _free: Array[int] = []
+var _free: Array[int] = []         # rows of _looks nobody has
+var _there: Array[Dictionary] = [] # who is drawn far off, in the order of _many: no holes, so only they are drawn
 var _kept: Dictionary = {}         # id -> how far through a step whoever has just changed clothes was
 static var _bones: ImageTexture
 static var _row: Dictionary = {}   # clip -> first row
@@ -56,10 +57,10 @@ func _ready() -> void:
 	_many.use_colors = true            # without them the mesh's own colors come out as 0
 	_many.mesh = Mesh_.build_far()
 	_many.instance_count = ROOM
+	_many.visible_instance_count = 0
 	_many.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
 	for i in ROOM:
 		_many.set_instance_color(i, Color.WHITE)
-		_many.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 		_free.append(ROOM - 1 - i)
 	_looks = Image.create(8, ROOM, false, Image.FORMAT_RGBAH)
 	_looks_tex = ImageTexture.create_from_image(_looks)
@@ -159,6 +160,9 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 			_looks.set_pixel(i, me.slot, w.get(piece, Color.BLACK))
 		_looks_new = true
 		me.owed = 1.0
+		me.place = _there.size()
+		_there.append(me)
+		_many.visible_instance_count = _there.size()
 	_far_now += 1
 	me.owed = float(me.owed) + _delta
 	if (_frame + int(me.slot)) % 2 == 0 and float(me.owed) < 0.03:
@@ -176,8 +180,10 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 	var row := int(_row[clip])
 	var tall := float((me.wear as Dictionary).get("tall", 1.0))
 	var wide := tall * lerpf(1.0, float((me.wear as Dictionary).get("bulk", 1.0)), 0.7)
-	_many.set_instance_transform(me.slot, Transform3D((look.get("tilt", Basis()) as Basis) * Basis(Vector3.UP, float(look.yaw)) * Basis.from_scale(Vector3(wide, tall, wide)), look.at))
-	_many.set_instance_custom_data(me.slot, Color(row + int(f) % FRAMES, row + (int(f) + 1) % FRAMES, fposmod(f, 1.0), me.slot))
+	me.xf = Transform3D((look.get("tilt", Basis()) as Basis) * Basis(Vector3.UP, float(look.yaw)) * Basis.from_scale(Vector3(wide, tall, wide)), look.at)
+	me.step = Color(row + int(f) % FRAMES, row + (int(f) + 1) % FRAMES, fposmod(f, 1.0), me.slot)
+	_many.set_instance_transform(me.place, me.xf)
+	_many.set_instance_custom_data(me.place, me.step)
 
 
 static func clip_of(look: Dictionary, speed: float, on_back: bool) -> String:
@@ -218,11 +224,20 @@ func shift(by: Vector3) -> void:
 	for p: Person in near.values():
 		p.position += by
 		p.shift(by)
+	for me in _there:                  # they are sent every other frame, too late for the one that jumps
+		me.xf = (me.xf as Transform3D).translated(by)
+		_many.set_instance_transform(me.place, me.xf)
 
 
 func _drop_slot(me: Dictionary) -> void:
 	if int(me.slot) >= 0:
-		_many.set_instance_transform(me.slot, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		var last: Dictionary = _there.pop_back()
+		if not is_same(last, me):      # the last one takes the place
+			last.place = me.place
+			_there[me.place] = last
+			_many.set_instance_transform(last.place, last.xf)
+			_many.set_instance_custom_data(last.place, last.step)
+		_many.visible_instance_count = _there.size()
 		_free.append(int(me.slot))
 		me.slot = -1
 

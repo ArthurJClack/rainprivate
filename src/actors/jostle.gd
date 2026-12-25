@@ -20,6 +20,8 @@ const APART := 0.46                # m they keep, with bodies
 const AGAIN := 50                  # steps until the same two count again
 const FREE := 40                   # steps somebody's own throw can't hit them
 const PERSON := 75.0               # kg
+const DROPS := 24                  # steps from losing their feet until somebody lies there
+const DROP := 4.2                  # m/s of a fall from where one stood
 const THUMP := 3.6                 # m/s of a landing from which anything notices
 const Hull := preload("res://src/vehicles/hull.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
@@ -35,6 +37,7 @@ var hits: Dictionary = {}          # what came of it, for the debug page and tes
 var _row: Dictionary = {}
 var _met: Dictionary = {}          # Vector2i(hash) -> step from which it counts again
 var _step := 0
+var _drops: Dictionary = {}        # who is on the way down -> step they get there
 var _went: Dictionary = {}         # who is off their feet -> [m/s a step ago, the car they lay on]
 
 
@@ -60,13 +63,20 @@ func _physics_process(_dt: float) -> void:
 		var v := b.velocity * Vector3(1, 0, 1)
 		var speed := v.length()
 		if b.mode == Body.Mode.DOWN:
+			if not _went.has(id):
+				_drops[id] = _step + DROPS
 			_lands(id, b)
+			if int(_drops.get(id, _step + 1)) <= _step:
+				_drops.erase(id)
+				if b.is_on_floor():
+					_thump(b.at(), DROP)   # all of somebody comes down, not only their feet
 			if speed > 3.6:
 				_bowl(id, b, v, people)
 			if speed > 1.0 and not players.bodies.values().has(b):
 				props.walked_into(b)
 		elif _went.has(id):
 			_went.erase(id)
+			_drops.erase(id)
 		elif speed > float(_row.run) and b.mode in [Body.Mode.GROUND, Body.Mode.AIR]:
 			_charge(id, b, v, people)
 	for i: int in props.stirring:
@@ -80,6 +90,7 @@ func _physics_process(_dt: float) -> void:
 		for id: int in _went.keys():
 			if not people.has(id):
 				_went.erase(id)
+				_drops.erase(id)
 	Cost.end(&"jostle", t0)
 
 

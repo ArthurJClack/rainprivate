@@ -38,6 +38,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const Cash := preload("res://src/economy/cash.gd")
 const Rounds := preload("res://src/economy/rounds.gd")
 const Hoses := preload("res://src/world/hoses.gd")
+const Stands := preload("res://src/world/stands.gd")
 const Fares := preload("res://src/traffic/fares.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
@@ -61,7 +62,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -107,6 +108,7 @@ var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
 var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
 var fares: Fares = null            # riding the bus, and cabs
+var stands: Stands = null          # food carts and street musicians
 var hoses: Hoses = null            # fire engines, and what comes out of them
 var rounds: Rounds = null          # the armored truck that fills them
 var holdup: Holdup = null          # stores and who robs them
@@ -124,7 +126,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	world = p_world
 	weather = p_weather
 	players = Players.new()
-	players.setup(world, Spots.load_map(Baker.dir_of(Game.map)), source)
+	var spots := Spots.load_map(Baker.dir_of(Game.map))
+	Stands.plan(spots.data)
+	players.setup(world, spots, source)
 	players.read_input = read_input
 	var den := Safehouse.find(Rooms.of(players.spots.data, null))
 	if den != null and Net.is_host():
@@ -352,6 +356,13 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			rounds.set(part, get(part))
 		rounds.works = town.works
 		to.add_child(rounds)
+	if residents != null and minds != null:
+		stands = Stands.new()
+		stands.setup(players, props, residents)
+		stands.minds = minds
+		stands.combat = combat
+		stands.weather = weather
+		to.add_child(stands)
 	if town != null and combat != null:
 		hoses = Hoses.new()
 		for part: String in ["liquids", "players", "cars", "combat", "minds", "residents"]:

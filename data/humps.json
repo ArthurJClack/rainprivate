@@ -1,0 +1,5 @@
+{
+	"_schema": "Speed humps by road class (src/roads/humps.gd). share = of the roads in town that have any, clear = m kept free at both ends, apart = m of road for each, high and long = m, edge = m left free at each curb, side = m over which it runs out there, slow = m/s a driver takes it at, marks = white teeth and bars on it.",
+	"street": {"share": 0.3, "clear": 30.0, "apart": 75.0, "high": 0.08, "long": 3.6, "edge": 0.5, "side": 0.35, "slow": 5.5, "marks": true},
+	"alley": {"share": 0.5, "clear": 14.0, "apart": 45.0, "high": 0.055, "long": 1.0, "edge": 0.35, "side": 0.25, "slow": 3.5, "marks": true}
+}

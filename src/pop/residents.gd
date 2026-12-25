@@ -44,6 +44,7 @@ const COWER := 15 | 3 << 4
 const FISTS := 15 | 4 << 4
 const HURT := 15 | 5 << 4          # down on a knee, holding where it hurts
 const MOURN := 15 | 6 << 4         # hands folded, eyes down
+const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const BEDS := 100                  # places in a room from here on are beds
 
@@ -455,7 +456,8 @@ func _arrive(l: Life) -> void:
 		Days.Act.VIGIL:
 			l.at = s.to
 			l.yaw = atan2(s.to.x - s.face.x, s.to.z - s.face.z)
-			l.gesture = MOURN
+			l.gesture = MOURN if s.pose < 0 else s.pose
+			l.pose = int(s.pose == DRUM)
 		Days.Act.STROLL:
 			s.until = minf(s.until, Clock.game_s + 600.0)
 	l.look = l.yaw
@@ -474,6 +476,28 @@ func _beside(l: Life, s: Days.Step) -> Vector3:
 		return walks.before(s.place, 0.5) + right * side * (0.95 + 0.45 * float(l.one.slot / 2 % 2))
 	var first := s.with < 0 or l.one.slot < s.with
 	return walks.before(s.place, 0.7) + right * (1.95 if first else 2.85)
+
+
+## The same for whoever has something to do there: gesture as in src/view/person.gd (MORE and on). They are there at once when
+## nobody could see it. The step in their day, null: they can't.
+func hire(l: Life, point: int, to: Vector3, face: Vector3, until: float, gesture: int) -> Days.Step:
+	var walked := l.mode == M.WALK
+	var k := l.k + int(not walked)
+	if not summon(l, point, to, face, until):
+		return null
+	var s := l.plan[k]
+	s.pose = 15 | gesture << 4 if gesture != 0 else 0
+	if _away(to) > UNSEEN and (l.mode == M.IN or _away(l.at) > UNSEEN):
+		_way_out(l)
+		l.nook = []
+		_leave_seat(l)
+		_work(l, -1)
+		l.k = k
+		l.off_k = -1
+		l.due = 0
+		_vanish(l)
+		_arrive(l)
+	return s
 
 
 ## Somewhere else until then, for a reason of their own: a step in their day that wasn't planned. false: they can't.
@@ -960,6 +984,8 @@ func let_go(l: Life) -> void:
 	l.gesture = 0
 	if l.mode == M.OUT and l.plan[l.k].act == Days.Act.FRONT and float(l.one.traits.restless) > 0.45:
 		l.gesture = SMOKE
+	if l.mode == M.OUT and l.plan[l.k].act == Days.Act.VIGIL:
+		l.gesture = maxi(l.plan[l.k].pose, 0)
 
 
 func _stand(l: Life, dt: float) -> void:

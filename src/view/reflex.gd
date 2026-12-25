@@ -7,6 +7,7 @@ extends RefCounted
 ##   cling    on a car that drives: arms spread over the sheet metal, belly down
 ##   curl     tumbling along: arms over the head, knees up
 ##   clutch   lying there: a hand on what hurts
+##   stir     lying there for longer: a knee comes up, the head, a hand reaches out, half a roll to the side
 
 const FLAIL := 0.15                # share of the way a point goes in a step
 const BRACE := 0.17
@@ -43,6 +44,10 @@ static func act(d: RefCounted) -> void:
 	var flat := Vector2(v.x, v.z).length()
 	if flat > 2.2 and d.alive:
 		_curl(d, p, t, CURL * smoothstep(2.2, 5.0, flat))
+	elif d.stir > 0.0 and flat < 1.2:
+		_stir(d, p, t, 0.05 * sin(d.stir / 1.3 * PI))
+		if d.wound > 0:
+			_clutch(d, p, t, CLUTCH * 0.6)
 	elif d.wound >= 0 and flat < 1.2:
 		_clutch(d, p, t, CLUTCH * life * smoothstep(0.1, 0.5, d.lying))
 
@@ -100,6 +105,19 @@ static func _curl(d: RefCounted, p: PackedVector3Array, t: Basis, k: float) -> v
 		_go(d, d.P.WR_L + side, p[d.P.HEAD] + t * Vector3(s * 0.12, 0.02, -0.12), k)
 		_go(d, d.P.KN_L + side, p[d.P.HIPS] + t * Vector3(s * 0.12, 0.10, -0.36), k)
 	_go(d, d.P.HEAD, p[d.P.NECK] + t * Vector3(0, 0.16, -0.13), k)
+
+
+static func _stir(d: RefCounted, p: PackedVector3Array, t: Basis, k: float) -> void:
+	var what: int = (d.stirs + int(d.own * 7.0)) % 4
+	var side: int = (d.stirs / 4 + int(d.own * 3.0)) % 2
+	var s := -1.0 if side == 0 else 1.0
+	match what:
+		0: _go(d, d.P.KN_L + side, p[d.P.HP_L + side] + t * Vector3(s * 0.06, -0.1, -0.4) + Vector3.UP * 0.08, k * 1.6)
+		1: _go(d, d.P.HEAD, p[d.P.NECK] + t * Vector3(0.05 * s, 0.17, 0.0) + Vector3.UP * 0.16, k * 1.8)
+		2: _go(d, d.P.WR_L + side, p[d.P.SH_L + side] + t * Vector3(s * 0.28, 0.42, 0.0) + Vector3.UP * 0.12, k * 1.4)
+		3:                                 # over the other shoulder, and back
+			_go(d, d.P.SH_L + side, p[d.P.NECK] + Vector3.UP * 0.16 + t.x * s * 0.08, k)
+			_go(d, d.P.HP_L + side, p[d.P.HIPS] + Vector3.UP * 0.12, k)
 
 
 static func _clutch(d: RefCounted, p: PackedVector3Array, t: Basis, k: float) -> void:

@@ -7,6 +7,7 @@ extends RefCounted
 
 enum B { HIPS, SPINE, CHEST, NECK, HEAD, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R }
 
+const FIST := &"fist"              # blend shape 0: 1 = the hands are closed
 const NAMES := ["hips", "spine", "chest", "neck", "head", "arm_l", "fore_l", "hand_l", "arm_r", "fore_r", "hand_r", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"]
 const PARENT := [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15]
 const REST: Array[Vector3] = [Vector3(0, 0.95, 0), Vector3(0, 1.07, 0), Vector3(0, 1.26, 0), Vector3(0, 1.49, 0.01), Vector3(0, 1.57, 0),
@@ -39,6 +40,7 @@ var _pat := 0
 var _b := PackedInt32Array()
 var _w := PackedFloat32Array()
 var _i := PackedInt32Array()
+var _shut: Array = []              # [first corner, where they are in a fist, which way they look]
 
 
 static func skeleton() -> Skeleton3D:
@@ -247,12 +249,7 @@ func _build(o: Dictionary) -> ArrayMesh:
 					var y := 1.17 - i * 0.075 - 0.01 * (r / 3 % 3)
 					var w := lerpf(0.0385, 0.0305, clampf((1.2 - y) / 0.3, 0.0, 1.0))
 					_tube([[Vector3(x * 0.2, y, 0), w, w + 0.004, arm if y > 1.14 else arm + 1, arm + 1 if y > 1.14 else arm, 0.15, blue], [Vector3(x * 0.2, y - 0.018 - 0.012 * (r / 7 % 3), 0), w - 0.001, w + 0.003, arm if y > 1.14 else arm + 1, arm + 1 if y > 1.14 else arm, 0.15, blue]])
-		_tube([
-			[Vector3(x * 0.205, 0.91, 0), 0.024, 0.030, arm + 1, arm + 2, 0.5, hands], [Vector3(x * 0.205, 0.85, -0.004), 0.024, 0.042, arm + 2, arm + 2, 0.0, hands],
-			[Vector3(x * 0.203, 0.79, -0.006), 0.022, 0.042, arm + 2, arm + 2, 0.0, hands], [Vector3(x * 0.196, 0.73, -0.004), 0.016, 0.034, arm + 2, arm + 2, 0.0, hands],
-			[Vector3(x * 0.194, 0.715, -0.002), 0.004, 0.012, arm + 2, arm + 2, 0.0, hands]])
-		_tube([[Vector3(x * 0.2, 0.86, -0.034), 0.012, 0.013, arm + 2, arm + 2, 0.0, hands], [Vector3(x * 0.194, 0.80, -0.062), 0.010, 0.011, arm + 2, arm + 2, 0.0, hands],
-			[Vector3(x * 0.192, 0.785, -0.066), 0.002, 0.002, arm + 2, arm + 2, 0.0, hands]], 5)
+		_hand(x, arm + 2, hands)
 		_pat = int(legs[2])
 		_leg(x, leg, k * lerpf(1.0, _hips, 0.8), String(legs[0]), pants, skin)
 		_pat = 0
@@ -403,6 +400,39 @@ func _shoe(x: float, bone: int, c: Color, cut: String = "shoe") -> void:
 		_tube(_with([[Vector3(x, 0.10, 0.006), 0.044 + g, 0.056 + g, bone - 1, bone, 0.4], [Vector3(x, 0.16, 0.006), 0.052 + g, 0.060 + g, bone - 1, bone, 0.1], [Vector3(x, tall, 0.007), 0.056 + g, 0.064 + g, bone - 1, bone - 1, 0.0], [Vector3(x, tall - 0.006, 0.007), 0.044, 0.05, bone - 1, bone - 1, 0.0]], c))
 
 
+## Hanging down, thumb to the front. The fingers close to a fist with the blend shape FIST. From far away a mitten will do.
+func _hand(x: float, bone: int, c: Color) -> void:
+	var rings: Array = [[Vector3(x * 0.205, 0.91, 0), 0.024, 0.030, bone - 1, bone, 0.5, c], [Vector3(x * 0.205, 0.85, -0.004), 0.024, 0.041, bone, bone, 0.0, c],
+		[Vector3(x * 0.204, 0.80, -0.005), 0.020, 0.043, bone, bone, 0.0, c]]
+	if _far:
+		_tube(rings + [[Vector3(x * 0.196, 0.73, -0.004), 0.016, 0.034, bone, bone, 0.0, c], [Vector3(x * 0.194, 0.715, -0.002), 0.004, 0.012, bone, bone, 0.0, c]])
+		return
+	_tube(rings + [[Vector3(x * 0.202, 0.785, -0.004), 0.013, 0.038, bone, bone, 0.0, c], [Vector3(x * 0.202, 0.782, -0.004), 0.002, 0.006, bone, bone, 0.0, c]])
+	for i in 4:                            # from the pointing one to the little one
+		var z := -0.034 + i * 0.0205
+		var long_: float = [0.074, 0.083, 0.077, 0.060][i]
+		var r := 0.0098 if i < 3 else 0.0086
+		_finger([[Vector3(0.203, 0.798, z), r, r], [Vector3(0.200, 0.798 - long_ * 0.5, z), r * 0.95, r * 0.95], [Vector3(0.194, 0.798 - long_ * 0.93, z), r * 0.78, r * 0.78], [Vector3(0.192, 0.798 - long_, z), 0.002, 0.002]],
+			[[Vector3(0.201, 0.802, z), 0.014, r], [Vector3(0.195, 0.778, z), 0.021, r * 1.06], [Vector3(0.191, 0.764, z), 0.015, r * 0.95], [Vector3(0.190, 0.758, z), 0.003, 0.003]], x, bone, c)
+	_finger([[Vector3(0.202, 0.865, -0.032), 0.013, 0.015], [Vector3(0.196, 0.82, -0.055), 0.0115, 0.0125], [Vector3(0.191, 0.782, -0.063), 0.009, 0.0095], [Vector3(0.190, 0.772, -0.064), 0.002, 0.002]],
+		[[Vector3(0.202, 0.865, -0.030), 0.013, 0.015], [Vector3(0.186, 0.822, -0.042), 0.0115, 0.013], [Vector3(0.174, 0.790, -0.030), 0.0095, 0.013], [Vector3(0.173, 0.781, -0.028), 0.002, 0.003]], x, bone, c)
+
+
+## rings of [middle, half as wide, half as deep], open and in a fist, as many of each.
+func _finger(open: Array, fist: Array, x: float, bone: int, c: Color) -> void:
+	var whole := func(r: Array) -> Array: return [Vector3((r[0] as Vector3).x * x, (r[0] as Vector3).y, (r[0] as Vector3).z), r[1], r[2], bone, bone, 0.0, c]
+	_tube(open.map(whole), 5)
+	var kept := [_v.size(), _i.size()]
+	_tube(fist.map(whole), 5)              # only where its corners are: the rest is the open one's
+	var n: int = _v.size() - int(kept[0])
+	_shut.append([int(kept[0]) - n, _v.slice(kept[0]), _n.slice(kept[0])])
+	for a: Variant in [_v, _n, _c, _u, _p]:
+		a.resize(kept[0])
+	_b.resize(int(kept[0]) * 4)
+	_w.resize(int(kept[0]) * 4)
+	_i.resize(kept[1])
+
+
 ## Skin over a stack of flat ellipses. The order of the rings gives the way out: bottom to top or top to bottom both work.
 func _tube(rings: Array, sides: int = 0) -> void:
 	sides = mini(sides, _sides) if sides > 0 else _sides
@@ -455,6 +485,21 @@ func _commit() -> ArrayMesh:
 		a[Mesh.ARRAY_WEIGHTS] = _w
 	a[Mesh.ARRAY_INDEX] = _i
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if _far else 0)
+	var shapes: Array[Array] = []
+	if not _shut.is_empty():
+		var v := _v.duplicate()
+		var n := _n.duplicate()
+		for s: Array in _shut:
+			for i in (s[1] as PackedVector3Array).size():
+				v[int(s[0]) + i] = s[1][i]
+				n[int(s[0]) + i] = s[2][i]
+		var to: Array = []
+		to.resize(Mesh.ARRAY_MAX)
+		to[Mesh.ARRAY_VERTEX] = v
+		to[Mesh.ARRAY_NORMAL] = n
+		m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		m.add_blend_shape(FIST)
+		shapes.append(to)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, shapes, {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if _far else 0)
 	m.custom_aabb = AABB(Vector3(-1.2, -0.6, -1.2), Vector3(2.4, 3.2, 2.4))
 	return m

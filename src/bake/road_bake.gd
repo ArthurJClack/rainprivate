@@ -7,6 +7,7 @@ extends RefCounted
 const Graph := preload("res://src/roads/graph.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
+const Humps := preload("res://src/roads/humps.gd")
 const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0, "smooth": 7.0, "joint": 8.0}
 const SHOULDER := 1.6
 const DROP := 0.75
@@ -28,11 +29,14 @@ func _init(g: Graph, cells: Dictionary, in_town: Callable) -> void:
 
 
 func bake() -> void:
+	Humps.mark(graph, towns)
 	for n in graph.nodes.size():
 		_plan_junction(n)
 	for i in graph.edges.size():
 		if graph.drivable(i) and not graph.edges[i].deck in Graph.HIDDEN:
 			_edge(i)
+			for at: float in graph.edges[i].get("humps", []):
+				_hump(graph.edges[i], at)
 	for n in graph.nodes.size():
 		_junction(n)
 		_crosswalks(n)
@@ -176,6 +180,39 @@ func _edge(i: int) -> void:
 			if k % 4 == 2 and not e.has("frames"):
 				_pillar(m, a, half)
 		s = s2
+
+
+## A speed hump, `s` m along: rises out of the road and goes back into it, with bars of paint up both slopes.
+func _hump(e: Dictionary, s: float) -> void:
+	var row: Dictionary = Humps.rows()[e.cls]
+	var spot := Humps.spot(e, s)
+	var at: Vector3 = spot[0]
+	var dir: Vector3 = spot[1]
+	var right := Vector3(-dir.z, 0.0, dir.x).normalized()
+	var wide := Humps.half(e)
+	var long := float(row.long)
+	var look: float = LOOK.painted if Graph.classes()[e.cls].paint else LOOK.broken
+	var m := _merger(at)
+	at -= _corner(at)
+	var across := [-wide, -wide + float(row.side), wide - float(row.side), wide]
+	var put := func(x: float, a: float, up: float) -> Vector3:
+		return at + right * x + dir * a + Vector3.UP * (Humps.shape(row, wide, a, x) + up)
+	const STEPS := 10
+	for k in STEPS:
+		var a := (float(k) / STEPS - 0.5) * long
+		var b := (float(k + 1) / STEPS - 0.5) * long
+		for c in 3:
+			var x0: float = across[c]
+			var x1: float = across[c + 1]
+			var p: Array[Vector3] = [put.call(x0, a, 0.0), put.call(x0, b, 0.0), put.call(x1, b, 0.0), put.call(x1, a, 0.0)]
+			m.quad(&"road", Merge.Class.ALWAYS, p, [Vector2(x0, s + a), Vector2(x0, s + b), Vector2(x1, s + b), Vector2(x1, s + a)] as Array[Vector2], Color.WHITE, Vector2(float(e.width) * 0.5, look))
+		if not bool(row.marks) or k in [0, 4, 5, STEPS - 1]:
+			continue
+		var x := -wide + float(row.side) + 0.1
+		while x + 0.4 < wide - float(row.side):
+			var q: Array[Vector3] = [put.call(x, a, 0.012), put.call(x, b, 0.012), put.call(x + 0.4, b, 0.012), put.call(x + 0.4, a, 0.012)]
+			m.quad(&"stripe", Merge.Class.PROPS, q, [Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z), Vector2(q[3].x, q[3].z)] as Array[Vector2], Color.WHITE, Vector2(50.0, LOOK.stripe))
+			x += 0.9
 
 
 ## A strip between two cross-section points (offset right, height), from one road point to the next. Faces up when the

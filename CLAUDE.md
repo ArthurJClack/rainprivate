@@ -82,6 +82,7 @@ A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).
 The fire engine: comes when something burns, a hose, a water cannon on the roof (docs/systems/liquids.md; test `hoses`; `works.call_fire`).
 Riding the bus and yellow cabs: a cab one waves down drives to the map's mark, with a meter, and can be skipped (docs/systems/traffic.md; test `fares`; `Models.fare(id)`, `Cars.fare(r, seat)`, `town.ways().closest(at)`; pictures `rides.tscn`).
+Food carts and street musicians, run by residents without a job (docs/systems/residents.md; test `stands`; `Stands.plan(places)`, `residents.hire(l, ...)`; pictures `stands.tscn`).
 Birds that scatter (docs/systems/weather.md; test `birds`; `birds.scare(at, reach)`) and bicycles in the traffic (docs/systems/traffic.md; test `traffic_rules` part `pedal`). `parked` checks that every car stays put when nobody is in it.
 The armored truck that fills the cash machines, and robbing it (docs/systems/rounds.md; test `rounds`; `works.call_cash`, `Row.life.seal`).
 Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).
@@ -92,5 +93,5 @@ Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `Gu
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).
 The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
-Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
+Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `humps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

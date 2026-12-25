@@ -33,13 +33,16 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 **People and things** (`src/actors/jostle.gd`, host only)
 - Sprinting into someone makes them stumble, from behind they go down, a jump is a tackle and takes both.
 - Somebody thrown bowls others over. Things with some speed on them (crates, cans, cones) trip and bruise; cardboard doesn't.
-- A hard landing makes what stands about there jump, and breaks what is light (`_thump`).
+- A hard landing makes what stands about there jump, and breaks what is light (`_thump`). So does anybody who drops where they stood, a little (`DROPS`).
+- Whoever slides along clears what is loose within an arm's length (`props.walked_into`).
 - People don't stand inside each other: whoever nobody plays gives way.
 - `barged(id, by)` tells tempers.gd, which decides whether they mind.
 
 **What it looks like** (`src/view/ragdoll.gd`, `src/view/reflex.gd`; every screen for itself)
 - Alive, they do something about it: arms and legs going in the air, hands out before the ground, curled up while tumbling, a hand on what hurts.
   The dying do it for 2.6 s and ever weaker, the dead not at all. Nothing is pulled while a limb is caught on something.
+- Limbs come to rest on what lies about (layer 32), not in it.
+- Alive and down for longer they stir now and then (`Reflex._stir`): a knee, the head, a hand, half a roll. The dead and those out cold don't.
 - `_regain()` brings back a hand or a foot that hangs behind an edge.
 - Bullets, blasts and cars move those who lie there already (`poke`).
 - The ragdoll never says where someone is, the body does. It is at most 0.22 m away from it.
@@ -62,7 +65,7 @@ waits for an ambulance as a patient. Whoever holds the button for lying down sta
 **The camera** (`src/view/eyes.gd _fall`) goes with the middle of the ragdoll instead of the feet, further back the faster they fly, leans a little and
 shakes when a landing or a wall takes the speed away.
 
-**What still hurts** (`person.gd`, `_sore`): a hit that takes 18 health is felt for up to a minute: a limp, an arm held still, a hand on the belly. Each screen
+**What still hurts** (`person.gd`, `_sore`): a hit that takes 18 health is felt for up to a minute: a limp, an arm held still, a hand on the belly, and with a blow to the head a hand on that and a street that won't hold still. Each screen
 does that for itself. The limp and the plaster of docs/systems/lifecycle.md are the same poses, and stay for days.
 
 **Cost**: `Jostle` under 0.1 ms, 0.12 ms per falling body per step, 24 at a time.

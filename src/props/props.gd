@@ -553,16 +553,18 @@ func walked_into(b: Body) -> void:
 	if speed < 0.5:
 		return
 	var at := b.at()
-	for i: int in about(at, 1.5):
+	var wide := 0.95 if b.mode == Body.Mode.DOWN else 0.42      # arms and legs go everywhere
+	for i: int in about(at, 1.0 + wide):
 		var l: Live = live.get(i)
 		if l == null or l.holder != 0 or float(l.row.mass) > 60.0 or _bolted(l):
 			continue
 		var p := place(i) * Vector3(0, l.mid, 0)
 		var to := (p - at) * Vector3(1, 0, 1)
-		if to.length() > l.half + 0.42 or absf(p.y - at.y - 0.5) > 1.0 or to.dot(v) <= 0.0:
+		var gap := to.length() - l.half
+		if gap > wide or absf(p.y - at.y - 0.5) > 1.0 or to.dot(v) <= 0.0:
 			continue
 		var out := (to.normalized() + v / speed).normalized()
-		var k := clampf(1.15 - float(l.row.mass) / 90.0, 0.4, 1.1)
+		var k := clampf(1.15 - float(l.row.mass) / 90.0, 0.4, 1.1) * (1.0 - clampf((gap - 0.42) / 0.53, 0.0, 1.0) * 0.6)
 		_touch(l)
 		var now := l.body.linear_velocity
 		var lack := speed * k - now.dot(out)
