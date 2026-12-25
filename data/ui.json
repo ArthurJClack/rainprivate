@@ -130,6 +130,8 @@
 		["IN USE", "", "clock"]
 	],
 	"notices": [
+		["RADIO: *", "radio", "plain", "{1}"],
+		["RADIO OFF", "radio", "bad"],
 		["THE STRAP SNAPPED*", "tow", "bad"],
 		["THE TRAILER CAME OFF*", "tow", "bad"],
 		["YOUR HANDS ARE FULL", "hands", "bad"],

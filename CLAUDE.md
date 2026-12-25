@@ -86,5 +86,6 @@ Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.
 The gunsmith and guns in first person: 84 parts, sights that slide, real scopes (docs/systems/gunsmith.md; test `gunsmith`; `Kit` is 14 bytes, `Guns.row(gun, kit)`).
 Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `GunStore.set_of(id)`).
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).
+The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

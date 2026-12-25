@@ -76,5 +76,6 @@
 	"feed_big": {"key": ["Comma"]},
 	"siren": {"key": ["T"]},
 	"gps": {"key": ["H"]},
+	"radio": {"key": ["R"]},
 	"look_back": {"mouse": [3], "pad": [8]}
 }
