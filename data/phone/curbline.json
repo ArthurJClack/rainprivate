@@ -1,0 +1,14 @@
+{
+	"_schema": "Curbline (src/phone/apps/curbline/app.gd): ordering a cab. What a ride costs and how far one comes from is data/traffic/fares.json. pace = m/s for the minutes it shows, drivers = who drives, by the number of the cab. no: why none comes. here, left = [title, text] of the message when it stands there and when it gave up.",
+	"pace": 9.0,
+	"about": "{base} to start, {mile} a mile, cash. The driver goes where your map points.",
+	"drivers": ["Moss", "Ferrin", "Odile", "Tak", "Bram", "Wynn", "Salo", "Petra", "Dov", "Ines"],
+	"no": {
+		"busy": "Get out of the car first.",
+		"heat": "Nobody picks up with police around you.",
+		"road": "Too far from a street. Walk to one.",
+		"none": "Every cab is out. Try again in a minute."
+	},
+	"here": ["Your cab is here", "{name} is at {at}."],
+	"left": ["Your cab is gone", "{name} couldn't find you."]
+}

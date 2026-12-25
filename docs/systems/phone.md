@@ -44,5 +44,7 @@ On the host `asked` checks everything that comes in. `say(peer, app, what, x)` a
 - **Puddle**: the feed. Witnesses write about what they saw, owners about their stolen cars, and in between it is weather, work and
   sandwiches. Posts about a place can be put on the map.
 - **ScanCat**: the city dispatcher, 40 seconds late, for free. Pro is every agency, live, and where, and buzzes for calls near you.
+- **Curbline**: sends a cab to where you stand, shows it coming on the maps, buzzes when it is there, and follows if you walk on
+  (`fares.order(peer)`, docs/systems/traffic.md). `lookout.cab` is the mark.
 
 Not in yet: the phone as evidence, real voices in calls.

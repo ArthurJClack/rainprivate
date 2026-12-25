@@ -1666,6 +1666,8 @@ func _tell_map(delta: float, me: Body) -> void:
 		else:
 			hud.big.open(Vector2(at.x, at.z))
 	controls.mapping = hud.big.visible
+	if phone != null:
+		lookout.cab = phone.apps.curbline.cab
 	if lookout.update(delta, me, _eye()):
 		var line := PackedVector2Array()
 		for p in lookout.way:
