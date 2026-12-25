@@ -1,0 +1,22 @@
+{
+	"_schema": "What traffic brings along (src/traffic/hauls.gd). cars: for a row of data/cars.json: trailer = share of them that pull one, load = share with things tied down in the bed, bike = share with a bike in it. trailers = how often each one is seen (a row of data/trailers.json). car = share of trailers with a flat deck that carry a car, cars_on = which ones. cargo = what is tied down in open beds, as sets that belong together: often = how often, things = kinds of data/props.json. most = things in one bed. pool = how many of each kind there are for all of traffic; what fell off lies in the street until nobody has been near for a while. busy = most trailers at once.",
+	"cars": {
+		"timberline": {"trailer": 0.34, "load": 0.5, "bike": 0.14},
+		"packmule": {"trailer": 0.14},
+		"overlook": {"trailer": 0.16},
+		"estate22": {"trailer": 0.08}
+	},
+	"trailers": {"landing": 4, "lunchbox": 3, "stowaway": 2, "dovetail": 2.5},
+	"busy": 14,
+	"car": 0.75,
+	"cars_on": ["plover", "wren", "kite", "vandal", "sleet", "raijin", "sorano160", "lumen"],
+	"most": 5,
+	"cargo": [
+		{"often": 4, "things": ["pallet", "crate", "crate", "crate"]},
+		{"often": 3, "things": ["crate", "box", "box", "crate", "box"]},
+		{"often": 3, "things": ["cone", "cone", "barrier", "cone", "barrier"]},
+		{"often": 2, "things": ["table", "chair", "chair", "box", "box"]},
+		{"often": 2, "things": ["barrel", "barrel", "crate"]}
+	],
+	"pool": {"crate": 14, "box": 12, "pallet": 5, "cone": 8, "barrier": 5, "table": 3, "chair": 6, "barrel": 5}
+}

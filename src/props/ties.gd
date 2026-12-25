@@ -107,7 +107,7 @@ func _take(i: int) -> void:
 # ------------------------------------------------------------------------------------------------------------ what and where
 ## Is that something one can tie down at all?
 func takes(i: int) -> bool:
-	if i < 0 or i >= _props.spares or _props.broken(i):
+	if i < 0 or i >= _props.spares and i < _props.pool or _props.broken(i):
 		return false
 	var row: Dictionary = _props.row_of(i)
 	return float(row.mass) <= float(_table().kg) and not row.has("fixed") and (float(row.hold) <= 0.0 or _props.flags(i) & LOOSE != 0) and size_of(row).y < float(_table().high)

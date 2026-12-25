@@ -23,7 +23,7 @@ A shot within 45 m makes them hurry off.
 junction is empty, while the others pull over. It is what the police drive on (docs/systems/police.md).
 
 **Online**: a new course only when the last one is 10 cm (near) or 25 cm (far) off. About 25 kbit/s for the 50 cars one player has round them.
-Traffic isn't saved.
+Traffic isn't saved, until a player drives it (`cars.adopt`).
 
 Tests: `traffic` (an hour of it: no collisions, no gridlock), `town` (real streets, a crash, two games). Pictures: `tools/shots/traffic.tscn`.
 
@@ -56,6 +56,8 @@ one isn't. Vans stop in the second row for a delivery, buses at every shelter, o
 A person who left their car is a stray (`strays.step_out`) with a list of steps, see `Works.Person`. They need `Stray.pose` for what their arms do.
 
 Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash steal rage curb bus guest`). Pictures: `tools/shots/rules.tscn`.
+
+Trailers and loads: towing.md, "Traffic".
 
 Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.
 

@@ -8,6 +8,7 @@ const Ways := preload("res://src/traffic/ways.gd")
 const Habits := preload("res://src/traffic/habits.gd")
 const Traffic := preload("res://src/traffic/traffic.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Towing := preload("res://src/vehicles/towing/towing.gd")
 
 var ways: Ways
 
@@ -27,6 +28,7 @@ func _go() -> void:
 	ways = Ways.new(g)
 	_roads()
 	_hour()
+	_trailers()
 	_people()
 	_block()
 	ways.close()
@@ -122,6 +124,72 @@ func _hour() -> void:
 	cost.sort()
 	note("%d cars: %.2f ms a step usually, p95 %.2f" % [t.trips.size(), cost[450], cost[855]])
 	check(float(cost[450]) < 3.0, "%.2f ms" % float(cost[450]))
+
+
+## Twenty minutes in which one in five pulls the longest trailer there is: it folds round the corners without running into
+## anybody, and nobody waits for ever.
+func _trailers() -> void:
+	var t := _fresh(150, 9)
+	const LONG := 4.35
+	const BACK := 2.55
+	const HALF := 2.2 + 0.1            # a pickup from its middle to the ball
+	var heels: Dictionary = {}         # trip -> where the axles are
+	var n_ := [0, 0]
+	t.came.connect(func(c: Traffic.Trip) -> void:
+		n_[0] += 1
+		if n_[0] % 5 == 0 and c.length < 6.0 and c.legs == 0.0:
+			n_[1] += 1
+			c.length = 5.0
+			c.trail = LONG + BACK + 0.1
+			heels[c] = Vector3.INF)
+	t.left.connect(func(c: Traffic.Trip) -> void: heels.erase(c))
+	t.fill()
+	var touched := 0
+	var first := ""
+	var stood: Dictionary = {}
+	var longest := 0.0
+	var speeds := 0.0
+	var count := 0
+	var off := 0.0                     # m the axles cut a corner
+	var tight := 0
+	var slowest := INF
+	for n in 20 * 60 * 15:
+		t.step(1.0 / 15.0)
+		for c: Traffic.Trip in heels:
+			if c.owed == 0.0:
+				heels[c] = Towing.heel_after(heels[c], c.at - c.dir * (HALF + 0.3), -c.dir, LONG)
+				if c.piece.turn:
+					tight += int(c.piece.speed < Traffic.TIGHT)
+					slowest = minf(slowest, c.piece.speed)
+					var on: Vector3 = c.piece.at(c.piece.nearest(heels[c]))[0]
+					if c.s > LONG + HALF:
+						off = maxf(off, Vector2(on.x - heels[c].x, on.z - heels[c].z).length())
+		if n % 8 != 0:
+			continue
+		for c in t.trips:
+			speeds += c.v
+			count += 1
+			if c.v < 0.2:
+				stood[c.id] = float(stood.get(c.id, 0.0)) + 8.0 / 15.0
+				longest = maxf(longest, stood[c.id])
+			else:
+				stood.erase(c.id)
+		for c: Traffic.Trip in heels:
+			if heels[c] == Vector3.INF:
+				continue
+			var box := Traffic.Trip.new()
+			box.dir = (c.at - c.dir * (HALF + 0.3) - heels[c]).normalized()
+			box.length = 5.7
+			box.at = heels[c] - box.dir * (BACK - 5.7 * 0.5)
+			for o in t.trips:
+				if o != c and absf(o.at.y - c.at.y) < 2.0 and _inside(box, o):
+					touched += 1
+					if first == "":
+						first = "%.0f s at %s: %s and %s" % [t.time, c.at, _tell(c), _tell(o)]
+	note("%d with a trailer: %.1f m/s on average, longest stand %.0f s, the axles cut a corner by %.1f m at most, slowest turn %.1f m/s, %d steps in narrow ones" % [n_[1], speeds / count, longest, off, slowest, tight])
+	check(n_[1] > 25, "plenty of them")
+	check(touched == 0, "no trailer drove into anybody (%d times; %s)" % [touched, first])
+	check(longest < 180.0, "no gridlock with them (%.0f s)" % longest)
 
 
 static func _tell(c: Traffic.Trip) -> String:
