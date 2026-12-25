@@ -12,6 +12,7 @@ GodotSteam addon is in addons/ (not tried yet: the addon isn't in the repository
 - `net/interest.gd`: full ring 150 m, mid ring 400 m (twice a second), 20 m of hysteresis.
 - `net/rpc.gd`: `Net.calls.on(name, handler, from_clients)` and `send()` for messages that must arrive. A client's message is a request:
   the handler checks it. Clients can't send what isn't marked, nor more than 40 a second.
+  From 400 bytes on the host packs them (zstd): mostly what somebody is told in the second they join.
 - `Net.quick`: the same calls, unreliable and bytes only, for things that are worthless when late (a player's commands). 70 a second.
 - `net/clock_sync.gd`: clients run on the host's tick, usually within one. `Net.clock.view_delay()` is how far back to draw others.
 - `net/meter.gd`: bandwidth by section, on F3. The budget is 64 kbit/s a client (twice that in the 12 s after joining, or moving traffic waits behind the parked cars), saved up to a peak of 256.

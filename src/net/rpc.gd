@@ -11,6 +11,9 @@ extends RefCounted
 
 
 const Replay := preload("res://src/core/replay.gd")
+const PACKED := 0xffff             # in place of a name: how big it was, then all of it, smaller
+const LONG := 400                  # bytes from which that pays: mostly what somebody is told who just came
+const MOST := 1 << 22              # bytes one may unpack to
 
 var _net: Node
 var _handlers: Dictionary = {}     # name -> [Callable, from_clients]
@@ -30,6 +33,7 @@ func _init(net: Node, p_reliable: bool = true, p_rate: float = 40.0) -> void:
 func on(name: StringName, handler: Callable, from_clients: bool = false) -> void:
 	_handlers[name] = [handler, from_clients]
 	var h := _key(name)
+	assert(h != PACKED, "message %s needs another name" % name)
 	assert(not _by_hash.has(h) or _by_hash[h] == name, "message %s collides with %s" % [name, _by_hash.get(h)])
 	_by_hash[h] = name
 
@@ -54,9 +58,12 @@ func send(name: StringName, data: Variant = null, to: int = 0) -> void:
 	assert(_handlers.has(name), "no message called %s" % name)
 	var me: int = _net.my_peer()
 	if _net.is_host():
+		var bytes := PackedByteArray()
 		for peer: int in _net.players:
 			if peer != me and (to == 0 or to == peer):
-				_net.send_call(peer, encode(name, data), reliable)
+				if bytes.is_empty():
+					bytes = _pack(encode(name, data))
+				_net.send_call(peer, bytes, reliable)
 		if to == 0 or to == me:
 			((_handlers[name] as Array)[0] as Callable).call(me, data)
 	else:
@@ -73,7 +80,23 @@ func encode(name: StringName, data: Variant) -> PackedByteArray:
 	return b
 
 
+## Only the host packs, so nobody can have it unpack things without end.
+func _pack(b: PackedByteArray) -> PackedByteArray:
+	if not reliable or b.size() < LONG:
+		return b
+	var small := b.compress(FileAccess.COMPRESSION_ZSTD)
+	if small.size() + 6 >= b.size():
+		return b
+	var out := PackedByteArray([0, 0, 0, 0, 0, 0])
+	out.encode_u16(0, PACKED)
+	out.encode_u32(2, b.size())
+	out.append_array(small)
+	return out
+
+
 func receive(from: int, bytes: PackedByteArray) -> void:
+	if bytes.size() > 6 and bytes.decode_u16(0) == PACKED and not _net.is_host() and bytes.decode_u32(2) <= MOST:
+		bytes = bytes.slice(6).decompress(bytes.decode_u32(2), FileAccess.COMPRESSION_ZSTD)
 	if bytes.size() < 2:
 		return
 	var name: StringName = _by_hash.get(bytes.decode_u16(0), &"")
