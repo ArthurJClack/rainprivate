@@ -295,6 +295,34 @@ def driftwood(k, n):
             k.pop()
 
 
+@prop("driftwood__log", 3)
+def driftwood_log(k, n):
+    """What got away from a log boom years ago: bleached, checked, worn round at the ends."""
+    q = k.r
+    l, r = ((5.4, .27), (6.6, .33), (4.2, .22))[n]
+    m = (13, 8, 5)[k.lod]
+    pts, rs = [], []
+    for i in range(m):
+        t = i / (m - 1)
+        end = min(t, 1 - t) * l
+        fat = r * (1.0 - .28 * t) * (.55 + .45 * min(end / .22, 1.0) ** .5)
+        pts.append((-l / 2 + l * t, r * .82 + .05 * math.sin(t * 5 + n), .16 * math.sin(t * 2.6 + n * 2)))
+        rs.append(fat * (1 + .05 * math.sin(i * 2.3 + n)))
+    c = SILVER.shade((1.0, .86, 1.12)[n])
+    k.tube(pts, rs, c, (16, 10, 6)[k.lod])
+    for i in range(9):                                        # checks: it dried faster outside than in
+        t, a = q.uniform(.1, .8), q.uniform(-.9, .9)
+        long = q.uniform(.35, 1.1)
+        at = lambda u: (-l / 2 + l * u, r * .82 + .05 * math.sin(u * 5 + n) + math.cos(a) * r * (1 - .28 * u) * .985, .16 * math.sin(u * 2.6 + n * 2) + math.sin(a) * r * (1 - .28 * u) * .985)
+        k.tube([at(t), at(min(t + long / l / 2, .95)), at(min(t + long / l, .96))], [.002, .011, .002], c.shade(.35), 5, fine=1)
+    for i in range(4):                                        # where the branches were
+        t, a = .16 + i * .21, q.uniform(-1.3, 1.3)
+        y, z = math.cos(a), math.sin(a)
+        b = (-l / 2 + l * t, r * .8 + y * r * .8, .16 * math.sin(t * 2.6 + n * 2) + z * r * .8)
+        s = q.uniform(.12, .34)
+        k.tube([b, (b[0] + .05, b[1] + y * s, b[2] + z * s)], [.055, .030], c.shade(.92), 8, fine=2)
+
+
 @kinds("kelp", "", "__heap")
 def kelp(k, n):
     """Bull kelp, off its rock and out of its element."""

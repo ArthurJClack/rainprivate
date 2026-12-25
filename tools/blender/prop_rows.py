@@ -24,6 +24,7 @@ NEW = {
     "boulder__small": ("ROCK", 210, STONE, 0, 0, True, (.22, .22, .2), .85, {}),
     "river_rocks": ("ROCKS", 120, STONE, 0, 0, False, (.2, .2, .19), .8, {}),
     "driftwood": ("DRIFTWOOD", 90, WOOD, 0, 0, False, (.35, .32, .27), .7, {"floats": 1.4}),
+    "driftwood__log": ("DRIFTWOOD LOG", 480, WOOD, 0, 0, True, (.35, .32, .27), .85, {"floats": 1.4}),
     "driftwood__root": ("DRIFTWOOD", 160, WOOD, 0, 0, True, (.35, .32, .27), .6, {"floats": 1.4}),
     "driftwood__sticks": ("DRIFTWOOD", 12, WOOD, 0, 0, False, (.35, .32, .27), .7, {"floats": 1.4}),
     "leaf_pile": ("LEAVES", 5, CLOTH, 0, 0, False, (.3, .12, .03), .8, {}),

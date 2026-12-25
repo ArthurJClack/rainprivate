@@ -324,5 +324,6 @@
 	"sharps_bin": {"name": "SHARPS BIN", "mass": 28, "of": "sheet_metal", "hold": 7, "break": 0, "stops": true, "reach": 167, "parts": [["paint", [0.306, 1.285, 0.247], [0.0, 0.642, -0.024], [0.45, 0.03, 0.02]]], "box": [[0.306, 1.285, 0.247], [0.0, 0.642, -0.024]]},
 	"seesaw": {"name": "SEESAW", "mass": 60, "of": "sheet_metal", "hold": 25, "break": 0, "stops": true, "reach": 260, "parts": [["paint", [0.437, 1.106, 2.899], [0.0, 0.553, 0.0], [0.35, 0.16, 0.05]]], "box": [[0.437, 1.106, 2.899], [0.0, 0.553, 0.0]]},
 	"satellite_big": {"name": "DISH", "mass": 240, "of": "sheet_metal", "hold": 60, "break": 0, "stops": true, "reach": 238, "parts": [["paint", [1.703, 2.479, 1.157], [0.0, 1.24, -0.303], [0.6, 0.6, 0.58]]], "box": [[1.703, 2.479, 1.157], [0.0, 1.24, -0.303]]},
-	"cell_antenna": {"name": "CELL ANTENNA", "mass": 420, "of": "sheet_metal", "hold": 90, "break": 0, "stops": true, "reach": 260, "parts": [["paint", [2.12, 5.5, 1.552], [0.3, 2.75, 0.0], [0.5, 0.5, 0.5]]], "box": [[2.12, 5.5, 1.552], [0.3, 2.75, 0.0]]}
+	"cell_antenna": {"name": "CELL ANTENNA", "mass": 420, "of": "sheet_metal", "hold": 90, "break": 0, "stops": true, "reach": 260, "parts": [["paint", [2.12, 5.5, 1.552], [0.3, 2.75, 0.0], [0.5, 0.5, 0.5]]], "box": [[2.12, 5.5, 1.552], [0.3, 2.75, 0.0]]},
+	"driftwood__log": {"name": "DRIFTWOOD LOG", "mass": 480, "of": "wood", "hold": 0, "break": 0, "stops": true, "reach": 260, "floats": 1.4, "parts": [["paint", [4.607, 0.592, 0.747], [0.003, 0.296, -0.1], [0.35, 0.32, 0.27]]], "box": [[4.607, 0.592, 0.747], [0.003, 0.296, -0.1]]}
 }
