@@ -75,6 +75,7 @@
 	"feed": {"key": ["Period"]},
 	"feed_big": {"key": ["Comma"]},
 	"siren": {"key": ["T"]},
+	"unhitch": {"key": ["N"]},
 	"gps": {"key": ["H"]},
 	"radio": {"key": ["R"]},
 	"look_back": {"mouse": [3], "pad": [8]}
