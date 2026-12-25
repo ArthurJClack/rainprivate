@@ -95,6 +95,7 @@ func _hull() -> void:
 	one.set_meta(&"new", pts)
 	add_child(one)
 	set_meta(&"shapes", ["sheet_metal"])
+	set_meta(&"guards", [])
 
 
 ## Weight and where it is, with whoever sits on it.
