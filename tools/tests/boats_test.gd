@@ -172,6 +172,12 @@ func _walks() -> void:
 			await _wait(6.0)
 			var now: Vector3 = b.xf.affine_inverse() * props.place(i).origin
 			check(now.distance_to(lies) < 1.2 and Boats.holds(now), "a crate on deck comes along (slid %.2f m)" % now.distance_to(lies))
+			# The floating origin moves everything back in one step.
+			var at0: Vector3 = b.hull.position
+			play.world.recenter(b.hull.position, 0.0)
+			await _wait(1.0)
+			lies = b.xf.affine_inverse() * props.place(i).origin
+			check(b.hull.position.distance_to(at0) > 60.0 and lies.distance_to(now) < 0.6, "and stays when the world shifts under it (%.2f m)" % lies.distance_to(now))
 			break
 
 
