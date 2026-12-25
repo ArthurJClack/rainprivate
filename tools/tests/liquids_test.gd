@@ -49,7 +49,7 @@ func _go() -> void:
 	_find()
 	play.town.set_busy(0.0)
 	await _to(AT)
-	for p: Array in [["drum", _drum], ["car", _car], ["trail", _trail], ["boom", _boom], ["oil", _oil], ["can", _can], ["hydrant", _hydrant], ["blood", _blood], ["cost", _cost], ["guest", _guest_sees]]:
+	for p: Array in [["drum", _drum], ["car", _car], ["trail", _trail], ["boom", _boom], ["oil", _oil], ["rain", _rain], ["can", _can], ["hydrant", _hydrant], ["blood", _blood], ["cost", _cost], ["guest", _guest_sees]]:
 		if want.call(p[0]):
 			cmd = Cmd.new()
 			_dry()
@@ -331,6 +331,35 @@ func _oil() -> void:
 	check(int(liquids.used.slipped) > had, "who runs across it falls")
 	cmd = Cmd.new()
 	await _wait(2.0)
+
+
+## The same fire twice: in the dry, and in a downpour.
+func _rain() -> void:
+	var w: Node = play.weather
+	var was: float = w.values.rain
+	var left: Array[int] = []
+	for rain: float in [0.0, 1.0]:
+		await _wait(0.4)
+		var at := AT + Vector3(0, 0, -5.0)
+		liquids.spill("embers", at + Vector3.UP * 0.1, 2200)
+		await _wait(0.8)
+		w.values.rain = rain
+		for p: Spill in liquids.pools.values():
+			liquids._do(p, ["l", 0])
+		await _wait(4.0)
+		var burning := liquids.flames.size()
+		for k in 5:
+			w.values.rain = rain
+			await _wait(1.0)
+		note("%.0f rain: %d squares burn, then %d, %d put out" % [rain, burning, liquids.flames.size(), int(liquids.used.get("rained", 0))])
+		left.append(liquids.flames.size())
+		if rain == 0.0:
+			check(int(liquids.used.get("rained", 0)) == 0, "nothing puts it out in the dry")
+		for p: int in liquids.pools.keys():
+			liquids.pools.erase(p)
+		liquids.flames.clear()
+	w.values.rain = was
+	check(int(liquids.used.get("rained", 0)) > 0 and left[1] < maxi(left[0], 1), "rain does")
 
 
 func _can() -> void:

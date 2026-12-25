@@ -40,3 +40,12 @@ What they notice, remember and say: docs/systems/minds.md. What makes them angry
 
 Not here yet: they own cars but walk;
 the traffic is still its own. More people on the street who don't live here come with 2.17.
+
+## The bus, the dog, the night
+- **Bus** (`src/pop/riders.gd`): when one means to stop near a player, up to three people on that sidewalk who still have a long way
+  to go wait at its door, get on, and go on from the stop nearest to where they are headed. Up to three who are out of sight and
+  headed for near here get off. Nobody is made up for it. The driver waits a few seconds for somebody who is nearly there.
+- **Dogs** (`src/view/dogs.gd`): each is its own sort of barker (`wild`). They bark at runners, at guns and at other dogs, and can be
+  petted (F beside whoever has the leash; `pet` in `minds.gd`). The owner says its name and likes you a little better, unless they
+  already have a reason not to. Pictures: `tools/shots/dogs.tscn`.
+- **All night** (`all_night` in data/pop/templates.json): half of the diners and donut shops never close and have three shifts.

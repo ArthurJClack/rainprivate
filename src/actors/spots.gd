@@ -22,6 +22,7 @@ static func load_map(dir: String) -> RefCounted:
 
 func fill(d: Dictionary) -> void:
 	data = d
+	_keep_stops_free()
 	ladders = d.get("ladders", [])
 	seats = d.get("seats", [])
 	_near.clear()
@@ -32,6 +33,30 @@ func fill(d: Dictionary) -> void:
 			if not _near.has(c):
 				_near[c] = []
 			(_near[c] as Array).append([k == 0, i])
+
+
+## Nobody parks at a bus stop: room for the bus to pull in, and out again. data.bays: where that was, for the bus.
+func _keep_stops_free() -> void:
+	var stops: Dictionary = {}         # 24 m squares -> where the shelters are
+	for p: Array in data.get("props", []):
+		if p[0] == "shelter":
+			var at := Vector2(float(p[1]), float(p[3]))
+			(stops.get_or_add(Vector2i((at / 24.0).floor()), []) as Array).append(at)
+	var free: Array = []
+	var bays: Array = []
+	for p: Dictionary in data.get("parking", []):
+		var at := Vector2(float(p.x), float(p.z))
+		var way := Vector2(-sin(float(p.yaw)), -cos(float(p.yaw)))      # the way it faces is the way the lane beside it goes
+		var c := Vector2i((at / 24.0).floor())
+		var taken_ := false
+		for k in 9:
+			for s: Vector2 in stops.get(c + Vector2i(k % 3 - 1, k / 3 - 1), []):
+				var ahead := (s - at).dot(way)
+				taken_ = taken_ or ahead > -9.0 and ahead < 19.0 and absf((s - at).cross(way)) < 4.5
+		(bays if taken_ else free).append(p)
+	if data.has("parking"):
+		data.parking = free
+	data.bays = bays
 
 
 ## The ladder within reach of someone standing at p, or -1.

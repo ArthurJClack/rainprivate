@@ -1,5 +1,5 @@
 {
-	"_schema": "Who lives in the district and how their days go; read by src/pop/folk.gd and src/pop/days.gd. people = how many; in a town with more doors than `doors`, that much more, up to `most`. home = how many live behind a front door of that use. far = m someone walks to work at most; whoever would have to walk further lives over the shop. jobs: use = the kind of lot, need = how many it takes to run one, first come first staffed by rank; hours = opening hours when data/brands.json has none; shift = h someone works; title = what they are; pay = dollars a week [low, high]; days = weekdays it is open, Monday = 0; smoke = breaks out front a day; leave = may go out for lunch (whoever stands alone in a shop can't). guard = whoever stands inside the better shops (store_security.json). idle = those without a job: share of all people, title, and what they do instead. fun = how much people like each thing to do after work, on average; hours = [earliest, latest]; stay = h; mood = the trait that makes them like it more.",
+	"_schema": "Who lives in the district and how their days go; read by src/pop/folk.gd and src/pop/days.gd. people = how many; in a town with more doors than `doors`, that much more, up to `most`. home = how many live behind a front door of that use. far = m someone walks to work at most; whoever would have to walk further lives over the shop. jobs: use = the kind of lot, need = how many it takes to run one, first come first staffed by rank; hours = opening hours when data/brands.json has none; shift = h someone works; title = what they are; pay = dollars a week [low, high]; days = weekdays it is open, Monday = 0; smoke = breaks out front a day; leave = may go out for lunch (whoever stands alone in a shop can't). guard = whoever stands inside the better shops (store_security.json). all_night = cafes whose sign ends with one of these never close, that share of them: three shifts, the last from late to six in the morning. idle = those without a job: share of all people, title, and what they do instead. fun = how much people like each thing to do after work, on average; hours = [earliest, latest]; stay = h; mood = the trait that makes them like it more.",
 	"people": 300, "doors": 330, "most": 2000,
 	"home": {"apartments": 5, "hotel": 2},
 	"far": 420.0,
@@ -14,6 +14,7 @@
 		{"use": "offices", "rank": 2, "need": 1, "hours": [8, 17], "shift": 8.5, "title": ["bookkeeper", "claims adjuster", "paralegal", "receptionist", "draftsman", "broker"], "pay": [950, 2600], "days": [0, 1, 2, 3, 4], "smoke": 1, "leave": true}
 	],
 	"guard": {"use": "guard", "guard": true, "title": ["security guard"], "pay": [640, 860], "days": [0, 1, 2, 3, 4, 5, 6], "smoke": 1, "leave": false},
+	"all_night": {"ends": ["_diner", "_donuts"], "share": 0.5, "shifts": [[6, 15], [14.5, 23], [22.5, 30]]},
 	"idle": [
 		{"share": 0.10, "title": "retired", "pay": [380, 700], "outings": 3},
 		{"share": 0.08, "title": "between jobs", "pay": [0, 240], "outings": 4},
@@ -22,7 +23,7 @@
 	"visitor": {"title": ["visitor", "traveler", "sales rep", "deckhand off a ship"], "pay": [500, 2400], "outings": 5},
 	"settler": {"title": "new in town", "pay": [200, 700], "outings": 4},
 	"fun": {
-		"cafe": {"like": 1.0, "hours": [6, 21], "stay": [0.7, 1.4], "mood": "social"},
+		"cafe": {"like": 1.0, "hours": [6, 25], "stay": [0.7, 1.4], "mood": "social"},
 		"bar": {"like": 0.9, "hours": [16, 24], "stay": [1.2, 2.8], "mood": "thirsty"},
 		"shop": {"like": 1.0, "hours": [8, 21], "stay": [0.4, 0.8], "mood": "greedy"},
 		"bench": {"like": 0.9, "hours": [7, 21], "stay": [0.9, 2.0], "mood": "calm"},

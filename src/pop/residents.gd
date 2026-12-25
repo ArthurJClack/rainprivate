@@ -20,6 +20,7 @@ const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Town := preload("res://src/traffic/town.gd")
+const Riders := preload("res://src/pop/riders.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -121,6 +122,7 @@ var rooms: Dictionary = {}         # door -> its room (src/crime/rooms.gd): who 
 var stats := {"real": 0, "light": 0, "abstract": 0}
 var panic: Dictionary = {}         # data/pop/tempers.json: how running spreads; empty = it doesn't
 var dice: RandomNumberGenerator = null
+var riders := Riders.new(self)     # who takes the bus
 var steady: Dictionary = {}        # Life -> tick until which nothing makes them run
 var _fear: Array = []              # [who began to run, how often that was passed on, for how many more looks]
 var _in: Dictionary = {}           # door -> how many are at work there
@@ -388,6 +390,8 @@ func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: Pac
 
 ## They are where step k is.
 func _arrive(l: Life) -> void:
+	if riders.waits(l):
+		return
 	if l.fled:                         # out of breath and round the corner: back to what they were doing
 		l.fled = false
 		l.scared = 0.0
@@ -837,6 +841,8 @@ func _tick(_dt: float) -> void:
 			_share(l)
 	if not _fear.is_empty() and tick % 12 == 0:
 		_catch()
+	if town != null and town.traffic != null and tick % 6 == 0:
+		riders.step(6.0 * Clock.DT)
 	if not _news.is_empty():
 		_open_up()
 	Cost.end(&"residents", t0)
@@ -1378,11 +1384,11 @@ func _share(l: Life) -> void:
 				and (l.told[2] as Vector3).distance_squared_to(l.vel) < (0.16 if l.vel != Vector3.ZERO else 0.0001):
 			return
 	l.told = [Clock.tick_count, l.at, l.vel, l.yaw, key, l.look]
-	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat, _with_dog(l)), 3.0 if l.tier == Tier.REAL else 1.0)
+	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat, with_dog(l)), 3.0 if l.tier == Tier.REAL else 1.0)
 
 
 ## From home out for a walk and back, the dog comes along. Not when something is up.
-func _with_dog(l: Life) -> bool:
+func with_dog(l: Life) -> bool:
 	if l.one.mind.pet != "dog" or l.mode == M.BODY or l.scared > 0.0 or l.gesture in [HANDS, HURT, COWER] or l.k < 1 or l.k >= l.plan.size():
 		return false
 	var walks_: Array = [Days.Act.STROLL, Days.Act.BENCH, Days.Act.RAIL]

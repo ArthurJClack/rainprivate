@@ -69,6 +69,9 @@ class Trip:
 	var rest := 0.0                # s it still stands there
 	var blocks: Array[Thing] = []  # and what the others have to go round
 	var anger := 0.0               # 1: they get out
+	var rider := 0.0               # s somebody was last on its hood or its roof, 0 = nobody
+	var ridden := 0.0              # s since they landed there
+	var shakes := false            # and the driver wants them off, rather than stop
 	var told: Array = []           # [tick, at, velocity, heading, turn rate, flags]: src/traffic/town.gd's
 
 class Thing:                       # what isn't traffic and can be in the way
@@ -87,6 +90,7 @@ signal arrived(t: Trip)              # it stands at its goal
 signal halted(t: Trip)               # it stopped for its errand
 signal resumed(t: Trip)              # and is done
 signal crashed(a: Trip, b: Trip)     # one of them went in blind
+signal boarded(t: Trip)              # somebody landed on it
 signal raged(t: Trip, at: int)       # they have had enough of that thing
 
 var ways: Ways
@@ -114,6 +118,7 @@ var spots := Callable()             # (Trip, piece) -> a free place at the curb:
 var hour := 12.0
 var wet := 0.0                      # 0 .. 1, longer distances
 var bus_stops: Dictionary = {}      # piece -> [m along it]
+var bus_bays: Dictionary = {}       # [piece, m along it] -> how far it pulls over there, m left of its line
 var wrecks := PackedVector3Array()  # what people slow down for
 var halts: Array[Trip] = []         # those that stand in the street with something to do
 var trouble: Array[Trip] = []       # the wild ones that are in a crossing now
@@ -263,7 +268,7 @@ func _plan(t: Trip) -> void:
 	if t.model == BUS:
 		for s: float in bus_stops.get(p, []):
 			if s > t.s + 25.0 and s < p.length - 12.0:
-				t.errand = {"kind": "bus", "piece": p, "s": s, "side": 0.0, "for": rng.randf_range(float(r.bus_for[0]), float(r.bus_for[1]))}
+				t.errand = {"kind": "bus", "piece": p, "s": s, "side": float(bus_bays.get([p, s], 0.0)), "for": rng.randf_range(float(r.bus_for[0]), float(r.bus_for[1]))}
 				return
 		return
 	if p.length < 110.0 or p.across <= 0.0 or halts.any(func(o: Trip) -> bool: return o.piece == p or o.piece == p.other) or (_on[p] as Array[Trip]).any(func(o: Trip) -> bool: return not o.errand.is_empty()):
@@ -327,7 +332,7 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 		t.errand = {}
 		t.aside = 0.0
 		return PULL
-	if left_ < 13.0 and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
+	if left_ < (13.0 if e.kind != "bus" else 17.0) and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
 		t.aside = float(e.side)
 	if v < 0.25 and left_ < 1.2:
 		t.rest = float(e["for"])
@@ -568,6 +573,9 @@ func _move(t: Trip, dt: float) -> void:
 		acc = minf(acc, _look_out(t, v, dt))
 	elif t.stuck > 0.0:
 		t.stuck = 0.0
+	if t.rider > 0.0:
+		acc = _shake(t, v, acc, dt)
+		rush *= 1.6
 	acc = clampf(acc, -HARD, h.pull * rush if not on_way else PULL * 2.1)
 	t.a = acc
 	t.v = maxf(v + acc * dt, 0.0)
@@ -579,6 +587,29 @@ func _move(t: Trip, dt: float) -> void:
 			return
 	_let_go(t)
 	_place(t, dt)
+
+
+## Somebody lies on the hood. Most stand on the brakes; the others go, and brake, and go, until whoever it is is gone.
+func _shake(t: Trip, v: float, acc: float, dt: float) -> float:
+	if t.ridden == 0.0:
+		t.shakes = t.duty == 0 and rng.randf() < 0.2 + 0.5 * t.habits.rage
+		boarded.emit(t)
+	t.rider -= dt
+	t.ridden += dt
+	if t.horn < -1.1:
+		t.horn = 0.4
+		honked.emit(t)
+	if t.rider <= 0.0:                 # off: and away from here
+		t.ridden = 0.0
+		t.rider = 0.0
+		t.scared = maxf(t.scared, 7.0)
+		return acc
+	if t.ridden < 0.35 + t.habits.react * 0.5:
+		return acc
+	if not t.shakes or t.ridden > 14.0:
+		return -HARD
+	t.scared = maxf(t.scared, 1.0)
+	return -HARD if fmod(t.ridden, 2.3) > 1.55 and v > 5.0 else (acc + 1.6 if acc > 0.0 else acc)
 
 
 ## Lanes that go through a place are closed there, `back` m before it, or open again.

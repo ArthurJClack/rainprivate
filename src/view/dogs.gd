@@ -1,12 +1,17 @@
 extends Node3D
 ## Dogs out with whoever they live with: at their side on a leash, and gone home on their own when something happens.
-## Nothing but looks: the host only says who has one along (a bit of src/pop/residents.gd looks()). Which dog it is comes from
-## the number of the person, like everything else about them. Child of the floating origin; src/view/people.gd moves it along.
+## They bark at runners, at a gun in somebody's hand and at each other, each as much as it is that sort of dog, and come over
+## to be petted. Nothing but looks: the host only says who has one along (a bit of src/pop/residents.gd looks()) and who pets
+## it. Which dog it is comes from the number of the person, like everything else about them. Child of the floating origin;
+## src/view/people.gd moves it along.
 
 const DogMesh := preload("res://src/view/dog_mesh.gd")
 const Outfit := preload("res://src/clothing/outfit.gd")
 const FURS := [Color(0.16, 0.095, 0.045), Color(0.03, 0.028, 0.026), Color(0.42, 0.33, 0.21), Color(0.45, 0.43, 0.40), Color(0.24, 0.12, 0.05), Color(0.12, 0.12, 0.125)]
 const RUNS := 6.5                  # m/s, when it bolts
+const MINDS := 9.0                 # m to what it barks at
+const HURRY := 4.3                 # m/s from which somebody runs
+const RATE := 22050
 
 class Dog:
 	var node: Node3D
@@ -19,15 +24,85 @@ class Dog:
 	var loose := 0.0               # s since it ran
 	var way := Vector3.ZERO
 	var leash: MeshInstance3D
+	var wild := 0.5                # 0 sleeps through anything .. 1 barks at the wind
+	var cross := 0.0               # s it goes on barking
+	var bark := 0.0                # s until the next one
+	var hop := 0.0                 # 1 .. 0 after each
+	var bored := 0.0               # s it has had enough of another dog
 
 var all: Dictionary = {}           # person id -> Dog
+var folk: Dictionary = {}          # person id -> [local position, m/s, a gun in hand]: who else is about, a frame old
+var barked := 0                    # so far, for tests
+var _petted: Dictionary = {}       # whose dog -> [who pets it, s left]
+var _voices: Array[AudioStreamPlayer3D] = []
+var _bark: AudioStreamWAV = null
+var _task := -1
+var _out: Array = []
 var _n := 0
 var _time := 0.0
+var _r := RandomNumberGenerator.new()      # only for eye and ear, so not from the state
 static var _rope: StandardMaterial3D = null
+
+
+func _ready() -> void:
+	_r.randomize()
+	for i in 3:
+		var v := AudioStreamPlayer3D.new()
+		v.bus = &"SFX"
+		v.unit_size = 9.0
+		v.max_distance = 140.0
+		add_child(v)
+		_voices.append(v)
+	var out := _out
+	_task = WorkerThreadPool.add_task(func() -> void: out.append(_compose()), false, "a bark")
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 func begin() -> void:
 	_n += 1
+
+
+## Somebody, seen this frame.
+func note(id: int, at: Vector3, speed: float, armed: bool) -> void:
+	folk[id] = [at, speed, armed]
+
+
+## who: a player's person, with a hand on the dog of owner.
+func pet(owner_: int, who: int, s: float) -> void:
+	_petted[owner_] = [who, s]
+
+
+## Does this one have a hand on a dog?
+func pets(who: int) -> bool:
+	for p: Array in _petted.values():
+		if p[0] == who:
+			return true
+	return false
+
+
+## What it barks at, or INF: a gun or a runner close by, then another dog.
+func _what(id: int, d: Dog) -> Vector3:
+	var out := Vector3.INF
+	var least := MINDS * (0.4 + 0.6 * d.wild)
+	for o: int in folk:
+		var f: Array = folk[o]
+		var there: Vector3 = f[0]
+		if o == id or absf(there.y - d.at.y) > 2.5 or not (bool(f[2]) or float(f[1]) > HURRY):
+			continue
+		var gap := there.distance_to(d.at)
+		if gap < least:
+			least = gap
+			out = there
+	if out == Vector3.INF and d.bored <= 0.0:
+		for o: int in all:
+			if o != id and (all[o] as Dog).seen >= _n - 1 and (all[o] as Dog).at.distance_to(d.at) < 1.5 + 4.0 * d.wild:
+				return (all[o] as Dog).at
+	return out
 
 
 ## at: where they stand, local. hand: the left one, or INF when nobody drew it.
@@ -46,10 +121,26 @@ func show_one(id: int, at: Vector3, yaw: float, vel: Vector3, hand: Vector3, del
 	var nose := fposmod(_time * 0.11 + id * 0.37, 1.0)
 	var to := at + (side * Vector3(-0.55, 0, -0.45 - 0.25 * sin(_time * 0.6 + id)) if speed > 0.3 else side * Vector3(-0.35 - 0.6 * absf(sin(nose * TAU)), 0, -0.75 * cos(nose * TAU)))
 	var gap := (to - d.at) * Vector3(1, 0, 1)
+	var face := Vector3.INF
+	var hand_on: Array = _petted.get(id, [])
+	d.bored = maxf(d.bored - delta, 0.0)
+	if not hand_on.is_empty() and folk.has(hand_on[0]):
+		face = folk[hand_on[0]][0]
+		gap = (face + ((d.at - face) * Vector3(1, 0, 1)).normalized() * (0.42 + 0.42 * d.size) - d.at) * Vector3(1, 0, 1)
+		d.cross = 0.0
+	else:
+		var foe := _what(id, d)
+		if foe != Vector3.INF and d.wild > 0.22:
+			d.cross = 0.8 + 2.2 * d.wild
+			face = foe
+			gap = (at + ((foe - at) * Vector3(1, 0, 1)).normalized() * 1.15 - d.at) * Vector3(1, 0, 1)
 	var go := gap * minf(delta * 3.5, 1.0) + vel * delta * 0.55 * float(speed > 0.3)
 	if gap.length() < 0.12 and speed < 0.3:
 		go = Vector3.ZERO
 	_step(d, go, at.y, delta)
+	if face != Vector3.INF:
+		d.yaw = lerp_angle(d.yaw, atan2(d.at.x - face.x, d.at.z - face.z), 1.0 - exp(-9.0 * delta))
+	_speak(d, delta, not hand_on.is_empty())
 	d.leash.visible = hand != Vector3.INF
 	if d.leash.visible:
 		var neck := d.at + Basis(Vector3.UP, d.yaw) * Vector3(0, 0.66, -0.31) * d.size
@@ -59,6 +150,11 @@ func show_one(id: int, at: Vector3, yaw: float, vel: Vector3, hand: Vector3, del
 ## The rest: whoever is gone from sight takes the dog along, whoever got into something lets go of it.
 func finish(delta: float, there: Callable) -> void:
 	_time += delta
+	for o: int in _petted.keys():
+		_petted[o][1] = float(_petted[o][1]) - delta
+		if float(_petted[o][1]) <= 0.0:
+			_petted.erase(o)
+	folk.clear()
 	for id: int in all.keys():
 		var d: Dog = all[id]
 		if d.seen == _n:
@@ -74,6 +170,71 @@ func finish(delta: float, there: Callable) -> void:
 			all.erase(id)
 			continue
 		_step(d, d.way * RUNS * delta, d.at.y, delta)
+
+
+## Barks while it is cross, and the whole back end wags when somebody is nice to it.
+func _speak(d: Dog, delta: float, happy: bool) -> void:
+	d.hop = maxf(d.hop - delta * 5.0, 0.0)
+	if happy:
+		d.node.rotation += Vector3(-0.05, 0.16 * sin(_time * 21.0), 0.05 * sin(_time * 21.0))
+		return
+	if d.cross <= 0.0:
+		return
+	d.cross -= delta
+	d.bark -= delta
+	if d.bark <= 0.0:
+		d.bark = _r.randf_range(0.3, 0.55) if _r.randf() < 0.65 else _r.randf_range(0.8, 1.7)
+		d.hop = 1.0
+		if d.bored <= 0.0 and _r.randf() < 0.12:
+			d.bored = 25.0             # that other dog has been told
+		_say(d)
+	d.node.position.y += 0.05 * d.hop * d.size
+	d.node.rotation.x += 0.10 * d.hop
+
+
+func _say(d: Dog) -> void:
+	barked += 1
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_bark = AudioStreamWAV.new()
+		_bark.format = AudioStreamWAV.FORMAT_16_BITS
+		_bark.mix_rate = RATE
+		_bark.data = _out[0]
+	for v in _voices:
+		if not v.playing:
+			v.stream = _bark
+			v.position = d.at + Vector3.UP * 0.6 * d.size
+			v.pitch_scale = lerpf(1.75, 0.8, (d.size - 0.5) * 2.0) * _r.randf_range(0.94, 1.06)
+			v.volume_db = lerpf(-7.0, 1.0, (d.size - 0.5) * 2.0)
+			v.play()
+			return
+
+
+## One bark: a throat that opens and shuts, up and down again in a fifth of a second.
+static func _compose() -> PackedByteArray:
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var n := int(0.24 * RATE)
+	var out := PackedByteArray()
+	out.resize(n * 2)
+	var phase := 0.0
+	var a := 0.0
+	var b := 0.0
+	for i in n:
+		var u := float(i) / n
+		phase += (330.0 + 260.0 * sin(minf(u * 1.5, 1.0) * PI) * (1.0 - 0.3 * u) + 40.0 * r.randf_range(-1.0, 1.0)) / RATE
+		var w := r.randf_range(-1.0, 1.0)
+		a += (w - a) * 0.45
+		b += (a - b) * 0.12
+		var v := 0.0
+		for k in 6:
+			v += sin(phase * TAU * (k + 1)) * [0.7, 1.0, 0.8, 0.45, 0.25, 0.15][k]
+		var open := smoothstep(0.0, 0.06, u) * pow(1.0 - u, 1.6)
+		out.encode_s16(i * 2, int(clampf((v * 0.30 + (a - b) * 0.75) * open, -1.0, 1.0) * 26000.0))
+	return out
 
 
 func shift(by: Vector3) -> void:
@@ -101,6 +262,7 @@ func _make(id: int) -> Dog:
 	var d := Dog.new()
 	var r := Outfit.Gen.dice("dog", Outfit.number_of(id))
 	d.size = r.randf_range(0.5, 1.0)
+	d.wild = Outfit.Gen.dice("bark", Outfit.number_of(id)).randf()
 	var fur: Color = FURS[r.randi() % FURS.size()]
 	d.node = DogMesh.build(DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()], fur, FURS[r.randi() % FURS.size()], false, d.legs)
 	d.node.scale = Vector3.ONE * d.size

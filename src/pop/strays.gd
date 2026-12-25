@@ -13,6 +13,8 @@ const Persist := preload("res://src/core/persist.gd")
 const Cost := preload("res://src/core/cost.gd")
 const FIRST := 0x800000            # person numbers from here to twice that are drivers: the car's number says who
 const MOST := 24
+const WEAK := 27.0                 # health with which nobody gets further than all fours
+const CRAWLS := 6.0                # s they try anyway
 const DOWN_FOR := 1.6              # s on the ground
 const FAR := 75.0                  # m from every player where nobody misses them
 const LIE_FOR := 180.0             # s the dead stay at least, where nobody keeps a list
@@ -30,6 +32,7 @@ class Stray:
 	var from := Vector3.ZERO       # what they run from
 	var way := 0.0                 # yaw
 	var age := 0.0
+	var crawled := 0.0             # s on hands and knees
 	var held := 0.0                # s without getting anywhere, `shun` is the way that led there
 	var shun := 0.0
 	var shun_for := 0.0
@@ -328,6 +331,10 @@ func lead(id: int, mind: Callable, fires: Callable) -> bool:
 	return false
 
 
+func _weak(s: Stray) -> bool:
+	return s.lent and s.body.health > 0.0 and s.body.health < WEAK and s.crawled <= CRAWLS
+
+
 ## Away from whoever did it, along whatever is open.
 func _mind(s: Stray, at: Vector3) -> Cmd:
 	var c := Cmd.new()
@@ -335,6 +342,15 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 	if s.body.mode == Body.Mode.DOWN or s.body.mode == Body.Mode.RISE:
 		if s.id % 3 != 0:              # on a car: not everybody has the presence of mind to hang on
 			c.buttons = Cmd.B.USE
+		c.stance = Body.Stance.PRONE if _weak(s) else 0
+		return c
+	if _weak(s):                       # away from there, on what is left of them, a pull at a time
+		s.crawled += DT
+		s.cool = s.crawled > CRAWLS
+		var off := (at - s.from) * Vector3(1, 0, 1)
+		c.stance = Body.Stance.PRONE
+		c.yaw = lerp_angle(s.body.yaw, atan2(-off.x, -off.z), 0.3) if off.length() > 0.1 else s.way
+		c.move = Vector2(0, clampf(0.55 + 0.7 * sin(s.age * 3.4), 0.0, 1.0)) if s.crawled < CRAWLS - 0.6 else Vector2.ZERO
 		return c
 	for b: Body in players.bodies.values():
 		if b.at().distance_to(at) < s.from.distance_to(at) and b.mode != Body.Mode.RIDE:
