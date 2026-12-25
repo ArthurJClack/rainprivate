@@ -292,19 +292,31 @@ def gravel(r):
     return c, h * (1 - 0.6 * dust) + 0.2 * dust, 14.0, 0.93 + 0.04 * fine
 
 
+def paving(r, count, dark, light, binder, seed, share):
+    # Stones of all sizes in tar: only some of them reach the top, the rest is sand and binder.
+    d1, d2, who = cells(r, count)
+    size = 1.0 / np.sqrt(count)
+    fine = noise(r, 60, 256, 0.2)
+    edge = 0.10 + 0.35 * pick(r, who + seed + 1, 20000)
+    top = smooth(edge, edge + 0.25, (d2 - d1) / size) * (pick(r, who + seed + 2, 20000) < share)
+    t = pick(r, who + seed, 20000)
+    stone = mix(flat(rgb(*dark)), flat(rgb(*light)), np.clip(t + 0.3 * (fine - 0.5), 0, 1))
+    bed = flat(rgb(*binder)) * (0.72 + 0.56 * fine)[..., None]
+    return mix(bed, stone, top), 0.35 + 0.25 * fine + top * (0.15 + 0.25 * t), fine
+
+
 def asphalt(r):
-    c, h, fine = stones(r, 16000, (62, 62, 63), (122, 120, 116), (46, 46, 48), 40)
-    big = noise(r, 1, 8)
-    c = mix(flat(rgb(66, 66, 68)), c, 0.75) * (0.86 + 0.2 * big)[..., None]
-    return c, h, 3.0, 0.90 - 0.08 * h
+    c, h, fine = paving(r, 16000, (62, 62, 63), (112, 110, 106), (68, 68, 70), 40, 0.45)
+    c = c * (0.78 + 0.18 * noise(r, 1, 8))[..., None]
+    return c, h, 2.6, 0.90 - 0.08 * h
 
 
 def asphalt_old(r):
-    c, h, fine = stones(r, 12100, (84, 83, 80), (158, 154, 146), (74, 72, 70), 70)
+    c, h, fine = paving(r, 14400, (88, 87, 84), (150, 146, 138), (104, 102, 98), 70, 0.6)
     a = np.abs(noise(r, 3, 26, 1.3) - 0.5)
     crack = smooth(0.016, 0.0, a) * smooth(0.35, 0.6, noise(r, 1, 4))
-    c = mix(flat(rgb(104, 102, 98)), c, 0.8) * (1 - 0.75 * crack)[..., None] * (0.85 + 0.25 * noise(r, 1, 7))[..., None]
-    return c, h * 0.8 + 0.2 - 0.9 * crack, 5.0, 0.93 - 0.05 * h
+    c = c * (1 - 0.6 * crack)[..., None] * (0.72 + 0.22 * noise(r, 1, 7))[..., None]
+    return c, h - 0.35 * crack, 4.0, 0.93 - 0.05 * h
 
 
 def pavement(r):
@@ -316,6 +328,19 @@ def pavement(r):
     gum = smooth(0.007, 0.005, d1) * (pick(r, who + 60) > 0.96)
     c = c * (1 - 0.6 * joint - 0.45 * gum)[..., None] * (0.92 + 0.08 * smooth(4, 40, e))[..., None]
     return c, np.clip(h * (1 - joint), 0, 1), 8.0, rough
+
+
+def poured(r):
+    # Outdoor concrete that lost some of its skin: paste, sand, and here and there a stone. No joints: walk.gdshader draws them.
+    sand_, h, fine = stones(r, 15000, (128, 122, 112), (226, 220, 208), (172, 168, 160), 90)
+    big, mid = noise(r, 1, 6), noise(r, 6, 40)
+    skin = smooth(0.24, 0.50, 0.55 * mid + 0.45 * noise(r, 20, 120, 0.5))
+    paste = flat(rgb(192, 188, 180)) * (0.86 + 0.10 * big + 0.12 * fine)[..., None]
+    c = mix(mix(sand_, paste, 0.35), paste, skin * 0.9)
+    d1, _, who = cells(r, 1500)
+    hole = smooth(0.0035, 0.0015, d1) * (pick(r, who) > 0.8)
+    c = c * (1 - 0.4 * hole)[..., None]
+    return c, np.clip(0.5 * h * (1 - skin) + 0.55 * skin + 0.12 * fine - 0.4 * hole, 0, 1), 3.0, 0.90 - 0.05 * big
 
 
 def planks(r):
@@ -340,7 +365,7 @@ def planks(r):
 
 
 RECIPES = {f.__name__: f for f in (brick, siding, concrete, metal, logs, shingles, stucco, grass, forest_floor, sand, rock,
-                                   mud, gravel, asphalt, asphalt_old, pavement, planks)}
+                                   mud, gravel, asphalt, asphalt_old, pavement, planks, poured)}
 
 
 def write(name):

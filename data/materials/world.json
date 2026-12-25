@@ -17,5 +17,6 @@
 	"asphalt_old": {"set": "roads", "layer": 1, "meters": 2.0, "density": "world", "surface": "tarmac_washed", "wet": 0.6},
 	"gravel": {"set": "roads", "layer": 2, "meters": 2.0, "density": "world", "surface": "gravel", "wet": 0.4},
 	"pavement": {"set": "roads", "layer": 3, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5},
-	"planks": {"set": "roads", "layer": 4, "meters": 2.0, "density": "world", "surface": "planks", "wet": 0.4}
+	"planks": {"set": "roads", "layer": 4, "meters": 2.0, "density": "world", "surface": "planks", "wet": 0.4},
+	"poured": {"set": "roads", "layer": 5, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5}
 }

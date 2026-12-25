@@ -14,11 +14,20 @@ const DROP := 0.75
 const CURB := 0.14
 const WALK := 1.9
 const DECK := 0.9
+const CAP := 0.15                  # m the curb is wide: these four and src/render/walk.gdshader belong together
+const PANEL := 1.8                 # m of sidewalk between two joints
+const RAMP := [0.3, 1.05, 2.55, 3.3]   # m from where the sidewalk begins: a crossing's ramp slopes in, is down, slopes out
+const RAMP_DEEP := 1.55            # m from the curb to the top of it
+const LIP := 0.012                 # m a ramp ends above the gutter
+const STYLES := [0, 0, 1, 0, 3]    # how a street's sidewalks were made, by its name: 0 a grid, 1 big slabs, 3 brick along the curb
 
 var graph: Graph
 var ground := Callable()           # (x, z) -> m: low bridges get walls down to it (ramps)
+var _corners: Dictionary = {}      # Merge -> the corner of its cell
+var fine := false                  # near enough for ramps and slabs that stick up
 var towns: Callable                # (x, z) -> bool: does this road get sidewalks here
 var _cells: Dictionary             # cell -> Merge
+var _trees: Dictionary = {}        # 4 m squares -> places of street trees
 var _trims: Dictionary = {}        # Vector2i(edge, 0 at a / 1 at b) -> m cut off for the junction
 
 
@@ -26,6 +35,34 @@ func _init(g: Graph, cells: Dictionary, in_town: Callable) -> void:
 	graph = g
 	_cells = cells
 	towns = in_town
+
+
+## What roots will lift the sidewalk: [x, y, z, ...] each.
+func plant(trees: Array) -> void:
+	for t: Array in trees:
+		var c := Vector2i(floori(float(t[0]) / 4.0), floori(float(t[2]) / 4.0))
+		if not _trees.has(c):
+			_trees[c] = []
+		(_trees[c] as Array).append(Vector2(float(t[0]), float(t[2])))
+
+
+func _near_tree(p: Vector3, reach: float) -> bool:
+	for i in 9:
+		for t: Vector2 in _trees.get(Vector2i(floori(p.x / 4.0) + i % 3 - 1, floori(p.z / 4.0) + i / 3 - 1), []):
+			if t.distance_to(Vector2(p.x, p.z)) < reach:
+				return true
+	return false
+
+
+## What the shaders know about a street besides its shape: src/render/road.gdshader and src/render/walk.gdshader. Two blocks of a
+## street were paved by the same people in the same year, and named after the same tree.
+static func _number(e: Dictionary) -> float:
+	return float(hash("paved " + String(e.name)) % 240) / 255.0
+
+
+static func _walk_color(e: Dictionary) -> Color:
+	var n := _number(e)
+	return Color(float(STYLES[hash("walk " + String(e.name)) % STYLES.size()]) / 8.0, fposmod(n * 7.31, 1.0), n)
 
 
 func bake() -> void:
@@ -46,6 +83,7 @@ func _merger(at: Vector3) -> Merge:
 	var id := Cells.at(at.x, at.z)
 	if not _cells.has(id):
 		_cells[id] = Merge.new()
+	_corners[_cells[id]] = _corner(at)
 	return _cells[id]
 
 
@@ -141,6 +179,12 @@ func _edge(i: int) -> void:
 		look = LOOK.smooth
 	var wide := float(e.get("walk", WALK))
 	var s: float = _trims.get(Vector2i(i, 0), 0.0)
+	var ramps: Array = []              # m along where a crossing's ramp starts
+	if fine:
+		if _crossed(int(e.a)) and half >= 4.0:
+			ramps.append(s + float(RAMP[0]))
+		if _crossed(int(e.b)) and half >= 4.0:
+			ramps.append(float(e.length) - float(_trims.get(Vector2i(i, 1), 0.0)) - float(RAMP[3]))
 	for k in p.size() - 1:
 		var mid := (p[k] + p[k + 1]) * 0.5
 		if e.has("span") and Vector2(mid.x - float(e.span[0]), mid.z - float(e.span[1])).length() < float(e.span[2]):
@@ -152,8 +196,9 @@ func _edge(i: int) -> void:
 		var b := p[k + 1] - o
 		var s2 := s + p[k].distance_to(p[k + 1])
 		var info := Vector2(half, look)
-		_strip(m, &"road", a, right[k], b, right[k + 1], -half, 0.0, half, 0.0, s, s2, info)
 		var walks: bool = c.walks and e.deck == "" and bool(towns.call(mid.x, mid.z))
+		var made := Color(0.0 if walks else 1.0, 0.0 if e.surface == "tarmac_slabs" else 1.0, _number(e))
+		_strip(m, &"road", a, right[k], b, right[k + 1], -half, 0.0, half, 0.0, s, s2, info, made)
 		var foot := maxf(float(e.get("walk", 0.0)), 0.0) if bridge else 0.0        # a sidewalk on the deck
 		var edge := half + foot
 		var top := 0.9 + (CURB if foot > 0.0 else 0.0)
@@ -170,8 +215,7 @@ func _edge(i: int) -> void:
 			elif e.deck == "pier":
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half + 0.2, -0.12, s, s2)
 			elif walks:
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half, CURB, s, s2)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, CURB, half + wide, CURB, s, s2)
+				_walk(m, e, a, right[k], b, right[k + 1], side, half, wide, s, s2, ramps)
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + wide, CURB, half + wide + 0.5, -DROP, s, s2)
 			else:
 				_side(m, &"verge", a, right[k], b, right[k + 1], side, half, 0.0, half + SHOULDER, -DROP, s, s2)
@@ -217,19 +261,136 @@ func _hump(e: Dictionary, s: float) -> void:
 
 ## A strip between two cross-section points (offset right, height), from one road point to the next. Faces up when the
 ## first offset is left of the second.
-static func _strip(m: Merge, mat: StringName, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, x0: float, y0: float, x1: float, y1: float, s: float, s2: float, info: Vector2) -> void:
+static func _strip(m: Merge, mat: StringName, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, x0: float, y0: float, x1: float, y1: float, s: float, s2: float, info: Vector2, color: Color = Color.WHITE) -> void:
 	var p: Array[Vector3] = [a + ra * x0 + Vector3.UP * y0, b + rb * x0 + Vector3.UP * y0, b + rb * x1 + Vector3.UP * y1, a + ra * x1 + Vector3.UP * y1]
 	var across := x1 if absf(x1 - x0) > 0.02 else x0 + absf(y1 - y0)       # upright faces measure their height
 	var uv: Array[Vector2] = [Vector2(x0, s), Vector2(x0, s2), Vector2(across, s2), Vector2(across, s)]
-	m.quad(mat, Merge.Class.ALWAYS, p, uv, Color.WHITE, info)
+	m.quad(mat, Merge.Class.ALWAYS, p, uv, color, info)
 
 
 ## The same strip on one side of the road, wound so it faces up and out on both.
-static func _side(m: Merge, mat: StringName, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, x0: float, y0: float, x1: float, y1: float, s: float, s2: float) -> void:
+static func _side(m: Merge, mat: StringName, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, x0: float, y0: float, x1: float, y1: float, s: float, s2: float, info: Vector2 = Vector2.ZERO, color: Color = Color.WHITE) -> void:
 	if side > 0.0:
-		_strip(m, mat, a, ra, b, rb, x0, y0, x1, y1, s, s2, Vector2.ZERO)
+		_strip(m, mat, a, ra, b, rb, x0, y0, x1, y1, s, s2, info, color)
 	else:
-		_strip(m, mat, a, ra, b, rb, -x1, y1, -x0, y0, s, s2, Vector2.ZERO)
+		_strip(m, mat, a, ra, b, rb, -x1, y1, -x0, y0, s, s2, info, color)
+
+
+## Do people cross here on painted bars?
+func _crossed(n: int) -> bool:
+	return _arms(n).filter(func(a: Dictionary) -> bool: return float(a.walk) > 0.0).size() >= 3
+
+
+## The sidewalk on one side of a piece of road, with its curb. ramps: where one goes down, if that falls within this piece.
+func _walk(m: Merge, e: Dictionary, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, half: float, wide: float, s: float, s2: float, ramps: Array) -> void:
+	var color := _walk_color(e)
+	var info := Vector2(half, wide)
+	var cuts: Array = ramps.filter(func(r: float) -> bool: return r >= s - 0.01 and r + 3.0 <= s2 + 0.01 and wide > RAMP_DEEP)
+	cuts.sort()
+	var at := func(x: float) -> float: return (x - s) / maxf(s2 - s, 0.001)
+	var flat := func(from: float, to: float) -> void:
+		if to - from < 0.02:
+			return
+		var t0: float = at.call(from)
+		var t1: float = at.call(to)
+		var p := a.lerp(b, t0)
+		var q := a.lerp(b, t1)
+		var rp := ra.lerp(rb, t0)
+		var rq := ra.lerp(rb, t1)
+		_curb(m, p, rp, q, rq, side, half, CURB, CURB, from, to, wide, color)
+		_side(m, &"walk", p, rp, q, rq, side, half, CURB, half + wide, CURB, from, to, info, color)
+		if fine:
+			_roots(m, p, rp, q, rq, side, half, wide, from, to, color)
+	var done := s
+	for r: float in cuts:
+		if r < done - 0.01:
+			continue
+		flat.call(done, r)
+		var top: Array[float] = [CURB, LIP, LIP, CURB]
+		for k in 3:
+			var from := r + float(RAMP[k]) - float(RAMP[0])
+			var to := r + float(RAMP[k + 1]) - float(RAMP[0])
+			var t0: float = at.call(from)
+			var t1: float = at.call(to)
+			var p := a.lerp(b, t0)
+			var q := a.lerp(b, t1)
+			var rp := ra.lerp(rb, t0) * side
+			var rq := ra.lerp(rb, t1) * side
+			_curb(m, p, rp * side, q, rq * side, side, half, top[k], top[k + 1], from, to, wide, color)
+			var c: Array[Vector3] = [p + rp * half + Vector3.UP * top[k], q + rq * half + Vector3.UP * top[k + 1], q + rq * (half + RAMP_DEEP) + Vector3.UP * CURB, p + rp * (half + RAMP_DEEP) + Vector3.UP * CURB]
+			var v0 := from - r - 1.5
+			var v1 := to - r - 1.5
+			var uv: Array[Vector2] = [Vector2(0, v0), Vector2(0, v1), Vector2(RAMP_DEEP, v1), Vector2(RAMP_DEEP, v0)]
+			if side < 0.0:
+				c.reverse()
+				uv.reverse()
+			m.quad(&"walk", Merge.Class.ALWAYS, c, uv, color, Vector2(-1.0, wide))
+		var t2: float = at.call(r)
+		var t3: float = at.call(r + 3.0)
+		_side(m, &"walk", a.lerp(b, t2), ra.lerp(rb, t2), a.lerp(b, t3), ra.lerp(rb, t3), side, half + RAMP_DEEP, CURB, half + wide, CURB, r, r + 3.0, info, color)
+		done = r + 3.0
+	flat.call(done, s2)
+
+
+## The upright face of a curb, y0 m high at one end and y1 at the other.
+func _curb(m: Merge, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, half: float, y0: float, y1: float, s: float, s2: float, wide: float, color: Color) -> void:
+	var p := a + ra * half * side
+	var q := b + rb * half * side
+	var c: Array[Vector3] = [p, q, q + Vector3.UP * y1, p + Vector3.UP * y0]
+	var uv: Array[Vector2] = [Vector2(half * side, s), Vector2(half * side, s2), Vector2((half + y1) * side, s2), Vector2((half + y0) * side, s)]
+	if side < 0.0:
+		c.reverse()
+		uv.reverse()
+	m.quad(&"walk", Merge.Class.ALWAYS, c, uv, color, Vector2(half, -wide))
+
+
+## Tree roots grow where the air gets in, under the joints, and lift two slabs into a roof. Now and then the frost does it.
+func _roots(m: Merge, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, half: float, wide: float, s: float, s2: float, color: Color) -> void:
+	var cols := roundf((wide - CAP) / 0.6)
+	if cols < 5.0 or int(color.r * 8.0 + 0.5) == 1:
+		return
+	var from := half + CAP + floorf(cols * 0.5) * (wide - CAP) / cols
+	var to := half + wide
+	for n in range(ceili((s + PANEL) / (PANEL * 2.0)), floori((s2 - PANEL) / (PANEL * 2.0)) + 1):
+		var mid := n * PANEL * 2.0
+		var t := (mid - s) / (s2 - s)
+		var here := a.lerp(b, t) + ra.lerp(rb, t) * side * from
+		var world := here + _of(m)
+		var r := RandomNumberGenerator.new()
+		r.seed = hash("root %d %d" % [roundi(world.x * 4.0), roundi(world.z * 4.0)])
+		if r.randf() > (0.8 if _near_tree(world, 2.6) else 0.02):
+			continue
+		var up: Array[float] = [r.randf_range(0.018, 0.045), 0.0]
+		up[1] = maxf(up[0] - r.randf_range(0.006, 0.022), 0.006)
+		var info := Vector2(half, wide)
+		for k in 2:
+			var end := mid + (PANEL if k == 1 else -PANEL)
+			var t1 := (end - s) / (s2 - s)
+			var put := func(x: float, y: float, u: float) -> Vector3: return a.lerp(b, u) + ra.lerp(rb, u) * side * x + Vector3.UP * (CURB + y)
+			var c: Array[Vector3] = [put.call(from, 0.001, t1), put.call(from, up[k], t), put.call(to, up[k], t), put.call(to, 0.001, t1)]
+			var uv: Array[Vector2] = [Vector2(from * side, end), Vector2(from * side, mid), Vector2(to * side, mid), Vector2(to * side, end)]
+			if (c[2] - c[0]).cross(c[1] - c[0]).y < 0.0:
+				c.reverse()
+				uv.reverse()
+			m.quad(&"walk", Merge.Class.ALWAYS, c, uv, color, info)
+			# The edge that came up with it, on the side one sees.
+			var e: Array[Vector3] = [put.call(from, 0.0, t1), put.call(from, up[k], t), put.call(from, 0.0, t)]
+			if (e[2] - e[0]).cross(e[1] - e[0]).dot(ra * side) > 0.0:
+				e.reverse()
+			m.tri(&"concrete", Merge.Class.PROPS, e, [Vector2(0, 0), Vector2(1.8, 0.02), Vector2(1.8, 0)] as Array[Vector2], Color(0.5, 0.5, 0.48))
+		var low := minf(up[0], up[1])
+		var high := maxf(up[0], up[1])
+		var f: Array[Vector3] = []
+		for q: Array in [[from, low], [from, high], [to, high], [to, low]]:
+			f.append(a.lerp(b, t) + ra.lerp(rb, t) * side * float(q[0]) + Vector3.UP * (CURB + float(q[1])))
+		if (f[2] - f[0]).cross(f[1] - f[0]).dot((b - a) * (1.0 if up[0] > up[1] else -1.0)) < 0.0:
+			f.reverse()
+		m.quad(&"concrete", Merge.Class.PROPS, f, [Vector2(0, 0), Vector2(0, 0.02), Vector2(1.7, 0.02), Vector2(1.7, 0)] as Array[Vector2], Color(0.42, 0.42, 0.40))
+
+
+## Where a merger's own zero lies in the world.
+func _of(m: Merge) -> Vector3:
+	return _corners.get(m, Vector3.ZERO)
 
 
 static func _pillar(m: Merge, at: Vector3, half: float) -> void:
@@ -315,22 +476,68 @@ func _finish_side(m: Merge, arms: Array, k: int, a: Vector3, b: Vector3, o: Vect
 		return false
 	var a2 := a + _out_of(one, 1.0) * float(one.walk)
 	var b2 := b + _out_of(two, -1.0) * float(two.walk)
-	var up := Vector3.UP * CURB - o
-	var ring: Array[Vector3] = [a + up]
-	for p: Vector3 in [a2 + up, b2 + up, b + up]:
-		if p.distance_to(ring[ring.size() - 1]) > 0.06:
+	var up := Vector3.UP * CURB
+	var color := _walk_color(e1 if float(one.walk) >= float(two.walk) else e2)
+	var line := _rounded(one, two, a, b)
+	# The back of the corner, seen from the middle of its curb, then the curb itself.
+	var s := 0.0
+	var back: Array[Vector3] = []
+	for i in line.size():
+		var way := line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
+		back.append(line[i] + Vector3(way.z, 0.0, -way.x).normalized() * (CAP if fine else 0.001))
+	if back[line.size() / 2].distance_to(a2) + back[line.size() / 2].distance_to(b2) > line[line.size() / 2].distance_to(a2) + line[line.size() / 2].distance_to(b2):
+		for i in back.size():
+			back[i] = line[i] * 2.0 - back[i]
+	for i in line.size() - 1:
+		var p := line[i]
+		var q := line[i + 1]
+		var s2 := s + p.distance_to(q)
+		_facing(m, [p - o, q - o, q + up - o, p + up - o], [Vector2(1.0, s), Vector2(1.0, s2), Vector2(1.0 + CURB, s2), Vector2(1.0 + CURB, s)], p - back[i], color, Vector2(1.0, -99.0))
+		if fine:
+			_facing(m, [p + up - o, q + up - o, back[i + 1] + up - o, back[i] + up - o], [Vector2(1.0, s), Vector2(1.0, s2), Vector2(1.0 + CAP, s2), Vector2(1.0 + CAP, s)], Vector3.UP, color, Vector2(1.0, 99.0))
+		s = s2
+	var ring: Array[Vector3] = []
+	for p: Vector3 in [b2, a2] + back:
+		if ring.is_empty() or p.distance_to(ring[ring.size() - 1]) > 0.06:
 			ring.append(p)
-	_wall(m, b - o, a - o, CURB, 0.0)
 	for i in range(1, ring.size() - 1):
-		var t: Array[Vector3] = [ring[0], ring[i], ring[i + 1]]
-		var uv: Array[Vector2] = []
-		for p: Vector3 in t:
-			uv.append(Vector2(p.x + o.x, p.z + o.z))
+		var t: Array[Vector3] = [ring[0] + up - o, ring[i] + up - o, ring[i + 1] + up - o]
+		var uv: Array[Vector2] = [Vector2(ring[0].x, ring[0].z), Vector2(ring[i].x, ring[i].z), Vector2(ring[i + 1].x, ring[i + 1].z)]
 		if (t[2] - t[0]).cross(t[1] - t[0]).y < 0.0:
 			t = [t[0], t[2], t[1]]
 			uv = [uv[0], uv[2], uv[1]]
-		m.tri(&"concrete", Merge.Class.ALWAYS, t, uv, Color.WHITE)
+		m.tri(&"walk", Merge.Class.ALWAYS, t, uv, color, Vector2(0.0, 99.0))
 	return true
+
+
+## The curb round a corner from a to b: a quarter circle that leaves both streets straight, or a plain line where they don't turn.
+func _rounded(one: Dictionary, two: Dictionary, a: Vector3, b: Vector3) -> Array[Vector3]:
+	var straight: Array[Vector3] = [a, b]
+	var da := _out_of(one, 1.0)
+	var db := _out_of(two, -1.0)
+	var in_a := Vector2(-da.z, da.x)           # along each arm, toward the junction
+	var in_b := Vector2(db.z, -db.x)
+	var hit: Variant = Geometry2D.line_intersects_line(Vector2(a.x, a.z), in_a, Vector2(b.x, b.z), in_b)
+	if hit == null:
+		return straight
+	var c := Vector3((hit as Vector2).x, (a.y + b.y) * 0.5, (hit as Vector2).y)
+	var fa := (Vector2(c.x - a.x, c.z - a.z)).dot(in_a)
+	var fb := (Vector2(c.x - b.x, c.z - b.z)).dot(in_b)
+	if fa < 0.8 or fb < 0.8 or fa > 14.0 or fb > 14.0:
+		return straight
+	var out: Array[Vector3] = []
+	var n := 5 if fine else 2
+	for i in n + 1:
+		out.append(a.bezier_interpolate(a.lerp(c, 0.5523), b.lerp(c, 0.5523), b, float(i) / n))
+	return out
+
+
+## A quad whose front looks the way of `out`, whichever way round its corners were given.
+static func _facing(m: Merge, p: Array[Vector3], uv: Array[Vector2], out: Vector3, color: Color, info: Vector2) -> void:
+	if (p[2] - p[0]).cross(p[1] - p[0]).dot(out) < 0.0:
+		p.reverse()
+		uv.reverse()
+	m.quad(&"walk", Merge.Class.ALWAYS, p, uv, color, info)
 
 
 ## Sideways off an arm, seen leaving the node: 1 = to its right.

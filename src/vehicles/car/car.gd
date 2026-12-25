@@ -653,6 +653,16 @@ func _judge_hits(dt: float, v: Vector3) -> void:
 			fluids.hit(_hit_dv, _rng)
 
 
+## Something soft held it for a moment and took this much speed off it, m/s in its own space: a post that bent. What a hard
+## bump does in one step.
+func gave(l: Vector3) -> void:
+	var dv := l.length()
+	if dv > 1.6 and damage != null:
+		damage.on_body_hit(l, dv)
+	if dv > 4.0:
+		fluids.hit(Vector3(absf(l.x), maxf(l.y, 0.0), maxf(l.z, 0.0)), _rng)
+
+
 ## Moved from outside (src/vehicles/cars.gd): the wheels turn and steer along, nothing is worked out.
 func follow(dt: float) -> void:
 	steer_input = clampf(steer_input, -1.0, 1.0)
