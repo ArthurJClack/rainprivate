@@ -31,7 +31,7 @@ func _many() -> void:
 	var o := f.replace(1999)
 	check(Folk.slot_of(o.id) == 1999 and Folk.turn_of(o.id) == 1 and not ids.has(o.id), "the last one can be replaced too")
 	var guns := f.all.filter(func(x: Folk.One) -> bool: return x.gun != "").size()
-	check(guns > 80 and guns < 220, "%d of them carry" % guns)
+	check(guns > 120 and guns < 330, "%d of them carry" % guns)
 
 
 func _eight() -> void:
