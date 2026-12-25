@@ -21,7 +21,7 @@ diesel, oil, coolant, water, beer, blood, paint, and `embers` for what is left o
 
 ## Fire
 - Lit by a bullet (`catch`: gas easily, diesel hardly), by hand (crouch at the edge with empty hands: LIGHT IT), or by other fire.
-- It runs along a trail (`flash`: steps per square), eats what lies there (`burn`) and leaves soot. Enough water on it puts it out.
+- It runs along a trail (`flash`: steps per square), eats what lies there (`burn`) and leaves soot. Enough water on it puts it out, and out in the open so does rain (`rain`): wood quickly, burning gas hardly.
 - People in it catch fire for about three seconds: 25 health a second, half of that outside the flames. Lying down is four times as
   fast to be rid of it, water at once. Residents run, drivers get out.
 - A car that stands in flames for 7 seconds blows up (`explode`), a barrel of gas or diesel as well. `blast(at, power, who)` hurts, throws
@@ -40,5 +40,4 @@ get the whole puddle too. What fire does to health, cars and things is the host'
 ## Costs
 At most 28 puddles of 420 squares. 20 spills together stay under 0.5 ms a tick (test). Puddles nobody is within 260 m of are dropped.
 
-Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything, rain
-doesn't put fires out.
+Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything.

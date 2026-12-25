@@ -87,7 +87,7 @@ What an agency may use at which heat is its `ladder`, what it won't do is its `p
 | follow | behind, and a nudge |
 | box | one passes and gets in front, then two come alongside, and the front one slows to nothing. On a freeway that is the rolling roadblock |
 | pit | out from behind, up to the rear wheel, and over. Between `pit[0]` and `pit[1]` m/s, `pit[2]` on a freeway |
-| spikes, block | whoever is free and can be up the road first really drives there. A strip lies across for 40 s and is pulled in behind them |
+| spikes, block | whoever is free and can be up the road first really drives there. A strip lies across for 40 s and is pulled in behind them. The crew of a block gets out and stands behind the car, guns up. They fire only at a gun or at a car that means to go through them, jump out of its way, and are the ones who get to whoever stops |
 | perimeter | out of sight: cars at the corners around the place |
 | heli | from 1.3 km away, 260 s of fuel, not in fog, storm or heavy rain. Sees 190 m, less in the dark, and nothing under a roof. Its light finds the hidden |
 | dog | after somebody on foot, along the way they ran, 8.6 m/s. A wall stops it |

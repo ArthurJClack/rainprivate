@@ -118,6 +118,7 @@ var spots := Callable()             # (Trip, piece) -> a free place at the curb:
 var hour := 12.0
 var wet := 0.0                      # 0 .. 1, longer distances
 var bus_stops: Dictionary = {}      # piece -> [m along it]
+var bus_bays: Dictionary = {}       # [piece, m along it] -> how far it pulls over there, m left of its line
 var wrecks := PackedVector3Array()  # what people slow down for
 var halts: Array[Trip] = []         # those that stand in the street with something to do
 var trouble: Array[Trip] = []       # the wild ones that are in a crossing now
@@ -267,7 +268,7 @@ func _plan(t: Trip) -> void:
 	if t.model == BUS:
 		for s: float in bus_stops.get(p, []):
 			if s > t.s + 25.0 and s < p.length - 12.0:
-				t.errand = {"kind": "bus", "piece": p, "s": s, "side": 0.0, "for": rng.randf_range(float(r.bus_for[0]), float(r.bus_for[1]))}
+				t.errand = {"kind": "bus", "piece": p, "s": s, "side": float(bus_bays.get([p, s], 0.0)), "for": rng.randf_range(float(r.bus_for[0]), float(r.bus_for[1]))}
 				return
 		return
 	if p.length < 110.0 or p.across <= 0.0 or halts.any(func(o: Trip) -> bool: return o.piece == p or o.piece == p.other) or (_on[p] as Array[Trip]).any(func(o: Trip) -> bool: return not o.errand.is_empty()):
@@ -331,7 +332,7 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 		t.errand = {}
 		t.aside = 0.0
 		return PULL
-	if left_ < 13.0 and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
+	if left_ < (13.0 if e.kind != "bus" else 17.0) and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
 		t.aside = float(e.side)
 	if v < 0.25 and left_ < 1.2:
 		t.rest = float(e["for"])

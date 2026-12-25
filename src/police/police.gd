@@ -538,7 +538,7 @@ func _spot(c: Case, id: int, b: Body, how: float = 0.0, d: float = INF) -> void:
 ## Whoever this officer goes for: a suspect of theirs that one of them had in sight a moment ago.
 func target_of(o: Officer) -> Dictionary:
 	var u: Unit = o.unit
-	if u.case == null or u.state != S.OUT:
+	if u.case == null or u.state != S.OUT and not (o.posted() and o.job == Officer.Job.STAND):
 		return {}
 	var best := {}
 	var least := 70.0
@@ -1253,7 +1253,7 @@ func _unit(u: Unit, dt: float) -> void:
 	if u.crew.all(func(o: Officer) -> bool: return o.dead):
 		_lose(u)
 		return
-	if not u.row.riders.is_empty() and u.row.riders.has(0) and u.state in [S.OUT, S.BACK, S.STOP, S.PULL] and u.crew.any(func(o: Officer) -> bool: return o.body != null):
+	if not u.row.riders.is_empty() and u.row.riders.has(0) and u.state in [S.OUT, S.BACK, S.STOP, S.PULL, S.HOLD] and u.crew.any(func(o: Officer) -> bool: return o.body != null):
 		_robbed(u)
 	match u.state:
 		S.BEAT:

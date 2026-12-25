@@ -490,6 +490,9 @@ func _across() -> bool:
 			pilot = null               # we see it, and brake
 		return pilot == null and r.vel.length() < 0.5, 40.0)
 	check(r.vel.length() < 0.5, "we stop in front of it (%.0f m)" % float(d[0]))
+	await _until(func() -> bool: return u.crew.any(func(o: Police.Officer) -> bool: return o.body != null), 4.0)
+	note("crew %s %s hold %s" % [S.keys()[u.state], u.crew.map(func(o: Police.Officer) -> Array: return [o.body != null, o.dead, o.job]), u.hold])
+	check(int(police.pursuit.used.get("manned", 0)) > 0 and u.crew.any(func(o: Police.Officer) -> bool: return o.body != null), "and its crew stands behind it")
 	await _until(func() -> bool: return notes.has("arrested"), 45.0)
 	check(notes.has("arrested"), "with nowhere to go: arrested")
 	return true
