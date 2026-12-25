@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -34,6 +34,9 @@ func _go() -> void:
 	for r: Cars.Row in play.cars.rows.values():
 		if r.at.distance_to(AT) < 60.0:
 			play.cars.remove(r.id)
+	for b: int in play.left.things.keys():       # the dead of the last run
+		if play.left.things[b].k == "body":
+			play.left.drop(b)
 	for s: String in SETS:
 		if want.is_empty() or want.has(s):
 			await call("_" + s)
@@ -222,3 +225,74 @@ func _limp() -> void:
 		c.buttons = Cmd.B.WALK
 		return c, Callable())
 	await _sheet("limp", [130, 142, 154, 166, 178, 190, 202, 214])
+
+
+func _trunk() -> void:
+	var r: Cars.Row = play.cars.add("plover", 1, AT + Vector3(0, 0.45, 4.4), PI)
+	r.keep = true
+	var id := _someone(AT + Vector3(0, 0, -2), 0.0)
+	var b: Body = play.players.strays[id]
+	await _steps(20)
+	play.combat.strike(id, 1, b.at() + Vector3.UP * 1.3, 200.0, 0)
+	await _steps(70)
+	me.put(b.at() + Vector3(0, 0.1, 1.0))
+	me.yaw = 0.0
+	await _steps(10)
+	who = me
+	eye = Vector3(4.6, 1.7, -0.6)
+	cmd = Cmd.new()
+	cmd.buttons = Cmd.B.USE
+	await _steps(3)
+	cmd.buttons = 0
+	cmd.move = Vector2(0, -1)
+	for i in 400:
+		await _steps(1)
+		if me.prompt() == "PUT THEM IN":
+			break
+	await _steps(16)
+	cmd.move = Vector2.ZERO
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: cmd.buttons = Cmd.B.USE)
+	get_tree().create_timer(0.7).timeout.connect(func() -> void: cmd.buttons = 0)
+	get_tree().create_timer(1.8).timeout.connect(func() -> void: cmd.buttons = Cmd.B.USE)
+	get_tree().create_timer(2.0).timeout.connect(func() -> void: cmd.buttons = 0)
+	await _sheet("trunk", [4, 24, 34, 50, 90, 112, 122, 150])
+	cmd = Cmd.new()
+	me.drags = 0
+	play.cars.remove(r.id)
+	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+## What whoever is hit sees of it.
+func _view() -> void:
+	who = null
+	(play.cam as Camera3D).make_current()
+	play.combat.wounds[Players.id_of(1)].mend()
+	me.rise()
+	me.put(AT + Vector3(0.2, 0.1, -3))
+	me.yaw = 1.2
+	play.controls.yaw = 0.9
+	play.controls.pitch = -0.12
+	var r: Cars.Row = play.cars.add("plover", 1, AT + Vector3(0, 0.45, 9), 0.0)
+	r.keep = true
+	await _steps(30)
+	r.car.wake()
+	r.car.linear_velocity = Vector3(0, 0, -12.0)
+	await _sheet("view", [40, 52, 58, 66, 76, 90, 120, 190])
+	play.cars.remove(r.id)
+	me.rise()
+	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+func _up() -> void:
+	var id := _someone(AT, 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.0, 1.0, 0.4)
+	await _steps(20)
+	play.guns._from[1] = AT + Vector3(0, 1.4, -10)
+	play.combat.strike(id, 2, who.at() + Vector3.UP * 1.05, 75.0, 1)
+	await _steps(5)
+	for i in 400:
+		if who.mode == Body.Mode.RISE:
+			break
+		await _steps(1)
+	await _sheet("up", [2, 18, 34, 50, 70, 90, 110, 130])

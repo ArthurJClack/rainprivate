@@ -32,6 +32,7 @@ signal passed_away(news: Dictionary)       # {name, title, kind, x, z}: somebody
 # economy
 signal bank_pulled(person: int, agency: int, uses: int, flags: int)
 signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)
+signal police_checked(peer: int, agency: int, what: String, fine: int)
 @warning_ignore_restore("unused_signal")
 
 var _queue: Array = []

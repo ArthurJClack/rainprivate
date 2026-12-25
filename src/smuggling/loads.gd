@@ -18,6 +18,7 @@ const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/goods.json"
 const EACH := 16                   # cases of one kind there can be at once
 const REACH := 1.45                # m to the spot behind a car
+const BODY := [250.0, 76.0]        # liters, kg
 const OPEN_FOR := 2.2              # s a lid stays up after the last hand was in there
 
 signal stowed(l: Load, car: int, peer: int)            # host
@@ -41,6 +42,8 @@ var bags: Bags = null
 var left: Persist = null
 var all: Dictionary = {}           # host: id -> Load
 var manifest: Dictionary = {}      # car -> [[goods, cond], ...], on every machine
+var bodies: Dictionary = {}        # car -> how many dead lie in there, on every machine: src/actors/haul.gd, and
+var evidence := Callable()         #   host: (car) those are the police's now
 var _by_n: Dictionary = {}         # host: number -> Load
 var _hands: Dictionary = {}        # host: peer -> number they carry
 var _lids: Dictionary = {}         # host: car -> s it stays open
@@ -279,14 +282,14 @@ func bags_in(car: int) -> Array[Load]:
 
 
 func used(car: int) -> float:
-	var sum := 0.0
+	var sum := float(BODY[0]) * int(bodies.get(car, 0))
 	for x: Array in manifest.get(car, []):
 		sum += float(row_of(x[0]).liters)
 	return sum
 
 
 func weight(car: int) -> float:
-	var sum := 0.0
+	var sum := float(BODY[1]) * int(bodies.get(car, 0))
 	for x: Array in manifest.get(car, []):
 		sum += float(Props.rows[row_of(x[0]).case].mass) + (float(x[2]) if x.size() > 2 else 0.0)
 	return sum
@@ -473,7 +476,7 @@ func _goods(holds: int) -> String:
 func _tick(dt: float) -> void:
 	if Clock.tick_count % 30 == 0:
 		for r: Cars.Row in cars.near_:
-			if manifest.has(r.id) or r.car.cargo_kg > 0.0:
+			if manifest.has(r.id) or bodies.has(r.id) or r.car.cargo_kg > 0.0:
 				_weigh(r)
 	if not Net.is_host() or Game.state == null:
 		return

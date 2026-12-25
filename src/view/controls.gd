@@ -24,6 +24,8 @@ var stance := 0
 var first_person := false
 var shoulder := 1.0
 var slot := 0                      # the gun wanted in hand: Arms.Slot
+var _nod := 0                      # a gesture that goes with what we said
+var _nod_t := 0.0                  # s of it left
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 static var away := false           # a menu is open: nothing we press means anything out there
 var calling := false               # the phone is at our ear
@@ -143,6 +145,11 @@ static func arrows(ours: bool) -> void:
 
 static func _ours(a: String) -> bool:
 	return not away and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
+
+
+func nod(gesture: int) -> void:
+	_nod = gesture
+	_nod_t = 1.1 if gesture != 0 else 0.0
 
 
 static func held(a: String) -> bool:
@@ -302,6 +309,10 @@ func command() -> Cmd:
 	for g in range(1, GESTURES.size()):
 		if held(GESTURES[g]) and not (talking and pad):
 			c.gesture = g
+	if _nod_t > 0.0:
+		_nod_t -= 1.0 / 60.0
+		if c.gesture == 0:
+			c.gesture = _nod
 	if phone:
 		c.buttons &= ~(Cmd.B.SPRINT | Cmd.B.AIM)
 		c.slot = 0

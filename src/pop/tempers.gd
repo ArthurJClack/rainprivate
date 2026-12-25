@@ -247,7 +247,7 @@ func _climb(r: Row, dt: float) -> void:
 		return
 	if r.how != How.NONE:              # busy with it, unless somebody stopped them for good
 		var w: RefCounted = minds.combat.wounds.get(l.one.id)
-		if l.mode != M.BODY or w != null and w.down():
+		if l.mode != M.BODY or w != null and w.down() or not residents.strays.led(l.one.id):
 			_enough(r)
 		return
 	var foe := _find(r.foe)
@@ -368,6 +368,18 @@ func _fight(l: Life, foe: int, how: How) -> bool:
 	var mind := func(me: Body) -> Cmd: return _lead(r, me, t)
 	var fires := func(me: Body) -> void: minds.combat.fire(l.one.id, me, me.shot)
 	return residents.strays.lead(l.one.id, mind, fires)
+
+
+## Whatever they are up to, that was it. cool: they have calmed down, instead of running.
+func stop(l: Life, cool: bool) -> void:
+	for s in residents.strays.list:
+		if s.id == l.one.id:
+			s.lead = Callable()
+			s.cool = cool
+			if not s.body.arms.armed() or cool:
+				s.body.arms.cur = 0
+	residents.steady.erase(l)
+	rows.erase(l)
 
 
 ## After somebody who runs off with something. false: they can't, or too many are at it already.

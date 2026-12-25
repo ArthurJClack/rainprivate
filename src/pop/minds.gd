@@ -37,6 +37,8 @@ signal said(id: int, text: String, s: float)      # on every machine
 signal said_to(peer: int, l: Life, what: String)      # host: a player said something to them
 signal done(what: String, by: int, at: Vector3, case: int, loud: float)      # host: somebody did something, seen or not
 
+signal carried(l: Life, peer: int, kind: String, how: float)      # host: somebody noticed a player's gun: hip, back, hand
+
 ## A witness who hasn't looked yet.
 class Glance:
 	var l: Life
@@ -60,6 +62,7 @@ var cars: Cars
 var doors: Doors = null
 var memory: Memory
 var strange := Callable()          # peer -> do they hide their face where nobody does: src/identity/identity.gd
+var judge := Callable()            # (what, whom, by, zone) -> what others make of it: src/pop/social.gd
 var talk: Talk
 var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
@@ -217,16 +220,20 @@ func _car_taken(car: int, by: int, _from: int) -> void:
 		deed("carjacking", by, r.at)
 
 
-func _hurt(id: int, _zone: int, at: Vector3, by: int, amount: float, health: float, sure: bool) -> void:
+func _hurt(id: int, zone: int, at: Vector3, by: int, amount: float, health: float, sure: bool) -> void:
 	if not sure or id == by or not is_player(by) or Ids.kind_of(id) != Ids.Kind.PERSON or combat.range_ != null and combat.range_.dummies.has(id):
 		return
 	var b: Body = players.bodies.get(Players.peer_of(by))
 	victim = id
 	if health <= 0.0:
-		deed("killing", by, at)
+		deed(_called("killing", id, by, zone), by, at)
 	elif amount > 0.0:
-		deed("hit_and_run" if b != null and b.mode == Body.Mode.RIDE else "assault", by, at)
+		deed("hit_and_run" if b != null and b.mode == Body.Mode.RIDE and not b.arms.armed() else _called("assault", id, by, zone), by, at)
 	victim = 0
+
+
+func _called(what: String, id: int, by: int, zone: int) -> String:
+	return String(judge.call(what, id, by, zone)) if judge.is_valid() else what
 
 
 func _door(_i: int, how: String, at: Vector3) -> void:
@@ -443,9 +450,15 @@ func _notice(l: Life) -> void:
 			continue
 		if Residents.guards(l) and int((l.nook + [-1])[0]) >= 0:
 			continue                   # on duty: src/crime/store_security.gd
-		if (gun or b.back != "" and not _at_the_range(b.at())) and _may(l, "gun", 25.0):
+		var kind := "" if _at_the_range(b.at()) else _shows(b)
+		if kind == "hip":
+			if d < 6.0 and _may(l, "hip", 60.0) and sees(l, b) > 0.0:
+				carried.emit(l, peer, kind, how)
+		elif kind != "" and _may(l, "gun", 25.0):
 			if sees(l, b) > 0.0:
-				deed_seen("gun_out", l, peer, how)
+				deed_seen("gun_out" if kind == "pistol" else "long_gun", l, peer, how)
+				if kind != "pistol":
+					carried.emit(l, peer, kind, how)
 				l.gaze = b.at()
 				l.gaze_t = 3.0
 				if float(l.one.traits.brave) < 0.3 and d < 9.0:
@@ -453,7 +466,7 @@ func _notice(l: Life) -> void:
 					l.fright = b.at()
 					residents._flee(l)
 					return
-				if float(l.one.traits.social) > 0.45:
+				if float(l.one.traits.social) > 0.45 and kind == "pistol":
 					say(l, talk.line(l.one.slot, "gun"))
 		elif d < 10.0 and strange.is_valid() and bool(strange.call(peer)) and _may(l, "mask", 45.0) and sees(l, b) > 0.0:
 			l.gaze = b.at()
@@ -462,6 +475,13 @@ func _notice(l: Life) -> void:
 				say(l, talk.line(l.one.slot, "masked"))
 		elif d < 12.0 and _may(l, "face%d" % peer, 2.0):
 			_know(l, b, peer, how)
+
+
+## What anyone can see on somebody: a pistol in the hand, a long one in the hand or on the back, or a grip at the belt.
+static func _shows(b: Body) -> String:
+	if b.arms.armed():
+		return "pistol" if b.arms.one_handed(b.arms.cur) else "hand"
+	return "back" if b.back != "" else ("hip" if b.hip else "")
 
 
 ## One person's own business: no crowd turns round for it.

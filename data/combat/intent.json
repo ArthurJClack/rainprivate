@@ -1,0 +1,10 @@
+{
+	"_schema": "Shooting to wound, to warn and to pin somebody down (src/combat/intent.gd). leg = a bullet in a leg: least = health it has to take, down = [s a brave one lies there, a coward]; brave = who is braver than this fights on. arm = a bullet in an arm: least; what is in the hands falls. pressure = how close they are to losing their nerve, 0 and up: near = m a bullet passes at to count, shot = what one adds right beside them (less further off), warn = what a shot adds that wasn't aimed at anyone, warn_far = m it is heard as one, hit = being hit, friend = somebody within friend_far m going down, fades = lost a second, most. nerve = {base, brave}: pinned from base + brave * their courage on, which is ducking and not shooting; routed from that times rout on: they run. gives_up = who is less brave than this and pinned with a gun on them within far m, or below health, puts their hands up; s = how long after the gun has moved off. officers = how brave the police are; back = they fall back while it is that many times what pins them.",
+	"leg": {"least": 9.0, "down": [4.0, 11.0], "brave": 0.88},
+	"arm": {"least": 7.0},
+	"pressure": {"near": 1.8, "shot": 0.24, "warn": 0.5, "warn_far": 16.0, "hit": 0.55, "friend": 0.4, "friend_far": 14.0, "fades": 0.2, "most": 3.0},
+	"nerve": {"base": 0.3, "brave": 0.75, "rout": 1.7},
+	"fists": {"warn": 0.5},
+	"gives_up": {"brave": 0.72, "far": 24.0, "health": 45.0, "s": 5.0},
+	"officers": 0.8, "back": 1.6
+}
