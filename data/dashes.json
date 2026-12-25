@@ -745,7 +745,7 @@
 		{"k": "dial", "of": "volts", "at": [270, 66], "r": 17, "a": [-60, 60], "by": 0.5, "sub": 2, "figures": false, "rim": "chrome", "face": "f4f2ea", "ink": "22262c", "dark_ink": true, "needle": "c22018"},
 		{"k": "lamps", "at": [159, 46], "list": ["bilge", "engine", "low"], "step": [0, 14], "s": 4.2}
 	]},
-	"nocturne": {"size": [404, 104], "glow": "ff3a22", "gps": "screen", "sweep": true, "parts": [
+	"nocturne": {"size": [404, 104], "glow": "ff3a22", "gps": "tablet", "sweep": true, "parts": [
 		{"k": "panel", "at": [0, 24], "size": [404, 80], "r": [12, 12, 0, 0], "slant": 14, "skin": "carbon", "c": "15171a"},
 		{"k": "panel", "at": [14, 30], "size": [130, 68], "r": 5, "skin": "screen", "c": "05080a"},
 		{"k": "seven", "of": "speed", "at": [104, 62], "h": 30, "n": 3},
