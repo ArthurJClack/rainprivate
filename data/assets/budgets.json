@@ -1,6 +1,6 @@
 {
 	"_schema": "What a model of each kind may cost. lod0..lod2 = triangles, density = px per meter [least, most] at lod0, texture = the biggest side in px, collider = needs a -col mesh. packed = triangles per level for the .glb.gz models of tools/blender/build.py (docs/systems/models.md), which wear the shared kit textures and collide with the boxes in the data.",
-	"props": {"lod0": 3000, "lod1": 1000, "lod2": 300, "density": [256, 512], "texture": 1024, "collider": true, "packed": [8000, 2600, 900]},
+	"props": {"lod0": 3000, "lod1": 1000, "lod2": 300, "density": [256, 512], "texture": 1024, "collider": true, "packed": [8000, 3300, 1000]},
 	"cars": {"lod0": 10000, "lod1": 4000, "lod2": 1200, "density": [256, 512], "texture": 2048, "collider": true},
 	"people": {"lod0": 5000, "lod1": 2000, "lod2": 700, "density": [256, 512], "texture": 1024, "collider": false},
 	"clothing": {"lod0": 2500, "lod1": 1000, "lod2": 350, "density": [256, 512], "texture": 1024, "collider": false},

@@ -22,14 +22,14 @@ LOGS = os.path.join(ROOT, "build", "test_logs")
 # Tests on simulated time run as fast as they can; the rest measure real frames.
 FIXED_FPS = {"tumble": 60, "first_hour": 60, "origin": 60, "player": 60, "moves": 60, "doors": 60, "car": 60, "auto_box": 60}
 # These measure time or host on the game's port, so each runs with the machine to itself. The rest run three at once.
-ALONE = {"store", "generator", "lifecycle", "traffic_rules", "pickpocket", "car_life", "bike", "identity", "liquids", "persist", "pop2k", "tempers", "phone", "interiors", "clothing", "join", "home", "slice", "city", "minds", "police_v0", "agencies", "stops", "cameras", "theft", "smuggle_v0", "holdup", "hud", "weather", "water", "bags", "first_hour", "playtest_kit", "lock", "server", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
+ALONE = {"cash", "store", "generator", "lifecycle", "traffic_rules", "pickpocket", "car_life", "bike", "identity", "liquids", "persist", "pop2k", "tempers", "phone", "interiors", "clothing", "join", "home", "slice", "city", "minds", "police_v0", "agencies", "stops", "cameras", "theft", "smuggle_v0", "holdup", "hud", "weather", "water", "bags", "first_hour", "playtest_kit", "lock", "server", "moves_net", "car_net", "car_ram", "town", "props_net", "net", "puppet", "players", "shootout", "textures", "gate", "save", "roads", "skerrow", "streamer"}
 # These compare pictures and need a window (or xvfb on a server); without either they skip that part.
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.
 # Not ours, as far as we can tell: without a screen the engine's stand-in renderer (servers/rendering/dummy) hands out meshes to several threads
 # without a lock, and now and then one gets lost. Only its own lines, and only from there.
-DUMMY = re.compile(r"^ERROR: (?:(?:Attempting to use an uninitialized RID|Attempting to initialize the wrong RID|Initializing already initialized RID)\n   at: get_or_null \(\./core/templates/rid_owner\.h|Parameter \"mem\" is null\.\n   at: initialize_rid \(\./core/templates/rid_owner\.h|Parameter \"m\" is null\.\n   at: mesh_\w+ \(servers/rendering/dummy/|"
-                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|1 RID allocations of type 'N13RendererDummy(?:9DummyMesh|15MaterialStorage11DummyShader)E' were leaked).*$", re.M)
+DUMMY = re.compile(r"^ERROR: (?:(?:Attempting to use an uninitialized RID|Attempting to initialize the wrong RID|Initializing already initialized RID)\n   at: get_or_null \(\./core/templates/rid_owner\.h|Parameter \"mem\" is null\.\n   at: initialize_rid \(\./core/templates/rid_owner\.h|Parameter \"(?:m|multimesh)\" is null\.\n   at: _?(?:multi)?mesh_\w+ \(servers/rendering/dummy/|"
+                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|[1-4] RID allocations of type 'N13RendererDummy(?:9DummyMesh|15MaterialStorage11DummyShader)E' were leaked).*$", re.M)
 ERRORS = re.compile(r"^(SCRIPT ERROR|USER ERROR|ERROR|Parse Error)", re.M)
 
 

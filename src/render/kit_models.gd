@@ -14,6 +14,18 @@ static var _asked: Dictionary = {}                   # file -> the task that rea
 static var _lock := Mutex.new()
 static var _dressed: Dictionary = {}                 # [role, color, outside] -> material
 static var _night := 0.0
+static var _over := false                            # the game is closing
+
+
+## Whatever is still being read when the game closes: wait for it, let go of everything.
+static func _close() -> void:
+	_over = true
+	for t: int in _asked.values():
+		WorkerThreadPool.wait_for_task_completion(t)
+	_asked.clear()
+	_raw.clear()
+	_ready_.clear()
+	_dressed.clear()
 
 
 static func table() -> Dictionary:
@@ -49,7 +61,7 @@ static func read_(folder: String, id: String, n: int) -> void:
 	_lock.lock()
 	var have := _ready_.has(path) or _raw.has(path)
 	_lock.unlock()
-	if have:
+	if have or _over:
 		return
 	var got := _parse(path)
 	_lock.lock()
@@ -60,8 +72,12 @@ static func read_(folder: String, id: String, n: int) -> void:
 ## Main thread: this one will be needed before long, some other thread may get it ready.
 static func soon(folder: String, id: String, n: int) -> void:
 	var path := file(folder, id, n)
-	if _asked.has(path) or count(folder, id) <= n:
+	if _over or _asked.has(path) or count(folder, id) <= n:
 		return
+	if _asked.is_empty():
+		var root := (Engine.get_main_loop() as SceneTree).root
+		if not root.tree_exiting.is_connected(_close):
+			root.tree_exiting.connect(_close)
 	_asked[path] = WorkerThreadPool.add_task(read_.bind(folder, id, n), false, "model")
 
 
@@ -81,7 +97,7 @@ static func meshes(folder: String, id: String, n: int) -> Array:
 		_asked.erase(path)
 	read_(folder, id, n)
 	_lock.lock()
-	var raw: Array = _raw[path]
+	var raw: Array = _raw.get(path, [[], [], []])
 	_raw.erase(path)
 	_lock.unlock()
 	var out: Array = []
