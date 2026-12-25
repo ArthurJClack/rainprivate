@@ -82,6 +82,8 @@ pictures `rides.tscn`.
   price of the whole way.
 - Ordered by phone (`order(peer)`, app Curbline): the nearest free cab within 420 m, or one that turns up some streets away. It waits
   80 s instead of 30 and drives after whoever walks on. Not with police after them. Numbers: `phone` in data/traffic/fares.json.
+- Talking to the driver (hold T, `says()`, `speak(what)`): chat, tip, hurry, take it easy. They know what is true: the street of a police
+  car within 420 m and posts on Puddle, else small talk, nothing twice in a ride. One who was tipped puts up with one star. Words: `talk`.
 - A gun held up in the back empties the driver's seat and counts as a carjacking. With the police after somebody in it, a cab
   pulls over and won't go on, and none stops for them.
 - Hit by something, it is a car like any other until its driver is back on the road. Then it looks for the way again.

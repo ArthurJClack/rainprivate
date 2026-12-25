@@ -2,6 +2,7 @@ extends "res://tools/tests/test_base.gd"
 ## Footsteps and the city around: what is made, when it is heard, and one step for every foot that comes down.
 
 const Steps := preload("res://src/view/steps.gd")
+const Cries := preload("res://src/view/cries.gd")
 const Ambience := preload("res://src/view/ambience.gd")
 const Person := preload("res://src/view/person.gd")
 const Surfaces := preload("res://src/world/surfaces.gd")
@@ -20,8 +21,60 @@ func _ready() -> void:
 	for bus: String in ["City", "Steps"]:
 		check(AudioServer.get_bus_index(bus) >= 0, "there is a bus for %s" % bus)
 	await _walks()
+	await _cries()
 	await _city()
 	done("SOUND")
+
+
+## A scratch, a bad one, a long way down, and the ground.
+func _cries() -> void:
+	var world := Origin.new()
+	add_child(world)
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	var p := Person.new()
+	world.add_child(p)
+	p.dress(Person.outfit(3))
+	var cries := Cries.new()
+	cries.world = world
+	cries.crowd = {7: p}
+	world.add_child(cries)
+	for i in 900:
+		cries.update(0.0, Vector3.ZERO)
+		if cries.ready_():
+			break
+		await get_tree().process_frame
+	check(cries.ready_() and cries._made.size() == Cries.KINDS.size() * 2 * Cries.TAKES, "everybody has a throat")
+	for i in 300:
+		p.pose(1.0 / 60.0, _look(Vector3.ZERO, 0.0, Vector3.ZERO))
+		cries.update(1.0 / 60.0, Vector3.ZERO)
+	check(cries.heard.is_empty(), "who is well says nothing")
+	cries.hit(7, 1, Vector3.ZERO, 8, 5.0, -1.0, false)
+	cries.hit(7, 1, Vector3.ZERO, 8, 5.0, 95.0, true)
+	check(cries.heard == {"oof": 1}, "one blow, one sound (%s)" % [cries.heard])
+	for i in 60:
+		cries.update(1.0 / 60.0, Vector3.ZERO)
+	cries.hit(7, 5, Vector3.ZERO, 8, 40.0, 55.0, true)
+	p.flinch(Vector3(0, 0, -1), 1.0, 5)
+	check(cries.heard.has("cry"), "a bad one makes them cry out")
+	for i in 900:
+		p.pose(1.0 / 60.0, _look(Vector3.ZERO, 0.0, Vector3.ZERO))
+		cries.update(1.0 / 60.0, Vector3.ZERO)
+	check(cries.heard.has("moan") or cries.heard.has("groan"), "and it goes on hurting (%s)" % [cries.heard])
+	cries.heard.clear()
+	var y := 30.0
+	var v := 0.0
+	while y > 0.0:
+		v -= 9.8 / 60.0
+		y += v / 60.0
+		p.pose(1.0 / 60.0, _look(Vector3(0, y, 0), 0.0, Vector3(0, v, 0), 1))
+		cries.update(1.0 / 60.0, Vector3.ZERO)
+	check(int(cries.heard.get("yell", 0)) == 1, "one yell all the way down (%s)" % [cries.heard])
+	p.pose(1.0 / 60.0, _look(Vector3.ZERO, 0.0, Vector3.ZERO))
+	cries.update(1.0 / 60.0, Vector3.ZERO)
+	check(cries.heard.has("groan"), "that ends on the ground")
+	world.queue_free()
+	await get_tree().process_frame
 
 
 func _walks() -> void:

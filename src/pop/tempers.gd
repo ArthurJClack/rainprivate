@@ -422,7 +422,7 @@ func _lead(r: Row, me: Body, t: Dictionary) -> Cmd:
 	var down := o != null and o.mode == Body.Mode.DOWN
 	if d > float(row.fight.far) * (1.6 if r.how != How.FISTS else 1.0) or o != null and o.mode == Body.Mode.RIDE and r.how != How.GUN:
 		return _enough(r, "gives_up")
-	if down and r.how != How.GUN and float(t.on) > 0.6:
+	if down and r.how != How.GUN and float(t.on) > 0.6 and not _on_them(r, t, o, brave):
 		return _enough(r, "won")
 	if o != null and not Players.is_city(r.foe) and o.arms.armed() and r.how != How.GUN and brave < 0.9:
 		return _enough(r, "gun")
@@ -453,7 +453,12 @@ func _lead(r: Row, me: Body, t: Dictionary) -> Cmd:
 	elif d < reach + 0.35 and float(t.hit) <= 0.0:
 		t.hit = _dice.randf_range(0.65, 1.25) - 0.2 * brave
 		t.cover = _dice.randf() < 0.15 + 0.5 * float(l.one.traits.calm)
-		if d < 1.1 and o != null and o.mode == Body.Mode.GROUND and not o.guards() and throwing > 0.0 and _dice.randf() < (0.05 + 0.12 * brave) * throwing:
+		if down:
+			t.boots = int(t.get("boots", 1)) - 1
+			t.hit = 0.85
+			_use("kicks")
+			c.hands |= Cmd.H.FIRE
+		elif d < 1.1 and o != null and o.mode == Body.Mode.GROUND and not o.guards() and throwing > 0.0 and _dice.randf() < (0.05 + 0.12 * brave) * throwing:
 			minds.combat.heave(l.one.id, r.foe, to.normalized())
 			t.hit = 1.6
 			_use("throws")
@@ -470,6 +475,17 @@ func _lead(r: Row, me: Body, t: Dictionary) -> Cmd:
 			t.was = me.at()
 			t.stuck = 0.0
 	return c
+
+
+## The worst of them don't stop when somebody is down: a kick or three, never to the death.
+func _on_them(r: Row, t: Dictionary, o: Body, brave: float) -> bool:
+	if float(r.l.one.traits.calm) > 0.3 or brave < 0.4 or r.how == How.GUN:
+		return false
+	if not t.has("boots"):
+		t.boots = _dice.randi_range(1, 3)
+	var id := r.foe
+	var w: RefCounted = minds.combat.wounds.get(id)
+	return int(t.boots) > 0 and float(t.on) < 9.0 and o.health > 0.0 and (w == null or float(w.health) > 32.0)
 
 
 ## A word first. They shoot at somebody who has a gun out, and let everybody else walk.

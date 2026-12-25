@@ -1,13 +1,17 @@
 extends Node3D
-## What people say, over their heads. Child of the floating origin.
+## What people say, over their heads, and over the roof for whoever drives a car (id = the car). Child of the floating origin.
 
 const People := preload("res://src/view/people.gd")
+const Fleet := preload("res://src/view/fleet.gd")
+const Models := preload("res://src/vehicles/models.gd")
 const Look := preload("res://src/ui/look.gd")
 const FAR := 26.0                  # m it can be read from
 const MOST := 8
 
 var people: People
-var _lines: Dictionary = {}        # person id -> [label, s left, how tall they stand]
+var fleet: Fleet
+var _eye := Vector3.INF
+var _lines: Dictionary = {}        # id -> [label, s left, how tall they stand]
 
 
 func _ready() -> void:
@@ -15,7 +19,7 @@ func _ready() -> void:
 
 
 func say(id: int, text: String, s: float) -> void:
-	if not people._at.has(id):
+	if not _there(id):
 		return                         # nobody we can see
 	var l: Label3D
 	if _lines.has(id):
@@ -26,6 +30,8 @@ func say(id: int, text: String, s: float) -> void:
 		l = Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
+		l.render_priority = 21         # after windshields, which show what was drawn before them
+		l.outline_render_priority = 20
 		l.font = Look.FONT
 		l.font_size = 48
 		l.outline_size = 14
@@ -46,10 +52,11 @@ func text_of(id: int) -> String:
 
 func update(delta: float, eye: Vector3) -> void:
 	position = Vector3.ZERO
+	_eye = eye
 	for id: int in _lines.keys():
 		var e: Array = _lines[id]
 		e[1] = float(e[1]) - delta
-		if float(e[1]) <= 0.0 or not people._at.has(id):
+		if float(e[1]) <= 0.0 or not _there(id):
 			_end(id)
 			continue
 		var l: Label3D = e[0]
@@ -61,7 +68,18 @@ func update(delta: float, eye: Vector3) -> void:
 
 
 func _put(id: int, l: Label3D) -> void:
-	l.position = (people._at[id][0] as Vector3) + Vector3.UP * 2.0
+	if people._at.has(id):
+		l.position = (people._at[id][0] as Vector3) + Vector3.UP * 2.0
+		return
+	var seat: Vector3 = Models.seats((fleet.cars.rows[id] as Fleet.Cars.Row).model)[0].at
+	var xf := fleet.drawn(id)
+	l.position = xf * seat + Vector3.UP * 1.75
+	if l.position.distance_to(_eye) < 2.4:       # from in there: by the mirror
+		l.position = xf * Vector3(0.0, seat.y + 0.88, seat.z - 0.75)
+
+
+func _there(id: int) -> bool:
+	return people._at.has(id) or fleet != null and fleet.cars.rows.has(id)
 
 
 func _end(id: int) -> void:

@@ -1,10 +1,18 @@
 {
-	"_schema": "Riding along for money (src/traffic/fares.gd). bus = $ to get on; waits = s it stands for somebody on their way to its door, reach = m they may be from it. cab: hail = m one can be waved down from, base = $ on the meter at the start, km = $ for each, comes = m of driving it is worth to a free one, waits = s it stands for whoever waved, hurry = times the limit, skip = m left from which holding the button takes one there, side = m left of the lane's line where it stops (minus is toward the curb). phone: one that was ordered (src/phone/apps/curbline): near = m a free one may be from whoever rings, else one is sent out from from[0] to from[1] m away; comes = m it drives for that, street = m the next street may be from them, waits as above. lines: what the driver says: ask = no place on the map yet, go = off we go, there = we are there, out = asked to stop, heat = the police want somebody in the back, gun = one of them is waved about, short = not enough money.",
+	"_schema": "Riding along for money (src/traffic/fares.gd). bus = $ to get on; waits = s it stands for somebody on their way to its door, reach = m they may be from it. cab: hail = m one can be waved down from, base = $ on the meter at the start, km = $ for each, comes = m of driving it is worth to a free one, waits = s it stands for whoever waved, hurry = times the limit, skip = m left from which holding the button takes one there, side = m left of the lane's line where it stops (minus is toward the curb). phone: one that was ordered (src/phone/apps/curbline): near = m a free one may be from whoever rings, else one is sent out from from[0] to from[1] m away; comes = m it drives for that, street = m the next street may be from them, waits as above. talk: with the driver of a cab: tip = $ of a tip and of asking to hurry, haste = times the limit then, blind = stars of heat one who was tipped puts up with, quiet = s between two answers, knows = how often it is something they know rather than small talk, fresh = game s a story is told, longest = letters of it, sees = m a police car may be from them; then what they say: cops ({at} = a street), news ({news} = what somebody wrote on Puddle), wet, night, life. lines: what the driver says: ask = no place on the map yet, go = off we go, there = we are there, out = asked to stop, heat = the police want somebody in the back, gun = one of them is waved about, short = not enough money, broke = none for a tip, tip, hurry and easy = when told so.",
 	"bus": 2,
 	"bus_waits": 9.0,
 	"bus_reach": 11.0,
 	"cab": {"hail": 48.0, "base": 4, "km": 6, "comes": 700.0, "waits": 30.0, "hurry": 1.18, "skip": 260.0, "side": -0.55},
 	"phone": {"near": 420.0, "from": [150.0, 420.0], "comes": 2200.0, "street": 70.0, "waits": 80.0},
+	"talk": {
+		"tip": 5, "haste": 1.5, "blind": 1, "quiet": 2.5, "knows": 0.7, "fresh": 20000, "longest": 110, "sees": 420,
+		"cops": ["Patrol car over on {at}. Just so you know.", "They're sitting on {at} again. Quota day, I bet.", "Passed a cop on {at} a minute ago. Everybody drives like church there now."],
+		"news": ["Last fare told me this: {news}", "You hear? {news}", "It's all over Puddle. {news}"],
+		"wet": ["Rain's good for me. Nobody walks in this.", "These wipers have seen things.", "Puddles on every corner. I know them by name."],
+		"night": ["Nights pay better. Nights also throw up in the back.", "This hour it's bartenders and people who don't say where they've been.", "I like it at night. The lights are all green if you know them."],
+		"life": ["Fifteen years in this seat. My back can tell you each one.", "My kid wants to drive one of these. I said, be a dentist.", "Had a guy leave a tuba in here once. Never came back for it.", "You wouldn't believe what people say on the phone back there.", "The drawbridge goes up, I turn the meter off. That's just me.", "I don't ask what's in the bag. That's my whole secret.", "Two hundred thousand miles and she still starts first try.", "Best coffee's from the carts. Don't let anybody tell you different.", "Used to fish out of Pier 42. This is drier.", "Somebody proposed in that seat last week. She said she'd think about it."]
+	},
 	"lines": {
 		"ask": ["Where to?", "Okay. Where are we going?", "Give me a street."],
 		"go": ["You got it.", "Yep, I know it.", "Buckle up, please.", "Sure. Traffic's not bad.", "Fifteen years I drive this street."],
@@ -12,6 +20,10 @@
 		"out": ["Here? Okay.", "Sure, I'll pull over.", "Whatever you say."],
 		"heat": ["Is that for you? Out, please.", "No no no. Not with cops behind me.", "I got a license to lose. Out."],
 		"gun": ["Take it! Take the car!", "Okay! Okay, I'm gone!"],
+		"broke": ["With what? You're out of cash, friend.", "Keep it. You need it more."],
+		"tip": ["Hey, thank you. I never saw you.", "You're all right. Anybody asks, it was a slow day.", "Appreciate it. My memory just got worse."],
+		"hurry": ["Hold on to something.", "Now we're talking.", "Seat belt. I mean it."],
+		"easy": ["Easy it is.", "Sure. No rush.", "Good. She was getting warm."],
 		"short": ["That's not enough. Forget it. Go.", "Come on, man. Really?"],
 		"bus": ["Hold on back there.", "Move on down, please.", "Morning."]
 	}

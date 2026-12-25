@@ -93,13 +93,13 @@ func _go() -> void:
 func _visit(number: int, minutes: float, out: String, watch: Watch) -> void:
 	Engine.max_fps = 60
 	var t0 := Time.get_ticks_msec()
-	while Net.player_count() < 2 and Time.get_ticks_msec() - t0 < 60000:      # until the host is up
+	while Net.player_count() < 2 and Time.get_ticks_msec() - t0 < 240000:     # until the host has its city up
 		Net.join("127.0.0.1")
 		for i in 120:
 			await get_tree().process_frame
 			if Game.state != null:
 				break
-	while (get_tree().current_scene == null or get_tree().current_scene.name != "Play" or not Net.clock.synced) and Time.get_ticks_msec() - t0 < 90000:
+	while (get_tree().current_scene == null or get_tree().current_scene.name != "Play" or not Net.clock.synced) and Time.get_ticks_msec() - t0 < 300000:
 		await get_tree().process_frame
 	var play := get_tree().current_scene
 	var bot: Bot = null
