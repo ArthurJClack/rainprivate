@@ -19,6 +19,7 @@ class Step:
 	var with := -1                 # MEET: who
 	var to := Vector3.ZERO         # VIGIL: where they stand,
 	var face := Vector3.ZERO       #   and what they look at
+	var pose := -1                 #   the gesture they have there, -1 = hands folded
 
 var folk: Folk
 var walks: Walks

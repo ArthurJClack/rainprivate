@@ -77,6 +77,9 @@ var drowned := false               # sits in a car that is full of water: src/ve
 var winded := false
 var sprays := false                # at the wheel with FIRE held: the cannon of a fire engine (src/world/hoses.gd)
 var gesture := 0                   # 1 to 4 as asked for, or what the phone in our hand makes of it
+var eats := 0                      # tick until which we are at something from a food cart,
+var meal := 0                      #   1 to eat, 2 to drink (src/world/stands.gd)
+var awake := 0                     # tick until which running doesn't tire us
 var first_person := false
 var aiming := false
 var sat := 0.0                      # s they have sat still in a car: the belt goes on by itself (cars.gd belted)
@@ -297,7 +300,7 @@ func step(c: Cmd) -> void:
 	if thin and mode != Mode.GROUND:
 		_slim(false)
 	_rest = 0.0 if tried else minf(_rest + DT, 9.0)
-	if tried:
+	if tried and awake <= Clock.tick_count:
 		stamina = maxf(stamina - DT / TIRED * (1.0 + burden() / 35.0), 0.0)
 		winded = winded or stamina <= 0.0
 	elif _rest > 0.5:

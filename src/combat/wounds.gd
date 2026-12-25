@@ -68,6 +68,13 @@ func step(dt: float) -> void:
 			health = minf(health + HEAL * dt, worst)
 
 
+## Something warm: more than resting alone gives back.
+func eat(amount: float) -> void:
+	if not down():
+		worst = minf(worst + amount, FULL)
+		health = minf(health + amount * 0.5, worst)
+
+
 ## A shot leg slows you down, for a while: 1 = fine.
 func legs() -> float:
 	return 0.75 if (bad.has("leg_l") or bad.has("leg_r")) and _since < 20.0 else 1.0
