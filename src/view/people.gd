@@ -304,6 +304,9 @@ static func _pets(look: Dictionary) -> void:
 
 
 func _name(id: int, n: Person) -> void:
+	var dice := absi(hash([id, "umbrella"]))
+	if Players.is_city(id) and not Officer.is_one(id) and not Cast.is_one(id) and dice % 4 == 0:      # most here don't bother
+		n.brolly = dice / 4 % 7 if dice % 3 else 0
 	if id != Players.id_of(Net.my_peer()) and not Players.is_city(id) and Ids.kind_of(id) == Ids.Kind.PERSON:
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))

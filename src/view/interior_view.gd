@@ -15,6 +15,7 @@ const Locks := preload("res://src/view/locks_view.gd")
 const Body := preload("res://src/actors/body.gd")
 const LIT := 24.0                  # m from the camera
 const MOST := 3                    # rooms with real lamps
+const SEEN := 60.0                 # m, for what stands in a room made by hand: one sees all of it through the windows
 
 var world: Origin
 var inside: Interiors
@@ -75,11 +76,12 @@ func _exit_tree() -> void:
 func _came(r: Rooms.Room) -> void:
 	var box := {}
 	var row := r.row
+	var by_hand := r.kind != "plan"    # its walls are part of the map
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
-		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))
+		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6)) if not by_hand else []
 		for m: Array in row.get("models", []):
 			Kit.read_(m[4], m[0], int(m[1]))
-		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
+		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
 
 
 func _went(r: Rooms.Room) -> void:
@@ -147,11 +149,29 @@ func _process(delta: float) -> void:
 	_time += delta
 	if burglary != null:
 		for r: Rooms.Room in _shown:
-			_guarded(r, delta)
+			if r.kind == "plan":
+				_guarded(r, delta)
 	_since += delta
 	if _since > 0.2:
 		_since = 0.0
+		_by_hand()
 		_light()
+
+
+func _by_hand() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
+	for r in inside.handmade:
+		if not r.row.has("models"):
+			continue
+		var d := r.off(eye)
+		var here := _shown.has(r) or _jobs.has(r)
+		if d < SEEN and not here:
+			_came(r)
+		elif d > SEEN * 1.2 and here:
+			_went(r)
 
 
 ## The closest rooms with somebody awake in them get lamps that shine on things.
@@ -162,7 +182,7 @@ func _light() -> void:
 	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
 	var close: Array = []
 	for r: Rooms.Room in _shown:
-		var on := inside.lit(r)
+		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
 		var mid := r.spot([0.0, 0.0, -float(r.row.size[2]) * 0.5])
 		var d := mid.distance_to(eye)

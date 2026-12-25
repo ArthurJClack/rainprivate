@@ -943,6 +943,7 @@ func _stir() -> void:
 
 ## Rain and snow, but none in the car we sit in.
 func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
+	People.Person.rain = weather.values.rain
 	var eye := get_viewport().get_camera_3d().position
 	if riding:
 		var r: Cars.Row = cars.rows[me.ride]

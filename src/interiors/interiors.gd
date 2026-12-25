@@ -31,6 +31,7 @@ var doors: Doors
 var residents: Residents
 var holdup: Holdup = null
 var all: Array[Rooms.Room] = []
+var handmade: Array[Rooms.Room] = []  # those of data/interiors.json: always there, only what stands in them comes and goes
 var live: Dictionary = {}          # Room -> StaticBody3D
 var by_door: Dictionary = {}       # number in places.json `doors` -> Room
 var _grid: Dictionary = {}         # Vector2i -> [Room]
@@ -45,6 +46,7 @@ func setup(p_world: Origin, p_players: Players, p_doors: Doors, p_residents: Res
 	residents = p_residents
 	for r in rooms:
 		if r.kind != "plan":
+			handmade.append(r)
 			continue
 		all.append(r)
 		by_door[r.door] = r
