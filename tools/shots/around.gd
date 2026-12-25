@@ -22,6 +22,7 @@ const SHOTS := {
 	"around_fire": [21.0, Vector3(-112, 4.9, -226), Vector3(-111.5, 7.2, -224), Vector3(-109, 5.6, -240)],
 	"around_curb": [12.5, Vector3(281, 30.2, -96), Vector3(280.5, 32.0, -98), Vector3(283.4, 31, -86)],
 	"around_hump": [12.5, Vector3(100, 17.3, -696), Vector3(101.5, 19.0, -697), Vector3(110.5, 17.2, -700.5)],
+	"around_rain": [12.5, Vector3(182, 11.4, -2700), Vector3(181, 13.8, -2694), Vector3(177.5, 11.6, -2740)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 
@@ -51,7 +52,7 @@ func _go() -> void:
 			continue
 		var o: Array = SHOTS[s]
 		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
-		play.weather.turn("clear", true)
+		play.weather.turn("rain" if s.ends_with("rain") else "clear", true)
 		play.weather.hold(float(o[0]))
 		var me: Body = play.players.mine()
 		me.put(o[1])

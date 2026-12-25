@@ -60,6 +60,7 @@ func _ready() -> void:
 	add_child(crowd)
 	add_child(dogs)
 	crowd.made.connect(_name)
+	crowd.umbrella = umbrella
 
 
 func own() -> Person:
@@ -303,10 +304,15 @@ static func _pets(look: Dictionary) -> void:
 		look.way = 8 / 255.0
 
 
-func _name(id: int, n: Person) -> void:
+## Which umbrella somebody has with them. Most here don't bother.
+static func umbrella(id: int) -> int:
 	var dice := absi(hash([id, "umbrella"]))
-	if Players.is_city(id) and not Officer.is_one(id) and not Cast.is_one(id) and dice % 4 == 0:      # most here don't bother
-		n.brolly = dice / 4 % 7 if dice % 3 else 0
+	if not Players.is_city(id) or Officer.is_one(id) or Cast.is_one(id) or dice % 4 != 0:
+		return -1
+	return dice / 4 % 7 if dice % 3 else 0
+
+
+func _name(id: int, n: Person) -> void:
 	if id != Players.id_of(Net.my_peer()) and not Players.is_city(id) and Ids.kind_of(id) == Ids.Kind.PERSON:
 		var l := Label3D.new()
 		l.text = String((Net.players.get(Players.peer_of(id), {}) as Dictionary).get("name", ""))
