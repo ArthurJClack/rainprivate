@@ -11,7 +11,7 @@ const MOST := 8
 var people: People
 var fleet: Fleet
 var _eye := Vector3.INF
-var _lines: Dictionary = {}        # id -> [label, s left, how tall they stand]
+var _lines: Dictionary = {}        # id -> [label, s left, how big the text is, in its own pixels]
 
 
 func _ready() -> void:
@@ -21,6 +21,9 @@ func _ready() -> void:
 func say(id: int, text: String, s: float) -> void:
 	if not _there(id):
 		return                         # nobody we can see
+	for other: int in _lines:          # a crowd that thinks the same says it once
+		if other != id and text_of(other) == text and float(_lines[other][1]) > 0.3:
+			return
 	var l: Label3D
 	if _lines.has(id):
 		l = _lines[id][0]
@@ -42,7 +45,8 @@ func say(id: int, text: String, s: float) -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		add_child(l)
 	l.text = text
-	_lines[id] = [l, s]
+	l.offset.y = 0.0
+	_lines[id] = [l, s, Look.FONT.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, l.width, l.font_size)]
 	_put(id, l)
 
 
@@ -65,6 +69,35 @@ func update(delta: float, eye: Vector3) -> void:
 		l.modulate.a = clampf(float(e[1]) / 0.3, 0.0, 1.0) * (1.0 - smoothstep(FAR * 0.7, FAR, d))
 		l.outline_modulate.a = l.modulate.a * 0.85
 		l.pixel_size = 0.0030 * clampf(d / 5.0, 0.55, 2.4)     # about as big on screen near and far
+	_make_room(delta)
+
+
+## Two who stand together talk at once: the nearer one's words stay where they are, the other's go up over them.
+func _make_room(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _lines.size() < 2:
+		return
+	var view := cam.global_transform.affine_inverse() * global_transform
+	var order: Array[int] = []
+	order.assign(_lines.keys())
+	order.sort_custom(func(a: int, b: int) -> bool: return (_lines[a][0] as Label3D).position.distance_squared_to(_eye) < (_lines[b][0] as Label3D).position.distance_squared_to(_eye))
+	var taken: Array[Rect2] = []       # as the eye sees them: m at 1 m away, up is plus
+	for id in order:
+		var l: Label3D = _lines[id][0]
+		var p := view * l.position
+		if p.z > -0.3 or l.modulate.a < 0.05:
+			continue
+		var per := l.pixel_size / -p.z
+		var size: Vector2 = (_lines[id][2] as Vector2) * per
+		var r := Rect2(Vector2(p.x, p.y) / -p.z - Vector2(size.x * 0.5, 0.0), size)
+		var up := 0.0
+		for n in taken.size():         # every one of them may push it into the next
+			for t in taken:
+				if r.intersects(t):
+					up += t.end.y - r.position.y + 6.0 * per
+					r.position.y = t.end.y + 6.0 * per
+		taken.append(r)
+		l.offset.y = lerpf(l.offset.y, up / per, 1.0 - exp(-12.0 * delta))
 
 
 func _put(id: int, l: Label3D) -> void:

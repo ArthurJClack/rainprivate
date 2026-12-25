@@ -864,7 +864,7 @@ func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 		_m.quad(&"glow", C.PROPS, [low + drop + b, low + b, low + a, low + drop + a] as Array[Vector3], none, col * 0.5)
 
 
-## Loading doors, a bumper under each, and a small door for people.
+## Loading doors, a post on either side of each, and a small door for people.
 func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerator, p: Dictionary, rec: Dictionary, rooms: Dictionary) -> void:
 	var right := Vector3.UP.cross(n)
 	var turn := Basis(right, Vector3.UP, n)
@@ -882,7 +882,8 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 			_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
 		_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
 		for e: float in [-1.0, 1.0]:
-			_paint(Vector3(0.24, 0.9, 0.24), Transform3D(turn, mid + right * e * (dw * 0.5 + 0.3) + Vector3.UP * 0.45 + n * 0.35), _lin("c9a227"))
+			var post := _o + mid + right * e * (dw * 0.5 + 0.3) + n * 0.35       # keeps trucks off the frame, as long as it stands
+			src.places.props.append(["bollard", snappedf(post.x, 0.001), snappedf(post.y, 0.001), snappedf(post.z, 0.001), 0.0])
 		_glow(Vector3(0.5, 0.16, 0.3), Transform3D(turn, mid + Vector3.UP * minf(3.95, gh - 0.4) + n * 0.25), Color(1.0, 0.66, 0.32), 3.5)
 		_wash(Transform3D(turn, mid), minf(3.95, gh - 0.4), 2.6, Color(1.0, 0.66, 0.32))
 

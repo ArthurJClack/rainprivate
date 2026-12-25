@@ -17,7 +17,7 @@ again only when something moved).
 ## An app
 A folder with an `app.gd`, a row in `data/phone/apps.json` (name, color, icon as strokes on a 10 x 10 grid) and a file of its own
 in `data/phone/`. Nothing else has to know about it. It gives `page(name, argument)`: a title, maybe tabs or a map, and rows made
-with `line`, `head`, `big`, `words`, `button`, `bubble`, `post`. A row's `go` says what pressing it does:
+with `line`, `head`, `big`, `words`, `button`, `end` (a red button), `caller`, `bubble`, `post`. `["back"]` as a `go` is one step back. A row's `go` says what pressing it does:
 
 | go | |
 |---|---|
