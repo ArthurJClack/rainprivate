@@ -209,6 +209,7 @@ func setup(p_spec: Dictionary, rng_seed: int = 1) -> void:
 	inertia = _vec(spec.inertia)
 	for i in 4:
 		wheels.append(_wheel(spec.front if i < 2 else spec.rear, i))
+	Hull.guards(self, spec)
 	shell_contact = Shell.new(self)
 	_exclude = [get_rid()]
 	damage = Damage.new()

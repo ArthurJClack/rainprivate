@@ -18,6 +18,7 @@ const PAD := {0: ["A", "cross"], 1: ["B", "circle"], 2: ["X", "square"], 3: ["Y"
 const AXES := {4: ["LT", "L2"], 5: ["RT", "R2"]}
 const KEYS := {"SPACE": "SPACE", "ESCAPE": "ESC", "UP": "up", "DOWN": "down", "LEFT": "left", "RIGHT": "right"}
 
+static var _of := 0                    # Controls.changed then
 static var _caps: Dictionary = {}      # act -> [key cap, pad cap], from the input map
 var _items: Array = []                 # {act, text, hold, at (screen) or INF}
 var _seen: Dictionary = {}             # act + text -> {show 0..1, at, last}
@@ -41,6 +42,9 @@ func _whose() -> void:
 
 ## What is on the button for an action: a word, or the name of a shape.
 static func cap(act: String, pad: bool, sony: bool = false) -> String:
+	if _of != Controls.changed:
+		_of = Controls.changed
+		_caps.clear()
 	if not _caps.has(act):
 		var key := ""
 		var joy: Array = ["", ""]

@@ -10,6 +10,7 @@ const SHELL_BEVEL := 0.05
 const CABIN_TAPER_X := 0.9
 const CABIN_TAPER_Z := 0.78
 const CABIN_BEVEL := 0.12
+const GUARD := 0.68                 # x the tire's radius: the highest step it gets up
 
 
 static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
@@ -28,6 +29,30 @@ static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
 		cs.set_meta(&"new", (cs.shape as ConvexPolygonShape3D).points)
 		car.add_child(cs)
 	car.set_meta(&"shapes", made)       # what a bullet finds
+
+
+## What a tire can't climb it runs into. The wheels are rays, and rays step onto a 45 cm block in no time, which threw
+## trucks over; so in front of each front tire and behind each rear one sits a bar that reaches down to what a tire gets up.
+static func guards(car: Node3D, spec: Dictionary) -> void:
+	var made: Array = car.get_meta(&"shapes")
+	var low := INF
+	for c: Dictionary in spec.boxes:
+		low = minf(low, float(c.offset[1]) - float(c.size[1]) * 0.5)
+	for s: Dictionary in [spec.front, spec.rear]:
+		var r := float(s.radius)
+		var ground := float(s.position[1]) - (float(s.max_length) - float(s.comp0)) - r
+		var bottom := ground + r * GUARD
+		var top := low + SHELL_LIFT + 0.08
+		if top - bottom < 0.06:
+			continue
+		var way := signf(float(s.position[2]))
+		var box := BoxShape3D.new()
+		box.size = Vector3((absf(float(s.position[0])) * 2.0 + float(s.width)) * 0.97, top - bottom, r * 0.3)
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		cs.position = Vector3(0, (top + bottom) * 0.5, float(s.position[2]) + way * r * 0.85)
+		car.add_child(cs)
+		made.append("sheet_metal")
 
 
 ## The hulls as a crash left them. moved(point) -> how far it was pushed; none: as new.

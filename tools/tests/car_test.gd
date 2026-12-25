@@ -84,11 +84,42 @@ func _in(model: String, preset: String, help: bool = true) -> Cars.Row:
 func _go() -> void:
 	await _steps(5)
 	var parts := OS.get_cmdline_user_args().slice(1)
-	for p: Array in [["gears", _gearboxes], ["doors", _in_and_out], ["hit", _hit_by], ["slides", _slides], ["laps", _laps]]:
+	for p: Array in [["gears", _gearboxes], ["doors", _in_and_out], ["hit", _hit_by], ["slides", _slides], ["steps", _steps_up], ["laps", _laps]]:
 		if parts.is_empty() or parts.has(p[0]):
 			await (p[1] as Callable).call()
 	Game.close_world()
 	done("CAR")
+
+
+## A curb is driven over, a knee-high block and a wall are run into: nobody climbs them, and nobody ends up on the roof.
+func _steps_up() -> void:
+	for id: String in ["overlook", "timberline", "plover"]:
+		for w: Array in [["a curb", 0.15, true], ["a block", 0.45, false], ["a wall", 8.0, false]]:
+			for yaw: float in [0.0, 0.7]:
+				var r := await _in(id, "arcade")
+				var b := StaticBody3D.new()
+				var cs := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(60, float(w[1]), 1.0 if not w[2] else 20.0)
+				cs.shape = box
+				b.add_child(cs)
+				b.position = Vector3(0, float(w[1]) * 0.5, -40 - box.size.z * 0.5)
+				world.add_child(b)
+				cars.put(r, Vector3(0, 0.7, -28), Quaternion(Vector3.UP, yaw))
+				await _steps(30)
+				raw.throttle = 1.0
+				if r.car.manual():
+					cars.act("gear_up")
+				var least := 1.0
+				var far := 0.0
+				for i in 260:
+					await get_tree().physics_frame
+					least = minf(least, r.car.global_basis.y.y)
+					far = minf(far, r.car.position.z)
+				check(least > 0.9, "%s stays on its wheels at %s (leaned %.0f deg)" % [id, w[0], rad_to_deg(acos(clampf(least, -1.0, 1.0)))])
+				check((far < -45.0) == bool(w[2]), "%s %s %s (got to %.0f m)" % [id, "gets over" if w[2] else "is stopped by", w[0], far])
+				raw.throttle = 0.0
+				b.queue_free()
 
 
 ## The car decides: nothing in the settings makes a manual shift itself or an automatic wait for a hand.

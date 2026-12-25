@@ -4,7 +4,7 @@ extends Camera3D
 const Body := preload("res://src/actors/body.gd")
 const BACK := 2.7                  # m behind the shoulder
 const SIDE := 0.48
-const FOV := 68.0
+const FOV := 68.0                  # as it comes; what the player chose is fov_
 
 var shoulder := 1.0
 var blend := 0.0                   # 0 third person .. 1 first
@@ -17,6 +17,14 @@ var _back := BACK
 var _side := SIDE
 var _dip := 0.0
 var _y := INF
+var step := 0.0                    # 0 .. 1 through two steps: src/view/person.gd phase()
+var pace := 0.0                    # how much of that is felt, eased
+var _drop := 0.0                   # m the last landing pushed it down
+var _drop_v := 0.0
+var _fell := 0.0
+var _tilt := 0.0                   # rad, going sideways
+var fov_ := FOV
+var sway := 1.0
 var _probe := SphereShape3D.new()
 
 
@@ -31,6 +39,7 @@ func _init() -> void:
 ## feet: where the body is drawn this frame.
 func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, first: bool) -> void:
 	var ease_in := func(rate: float) -> float: return 1.0 - exp(-rate * delta)
+	_live(delta, body, turn_side(body, yaw))
 	blend = move_toward(blend, 1.0 if first else 0.0, delta / 0.18)
 	# Curbs and stairs come up softly, jumps don't lag.
 	if absf(_y - feet.y) > 0.8 or body.mode != Body.Mode.GROUND:
@@ -45,11 +54,15 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	var turn := Basis(Vector3.UP, yaw)
 	shake *= exp(-11.0 * delta)
 	basis = turn * Basis(Vector3.RIGHT, pitch)
-	var eye := Vector3(feet.x, _y + _height - _dip, feet.z)
+	# Two dips to a double step, and once from side to side.
+	var close := smoothstep(0.0, 1.0, blend) * (1.0 - 0.75 * ads)
+	var bob := pace * lerpf(0.010, 0.026, close) * (1.0 - 0.8 * ads)
+	var eye := Vector3(feet.x, _y + _height - _dip - _drop * lerpf(0.55, 1.0, close) + cos(step * TAU * 2.0) * bob, feet.z) + turn * Vector3(sin(step * TAU) * bob * 0.7, 0, 0)
+	basis *= Basis(Vector3.BACK, _tilt * close + sin(step * TAU) * pace * 0.0035) * Basis(Vector3.RIGHT, -_drop * 0.12)
 	var inside := eye + turn * Vector3(0, 0.02, -0.1)
 	if blend >= 1.0 and mirror == INF:
 		position = inside
-		fov = lerpf(fov, (FOV + 4.0) * lerpf(1.0, zoom, ads), ease_in.call(24.0))
+		fov = lerpf(fov, (fov_ + 4.0 + 5.0 * smoothstep(5.0, 7.0, Vector2(body.velocity.x, body.velocity.z).length())) * lerpf(1.0, zoom, ads), ease_in.call(24.0))
 		basis *= Basis(Vector3.BACK, sin(shake * 31.0) * shake * 0.012)
 		return
 	h_offset = 0.0
@@ -65,13 +78,35 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	var speed := Vector2(body.velocity.x, body.velocity.z).length()
 	var aim := body.aiming
 	_side = lerpf(_side, SIDE * shoulder * (1.15 if aim else 1.0), ease_in.call(10.0))
-	fov = lerpf(fov, FOV * minf(zoom, 0.86) - 4.0 if aim else FOV + 7.0 * smoothstep(5.0, 7.0, speed), ease_in.call(8.0))
+	fov = lerpf(fov, fov_ * minf(zoom, 0.86) - 4.0 if aim else fov_ + 7.0 * smoothstep(5.0, 7.0, speed), ease_in.call(8.0))
 	var pivot := eye + Vector3.UP * 0.06
 	var out := _clear(pivot, turn * Vector3(_side, 0, 0))
-	var back := basis * Vector3(0, 0, 1.5 if aim else BACK)
+	var back := basis * Vector3(0, 0, 1.5 if aim else BACK + 0.35 * smoothstep(4.0, 7.0, speed) * sway)
 	var want := _clear(pivot + out, back).length()
 	_back = want if want < _back else lerpf(_back, want, ease_in.call(5.0))
 	position = (pivot + out + basis.z * _back).lerp(inside, smoothstep(0.0, 1.0, blend))
+
+
+static func turn_side(body: Body, yaw: float) -> float:
+	return body.velocity.dot(Basis(Vector3.UP, yaw).x)
+
+
+## Steps, landings and leaning into a sidestep, as far as the player wants them.
+func _live(delta: float, body: Body, side: float) -> void:
+	fov_ = float(Settings.value("video/fov"))
+	sway = float(Settings.value("video/sway"))
+	var walks := body.mode == Body.Mode.GROUND
+	var speed := Vector2(body.velocity.x, body.velocity.z).length()
+	pace = lerpf(pace, sway * (smoothstep(0.4, 1.8, speed) * 0.55 + 0.75 * smoothstep(3.0, 7.0, speed)) if walks else 0.0, 1.0 - exp(-8.0 * delta))
+	_tilt = lerpf(_tilt, -side * 0.0035 * sway if walks else 0.0, 1.0 - exp(-7.0 * delta))
+	if body.mode == Body.Mode.AIR:
+		_fell = maxf(-body.velocity.y, 0.0)
+	elif _fell > 0.0:
+		_drop_v += minf(_fell * 0.30, 3.2) * sway if walks and _fell > 1.5 else 0.0
+		_fell = 0.0
+	var dt := minf(delta, 0.03)
+	_drop_v += (-_drop * 170.0 - _drop_v * 20.0) * dt
+	_drop = clampf(_drop + _drop_v * dt, -0.05, 0.4)
 
 
 ## From where one sees that body best: from in front if there is room, else as near to it as there is.

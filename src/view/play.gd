@@ -61,6 +61,9 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const TireFx := preload("res://src/view/tire_fx.gd")
+const Steps := preload("res://src/view/steps.gd")
+const Ambience := preload("res://src/view/ambience.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
 const Cast := preload("res://src/story/cast.gd")
@@ -149,6 +152,9 @@ var cargo := CargoView.new()
 var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
+var steps := Steps.new()
+var tire_fx := TireFx.new()        # smoke, dust, skid marks
+var ambience := Ambience.new()
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
@@ -209,6 +215,9 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	tire_fx.world = world
+	tire_fx.fleet = fleet
+	world.add_child(tire_fx)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -264,6 +273,16 @@ func _ready() -> void:
 		if id == Players.id_of(Net.my_peer()):
 			hud.wardrobe.again())
 	world.add_child(people)
+	steps.world = world
+	steps.crowd = people.shown
+	steps.me = Players.id_of(Net.my_peer())
+	if interiors != null:
+		steps.room = func(at: Vector3) -> String:
+			var r := interiors.at(at)
+			return "" if r == null else ("wood" if String(r.of.use) == "apartments" else "stone")
+	world.add_child(steps)
+	ambience.world = world
+	add_child(ambience)
 	guns = GunView.new()
 	guns.world = world
 	guns.combat = combat
@@ -469,6 +488,7 @@ func _process(delta: float) -> void:
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = weather.gloomy
+	Fleet.CarView.rain = weather.values.rain
 	if town != null:
 		signals.update()
 	fleet.first = riding and first
@@ -503,6 +523,7 @@ func _process(delta: float) -> void:
 		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
 	else:
+		cam.step = own.phase()
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
@@ -510,6 +531,9 @@ func _process(delta: float) -> void:
 	_stir()
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
+	tire_fx.update(delta, get_viewport().get_camera_3d())
+	steps.update(cam.global_position)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
@@ -1239,7 +1263,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).keycode in Tools.KEYS:
 		_tools().press((e as InputEventKey).keycode)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV)
+		controls.mouse((e as InputEventMouseMotion).relative, minf(cam.fov / cam.fov_, 1.0))
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()
