@@ -485,7 +485,7 @@ func _pause() -> void:
 	var p: Pause = play.hud.pause
 	p.open()
 	await _wait(0.2)
-	check(play.Controls.away and p.rows().size() == 6, "Esc opens a menu, with a way to skip the beginning")
+	check(play.Controls.away and p.rows().size() == 7, "Esc opens a menu, with a way to skip the beginning")
 	var at := me.at()
 	play.players.read_input = play.controls.command
 	Input.action_press(&"p_forward")

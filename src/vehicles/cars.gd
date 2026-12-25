@@ -265,6 +265,8 @@ func _park_bikes() -> void:
 			continue
 		var id: String = bag[rng.randi() % bag.size()]
 		var walk := Models.pedal(id)
+		if walk and absf(sin(float(p.yaw))) > 0.5:       # the ferry's deck: there is no sidewalk beside those
+			continue
 		var here := Vector2(float(p.x), float(p.z))
 		var full := false
 		for t in taken:

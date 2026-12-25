@@ -18,3 +18,5 @@ which things they belong to, heaviest first. Counts, not milliseconds, so it wor
   the front, the way `src/view/fleet.gd` and `crowd.gd` do (whoever is last takes the place of whoever leaves). Leaving that out once
   cost 29 of 31 million triangles.
 - Cars are whole within 45 m, simple up to 150 m, and simpler still and without a shadow beyond (`CarMesh.far_of`, `tiny_of`).
+- In `src/view/play.gd` ask `_prompt()` and `_choices()`, never the body's own: finding out what can be done here means a look at everything
+  around, and they do it once a physics step for all (`prompts` in F3). A dozen places asking for themselves once cost 2 to 3 ms a frame.

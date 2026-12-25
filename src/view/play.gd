@@ -900,7 +900,9 @@ func _choices() -> Array:
 	_ask()
 	if not _listed:
 		_listed = true
+		var t0 := Cost.begin()
 		_offers = players.mine().choices(_asked)
+		Cost.end(&"prompts", t0)
 	return _offers
 
 
@@ -909,7 +911,9 @@ func _ask() -> void:
 	if now != _asked_at:
 		_asked_at = now
 		_listed = false
+		var t0 := Cost.begin()
 		_asked = players.mine().prompt()
+		Cost.end(&"prompts", t0)
 
 
 # ---------------------------------------------------------------------------------------------------------- talking
