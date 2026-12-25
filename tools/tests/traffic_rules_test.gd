@@ -50,7 +50,7 @@ func _begin() -> void:
 	me.put(AT)
 	await _when(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)
 	var parts := OS.get_cmdline_user_args().slice(1)
-	for p: Array in [["kinds", _kinds], ["hour", _hour], ["sign", _sign], ["dark", _dark], ["lamps", _lamps], ["crew", _crew], ["cop", _cop], ["tow", _tow], ["crash", _crash], ["steal", _steal], ["rage", _rage], ["curb", _curb], ["bus", _bus], ["guest", _guest_looks]]:
+	for p: Array in _parts():
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -59,7 +59,15 @@ func _begin() -> void:
 	check(Cost.avg(&"works") < 0.3, "all of it costs next to nothing")
 	Game.to_menu()
 	await get_tree().process_frame
-	done("TRAFFIC RULES")
+	done(_name_())
+
+
+func _name_() -> String:
+	return "TRAFFIC RULES"
+
+
+func _parts() -> Array:
+	return [["kinds", _kinds], ["hour", _hour], ["sign", _sign], ["dark", _dark], ["lamps", _lamps], ["crew", _crew], ["cop", _cop], ["tow", _tow], ["crash", _crash], ["steal", _steal], ["rage", _rage], ["curb", _curb], ["bus", _bus], ["guest", _guest_looks]]
 
 
 func _when(ok: Callable, s: float) -> bool:

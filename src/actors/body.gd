@@ -74,6 +74,7 @@ var stamina := 1.0
 var breath := 1.0
 var drowned := false               # sits in a car that is full of water: src/vehicles/flood.gd
 var winded := false
+var sprays := false                # at the wheel with FIRE held: the cannon of a fire engine (src/world/hoses.gd)
 var gesture := 0                   # 1 to 4 as asked for, or what the phone in our hand makes of it
 var first_person := false
 var aiming := false
@@ -230,6 +231,7 @@ func step(c: Cmd) -> void:
 	var hands := c.hands & ~_hands
 	_hands = c.hands
 	shot = null
+	sprays = mode == Mode.RIDE and spot == 0 and c.hands & Cmd.H.FIRE != 0
 	aim_yaw = c.aim_yaw
 	aim_pitch = c.aim_pitch
 	look_yaw = c.yaw

@@ -613,6 +613,10 @@ func prep_substeps(wheels: Array) -> void:
 		_dty[slot] = _dp[slot * 5]   # (the type as the car file has it: an active diff becomes a plated one below)
 		if _dp[slot * 5] == DT_ACTIVE:
 			_active_params(slot)
+	# A transfer case locks two axles together; with the lever holding one of them it wound the other round by itself
+	# and a parked truck crept off. Pulling the lever lets go of it.
+	if _dp[D_CENTER * 5] == DT_LOCKED and _ai_hb > 0.1:
+		_dp[D_CENTER * 5] = DT_OPEN
 
 
 ## What the active diffs' ECU reads, once a tick before prep_substeps: pedals 0..1, steering -1..1,

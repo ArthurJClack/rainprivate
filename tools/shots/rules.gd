@@ -46,7 +46,7 @@ func _shots() -> void:
 	cam.fov = 50.0
 	_quick()
 	var want := OS.get_cmdline_user_args()
-	for p: Array in [["sign", _s_sign], ["crew", _s_crew], ["cop", _s_cop], ["tow", _s_tow], ["crash", _s_crash], ["rage", _s_rage], ["bus", _s_bus], ["night", _s_night]]:
+	for p: Array in [["sign", _s_sign], ["crew", _s_crew], ["cop", _s_cop], ["tow", _s_tow], ["crash", _s_crash], ["rage", _s_rage], ["bus", _s_bus], ["fire", _s_fire], ["cannon", _s_cannon], ["night", _s_night]]:
 		if want.is_empty() or want.has(p[0]):
 			await (p[1] as Callable).call()
 			_tidy()
@@ -190,6 +190,50 @@ func _s_bus() -> void:
 		_look(_side(p, s + 9.0, 9.0, 2.2), _side(p, s - 2.0, 0.0, 1.3))
 		await _shot("bus")
 		return
+
+
+func _s_fire() -> void:
+	var p := _near_lane(110.0)
+	var s := p.length * 0.5
+	var at := _walkway(p, s, 4.2)
+	await _set_up(_walkway(p, s - 14.0, 8.0))
+	play.hoses.table().wait = [0.5, 0.6]
+	for k in 5:
+		play.liquids.spill("diesel", at + Vector3(k % 3, 0.1, k / 3), 2600)
+	await get_tree().create_timer(0.5).timeout
+	play.liquids.ignite(at + Vector3(1, 0, 0), 2.0, 0)
+	await _when(func() -> bool: return not play.hoses.jets.is_empty(), 90.0)
+	await get_tree().create_timer(0.8).timeout
+	var who: Vector3 = (play.hoses.jets.values()[0].from if not play.hoses.jets.is_empty() else at)
+	var truck: Vector3 = works.jobs[0].truck.at if not works.jobs.is_empty() and works.jobs[0].truck != null else at
+	var mid := (who + truck) * 0.5
+	var out := (at - (p.at(s)[0] as Vector3)).normalized()
+	_look(mid + out * 9.0 + (at - truck).normalized() * 5.0 + Vector3.UP * 2.6, mid + Vector3.UP * 0.7)
+	await _shot("fire")
+	_look(truck + out * 8.0 + (truck - at).normalized() * 6.0 + Vector3.UP * 2.2, truck + Vector3.UP * 0.4)
+	await _shot("engine")
+
+
+func _s_cannon() -> void:
+	var p := _near_lane(110.0)
+	var s := p.length * 0.5
+	await _set_up(p.at(s)[0])
+	var way: Vector3 = p.at(s)[1]
+	var r: Cars.Row = play.cars.add("hosewright", 0, p.at(s)[0] + Vector3.UP * 0.2, atan2(-way.x, -way.z))
+	await get_tree().create_timer(1.0).timeout
+	me.ride = r.id
+	r.riders[0] = Players.id_of(1)
+	me.spot = 0
+	me.way_t = 1.0
+	me.mode = Body.Mode.RIDE
+	cmd.hands = Cmd.H.FIRE
+	cmd.yaw = atan2(-way.x, -way.z) + 0.35
+	cmd.pitch = 0.1
+	await get_tree().create_timer(1.6).timeout
+	var right := way.cross(Vector3.UP)
+	_look(r.at - way * 9.0 + right * 6.5 + Vector3.UP * 3.4, r.at + way * 7.0 + Vector3.UP * 1.2)
+	await _shot("cannon")
+	cmd.hands = 0
 
 
 func _s_night() -> void:

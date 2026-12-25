@@ -18,5 +18,7 @@
 	"cash_stop": ["Gun! Drop it! Drop it now!", "Back off or I shoot!", "Bad idea! Hands!"],
 	"cash_gives": ["Okay! Okay. It's not my money.", "Take it. I got kids.", "Easy. Keys are on my belt."],
 	"cash_near": ["That's close enough.", "Step back. Please.", "You need something?"],
+	"fire": ["Stand back! Everybody back!", "Water coming!", "Anybody in there? Get clear!"],
+	"fire_done": ["It's out. Watch your step, it's wet.", "Cold. Pack it up.", "That's out. Who lights a street on fire?"],
 	"done": ["All set.", "That'll hold. For a day.", "Have a good one."]
 }

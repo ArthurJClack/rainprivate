@@ -35,7 +35,7 @@ const POINT := 2
 const SQUARE := 32.0               # m, of the lists of what is where
 const SEEN := 110.0                # m from a player where people really get out
 const WINCH := 1.3                 # m/s
-const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol", "medic": "lifeline", "cash": "bulwark"}
+const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol", "medic": "lifeline", "cash": "bulwark", "fire": "hosewright"}
 
 ## Somebody who left their car.
 class Person:
@@ -56,8 +56,8 @@ class Person:
 	var over := false
 
 class Job:
-	var kind := ""                 # tow, fix, cop, medic, cash
-	# cash: src/economy/rounds.gd
+	var kind := ""                 # tow, fix, cop, medic, cash, fire
+	# cash: src/economy/rounds.gd, fire: src/world/hoses.gd
 	var plan := Callable()         # -> steps, once the truck stands there
 	var ended := Callable()        # (back in the truck: bool)
 	# medic: src/pop/lifecycle.gd has the patient
@@ -517,10 +517,18 @@ func call_cash(at: Vector3, still: Callable, board: Callable, plan: Callable, en
 	return j
 
 
+## A fire engine. The same callables.
+func call_fire(at: Vector3, wait: float, still: Callable, board: Callable, plan: Callable, ended: Callable) -> Job:
+	var j := call_cash(at, still, board, plan, ended)
+	j.kind = "fire"
+	j.wait = wait
+	return j
+
+
 ## Is it still there to be done?
 func _due(j: Job) -> bool:
 	match j.kind:
-		"cash":
+		"cash", "fire":
 			return bool(j.still.call())
 		"medic":
 			return bool(j.still.call())
@@ -536,7 +544,7 @@ func _due(j: Job) -> bool:
 ## The work itself.
 func _do(j: Job) -> void:
 	match j.kind:
-		"medic", "cash":
+		"medic", "cash", "fire":
 			j.board.call(null)
 		"tow":
 			if not carried.has(j.wreck.id):
@@ -604,7 +612,9 @@ func _begin(j: Job) -> void:
 	j.state = 2
 	j.t = 0.0
 	t.rest = 400.0
-	if not j.kind in ["cop", "cash"]:
+	if j.kind == "fire":               # the lights stay on
+		j.truck.windows = j.truck.windows & ~Cars.BEACON | 64
+	elif not j.kind in ["cop", "cash"]:
 		j.truck.windows = j.truck.windows & ~Cars.BEACON | 64
 	var finish := func(back: bool) -> void:
 		j.worker = null
@@ -623,7 +633,7 @@ func _begin(j: Job) -> void:
 	var steps: Array = []
 	var id := 0
 	match j.kind:
-		"cash":
+		"cash", "fire":
 			steps = j.plan.call(j)
 		"tow":
 			var side := Basis(j.wreck.q).x * 2.2
@@ -708,7 +718,7 @@ func _send(j: Job) -> bool:
 				traffic.send(t, 0, e[1])
 				traffic.order(t, j.kind, to, stop[1], stop[2], 400.0)
 				r.keep = true
-				if j.kind == "medic":
+				if j.kind in ["medic", "fire"]:
 					r.windows |= Cars.BEACON
 				j.truck = r
 				return true
@@ -744,7 +754,11 @@ func _stop_at(j: Job) -> Array:
 		var along := to.dot(on[1])
 		var aside := absf(to.x * (on[1] as Vector3).z - to.z * (on[1] as Vector3).x)
 		var bad := aside
-		if j.kind == "tow":                # the wreck behind it, with room to pull
+		if j.kind == "fire":               # not into it
+			if absf(along) < 11.0 or absf(along) > 24.0:
+				continue
+			bad = aside + absf(absf(along) - 13.0)
+		elif j.kind == "tow":                # the wreck behind it, with room to pull
 			if along > -10.5 or along < -26.0:
 				continue
 			bad = aside * 1.6 + absf(along + 13.0)
