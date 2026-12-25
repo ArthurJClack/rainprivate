@@ -48,6 +48,7 @@ var docks: Docks
 var players: Node                  # src/actors/players.gd
 var clock := 0.0                   # ticks, smooth: Clock counts them in bunches
 var _wake := 0
+var _still := false                # the bodies stand still for physics until they have their new places
 
 
 func setup(p_world: Origin, p_docks: Docks, p_players: Node) -> void:
@@ -222,7 +223,8 @@ static func ramp() -> Array:
 
 
 static func _body(boxes: Array) -> StaticBody3D:
-	var b := StaticBody3D.new()
+	var b := AnimatableBody3D.new()      # whose speed the physics know at every point, so what lies on it goes along
+	b.sync_to_physics = false
 	b.set_meta(&"material", "sheet_metal")
 	for x: Array in boxes:
 		var c := CollisionShape3D.new()
@@ -293,6 +295,7 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	clock = Clock.tick_count
+	world.shifted.connect(_jumped)
 	for b in fleet:
 		for s: StaticBody3D in [b.hull, b.ramps[0], b.ramps[1]]:
 			world.add_child(s)
@@ -305,6 +308,14 @@ func _exit_tree() -> void:
 	fleet = []
 
 
+## The whole world moves back at once: that is no speed, and nothing on deck may be thrown by it.
+func _jumped(_by: Vector3) -> void:
+	for b in fleet:
+		for s: PhysicsBody3D in [b.hull, b.ramps[0], b.ramps[1]]:
+			PhysicsServer3D.body_set_mode(s.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+	_still = true
+
+
 func _physics_process(dt: float) -> void:
 	var t0 := Cost.begin()
 	if not Clock.paused:
@@ -315,6 +326,11 @@ func _physics_process(dt: float) -> void:
 	for b in fleet:
 		was.append(b.xf)
 		_move(b, minf(dt * 2.5, 1.0))
+		if _still:
+			for s: PhysicsBody3D in [b.hull, b.ramps[0], b.ramps[1]]:
+				s.force_update_transform()
+				PhysicsServer3D.body_set_mode(s.get_rid(), PhysicsServer3D.BODY_MODE_KINEMATIC)
+	_still = false
 	if players != null:
 		for id: int in players.everyone():
 			_carry(players.everyone()[id], was)
@@ -341,8 +357,6 @@ func _move(b: Boat, k: float) -> void:
 	b.tilt = b.tilt.lerp(Vector2(clampf((bow - stern) / 16.0, -0.06, 0.06) * 0.7 + 0.012 * push, clampf((right - left) / 6.0, -0.08, 0.08) * 0.4 + b.spin * push * 0.25), k)
 	b.xf = Transform3D(b.flat.basis * Basis.from_euler(Vector3(b.tilt.x, 0.0, b.tilt.y)), Vector3(o.x, b.y, o.z))
 	b.hull.transform = Transform3D(b.xf.basis, world.from_world(o.x, b.y, o.z))
-	b.hull.constant_linear_velocity = b.vel        # what lies on it goes along
-	b.hull.constant_angular_velocity = Vector3.UP * b.spin
 	var down := lowered(b.k, clock)
 	for i in 2:
 		var to := UP

@@ -27,6 +27,7 @@
 	"break_in": {"grave": 2, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
 	"burglary": {"grave": 3, "like": -0.8, "days": 7, "loud": 0, "scare": 0},
 	"tip_theft": {"grave": 1, "like": -0.7, "days": 4, "loud": 7, "scare": 0},
+	"bullet": {"grave": 3, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"armored": {"grave": 4, "like": -0.6, "days": 9, "loud": 0, "scare": 0},
 	"dyed": {"grave": 3, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
 	"shoplifting": {"grave": 2, "like": -0.5, "days": 4, "loud": 0, "scare": 0},

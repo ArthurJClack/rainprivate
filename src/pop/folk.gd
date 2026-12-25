@@ -197,6 +197,8 @@ func replace(slot: int) -> One:
 ## Somewhere to sit at four in the morning. The same ones in every world: the sign decides.
 func all_night(brand: String, use: String) -> bool:
 	var row: Dictionary = _table.all_night
+	if brand in row.always:
+		return true
 	return use == "cafe" and (row.ends as Array).any(func(e: String) -> bool: return brand.ends_with(e)) and float(absi(hash("night" + brand)) % 1000) < float(row.share) * 1000.0
 
 
@@ -244,7 +246,8 @@ func _jobs() -> void:
 			o.work = int(p[1])
 			o.job = p[2]
 			o.shift = p[3]
-			o.title = o.job.title[r.randi() % (o.job.title as Array).size()]
+			var titles: Array = (_brands.get(String(walks.doors[o.work].brand), {}) as Dictionary).get("titles", o.job.title) if not o.job.get("guard", false) else o.job.title
+			o.title = titles[r.randi() % titles.size()]
 			if o.job.get("guard", false):   # nobody hires a timid one
 				o.traits.brave = maxf(float(o.traits.brave), 0.6)
 				o.traits.calm = maxf(float(o.traits.calm), 0.5)

@@ -657,6 +657,7 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 		_awning(at + Vector3.UP * 3.05, n, w - 0.3, [_lin("2e4a3e"), _lin("6e2f28"), _lin("2c3f55"), _lin("7a6a3e"), color * 0.35][r.randi() % 5])
 	# A lamp over the door.
 	_glow(Vector3(0.3, 0.14, 0.2), Transform3D(turn, at + right * door_at + Vector3.UP * 2.55 + n * 0.2), Color(1.0, 0.78, 0.5), 3.5)
+	_wash(Transform3D(turn, at + right * door_at), 2.55, 1.7, Color(1.0, 0.78, 0.5))
 	if brand != "" and p.use in ["cafe", "bar"]:       # tables outside
 		for k: float in [-0.6, 0.6]:
 			var t := at + right * clampf(door_at + k * w, -w + 1.0, w - 1.0) + n * 0.8
@@ -724,6 +725,7 @@ func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint
 	_m.box(&"concrete", C.ALWAYS, Vector3(1.7, 0.4, 1.0), xf.translated_local(Vector3(x, -0.21, 0.5)), Color(0.72, 0.71, 0.68))
 	_paint(Vector3(0.22, 0.12, 0.2), xf.translated_local(Vector3(x, 2.52, 0.1)), IRON * 2.0)
 	_glow(Vector3(0.16, 0.05, 0.14), xf.translated_local(Vector3(x, 2.44, 0.12)), Color(1.0, 0.72, 0.42), 3.0)
+	_wash(xf.translated_local(Vector3(x, 0.0, 0.02)), 2.44, 1.5, Color(1.0, 0.72, 0.42))
 	var h: Vector3 = (xf * Vector3(x - DOOR * 0.5 + 0.01, 0.0, -0.1) + _o).snappedf(0.001)
 	src.places.gates.append({"kind": "back_door", "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(atan2(n.x, n.z), 0.0001), "locked": true})
 
@@ -811,6 +813,7 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 	src.places.rooms.append({"id": p.id, "kind": p.inside, "door": "%s_door" % p.id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw})
 	_awning(at + Vector3.UP * 3.05, n, w - 0.3, color * 0.35)
 	_glow(Vector3(0.3, 0.14, 0.2), xf.translated_local(Vector3(float(f.door[0]), 2.45, 0.1)), Color(1.0, 0.78, 0.5), 3.5)
+	_wash(xf.translated_local(Vector3(float(f.door[0]), 0.0, 0.0)), 2.45, 1.7, Color(1.0, 0.78, 0.5))
 
 
 func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
@@ -853,6 +856,7 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 		for e: float in [-1.0, 1.0]:
 			_paint(Vector3(0.24, 0.9, 0.24), Transform3D(turn, mid + right * e * (dw * 0.5 + 0.3) + Vector3.UP * 0.45 + n * 0.35), _lin("c9a227"))
 		_glow(Vector3(0.5, 0.16, 0.3), Transform3D(turn, mid + Vector3.UP * minf(3.95, gh - 0.4) + n * 0.25), Color(1.0, 0.66, 0.32), 3.5)
+		_wash(Transform3D(turn, mid), minf(3.95, gh - 0.4), 2.6, Color(1.0, 0.66, 0.32))
 
 
 func _lobby(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, rec: Dictionary, rooms: Dictionary) -> void:
@@ -893,6 +897,7 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 	for k: float in [-1.0, 1.0]:
 		_paint(Vector3(0.1, 2.4, 0.1), Transform3D(turn, top + right * k * 0.95 + n * 0.98 + Vector3.UP * 1.7), trim * 0.8)
 	_glow(Vector3(0.2, 0.2, 0.2), Transform3D(turn, top + right * 0.75 + n * 0.12 + Vector3.UP * 2.35), Color(1.0, 0.75, 0.45), 3.0)
+	_wash(Transform3D(turn, top + right * 0.5 + Vector3.UP * STEP_UP), 1.9, 1.5, Color(1.0, 0.75, 0.45))
 	# Windows at street level.
 	var wx := -w + 1.3
 	while wx < w - 0.9:
@@ -1204,6 +1209,17 @@ func _pool(at: Vector3, yaw: float, look: Array) -> void:
 		var x := mid.x + k.x * half
 		p.append(Vector3(x, at.y + (_ground(x, mid.z) - _ground(at.x, at.z) if _ground(x, mid.z) > 0.0 and _ground(at.x, at.z) > 0.0 else 0.0) + 0.02, mid.z + k.y * half) - _o)
 	_m.quad(&"pool", C.BUILDINGS, p, [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)] as Array[Vector2], look[2])
+
+
+## The same for a lamp on a wall, `high` over the ground: down the wall and out onto the ground in front. foot: where the wall
+## stands below it, z away from the wall.
+func _wash(foot: Transform3D, high: float, wide: float, c: Color) -> void:
+	var tall := minf(high * 0.62, wide * 1.15)
+	var p: Array[Vector3] = []
+	for k: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+		p.append(foot * Vector3(k.x * wide, high - tall * 0.45 + k.y * tall, 0.03))
+	_m.quad(&"pool", C.PROPS, p, [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)] as Array[Vector2], c * 0.8)
+	_pool(foot * Vector3(0.0, 0.0, wide * 0.7) + _o, 0.0, [0.0, wide * 1.25, c * 0.7])
 
 
 func _street_tree(t: Array) -> void:
