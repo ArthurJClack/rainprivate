@@ -81,6 +81,8 @@ func _wait(s: float) -> void:
 func _calm() -> void:
 	cmd = Cmd.new()
 	Masks.on = {}
+	play.minds._calls.clear()          # whoever saw the part before this one may still be on the phone about it
+	play.minds._glances.clear()
 	police.amnesty()
 	cameras._recent.clear()
 	cameras._due.clear()

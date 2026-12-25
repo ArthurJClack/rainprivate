@@ -10,7 +10,7 @@ const Days := preload("res://src/pop/days.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const AT := Vector3(-67, 5.05, 90)
-const SHOTS := ["cameras_dome", "cameras_shop", "cameras_reader", "cameras_mask", "cameras_seen", "cameras_solar", "cameras_wall", "cameras_first", "cameras_mate", "cameras_big", "cameras_drive", "cameras_blank"]
+const SHOTS := ["cameras_dome", "cameras_shop", "cameras_reader", "cameras_mask", "cameras_seen", "cameras_solar", "cameras_wall", "cameras_first", "cameras_mate", "cameras_big", "cameras_far", "cameras_drive", "cameras_blank"]
 
 var play: Node
 var police: Police
@@ -148,7 +148,21 @@ func _big() -> void:
 	await _wait(2.0)
 
 
+## As it looks from the other end of the city: packed small, sent to the host and back.
+func _far() -> void:
+	play.feeds.big = false
+	var app: Object = play.phone.apps.ridealong
+	app.watching = 1
+	app._wait = 1e9
+	app._eyes = {1: [1, true]}
+	app.wanted = true
+	app.row.near = 0.0
+	await _seen()
+	print("stills %d, the last one %d bytes" % [app.stills, app.still.size()])
+
+
 func _drive() -> void:
+	play.phone.apps.ridealong.wanted = false
 	play.feeds.big = false
 	play.feeds.ride.watching = 0
 	var c := _near(Cameras.K.READER, AT)
@@ -208,7 +222,7 @@ func _take(s: String) -> void:
 	Settings.put("hud/cams", true)
 	get_viewport().disable_3d = false
 	Engine.time_scale = 0.3
-	for i in 24:
+	for i in 24 if s != "cameras_far" else 90:
 		await get_tree().process_frame
 	Engine.time_scale = 0.05
 	for i in 5:
@@ -217,7 +231,7 @@ func _take(s: String) -> void:
 	Engine.time_scale = 1.0
 	get_viewport().disable_3d = true
 	Settings.put("hud/cams", false)
-	print(s)
+	print(s, " ", play.phone.apps.ridealong.stills, " stills, ", play.phone.apps.ridealong.still.size(), " bytes")
 
 
 func _wait(s: float) -> void:
