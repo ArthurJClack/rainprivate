@@ -297,6 +297,12 @@ func _connects(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void
 			struck.emit(wall.at, wall.normal, wall.material, "blow", null)
 
 
+## Host: an arm goes out because a button said so, and not at anybody (a glass case, src/crime/cases.gd).
+func swat(id: int, b: Body, peer: int) -> void:
+	swung.emit(id, b.arms.gun())
+	_tell(id, b.arms.gun() if b.arms.gun() != "" else "fists", b.barrel(), b.aim_dir(), 0.0, 0, 0 if peer != Net.my_peer() else peer)
+
+
 ## Who lies right in front of somebody's feet, with nobody on their feet in between. from: their hands. 0: nobody.
 func _under(id: int, from: Vector3, dir: Vector3, seen: float) -> int:
 	var best := 0

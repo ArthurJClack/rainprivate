@@ -85,7 +85,7 @@ func _on(ids: Array) -> void:
 	clothes._of(1).wear = Array(_wearing(ids))
 	clothes._of(1).off = []
 	clothes._tell(1)
-	clothes._wash(id, [0.0, 0.0, 0.0, 0.0])
+	clothes._wash(id, [0.0, 0.0, 0.0, 0.0, 0.0])
 
 
 # ----------------------------------------------------------------------------------------------------------------- the numbers
@@ -275,7 +275,7 @@ func _rain() -> void:
 	var plain := me.stamina
 	me.step(Cmd.new())
 	check(by < (me.stamina - plain) * 0.6, "cold, the breath comes back slower")
-	clothes._wash(id, [1.0, 0.5, 0.0, 0.0])
+	clothes._wash(id, [1.0, 0.5, 0.0, 0.0, 0.0])
 	me.put(play.home.room.spot([1.4, 0.1, -3.0]))
 	await _wait(0.3)
 	for i in 160:
@@ -343,7 +343,7 @@ func _folk() -> void:
 func _saved() -> void:
 	_on(["tee", ["puffer", "red"], "jeans", "sneakers"])
 	clothes._soil(id, PackedByteArray([0, 40, 0, 0]), 0.0)
-	clothes._of(1).soil = [0.0, 0.4, 0.0, 0.0]
+	clothes._of(1).soil = [0.0, 0.4, 0.0, 0.0, 0.0]
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.state.people.wardrobe))
 	Game.state.people.wardrobe = d
 	clothes._all = d

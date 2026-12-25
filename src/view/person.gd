@@ -206,6 +206,7 @@ var _seed := 0.0
 var _still := 0.0                      # s they have been standing
 var _shades := false
 var _soiled := Vector4.ZERO
+var _dyed := 0.0
 const SPANS: Array[Vector2] = [Vector2(1.6, 1.78), Vector2(1.18, 1.42), Vector2(0.95, 1.12), Vector2(0.98, 1.38), Vector2(0.98, 1.38), Vector2(0.3, 0.82), Vector2(0.3, 0.82)]
 var _wounds := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])      # by zone: how bad, how high up
 var _second: MeshInstance3D = null     # and the other one
@@ -232,12 +233,14 @@ static func _made(o: Dictionary) -> ArrayMesh:
 
 
 ## What the day did to the clothes, 0 .. 1 each.
-func soil(wet: float, dirt: float, blood: float, torn: float = 0.0) -> void:
+func soil(wet: float, dirt: float, blood: float, torn: float = 0.0, dye: float = 0.0) -> void:
 	var now := Vector4(snappedf(wet, 0.02), snappedf(dirt, 0.02), snappedf(blood, 0.02), snappedf(torn, 0.02))
-	if now == _soiled:
+	dye = snappedf(dye, 0.02)
+	if now == _soiled and dye == _dyed:
 		return
 	_soiled = now
-	if wet + dirt + blood + torn < 0.02 and _wounds.count(Vector2.ZERO) == _wounds.size():
+	_dyed = dye
+	if wet + dirt + blood + torn + dye < 0.02 and _wounds.count(Vector2.ZERO) == _wounds.size():
 		_mesh.material_override = _cloth()
 		return
 	if _mesh.material_override == _shared:
@@ -247,6 +250,7 @@ func soil(wet: float, dirt: float, blood: float, torn: float = 0.0) -> void:
 	m.set_shader_parameter("dirt", dirt)
 	m.set_shader_parameter("blood", blood)
 	m.set_shader_parameter("torn", torn)
+	m.set_shader_parameter("dye", dye)
 
 
 ## Blood where they were hit. zone: Targets.Zone, by: 0 .. 1 more of it, high: m over their feet, INF = who knows.

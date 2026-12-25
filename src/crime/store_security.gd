@@ -95,6 +95,9 @@ var theft: Node = null             # gadgets
 var liquids: Node = null
 var loads: Node = null
 var tempers: Node = null
+var dye: Node = null               # src/economy/dye.gd
+var cases: Node = null             # src/crime/cases.gd: glass cases
+var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var minds: Minds
 var residents: Residents
 var players: Players
@@ -445,6 +448,12 @@ func near(b: Body, p: Place) -> int:
 	var has := not basket.is_empty() if own else _baskets.values().any(func(x: Basket) -> bool: return x.i == p.i)
 	if has and holdup._staffed(holdup.stores[p.i]) and Holdup._off(p.room.spot(p.room.row.register), b) < DESK:
 		return What.PAY
+	var case: int = cases.near(b, p) if cases != null else 0
+	if case != 0:
+		return case
+	var drum: int = washers.near(b, p) if washers != null else 0
+	if drum != 0:
+		return drum
 	var best := 0
 	var least := 1.15
 	var list: Array = p.room.row.get("shelves", _none)
@@ -462,10 +471,18 @@ func handle(p: Place, w: int) -> Vector3:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
 		What.PAY: return p.room.spot(p.room.row.register)
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		return washers.where(p, w - int(washers.FIRST)) if w - int(washers.FIRST) < (washers.of(p) as Array).size() else p.room.at
+	if cases != null and w >= cases.FIRST:
+		return cases.where(p, w - int(cases.FIRST)) if w - int(cases.FIRST) < (cases.of(p) as Array).size() else p.room.at
 	return p.room.spot(p.room.row.shelves[w - What.SHELF]) if w - What.SHELF < (p.room.row.get("shelves", _none) as Array).size() else p.room.at
 
 
 func word(b: Body, p: Place, w: int) -> String:
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		return washers.word(b, p, w - int(washers.FIRST))
+	if cases != null and w >= cases.FIRST:
+		return cases.word(b, p, w - int(cases.FIRST))
 	if b == players.mine() and not mine.is_empty():
 		return "LET GO ON THE GREEN"
 	if b == players.mine() and String(busy[0]) != "":
@@ -533,6 +550,12 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	var peer := int(found)
 	if _work.has(peer) or _dials.has(peer):
+		return
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		washers.use(peer, b, p, w - int(washers.FIRST))
+		return
+	if cases != null and w >= cases.FIRST:
+		cases.use(peer, b, p, w - int(cases.FIRST))
 		return
 	match w:
 		What.WIRES:
@@ -630,7 +653,7 @@ func _cut(p: Place, peer: int) -> void:
 
 func _open(p: Place, peer: int) -> void:
 	p.safe = S.OPEN
-	p.full = _sum_shut(p) > 0
+	p.full = _sum_shut(p) > 0 or _trays(p)
 	p.stay = 0.0
 	p.wait = 0.0
 	p.got = 0
@@ -640,6 +663,11 @@ func _open(p: Place, peer: int) -> void:
 	if not p.full:
 		note(peer, "EMPTY. THEY WERE AT THE BANK")
 	_say(p)
+
+
+## A jeweler's best things spend the night in there.
+func _trays(p: Place) -> bool:
+	return cases != null and not cases.in_safe(p).is_empty()
 
 
 func _sum_shut(p: Place) -> int:
@@ -653,16 +681,23 @@ func _empty(peer: int, p: Place, b: Body) -> void:
 	var money := _sum_shut(p)
 	if p.safe == S.BLOWN:
 		money = int(money * float(p.trace.get("left", 0.5)))
-	p.full = false
+	var trays: int = cases.empty_safe(peer, p, b) if cases != null else 0
+	p.full = _trays(p)                 # what didn't fit into their pockets
 	p.since = Clock.game_s
 	_keep(p)
 	minds.deed("burglary", Players.id_of(peer), b.at())
+	if money <= 0:
+		note(peer, "THE BEST OF IT: %d TRAYS" % trays if trays > 0 else ("YOU CAN'T CARRY ANY MORE" if b.slung != 0 or b.holds != 0 else "POCKETS FULL. BRING A BAG"))
+		_say(p)
+		return
 	var l: RefCounted = loads.make("sack", b.at() + b.forward() * 0.45 + Vector3.UP * 0.5, b.yaw) if loads != null else null
 	if l != null:
 		l.rec.by = "store"
 		var bad := int(money * float(Cash.table().marked)) if String(Rules.row(p.tier).safe) == "timed" else 0
 		loads.bags.put_in(l, "marked", bad)
 		loads.bags.put_in(l, "cash", money - bad)
+		if dye != null and p.safe != S.BLOWN:
+			dye.safe(l, p)
 	else:
 		Wallet.change(peer, money, &"burglary")
 	note(peer, "$%d%s" % [money, ", SOME OF IT BURNED" if p.safe == S.BLOWN else ""])
@@ -703,7 +738,7 @@ func _blow(p: Place) -> void:
 	p.got = 0
 	p.wait = 0.0
 	p.stay = 0.0
-	p.full = _sum_shut(p) > 0
+	p.full = _sum_shut(p) > 0 or _trays(p)
 	leave(p, "safe")
 	p.trace.left = dice.randf_range(float(left[0]), float(left[1]))
 	_keep(p)

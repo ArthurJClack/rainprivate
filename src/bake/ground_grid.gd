@@ -7,6 +7,7 @@ const Surfaces := preload("res://src/world/surfaces.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
 const STEP := 4.0
 const SURF := 2.0
+const STRAY := 14.0                # m an edge between two kinds of wild ground may be off, at most
 const SINK := 0.35                 # the ground lies this far under a road, so it can't poke through
 const PIT := 0.5                   # and this far under a floor
 const APRON := 3.4                 # full depth reaches this far past the road's edge (a bit over half a step's diagonal)
@@ -148,6 +149,9 @@ func _paint() -> void:
 	var ids := {}
 	for id: String in ["grass", "sand", "rock", "mud", "forest_floor", "gravel"]:
 		ids[id] = Surfaces.index(id)
+	var wild: Array = [ids.grass, ids.forest_floor, ids.sand, ids.mud]
+	var stray := FastNoiseLite.new()
+	stray.frequency = 0.045
 	# Woods: count trees per 16 m square, and call it forest floor where they stand close.
 	var woods: Dictionary = {}
 	for t: Array in src.trees:
@@ -161,6 +165,11 @@ func _paint() -> void:
 			var x := x0 + (i + 0.5) * SURF
 			if not src.splat.is_empty():
 				row[i] = src.splat_at(x, z)
+				if row[i] in wild:
+					# The land is drawn in coarse squares: where grass turns into woods or beach the edge wanders instead.
+					var near := src.splat_at(x + stray.get_noise_2d(x, z) * STRAY, z + stray.get_noise_2d(x + 517.0, z - 311.0) * STRAY)
+					if near in wild:
+						row[i] = near
 				continue
 			var y := height(x, z)
 			var slope := absf(height(x + 2.0, z) - height(x - 2.0, z)) + absf(height(x, z + 2.0) - height(x, z - 2.0))

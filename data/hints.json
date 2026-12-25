@@ -22,6 +22,7 @@
 		"wardrobe": {"text": "{outer} CHANGES CLOTHES HERE. NOBODY FINDS A GREEN JACKET THAT IS HANGING IN A CLOSET", "show": [], "most": 2, "page": "clothes", "done": ["outer"]},
 		"soaked": {"text": "WET CLOTHES ARE COLD, AND COLD TAKES YOUR BREATH. A RAIN JACKET OR A ROOF HELPS", "show": [], "icon": "wave", "most": 2, "page": "clothes", "done": []},
 		"bloody": {"text": "THERE IS BLOOD ON YOU, AND PEOPLE SEE IT. {outer} TAKES YOUR JACKET OFF", "show": [["outer", "Take Off Jacket"]], "icon": "blood", "most": 3, "page": "clothes", "done": ["outer"]},
+		"dyed": {"text": "THAT IS DYE, AND EVERYBODY KNOWS WHERE IT COMES FROM. {outer} TAKES YOUR JACKET OFF, THE REST COMES OFF AT HOME", "show": [["outer", "Take Off Jacket"]], "icon": "paint", "most": 3, "page": "clothes", "done": ["outer"]},
 		"long_gun": {"text": "EVERYBODY SEES THE GUN ON YOUR BACK. A LONG COAT HIDES IT", "show": [], "icon": "coat", "most": 2, "page": "clothes", "done": []},
 		"reader": {"text": "PLATE READERS TELL THE POLICE WHERE A WANTED CAR IS. GO PAST THEM TOO FAST, SHOOT THEM, OR TAKE SMALL STREETS", "show": [], "icon": "reader", "most": 2, "page": "cameras", "done": []},
 		"flipper": {"text": "{plates} TURNS YOUR PLATES AWAY AND BACK. NOT IN FRONT OF AN OFFICER", "show": [["plates", "Flip Plates"]], "most": 2, "page": "cameras", "done": ["plates"]},

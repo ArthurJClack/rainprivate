@@ -27,6 +27,7 @@ const HOUR := 3600.0
 const DT := 1.0 / 60.0
 const KEYS := 1999999              # what `near` says about the guard's keys, and
 const BACK := 2000000              # that + a car's number about its rear doors
+var dye: Node = null               # src/economy/dye.gd: packs between the bills
 const PARTS := ["cash", "works", "loads", "police", "liquids", "players", "cars", "life", "combat", "burglary", "theft", "minds", "town"]
 
 enum Do { NOTHING, DRILL, FUSE, LOCK }
@@ -443,6 +444,8 @@ func _stock(r: Cars.Row) -> void:
 		var hot := int(sum * float(Cash.table().marked) / 20.0) * 20
 		loads.bags.put_in(l, "cash", sum - hot)
 		loads.bags.put_in(l, "marked", hot)
+		if dye != null:
+			dye.truck(l, r.id)
 		loads.put_in(l, r.id)
 	loads._lids.erase(r.id)
 	life.tell(r)

@@ -12,7 +12,7 @@
   it is, on how close, and on how many guns there are (`guard.gives`, `two`, `close`). Hurt badly, most give up. What they
   carried ($3,800) lies where they stood. `Person.tough` keeps works.gd from ending their job over a shot, and
   `src/combat/intent.gd` makes them duck.
-- **The back** holds three sacks, $2,600 to $5,400 each, 45 % marked. `Row.life.seal` is SHUT, OPEN or BLOWN; while it is shut
+- **The back** holds three sacks, $2,600 to $5,400 each, 45 % marked, and sometimes a dye pack (jewelers.md). `Row.life.seal` is SHUT, OPEN or BLOWN; while it is shut
   `loads.near()` leaves the car alone. Ways in, at the rear doors:
   - the guard's keys, from one who is down or has their hands up: silent, but a time lock takes 40 s;
   - a drill: 32 s, loud, sticks now and then;
@@ -23,4 +23,4 @@
 
 What is being done to a truck (`state`) and where keys lie (`keys_at`) goes to every machine as `van`, small and whole.
 
-Not in yet: a second guard, dye packs (3.15), taking a job as a guard.
+Not in yet: a second guard, taking a job as a guard.

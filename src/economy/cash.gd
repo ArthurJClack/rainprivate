@@ -45,6 +45,7 @@ class Atm:
 
 static var _table: Dictionary = {}
 
+var washers: Node = null           # src/economy/washers.gd
 var players: Players
 var world: Origin
 var inside: Array = []             # Array[Rooms.Room]
@@ -164,6 +165,10 @@ func _ready() -> void:
 			burglary._swag(peer).append(["MARKED BILLS", sum])
 			burglary._tell_swag(peer)
 			note(peer, "$%d THE BANK HAS THE NUMBERS OF. ONLY A FENCE TAKES THEM" % sum))
+		loads.bags.stained.connect(func(peer: int, sum: int) -> void:
+			burglary._swag(peer).append(["STAINED BILLS", sum])
+			burglary._tell_swag(peer)
+			note(peer, "$%d, ALL RED. ONLY A FENCE TAKES THEM" % sum))
 
 
 func _exit_tree() -> void:
@@ -412,6 +417,8 @@ func _pull() -> void:
 			if list.is_empty() and int(acc.flags) == 0:
 				continue
 			pulled += 1
+			if washers != null:
+				washers.frozen(peer)
 			if not list.is_empty() and Clock.game_s - float(list[0].t) < float(row.fresh) * HOUR:
 				police.forces[case.force].book.learn(case, {"desc": list[0].desc, "car": {}, "plates": []})
 			if int(acc.flags) > 0:
@@ -533,7 +540,7 @@ func fence_near(at: Vector3) -> Rooms.Room:
 ## What they give for a thing worth that much, with `heat` on whoever brings it.
 static func offer(name: String, worth: int, heat: int) -> int:
 	var row: Dictionary = table().fence
-	return roundi(worth * maxf(float(row.bills if name.contains("MARKED") else row.cut) - float(row.heat) * heat, float(row.least)))
+	return roundi(worth * maxf(float(row.bills if name.contains("MARKED") else (row.stained if name.contains("STAINED") else row.cut)) - float(row.heat) * heat, float(row.least)))
 
 
 # ----------------------------------------------------------------------------------------------------------------- a tick

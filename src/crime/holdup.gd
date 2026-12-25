@@ -30,7 +30,7 @@ const COVER := 2.6                 # s after which someone who isn't aimed at an
 const FILLING := 6.5               # s it takes them to empty the till
 const PRYING := 3.2                # s it takes us
 const REACH := 1.5                 # m to the register
-const WHATS := 64                  # things to touch in one store: near()
+const WHATS := 128                 # things to touch in one store: near()
 const CALM := 7.0                  # s without a robber until they lower their hands
 
 enum P { QUIET, SHOCK, FROZEN, FILL, BAG, REFUSE }
@@ -72,6 +72,7 @@ var active: Array[int] = []        # those whose rooms are there
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}
 var vault: Node = null             # src/crime/store_security.gd: safes, wires, shelves, guards
+var dye: Node = null               # src/economy/dye.gd: what the clerk may slip into the bag
 var loads: Node = null             # src/smuggling/loads.gd: the money leaves in a bag like any other
 
 
@@ -270,6 +271,20 @@ func _start(i: int, peer: int) -> void:
 	_customers(s, true)
 
 
+## Somebody helps themselves to what stands in the shop, in front of everybody (src/crime/cases.gd): the clerk needs no gun
+## in the face for that, and the one in uniform isn't covered either.
+func raid(i: int, peer: int) -> void:
+	var s := stores[i]
+	if not players.bodies.has(peer):
+		return
+	if s.phase == P.QUIET and s.clerk != null:
+		_start(i, peer)
+		return
+	s.gone = 0.0
+	if s.clerk == null:
+		minds.deed("robbery", Players.id_of(peer), (players.bodies[peer] as Body).at())
+
+
 func _to(s: Store, p: P) -> void:
 	s.phase = p
 	s.t = 0.0
@@ -344,6 +359,8 @@ func _lay_bag(i: int) -> void:
 	if l != null:
 		l.rec.by = "store"
 		loads.bags.put_in(l, "cash", _emptied(i))
+		if dye != null:
+			dye.till(l, i)
 	minds.say(s.clerk, minds.talk.line(s.clerk.one.slot, "till_done"))
 
 

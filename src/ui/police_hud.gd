@@ -8,7 +8,7 @@ const Look := preload("res://src/ui/look.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Notices := preload("res://src/ui/notices.gd")
 const Cost := preload("res://src/core/cost.gd")
-const KINDS := {"face": "face", "top": "shirt", "pants": "pants", "blood": "blood", "hat": "hat", "mask": "mask", "bag": "bag", "build": "person", "hair": "hair", "beard": "face", "car": "car", "plate": "plate"}
+const KINDS := {"face": "face", "top": "shirt", "pants": "pants", "blood": "blood", "dye": "paint", "hat": "hat", "mask": "mask", "bag": "bag", "build": "person", "hair": "hair", "beard": "face", "car": "car", "plate": "plate"}
 const STAYS := 7.0                 # s
 const STEP := 30.0
 

@@ -14,9 +14,10 @@ func _ready() -> void:
 	add_child(sky)
 	var x := -22.0
 	var far: Array = [Structures._conifer(), Structures._broadleaf(0), Structures._broadleaf(1), Structures._broadleaf(2)]
+	var only_far := OS.get_cmdline_user_args().has("far")
 	for kind in 4:
 		for k in 3:
-			var parts: Array = Structures.tree_parts(kind) if k < 2 else far[kind][1]
+			var parts: Array = Structures.tree_parts(kind) if k < 2 and not only_far else far[kind][1]
 			_put(parts, Vector3(x, 0, -k * 9.0), 0.05 + 0.31 * k + kind * 0.017)
 		x += 9.0
 	x = -5.0

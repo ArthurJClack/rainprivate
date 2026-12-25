@@ -9,6 +9,7 @@ uniform float soaked = 0.0;              // what they got wet with themselves
 uniform float dirt = 0.0;
 uniform float blood = 0.0;
 uniform float torn = 0.0;
+uniform float dye = 0.0;                 // red, from a pack between stolen bills
 uniform vec2 wounds[7];                  // by zone: how bad 0 .. 1, how high up they are, m in the rest pose
 varying vec2 hurt;
 varying float high;
@@ -70,6 +71,11 @@ void fragment() {
 		c = mix(c, vec3(0.055, 0.040, 0.026) * (0.6 + smear), smoothstep(1.0 - dirt * 0.8, 1.15 - dirt * 0.6, smear) * 0.85);
 		float spots = vnoise(UV * 23.0 + 7.0) * 0.65 + vnoise(UV * 71.0) * 0.35;
 		c = mix(c, vec3(0.085, 0.004, 0.004), smoothstep(1.0 - blood * 0.46, 1.05 - blood * 0.42, spots) * 0.92);
+	}
+	if (dye > 0.01) {                    // a cloud of it: from the chest out, thick in the middle, dust and drops at the edge
+		float cloud = vnoise(UV * 6.0 + 2.0) * 0.45 + vnoise(UV * 31.0) * 0.35 + vnoise(UV * 160.0) * 0.2;
+		float near = 1.0 - smoothstep(0.15, 0.95, abs(rest.y - 1.12));
+		c = mix(c, vec3(0.42, 0.006, 0.075) * (0.7 + 0.5 * cloud), smoothstep(1.05 - dye * (0.45 + 0.45 * near), 1.22 - dye * (0.45 + 0.45 * near), cloud + 0.25 * near) * 0.95);
 	}
 	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
 		float r = vnoise(UV * vec2(9.0, 34.0) + 3.0);

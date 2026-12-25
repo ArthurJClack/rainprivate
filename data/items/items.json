@@ -2,6 +2,7 @@
 	"_schema": "What lies loose in a bag, by the piece. kg and liters each. Cash counts in dollars, mostly twenties. Cases of goods (data/goods.json) go in whole and have their own numbers. text = how the HUD says it, # = how many. Gas goes by the quarter liter.",
 	"cash": {"text": "$#", "kg": 5e-05, "liters": 6e-05},
 	"marked": {"text": "$# IN MARKED BILLS", "kg": 5e-05, "liters": 6e-05},
+	"stained": {"text": "$# IN STAINED BILLS", "kg": 5e-05, "liters": 6e-05},
 	"gas": {"text": "GAS", "kg": 0.18, "liters": 0.25},
 	"brick": {"text": "# PAVING STONES", "kg": 2.5, "liters": 1.1},
 	"tools": {"text": "# TOOLS", "kg": 1.2, "liters": 0.9},

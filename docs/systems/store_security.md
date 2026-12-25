@@ -41,4 +41,6 @@ In the hills the alley lies up to a storey over or under the street. `Buildings.
 
 **Test**: `python tools/run_tests.py store` (parts: `-- only rules quiet tape watched loud looks code shelves guard guest`). Pictures: `res://tools/shots/heist.tscn`.
 
-**Not yet**: a jeweler, shops that are open all night (nobody covers 24 hours), an alarm in the corner store.
+Glass cases and what lies in them: docs/systems/jewelers.md.
+
+**Not yet**: shops that are open all night (nobody covers 24 hours), an alarm in the corner store.

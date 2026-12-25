@@ -41,6 +41,7 @@ func _go() -> void:
 	Clock.game_s = (floorf(Clock.game_s / Days.DAY / 7.0) + 1.0) * 7.0 * Days.DAY + Days.DAY + 10.0 * Days.H
 	await _until(func() -> bool: return _scene() == "Play", 8.0)
 	_find()
+	play.dye.luck = 0.0                # every dollar is counted here: jeweler_test.gd has the packs
 	_t0 = Clock.tick_count
 	for o: Object in [runs, police, play.holdup, play.home]:
 		o.connect(&"noted", func(what: String, sum: int) -> void: notes.append([what, sum]))

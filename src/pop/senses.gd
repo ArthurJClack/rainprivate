@@ -8,13 +8,13 @@ const EDGE := deg_to_rad(98.0)     # to either side: out of the corner of an eye
 const LAMP := 11.0                 # m a street lamp helps
 ## How much detail (0 .. 1) it takes to tell each thing about someone.
 const COVERS := 0.3                # detail a covered face takes more
-const NEEDS := {"top": 0.05, "build": 0.10, "hat": 0.18, "mask": 0.18, "bag": 0.15, "coat": 0.16, "pants": 0.25, "blood": 0.3, "hair": 0.42, "eyes": 0.5, "ink": 0.5, "beard": 0.7, "face": 0.82}
+const NEEDS := {"top": 0.05, "build": 0.10, "hat": 0.18, "mask": 0.18, "bag": 0.15, "coat": 0.16, "pants": 0.25, "blood": 0.3, "dye": 0.12, "hair": 0.42, "eyes": 0.5, "ink": 0.5, "beard": 0.7, "face": 0.82}
 
 
 ## These say less than the rest: that much fits half the city, so they don't count when somebody is compared with a description ...
 const VAGUE := ["coat", "eyes", "blood", "mask", "cover", "who"]
 ## ... and these are gone in a moment, so it can still be the same person without them.
-const LOOSE := ["bag", "eyes", "blood", "mask", "cover", "who"]
+const LOOSE := ["bag", "eyes", "blood", "dye", "mask", "cover", "who"]
 
 static var air := 1.0               # what is left of FAR in this weather (src/world/weather.gd)
 static var din := 0.0               # 0 .. 1, what rain and wind cover of a noise

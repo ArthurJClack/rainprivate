@@ -60,6 +60,7 @@ func _go() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 8.0)
 	check(play_has_store(), "there is a store")
 	_find()
+	play.dye.luck = 0.0                # every dollar is counted here: jeweler_test.gd has the packs
 	play.town.set_busy(0.0)
 	holdup.noted.connect(func(what: String, sum: int) -> void: notes.append([what, sum]))
 	minds.said.connect(func(id: int, text: String, _s: float) -> void: lines.append([id, text]))

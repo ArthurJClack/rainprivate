@@ -827,10 +827,10 @@ func about(peer: int) -> Array:
 		if c == null:
 			continue
 		var list: Array = []
-		for k: String in ["face", "top", "pants", "blood", "hat", "mask", "bag", "build", "hair", "beard"]:
+		for k: String in ["face", "top", "pants", "blood", "dye", "hat", "mask", "bag", "build", "hair", "beard"]:
 			if not c.desc.has(k) or k == "build" and c.desc[k] == "average" or k in ["hat", "mask"] and c.desc[k] == "" or k == "beard" and not bool(c.desc[k]):
 				continue
-			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "mask": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
+			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "dye": "red dye on you", "hat": "%s", "mask": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
 			var w := Memory.wearing(c.desc).trim_prefix("a ").trim_prefix("an ") if k == "top" else String(c.desc[k]) if k != "face" and k != "beard" else ""
 			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat), k])
 		if not c.car.is_empty():

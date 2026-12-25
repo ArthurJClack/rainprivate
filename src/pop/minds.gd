@@ -474,6 +474,15 @@ func _notice(l: Life) -> void:
 					return
 				if float(l.one.traits.social) > 0.45 and kind == "pistol":
 					say(l, talk.line(l.one.slot, "gun"))
+		elif Clothes.soil_of(Players.id_of(peer), Clothes.DYE) >= Clothes.SHOWS and _may(l, "dye", 60.0) and sees(l, b) > 0.0:
+			l.gaze = b.at()                # everybody has seen that on the news
+			l.gaze_t = 5.0
+			say(l, talk.line(l.one.slot, "dyed"))
+			var rec := deed_seen("dyed", l, peer, how)
+			if float(l.one.traits.honest) > 0.6 and not rec.is_empty() and _may(l, "dye_call", 600.0):
+				var crime := rec.duplicate(true)
+				crime.merge({"by": Players.id_of(peer), "witness": l.one.id, "y": b.at().y}, true)
+				call_in(l, crime)
 		elif d < 10.0 and strange.is_valid() and bool(strange.call(peer)) and _may(l, "mask", 45.0) and sees(l, b) > 0.0:
 			l.gaze = b.at()
 			l.gaze_t = 3.5

@@ -23,7 +23,7 @@ const Cast := preload("res://src/story/cast.gd")
 const Officer := preload("res://src/police/officer.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cost := preload("res://src/core/cost.gd")
-static var CLEAN := PackedFloat32Array([0, 0, 0, 0])
+static var CLEAN := PackedFloat32Array([0, 0, 0, 0, 0])
 const AHEAD := 0.25                # s a course is followed without news
 
 var masks: Masks = null
@@ -95,7 +95,7 @@ func update(delta: float) -> void:
 		_drivers()
 	for id: int in shown:
 		var s: PackedFloat32Array = Clothes.soiled.get(id, CLEAN)
-		(shown[id] as Person).soil(s[0], s[1], s[2], s[3])
+		(shown[id] as Person).soil(s[0], s[1], s[2], s[3], s[4])
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
