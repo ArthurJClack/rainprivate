@@ -180,7 +180,7 @@ func _off(at: Vector3) -> float:
 # ----------------------------------------------------------------------------------------------------- out of the car
 ## The driver gets out and does `steps`, one after the other. null: nobody is near enough to see it, or there is no room.
 func step_out(r: Cars.Row, steps: Array, done: Callable = Callable(), id: int = 0) -> Person:
-	if _off(r.at) > SEEN * 0.6 or people.size() > 14 or Models.bike(r.model) or Basis(r.q).y.y < 0.6:
+	if _off(r.at) > SEEN * 0.6 or people.size() > 14 or Models.bare(r.model) or Basis(r.q).y.y < 0.6:
 		return null
 	var seat: Dictionary = Models.seats(r.model)[0]
 	var at := r.xf() * (seat.out as Vector3) + Vector3.UP * 0.1
@@ -761,7 +761,7 @@ func _stop_at(j: Job) -> Array:
 		elif j.kind == "tow":                # the wreck behind it, with room to pull
 			if along > -10.5 or along < -26.0:
 				continue
-			bad = aside * 1.6 + absf(along + 13.0)
+			bad = aside * 1.6 + absf(along + 17.0)
 		else:
 			bad = aside + absf(along)
 		if bad < least:
@@ -887,7 +887,7 @@ func _meet(m: Array, dt: float) -> void:
 	var long := _dice.randf_range(float(Habits.rules().trade[0]), float(Habits.rules().trade[1]))
 	var first := true
 	for r: Cars.Row in [a, b]:
-		if r.pilot == null or Models.bike(r.model):
+		if r.pilot == null or Models.bare(r.model):
 			continue
 		var out := (r.xf() * (Models.seats(r.model)[0].out as Vector3) - mid) * Vector3(1, 0, 1)
 		var spot := mid + out.normalized() * maxf(out.length() * 0.6, 2.4)
@@ -941,7 +941,7 @@ func bumped(r: Cars.Row) -> void:
 ## Behind you for too long.
 func _raged(t: Traffic.Trip, at: int) -> void:
 	var r: Cars.Row = cars.rows.get(t.id)
-	if r == null or Models.bike(r.model) or r.keep or _spoke.has(r.id) or bool(Models.row(r.model).has("works")):
+	if r == null or Models.bare(r.model) or r.keep or _spoke.has(r.id) or bool(Models.row(r.model).has("works")):
 		return
 	var who := 0
 	var least := 12.0
@@ -1005,7 +1005,7 @@ static func _bay(p: Ways.Piece, e: Array) -> Vector3:
 
 ## A free place ahead with a free one behind it to swing in through. Vector2(m along, side), x < 0: none.
 func _spot(t: Traffic.Trip, p: Ways.Piece) -> Vector2:
-	if balance > 6 or Models.bike(t.model) or Models.row(t.model).has("works") or bool((Models.row(t.model).shape as Dictionary).get("police", false)):
+	if balance > 6 or Models.bare(t.model) or Models.row(t.model).has("works") or bool((Models.row(t.model).shape as Dictionary).get("police", false)):
 		return Vector2(-1, 0)
 	var list := _places(p)
 	if list.size() < 3:
@@ -1068,7 +1068,7 @@ func _door_near(at: Vector3) -> Vector3:
 func _drive_off() -> void:
 	var near: Array = []
 	for r: Cars.Row in cars.near_:
-		if r.trip != null or r.keep or r.npc or r.pilot != null or not r.riders.is_empty() or r.used >= 0.0 or r.owner >= 0 or r.whose or Models.bike(r.model) or r.theft.has("mine") \
+		if r.trip != null or r.keep or r.npc or r.pilot != null or not r.riders.is_empty() or r.used >= 0.0 or r.owner >= 0 or r.whose or Models.bare(r.model) or r.theft.has("mine") \
 				or r.car == null or r.shape != null or r.vel.length_squared() > 0.01 or r.sec & Cars.Lock.ALARM or _off(r.at) > 90.0:
 			continue
 		near.append(r)

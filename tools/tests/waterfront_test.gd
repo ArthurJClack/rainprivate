@@ -85,7 +85,7 @@ func _sidewalks(src: MapSource) -> void:
 					run += EVERY
 					var mid := a + d * s
 					s += EVERY
-					if run < 14.0 or float(e.length) - run < 14.0:
+					if run < 14.0 or float(e.length) - run < 14.0 or _opens(e, mid):
 						continue       # crossings are the lanes' business
 					looks += 1
 					var ok := false
@@ -117,7 +117,8 @@ func _lanes(src: MapSource) -> void:
 			var at: Array = src.graph.lane_point(l, s)
 			var p: Vector3 = at[0]
 			s += EVERY
-			if not reach.has_point(Vector2(p.x, p.z)) or absf(p.x + 172.0) < 4.0 and absf(absf(p.z) - 1439.0) < 3.0:        # ... and the mouths of the tunnels
+			if not reach.has_point(Vector2(p.x, p.z)) or absf(p.x + 172.0) < 4.0 and absf(absf(p.z) - 1439.0) < 3.0 or _opens(e, p):        # ... and the mouths of the tunnels
+				last = -INF
 				continue
 			looks += 1
 			var y := _ground(p, 1.2, 1.5)
@@ -163,3 +164,8 @@ func _places(dir: String) -> void:
 	for s: Dictionary in spots.data.spawns:
 		var y := _ground(Vector3(float(s.x), float(s.y), float(s.z)))
 		check(absf(y - float(s.y)) < 0.3 and _free(man, Vector3(float(s.x), y + 1.1, float(s.z))), "the %s is a place to start" % s.name)
+
+
+## The part of a bridge that moves isn't baked: src/world/drawbridge.gd, test `bridges`.
+static func _opens(e: Dictionary, p: Vector3) -> bool:
+	return e.has("span") and Vector2(p.x - float(e.span[0]), p.z - float(e.span[1])).length() < float(e.span[2]) + 0.5

@@ -1,3 +1,4 @@
 {
-	"_schema": "Every file under assets/audio: path from the repository root -> {author, source, license}. license = own, CC0, CC-BY-4.0 or bought (say where in source)."
+	"_schema": "Every file under assets/audio: path from the repository root -> {author, source, license}. license = own, CC0, CC-BY-4.0 or bought (say where in source).",
+	"assets/audio/radio": {"author": "Rainshadow", "source": "written and played by tools/radio/compose.py", "license": "own"}
 }

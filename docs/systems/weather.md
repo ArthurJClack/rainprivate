@@ -39,7 +39,7 @@ wind. Clients glide between two of them and draw on their own; drops are not the
 
 ## Drawing
 - Shaders read global uniforms: `wetness`, `pools`, `snow_line`, `air` (wind to x, wind to z, haze, rain).
-- Clouds and stars: a dome (`clouds.gdshader`). Colors by the height of the sun: `HOURS` in `sky.gd`.
+- Clouds and stars: a dome (`clouds.gdshader`): heaps lit from the sun's side with dark bellies, thin ice above them, the sun shining through where it is thin. Colors by the height of the sun: `HOURS` in `sky.gd`.
 - Drops: 9,000 in a box that wraps round the camera, one draw, and 700 rings where they land, one more. A few rays a frame keep
   a 32 x 32 m map of how high the roofs are, so nothing falls indoors, under a pier or in the car.
 

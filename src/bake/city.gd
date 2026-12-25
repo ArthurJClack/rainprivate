@@ -14,6 +14,7 @@ const HASH := 4.0
 const LANE_OUT := 14.0             # m a ramp's end lies from the middle of its half of the freeway, for the first bit
 const RAMP := 270.0                # m
 const RAMP_WIDTH := 5.0
+const SPAN := 16.0                 # m on both sides of the middle that swing up: src/world/drawbridge.gd
 const BOXES := ["a5432f", "2f5d8a", "3d6b4f", "b8862f", "8d9396", "6b3a5a", "c46a2c", "40474d"]      # shipping lines
 const CROPS := {"tulips": ["c22f3a", "e0b32e", "b0489a", "e8e2d4"], "berries": ["2f4a26", "3a5a2c"], "hay": []}
 
@@ -40,6 +41,7 @@ func _make(name: String) -> MapSource:
 		_use(p)
 		_blocks(p)
 		_street_life(p)
+		_wires(p)
 		_curb_parking(p)
 	_use(parts[0])
 	_signals()
@@ -396,8 +398,46 @@ func _link(l: Dictionary) -> void:
 	g.add_edge(a, on, cls, _spaced(pa, deck[0], 20.0), more)
 	var over := more.duplicate()
 	over.merge({"deck": l.deck, "frames": true}, true)
-	g.add_edge(on, off, cls, _smooth(deck, 10.0), over)
+	var way := _smooth(deck, 10.0)
+	if String(l.name).ends_with("Bridge"):
+		way = _opens(l, way, over)
+	g.add_edge(on, off, cls, way, over)
 	g.add_edge(off, b, cls, _spaced(deck[deck.size() - 1], pb, 20.0), more.duplicate())
+
+
+## The middle of a bridge that opens is left out of the road: src/world/drawbridge.gd puts it in. Straight on both sides of the
+## middle, so that the two halves lie flush with what is around them.
+func _opens(l: Dictionary, way: PackedVector3Array, more: Dictionary) -> PackedVector3Array:
+	var mid := _v(l.via[2])
+	var first := -1
+	var last := 0
+	for k in way.size():
+		if _flat(way[k] - mid).length() < SPAN - 0.1:
+			first = k if first < 0 else first
+			last = k
+	var a := _out(way[first - 1], way[first], mid)
+	var b := _out(way[last + 1], way[last], mid)
+	var out := way.slice(0, first)
+	out.append_array([a, mid, b])
+	out.append_array(way.slice(last + 1))
+	more.span = [mid.x, mid.z, SPAN]
+	if not s.places.has("bridges"):
+		s.places.bridges = []
+	s.places.bridges.append({"name": l.name, "a": [a.x, a.y, a.z], "mid": [mid.x, mid.y, mid.z], "b": [b.x, b.y, b.z], "half": float(more.width) * 0.5, "walk": more.walk})
+	return out
+
+
+## Where the way from p (outside) to q (inside) is SPAN from the middle.
+static func _out(p: Vector3, q: Vector3, mid: Vector3) -> Vector3:
+	var lo := 0.0
+	var hi := 1.0
+	for k in 20:
+		var t := (lo + hi) * 0.5
+		if _flat(p.lerp(q, t) - mid).length() > SPAN:
+			lo = t
+		else:
+			hi = t
+	return p.lerp(q, lo)
 
 
 ## Straight on the map, with the slope eased in and out.
@@ -747,6 +787,7 @@ func _yard(lot: Dictionary, built: bool) -> void:
 		if spare > 5.0:
 			lot.shift = spare * 0.5 - 1.4
 			var z := float(lot.z0) + (spare - 1.4) * 0.5
+			lot.drive = z
 			for k in 4:                # it follows the slope
 				var x := front - out * (k + 0.5) * 3.6
 				var y0 := street_y(x + 1.8)
@@ -768,10 +809,15 @@ func _yard(lot: Dictionary, built: bool) -> void:
 		return
 	var from := float(lot.get("back", 4.0)) + float(lot.get("deep", 13.0)) + 3.0
 	var room := absf(front - back) - from - 1.5
+	for a in ceili(room / 3.0):        # a ramp goes over the back of some: nothing there
+		for z: float in [float(lot.z0), (float(lot.z0) + float(lot.z1)) * 0.5, float(lot.z1)]:
+			if _road_at(front - out * (from + a * 3.0), z) == 1:
+				lot.through = true
+				return
 	if room > 2.0:
 		for k in int(room * broad / 150.0 + r.randf()):
 			var x := front - out * (from + r.randf() * room)
-			s.street_trees.append([x, street_y(x) + LIFT, r.randf_range(float(lot.z0) + 1.5, float(lot.z1) - 1.5), r.randf_range(0.5, 1.0)])
+			s.street_trees.append([x, street_y(x) + LIFT, r.randf_range(float(lot.z0) + 1.5, float(lot.z1) - 1.5), r.randf_range(0.5, 1.0), true])
 
 
 func _beat(x: float, z: float) -> String:
@@ -810,6 +856,9 @@ func _blocks(p: Dictionary) -> void:
 			if yards and not col.has("back") or col.get("lawn", false):      # a strip of shops stands on its own parking lot
 				for k in range(n, s.pads.size()):
 					s.pads[k].mat = "lawn"
+			elif col.has("back"):
+				for k in range(n, s.pads.size()):
+					s.pads[k].mat = "tarmac"
 			_side(col, "w", id, Vector2i(i, j), float(col.get("x0", x0)), alley - half - 0.8, z0, z1, true)
 			_side(col, "e", id, Vector2i(i, j), alley + half + 0.8, x1, z0, z1, true)
 
@@ -830,17 +879,21 @@ func _open(o: Dictionary, id: String, r: Rect2) -> void:
 			_park(r, id)
 		"lot":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_car_park(r, 0.9)
 		"mall":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_car_park(Rect2(a.x, a.y, r.size.x * 0.5, r.size.y), 1.0)
 			s.parcels.append({"id": id + "_mall", "x0": a.x + r.size.x * 0.54, "x1": b.x - 2.0, "z0": a.y + 6.0, "z1": b.y - 6.0, "face": Vector2(-1, 0), "style": "stucco_strip", "use": "shop", "floors": 2,
 				"brand": "", "name": "", "inside": "", "coarse": false, "corner": 0, "y": street_y(a.x + r.size.x * 0.54) + LIFT, "seed": Rng.mix(int(d.seed), id) & 0x7fffffff, "juris": d.agency, "beat": d.beat})
 		"stacks":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_stacks(r.grow(-7.0), y, Rng.mix(int(d.seed), id))
 		"stadium":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_stadium(mid, minf(r.size.x * 0.5 - 6.0, 78.0), minf(r.size.y * 0.5 - 4.0, 64.0), y, o.name, o.name == "CASCARA DOME")
 
 
@@ -874,7 +927,7 @@ func _park(r: Rect2, id: String) -> void:
 		var q := Vector2(x, z) - mid
 		var on_path := absf(absf(q.y / r.size.y) - absf(q.x / r.size.x)) * minf(r.size.x, r.size.y) < 3.5
 		if q.length() > 13.0 and not on_path:
-			s.street_trees.append([x, street_y(x) + LIFT, z, dice.randf_range(0.6, 1.05)])
+			s.street_trees.append([x, street_y(x) + LIFT, z, dice.randf_range(0.6, 1.05), true])
 
 
 ## Rows of places with room to drive between them, and lamps.
@@ -1048,6 +1101,8 @@ func _bridges() -> void:
 			var floor_y: float = ground.call(q.x, q.z)
 			if gone < 30.0 or q.y - floor_y < 4.2 or _road_at(q.x, q.z) == 1:
 				continue
+			if e.has("span") and Vector2(q.x - float(e.span[0]), q.z - float(e.span[1])).length() < SPAN + 8.0:
+				continue               # that is where the ships go
 			gone = 0.0
 			if e.name == f.name and q.x > float(f.pontoons[0]) and q.x < float(f.pontoons[1]):
 				continue
@@ -1071,7 +1126,14 @@ func _bridges() -> void:
 				_box("concrete", Vector3(5.0, 30.0, 6.0), Vector3(at.x, mid.y - 7.0, at.z), pale, turn)
 				_box("facade", Vector3(4.4, 4.0, 5.0), Vector3(at.x, mid.y + 10.0, at.z), Color(0.1, 0.2, 0.17, 1.0), turn, Merge.Class.ALWAYS, Vector2(2.5, 3.0))
 				_box("paint", Vector3(5.4, 0.5, 6.4), Vector3(at.x, mid.y + 12.2, at.z), Color(0.08, 0.15, 0.13), turn)
-			_box("paint", Vector3(0.7, 1.9, 34.0), mid + turn.x * a * 8.6 + Vector3.UP * 0.2, Color(0.1, 0.24, 0.2), turn)
+		for b: Dictionary in s.places.get("bridges", []):
+			if b.name != l.name:
+				continue
+			for q: Array in [b.a, b.b]:    # the end of the fixed part, to be seen when the halves are up
+				var at := _v(q)
+				var off := _flat(at - mid).normalized()
+				_box("concrete", Vector3((float(b.half) + float(b.walk) + 0.3) * 2.0, 2.4, 0.5), at + off * 0.26 - Vector3.UP * 1.24, Color(0.5, 0.5, 0.48), turn)
+				_box("paint", Vector3(float(b.half) * 2.0, 0.05, 0.3), at + off * 0.15 + Vector3.UP * 0.005, Color(0.3, 0.3, 0.28), turn)
 
 
 ## Its frames keep off the streets below, and it ends in tunnels.
@@ -1213,6 +1275,58 @@ func _street_life(p: Dictionary) -> void:
 					_prop("dumpster", at, PI * 0.5 * k)
 				else:
 					_heap(at, r)
+
+
+## Poles along the streets with houses, and what hangs between them.
+func _wires(p: Dictionary) -> void:
+	if not d.get("trees", false) or String(d.dress) != "calm":
+		return
+	const POLE := Color(0.105, 0.080, 0.060)
+	const WIRE := Color(0.012, 0.012, 0.013)
+	var r := RandomNumberGenerator.new()
+	r.seed = Rng.mix(int(d.seed), "wires")
+	for i in (d.avenues as Array).size():
+		var a: Dictionary = d.avenues[i]
+		var x := float(a.x) + (float(a.width) * 0.5 + 0.35) * (1.0 if i % 2 == 0 else -1.0)
+		var y := float(a.y) + LIFT
+		var before := Vector3.INF
+		var z := float(d.streets[0].z) + 19.0
+		while z < float(d.streets[-1].z) - 12.0:
+			var at := Vector3(x, y, z)
+			while _to_street(at.z) < 9.0 or not _free(at.x, at.z, 1.0) or _by_ramp(at.x, at.z):
+				at.z += 1.5
+			z = at.z + 36.0
+			if at.z > float(d.streets[-1].z) - 9.0:
+				break
+			_box("paint", Vector3(0.26, 9.6, 0.26), at + Vector3.UP * 4.6, POLE, Basis(Vector3.UP, 0.4), Merge.Class.BUILDINGS)
+			_box("paint", Vector3(2.3, 0.12, 0.1), at + Vector3.UP * 8.9, POLE * 1.2, Basis(), Merge.Class.BUILDINGS)
+			for k: float in [-1.0, -0.4, 0.4, 1.0]:
+				_box("glow", Vector3(0.07, 0.14, 0.07), at + Vector3(k, 9.03, 0), Color(0.16, 0.2, 0.2), Basis(), Merge.Class.PROPS)
+			if r.randf() < 0.35:           # a transformer
+				_box("paint", Vector3(0.5, 0.95, 0.5), at + Vector3(0.0, 7.6, 0.42), Color(0.27, 0.29, 0.29), Basis(), Merge.Class.BUILDINGS)
+			if before != Vector3.INF and at.z - before.z < 75.0:
+				for w: Array in [[-1.0, 9.1, 0.7], [-0.4, 9.1, 0.75], [0.4, 9.1, 0.72], [1.0, 9.1, 0.7], [0.0, 6.6, 0.95]]:
+					var was := before + Vector3(w[0], w[1], 0)
+					for q in range(1, 7):  # it hangs
+						var t := q / 6.0
+						var to := before.lerp(at, t) + Vector3(w[0], float(w[1]) - float(w[2]) * 4.0 * t * (1.0 - t), 0)
+						_box("glow", Vector3(0.022, 0.022, was.distance_to(to)), (was + to) * 0.5, WIRE, Basis.looking_at(to - was), Merge.Class.BUILDINGS)
+						was = to
+			before = at
+
+
+## Where a ramp of the freeway comes down onto the street, or leaves it.
+func _by_ramp(x: float, z: float) -> bool:
+	var at := Vector2(x, z)
+	for e in s.graph.edges:
+		if not (String(e.name).ends_with(" exit") or String(e.name).ends_with("ramp")):
+			continue
+		var p: PackedVector3Array = e.points
+		for k in p.size() - 1:
+			var on := Geometry2D.get_closest_point_to_segment(at, Vector2(p[k].x, p[k].z), Vector2(p[k + 1].x, p[k + 1].z))
+			if on.distance_to(at) < float(e.width) * 0.5 + 1.2:
+				return true
+	return false
 
 
 func _lit(p: Dictionary, i: int, j: int) -> bool:

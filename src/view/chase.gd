@@ -17,6 +17,7 @@ var _shift := Vector3.ZERO
 var _v := Vector3.ZERO
 var leaning := false               # out of the window with a gun: the camera comes round to that side
 var _side := 0.0
+var _tail := 0.0
 
 
 ## From the walking camera into this one.
@@ -28,8 +29,8 @@ func start(controls: Controls, car_yaw: float) -> void:
 	_aim = Vector2(controls.yaw, controls.pitch)
 
 
-## xf: where the car is drawn. vel: m/s. back: looking behind.
-func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: Vector3, model: String, seat: int, first: bool, back: bool) -> void:
+## xf: where the car is drawn. vel: m/s. back: looking behind. tail: m of trailer behind it.
+func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: Vector3, model: String, seat: int, first: bool, back: bool, tail: float = 0.0) -> void:
 	var e := func(rate: float) -> float: return 1.0 - exp(-rate * delta)
 	var ahead := -xf.basis.z
 	var car_yaw := atan2(-ahead.x, -ahead.z)
@@ -44,7 +45,7 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	if _idle > HOLD and (speed > 2.0 or first):
 		var k: float = e.call(3.2 if first else 1.2 + minf(speed * 0.12, 2.4))
 		controls.yaw = lerp_angle(controls.yaw, way, k)
-		controls.pitch = lerpf(controls.pitch, -0.04 if first else -0.17, k)
+		controls.pitch = lerpf(controls.pitch, -0.04 if first else -0.17 - minf(_tail * 0.014, 0.14), k)
 	_aim = Vector2(controls.yaw, controls.pitch)
 	cam.blend = 1.0 if first else 0.0
 	cam.shake *= exp(-9.0 * delta)
@@ -79,7 +80,9 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 		var by := xf * Vector3(signf(at.x) * (float(s.width) * 0.5 + 0.75), 0.0, at.z)
 		pivot = pivot.lerp(Vector3(by.x, pivot.y - 0.1, by.z), out)
 	cam.basis = Basis(Vector3.UP, controls.yaw + (PI if back else 0.0)) * Basis(Vector3.RIGHT, controls.pitch) * wobble
-	var want := lerpf(long * 0.62 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)
+	_tail = lerpf(_tail, tail, e.call(1.5))
+	pivot.y += _tail * 0.11
+	var want := lerpf(long * 0.62 + _tail * 1.3 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)
 	var room := cam._clear(pivot, cam.basis.z * want).length()
 	_far = room if room < _far or _far == 0.0 else lerpf(_far, room, e.call(4.0 + 8.0 * out))
 	cam.position = pivot + cam.basis.z * _far

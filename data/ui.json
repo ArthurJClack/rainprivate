@@ -1,6 +1,21 @@
 {
 	"_schema": "What the game's words look like on screen (src/ui/symbols.gd). prompts: [pattern, label, icon]: the first pattern that fits the text of a button prompt (* = anything) gives its short label; no row: the text itself, up to the first full stop, colon or comma. In a label {n} is the first number in the text with its $ or %, {1} what the first * stood for. icon: drawn in place of a button when there is none to press. notices: [pattern, icon, tone, label]: a line the game says to us becomes a symbol; tone good, bad or plain; label as above, usually only a number. No row: the words themselves. events: the same for things reported by a name: [icon, tone, the words for the pause menu, big]. learned: prompts that stop showing once their button was pressed this often while they were up; holding the wheel button shows them again.",
 	"prompts": [
+		["UNHITCH IT", "Unhitch"],
+		["TAKE THE STRAP OFF", "Unhook"],
+		["LET IT DOWN", "Lower"],
+		["NO ROOM BEHIND IT", "", "tow"],
+		["BACK A TRUCK UP TO IT", "", "tow"],
+		["TOO HEAVY FOR THE *", "", "tow"],
+		["HITCH IT TO THE *", "Hitch"],
+		["WINCH IT UP", "Winch Up"],
+		["WINCH THE * UP", "Winch Up"],
+		["STRAP IT TO THE *", "Hook Strap"],
+		["HITCHING IT", "", "tow"],
+		["UNHITCHING IT", "", "tow"],
+		["HOOKING IT UP", "", "tow"],
+		["UNHOOKING IT", "", "tow"],
+		["LETTING IT DOWN", "", "tow"],
 		["THE WORLD IS*", "", "server"],
 		["LOCKED: WORK A SLIM JIM IN", "Slim Jim"],
 		["LOCKED", "", "lock"],
@@ -117,6 +132,10 @@
 		["IN USE", "", "clock"]
 	],
 	"notices": [
+		["RADIO: *", "radio", "plain", "{1}"],
+		["RADIO OFF", "radio", "bad"],
+		["THE STRAP SNAPPED*", "tow", "bad"],
+		["THE TRAILER CAME OFF*", "tow", "bad"],
 		["YOUR HANDS ARE FULL", "hands", "bad"],
 		["YOU CAN'T CARRY*", "bag", "bad"],
 		["POCKETS FULL. BRING*", "bag", "bad"],

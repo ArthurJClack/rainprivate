@@ -170,8 +170,11 @@ static func _conifer() -> Array:
 static func _broadleaf() -> Array:
 	var near := Merge.new()
 	_cone(near, 0.0, 4.0, 0.26, 0.18, 5, Color(0.17, 0.15, 0.12))
-	for b: Array in [[Vector3(0, 6.4, 0), 2.7], [Vector3(1.5, 5.3, 0.6), 1.9], [Vector3(-1.2, 5.6, -1.1), 2.0], [Vector3(-0.2, 5.0, 1.5), 1.7]]:
-		_blob(near, b[0], float(b[1]), Color(0.10, 0.16, 0.05))
+	for a: float in [0.4, 2.6, 4.5]:       # limbs up into the crown
+		var out := Vector3(cos(a), 0, sin(a))
+		_limb(near, Vector3(0, 2.7, 0), out * 1.3 + Vector3.UP * 4.9, 0.09, Color(0.15, 0.13, 0.105))
+	for b: Array in [[Vector3(0.1, 6.7, -0.1), 2.1], [Vector3(1.5, 5.5, 0.6), 1.75], [Vector3(-1.3, 5.8, -1.0), 1.8], [Vector3(-0.4, 5.1, 1.5), 1.55], [Vector3(0.9, 5.0, -1.5), 1.3]]:
+		_blob(near, b[0], float(b[1]), Color(0.14, 0.215, 0.065))
 	var far := Merge.new()
 	_cone(far, 2.0, 5.4, 0.4, 3.0, 4, Color(0.09, 0.14, 0.05))
 	_cone(far, 5.4, 9.0, 3.0, 0.0, 4, Color(0.10, 0.16, 0.05))
@@ -189,7 +192,8 @@ static func _blob(m: Merge, at: Vector3, r: float, c: Color) -> void:
 	var point := func(i: int, j: int) -> Vector3:
 		var up := PI * j / RINGS - PI * 0.5
 		var a := TAU * i / SIDES
-		return at + Vector3(cos(a) * cos(up), sin(up) * 0.85, sin(a) * cos(up)) * r
+		var bump := 0.80 + 0.36 * fposmod(sin((i % SIDES) * 12.9 + j * 78.2 + at.x * 31.0) * 43.7, 1.0)
+		return at + Vector3(cos(a) * cos(up), sin(up) * 0.85, sin(a) * cos(up)) * r * (bump if j > 0 and j < RINGS else 0.92)
 	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	for j in RINGS:
 		for i in SIDES:
@@ -201,6 +205,17 @@ static func _blob(m: Merge, at: Vector3, r: float, c: Color) -> void:
 				m.tri(&"foliage", Merge.Class.ALWAYS, [p[0], p[1], p[3]] as Array[Vector3], none, shade)
 			else:
 				m.quad(&"foliage", Merge.Class.ALWAYS, p, none, shade)
+
+
+static func _limb(m: Merge, from: Vector3, to: Vector3, thick: float, c: Color) -> void:
+	var along := (to - from).normalized()
+	var u := along.cross(Vector3.UP).normalized()
+	var v := along.cross(u)
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	for k in 3:
+		var a := (u * cos(k * TAU / 3.0) + v * sin(k * TAU / 3.0)) * thick
+		var b := (u * cos((k + 1) * TAU / 3.0) + v * sin((k + 1) * TAU / 3.0)) * thick
+		m.quad(&"foliage", Merge.Class.ALWAYS, [from + a, to + a * 0.4, to + b * 0.4, from + b] as Array[Vector3], none, c * (0.8 + 0.2 * k))
 
 
 static func _cone(m: Merge, y0: float, y1: float, r0: float, r1: float, sides: int, c: Color, turn: float = 0.0) -> void:
