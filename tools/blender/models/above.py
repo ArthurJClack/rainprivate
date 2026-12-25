@@ -144,7 +144,7 @@ def siren_pole(k, n):
             for q in range(4):
                 a = TAU * (q + (i % 2) * .5) / 4
                 k.push((0, y - .1, 0), (0, math.degrees(a), 0))
-                k.lathe([(.055, .06), (.060, .16), (.085, .28), (.145, .40), (.21, .46), (.205, .465), (.13, .40), (.05, .27), (0, .26)], (0, 0, 0), YELLOW.shade(.95) if i != 1 else CREAM, (90, 0, 0), sides=18)
+                k.lathe(([(.055, .06), (.060, .16), (.085, .28), (.145, .40), (.21, .46), (.205, .465), (.13, .40), (.05, .27), (0, .26)] if k.lod < 2 else [(.055, .06), (.085, .28), (.21, .46), (.05, .27), (0, .26)]), (0, 0, 0), YELLOW.shade(.95) if i != 1 else CREAM, (90, 0, 0), sides=(18, 14, 6)[k.lod], least=6)
                 k.pop()
     k.lathe([(.17, 0), (.17, .012), (.06, .10), (0, .11)], (0, 6.90, 0), CAST, sides=16)
     k.box((.34, .52, .20), (0, 1.75, .22), PAINT.of("c4c8c6"), bevel=.010)
@@ -299,7 +299,9 @@ def billboard(k, n):
         k.box((.09, h + .12, .10), (s * (w / 2 + .02), y, .0), f, bevel=.008)
     z = .0
     face = lambda c: k.box((w - .06, h - .06, .004), (0, y, z), c, bevel=0)
-    T = lambda s, high, x, yy, c, font=HEAVY, **kw: k.text(s, high, (x, y + yy, z + .0095), c, font=font, depth=0, **kw)
+    def T(s, high, x, yy, c, font=HEAVY, **kw):
+        if k.lod < 2 or high > (.10 if small else .25):
+            k.text(s, high, (x, y + yy, z + .0095), c, font=font, depth=0, **kw)
     if n == 0:                                                   # a lawyer
         face(PAINT.of("f0c818"))
         k.box((w - .06, .62, .002), (0, y - 1.16, z + .004), BLACK, bevel=0)
@@ -342,9 +344,9 @@ def billboard(k, n):
             k.cut(o, .004, (x, y + yy, z + .004), PAINT.of(c), bevel=0)
         T("FOR LEASE", .42, 1.2, -.05, CREAM)
         T("...OME TO CASCA", .26, -1.5, .55, WHITE, width=2.4)
-        T("555-01", .24, 1.25, -.62, CREAM, SANS)
+        T("555-01", .24, 1.25, -.62, CREAM, SANS, fine=2)
         for x, l in ((-2.5, .7), (-.35, .9), (2.35, .55), (.55, .4)):     # strips hanging off
-            k.tube([(x, y + .5, .012), (x + .02, y + .5 - l * .5, .05), (x - .05, y + .5 - l, .16), (x - .02, y + .42 - l, .24)], [.10, .11, .08, .03], OLD.of("c8bfa4"), 6, flat=.06)
+            k.tube([(x, y + .5, .012), (x + .02, y + .5 - l * .5, .05), (x - .05, y + .5 - l, .16), (x - .02, y + .42 - l, .24)], [.10, .11, .08, .03], OLD.of("c8bfa4"), 6, flat=.06, fine=2)
         k.pane(1.5, 1.1, (-1.7, y - .65, z + .010), "tag_3")
     elif n == 4:
         face(CREAM)
@@ -366,7 +368,7 @@ def billboard(k, n):
         T("HALLOWAY LAND & TITLE", .115, 0, -.26, NAVY, width=2.0)
         T("555-0178", .16, 0, -.54, BLACK)
         k.box((1.30, .30, .003), (.35, y + .10, z + .012), RED, (0, 0, 14), bevel=0)
-        k.text("SOLD (AGAIN)", .13, (.35, y + .10, z + .0145), WHITE, (0, 0, 14), font=HEAVY, depth=0, width=1.2)
+        k.text("SOLD (AGAIN)", .13, (.35, y + .10, z + .0145), WHITE, (0, 0, 14), font=HEAVY, depth=0, width=1.2, fine=2)
 
 
 @parted("roof_sign", {"": [0], "__dark": [1]})
@@ -374,7 +376,7 @@ def roof_sign(k, n):
     """Letters on a frame on a roof, 6 m of them. The dark one has lost two."""
     s, w = ("HOTEL", 5.2) if n == 0 else ("CANNERY", 6.4)
     lattice(k, -w / 2, w / 2, .35, 1.25, -.12, .55, RUST if n else CAST)
-    lattice(k, -w / 2, w / 2, 1.25, 2.30, -.12, .55, RUST if n else CAST)
+    lattice(k, -w / 2, w / 2, 1.25, 2.30, -.12, .55 if k.lod == 0 else 1.1, RUST if n else CAST)
     m = 5
     for i in range(m):
         x = -w / 2 + i * w / (m - 1)
@@ -390,11 +392,11 @@ def roof_sign(k, n):
             continue                                             # fell in 1987, on a Buick
         t = (0, 0, -11) if n and i == 5 else (0, 0, 0)
         yy = 1.38 - (.12 if n and i == 5 else 0)
-        k.text(c, 1.50, (x, yy, 0), RED if n == 0 else RUST.of("9a5a3a"), t, font=HEAVY, depth=.14, width=step * .86)
-        k.text(c, 1.40, (x, yy, .074), CREAM if n == 0 else OLD.of("a89a84"), t, font=HEAVY, depth=.004, width=step * .80)
+        k.text(c, 1.50, (x, yy, 0), RED if n == 0 else RUST.of("9a5a3a"), t, font=HEAVY, depth=.14, width=step * .86, res=3 if k.lod == 0 else 1)
+        k.text(c, 1.40, (x, yy, .080), CREAM if n == 0 else OLD.of("a89a84"), t, font=HEAVY, depth=.004, width=step * .80)
         if n == 0:
             for q in range(5):                                   # bulbs up the middle of the letters
-                k.ball(.030, (x + step * (-.26, -.28, 0, -.20, -.20)[i], .82 + q * .28, .10), glow("ffd890", 3.5), 8, fine=0 if q % 2 == 0 else 1)
+                k.lathe([(.030, 0), (.020, .018), (0, .026)], (x + step * (-.26, -.28, 0, -.20, -.20)[i], .82 + q * .28, .10), glow("ffd890", 3.5), (90, 0, 0), sides=8, least=5, fine=0 if q % 2 == 0 else 1)
     k.box((.40, .55, .20), (-w / 2 + .5, .55, -.32), PAINT.of("7a807c"), bevel=.010, fine=1)
     k.tube([(-w / 2 + .5, .30, -.32), (-w / 2 + .5, .06, -.36), (-w / 2 + .5, .04, -1.3)], .016, BLACK, 6, fine=1)
 
@@ -450,7 +452,7 @@ def banner(k, n):
                 if ch == " ":
                     continue
                 x = -wide / 2 + wide * (i + .5) / l
-                for side in (1, -1):
+                for side in (1, -1) if k.lod < 2 or high > .2 else ():
                     at = x * side
                     g = math.degrees(math.atan((wave(at + .05) - wave(at - .05)) / .1))
                     k.text(ch, high, (at, y, wave(at) + (.012 if side > 0 else -.016)), mat, (0, -g if side > 0 else 180 - g, 0), font=HEAVY, depth=0, res=2)

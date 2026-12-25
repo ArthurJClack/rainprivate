@@ -66,7 +66,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
-2.9 population 2,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
+2.9 population 3,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
 2.10 what is left behind stays: guns, the dead, car parts, holes, loose bricks (docs/systems/persist.md; test `persist`).
 2.11 liquids and fire: spills, leaking barrels and cars, gas trails, explosions, jerrycans (docs/systems/liquids.md; test `liquids`; `liquids.spill(kind, at, ml)`, `liquids.blast(at, power, who)`).
 2.12 masks, helmets, unknown suspects, fake papers (docs/systems/identity.md; test `identity`; `Masks.cover(id)`, `identity.strange`).
@@ -82,14 +82,17 @@ A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/
 2.21 greet, taunt, calm, provoke (hold T), who started it, warning and wounding shots, guns that show, a trunk rack (docs/systems/talk.md; test `talk`; `social.judge`, `intent.how(id)`, `strays.nerve`). Phase 2 is done.
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).
 The fire engine: comes when something burns, a hose, a water cannon on the roof (docs/systems/liquids.md; test `hoses`; `works.call_fire`).
+Riding the bus and yellow cabs: a cab one waves down drives to the map's mark, with a meter, and can be skipped (docs/systems/traffic.md; test `fares`; `Models.fare(id)`, `Cars.fare(r, seat)`, `town.ways().closest(at)`; pictures `rides.tscn`).
+Food carts and street musicians, run by residents without a job (docs/systems/residents.md; test `stands`; `Stands.plan(places)`, `residents.hire(l, ...)`; pictures `stands.tscn`).
 Birds that scatter (docs/systems/weather.md; test `birds`; `birds.scare(at, reach)`) and bicycles in the traffic (docs/systems/traffic.md; test `traffic_rules` part `pedal`). `parked` checks that every car stays put when nobody is in it.
 The armored truck that fills the cash machines, and robbing it (docs/systems/rounds.md; test `rounds`; `works.call_cash`, `Row.life.seal`).
 Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).
 Car physics on top (docs/systems/cars.md): automatics that think (`car/auto_box.gd`, data/vehicles/gearboxes.json; test `auto_box`), slipstream.
-Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.md; tests `towing`, `towing_net`; `tools/shots/towing.tscn`, `trailers.tscn`; `Models.trailer(id)`, `Row.tows/pulled/decked`, `cars.towing.train(r)`; `Models.bare(id)` = no cabin: a bike or a trailer).
+Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.md; tests `towing`, `towing_net`; `tools/shots/towing.tscn`, `trailers.tscn`; `Models.trailer(id)`, `Row.tows/pulled/decked`, `cars.towing.train(r)`; things tied down in beds `props.ties`, test `ties`; `Models.bare(id)` = no cabin: a bike or a trailer).
 The gunsmith and guns in first person: 84 parts, sights that slide, real scopes (docs/systems/gunsmith.md; test `gunsmith`; `Kit` is 14 bytes, `Guns.row(gun, kit)`).
 Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `GunStore.set_of(id)`).
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).
 The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
+Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `humps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

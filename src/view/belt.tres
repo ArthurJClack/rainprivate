@@ -1,0 +1,9 @@
+[gd_resource type="BoxMesh" load_steps=2 format=3]
+
+[sub_resource type="StandardMaterial3D" id="1"]
+albedo_color = Color(0.045, 0.045, 0.05, 1)
+roughness = 0.75
+
+[resource]
+material = SubResource("1")
+size = Vector3(0.048, 1, 0.008)

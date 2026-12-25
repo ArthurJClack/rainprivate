@@ -68,3 +68,7 @@ The wheels are rays. A ray that finds something steeper than `Wheel.STEEP` is no
 behind the rear ones the body has a bar (`Hull.guards`) that reaches down to 0.68 of a tire's radius: curbs go under it, a knee-high block doesn't.
 Without it an SUV that rolled into a 45 cm block was thrown 3 m up and onto its roof. Test: `car -- only steps`.
 A model may drive by another one's file: `spec` in data/cars.json.
+
+## Parked on a slope
+Places to park are a point and a direction. `Cars._lie(r)` tilts a car that was put down flat to the ground under it, when it comes near a
+player (host only, asked again until the street is loaded). Test `city_life` measures it.

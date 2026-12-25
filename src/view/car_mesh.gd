@@ -19,6 +19,7 @@ const BACKUP := 7.0
 const DIALS := 8.0
 const THIRD := 9.0
 const STRIPE := 10.0
+const MIRROR := 11.0
 const RIM := 0.93                  # how much of its width the hood and the trunk lid take
 const LIP := 0.05                  # m of the body in front of the hood and behind the trunk
 const BLACK := Color(0.012, 0.012, 0.013)
@@ -35,6 +36,7 @@ const SIDE := [[0.0, 0.95], [0.1, 0.982], [0.45, 1.0], [0.7, 0.995], [0.88, 0.97
 
 static var _done: Dictionary = {}
 static var _far: Dictionary = {}
+static var _specks: Dictionary = {}
 
 var id := ""
 var s: Dictionary
@@ -47,6 +49,7 @@ var arches: Array = []             # [z, y, radius]
 var _t: SurfaceTool
 var _off := Vector3.ZERO
 var low := false                   # the one for cars further off
+var tiny := false                  # low, and simpler still: from about 150 m
 var across: Array = ACROSS_FULL
 var up_: Array = UP_FULL
 var _group := 0
@@ -271,9 +274,11 @@ func _box(t: SurfaceTool, size: Vector3, at: Vector3, color: Color, what: float 
 		_soft()
 		for q: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]:
 			var p: Array = []
+			var uv: Array = []
 			for i: int in q:
 				p.append(at + turn * Vector3(ring[i].x, ring[i].y, h.z * k))
-			_quad(t, p[0], p[1], p[2], p[3], turn * Vector3(0, 0, k), color, what, rough)
+				uv.append(Vector2(ring[i].x / size.x, ring[i].y / size.y) if what == MIRROR else Vector2.ZERO)
+			_quad(t, p[0], p[1], p[2], p[3], turn * Vector3(0, 0, k), color, what, rough, uv)
 
 
 # ------------------------------------------------------------------------------------------------------------- panels
@@ -283,10 +288,10 @@ func _sides(t: SurfaceTool, only: Array, body: bool) -> void:
 	var z := _nose()
 	while z < _back():
 		cuts.append(z)
-		z += 0.7 if low else 0.2
+		z += 1.8 if tiny else 0.7 if low else 0.2
 	cuts.append(_back())
 	for a: Array in arches:
-		var n := 6 if low else 14
+		var n := 3 if tiny else 6 if low else 14
 		for i in n + 1:
 			cuts.append(float(a[0]) - float(a[2]) * cos(PI * i / n) * 0.9995)
 	var d: Array = s.doors
@@ -353,7 +358,7 @@ func _tops(t: SurfaceTool) -> void:
 	var r0 := float(s.roof[0])
 	var r1 := float(s.roof[1])
 	_soft()
-	var n := 2 if low else 6
+	var n := 1 if tiny else 2 if low else 6
 	for i in n:
 		var a := lerpf(r0, r1, float(i) / n)
 		var b := lerpf(r0, r1, float(i + 1) / n)
@@ -381,7 +386,7 @@ func _lid(t: SurfaceTool, from: float, to: float, crown: float, dir: float) -> v
 
 func _sheet(t: SurfaceTool, from: float, to: float, crown: float, us: Array) -> void:
 	_soft()
-	var n := maxi(int((to - from) / (0.5 if low else 0.16)), 1 if to - from < 0.1 else 2)
+	var n := maxi(int((to - from) / (1.5 if tiny else 0.5 if low else 0.16)), 1 if to - from < 0.1 or tiny else 2)
 	for i in n:
 		var a := lerpf(from, to, float(i) / n)
 		var b := lerpf(from, to, float(i + 1) / n)
@@ -801,7 +806,7 @@ func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
 	if is_equal_approx(float(d.z0), float(s.doors[0])):
 		var at := Vector3(side * (half + 0.09), float(s.belt) + 0.085, float(s.cowl[0]) + 0.34)
 		_box(t, Vector3(0.2, 0.125, 0.085) if kind != "pickup" else Vector3(0.2, 0.24, 0.09), at, Color.WHITE if not boxy else BLACK, PAINT if not boxy else PLAIN, 0.4, Basis(Vector3.UP, side * 0.16), 0.3)
-		_box(t, Vector3(0.165, 0.095, 0.01), at + Vector3(0, 0, 0.044), Color(0.3, 0.33, 0.35), METAL, 0.04, Basis(Vector3.UP, side * 0.16), 0.1)
+		_box(t, Vector3(0.165, 0.095, 0.01), at + Vector3(0, 0, 0.044), Color(0.3, 0.33, 0.35), MIRROR, 0.04, Basis(Vector3.UP, side * 0.16), 0.1)
 		_box(t, Vector3(0.1, 0.035, 0.05), at + Vector3(-side * 0.1, -0.05, 0.0), BLACK, PLAIN, 0.6)
 
 
@@ -919,6 +924,8 @@ func _extras(t: SurfaceTool) -> void:
 		_box(t, Vector3(0.96, 0.03, 0.2), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.3, 0.1, 0.22), Vector3(k * 0.32, float(s.height) + 0.08, z), AMBER, PLAIN, 0.12)
+	if s.has("checks"):
+		_cab(t)
 	if bool(s.get("medic", false)):
 		_ambulance(t)
 	if s.has("band"):
@@ -932,7 +939,7 @@ func _extras(t: SurfaceTool) -> void:
 			_box(t, Vector3(0.03, 0.03, float(s.roof[1]) - float(s.roof[0]) - 0.3), Vector3(k * _narrow() * 0.86, _edge() + 0.075, (float(s.roof[0]) + float(s.roof[1])) * 0.5), BLACK, PLAIN, 0.5)
 	# Mirror inside, antenna.
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
-	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), METAL, 0.05)
+	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), MIRROR, 0.05)
 	_box(t, Vector3(0.004, 0.55, 0.004), Vector3(half * 0.8, _shoulder(float(s.cowl[0]) - 0.15) + 0.28, float(s.cowl[0]) - 0.12), BLACK, PLAIN, 0.4)
 
 
@@ -1046,6 +1053,35 @@ func _ambulance(t: SurfaceTool) -> void:
 		_box(t, Vector3(0.46, 0.11, 0.26), Vector3(k * 0.42, float(s.height) + 0.085, z), Color(0.30, 0.008, 0.006), PLAIN, 0.12)
 
 
+## A cab: a lamp on the roof, a row of checks under the windows, a meter on the dash.
+func _cab(t: SurfaceTool) -> void:
+	var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.15
+	var y := float(s.height)
+	_box(t, Vector3(0.62, 0.03, 0.2), Vector3(0, y + 0.012, z), BLACK, PLAIN, 0.5)
+	_box(t, Vector3(0.54, 0.15, 0.15), Vector3(0, y + 0.1, z), Color(0.95, 0.80, 0.42), PLAIN, 0.3)
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.34, 0.05, 0.006), Vector3(0, y + 0.1, z + k * 0.078), BLACK, PLAIN, 0.6)
+		_box(t, Vector3(0.05, 0.11, 0.155), Vector3(k * 0.296, y + 0.095, z), BLACK, PLAIN, 0.5)
+	var ink := Color(String(s.checks)).srgb_to_linear()
+	var from := float((s.doors as Array)[0]) + 0.04
+	var to := float((s.doors as Array)[-1]) - 0.04
+	var n := 9 if low else 22
+	var high := 0.055
+	for k: float in [-1.0, 1.0]:
+		for i in n:
+			var a := lerpf(from, to, float(i) / n)
+			var b := lerpf(from, to, float(i + 1) / n)
+			for j in 2:
+				if (i + j) % 2 == 0:
+					var low_ := float(s.belt) - 0.17 + j * high
+					var off := Vector3(k * 0.007, 0, 0)
+					_soft()
+					_quad(t, _side_at(k, a, low_) + off, _side_at(k, b, low_) + off, _side_at(k, b, low_ + high) + off, _side_at(k, a, low_ + high) + off, Vector3(k, 0, 0), ink, PLAIN, 0.4)
+	if not low:
+		_box(t, Vector3(0.15, 0.06, 0.08), Vector3(0.1, float(s.cowl[1]) + 0.03, float(s.cowl[0]) + 0.42), BLACK, PLAIN, 0.4)
+		_box(t, Vector3(0.10, 0.028, 0.004), Vector3(0.1, float(s.cowl[1]) + 0.032, float(s.cowl[0]) + 0.462), Color(0.9, 0.12, 0.03), PLAIN, 0.4)
+
+
 ## A city bus: a band along the sides, the box over the windshield with its line, seats and poles.
 func _livery(t: SurfaceTool) -> void:
 	var c := Color(String(s.band)).srgb_to_linear()
@@ -1074,7 +1110,7 @@ func _livery(t: SurfaceTool) -> void:
 func _wheel(r: float, w: float) -> ArrayMesh:
 	var t := _new_tool()
 	_off = Vector3(0.0, 0.0, 0.00001)
-	var N := 10 if low else 24
+	var N := 6 if tiny else 10 if low else 24
 	var rubber := Color(0.013, 0.013, 0.013)
 	var rim := r * (0.70 if clear < 0.3 else 0.62)
 	var h := w * 0.5
@@ -1083,7 +1119,7 @@ func _wheel(r: float, w: float) -> ArrayMesh:
 		_disc(t, Vector3(h * 0.7, 0, 0), rim, Vector3.RIGHT, CHROME * 0.35, METAL, 0.4)
 	var ring := [[-h * 0.86, rim], [-h, r * 0.86], [-h * 0.88, r * 0.965], [-h * 0.6, r], [h * 0.6, r], [h * 0.88, r * 0.965], [h, r * 0.86], [h * 0.86, rim]]
 	if low:
-		ring = [[-h, r * 0.8], [-h, r], [h, r], [h, rim]]
+		ring = [[-h, r], [h, r], [h, rim]] if tiny else [[-h, r * 0.8], [-h, r], [h, r], [h, rim]]
 	_soft()
 	for i in N:
 		var a := TAU * i / N
@@ -1152,6 +1188,18 @@ static func far_of(car: String) -> ArrayMesh:
 		b.up_ = [0.0, 0.1, 0.48, 0.82, 1.0]
 		_far[car] = b._build(car).whole
 	return _far[car]
+
+
+## And what is left of that from 150 m, where a car is a couple of dozen pixels long.
+static func tiny_of(car: String) -> ArrayMesh:
+	if not _specks.has(car):
+		var b := new()
+		b.low = true
+		b.tiny = true
+		b.across = [-1.0, 0.0, 1.0]
+		b.up_ = [0.0, 0.48, 1.0]
+		_specks[car] = b._build(car).whole
+	return _specks[car]
 
 
 func _all(out: Dictionary, spec: Dictionary) -> void:

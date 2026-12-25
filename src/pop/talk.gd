@@ -11,7 +11,7 @@ const TABLE := "res://data/pop/lines.json"
 const STREET := "res://data/pop/talk.json"      # what is said across the street: src/pop/social.gd
 const DEEDS := {"shots": "was shooting", "arson": "set something on fire", "explosion": "blew something up", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "body_moved": "was dragging a dead body", "break_in": "kicked a door in", "burglary": "robbed a place", "armored": "robbed an armored truck", "shoplifting": "walked out without paying", "trespass": "was where only staff goes", "pickpocket": "had a hand in somebody's pocket", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
 	"killing": "killed somebody", "threat": "was waving a gun in people's faces", "gun_out": "was walking around with a gun",
-	"long_gun": "was carrying a rifle down the street", "disorder": "was shouting at people", "hosed": "was hosing people down from a fire engine", "fight": "got jumped and hit back", "brawl": "was asking for a fight and got one", "wounding": "shot somebody, not to kill", "self_defense": "shot somebody who came at them"}
+	"long_gun": "was carrying a rifle down the street", "disorder": "was shouting at people", "tip_theft": "took money out of a street musician's case", "hosed": "was hosing people down from a fire engine", "fight": "got jumped and hit back", "brawl": "was asking for a fight and got one", "wounding": "shot somebody, not to kill", "self_defense": "shot somebody who came at them"}
 const BLOCK := 85.0                # m
 
 var walks: Walks

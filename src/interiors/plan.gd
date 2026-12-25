@@ -21,6 +21,7 @@ extends RefCounted
 
 const Rules := preload("res://src/crime/store_rules.gd")
 const Kit := preload("res://src/render/kit_models.gd")
+const Decor := preload("res://src/interiors/decor.gd")
 const PIECES := "res://data/interiors/pieces.json"
 const KITS := "res://data/interiors/kits.json"
 const WALL := 0.12
@@ -60,6 +61,7 @@ static func prepare() -> void:
 		_pieces = JSON.parse_string(FileAccess.get_file_as_string(PIECES))
 		_kits = JSON.parse_string(FileAccess.get_file_as_string(KITS))
 		Rules.prepare()
+		Decor.prepare()
 
 
 ## What kind of place that is, by its sign.
@@ -128,6 +130,7 @@ func _make(of: Dictionary) -> Dictionary:
 		if _kit.has("till"):
 			_guarded(of, door * _m)
 	_out.look = _look
+	Decor.add(_out, int(of.seed), _color, _kits.goods[_kit.get("shelf_goods", "mixed")])
 	if kind != "home":                 # there they sit on things
 		_out.browse = (_out.browse as Array).filter(func(b: Dictionary) -> bool: return _clear(b.at[0], b.at[1]))
 	if kind == "warehouse":            # stacks of crates can wall one in
@@ -736,7 +739,7 @@ func _living(left: float, right: float, back: float, door: float, cooks: bool) -
 	if -back > 4.4:
 		_put(_pick(["plant", "lamp_floor"]), wall - side * 0.35, z + 1.3, faces)
 	# The other side, clear of the door.
-	var things: Array = [_pick(["tv", "tv", "stereo"]), _pick(["bookcase", "dresser", "bookcase_low", "fish_tank"]), "armchair", _pick(["plant", "lamp_floor", "stereo", "guitars"])]
+	var things: Array = [_pick(["tv", "tv", "stereo"]), _pick(["bookcase", "dresser", "bookcase_low", "fish_tank", "piano", "dish_shelf"]), "armchair", _pick(["plant", "lamp_floor", "stereo", "guitars", "cat_tree", "bike_in", "coats"])]
 	if cooks:
 		things = ["kitchen", "fridge", "tv"]
 	_line(things, back + 0.1, -FRONT, right if side < 0.0 else left, "l" if side < 0.0 else "r")
@@ -755,7 +758,7 @@ func _bed(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	# Along the front wall, away from the door.
 	var list: Array = [_pick(["dresser", "wardrobe"])]
 	if u1 - u0 > 3.9:
-		list.append(_pick(["bookcase_low", "chair", "stereo", "plant"]))
+		list.append(_pick(["bookcase_low", "chair", "stereo", "plant", "coats", "magazines"]))
 	var from := u0 + 0.03 if side < 0.0 else u0 + 1.0
 	var to := u1 - 1.0 if side < 0.0 else u1 - 0.03
 	if side > 0.0:

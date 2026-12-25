@@ -127,9 +127,11 @@ func _go() -> void:
 	await _people()
 	await _things()
 	await _through_glass()
+	await _drops_down()
 	await _dragging()
 	await _getting_up()
 	await _hanging_on()
+	await _fists()
 	await _landing()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
@@ -304,9 +306,70 @@ func _things() -> void:
 	check(players.strays[dead].at().x > 72.0, "a blast throws whoever lies there (%.1f m)" % (players.strays[dead].at().x - 70.0))
 
 
+## One, two and a hook; fists held up in front; and out cold before dead.
+func _fists() -> void:
+	var a := _someone(Vector3(90, 0.05, 40))
+	var t := _someone(Vector3(90, 0.05, 39.2), PI)
+	var me: Body = players.strays[a]
+	var foe: Body = players.strays[t]
+	await _steps(20)
+	var row: Dictionary = combat.Guns.row("fists")
+	var took: Array[float] = []
+	var note_ := func(id: int, _z: int, _at: Vector3, _by: int, x: float, _h: float, _s: bool) -> void:
+		if id == t:
+			took.append(x)
+	combat.hit.connect(note_)
+	for i in 3:
+		combat._swing(a, me, row, Clock.tick_count, false)
+		await _steps(26)
+		foe.put(Vector3(90, 0.05, 39.2))
+		await _steps(4)
+	check(took.size() == 3 and is_equal_approx(took[0], took[1]) and took[2] > took[0] * 1.5, "every third is a hook (%s)" % [took])
+	await _steps(120)
+	combat.wounds[t].mend()
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	foe.aiming = true
+	took.clear()
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(foe.guards() and took.size() == 1 and took[0] < 6.0, "fists held up take most of it (%s)" % [took])
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	foe.yaw = 0.0
+	foe.aiming = true
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(took.size() == 2 and took[1] > 10.0, "but not from behind (%s)" % [took])
+	var out := [0]
+	combat.out_cold.connect(func(_id: int, _by: int) -> void: out[0] += 1)
+	combat.wounds[t].health = 24.0
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(out[0] == 1 and foe.mode == M.DOWN and not combat.is_down(t) and combat.wounds[t].health >= 7.9, "out cold, not dead (%.0f left)" % combat.wounds[t].health)
+	await _steps(200)
+	check(foe.mode == M.DOWN, "and they lie there for a while")
+	combat.hit.disconnect(note_)
+
+
+## Somebody drops where they stood, and somebody slides by: what is light and close moves, what is further off doesn't.
+func _drops_down() -> void:
+	players.mine().put(Vector3(62, 0.05, 12))
+	await _steps(40)
+	var at := props.place(2).origin
+	props.lay(2, Vector3(70, 0.0, 9), 0.0)
+	await _steps(30)
+	at = props.place(2).origin
+	var id := _someone(at + Vector3(0.75, 0.05, 0))
+	await _steps(10)
+	at = props.place(2).origin
+	combat.knock(id, Vector3(0, 0.3, 0), 0.5)
+	await _steps(60)
+	check(props.place(2).origin.distance_to(at) > 0.05, "somebody dropped beside a box, and it hopped (%.2f m)" % props.place(2).origin.distance_to(at))
+
+
 func _through_glass() -> void:
 	var me := players.mine()
-	for t: Array in [[21.0, true], [11.0, false]]:
+	for t: Array in [[21.0, true, 20], [11.0, false, 20], [21.0, false, 260]]:       # m/s, thrown out, steps they sat there: 4 s and the belt is on
 		me.put(Vector3(116, 0.05, 20))
 		me.velocity = Vector3.ZERO
 		_box(Vector3(120, 1.5, -20.0), Vector3(8, 3, 2))
@@ -314,7 +377,8 @@ func _through_glass() -> void:
 		await _steps(14)
 		combat.nurse(Players.id_of(Net.my_peer()))
 		me._get_in(r.id, 0, 0.99)
-		await _steps(20)
+		await _steps(int(t[2]))
+		check(cars.belted(r, 0) == (int(t[2]) > 240), "the belt is on after a while")
 		check(me.mode == M.RIDE and int(r.riders.get(0, 0)) == Net.my_peer(), "at the wheel")
 		_look_at(me)
 		r.car.drivetrain.gear = 0
@@ -325,7 +389,7 @@ func _through_glass() -> void:
 			if me.mode == M.DOWN:
 				most = maxf(most, me.velocity.length())
 		note("a wall at %.0f m/s: %s, thrown at %.1f m/s, health %.0f" % [t[0], seen.map(func(m: int) -> String: return M.keys()[m]), most, combat.wounds[Players.id_of(Net.my_peer())].health])
-		check(seen.has(M.DOWN) == bool(t[1]), "a wall at %.0f m/s %s" % [t[0], "throws the driver out" if t[1] else "doesn't"])
+		check(seen.has(M.DOWN) == bool(t[1]), "a wall at %.0f m/s %s, belt %s" % [t[0], "throws the driver out" if t[1] else "doesn't", "on" if int(t[2]) > 240 else "off"])
 		if bool(t[1]):
 			check(me.at().z > -19.5 and me.mode != M.RIDE, "and not through the wall (%s)" % me.at())
 		if me.mode == M.RIDE:

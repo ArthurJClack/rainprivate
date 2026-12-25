@@ -121,6 +121,7 @@ func _coat(at: Vector3) -> ShaderMaterial:
 func _window(mesh: ArrayMesh, at: Vector3, to: Node3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/render/car_glass.gdshader")
+	m.set_shader_parameter("wipers", not Models.bare(row.model))
 	_hung.append([m, at, true])
 	_piece(mesh, m, to).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

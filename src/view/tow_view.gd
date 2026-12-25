@@ -8,14 +8,23 @@ const Models := preload("res://src/vehicles/models.gd")
 const Towing := preload("res://src/vehicles/towing/towing.gd")
 const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Fleet := preload("res://src/view/fleet.gd")
+const Props := preload("res://src/props/props.gd")
+const Ties := preload("res://src/props/ties.gd")
 const TowSound := preload("res://src/view/tow_sound.gd")
 const PARTS := 14
 const SEEN := 90.0
+const NET := 40.0                  # m the straps over what is tied down show at
 
 var world: Origin
 var cars: Cars
 var fleet: Fleet
+var props: Props = null:           # what is strapped down in beds
+	set(p):
+		props = p
+		p.ties.changed.connect(func(car: int) -> void: _stale[car] = true)
 var _ropes: Dictionary = {}        # what is pulled -> MeshInstance3D
+var _nets: Dictionary = {}         # car -> its straps, in the car's own space
+var _stale: Dictionary = {}
 var _webbing := StandardMaterial3D.new()
 var _wire := StandardMaterial3D.new()
 var _time := 0.0
@@ -40,6 +49,8 @@ func update(delta: float, eye: Vector3) -> void:
 		if _sound == null:
 			_sound = TowSound.new(fleet.voices, cars)
 		_sound.update(delta, eye)
+	if props != null:
+		_strap_down(eye)
 	var keep := {}
 	for l: Towing.Link in cars.towing.links.values():
 		var a: Cars.Row = cars.rows.get(l.by)
@@ -74,6 +85,60 @@ func update(delta: float, eye: Vector3) -> void:
 		if not keep.has(id):
 			(_ropes[id] as Node).queue_free()
 			_ropes.erase(id)
+
+
+## Straps from rail to rail over what is tied down in a bed.
+func _strap_down(eye: Vector3) -> void:
+	for car: int in _nets.keys():
+		if not props.ties.any(car) or not cars.rows.has(car):
+			(_nets[car] as Node).queue_free()
+			_nets.erase(car)
+	for car: int in props.ties.of:
+		var r: Cars.Row = cars.rows.get(car)
+		var near := r != null and r.car != null and r.car.position.distance_to(eye) < NET
+		if not _nets.has(car):
+			if not near:
+				continue
+			var m := MeshInstance3D.new()
+			m.mesh = ImmediateMesh.new()
+			m.material_override = _webbing
+			add_child(m)
+			_nets[car] = m
+			_stale[car] = true
+		var node: MeshInstance3D = _nets[car]
+		node.visible = near
+		if not near:
+			continue
+		node.transform = fleet.drawn(car)
+		if _stale.has(car):
+			_stale.erase(car)
+			_lay_straps(node.mesh, car, Models.row(r.model).shape)
+
+
+func _lay_straps(m: ImmediateMesh, car: int, s: Dictionary) -> void:
+	m.clear_surfaces()
+	var rows: Array = []               # what stands side by side: [z, left, right, how high]
+	for i: int in props.ties.of[car]:
+		var at: Vector3 = (props.ties.on[i][1] as Transform3D).origin
+		var size := Ties.size_of(props.row_of(i))
+		var in_ := false
+		for row: Array in rows:
+			if absf(float(row[0]) - at.z) < 0.22:
+				row[1] = minf(float(row[1]), at.x - size.x * 0.5)
+				row[2] = maxf(float(row[2]), at.x + size.x * 0.5)
+				row[3] = maxf(float(row[3]), at.y + size.y)
+				in_ = true
+				break
+		if not in_:
+			rows.append([at.z, at.x - size.x * 0.5, at.x + size.x * 0.5, at.y + size.y])
+	var low := Towing.floor_of(s) - float(s.ride) + 0.05
+	var wide := Ties.half_of(s) + 0.02
+	for row: Array in rows:
+		var z := float(row[0])
+		var top := float(row[3]) + 0.012
+		var way := [Vector3(-wide, low, z), Vector3(float(row[1]) - 0.012, top, z), Vector3(float(row[2]) + 0.012, top, z), Vector3(wide, low, z)]
+		for k in 3:
+			_draw_rope(m, way[k], way[k + 1], 0.0, 0.022, 0.0, false)
 
 
 func _rope(l: Towing.Link) -> ImmediateMesh:

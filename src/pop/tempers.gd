@@ -451,7 +451,10 @@ func _lead(r: Row, me: Body, t: Dictionary) -> Cmd:
 		t.hit = 1.2
 	elif d < reach + 0.35 and float(t.hit) <= 0.0:
 		t.hit = _dice.randf_range(0.65, 1.25) - 0.2 * brave
+		t.cover = _dice.randf() < 0.15 + 0.5 * float(l.one.traits.calm)
 		c.hands |= Cmd.H.FIRE
+	elif d < reach + 0.6 and bool(t.get("cover", false)) and float(t.hit) > 0.25:
+		c.buttons |= Cmd.B.AIM         # fists up between two blows: the cooler ones think of that
 	# Something in the way for too long: not worth it.
 	if d > 2.0:
 		t.stuck = float(t.stuck) + DT

@@ -19,8 +19,14 @@ const Voices := preload("res://src/view/voices.gd")
 const CarSound := preload("res://src/view/car_sound.gd")
 const Cost := preload("res://src/core/cost.gd")
 const DentLook := preload("res://src/view/dent_look.gd")
+const Graph := preload("res://src/roads/graph.gd")
+const Humps := preload("res://src/roads/humps.gd")
+const Streets := preload("res://src/roads/streets.gd")
+const Under := preload("res://src/world/underfoot.gd")
+const ROCKS := 70.0                # m: so far traffic is seen to go up and down with the road
 const NEAR := 45.0
 const SLACK := 4.0
+const TINY := 150.0                # m from where a car is its simplest and casts no shadow
 const ROOM := 256                  # far cars of one model
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
@@ -35,12 +41,15 @@ var voices: Voices = null          # null: silent
 var sounds: Dictionary = {}        # car -> CarSound
 var _shut: Dictionary = {}         # car -> how far its doors were open
 var first := false                 # the camera is at our eyes
-var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
-var _slots: Dictionary = {}        # car -> [model, slot, where, look]
+var _many: Dictionary = {}         # model -> {mesh: MultiMesh, who: [cars, by slot]}; no holes, only as many are drawn as there are
+var _slots: Dictionary = {}        # car -> [model, slot, where, look, transform, custom data]
 var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
 var _lent := 0                      # the car that has the picture of its dash on
 var _turn := 0
+var graph: Graph = null            # the roads: null where there are none
+var _humps: Humps = null
+var _rock: Dictionary = {}         # car in the traffic -> [m up, slope along, slope across, surface, when to look again]
 
 
 func _ready() -> void:
@@ -66,6 +75,48 @@ func drawn(id: int) -> Transform3D:
 	var r: Cars.Row = cars.rows.get(id)
 	if r == null:
 		return Transform3D()
+	var xf := _flat(r)
+	var k: Array = _rock.get(id, [])
+	if k.is_empty():
+		return xf
+	var ride := float(Models.row(r.model).shape.ride)
+	var feet := xf.origin - xf.basis.y * ride
+	var tilt := Basis(xf.basis.x.normalized(), float(k[1])) * Basis(xf.basis.z.normalized(), float(k[2]))
+	return Transform3D(tilt * xf.basis, feet + tilt * (xf.origin - feet) + Vector3.UP * float(k[0]))
+
+
+## The traffic goes along a flat line; its wheels go over what is there. Eases, so nobody sees it jump.
+func _feel(r: Cars.Row, xf: Transform3D, d: float, delta: float) -> void:
+	if graph == null or not r.npc or d > ROCKS or Models.bike(r.model) or r.car != null and not r.car.freeze:
+		_rock.erase(r.id)
+		return
+	var k: Array = _rock.get(r.id, [])
+	if k.is_empty():
+		k = [0.0, 0.0, 0.0, "tarmac", 0.0]
+		_rock[r.id] = k
+	if _time >= float(k[4]):
+		k[4] = _time + 0.5
+		var n := Streets.nearest(graph, r.at)
+		k[3] = String(graph.edges[int(n.edge)].surface) if not n.is_empty() and float(n.off) < 12.0 else "tarmac"
+	var fwd := -xf.basis.z
+	var side := xf.basis.x
+	var h: Array[float] = []
+	for a: float in [1.3, -1.3]:
+		for x: float in [-0.75, 0.75]:
+			var p := xf.origin + fwd * a + side * x
+			h.append(Under.relief(p.x, p.z, k[3]) + _humps.lift(p.x + Under.offset.x, p.z + Under.offset.y))
+	var w := 1.0 - exp(-14.0 * delta)
+	k[0] = lerpf(k[0], (h[0] + h[1] + h[2] + h[3]) * 0.25, w)
+	k[1] = lerpf(k[1], (h[0] + h[1] - h[2] - h[3]) / 5.2, w)
+	k[2] = lerpf(k[2], (h[1] + h[3] - h[0] - h[2]) / 3.0, w)
+
+
+func roads(g: Graph) -> void:
+	graph = g
+	_humps = Humps.new(g)
+
+
+func _flat(r: Cars.Row) -> Transform3D:
 	if r.car == null:
 		var at := r.at + r.vel * minf(r.moved, 0.5)
 		return Transform3D(Basis(r.q), world.from_world(at.x, at.y, at.z))
@@ -92,6 +143,11 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	look.yaw = yaw + float(p.yaw)
 	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.3, 0.9, w))
 	look.vel = Vector3.ZERO
+	look.goes = r.vel
+	look.click = Cars.CLICK
+	look.left = (p.at as Vector3).x < 0.0
+	if r.npc or r.mate and seat > 0:
+		look.belt = Cars.careful(r.id, seat)
 	look.room = float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
 	if seat > 0 and bool(look.aiming) and w >= 1.0:
 		look.side = signf((Models.seats(r.model)[seat] as Dictionary).at.x)
@@ -152,8 +208,11 @@ func update(delta: float, cam: Camera3D) -> void:
 		# One that is parked far off stays where it is drawn: a look now and then will do.
 		if r.car == null and r.trip == null and (r.id + _turn) % 8 != 0 and r.vel == Vector3.ZERO and _slots.has(r.id) and (_slots[r.id][2] as Vector3) != Vector3.INF:
 			continue
-		var xf := drawn(r.id)
+		var xf := _flat(r)
 		var d := xf.origin.distance_to(eye)
+		_feel(r, xf, d, delta)
+		if _rock.has(r.id):
+			xf = drawn(r.id)
 		var v: CarView = near.get(r.id)
 		if r.car != null and d < (NEAR if v == null else NEAR + SLACK):
 			if v == null:
@@ -170,11 +229,14 @@ func update(delta: float, cam: Camera3D) -> void:
 		if v != null:
 			v.queue_free()
 			near.erase(r.id)
-		_far(r, xf)
+		_far(r, xf, d)
 	for id: int in near.keys():
 		if not cars.about.has(id):
 			(near[id] as Node).queue_free()
 			near.erase(id)
+	for id: int in _rock.keys():
+		if not cars.about.has(id):
+			_rock.erase(id)
 	for id: int in _slots.keys():
 		if not cars.about.has(id):
 			_free(id)
@@ -312,7 +374,7 @@ func _wreck(r: Cars.Row, xf: Transform3D, bits: int) -> void:
 		m.set_shader_parameter("more", Vector4(bits >> 6 & 1, 0.0, bits >> 7 & 1, 0.3))
 
 
-func _far(r: Cars.Row, xf: Transform3D) -> void:
+func _far(r: Cars.Row, xf: Transform3D, away: float) -> void:
 	if r.shape != null and r.shape.number > 0:
 		_wreck(r, xf, _bits(r))
 		return
@@ -320,25 +382,32 @@ func _far(r: Cars.Row, xf: Transform3D) -> void:
 	var s: Array = _slots.get(r.id, [])
 	var bits := _bits(r)
 	var kind := r.model + ("+" if Models.bike(r.model) and (r.npc or not r.riders.is_empty()) else "")
-	if not s.is_empty() and s[0] != kind:      # someone got on, or off
+	if away > (TINY if s.is_empty() or not String(s[0]).ends_with("~") else TINY - 12.0):
+		kind += "~"
+	if not s.is_empty() and s[0] != kind:      # someone got on, or off, or it is nearer now
 		_free(r.id)
 		s = []
 	if s.is_empty():
 		Kit.soon("cabins", r.model, 0)
 		Kit.soon("rims", r.model, 0)
 		var m := _batch(kind)
-		if (m.free as Array).is_empty():
+		var who: Array = m.who
+		if who.size() >= ROOM:
 			return
-		s = [kind, (m.free as Array).pop_back(), Vector3.INF, -1]
+		s = [kind, who.size(), Vector3.INF, -1, xf, Color()]
+		who.append(r.id)
+		(m.mesh as MultiMesh).visible_instance_count = who.size()
 		_slots[r.id] = s
 	var mesh: MultiMesh = _many[s[0]].mesh
 	if (s[2] as Vector3).distance_squared_to(xf.origin) > 0.0001:
 		s[2] = xf.origin
+		s[4] = xf
 		mesh.set_instance_transform(s[1], xf)
 	if int(s[3]) != bits:
 		s[3] = bits
 		var c := Models.color(r.model, r.color)
-		mesh.set_instance_custom_data(s[1], Color(c.r, c.g, c.b, bits))
+		s[5] = Color(c.r, c.g, c.b, bits)
+		mesh.set_instance_custom_data(s[1], s[5])
 
 
 ## What src/render/car.gdshader reads back.
@@ -353,8 +422,16 @@ func _free(id: int) -> void:
 	var s: Array = _slots.get(id, [])
 	if s.is_empty():
 		return
-	(_many[s[0]].mesh as MultiMesh).set_instance_transform(s[1], Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-	(_many[s[0]].free as Array).append(s[1])
+	var mesh: MultiMesh = _many[s[0]].mesh
+	var who: Array = _many[s[0]].who
+	var last: int = who.pop_back()
+	if last != id:                     # the last one takes the place
+		var l: Array = _slots[last]
+		l[1] = s[1]
+		who[s[1]] = last
+		mesh.set_instance_transform(l[1], l[4])
+		mesh.set_instance_custom_data(l[1], l[5])
+	mesh.visible_instance_count = who.size()
 	_slots.erase(id)
 
 
@@ -365,16 +442,15 @@ func _batch(model: String) -> Dictionary:
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_custom_data = true
 	m.use_colors = true                # without them the mesh's own colors come out as 0
-	var ridden := model.ends_with("+")
-	var id := model.trim_suffix("+")
-	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.far_of(id)
+	var tiny := model.ends_with("~")
+	var ridden := model.trim_suffix("~").ends_with("+")
+	var id := model.trim_suffix("~").trim_suffix("+")
+	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.tiny_of(id) if tiny else CarMesh.far_of(id)
 	m.instance_count = ROOM
+	m.visible_instance_count = 0
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
-	var free: Array = []
 	for i in ROOM:
 		m.set_instance_color(i, Color.WHITE)
-		m.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-		free.append(ROOM - 1 - i)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = m
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -384,6 +460,8 @@ func _batch(model: String) -> Dictionary:
 		mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 	mat.set_shader_parameter("many", true)
 	n.material_override = mat
+	if tiny:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
-	_many[model] = {"mesh": m, "free": free}
+	_many[model] = {"mesh": m, "who": []}
 	return _many[model]

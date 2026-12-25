@@ -187,7 +187,13 @@ func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, 
 	if p == null:
 		return
 	var way: Vector3 = p.position - _local(_from[by]) if _from.has(by) and by != id else Vector3.ZERO
-	p.flinch(way, clampf(took / 40.0, 0.3, 1.8), zone, health == 0.0)
+	var fighter: Person = people.shown.get(by)
+	var side := fighter.from_the_side() if fighter != null and by != id else 0.0
+	if side != 0.0:                    # a fist: the way it came round, and all of it in the head
+		way = way.rotated(Vector3.UP, side * 1.2)
+		if health > 0.0 and health < float(p.react.fists.cold):
+			p.cold = 2.8
+	p.flinch(way, clampf(took / (40.0 if side == 0.0 else 22.0), 0.3 if side == 0.0 else 0.12, 1.8), zone, health == 0.0, side * clampf(took / 22.0, 0.1, 1.3))
 	if by == id:
 		var u := world.to_world(p.position)
 		sound.say("blow", Vector3(u[0], u[1], u[2]), 0.0, 4.0, 0.8)

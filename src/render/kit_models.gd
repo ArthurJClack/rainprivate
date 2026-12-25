@@ -44,6 +44,13 @@ static func count(folder: String, id: String) -> int:
 	return ((table().get(folder, {}) as Dictionary).get(id, []) as Array).size()
 
 
+## Which model a row of props.json is drawn with: [folder, id, degrees it is turned]. Its own id, unless the row says
+## "model": [folder, id, degrees].
+static func prop(id: String, row: Dictionary) -> Array:
+	var m: Array = row.get("model", ["props", id, 0])
+	return [String(m[0]), String(m[1]), float(m[2])]
+
+
 ## [lowest corner, highest corner]
 static func box(folder: String, id: String, n: int) -> AABB:
 	var r: Array = table()[folder][id][n]

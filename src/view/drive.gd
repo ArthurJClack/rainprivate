@@ -4,7 +4,7 @@ extends RefCounted
 const Controls := preload("res://src/view/controls.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
-const ACTS := ["gear_up", "gear_down", "lights", "signal_left", "signal_right", "hazards", "window", "engine", "siren"]
+const ACTS := ["gear_up", "gear_down", "lights", "signal_left", "signal_right", "hazards", "window", "engine", "siren", "unhitch"]
 
 
 ## Every step, for the car we drive.

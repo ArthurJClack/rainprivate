@@ -1156,43 +1156,12 @@ func _on_beat(u: Unit) -> Ways.Piece:
 	return list[dice.randi() % list.size()] if not list.is_empty() else null
 
 
-## [piece, m along it] of the lane closest to a spot. ground: not on a bridge above it.
-func _lane_near(at: Vector3, other: bool, but: Ways.Piece = null) -> Array:
-	var best: Array = []
-	var least := INF
-	for p in town.ways().lanes:
-		if p == but or p.ends or p.pts[0].distance_to(at) > p.length + 90.0:
-			continue
-		var s := clampf(Driver._nearest(p, at), minf(6.0, p.length * 0.4), maxf(p.length - 9.0, p.length * 0.6))
-		var on: Vector3 = p.at(s)[0]
-		var d := on.distance_to(at) + absf(on.y - at.y) * 4.0
-		if d < least and (not other or true):
-			least = d
-			best = [p, s]
-	return best
+func _lane_near(at: Vector3, _other: bool, but: Ways.Piece = null) -> Array:
+	return town.ways().closest(at, but)
 
 
-## The lanes from the end of one to the end of another, both included. The map's own way may begin by turning round on the
-## spot, which nothing on the rails can do: then it is round some block.
-func _way(from: Ways.Piece, to: int, deep: int = 0) -> PackedInt32Array:
-	var way := town.graph.route(from.lane, to)
-	var by_lane: Dictionary = town.ways().by_lane
-	if way.size() < 2 or not by_lane.has(way[1]) or by_lane[way[1]].edge != from.edge:
-		return way
-	var best := PackedInt32Array()
-	var least := INF
-	if deep < 3:
-		for t: Ways.Piece in from.next:
-			if t.to == null or t.to.edge == from.edge:
-				continue
-			var on := _way(t.to, to, deep + 1)
-			var s := 0.0
-			for l in on:
-				s += (by_lane[l].length / by_lane[l].speed + 2.0) if by_lane.has(l) else 0.0
-			if not on.is_empty() and s < least:
-				least = s
-				best = PackedInt32Array([from.lane]) + on
-	return best
+func _way(from: Ways.Piece, to: int) -> PackedInt32Array:
+	return town.ways().way(from, to)
 
 
 ## The way from where it is on the rails to a spot. False = none.
@@ -1724,7 +1693,7 @@ func _physics_process(_delta: float) -> void:
 func _tell(id: int, b: Body, said: Array) -> void:
 	var at := b.at()
 	var x := Players.looks(b)
-	if Game.people.has(id) and said.size() == 2 and said[1] == x and (said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15:
+	if Game.people.has(id) and said.size() == 2 and said[1] == x and (said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15 and Game.people.velocity(id).length() < 0.05:
 		return
 	said.resize(2)
 	said[0] = at

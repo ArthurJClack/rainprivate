@@ -46,7 +46,10 @@ const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
 const Hull := preload("res://src/vehicles/hull.gd")
-const EJECT := 17.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const EJECT := 14.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const BELT := 31.0                 # and that no belt does
+const CLICK := 4.0                 # s after sitting down until it is on. Leaning out with a gun takes it off
+const CAREFUL := 86                # of a hundred of the city's drivers wear one
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
@@ -113,6 +116,7 @@ class Row:
 		return Transform3D(Basis(q), at)
 
 var world: Origin
+var _level: Array[Row] = []        # put down flat, waiting for the ground under them
 var players: Players
 var rows: Dictionary = {}          # id -> Row
 var about: Dictionary = {}         # those of them that matter here and now: within WIDE of a player, or on their way
@@ -440,6 +444,9 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 	x[17] = r.windows
 	x[18] = NPC
 	x[19] = NPC if r.mate else 0
+	for s: int in r.riders:            # along for the ride: src/traffic/fares.gd
+		if s > 0 and s < 4:
+			x[18 + s] = int(r.riders[s])
 	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
@@ -543,7 +550,7 @@ func _seats() -> void:
 				r.windows |= PRIED
 				tugged.emit(r)
 			continue
-		if r.npc:                      # out with them
+		if r.npc and not fare(r, b.spot):      # out with them
 			r.npc = false
 			r.mate = false
 			r.pilot = null
@@ -586,6 +593,7 @@ func settings() -> void:
 	var r := mine()
 	if r != null and r.car != null:
 		var sim := String(Settings.value("driving/handling")) == "sim"
+		towing.help_back = bool(Settings.value("driving/trailer"))
 		Handling.apply(r.car, "sim" if sim else "arcade", bool(Settings.value("driving/auto_clutch")), bool(Models.row(r.model).abs))
 
 
@@ -630,6 +638,10 @@ func _near(dt: float) -> void:
 			_keep(r)
 	if wanted:
 		_make_closest(eyes)
+	if not _level.is_empty():
+		var r: Row = _level.pop_front()
+		if r.car != null and not _lie(r):
+			_level.append(r)
 	for r: Row in near_:
 		r.fresh += dt
 	_drift(dt)
@@ -677,7 +689,42 @@ func _drift(dt: float) -> void:
 			r.moved = 0.0
 
 
+## Host: whoever was put down flat stands as the ground does, before anyone sees a wheel in it and another in the air.
+## One that has ever driven or settled is never this level. False: ask again later.
+func _lie(r: Row) -> bool:
+	if not Net.is_host() or r.npc or r.pilot != null or r.trip != null or Models.bare(r.model) or absf(r.q.x) + absf(r.q.z) > 1e-6:
+		return true
+	var s: Dictionary = Models.row(r.model).shape
+	var b := Basis(r.q)
+	var at := world.from_world(r.at.x, r.at.y, r.at.z)
+	var low := at.y - float(s.ride)
+	var space := world.get_world_3d().direct_space_state
+	var g := PackedVector3Array()
+	for k: Vector3 in [Vector3(0, 0, -1.3), Vector3(0, 0, 1.3), Vector3(-0.3, 0, 0), Vector3(0.3, 0, 0)]:
+		var p := at + b * Vector3(k.x * float(s.width), 0, k.z)
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, low + 0.9, p.z), Vector3(p.x, low - 0.9, p.z), 1))
+		if h.is_empty():
+			return false               # the street isn't there yet
+		if not h.collider is StaticBody3D:
+			return true
+		g.append(h.position)
+	var up := (g[1] - g[0]).cross(g[3] - g[2]).normalized()
+	if up.y < 0.95 or up.y > 0.999999 and absf((g[0].y + g[1].y) * 0.5 - low) < 0.01:
+		return true
+	r.q = (Quaternion(Vector3.UP, up) * r.q).normalized()
+	at.y = (g[0].y + g[1].y) * 0.5
+	at += up * float(s.ride)
+	r.at.y = at.y                      # the floating origin does not move up and down
+	if r.car != null:
+		r.car.put(Transform3D(Basis(r.q), at))
+		r.car.asleep = true
+	_keep(r)
+	return true
+
+
 func _make(r: Row) -> void:
+	if not _lie(r):
+		_level.append(r)
 	var c: Car
 	if Models.bike(r.model):
 		var b := Bike.new()
@@ -937,6 +984,7 @@ func act(what: String) -> void:
 			if Models.row(r.model).shape.get("police", false):
 				r.windows = r.windows & ~BEACON | int({0: 64, 64: 96}.get(r.windows & BEACON, 0))
 		"window": r.windows ^= 1
+		"unhitch": towing.from_seat(r)
 		"engine":
 			if c.drivetrain.running:
 				c.engine_off()
@@ -1107,7 +1155,9 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
-				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
+				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
+				if fare(r, i):
+					best["fare"] = Models.fare(r.model)
 				if Models.bike(r.model):
 					best["bike"] = "PICK IT UP" if lies else "RIDE"
 	return best
@@ -1221,8 +1271,21 @@ func _break(r: Row, door: int) -> void:
 	bodywork.deal(r, Dents.shot(r.model, at, Vector3(-float(d.side), 0, 0), 2 + door))
 
 
+## Somebody drives it for a living, and this is a seat for those who pay.
+static func fare(r: Row, seat: int) -> bool:
+	return seat > 0 and r.npc and Models.fare(r.model) != ""
+
+
+## A place on a bus, or in the back of a cab. Next to its driver only once the back is full.
+func _free_fare(r: Row, seat: int) -> bool:
+	return fare(r, seat) and r.vel.length() < 0.6 and int(r.riders.get(seat, 0)) == 0 and seat < Models.seats(r.model).size() and Basis(r.q).y.y > 0.5 \
+		and not (seat == 1 and Models.fare(r.model) == "cab" and not (r.riders.has(2) and r.riders.has(3)))
+
+
 func vacant(id: int, seat: int) -> bool:
 	var r: Row = rows.get(id)
+	if r != null and fare(r, seat):
+		return _free_fare(r, seat)
 	return r != null and not Models.trailer(r.model) and (r.pulled == null or r.pulled.kind != Towing.DECK) and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null) and not (seat == 1 and r.mate)
 
 
@@ -1235,7 +1298,7 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	if Models.bike(r.model):
 		var on := astride(r.xf(), r.model, seat, w)
 		return {"at": on.at, "yaw": on.yaw, "vel": r.vel, "quick": 1.0}
-	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel,
+	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel, "fare": fare(r, seat),
 		"quick": 1.45 if r.shape != null and r.shape.part(int(p.door)) == Dents.Hang.OFF else 1.0}      # no door to open
 
 
@@ -1256,6 +1319,10 @@ static func astride(xf: Transform3D, model: String, seat: int, w: float) -> Dict
 static func seated(model: String, seat: int, w: float) -> Dictionary:
 	var list := Models.seats(model)
 	var s: Dictionary = list[clampi(seat, 0, list.size() - 1)]
+	if s.has("walk"):
+		var k := clampf(w * 4.0, 0.0, 3.999)
+		var on: PackedVector3Array = s.walk
+		return {"at": on[int(k)].lerp(on[int(k) + 1], fposmod(k, 1.0)), "yaw": lerpf(PI * 0.5, PI, clampf(k, 0.0, 1.0)) if k < 1.0 else PI * (1.0 - smoothstep(3.0, 3.9, k)), "door": s.door}
 	return {"at": (s.out as Vector3).lerp(s.at, smoothstep(0.3, 0.95, w)), "yaw": float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "door": s.door}
 
 
@@ -1266,7 +1333,7 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 		return {}
 	var list := Models.seats(r.model)
 	var other := seat + 1 if seat % 2 == 0 else seat - 1
-	for i: int in [seat, other]:
+	for i: int in ([seat, other] if not fare(r, seat) or int(list[seat].side) > 0 else [other, seat]):      # out of a cab on the curb's side
 		if i < 0 or i >= list.size():
 			continue
 		var p := (r.xf() if not Models.bike(r.model) else flat(r)) * (list[i].out as Vector3) + Vector3.UP * 0.12
@@ -1291,7 +1358,19 @@ func crashed(r: Row, l: Vector3) -> void:
 	if dv < EJECT or l.z < dv * 0.75 or r.pilot != null or r.riders.is_empty() and not r.npc:
 		return
 	var before := r.vel - Basis(r.q) * l
-	_threw(r, "glass", before * 0.6 + Vector3.UP * 2.2)
+	_threw(r, "glass" if dv >= BELT else "loose", before * 0.6 + Vector3.UP * 2.2)
+
+
+## Host: is there a belt on whoever sits there? Of the city's own drivers every screen knows.
+func belted(r: Row, seat: int) -> bool:
+	if Models.bike(r.model):
+		return false
+	var b: Body = players.bodies.get(int(r.riders.get(seat, 0)))
+	return b.sat >= CLICK if b != null else careful(r.id, seat)
+
+
+static func careful(id: int, seat: int) -> bool:
+	return posmod(hash([id, seat]), 100) < CAREFUL
 
 
 func _claims_off(from: int, d: Array) -> void:
@@ -1299,7 +1378,7 @@ func _claims_off(from: int, d: Array) -> void:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and String(d[1]) != "glass" or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and not String(d[1]) in ["glass", "loose"] or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1307,11 +1386,16 @@ func _claims_off(from: int, d: Array) -> void:
 	_off_with(r, String(d[1]), vel)
 
 
-## Host: everyone who was on it.
+## Host: everyone who was on it. why "loose": through the glass, but only those without a belt.
 func _off_with(r: Row, why: String, vel: Vector3) -> void:
+	var held := why == "loose"
+	if held:
+		why = "glass"
 	for seat: int in r.riders.keys():
+		if held and belted(r, seat):
+			continue
 		came_off.emit(r, int(r.riders[seat]), vel, why)
-	if r.npc:
+	if r.npc and not (held and belted(r, 0)):
 		var was := r.vel
 		r.vel = vel
 		bail(r)

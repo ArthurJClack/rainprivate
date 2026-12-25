@@ -152,7 +152,7 @@ func _parted(l: Towing.Link, why: String) -> void:
 		_strike(l, [[Hit.PING, 1.0, 0.5], [Hit.PANEL, 0.7, 1.5], [Hit.CLUNK, 0.6, 1.2]])
 	elif why in ["knock", "roll"]:
 		_strike(l, [[Hit.SHUNT, 0.9, 1.0], [Hit.PANEL, 0.8, 0.8]])
-	elif why == "":
+	elif why in ["", "seat"]:
 		_strike(l, [[Hit.CLUNK, 0.4, 1.0]])
 
 

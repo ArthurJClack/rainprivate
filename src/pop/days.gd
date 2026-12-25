@@ -19,6 +19,7 @@ class Step:
 	var with := -1                 # MEET: who
 	var to := Vector3.ZERO         # VIGIL: where they stand,
 	var face := Vector3.ZERO       #   and what they look at
+	var pose := -1                 #   the gesture they have there, -1 = hands folded
 
 var folk: Folk
 var walks: Walks
@@ -229,6 +230,8 @@ func _seat(act: int, here: Vector3, r: RandomNumberGenerator) -> int:
 
 
 func _corner(here: Vector3, r: RandomNumberGenerator) -> int:
+	if walks.corners > 1200:           # the whole city: round the block, wherever that is
+		return walks.corner_by(here, 90.0, 260.0, r)
 	for k in 12:
 		var i := r.randi() % walks.corners
 		var m := walks.at[i].distance_to(here)

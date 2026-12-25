@@ -37,6 +37,7 @@ signal shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine:
 signal swung(id: int, gun: String)
 signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow, plate (armor somebody wears)
 signal hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool)     # sure: the host's word, not our guess
+signal out_cold(id: int, by: int)    # host: knocked out by a fist
 signal back(id: int)               # on their feet again
 signal passed(at: Vector3, speed: float)       # a bullet went by close to the camera
 
@@ -69,6 +70,7 @@ var ear := Vector3.INF             # where bullets are heard passing, world; the
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
 var _react: Dictionary = {}        # data/anim/reactions.json
+var _rows: Dictionary = {}         # id -> [which blow of a row, tick]
 var _steady: Dictionary = {}       # host: id -> physics frame until which nothing makes them reel again
 
 
@@ -247,6 +249,7 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 
 func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
 	swung.emit(id, "" if g.is_empty() else b.arms.gun())
+	var hook := not b.arms.armed() and _in_a_row(id) % 3 == 2
 	var from := b.barrel()
 	var dir := b.aim_dir()
 	var side := dir.cross(Vector3.UP).normalized()
@@ -255,11 +258,54 @@ func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
 		var wall := _wall(from, to)
 		var t := targets.trace(from, to if wall.is_empty() else wall.at, seen, {id: true})
 		if not t.is_empty():
-			_land(id, int(t.id), int(t.zone), t.at, float(g.harm) * (1.8 if int(t.zone) == Targets.Zone.HEAD else 1.0), Net.is_host(), mine)
+			var harm := float(g.harm) * (1.8 if int(t.zone) == Targets.Zone.HEAD else 1.0)
+			if b.arms.armed():
+				_land(id, int(t.id), int(t.zone), t.at, harm, Net.is_host(), mine)
+			else:
+				_punch(id, int(t.id), int(t.zone), t.at, harm, hook, dir, mine)
 			struck.emit(t.at, -dir, "flesh", "blow", null)
 			return
 		if a == 0.0 and not wall.is_empty():
 			struck.emit(wall.at, wall.normal, wall.material, "blow", null)
+
+
+## Which blow of a row this is, from 0. Every screen counts the same way (person.gd swing()).
+func _in_a_row(id: int) -> int:
+	var was: Array = _rows.get(id, [-1, -100000])
+	var n := int(was[0]) + 1 if Clock.tick_count - int(was[1]) < float(_react.fists.row) / Clock.DT else 0
+	_rows[id] = [n, Clock.tick_count]
+	return n
+
+
+## A fist. Held up fists take most of one that comes from the front, and nobody is beaten to death on their feet: they go
+## out cold first.
+func _punch(by: int, id: int, zone: int, at: Vector3, amount: float, hook: bool, dir: Vector3, mine: bool) -> void:
+	var f: Dictionary = _react.fists
+	if hook:
+		amount *= float(f.hook)
+	var b := _body(id)
+	if b != null and b.guards() and -dir.dot(b.forward()) > float(f.front):
+		amount *= float(f.guard)
+		zone = Targets.Zone.ARM_L if zone == Targets.Zone.HEAD or zone == Targets.Zone.CHEST else zone
+	var w: Wounds = wounds.get(id)
+	var up := b != null and b.mode != Body.Mode.DOWN and b.mode != Body.Mode.RISE and b.mode != Body.Mode.RIDE
+	if not Net.is_host() or not up or w != null and w.down():
+		_land(by, id, zone, at, amount, Net.is_host(), mine)
+		return
+	if not hook:                       # only that one sends somebody reeling, or nobody would ever get to the third
+		_steady[id] = maxi(int(_steady.get(id, 0)), Engine.get_physics_frames() + 1)
+	var have := w.health if w != null else Wounds.FULL
+	_land(by, id, zone, at, minf(amount, maxf(have - float(f.least), 0.5)), true, mine)
+	w = wounds.get(id)
+	if w == null or w.down() or w.health >= float(f.cold):
+		return
+	w.spent()
+	var push := dir * Vector3(1, 0, 1)
+	if b.mode != Body.Mode.DOWN:
+		b.fall(push.normalized() * 1.5 + Vector3.UP * 0.4, float(f.out))
+	else:
+		b.stun = maxf(b.stun, float(f.out))
+	out_cold.emit(id, by)
 
 
 # ------------------------------------------------------------------------------------------------------------ flight
@@ -291,6 +337,7 @@ func _remember(_dt: float) -> void:
 				wounds.erase(id)
 				_down.erase(id)
 				_steady.erase(id)
+				_rows.erase(id)
 	for id: int in people:
 		var b: Body = people[id]
 		if not wounds.has(id):

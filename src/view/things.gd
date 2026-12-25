@@ -21,6 +21,7 @@ class Kind:
 	var all: PackedInt32Array      # numbers
 	var many: Array = []           # looks x levels of detail lists of MultiMesh; boxes: just one list
 	var looks := 0                 # models to pick from, 0 = drawn as boxes
+	var turn := Transform3D()      # the model against the boxes
 	var near := NEAR
 	var slot: Dictionary = {}      # number -> [which list, place in its MultiMeshes]
 	var reach := 100.0
@@ -102,7 +103,10 @@ static func pieces_of(row: Dictionary) -> Array:
 
 
 func _build(k: Kind) -> void:
-	k.looks = Kit.count("props", k.id)
+	var model := Kit.prop(k.id, k.row)
+	k.looks = Kit.count(model[0], model[1])
+	if k.looks > 0:
+		k.turn.basis = Basis(Vector3.UP, deg_to_rad(model[2]))
 	var worn := PackedInt32Array()     # how many there are of each look
 	worn.resize(maxi(k.looks, 1))
 	for i: int in k.all:
@@ -113,9 +117,9 @@ func _build(k: Kind) -> void:
 			list.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
 		k.many.append(list)
 	else:
-		k.near = NEAR * clampf(Kit.box("props", k.id, 0).size.length() / 1.6, 0.5, 2.0)
+		k.near = NEAR * clampf(Kit.box(model[0], model[1], 0).size.length() / 1.6, 0.5, 2.0)
 	for look in k.looks:
-		for level: Array in Kit.meshes("props", k.id, look):
+		for level: Array in Kit.meshes(model[0], model[1], look):
 			var list: Array[MultiMesh] = []
 			for s: Array in level:
 				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), s[1] != "glass" and s[1] != "ink"))
@@ -201,7 +205,7 @@ func update(delta: float, eye: Vector3) -> void:
 		var k: Kind = by_id.get(props.list[i][0])
 		if k != null and k.slot.has(i):
 			var l: Props.Live = props.live.get(i)
-			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _local(props.place(i)))
+			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _still(i))
 	_fly(delta)
 	_spray(delta, eye)
 	Cost.end(&"things", t0)
@@ -220,9 +224,15 @@ func _local(t: Transform3D) -> Transform3D:
 	return Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
 
 
+## Something without a body: where it was put, or on the car it is tied down on.
+func _still(i: int) -> Transform3D:
+	var on: Variant = props.ties.drawn(i) if props.ties.on.has(i) else null
+	return on if on != null else _local(props.place(i))
+
+
 func _lay(k: Kind, at: Array, xf: Transform3D) -> void:
 	for mm: MultiMesh in k.many[at[0]]:
-		mm.set_instance_transform(at[1], xf)
+		mm.set_instance_transform(at[1], xf * k.turn)
 
 
 func _put_down(k: Kind, eye: Vector3) -> void:
@@ -237,7 +247,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var h: Vector3 = props.home[i].origin
 		if i >= props.spares and props.broken(i):
 			continue
-		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i)
+		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i) or props.ties.on.has(i)
 		if known:
 			h = props.place(i).origin
 		var dx := h.x - ex
@@ -247,7 +257,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var f := props.flags(i) if known or props._guess.has(i) else 0
 		if f & (Props.F.BROKEN | Props.F.AWAY) != 0:
 			continue
-		var xf := _local(props.home[i] if not known else props.place(i))
+		var xf := _local(props.home[i]) if not known else _still(i)
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
 		var list := 0

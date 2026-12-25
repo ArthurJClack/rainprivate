@@ -64,6 +64,8 @@ func _go() -> void:
 			var d: float = Vector2(x.at.x - me.at().x, x.at.z - me.at().z).length()
 			near += int(d < Traffic.ROUND_US)
 			far += int(d > Traffic.ROUND_US + 400.0 and x.duty == 0)
+		_lying(name, me)
+		_drawn(name)
 		var astray := 0                # drawn in the shifted space, so whatever holds them has to stay in the middle of it
 		for n: Node3D in [play.fleet, play.people, play.things, play.rain, play.beacons]:
 			astray += int(n.position != Vector3.ZERO)
@@ -79,6 +81,45 @@ func _go() -> void:
 	for map: String in ["waterfront", "halloway"]:
 		_clear(map)
 	done("CITY LIFE")
+
+
+## Whoever is parked about here has all four wheels on the ground, also where it slopes.
+func _lying(name: String, me: Body) -> void:
+	var n := 0
+	var off := 0
+	var worst := 0.0
+	var space: PhysicsDirectSpaceState3D = play.world.get_world_3d().direct_space_state
+	for r: Cars.Row in play.cars.near_:
+		if r.npc or r.pilot != null or r.trip != null or Cars.Models.bare(r.model) or r.car == null or r.at.distance_to(me.at()) > 90.0:
+			continue
+		var s: Dictionary = Cars.Models.row(r.model).shape
+		var gap := 0.0
+		for z: float in [-1.3, 1.3]:
+			var p: Vector3 = play.world.from_world(r.at.x, r.at.y, r.at.z) + Basis(r.q) * Vector3(0, -float(s.ride), z)
+			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.8, p + Vector3.DOWN * 0.9, 1))
+			if not h.is_empty() and h.collider is StaticBody3D:
+				gap = maxf(gap, absf(h.position.y - p.y))
+		n += 1
+		off += int(gap > 0.10)
+		worst = maxf(worst, gap)
+	check(off <= n / 20, "%s: %d parked cars stand on the ground (%d not, worst %.2f m)" % [name, n, off, worst])
+
+
+## A MultiMesh pays for every instance it may draw, there or not: as many as there are, and everyone at their own place.
+func _drawn(name: String) -> void:
+	var lost := 0
+	var spare := 0
+	var n := 0
+	for m: Dictionary in play.fleet._many.values():
+		spare += (m.mesh as MultiMesh).visible_instance_count - (m.who as Array).size()
+		for i in (m.who as Array).size():
+			n += 1
+			lost += int(int(play.fleet._slots[m.who[i]][1]) != i)
+	var crowd: Node3D = play.people.crowd
+	spare += (crowd._many as MultiMesh).visible_instance_count - crowd._there.size()
+	for i: int in crowd._there.size():
+		lost += int(int(crowd._there[i].place) != i or int(crowd._there[i].slot) < 0)
+	check(n > 20 and lost == 0 and spare == 0, "%s: %d cars and %d people drawn far off (%d misplaced, %d for nothing)" % [name, n, crowd._there.size(), lost, spare])
 
 
 func _clear(map: String) -> void:

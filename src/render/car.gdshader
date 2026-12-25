@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // A car's body, inside and out. COLOR = linear color of anything that isn't paint. UV2 = (what it is, roughness):
 // 0 paint, 1 plain, 2 metal, 3 headlamp, 4 tail lamp and brake, 5 left and 6 right signal, 7 reversing lamp, 8 the dials
-// (UV over both), 9 third brake lamp, 10 stripes: paint when `stripe` is black.
+// (UV over both), 9 third brake lamp, 10 stripes: paint when `stripe` is black, 11 a mirror.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/dents.gdshaderinc"
 
@@ -74,7 +74,7 @@ void fragment() {
 	float shine = 0.0;
 	METALLIC = 0.0;
 	SPECULAR = 0.4;
-	bool coat = what < 0.5 || what > 9.5;
+	bool coat = what < 0.5 || what > 9.5 && what < 10.5;
 	vec3 where = rest + part_at;
 	if (crumpled > 0.02) {                               // creases
 		vec3 f = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
@@ -146,6 +146,30 @@ void fragment() {
 			c = mix(vec3(0.012), seen.rgb * 0.75, seen.a);
 		}
 		rough = 0.5;
+	} else if (what > 10.5) {
+		// Behind us: the street, what stands along it and the sky. Not the real ones, but where they would be. A mirror is set for
+		// whoever drives and bulges a little, so what it shows goes by the place on the glass (UV, -0.5 .. 0.5).
+		vec3 back = vec3(UV.x * 0.9, UV.y * 0.42 + 0.05, 1.0);
+		vec3 r = normalize((MODEL_MATRIX * vec4(back, 0.0)).xyz);
+		vec3 here = MODEL_MATRIX[3].xyz;
+		float house = (atan(r.x, r.z) + (here.x + here.z) * 0.004) * 9.0;
+		float top = 0.09 + 0.20 * h21(vec2(floor(house), 3.0)) + abs(back.x) * 0.35 - 0.10 * smoothstep(0.12, 0.0, abs(back.x + 0.05));
+		if (back.y > top) {
+			c = vec3(0.62);
+			METALLIC = 1.0;
+			rough = 0.04;
+			NORMAL = normalize((VIEW_MATRIX * vec4(r, 0.0)).xyz + VIEW);
+		} else if (back.y > 0.0) {
+			float windows = step(0.35, fract(house * 5.0)) * step(0.4, fract(back.y * 30.0));
+			c = mix(vec3(0.05, 0.047, 0.045), vec3(0.17, 0.12, 0.10), h21(vec2(floor(house), 8.0))) * (1.0 - 0.45 * windows);
+			rough = 0.7;
+		} else {
+			float beside = back.x / max(-back.y, 0.004) * 1.2;      // m to the right on the ground
+			c = vec3(0.055, 0.057, 0.06);
+			c = mix(c, vec3(0.42, 0.27, 0.035), step(abs(beside + 1.9), 0.10));
+			c = mix(c, vec3(0.19, 0.19, 0.18), step(3.0, beside) + step(beside, -7.0));
+			rough = 0.8;
+		}
 	} else if (what > 8.5) {
 		shine = extra.z * 4.0;
 	}

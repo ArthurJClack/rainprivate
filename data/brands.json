@@ -4,8 +4,8 @@
 		"_schema": "When the businesses above have each opened three times, the rest get a name from here: a word and a kind that fits the lot. No two alike.",
 		"words": ["ALDERBROOK", "TIDEWATER", "HARLAN", "MOSSY", "CASCARA", "BELLWETHER", "OSPREY", "PEARL", "DRIFTWOOD", "GRANITE", "HOLLOW HILL", "KESTREL", "ANCHOR", "NORTHWAY", "SALAL", "COPPER", "TAMSIN", "ROWAN", "FERN", "LANTERN", "HALYARD", "MARLOWE", "GREYLAG", "SOUTHWIND", "CEDAR", "PILOT", "VESPER", "WICKER", "ORLOV", "NAKATA", "DELACRUZ", "BRANDVOLD", "PHAM", "OKAFOR", "LINDQUIST", "ABERNATHY"],
 		"kinds": {
-			"shop": ["HARDWARE", "RECORDS", "PAWN", "TACKLE", "BOOKS", "OUTFITTERS", "LIQUOR", "SHOES", "TAILOR", "PHARMACY", "PHOTO", "GROCERY", "VACUUM & SEWING", "LAUNDRY"],
-			"cafe": ["COFFEE", "BAKERY", "DINER", "NOODLES", "TERIYAKI", "PHO", "DELI", "DONUTS"],
+			"shop": ["HARDWARE", "RECORDS", "PAWN", "TACKLE", "BOOKS", "OUTFITTERS", "LIQUOR", "SHOES", "TAILOR", "PHARMACY", "PHOTO", "GROCERY", "VACUUM & SEWING", "LAUNDRY", "BARBER SHOP", "ARCADE", "TOYS", "RADIO & TV", "PETS", "FLOWERS", "TATTOO", "GYM", "FURNITURE", "CLINIC", "GALLERY", "FISH MARKET"],
+			"cafe": ["COFFEE", "BAKERY", "DINER", "NOODLES", "TERIYAKI", "PHO", "DELI", "DONUTS", "ICE CREAM", "SUSHI", "PIZZA"],
 			"bar": ["TAVERN", "TAPROOM", "LOUNGE", "ALE HOUSE", "CARDROOM"],
 			"hotel": ["HOTEL", "INN", "ROOMS"],
 			"offices": ["BUILDING", "TRUST", "INSURANCE", "LEGAL", "ENGINEERING", "MARITIME"],

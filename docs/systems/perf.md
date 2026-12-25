@@ -10,3 +10,11 @@ graphics card it can't judge frame rate or draws and says so; it still checks th
 - `bake/test_road.gd` makes the road: 10 km, villages, woods, side roads, always the same. It is a normal map called `proving`.
 - `vehicles/proving_car.gd` is a plain four-ray car and `vehicles/road_driver.gd` drives it down a route. It only
   loads the road the way a car does; the real car simulation takes its place in 1.4.
+
+`godot --path . res://tools/perf/weigh.tscn -- [place ...]` says what a frame is made of: triangles on screen and in the sun's shadows, and
+which things they belong to, heaviest first. Counts, not milliseconds, so it works without a graphics card. The whole city is about 2.2 million.
+
+- A `MultiMesh` draws every instance it has room for, a size of zero included: set `visible_instance_count` and keep the ones in use at
+  the front, the way `src/view/fleet.gd` and `crowd.gd` do (whoever is last takes the place of whoever leaves). Leaving that out once
+  cost 29 of 31 million triangles.
+- Cars are whole within 45 m, simple up to 150 m, and simpler still and without a shadow beyond (`CarMesh.far_of`, `tiny_of`).

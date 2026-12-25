@@ -168,6 +168,14 @@ func _crawls(me: Body) -> void:
 	await get_tree().create_timer(0.4).timeout
 	play.combat.strike(id, 2, b.at() + Vector3.UP, 78.0, 1)
 	await _until(func() -> bool: return b.mode == Body.Mode.DOWN, 1.0)
+	for n in 90:
+		await get_tree().physics_frame
+		if b.mode != Body.Mode.DOWN or b.velocity.length() < 0.05 and n > 45:
+			break
+	await get_tree().create_timer(0.15).timeout
+	if b.mode == Body.Mode.DOWN:
+		var seen := Game.people.position(id, Clock.tick_count + 60)
+		check(Vector3(seen[0], seen[1], seen[2]).distance_to(b.at()) < 0.1, "and nobody sees them slide away while they lie still (%.2f m)" % Vector3(seen[0], seen[1], seen[2]).distance_to(b.at()))
 	var from := b.at()
 	var low := 0
 	var stood := 0

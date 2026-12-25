@@ -614,8 +614,8 @@ func prep_substeps(wheels: Array) -> void:
 		if _dp[slot * 5] == DT_ACTIVE:
 			_active_params(slot)
 	# A transfer case locks two axles together; with the lever holding one of them it wound the other round by itself
-	# and a parked truck crept off. Pulling the lever lets go of it.
-	if _dp[D_CENTER * 5] == DT_LOCKED and _ai_hb > 0.1:
+	# and a parked truck crept off. Pulling the lever lets go of it, standing or nearly: on the move it stays the locked truck it is.
+	if _dp[D_CENTER * 5] == DT_LOCKED and _ai_hb > 0.1 and _ai_v < 4.0:
 		_dp[D_CENTER * 5] = DT_OPEN
 
 

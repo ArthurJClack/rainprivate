@@ -12,6 +12,8 @@ const SkyView := preload("res://src/view/sky.gd")
 const District := preload("res://src/world/district.gd")
 const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
+const StandsView := preload("res://src/view/stands_view.gd")
+const Stands := preload("res://src/world/stands.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -144,6 +146,9 @@ var pieces: ScrapView
 var earth: StashView = null
 var graves: MemorialView = null
 var puddles: LiquidView = null
+var stands: Stands = null          # food carts and street musicians
+var open_air: StandsView = null    # and what they look like
+var _stand: Stands.Stand = null    # the one we could buy from
 var jets: HoseView = null          # water in the air
 var doors: Doors = null            # null: none on this map
 var strays: Strays
@@ -192,6 +197,10 @@ var interiors: Interiors = null    # the rooms behind the front doors
 var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
 var hoses: Node = null             # fire engines
+var fares: Node = null             # the bus, and cabs
+var _grabs := 0.0                  # s the button was held over a musician's case
+var _cab := 0                      # one we could wave down
+var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -270,6 +279,8 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	if town != null:
+		fleet.roads(town.graph)
 	tows = TowView.new()
 	tows.world = world
 	tows.cars = cars
@@ -383,6 +394,7 @@ func _ready() -> void:
 	guns.impacts.watch(liquids, weather)
 	things = Things.new()
 	things.world = world
+	tows.props = props
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
@@ -410,6 +422,11 @@ func _ready() -> void:
 		jets.hoses = hoses
 		jets.fleet = fleet
 		world.add_child(jets)
+	if stands != null:
+		open_air = StandsView.new()
+		open_air.world = world
+		open_air.stands = stands
+		world.add_child(open_air)
 	if stashes != null:
 		earth = StashView.new()
 		earth.world = world
@@ -594,6 +611,7 @@ func _process(delta: float) -> void:
 		return
 	if minds != null:
 		_converse(me)
+	_ride_along(delta, me)
 	_tell_story(delta, me)
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
@@ -681,6 +699,8 @@ func _process(delta: float) -> void:
 	puddles.update(delta, cam.position)
 	if jets != null:
 		jets.update(delta, cam.position)
+	if open_air != null:
+		open_air.update(delta, cam.position, 1.0 - weather.daylight)
 	if earth != null:
 		earth.update()
 	graves.update()
@@ -874,7 +894,8 @@ func _converse(me: Body) -> void:
 	_fingers(me)
 	var best := 0
 	var least := Minds.TALK_FAR if _talk != 0 else 2.6
-	if not Controls.phone and me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
+	_at_stand(get_process_delta_time(), me)
+	if _stand == null and not Controls.phone and me.mode in [Body.Mode.GROUND, Body.Mode.REST] and me.arms.raised <= 0.0 and not me.aiming and me.holds == 0 and me.health > 0.0:
 		var at := me.at()
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
@@ -1141,6 +1162,83 @@ func _choose(me: Body) -> void:
 				controls.slot = slot
 	if Controls.hit("wheel"):
 		controls.wheel_at = Vector2.ZERO
+
+
+## The food cart or the musician in front of us: E buys or tips, held it takes what is in the case.
+func _at_stand(delta: float, me: Body) -> void:
+	_stand = null
+	if stands != null and _talk == 0 and _dip.is_empty() and me.prompt() == "" and me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0 and not Controls.phone and me.choices().is_empty() and not me.arms.armed():
+		var s: Stands.Stand = stands.by(me.at())
+		if s != null and ((s.at - me.at()) * Vector3(1, 0, 1)).normalized().dot(Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))) > 0.45:
+			_stand = s
+	if _stand == null:
+		_grabs = 0.0
+		return
+	if _stand.prop >= 0:
+		if Controls.hit("use"):
+			stands.buy(_stand)
+			controls.nod(1)
+	elif Controls.held("use"):
+		_grabs += delta
+		if _grabs > 0.9 and _stand.tips > 0:
+			_grabs = -9.0
+			stands.take(_stand)
+	else:
+		if _grabs > 0.0 and _grabs < 0.35:
+			stands.buy(_stand)
+			controls.nod(1)
+		_grabs = 0.0
+
+
+## On the bus or in a cab, and waving one down.
+func _ride_along(delta: float, me: Body) -> void:
+	_cab = 0
+	if fares == null:
+		return
+	var ground := me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0
+	if ground and _near == 0 and _talk == 0 and _whom == 0 and me.choices().is_empty() and not me.arms.armed() and (police == null or int(police.me.heat) == 0):
+		_cab = fares.in_sight(me.at() + Vector3.UP * me.eye(), -cam.global_basis.z)
+	if _stand != null:
+		_cab = 0
+	if _cab != 0 and Controls.hit("use"):
+		fares.wave(_cab)
+		controls.nod(1)
+	fares.head_for(lookout.goal())
+	fares.dark = maxf(float(fares.dark) - delta, 0.0)
+	_hold_on = _hold_on + delta if fares.can_skip() and Controls.held("use") else 0.0
+	if _hold_on > 0.8:
+		_hold_on = -9.0
+		fares.skip()
+	var meter: Array = fares.cab
+	hud.fare.tell(delta, int(meter[2]) if not meter.is_empty() and int(meter[1]) != fares.S.THERE else -1, float(meter[3]) if not meter.is_empty() else 0.0, float(fares.dark))
+
+
+func _fare_prompts(list: Array, me: Body) -> void:
+	var add := func(act: String, text: String, hold: bool = false, at: Vector2 = Vector2.INF) -> void: list.append({"act": act, "text": text, "hold": hold, "at": at})
+	if _cab != 0:
+		var at := fleet.drawn(_cab).origin + Vector3.UP * 1.3
+		if not cam.is_position_behind(at):
+			add.call("use", "WAVE THE CAB DOWN", false, cam.unproject_position(at))
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE and me.way_t >= 1.0 else null
+	if r == null or not Cars.fare(r, me.spot):
+		return
+	var meter: Array = fares.cab
+	if not meter.is_empty() and lookout.goal() == Vector3.INF and not hud.big.visible:
+		add.call("map", "WHERE TO")
+	if fares.can_skip() and (_seated < 14.0 or Controls.held("wheel") or _hold_on > 0.0):
+		list.append({"act": "use", "text": "SKIP THE RIDE", "hold": true, "fill": clampf(_hold_on / 0.8, 0.0, 1.0), "at": Vector2.INF})
+	if r.vel.length() > 0.9 and me.wire >= 0.0 and (_seated < 14.0 or Controls.held("wheel")):
+		add.call("enter", "PULL OVER" if not meter.is_empty() else "RING THE BELL")
+	elif r.vel.length() <= 0.9 and (_seated < 8.0 or not meter.is_empty() and int(meter[1]) == fares.S.THERE):
+		add.call("enter", "GET OUT")
+
+
+func _stand_prompts(list: Array) -> void:
+	var over := world.from_world(_stand.front().x, _stand.at.y + (1.15 if _stand.prop >= 0 else 0.5), _stand.front().z)
+	var at := cam.unproject_position(over) if not cam.is_position_behind(over) else Vector2.INF
+	list.append({"act": "use", "text": "%s FOR $%d" % [_stand.row.name, int(_stand.row.price)], "hold": false, "at": at})
+	if _stand.prop < 0 and _stand.tips > 0:
+		list.append({"act": "use", "text": "TAKE $%d OUT OF THE CASE" % _stand.tips, "hold": true, "fill": clampf(_grabs / 0.9, 0.0, 1.0), "at": Vector2.INF})
 
 
 ## The first hour on screen, and help with what is being done for the first time.
@@ -1482,6 +1580,9 @@ func _tell_car(delta: float, me: Body) -> void:
 		var bike := Cars.Models.bike(r.model)
 		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
+		var hook := cars.towing.seat_word(r)
+		if hook == "HITCH" or hook != "" and Controls.held("wheel"):
+			add.call("unhitch", hook)
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
@@ -1504,8 +1605,12 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("wheel", "MORE", true)
 		if Life.trouble(r) != "" and not Controls.held("wheel"):
 			add.call("wheel", {"fuel": "NOTHING IN THE TANK. HELP", "battery": "THE BATTERY IS DEAD. HELP", "flat": "A FLAT AND NO SPARE. HELP"}[Life.trouble(r)], true)
-	elif controls.riding and _seated > 1.5 and _seated < 7.0:
+	elif controls.riding and _seated > 1.5 and _seated < 7.0 and not (cars.rows.has(me.ride) and Cars.fare(cars.rows[me.ride], me.spot)):
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
+	if fares != null:
+		_fare_prompts(list, me)
+	if _stand != null:
+		_stand_prompts(list)
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
 	if more.is_empty() and rounds != null:
