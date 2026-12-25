@@ -24,7 +24,7 @@ var car: Car
 var beam: SpotLight3D = null
 var _parts: Dictionary
 var _paint := ShaderMaterial.new()
-var _wheels: Array[MeshInstance3D] = []
+var _wheels: Array[Node3D] = []
 var _doors: Array[Node3D] = []
 var _panes: Array = []             # the window of each door,
 var down: Dictionary = {}          #   door -> frame somebody last leaned out of it
@@ -81,7 +81,10 @@ func setup(p_row: Cars.Row) -> void:
 		_doors.append(hinge)
 	_open.resize(_doors.size())
 	for i in 4:
-		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
+		var wheel := wheel_of(row.model, i / 2)
+		if wheel != null:
+			add_child(wheel)
+		_wheels.append(wheel if wheel != null else _piece(_parts.wheels[i / 2], _plain, self))
 	if Kit.count("cabins", row.model) > 0:
 		var cabin := Kit.node("cabins", row.model, 0, {}, false, CLOSE)
 		Lamplight.touch(cabin)
@@ -93,6 +96,12 @@ func setup(p_row: Cars.Row) -> void:
 	else:
 		_rim = _piece(_parts.rim.mesh, _plain, self)
 	_rim.position = _parts.rim.at
+
+
+## A wheel of that car, axle: 0 front, 1 rear. null: there is no model of it.
+static func wheel_of(model: String, axle: int) -> Node3D:
+	var looks := Kit.count("wheels", model)
+	return Kit.node("wheels", model, mini(axle, looks - 1), {}, true, CLOSE) if looks > 0 else null
 
 
 ## src/view/car_life_view.gd: how dark the glass is, what it drove through, and whom it hit.

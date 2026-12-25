@@ -32,6 +32,11 @@ LOOKS = {
     "longliner": ("2c3032", "44494c", VINYL, "2c3a4a", None, "square", "", "driver", "buttons", "none", "round", "bus", ["bus"]),
     "hookline": ("383a3c", "474a4c", VINYL, "3c3e42", None, "square", "", "bench", "column", "dial", "slats", "two", ["clipboard", "gloves", "beacon", "cup"]),
     "lifeline": ("44484a", "54595c", VINYL, "3a4a5c", None, "square", "", "captain", "column", "dial", "slats", "airbag", ["medic", "clipboard"]),
+    "patrol_suv": ("222426", "2c2e30", VINYL, "2a2c30", None, "square", "", "captain", "auto", "cassette", "slats", "airbag", ["police"]),
+    "patrol_slick": ("1c1e20", "26282a", FABRIC, "26282c", None, "round", "", "lounge", "column", "cassette", "slats", "airbag", ["police"]),
+    "fareway": ("222325", "303234", VINYL, "1e1f22", None, "round", "", "lounge", "column", "cassette", "slats", "airbag", ["taxi", "fir", "cup"]),
+    "bulwark": ("34383a", "42474a", VINYL, "2c3034", None, "square", "", "captain", "column", "dial", "slats", "two", ["vault", "clipboard", "cup"]),
+    "hosewright": ("2c3032", "3c4043", VINYL, "26282c", "8a1c18", "square", "", "captain", "column", "none", "round", "bus", ["fire", "gloves"]),
 }
 
 
@@ -598,6 +603,8 @@ def clutter(k, c, look):
             medic(k, c)
         elif what == "bus":
             bus(k, c)
+        elif what in EXTRA:
+            EXTRA[what](k, c)
 
 
 def handset(k, at, turn=(0, 0, 0)):
@@ -782,6 +789,130 @@ def bus(k, c):
         k.box((.05, .035, .010), (0, .055 - i * .048, .018), BLACK.shade(1.8), bevel=.003, fine=2)
         k.text(t, .020, (0, .055 - i * .048, .0242), glow(col, .8), font=SANS, depth=0, fine=1)
     k.pop()
+
+
+def wall(k, c, z, mat, window, bars=0, glass=None):
+    """What parts the front from the back: a panel up to the window, a frame along the roof, something in it one sees through."""
+    y, w, top = c.floor, c.w * .94, c.high - .10
+    wt = w * (.82 if not c.shape.get("boxy") else .96)
+    k.cut([(-w, y + .06), (w, y + .06), (w, window), (-w, window)], .016, (0, 0, z), mat, bevel=.002)
+    k.tube([(-w, window, z), (-wt, top, z), (wt, top, z), (w, window, z)], .014, CAST, 8)
+    k.tube([(-w, window, z), (w, window, z)], .013, CAST, 8)
+    if glass:
+        k.cut([(-w + .01, window), (w - .01, window), (wt - .01, top), (-wt + .01, top)], .006, (0, 0, z), glass, bevel=0)
+    for i in range(1, bars):
+        q = -1 + 2 * i / bars
+        k.tube([(w * q, window, z), (wt * q, top, z)], .006, STEEL, 5, fine=0 if i % 2 == 0 else 1)
+    return w, wt, top
+
+
+def taxi(k, c):
+    """A meter that runs, a wall with a slot for the money, whose cab it is, a sticker about shoes."""
+    y, z = c.floor, c.me[2]
+    k.push((.02, c.T + .035, c.E - .05), (-12, 0, 0))
+    k.box((.19, .075, .09), (0, 0, -.03), BLACK, bevel=.006)
+    k.box((.150, .034, .002), (0, .008, .016), PLASTIC.of("200806"), bevel=0, fine=2)
+    k.text("3.50", .024, (.028, .008, .0175), glow("ff3a20", 1.4), font=SANS, depth=0, fine=2)
+    k.text("FARE", .008, (-.050, .008, .0175), glow("ff3a20", .8), font=SANS, depth=0, fine=1)
+    for i in range(4):
+        k.box((.020, .009, .004), (-.054 + i * .036, -.024, .016), [PLASTIC.of("2a8a4a"), WHITE, WHITE, PLASTIC.of("b8281c")][i], bevel=.001, fine=1)
+    k.pop()
+    handset(k, (.02, y + .33, c.E + .075), (-24, 0, 0))
+    zw = z + .50
+    w, wt, top = wall(k, c, zw, VINYL.of("26272a"), y + .62, 0, GLASS)
+    k.box((.24, .10, .05), (0, y + .66, zw), STEEL, bevel=.006)
+    k.box((.19, .035, .056), (0, y + .67, zw), BLACK, bevel=.002, fine=2)
+    k.text("PAY HERE", .014, (0, y + .632, zw + .0265), BLACK, font=SANS, depth=0, fine=1)
+    # Towards the back seat: the license, the rates.
+    for i, (x, wide, high, m) in enumerate(((-.30, .13, .17, WHITE), (.32, .17, .21, PAINT.of("f0c21c")))):
+        k.box((wide, high, .004), (x, y + .80, zw + .008), m, bevel=.001)
+        if i == 0:
+            k.box((.055, .065, .001), (x - .028, y + .835, zw + .0106), PAINT.of("6a7a8a"), bevel=0, fine=1)
+            k.cyl(.016, .001, (x - .028, y + .842, zw + .0116), PAINT.of("8a6248"), (90, 0, 0), sides=10, bevel=0, fine=1)
+            for q in range(4):
+                k.box((.10 - q * .012, .006, .001), (x, y + .785 - q * .016, zw + .0106), BLACK, bevel=0, fine=1)
+            k.text("4417", .020, (x + .030, y + .84, zw + .0106), PAINT.of("a8241c"), font=SANS, depth=0, fine=1)
+        else:
+            k.text("RATES", .024, (x, y + .872, zw + .0106), BLACK, font=WIDE, depth=0, fine=1)
+            for q, t in enumerate(("FLAG DROP  $3.50", "PER MILE  $2.70", "WAITING  50c/MIN", "PUDDLES ON SEAT  $20")):
+                k.text(t, .0085, (x, y + .838 - q * .022, zw + .0106), BLACK, font=SANS, depth=0, fine=1)
+    k.box((.36, .12, .10), (-c.me[0], c.T + .02, c.E - .13), CARD.of("d8c8a0"), (0, 8, 0), bevel=.002, fine=2) if c.E - c.cowl > .30 else None
+
+
+def vault(k, c):
+    """The back of an armored truck: steel shelves with sacks and boxes of coin, a seat for whoever sits with it."""
+    y, w = c.floor, c.w * .95
+    a, b = c.me[2] + .52, c.rear - .10
+    grey = PAINT.of("7c8480")
+    k.box((w * 2, .012, b - a), (0, y + .012, (a + b) / 2), STEEL.of("6a6e70"), bevel=0)
+    wl, wt, top = wall(k, c, a, grey, y + .80, 14, GLASS)
+    k.box((.30, .10, .05), (.1, y + .70, a), STEEL, bevel=.004)
+    r = k.r
+    for lvl in range(3):
+        yy = y + .10 + lvl * .42
+        k.box((.44, .020, b - a - .10), (-w + .23, yy, (a + b) / 2), STEEL, bevel=.002)
+        k.box((.018, .06, b - a - .10), (-w + .45, yy + .025, (a + b) / 2), STEEL, bevel=.002)
+        z = a + .20
+        while z < b - .22:
+            kind = (lvl + int(z * 7)) % 3
+            if kind == 0:
+                k.soft((.30, .24, .24), (-w + .23, yy + .125, z), CLOTH_SACK, (0, r.uniform(-20, 20), 0), .4, .5, n=6)
+                k.cyl(.035, .06, (-w + .23, yy + .255, z), CLOTH_SACK, sides=8, bevel=.01, fine=2)
+                k.box((.10, .08, .002), (-w + .385, yy + .12, z), WHITE, (0, 90, 0), bevel=0, fine=1)
+                z += .28
+            elif kind == 1:
+                k.box((.34, .15, .24), (-w + .23, yy + .086, z), PLASTIC.of("2f4a6a"), bevel=.008)
+                k.box((.36, .020, .26), (-w + .23, yy + .165, z), PLASTIC.of("2f4a6a").shade(.8), bevel=.004)
+                k.box((.03, .03, .03), (-w + .41, yy + .15, z), PLASTIC.of("c8281c"), bevel=.003, fine=1)
+                z += .30
+            else:
+                for q in range(3):
+                    k.box((.30, .06, .16), (-w + .22, yy + .042 + q * .063, z), CARD, (0, r.uniform(-4, 4), 0), bevel=.002, fine=0 if q == 0 else 2)
+                z += .22
+    for lvl in range(3):
+        k.tube([(-w + .45, y + .05, a + .06 + lvl * (b - a - .12) / 2), (-w + .45, y + 1.30, a + .06 + lvl * (b - a - .12) / 2)], .014, STEEL, 6)
+    # A dolly strapped to the other side, and the jump seat.
+    k.box((.04, .42, .40), (w - .03, y + .72, a + .34), VINYL.of("2c3034"), bevel=.012)
+    k.box((.38, .06, .38), (w - .20, y + .44, a + .34), VINYL.of("2c3034"), bevel=.016)
+    for s in (-1, 1):
+        k.tube([(w - .10, y + .06, b - .42 + s * .18), (w - .06, y + 1.20, b - .42 + s * .18)], .015, PAINT.of("b8281c"), 8)
+        k.cyl(.10, .05, (w - .12, y + .11, b - .42 + s * .23), RUBBER, (90, 0, 0), sides=16, bevel=.012)
+    for q in (.30, .62, .94):
+        k.tube([(w - .085, y + q, b - .60), (w - .085, y + q, b - .24)], .011, PAINT.of("b8281c"), 6)
+    k.box((.22, .012, .40), (w - .22, y + .06, b - .42), STEEL, bevel=.002)
+
+
+def fire(k, c):
+    """The crew's bench behind the two in front: air bottles in the backrests, helmets on hooks, a map box, headsets."""
+    y, w = c.floor, c.w * .95
+    top = c.high - .12
+    handset(k, (.05, c.T - .16, c.E + .05), (-14, 0, 0))
+    k.box((.34, .34, .40), (0, y + .18, c.E + .36), CAST, bevel=.008)
+    for i in range(4):
+        k.box((.052, .24, .30), (-.105 + i * .070, y + .44, c.E + .36), PLASTIC.of(("b8281c", "e0b020", "2f6288", "e8e4dc")[i]), (-6, 0, 0), bevel=.003)
+    for i in range(6):
+        k.box((.030, .016, .018), (-.10 + i * .040, y + .356, c.E + .175), (PAINT.of("a8241c"), WHITE)[i % 2], bevel=.002, fine=2)
+    zb = c.me[2] + 1.42
+    if zb < c.rear - .2:
+        for x in (-w * .72, -w * .25, w * .25, w * .72):
+            k.soft((.44, .10, .42), (x, y + .42, zb - .20), VINYL.of("26282c"), puff=.12, round_=.35, n=6)
+            for s in (-1, 1):
+                k.soft((.12, .62, .10), (x + s * .15, y + .78, zb + .02), VINYL.of("26282c"), puff=.12, round_=.35, n=5)
+            k.cyl(.070, .46, (x, y + .74, zb + .03), PAINT.of("e0b020"), sides=16, bevel=.03)
+            k.cyl(.020, .05, (x, y + .50, zb + .03), CHROME, sides=8, fine=2)
+            for q in (.62, .86):
+                k.box((.155, .03, .15), (x, y + q, zb + .03), BLACK, bevel=.004, fine=2)
+            k.push((x, y + 1.22, zb + .05), (18, 0, 0))
+            k.lathe([(.17, -.02), (.165, 0), (.125, .012), (.118, .06), (.085, .115), (0, .135)], (0, 0, 0), PAINT.of("1c1c1e" if abs(x) > w * .5 else "d8a818"), sides=20, squash=(.86, 1.1))
+            k.box((.020, .10, .20), (0, .085, 0), PAINT.of("1c1c1e"), bevel=.006, fine=2)
+            k.box((.070, .080, .010), (0, .055, .145), PAINT.of("b8281c"), (-20, 0, 0), bevel=.003, fine=2)
+            k.pop()
+        k.box((w * 1.9, .34, .46), (0, y + .20, zb - .20), PAINT.of("5a5e60"), bevel=.008)
+        k.box((w * 1.96, top - y, .03), (0, (top + y) / 2, zb + .16), PAINT.of("8a8e90"), bevel=.004)
+
+
+CLOTH_SACK = FABRIC.of("b8a884")
+EXTRA = {"taxi": taxi, "vault": vault, "fire": fire}
 
 
 # --------------------------------------------------------------------------------------------------------------- all of it

@@ -1077,7 +1077,7 @@ func _cab(t: SurfaceTool) -> void:
 					var off := Vector3(k * 0.007, 0, 0)
 					_soft()
 					_quad(t, _side_at(k, a, low_) + off, _side_at(k, b, low_) + off, _side_at(k, b, low_ + high) + off, _side_at(k, a, low_ + high) + off, Vector3(k, 0, 0), ink, PLAIN, 0.4)
-	if not low:
+	if not low and Kit.count("cabins", id) == 0:
 		_box(t, Vector3(0.15, 0.06, 0.08), Vector3(0.1, float(s.cowl[1]) + 0.03, float(s.cowl[0]) + 0.42), BLACK, PLAIN, 0.4)
 		_box(t, Vector3(0.10, 0.028, 0.004), Vector3(0.1, float(s.cowl[1]) + 0.032, float(s.cowl[0]) + 0.462), Color(0.9, 0.12, 0.03), PLAIN, 0.4)
 

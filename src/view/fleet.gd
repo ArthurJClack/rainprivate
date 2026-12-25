@@ -390,6 +390,8 @@ func _far(r: Cars.Row, xf: Transform3D, away: float) -> void:
 	if s.is_empty():
 		Kit.soon("cabins", r.model, 0)
 		Kit.soon("rims", r.model, 0)
+		for i in Kit.count("wheels", r.model):
+			Kit.soon("wheels", r.model, i)
 		var m := _batch(kind)
 		var who: Array = m.who
 		if who.size() >= ROOM:
