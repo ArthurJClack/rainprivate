@@ -81,6 +81,20 @@ var _low := 0.0                    # 0 standing .. 1 crouched
 var _sink := 0.0
 var _foot_y := [0.0, 0.0]
 var _lean := 0.0
+var trod := 0                      # feet that came down since somebody last asked: 1 left, 2 right. src/view/steps.gd
+var fell := 0.0                    # m/s, the landing that came with it
+var _set := [0.0, 0.0]             # which way each foot stands, against the world,
+var _set_from := [0.0, 0.0]
+var _set_t := [1.0, 1.0]           #   and how far through a step on the spot it is
+var _waits := 0.0                  # s it stood turned out from under us
+var _was_yaw := INF
+var _spun := 0.0                   # rad/s, smoothed
+var _was_v := Vector3.ZERO
+var _pull := Vector3.ZERO          # m/s2, smoothed, body space: what one leans into
+var _fall := 0.0                   # m/s on the way down
+var _give := 0.0                   # m the knees gave when we came down
+var _give_v := 0.0
+var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
 var _sore := 0                     # the same for what was hit just now: a leg to spare, an arm held still, 32 the middle
 var _sore_s := 0.0                 # s that still hurts
@@ -104,6 +118,7 @@ func dress(o: Dictionary) -> void:
 	_off.fill(Vector3.ZERO)
 	_offv = _off.duplicate()
 	tall = float(o.get("tall", 1.0))
+	_own = float(absi(int(o.get("seed", 0))) % 613) * 0.41
 	_way = o.get("walk", {})
 	_habit = o.get("habit", {})
 	_seed = float(int(o.get("seed", 0)) % 97)
@@ -237,6 +252,7 @@ func pose(delta: float, look: Dictionary) -> void:
 	var stance := int(look.stance)
 	var vel := Basis(Vector3.UP, -yaw) * (look.vel as Vector3)
 	_v = _v.lerp(vel, 1.0 - exp(-12.0 * delta))
+	_weight(delta, yaw, look.vel, mode)
 	hauls = int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == HAULS and mode == Body.Mode.GROUND
 	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else (0.55 if hauls else 0.0), 1.0 - exp(-11.0 * delta))
 	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else 0)
@@ -410,8 +426,8 @@ func _reach(first: int, to: Vector3, a: float, b: float, pole: Vector3, end: Bas
 	_at[first + 2] = tip
 
 
-func _leg(side: int, foot: Vector3, toe: float = 0.0, pole: Vector3 = Vector3.FORWARD) -> void:
-	_reach(B.THIGH_L if side == 0 else B.THIGH_R, foot, THIGH, SHIN, pole, Basis(Vector3.RIGHT, toe), true)
+func _leg(side: int, foot: Vector3, toe: float = 0.0, pole: Vector3 = Vector3.FORWARD, turn: float = 0.0) -> void:
+	_reach(B.THIGH_L if side == 0 else B.THIGH_R, foot, THIGH, SHIN, pole, (Basis(Vector3.UP, turn) if turn != 0.0 else Basis()) * Basis(Vector3.RIGHT, toe), true)
 
 
 func _arm(side: int, hand: Vector3, pole: Vector3 = Vector3(0, -0.4, 1)) -> void:
@@ -442,6 +458,61 @@ static func stride(speed: float, low: float) -> float:
 	return lerpf(lerpf(1.0, 1.5, smoothstep(0.4, 1.9, speed)), lerpf(2.35, 3.5, smoothstep(4.0, 7.0, speed)), smoothstep(2.2, 4.6, speed)) * (1.0 - 0.25 * low)
 
 
+## What the body carries from one moment to the next: which way it is pulled, how fast it turns, the knees after a fall.
+func _weight(delta: float, yaw: float, vel: Vector3, mode: int) -> void:
+	if delta <= 0.0:
+		return
+	if _was_yaw == INF:
+		_was_yaw = yaw
+		_was_v = vel
+		_set = [yaw, yaw]
+	var k := 1.0 - exp(-9.0 * delta)
+	_spun = lerpf(_spun, clampf(angle_difference(_was_yaw, yaw) / delta, -9.0, 9.0), k)
+	_was_yaw = yaw
+	_pull = _pull.lerp((Basis(Vector3.UP, -yaw) * (((vel - _was_v) / delta) * Vector3(1, 0, 1))).limit_length(30.0), k)
+	_was_v = vel
+	if mode == Body.Mode.AIR:
+		_fall = maxf(-vel.y, 0.0)
+	elif _fall > 0.0:
+		if mode == Body.Mode.GROUND and _fall > 1.5:
+			_give_v = minf(_fall * 0.8, 5.6)
+			fell = _fall
+			trod = 3
+		_fall = 0.0
+	for i in 4:                        # small steps, or a slow computer eats the bend
+		var h := minf(delta, 0.05) * 0.25
+		_give_v += (-_give * 110.0 - _give_v * 14.0) * h
+		_give = clampf(_give + _give_v * h, -0.03, 0.34)
+
+
+## Someone who stands and turns: the feet stay where they are until it gets uncomfortable, then one after the other steps round.
+func _shuffle(delta: float, yaw: float, moving: float) -> void:
+	var off := 0.0
+	for side in 2:
+		if moving > 0.35:
+			_set[side] = yaw
+			_set_t[side] = 1.0
+			continue
+		if float(_set_t[side]) < 1.0:
+			_set_t[side] = minf(float(_set_t[side]) + delta / 0.24, 1.0)
+			_set[side] = lerp_angle(_set_from[side], yaw, smoothstep(0.0, 1.0, _set_t[side]))
+			if float(_set_t[side]) >= 1.0:
+				trod |= 1 << side
+		off = maxf(off, absf(angle_difference(_set[side], yaw)))
+	_waits = _waits + delta if off > 0.12 else 0.0
+	if float(_set_t[0]) >= 1.0 and float(_set_t[1]) >= 1.0 and off > (0.12 if _waits > 0.45 else 0.62):
+		# The one that is further round goes first; at the same angle the one on the inside of the turn.
+		var l := absf(angle_difference(_set[0], yaw))
+		var r := absf(angle_difference(_set[1], yaw))
+		var side := 0 if l > r + 0.02 or absf(l - r) <= 0.02 and angle_difference(_set[0], yaw) > 0.0 else 1
+		_set_from[side] = _set[side]
+		_set_t[side] = 0.0
+	for side in 2:                     # spun round faster than anyone can step
+		var d := angle_difference(yaw, _set[side])
+		if absf(d) > 1.0:
+			_set[side] = yaw + signf(d) * 1.0
+
+
 ## Standing, walking, running, crouched or not, in any direction.
 func _walk(delta: float, stunned: bool) -> void:
 	var flat := Vector3(_v.x, 0, _v.z)
@@ -449,8 +520,16 @@ func _walk(delta: float, stunned: bool) -> void:
 	var go := flat / speed if speed > 0.05 else Vector3.FORWARD
 	var run := smoothstep(2.2, 4.6, speed)
 	var cycle := stride(speed, _low)
+	var before := _phase
 	_phase = fposmod(_phase + speed * delta / cycle, 1.0)
 	var moving := smoothstep(0.12, 0.8, speed)
+	_shuffle(delta, rotation.y, moving)
+	if moving > 0.3 and delta > 0.0:
+		if _phase < before:
+			trod |= 1
+		if before < 0.5 and _phase >= 0.5:
+			trod |= 2
+	var idle := (1.0 - moving) * (1.0 - 0.7 * _low)
 	var planted := lerpf(0.62, 0.36, run)
 	var reach := minf(cycle * planted * 0.5, 0.6) * moving
 	var lift := lerpf(0.07, 0.24, run) * moving
@@ -460,6 +539,15 @@ func _walk(delta: float, stunned: bool) -> void:
 	var hips := Vector3(0, lerpf(0.925 - 0.03 * run, 0.58, _low) + breathe - (0.16 if stunned else 0.0) - absf(slouch) * 0.05, 0.0)
 	hips.y += cos(_phase * TAU * 2.0) * lerpf(-0.014 * float(_way.get("bounce", 1.0)), 0.035, run) * moving
 	hips.x = sin(_phase * TAU) * 0.018 * float(_way.get("sway", 1.0)) * moving * own
+	hips.y -= _give
+	# The weight goes from one leg to the other and stays there a while.
+	var rests := smoothstep(-0.35, 0.35, sin(_time * 0.31 + _own) + 0.4 * sin(_time * 0.73 + _own * 1.7)) * 2.0 - 1.0
+	hips.x += rests * 0.034 * idle
+	hips.y += (0.022 - absf(rests) * 0.012) * idle
+	var hang := rests * 0.055 * idle
+	# Into the turn, and against whatever pushes: off the line, to a stop, round a corner.
+	var roll := clampf(-_spun * speed * 0.013, -0.2, 0.2) + clampf(-_pull.x * 0.006, -0.12, 0.12) * moving + sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
+	var tip := clampf(_pull.z * 0.011, -0.16, 0.20) * (0.4 + 0.6 * moving)
 	var bad := 0 if (_mark | _sore) & 1 != 0 else (1 if (_mark | _sore) & 2 != 0 else -1)      # the leg they spare
 	if bad >= 0:
 		var on := sin(PI * clampf(fposmod(_phase + bad * 0.5, 1.0) / planted, 0.0, 1.0)) * moving
@@ -471,14 +559,18 @@ func _walk(delta: float, stunned: bool) -> void:
 	hips.y += _sink
 	var ahead := -go.z
 	_lean = lerpf(_lean, (0.05 + 0.17 * run + 0.1 * smoothstep(5.0, 7.0, speed)) * moving, 1.0 - exp(-8.0 * delta))
-	var bow := -(_lean * ahead + 0.5 * _low + (0.5 if stunned else 0.0))
+	var bow := -(_lean * ahead + 0.5 * _low + (0.5 if stunned else 0.0)) + tip - _give * 1.3
 	var twist := sin(_phase * TAU) * lerpf(0.1, 0.22, run) * moving
-	hips.z += 0.12 * _low
 	bow -= float(_way.get("lean", 0.0)) * moving * own
 	_tow = lerpf(_tow, 0.62 if hauls else 0.0, 1.0 - exp(-9.0 * delta))
 	bow -= _tow                        # down to somebody's shoulders
-	var roll := sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
-	_torso(hips, Basis(Vector3.UP, twist * 0.6) * Basis(Vector3.RIGHT, bow * 0.45) * Basis(Vector3.BACK, roll), Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5), Basis(Vector3.UP, -twist) * Basis(Vector3.RIGHT, bow - slouch) * Basis(Vector3.BACK, -roll * 0.5))
+	hips.z += 0.12 * _low + _give * 0.25
+	hips.x += roll * -0.25
+	# The hips stay with the feet, the shoulders lead.
+	var lag := (angle_difference(rotation.y, _set[0]) + angle_difference(rotation.y, _set[1])) * 0.5 if moving < 1.0 else 0.0
+	var side_on := Basis(Vector3.BACK, roll)
+	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5),
+		Basis(Vector3.UP, -twist) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow - slouch + 0.012 * sin(_time * 1.7) * idle))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var ph := fposmod(_phase + side * 0.5, 1.0)
@@ -498,9 +590,15 @@ func _walk(delta: float, stunned: bool) -> void:
 			toe = lerpf(-0.6 - 0.5 * run, 0.25, u) * moving
 		var wide := lerpf(0.105 + float(_way.get("wide", 0.0)), 0.07, run * ahead) + 0.05 * _low
 		var foot := Vector3(s * wide, ANKLE + up + float(_foot_y[side]), -0.02 - 0.1 * _low * s) + go * along
-		_leg(side, foot, toe, Vector3(s * (0.12 + 0.08 * _low + float(_way.get("toe", 0.0)) * own), 0, -1))
+		var stands := angle_difference(rotation.y, _set[side]) if moving <= 0.35 else 0.0
+		if stands != 0.0 or float(_set_t[side]) < 1.0:
+			foot = Basis(Vector3.UP, stands) * foot
+			foot.y += sin(float(_set_t[side]) * PI) * 0.055
+		# Whoever stands has the toes out a little, and the free leg further.
+		var out := -s * (0.14 + 0.10 * maxf(-s * rests, 0.0)) * idle
+		_leg(side, foot, toe, Basis(Vector3.UP, stands + out * 0.6) * Vector3(s * (0.12 + 0.08 * _low + float(_way.get("toe", 0.0)) * own), 0, -1), stands + out)
 		var beat := -cos((ph - 0.05) * TAU) * moving
-		_swing(side, lerpf(0.05 + beat * 0.42 * float(_way.get("swing", 1.0)), 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run), lerpf(0.18 + 0.12 * maxf(beat, 0.0), 1.5, maxf(run, _low * 0.6)))
+		_swing(side, lerpf(0.05 + beat * 0.42 * float(_way.get("swing", 1.0)), 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run) + _give * 1.6 + 0.02 * sin(_time * 0.9 + _own + side) * idle, lerpf(0.18 + 0.12 * maxf(beat, 0.0) + 0.05 * sin(_time * 0.6 + _own + side * 2.0) * idle, 1.5, maxf(run, _low * 0.6)))
 
 
 ## Nobody just stands there: hands in the pockets, arms crossed, a look at the watch. Until somebody wants something.
@@ -1102,6 +1200,16 @@ func hand_at(side: int) -> Vector3:
 
 func phase() -> float:
 	return _phase
+
+
+## m/s along the ground, as drawn.
+func pace() -> float:
+	return Vector2(_v.x, _v.z).length()
+
+
+## 0 upright .. 1 down on their heels.
+func crouched() -> float:
+	return _low
 
 
 func on_back() -> bool:

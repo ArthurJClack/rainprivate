@@ -49,3 +49,7 @@ never changes, so they give the same result every time. Pictures: `res://tools/s
 
 ## Not yet
 Wipers, umbrellas, power cuts (4.13), and real recordings of rain. Nobody has listened to the generated sounds by ear.
+
+## The city to the ear
+src/view/ambience.gd: a hum of streets that follows the hour, the hiss of wet roads, and now and then something far off (`FAR`: horns, gulls near the
+water, crows, a dog at night, a ship, a train). Less of it indoors and in a car. Own bus "City", `audio/city`. Test: `sound`.

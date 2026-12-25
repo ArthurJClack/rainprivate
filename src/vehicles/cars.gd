@@ -14,6 +14,7 @@ const Replay := preload("res://src/core/replay.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
+const Shapes := preload("res://src/vehicles/car/hull.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
@@ -748,6 +749,7 @@ func _wake(r: Row) -> float:
 ## From following to being simulated here, with the speed it had.
 func _let_loose(r: Row) -> void:
 	var c := r.car
+	Shapes.guard(c, ours(r))
 	c.freeze = false
 	c.set_physics_process(true)
 	c.wake()

@@ -16,6 +16,7 @@ const PAD_SPEED := 2.9             # rad/s at full stick
 static var pad := false           # the last thing touched was a controller
 static var phone := false          # it is in our hand: the wheel, the mouse buttons, the arrows and the d-pad are its own
 static var _names: PackedStringArray = []
+static var changed := 0             # times a key was moved: whoever keeps their names looks again
 
 var yaw := 0.0
 var pitch := 0.0
@@ -50,21 +51,38 @@ var _gone_prone := false
 static func prepare() -> void:
 	if not _names.is_empty():
 		return
+	_bind()
+
+
+## After a key was moved.
+static func again() -> void:
+	_bind()
+	changed += 1
+
+
+## data/controls.json, and over it the keys the player moved.
+static func _bind() -> void:
 	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	rows.erase("_schema")
+	_names.clear()
 	for a: String in rows:
 		var row: Dictionary = rows[a]
 		var action := StringName("p_" + a)
-		InputMap.add_action(action, 0.2)
+		if InputMap.has_action(action):
+			InputMap.action_erase_events(action)
+		else:
+			InputMap.add_action(action, 0.2)
 		_names.append(a)
-		for k: String in row.get("key", []):
-			var e := InputEventKey.new()
-			e.physical_keycode = OS.find_keycode_from_string(k)
-			InputMap.action_add_event(action, e)
-		for m: float in row.get("mouse", []):
-			var e := InputEventMouseButton.new()
-			e.button_index = int(m) as MouseButton
-			InputMap.action_add_event(action, e)
+		var own := Settings.key(a)
+		if own.begins_with("k"):
+			_add_key(action, int(own.substr(1)) as Key)
+		elif own.begins_with("m"):
+			_add_mouse(action, int(own.substr(1)))
+		else:
+			for k: String in row.get("key", []):
+				_add_key(action, OS.find_keycode_from_string(k))
+			for m: float in row.get("mouse", []):
+				_add_mouse(action, int(m))
 		for p: float in row.get("pad", []):
 			var e := InputEventJoypadButton.new()
 			e.button_index = int(p) as JoyButton
@@ -74,6 +92,30 @@ static func prepare() -> void:
 			e.axis = int(row.axis[0]) as JoyAxis
 			e.axis_value = float(row.axis[1])
 			InputMap.action_add_event(action, e)
+
+
+static func _add_key(action: StringName, code: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	InputMap.action_add_event(action, e)
+
+
+static func _add_mouse(action: StringName, button: int) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button as MouseButton
+	InputMap.action_add_event(action, e)
+
+
+## What is on it, in words for the options.
+static func name_of(a: String) -> String:
+	prepare()
+	var out: PackedStringArray = []
+	for e: InputEvent in InputMap.action_get_events(StringName("p_" + a)):
+		if e is InputEventKey:
+			out.append(OS.get_keycode_string((e as InputEventKey).physical_keycode).to_upper())
+		elif e is InputEventMouseButton:
+			out.append(String({1: "LEFT MOUSE", 2: "RIGHT MOUSE", 3: "MIDDLE MOUSE"}.get((e as InputEventMouseButton).button_index, "MOUSE %d" % (e as InputEventMouseButton).button_index)))
+	return " OR ".join(out)
 
 
 ## Every input event: which device the prompts talk about.
@@ -91,6 +133,8 @@ static func arrows(ours: bool) -> void:
 		var act := StringName("p_" + a)
 		if not InputMap.has_action(act):
 			return
+		if Settings.key(a) != "":       # the player put it somewhere else, the arrows aren't in the way
+			continue
 		var e := InputEventKey.new()
 		e.physical_keycode = PHONE_KEYS[a]
 		if not ours:
@@ -133,6 +177,9 @@ func mouse(by: Vector2, zoom: float) -> void:
 	if wheel or masking:
 		wheel_at = (wheel_at + by * 0.012).limit_length(1.0)
 		return
+	zoom *= float(Settings.value("aim/mouse")) * (float(Settings.value("aim/scoped")) if held("aim") and not riding else 1.0)
+	if bool(Settings.value("aim/invert")):
+		by.y = -by.y
 	yaw = wrapf(yaw - by.x * 0.0022 * zoom, -PI, PI)
 	_owe.y = maxf(_owe.y - maxf(by.y, 0.0) * 0.0022 * zoom, 0.0)     # pulled down by hand: nothing left to give back
 	pitch = clampf(pitch - by.y * 0.0022 * zoom, -1.45, 1.4)
@@ -162,6 +209,9 @@ func update(delta: float) -> void:
 		yaw = wrapf(yaw + help.x, -PI, PI)
 		pitch = clampf(pitch + help.y, -1.45, 1.4)
 	_recoil(delta)
+	stick *= float(Settings.value("aim/pad"))
+	if bool(Settings.value("aim/pad_invert")):
+		stick.y = -stick.y
 	yaw = wrapf(yaw - stick.x * PAD_SPEED * delta, -PI, PI)
 	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
 	if hit("view"):
