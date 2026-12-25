@@ -40,6 +40,7 @@ func _make(name: String) -> MapSource:
 		_use(p)
 		_blocks(p)
 		_street_life(p)
+		_wires(p)
 		_curb_parking(p)
 	_use(parts[0])
 	_signals()
@@ -747,6 +748,7 @@ func _yard(lot: Dictionary, built: bool) -> void:
 		if spare > 5.0:
 			lot.shift = spare * 0.5 - 1.4
 			var z := float(lot.z0) + (spare - 1.4) * 0.5
+			lot.drive = z
 			for k in 4:                # it follows the slope
 				var x := front - out * (k + 0.5) * 3.6
 				var y0 := street_y(x + 1.8)
@@ -810,6 +812,9 @@ func _blocks(p: Dictionary) -> void:
 			if yards and not col.has("back") or col.get("lawn", false):      # a strip of shops stands on its own parking lot
 				for k in range(n, s.pads.size()):
 					s.pads[k].mat = "lawn"
+			elif col.has("back"):
+				for k in range(n, s.pads.size()):
+					s.pads[k].mat = "tarmac"
 			_side(col, "w", id, Vector2i(i, j), float(col.get("x0", x0)), alley - half - 0.8, z0, z1, true)
 			_side(col, "e", id, Vector2i(i, j), alley + half + 0.8, x1, z0, z1, true)
 
@@ -830,17 +835,21 @@ func _open(o: Dictionary, id: String, r: Rect2) -> void:
 			_park(r, id)
 		"lot":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_car_park(r, 0.9)
 		"mall":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_car_park(Rect2(a.x, a.y, r.size.x * 0.5, r.size.y), 1.0)
 			s.parcels.append({"id": id + "_mall", "x0": a.x + r.size.x * 0.54, "x1": b.x - 2.0, "z0": a.y + 6.0, "z1": b.y - 6.0, "face": Vector2(-1, 0), "style": "stucco_strip", "use": "shop", "floors": 2,
 				"brand": "", "name": "", "inside": "", "coarse": false, "corner": 0, "y": street_y(a.x + r.size.x * 0.54) + LIFT, "seed": Rng.mix(int(d.seed), id) & 0x7fffffff, "juris": d.agency, "beat": d.beat})
 		"stacks":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_stacks(r.grow(-7.0), y, Rng.mix(int(d.seed), id))
 		"stadium":
 			_pave(a.x, b.x, a.y, b.y)
+			s.pads[-1].mat = "tarmac"
 			_stadium(mid, minf(r.size.x * 0.5 - 6.0, 78.0), minf(r.size.y * 0.5 - 4.0, 64.0), y, o.name, o.name == "CASCARA DOME")
 
 
@@ -1213,6 +1222,44 @@ func _street_life(p: Dictionary) -> void:
 					_prop("dumpster", at, PI * 0.5 * k)
 				else:
 					_heap(at, r)
+
+
+## Poles along the streets with houses, and what hangs between them.
+func _wires(p: Dictionary) -> void:
+	if not d.get("trees", false) or String(d.dress) != "calm":
+		return
+	const POLE := Color(0.105, 0.080, 0.060)
+	const WIRE := Color(0.012, 0.012, 0.013)
+	var r := RandomNumberGenerator.new()
+	r.seed = Rng.mix(int(d.seed), "wires")
+	for i in (d.avenues as Array).size():
+		var a: Dictionary = d.avenues[i]
+		var x := float(a.x) + (float(a.width) * 0.5 + 0.35) * (1.0 if i % 2 == 0 else -1.0)
+		var y := float(a.y) + LIFT
+		var before := Vector3.INF
+		var z := float(d.streets[0].z) + 19.0
+		while z < float(d.streets[-1].z) - 12.0:
+			var at := Vector3(x, y, z)
+			while _to_street(at.z) < 9.0 or not _free(at.x, at.z, 1.0):
+				at.z += 1.5
+			z = at.z + 36.0
+			if at.z > float(d.streets[-1].z) - 9.0:
+				break
+			_box("paint", Vector3(0.26, 9.6, 0.26), at + Vector3.UP * 4.6, POLE, Basis(Vector3.UP, 0.4), Merge.Class.BUILDINGS)
+			_box("paint", Vector3(2.3, 0.12, 0.1), at + Vector3.UP * 8.9, POLE * 1.2, Basis(), Merge.Class.BUILDINGS)
+			for k: float in [-1.0, -0.4, 0.4, 1.0]:
+				_box("glow", Vector3(0.07, 0.14, 0.07), at + Vector3(k, 9.03, 0), Color(0.16, 0.2, 0.2), Basis(), Merge.Class.PROPS)
+			if r.randf() < 0.35:           # a transformer
+				_box("paint", Vector3(0.5, 0.95, 0.5), at + Vector3(0.0, 7.6, 0.42), Color(0.27, 0.29, 0.29), Basis(), Merge.Class.BUILDINGS)
+			if before != Vector3.INF and at.z - before.z < 75.0:
+				for w: Array in [[-1.0, 9.1, 0.7], [-0.4, 9.1, 0.75], [0.4, 9.1, 0.72], [1.0, 9.1, 0.7], [0.0, 6.6, 0.95]]:
+					var was := before + Vector3(w[0], w[1], 0)
+					for q in range(1, 7):  # it hangs
+						var t := q / 6.0
+						var to := before.lerp(at, t) + Vector3(w[0], float(w[1]) - float(w[2]) * 4.0 * t * (1.0 - t), 0)
+						_box("glow", Vector3(0.022, 0.022, was.distance_to(to)), (was + to) * 0.5, WIRE, Basis.looking_at(to - was), Merge.Class.BUILDINGS)
+						was = to
+			before = at
 
 
 func _lit(p: Dictionary, i: int, j: int) -> bool:

@@ -82,6 +82,8 @@ var _pull := Vector3.ZERO          # m/s2, smoothed, body space: what one leans 
 var _fall := 0.0                   # m/s on the way down
 var _give := 0.0                   # m the knees gave when we came down
 var _give_v := 0.0
+var _fists := 0                    # punches in a row: right, left, a hook from the right, and again
+var _guard := 0.0                  # s the fists stay up after one
 var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
 var _dressing: Array[Node3D] = []  # what of that one can see
@@ -303,7 +305,7 @@ func pose(delta: float, look: Dictionary) -> void:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
-	elif _swing_t < 1.0 and free:
+	elif (_swing_t < 1.0 or _guard > 0.0) and free:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
 		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
@@ -529,10 +531,11 @@ func _walk(delta: float, stunned: bool) -> void:
 	hips.z += 0.12 * _low + _give * 0.25
 	hips.x += roll * -0.25
 	# The hips stay with the feet, the shoulders lead.
+	var into := _behind_it()
 	var lag := (angle_difference(rotation.y, _set[0]) + angle_difference(rotation.y, _set[1])) * 0.5 if moving < 1.0 else 0.0
 	var side_on := Basis(Vector3.BACK, roll)
-	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5),
-		Basis(Vector3.UP, -twist) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow - slouch + 0.012 * sin(_time * 1.7) * idle))
+	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25 + into * 0.5) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5),
+		Basis(Vector3.UP, -twist + into) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow - slouch + 0.012 * sin(_time * 1.7) * idle))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var ph := fposmod(_phase + side * 0.5, 1.0)
@@ -962,6 +965,20 @@ func kick(id: String) -> void:
 
 func swing() -> void:
 	_swing_t = 0.0
+	_fists = 0 if _guard <= 0.0 else _fists + 1
+	_guard = 1.6
+
+
+## How far a punch is out: a little back first, then fast, and slower home again.
+func _reach_of(t: float) -> float:
+	return -0.22 * sin(clampf(t / 0.16, 0.0, 1.0) * PI) + smoothstep(0.12, 0.38, t) * (1.0 - smoothstep(0.46, 1.0, t))
+
+
+## rad the shoulders turn into a blow, + = to the left.
+func _behind_it() -> float:
+	if _swing_t >= 1.0:
+		return 0.0
+	return _reach_of(_swing_t) * (0.62 if gun != "" or _fists % 3 == 2 else 0.42) * (1.0 if gun != "" or _fists % 2 == 0 else -1.0)
 
 
 ## dir: the way the hit pushes, in the space above us. strong: 1 = a hit that takes 40 health. The part that was hit is
@@ -1222,12 +1239,29 @@ func _show_phone(at: Vector3, turn: Basis) -> void:
 	_phone.basis = turn
 
 
+## Left and right by turns, every third one comes round from the side. The other fist stays at the chin.
 func _punch(delta: float, yaw: float, pitch: float) -> void:
 	_swing_t = minf(_swing_t + delta / 0.34, 1.0)
-	var out := sin(smoothstep(0.0, 1.0, _swing_t) * PI)
-	var dir := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2)) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD
-	_arm(1, _at[B.ARM_R] + Vector3(0.0, -0.12, -0.16).lerp(dir * 0.53 + Vector3(-0.1, 0, 0), out), Vector3(0.6, -0.8, 0.2))
-	_arm(0, _at[B.ARM_L] + Vector3(0.05, -0.02, -0.26), Vector3(-0.6, -1, 0))
+	_guard -= delta
+	var up := smoothstep(0.0, 0.35, _guard)
+	var hook := _fists % 3 == 2
+	var hits := 0 if _fists % 2 == 1 and not hook else 1
+	var out := _reach_of(_swing_t)
+	var face := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2))
+	var dir := face * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var shoulder := _at[B.ARM_L + side * (B.ARM_R - B.ARM_L)]
+		var chin := shoulder + face * Vector3(-s * 0.09, -0.02 + 0.012 * sin(_time * 5.0 + side), -0.27 - 0.03 * s)
+		var at := chin
+		if side == hits:
+			if hook:
+				at = chin.lerp(shoulder + dir * 0.44 + face * Vector3(-s * 0.16 + s * 0.42 * cos(clampf(out, 0.0, 1.0) * PI * 0.5), 0.02, 0.0), out)
+			else:
+				at = chin.lerp(shoulder + dir * 0.56 + face * Vector3(-s * 0.10, 0, 0), out)
+		_arm(side, at.lerp(_at[B.HAND_L + side * (B.HAND_R - B.HAND_L)], 1.0 - up), Vector3(s * (1.0 if hook and side == hits else 0.6), -0.2 if hook and side == hits else -0.9, 0.2))
+	for h: int in [B.HAND_L, B.HAND_R]:
+		skel.set_bone_pose_scale(h, FIST if up > 0.3 else Vector3.ONE)
 
 
 func _gesture(g: int, yaw: float, pitch: float) -> void:
