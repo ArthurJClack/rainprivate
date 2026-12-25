@@ -1,6 +1,6 @@
 shader_type spatial;
 // Clothes and skin: COLOR = linear color, alpha = weave (1 denim and wool, 0 skin and rubber). UV in m on the cloth.
-// UV2.x = pattern, a place in PATTERNS of src/clothing/outfit.gd.
+// UV2.x = pattern, a place in PATTERNS of src/clothing/outfit.gd, UV2.y = part of them (Targets.Zone) * 2 + how high up, m.
 #include "res://src/render/noise.gdshaderinc"
 
 global uniform float wetness;
@@ -9,12 +9,17 @@ uniform float soaked = 0.0;              // what they got wet with themselves
 uniform float dirt = 0.0;
 uniform float blood = 0.0;
 uniform float torn = 0.0;
+uniform vec2 wounds[7];                  // by zone: how bad 0 .. 1, how high up they are, m in the rest pose
+varying vec2 hurt;
+varying float high;
 varying vec3 rest;
 varying flat float pat;
 
 void vertex() {
 	rest = VERTEX;
 	pat = UV2.x;
+	hurt = wounds[clamp(int(UV2.y * 0.5), 0, 6)];
+	high = mod(UV2.y, 2.0);
 }
 
 // Bands w wide, one every `by` m, fading out where they get too thin to see.
@@ -64,15 +69,25 @@ void fragment() {
 		float smear = vnoise(UV * 14.0) * 0.6 + vnoise(UV * 43.0) * 0.4;
 		c = mix(c, vec3(0.055, 0.040, 0.026) * (0.6 + smear), smoothstep(1.0 - dirt * 0.8, 1.15 - dirt * 0.6, smear) * 0.85);
 		float spots = vnoise(UV * 23.0 + 7.0) * 0.65 + vnoise(UV * 71.0) * 0.35;
-		c = mix(c, vec3(0.085, 0.004, 0.004), smoothstep(1.0 - blood * 0.62, 1.05 - blood * 0.55, spots) * 0.92);
+		c = mix(c, vec3(0.085, 0.004, 0.004), smoothstep(1.0 - blood * 0.46, 1.05 - blood * 0.42, spots) * 0.92);
 	}
 	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
 		float r = vnoise(UV * vec2(9.0, 34.0) + 3.0);
 		c = mix(c, c * 1.6 + 0.02, smoothstep(0.90 - torn * 0.2, 0.93 - torn * 0.2, r) * cloth);
 		c = mix(c, vec3(0.006), smoothstep(0.93 - torn * 0.2, 0.95 - torn * 0.2, r) * cloth);
 	}
+	float fresh = 0.0;
+	if (hurt.x > 0.01) {                 // soaked through from where it went in, and further down than up
+		float s = vnoise(UV * 17.0 + 31.0) * 0.6 + vnoise(UV * vec2(64.0, 13.0)) * 0.4;
+		float off = high - hurt.y;
+		float reach = off > 0.0 ? off / (0.05 + 0.07 * hurt.x) : -off / (0.09 + 0.30 * hurt.x * (0.5 + vnoise(vec2(UV.x * 55.0, 3.0))));
+		float lo = 0.12 + 0.75 * smoothstep(0.15, 1.0, reach) + 0.25 * (1.0 - hurt.x);
+		c = mix(c, c * vec3(0.55, 0.16, 0.14) + vec3(0.03, 0.001, 0.001), smoothstep(lo - 0.16, lo, s) * 0.8 * step(reach, 1.6));
+		fresh = smoothstep(lo, lo + 0.07, s) * step(reach, 1.3);
+		c = mix(c, vec3(0.100, 0.004, 0.003), fresh * 0.95);
+	}
 	float damp = max(wetness * soaks * smoothstep(0.1, 0.9, NORMAL.y + folds * 0.5), soaked) * COLOR.a;
 	ALBEDO = c * (1.0 - 0.42 * damp);
-	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp;
+	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp - 0.4 * fresh;
 	SPECULAR = 0.25;
 }

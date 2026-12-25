@@ -10,6 +10,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const WEARS := ["city", "state", "county"]      # by the color of a patrol car, data/police/agencies.json
 const Person := preload("res://src/view/person.gd")
+const Smith := preload("res://src/combat/smith.gd")
 const Dogs := preload("res://src/view/dogs.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
@@ -213,8 +214,15 @@ func try_on(wear: PackedByteArray) -> void:
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
 		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0) if b.drags == 0 else Players.HAULS / 255.0, "under": b.at().y < Body.FLOAT - 0.35,
-		"gun": _shown(b.arms.gun()), "back": b.back, "back_two": b.back_two, "hip": b.hip, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
+		"gun": _shown(b.arms.gun()), "kit": b.arms.kit() if b.arms.cur != 0 else PackedByteArray(), "arms": b.arms, "back": b.back, "back_kit": _on_back(b, b.back), "back_two": b.back_two, "back_two_kit": _on_back(b, b.back_two), "hip": b.hip, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
+
+
+static func _on_back(b: Body, gun: String) -> PackedByteArray:
+	for c: Dictionary in b.arms.carried:
+		if gun != "" and String(c.get("gun", "")) == gun:
+			return c.get("kit", PackedByteArray())
+	return PackedByteArray()
 
 
 static func _shown(gun: String) -> String:
@@ -241,8 +249,12 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
 		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5] & 15, "kick": (x[5] >> 4) / 15.0, "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
-		"gun": _shown(guns[0]), "back": guns[1], "back_two": guns[2], "hip": guns[3], "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
+		"gun": _shown(guns[0]), "lit": x[4] & 2 != 0, "back": guns[1], "back_two": guns[2], "hip": guns[3], "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
+	if Smith.worn.has(id):
+		look.kit = Smith.kit_of(id, String(look.gun))
+		look.back_kit = Smith.kit_of(id, String(look.back))
+		look.back_two_kit = Smith.kit_of(id, String(look.back_two))
 	if mode == Body.Mode.RIDE and fleet != null:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)
 	if marks.has(id):

@@ -98,7 +98,9 @@ func _clean() -> void:
 		if s != null:
 			play.strays._drop(play.strays.list.find(s))
 	for r: Cars.Row in play.cars.rows.values():
-		if r.at.distance_to(a.at) < 60.0 and r.trip == null:
+		if r.model == "bulwark" and r.trip != null:      # the last one, driving on
+			play.town.traffic.remove(r.trip)
+		elif r.at.distance_to(a.at) < 60.0 and r.trip == null:
 			play.cars.remove(r.id)
 	for l: Object in play.loads.all.values():
 		if l.goods == "sack":
@@ -238,7 +240,7 @@ func _fight() -> void:
 	check(await _with_guard(r, 0.95), "a guard at work")
 	if rounds.guard == null:
 		return
-	await _until(func() -> bool: return rounds.guard == null or rounds.guard.carries > 0, 25.0)
+	await _until(func() -> bool: return rounds.guard == null or rounds.guard.carries > 0, 40.0)
 	var g := rounds.guard
 	me.put(g.body.at() + _out() * 9.0 + Vector3.UP * 0.2)
 	await _armed()

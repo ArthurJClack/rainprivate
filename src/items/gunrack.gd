@@ -64,7 +64,7 @@ func use(b: Body, car: int) -> void:
 		list.append(b.arms.let_go())
 	else:
 		var g: Dictionary = list.pop_back()
-		var old: Dictionary = b.arms.take(String(g.gun), int(g.mag), int(g.spare))[1]
+		var old: Dictionary = b.arms.take(String(g.gun), int(g.mag), int(g.spare), g.get("kit", PackedByteArray()))[1]
 		if not old.is_empty():
 			list.push_front(old)
 	if list.is_empty():
