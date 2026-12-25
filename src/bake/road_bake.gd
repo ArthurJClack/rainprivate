@@ -325,7 +325,9 @@ func _walk(m: Merge, e: Dictionary, a: Vector3, ra: Vector3, b: Vector3, rb: Vec
 				c.reverse()
 				uv.reverse()
 			m.quad(&"walk", Merge.Class.ALWAYS, c, uv, color, Vector2(-1.0, wide))
-			_side(m, &"walk", p, rp * side, q, rq * side, side, half + RAMP_DEEP, CURB, half + wide, CURB, from, to, info, color)
+		var t2: float = at.call(r)
+		var t3: float = at.call(r + 3.0)
+		_side(m, &"walk", a.lerp(b, t2), ra.lerp(rb, t2), a.lerp(b, t3), ra.lerp(rb, t3), side, half + RAMP_DEEP, CURB, half + wide, CURB, r, r + 3.0, info, color)
 		done = r + 3.0
 	flat.call(done, s2)
 
@@ -356,7 +358,7 @@ func _roots(m: Merge, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: fl
 		var world := here + _of(m)
 		var r := RandomNumberGenerator.new()
 		r.seed = hash("root %d %d" % [roundi(world.x * 4.0), roundi(world.z * 4.0)])
-		if r.randf() > (0.8 if _near_tree(world, 2.6) else 0.035):
+		if r.randf() > (0.8 if _near_tree(world, 2.6) else 0.02):
 			continue
 		var up: Array[float] = [r.randf_range(0.018, 0.045), 0.0]
 		up[1] = maxf(up[0] - r.randf_range(0.006, 0.022), 0.006)
@@ -371,13 +373,11 @@ func _roots(m: Merge, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: fl
 				c.reverse()
 				uv.reverse()
 			m.quad(&"walk", Merge.Class.ALWAYS, c, uv, color, info)
-			# The edges that came up with it.
-			for x: float in [from, to]:
-				var e: Array[Vector3] = [put.call(x, -0.01, t1), put.call(x, 0.001, t1), put.call(x, up[k], t), put.call(x, -0.01, t)]
-				var out := (ra * side) * (-1.0 if x == from else 1.0)
-				if (e[2] - e[0]).cross(e[1] - e[0]).dot(out) < 0.0:
-					e.reverse()
-				m.quad(&"concrete", Merge.Class.PROPS, e, [Vector2(0, 0), Vector2(0, 0.02), Vector2(1.8, 0.02), Vector2(1.8, 0)] as Array[Vector2], Color(0.5, 0.5, 0.48))
+			# The edge that came up with it, on the side one sees.
+			var e: Array[Vector3] = [put.call(from, 0.0, t1), put.call(from, up[k], t), put.call(from, 0.0, t)]
+			if (e[2] - e[0]).cross(e[1] - e[0]).dot(ra * side) > 0.0:
+				e.reverse()
+			m.tri(&"concrete", Merge.Class.PROPS, e, [Vector2(0, 0), Vector2(1.8, 0.02), Vector2(1.8, 0)] as Array[Vector2], Color(0.5, 0.5, 0.48))
 		var low := minf(up[0], up[1])
 		var high := maxf(up[0], up[1])
 		var f: Array[Vector3] = []
@@ -484,7 +484,7 @@ func _finish_side(m: Merge, arms: Array, k: int, a: Vector3, b: Vector3, o: Vect
 	var back: Array[Vector3] = []
 	for i in line.size():
 		var way := line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
-		back.append(line[i] + Vector3(way.z, 0.0, -way.x).normalized() * CAP)
+		back.append(line[i] + Vector3(way.z, 0.0, -way.x).normalized() * (CAP if fine else 0.001))
 	if back[line.size() / 2].distance_to(a2) + back[line.size() / 2].distance_to(b2) > line[line.size() / 2].distance_to(a2) + line[line.size() / 2].distance_to(b2):
 		for i in back.size():
 			back[i] = line[i] * 2.0 - back[i]
@@ -493,7 +493,8 @@ func _finish_side(m: Merge, arms: Array, k: int, a: Vector3, b: Vector3, o: Vect
 		var q := line[i + 1]
 		var s2 := s + p.distance_to(q)
 		_facing(m, [p - o, q - o, q + up - o, p + up - o], [Vector2(1.0, s), Vector2(1.0, s2), Vector2(1.0 + CURB, s2), Vector2(1.0 + CURB, s)], p - back[i], color, Vector2(1.0, -99.0))
-		_facing(m, [p + up - o, q + up - o, back[i + 1] + up - o, back[i] + up - o], [Vector2(1.0, s), Vector2(1.0, s2), Vector2(1.0 + CAP, s2), Vector2(1.0 + CAP, s)], Vector3.UP, color, Vector2(1.0, 99.0))
+		if fine:
+			_facing(m, [p + up - o, q + up - o, back[i + 1] + up - o, back[i] + up - o], [Vector2(1.0, s), Vector2(1.0, s2), Vector2(1.0 + CAP, s2), Vector2(1.0 + CAP, s)], Vector3.UP, color, Vector2(1.0, 99.0))
 		s = s2
 	var ring: Array[Vector3] = []
 	for p: Vector3 in [b2, a2] + back:
@@ -525,8 +526,9 @@ func _rounded(one: Dictionary, two: Dictionary, a: Vector3, b: Vector3) -> Array
 	if fa < 0.8 or fb < 0.8 or fa > 14.0 or fb > 14.0:
 		return straight
 	var out: Array[Vector3] = []
-	for i in 7:
-		out.append(a.bezier_interpolate(a.lerp(c, 0.5523), b.lerp(c, 0.5523), b, i / 6.0))
+	var n := 5 if fine else 2
+	for i in n + 1:
+		out.append(a.bezier_interpolate(a.lerp(c, 0.5523), b.lerp(c, 0.5523), b, float(i) / n))
 	return out
 
 
