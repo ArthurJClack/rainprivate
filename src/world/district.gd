@@ -371,7 +371,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(hoses)
 	if town != null and town.traffic != null or not Net.is_host() and town != null:
 		fares = Fares.new()
-		for part: String in ["players", "cars", "town", "police", "minds"]:
+		for part: String in ["players", "cars", "town", "police", "minds", "phone", "weather"]:
 			fares.set(part, get(part))
 		to.add_child(fares)
 		if phone != null:

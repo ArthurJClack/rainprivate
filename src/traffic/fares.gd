@@ -15,6 +15,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Streets := preload("res://src/roads/streets.gd")
 const TABLE := "res://data/traffic/fares.json"
 const SLOWS := 2.4                 # m/s2 one stops with when asked to
 const LAST := 26.0                 # m before the end of the map where everybody gets out
@@ -37,6 +38,10 @@ class Ride:
 	var last := 0                  # $ the meter showed when they last heard of it
 	var skips := 0.0               # s until it jumps
 	var ask := 0.0                 # s until it looks for another way
+	var haste := false             # asked to step on it
+	var tips := 0                  # $ on top: one who is tipped doesn't mind a little trouble
+	var told: Array = []           # what they have talked about on this ride
+	var quiet := 0.0               # s until they say something again
 
 signal said(peer: int, what: String)      # host only
 
@@ -45,6 +50,8 @@ var cars: Cars
 var town: Town
 var police: Node = null
 var minds: Node = null
+var phone: Node = null             # src/phone/phone.gd: what the town talks about
+var weather: Node = null
 var rides: Dictionary = {}         # host: cab -> Ride
 var busy: Dictionary = {}          # cab -> peer it is for, everywhere
 var cab: Array = []                # [car, state, $ on the meter, share of the way done], ours; [] = we are in none
@@ -71,6 +78,7 @@ func _ready() -> void:
 	Net.calls.on(&"cab_wave", _waved, true)
 	Net.calls.on(&"cab_to", _told, true)
 	Net.calls.on(&"cab_skip", _skip, true)
+	Net.calls.on(&"cab_say", _spoken_to, true)
 	if not Net.is_host() or Game.state == null:
 		return
 	_dice = Game.state.rng.stream("fares")
@@ -83,7 +91,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for n: StringName in [&"cab", &"cab_busy", &"cab_dark", &"cab_wave", &"cab_to", &"cab_skip"]:
+	for n: StringName in [&"cab", &"cab_busy", &"cab_dark", &"cab_wave", &"cab_to", &"cab_skip", &"cab_say"]:
 		Net.calls.off(n)
 	if Net.player_ready.is_connected(_welcome):
 		Net.player_ready.disconnect(_welcome)
@@ -127,6 +135,21 @@ func head_for(goal: Vector3) -> void:
 
 func skip() -> void:
 	Net.calls.send(&"cab_skip", 0, 1)
+
+
+## What one can say to the driver: [[what, word on the button], ...].
+func says() -> Array:
+	if cab.is_empty():
+		return []
+	var some := "$%d" % int(table().talk.tip)
+	var out: Array = [["chat", "CHAT"], ["tip", "TIP " + some]]
+	if int(cab[1]) == S.DRIVES:
+		out.append(["easy", "TAKE IT EASY"] if bool(cab[5]) else ["hurry", "HURRY " + some])
+	return out
+
+
+func speak(what: String) -> void:
+	Net.calls.send(&"cab_say", what, 1)
 
 
 func can_skip() -> bool:
@@ -249,7 +272,7 @@ func _fetch(one: Ride, r: Cars.Row, at: Vector3, most: float = float(table().cab
 
 func _told(peer: int, x: Variant) -> void:
 	var one: Ride = rides.get(_aboard.get(peer, 0))
-	if one == null or not x is Vector3 or not (x as Vector3).is_finite() or police != null and int(police.heat_of(peer)) > 0:
+	if one == null or not x is Vector3 or not (x as Vector3).is_finite() or _trouble(one, peer):
 		return
 	var r: Cars.Row = cars.rows.get(one.id)
 	if r == null or r.trip == null or (x as Vector3).distance_to(r.at) < 40.0:
@@ -260,6 +283,97 @@ func _told(peer: int, x: Variant) -> void:
 			one.m = 0.0 if one.state == S.THERE else one.m
 			_say(one.id, "go")
 		_be(one, S.DRIVES)
+
+
+## Police behind them. A driver who got a tip looks the other way as long as it isn't much.
+func _trouble(one: Ride, peer: int) -> bool:
+	return police != null and int(police.heat_of(peer)) > (int(table().talk.blind) if one.tips > 0 else 0)
+
+
+func _spoken_to(peer: int, x: Variant) -> void:
+	var one: Ride = rides.get(_aboard.get(peer, 0))
+	if one == null or not x is String or one.quiet > 0.0:
+		return
+	var r: Cars.Row = cars.rows.get(one.id)
+	if r == null or not r.npc:
+		return
+	var c: Dictionary = table().talk
+	var price := int(c.tip)
+	match String(x):
+		"chat":
+			var it := _topic(one, r)
+			_line(one.id, it[1])
+			one.told.append(it[0])
+			said.emit(one.id, "chat")
+		"tip", "hurry":
+			if x == "hurry" and (one.state != S.DRIVES or one.haste):
+				return
+			if Wallet.has(peer) < price:
+				_say(one.id, "broke")
+			else:
+				Wallet.pay(peer, price, &"cab")
+				one.tips += price
+				if x == "hurry":
+					one.haste = true
+					_pace(one, r.trip)
+				_say(one.id, String(x))
+				_meter(one)
+		"easy":
+			if not one.haste:
+				return
+			one.haste = false
+			_pace(one, r.trip)
+			_say(one.id, "easy")
+			_meter(one)
+		_: return
+	one.quiet = float(c.quiet)
+
+
+func _pace(one: Ride, t: Traffic.Trip) -> void:
+	if t != null:
+		t.mood = maxf(t.habits.speed, float(table().talk.haste if one.haste else table().cab.hurry))
+
+
+## What is on their mind: [what about, what they say]. What they know first, and nothing twice in a ride.
+func _topic(one: Ride, r: Cars.Row) -> Array:
+	var c: Dictionary = table().talk
+	var list: Array = []
+	var cop := _patrol(r)
+	if cop != "" and not one.told.has("cops"):
+		list.append(["cops", _one_of(c.cops).format({"at": cop})])
+	if phone != null:
+		var news: Array = (phone.shared("puddle").get("posts", []) as Array).filter(func(p: Array) -> bool:
+			return not (p[7] as Array).is_empty() and Clock.game_s - float(p[4]) < float(c.fresh) and String(p[3]).length() < int(c.longest) and not one.told.has(p[3]))
+		if not news.is_empty():
+			var p: Array = news[_dice.randi() % news.size()]
+			list.append([p[3], _one_of(c.news).format({"news": p[3]})])
+	if not list.is_empty() and _dice.randf() < float(c.knows):
+		return list[_dice.randi() % list.size()]
+	var sky := ""
+	if weather != null:
+		sky = "night" if weather.dark else ("wet" if float(weather.wet) > 0.5 else "")
+	if sky != "" and not one.told.has(sky):
+		return [sky, _one_of(c[sky])]
+	var left_: Array = (c.life as Array).filter(func(s: String) -> bool: return not one.told.has(s))
+	var s := _one_of(left_ if not left_.is_empty() else c.life)
+	return [s, s]
+
+
+## The street of a police car close by, "" = none.
+func _patrol(r: Cars.Row) -> String:
+	var best := ""
+	var least := float(table().talk.sees)
+	for o: Cars.Row in cars.rows.values():
+		if o.npc and o.at.distance_to(r.at) < least and bool((Models.row(o.model).shape as Dictionary).get("police", false)):
+			var at := Streets.street(town.graph, o.at)
+			if at != "":
+				least = o.at.distance_to(r.at)
+				best = at.capitalize()
+	return best
+
+
+func _one_of(list: Array) -> String:
+	return String(list[_dice.randi() % list.size()])
 
 
 func _skip(peer: int, _x: Variant) -> void:
@@ -303,7 +417,7 @@ func _send(one: Ride, t: Traffic.Trip, at: Vector3) -> bool:
 			head.append_array(way)
 			one.to = at
 			one.end = [p, s]
-			t.mood = maxf(t.mood, float(table().cab.hurry))
+			_pace(one, t)
 			town.traffic.send(t, 0, head)
 			town.traffic.order(t, "cab", p, s, float(table().cab.side), 1.0e9)
 			return true
@@ -315,6 +429,7 @@ func _send(one: Ride, t: Traffic.Trip, at: Vector3) -> bool:
 func _let_drive(t: Traffic.Trip) -> void:
 	if t == null:
 		return
+	t.mood = t.habits.speed
 	town.traffic.send(t, 0, PackedInt32Array())
 	if t.rest > 0.0:
 		t.rest = 0.05                  # once there is a gap
@@ -356,14 +471,16 @@ func _meter(one: Ride) -> void:
 	one.last = _due(one)
 	for p: int in _aboard:
 		if _aboard[p] == one.id:
-			Net.calls.send(&"cab", [one.id, one.state, one.last if one.state != S.THERE else 0, one.m / maxf(one.m + left_, 1.0), int(left_)], p)
+			Net.calls.send(&"cab", [one.id, one.state, one.last if one.state != S.THERE else 0, one.m / maxf(one.m + left_, 1.0), int(left_), one.haste], p)
 
 
 func _say(car: int, what: String) -> void:
-	var list: Array = table().lines[what]
-	var text := String(list[_dice.randi() % list.size()])
-	Net.calls.send(&"line", [car, text, 1.6 + text.length() * 0.055])
+	_line(car, _one_of(table().lines[what]))
 	said.emit(car, what)
+
+
+func _line(car: int, text: String) -> void:
+	Net.calls.send(&"line", [car, text, 1.6 + text.length() * 0.055])
 
 
 func _tick(dt: float) -> void:
@@ -460,6 +577,7 @@ func _drive(one: Ride, dt: float) -> void:
 	var t: Traffic.Trip = r.trip
 	one.t += dt
 	one.ask -= dt
+	one.quiet -= dt
 	if t == null:                      # hit by something: its driver finds back to the road alone
 		one.ask = 1.0
 		if one.phoned and one.state <= S.WAITS and one.t > 60.0:
@@ -495,7 +613,7 @@ func _drive(one: Ride, dt: float) -> void:
 			one.m += r.vel.length() * dt
 			if who.is_empty():
 				_free(one)
-			elif _hot(who) or _bells.has(one.id):
+			elif _hot(one, who) or _bells.has(one.id):
 				_say(one.id, "out" if _bells.has(one.id) else "heat")
 				_be(one, S.STOPS)
 			elif stands:
@@ -522,8 +640,8 @@ func _drive(one: Ride, dt: float) -> void:
 	_bells.erase(one.id)
 
 
-func _hot(who: Array) -> bool:
-	return police != null and who.any(func(p: int) -> bool: return int(police.heat_of(p)) > 0)
+func _hot(one: Ride, who: Array) -> bool:
+	return who.any(func(p: int) -> bool: return _trouble(one, p))
 
 
 func _arrive(one: Ride, who: Array, line: String) -> void:

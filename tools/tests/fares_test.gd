@@ -17,7 +17,7 @@ func _name_() -> String:
 func _parts() -> Array:
 	play.fares.said.connect(func(_car: int, what: String) -> void: said.append(what))
 	Wallet.change(1, 500 - Wallet.has(1), &"test")
-	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted], ["phone", _by_phone], ["guest", _guest_rides]]
+	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted], ["talk", _chats], ["phone", _by_phone], ["guest", _guest_rides]]
 
 
 func _look_at(at: Vector3) -> void:
@@ -267,6 +267,75 @@ func _hunted() -> void:
 	play.police._heat.erase(id)
 
 
+func _chats() -> void:
+	said.clear()
+	var r := await _call_cab()
+	if r == null:
+		return
+	await _when(func() -> bool: return r.trip.rest > 0.0, 40.0)
+	check(play.fares.says().is_empty(), "nobody to talk to on the sidewalk")
+	await _get_on(r, 3)
+	await _wait(1.0)
+	var one: Fares.Ride = play.fares.rides[r.id]
+	check(play.fares.says().size() == 2, "standing, one can chat and tip")
+	play.fares.speak("hurry")
+	await _wait(0.2)
+	check(not one.haste, "no hurry while it stands")
+	play.fares.head_for(_afar(r, 450.0))
+	await _when(func() -> bool: return r.vel.length() > 3.0, 20.0)
+	for n in 4:
+		one.quiet = 0.0
+		play.fares.speak("chat")
+		await _wait(0.2)
+	check(play.speech.text_of(r.id) != "", "one can read what they say")
+	var twice := one.told.filter(func(t: String) -> bool: return one.told.count(t) > 1)
+	check(said.count("chat") == 4 and one.told.size() == 4 and twice.is_empty(), "four things on their mind, none of them twice: %s" % [one.told])
+	play.fares.speak("chat")
+	await _wait(0.2)
+	check(said.count("chat") == 4, "they finish what they say first")
+	var knows: float = Fares.table().talk.knows
+	Fares.table().talk.knows = 1.0
+	one.told.clear()
+	town.send_out("patrol", ways.lanes.filter(func(q: Ways.Piece) -> bool: return q.length > 60.0 and not q.ends and (q.at(30.0)[0] as Vector3).distance_to(r.at) < 300.0 and (q.at(30.0)[0] as Vector3).distance_to(r.at) > 60.0)[0], 30.0, 0.0, 0)
+	(play.phone.shared("puddle").posts as Array).push_front([1, "x", "@x", "a boat hit pier 38", Clock.game_s, 0, 0, [0.0, 0.0, 0.0]])
+	var heard: Array = []
+	for n in 12:
+		var it: Array = play.fares._topic(one, r)
+		heard.append(it[1])
+		one.told.append(it[0])
+	(play.phone.shared("puddle").posts as Array).pop_front()
+	Fares.table().talk.knows = knows
+	note("%s" % [heard])
+	check(heard.any(func(t: String) -> bool: return t.contains("a boat hit pier 38")), "they pass on what the town talks about")
+	check(one.told.has("cops"), "and where they saw a police car")
+	var had := Wallet.has(1)
+	one.quiet = 0.0
+	play.fares.speak("hurry")
+	await _wait(0.2)
+	var limit: float = r.trip.mood
+	check(one.haste and had - Wallet.has(1) == 5 and is_equal_approx(limit, 1.5) and play.fares.says()[2][0] == "easy", "five dollars and it goes faster, %.2f times the limit" % limit)
+	one.quiet = 0.0
+	play.fares.speak("easy")
+	await _wait(0.2)
+	check(not one.haste and r.trip.mood < 1.3, "or not")
+	var id: int = play.players.id_of(1)
+	for n in 20:
+		play.police._heat[id] = 1
+		await _wait(0.05)
+	check(one.state == Fares.S.DRIVES, "tipped, they don't mind one star")
+	var got: bool = await _when(func() -> bool:
+		play.police._heat[id] = 2
+		return one.state == Fares.S.STOPS or one.state == Fares.S.THERE, 5.0)
+	check(got and said.has("heat"), "two are too many")
+	play.police._heat.erase(id)
+	one.quiet = 0.0
+	Wallet.change(1, -Wallet.has(1), &"test")
+	play.fares.speak("tip")
+	await _wait(0.2)
+	check(said.has("broke"), "no tip out of empty pockets")
+	Wallet.change(1, 500, &"test")
+
+
 func _by_phone() -> void:
 	var app: RefCounted = play.phone.apps.curbline
 	var p: Ways.Piece = ways.lanes.filter(func(q: Ways.Piece) -> bool: return q.length > 115.0 and not q.ends and q.speed < 18.0)[0]
@@ -338,6 +407,7 @@ func _guest_rides() -> void:
 	check(x is Dictionary and int(x.state) == Fares.S.DRIVES and float(x.moved) > 25.0, "the guest is driven")
 	check(x is Dictionary and float(x.off) < 5.0 and x.sits, "sees themselves in it, with the driver")
 	check(x is Dictionary and float(x.worst) < 1.0, "and is not thrown about")
+	check(said.has("tip"), "tips the driver")
 	check(x is Dictionary and int(x.phoned) == 4 and play.fares.ordered(2) != null, "and orders the next one by phone")
 	check(b.mode == Body.Mode.GROUND and Wallet.has(2) < 200, "rang, got out and paid ($%d)" % (200 - Wallet.has(2)))
 
@@ -376,6 +446,8 @@ func _guest() -> void:
 		if r != null:
 			out.off = maxf(out.off, r.at.distance_to(me.at()))
 			out.sits = r.npc and r.riders.values().has(2)
+	play.fares.speak("tip")
+	await _wait(0.5)
 	out.moved = me.at().distance_to(from)
 	out.state = int(play.fares.cab[1]) if not play.fares.cab.is_empty() else -1
 	out.worst = play.players.worst
