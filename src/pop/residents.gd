@@ -1204,6 +1204,39 @@ func _flee(l: Life, wave: int = 0) -> void:
 		_follow(l, inside, walks.route(walks.nearest(inside[-1]), best), PackedVector3Array())
 
 
+## Round somebody they would rather not walk past: across the street, or back round the corner, and on to where they were
+## going. false: not now.
+func detour(l: Life, from: Vector3) -> bool:
+	if l.mode != M.WALK or l.due != 0 or l.scared > 0.0 or not l.nook.is_empty() or l.i >= l.pts.size() - 2 or l.over[l.i] != null:
+		return false
+	var away := ((l.at - from) * Vector3(1, 0, 1)).normalized()
+	var here := walks.nearest(l.at + away * 2.0)
+	var best := -1
+	var most := -INF
+	for i in walks.corners_by(l.at):
+		var to := (walks.at[i] - l.at) * Vector3(1, 0, 1)
+		var d := to.length()
+		if d > 9.0 and d < 80.0 and i != here:
+			var good := to.normalized().dot(away) * 30.0 - absf(d - 28.0) * 0.4
+			if good > most:
+				most = good
+				best = i
+	if best < 0:
+		return false
+	var s := l.plan[l.k]
+	var to := -1
+	match s.act:
+		Days.Act.BENCH, Days.Act.RAIL: to = walks.seat_at[s.place]
+		Days.Act.STROLL, Days.Act.VIGIL: to = s.place
+		_: to = walks.door_at[s.place]
+	var ids := walks.route(here, best)
+	if ids.is_empty():
+		return false
+	ids.append_array(walks.route(best, to).slice(1))
+	_follow(l, PackedVector3Array([l.at]), ids, _tail(l, s))
+	return true
+
+
 # --------------------------------------------------------------------------------------------------------------- in the flesh
 ## Who can be hit: [id, at, yaw, shape as in targets.gd].
 func marks() -> Array:

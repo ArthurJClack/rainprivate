@@ -157,6 +157,11 @@ var _seed := 0.0
 var _still := 0.0                      # s they have been standing
 var _shades := false
 var _soiled := Vector4.ZERO
+var _second: MeshInstance3D = null     # and the other one
+var _slung_two := ""
+var _slung_two_kit := PackedByteArray()
+var _hip: MeshInstance3D = null        # a pistol at the belt
+var _hip_shows := false
 var _slung: MeshInstance3D = null      # the long gun on the back
 var _slung_gun := ""
 var _slung_kit := PackedByteArray()
@@ -300,7 +305,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")), look.get("kit", PackedByteArray()), look.has("arms"))
-	_sling(String(look.get("back", "")), look.get("back_kit", PackedByteArray()))
+	_sling(look)
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] or mode == Body.Mode.RIDE and bool(look.aiming) and gun != ""
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
@@ -864,23 +869,39 @@ func _prone(delta: float) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------ guns in hand
-## A long gun across the back, muzzle over the left shoulder.
-func _sling(id: String, kit: PackedByteArray) -> void:
-	if id == _slung_gun and kit == _slung_kit:
-		return
-	_slung_gun = id
-	_slung_kit = kit
-	if _slung != null:
-		_slung.get_parent().queue_free()
-		_slung = null
-	if id != "":
-		var on := BoneAttachment3D.new()
-		skel.add_child(on)
-		on.bone_name = "chest"
-		_slung = MeshInstance3D.new()
-		_slung.mesh = GunMesh.of(id, kit)
-		_slung.transform = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19))
-		on.add_child(_slung)
+## Long guns across the back, muzzle over the left shoulder and the second one the other way; a pistol at the right hip.
+func _sling(look: Dictionary) -> void:
+	var id := String(look.get("back", ""))
+	var kit: PackedByteArray = look.get("back_kit", PackedByteArray())
+	if id != _slung_gun or kit != _slung_kit:
+		_slung_gun = id
+		_slung_kit = kit
+		_slung = _strap(_slung, id, kit, "chest", Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19)))
+	var two := String(look.get("back_two", ""))
+	kit = look.get("back_two_kit", PackedByteArray())
+	if two != _slung_two or kit != _slung_two_kit:
+		_slung_two = two
+		_slung_two_kit = kit
+		_second = _strap(_second, two, kit, "chest", Transform3D(Basis(Vector3.BACK, -0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.18, 0.24)))
+	var hip := bool(look.get("hip", false))
+	if hip != _hip_shows:
+		_hip_shows = hip
+		_hip = _strap(_hip, "harbor_9" if hip else "", PackedByteArray(), "hips", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), Vector3(0.225, 0.0, 0.02)))
+
+
+func _strap(old: MeshInstance3D, id: String, kit: PackedByteArray, bone: String, how: Transform3D) -> MeshInstance3D:
+	if old != null:
+		old.get_parent().queue_free()
+	if id == "":
+		return null
+	var on := BoneAttachment3D.new()
+	skel.add_child(on)
+	on.bone_name = bone
+	var m := MeshInstance3D.new()
+	m.mesh = GunMesh.of(id, kit)
+	m.transform = how
+	on.add_child(m)
+	return m
 
 
 ## ours: with everything on it that moves.
@@ -1092,6 +1113,13 @@ func shift(by: Vector3) -> void:
 		doll.shift(by)
 
 
+## The middle of somebody who falls or lies there, in the space we are drawn in. INF: they don't.
+func fallen() -> Vector3:
+	if doll == null:
+		return Vector3.INF
+	return get_parent_node_3d().global_transform.affine_inverse() * doll.p[Ragdoll.P.HIPS].lerp(doll.p[Ragdoll.P.NECK], 0.4)
+
+
 func _lie(delta: float) -> void:
 	var up := get_parent_node_3d().global_transform
 	doll.held = held
@@ -1128,6 +1156,8 @@ const UP_BACK := [[0.0, 0.14, 0.0, 1.5, 0.75, 0.7, 0.0], [0.28, 0.14, 0.0, 0.25,
 
 
 func _rise(t: float) -> void:
+	if _sore != 0:                     # stays on all fours for a breath, then the rest
+		t = remap(t, 0.0, 0.3, 0.0, 0.5) if t < 0.3 else (remap(t, 0.3, 0.68, 0.5, 0.6) if t < 0.68 else remap(t, 0.68, 1.0, 0.6, 1.0))
 	var keys: Array = UP_BACK if _face_up else UP_FRONT
 	var a: Array = keys[0]
 	var b: Array = keys[-1]

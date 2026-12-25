@@ -169,6 +169,28 @@ func _find(b: Body) -> int:
 	return own if own != 0 else trunk(b, true)
 
 
+## Somebody dead at the feet of `b`, for src/items/stashes.gd to dig a hole for. 0: nobody.
+func grave(b: Body) -> int:
+	var id := near(b)
+	return id if id != 0 and Ids.kind_of(id) == Ids.Kind.PERSON and _dead(id) else 0
+
+
+## Host: down there with them. The number of their row, 0 = no.
+func bury(id: int) -> int:
+	return strays.pack(id, -1) if strays != null else 0
+
+
+## Host: and up again, wherever that is.
+func dig_up(n: int, at: Vector3, yaw: float) -> void:
+	if strays != null and left != null and left.things.has(n):
+		strays.unpack(n, at, yaw)
+
+
+func seen(b: Body) -> void:
+	if minds != null and players.bodies.values().has(b):
+		minds.call(&"deed", "body_moved", Players.id_of(int(players.bodies.find_key(b))), b.at(), 0.0)
+
+
 func word(b: Body) -> String:
 	if b.drags != 0:
 		return "LET GO" if not _dead(b.drags) or trunk(b, false) == 0 else "PUT THEM IN"

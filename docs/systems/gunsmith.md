@@ -20,6 +20,6 @@ the two, the finer one can aim. `zero`: the angle that brings the bullet back to
 **The renderer**: with GL Compatibility a SubViewport's picture is sRGB already. The scope reads it without `source_color`, makes it linear itself,
 and an unshaded ALBEDO is taken as sRGB again.
 
-**Keys**: T gunsmith, Y how it fires, L lamp and laser, Shift holds the breath, the wheel changes a scope's magnification while aiming.
+**Keys**: 6 gunsmith, Y how it fires, L lamp and laser, Shift holds the breath, the wheel changes a scope's magnification while aiming.
 
 Pictures: `kits.tscn` every gun and build, `eyes.tscn` through the eyes, `smithy.tscn` the bench. Test: `gunsmith`.

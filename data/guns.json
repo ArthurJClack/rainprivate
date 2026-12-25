@@ -9,9 +9,9 @@
 	},
 	"guns": {
 		"fists": {"name": "", "slot": "none", "mode": "swing", "rpm": 130, "harm": 11, "reach": 1.15, "draw": 0.2, "zoom": 1.0, "weight": 0, "loud": 6, "muzzle": [0, 0, 0], "off": [0, 0, 0], "parts": []},
-		"harbor_9": {"name": "HARBOR 9", "slot": "hand", "caliber": "9mm", "mode": "semi", "rpm": 420, "v0": 365, "mag": 15, "spare": 45, "hip": 1.5, "aim": 0.32, "move": 1.6, "bloom": 0.45, "calm": 5.0, "kick": [0.95, 0.3], "climb": 0.04, "reload": 1.7, "draw": 0.35, "zero": 25, "zoom": 0.86, "weight": 0.9, "loud": 420, "voice": [260, 150, 0.8, 0.55],
+		"harbor_9": {"name": "HARBOR 9", "cm": 19, "slot": "hand", "caliber": "9mm", "mode": "semi", "rpm": 420, "v0": 365, "mag": 15, "spare": 45, "hip": 1.5, "aim": 0.32, "move": 1.6, "bloom": 0.45, "calm": 5.0, "kick": [0.95, 0.3], "climb": 0.04, "reload": 1.7, "draw": 0.35, "zero": 25, "zoom": 0.86, "weight": 0.9, "loud": 420, "voice": [260, 150, 0.8, 0.55],
 			"off": [-0.02, -0.035, -0.02]},
-		"tillicum_six": {"name": "TILLICUM SIX", "slot": "hand", "caliber": "357", "mode": "double", "rpm": 190, "v0": 440, "mag": 6, "spare": 24, "hip": 1.6, "aim": 0.24, "move": 1.8, "bloom": 1.3, "calm": 4.0, "kick": [2.7, 0.7], "climb": 0.1, "reload": 2.6, "draw": 0.4, "zero": 25, "zoom": 0.82, "weight": 1.2, "loud": 600, "voice": [380, 105, 1.0, 0.8],
+		"tillicum_six": {"name": "TILLICUM SIX", "cm": 28, "slot": "hand", "caliber": "357", "mode": "double", "rpm": 190, "v0": 440, "mag": 6, "spare": 24, "hip": 1.6, "aim": 0.24, "move": 1.8, "bloom": 1.3, "calm": 4.0, "kick": [2.7, 0.7], "climb": 0.1, "reload": 2.6, "draw": 0.4, "zero": 25, "zoom": 0.82, "weight": 1.2, "loud": 600, "voice": [380, 105, 1.0, 0.8],
 			"off": [-0.02, -0.03, -0.01]},
 		"breakwater": {"name": "BREAKWATER 12", "slot": "long", "cm": 96, "caliber": "12ga", "mode": "pump", "rpm": 72, "v0": 400, "mag": 6, "spare": 24, "hip": 1.0, "aim": 0.5, "move": 1.0, "bloom": 0.8, "calm": 3.0, "kick": [4.2, 0.9], "climb": 0.05, "reload": 0.55, "by_one": true, "draw": 0.6, "zero": 25, "zoom": 0.86, "weight": 3.3, "loud": 700, "voice": [520, 72, 0.7, 1.0],
 			"off": [0, 0.012, -0.4]},

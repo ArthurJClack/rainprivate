@@ -93,6 +93,11 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 	var clear := sees == int(t.id)
 	_ready_for = _ready_for + DT if bool(t.shoot) and clear else 0.0
 	c.slot = body.arms.has(String(police.row_of(self).sidearm)) if int(t.level) >= 2 else 0
+	var under := int(police.intent.officer(self)) if police.intent != null else 0
+	if under > 0 and int(t.level) >= 2:      # bullets that close: down first
+		_ready_for = 0.0
+		c = police.intent.duck(c, body, police.intent.from_of(id), under == 2)
+		return
 	if bool(t.shoot) and clear and d < 48.0:
 		_shoot(c, b, at, d)
 		# Close enough to hit, far enough to live: they come on, and step aside now and then.

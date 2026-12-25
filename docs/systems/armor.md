@@ -1,7 +1,7 @@
 # Gun stores and armor plates
 
 Six gun stores in the city (Tideline Arms and Granite Gunworks on the small map; the phone's map finds them). O at the counter opens it: guns, rounds
-for what one carries, a plate carrier, plates for the chest, the back and the ribs. T works on a gun, like at any bench.
+for what one carries, a plate carrier, plates for the chest, the back and the ribs. 6 works on a gun, like at any bench.
 
 - `data/gun_store.json`: prices and plates; `_schema` explains the numbers. A new plate or a gun on the wall is a row.
 - `src/combat/plates.gd`: the rules, plain functions. A set of plates is eight bytes: four times which one and how many percent are left.

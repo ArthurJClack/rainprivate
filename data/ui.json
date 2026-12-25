@@ -106,7 +106,8 @@
 		["CASH MACHINE", "Withdraw"],
 		["TAKE $*", "Take ${1}"],
 		["TAKE WHAT LIES THERE", "Take"],
-		["SOMEBODY IS USING IT", "", "clock"]
+		["SOMEBODY IS USING IT", "", "clock"],
+		["IN USE", "", "clock"]
 	],
 	"notices": [
 		["YOUR HANDS ARE FULL", "hands", "bad"],

@@ -150,17 +150,34 @@ static func soil_of(id: int, what: int) -> float:
 
 ## The long gun somebody carries on the back for all to see, "" = none, or their coat covers it.
 static func on_back(b: Body, id: int) -> String:
-	var most := 0.0
-	var out := ""
+	var all := all_on_back(b, id)
+	return all[0] if not all.is_empty() else ""
+
+
+## Both, the longer one first.
+static func all_on_back(b: Body, id: int) -> Array[String]:
+	var out: Array[String] = []
 	for slot: int in [Arms.Slot.LONG_A, Arms.Slot.LONG_B]:
 		var g := String((b.arms.carried[slot] as Dictionary).get("gun", ""))
-		if g != "" and slot != b.arms.cur and float(Guns.row(g).get("cm", 90.0)) > most:
-			most = float(Guns.row(g).get("cm", 90.0))
-			out = g
-	if out == "":
-		return ""
+		if g != "" and slot != b.arms.cur and float(Guns.row(g).get("cm", 90.0)) > _hides(id):
+			out.append(g)
+	if out.size() == 2 and float(Guns.row(out[1]).get("cm", 90.0)) > float(Guns.row(out[0]).get("cm", 90.0)):
+		out.reverse()
+	return out
+
+
+static func _hides(id: int) -> float:
 	var w := wear(id)
-	return "" if most <= Outfit.hides(w if not w.is_empty() else Outfit.dressed(Outfit.number_of(id))) else out
+	return Outfit.hides(w if not w.is_empty() else Outfit.dressed(Outfit.number_of(id)))
+
+
+## Does a pistol at the belt show under what they wear?
+static func on_hip(b: Body, id: int) -> bool:
+	for slot: int in [Arms.Slot.HAND_A, Arms.Slot.HAND_B]:
+		var g := String((b.arms.carried[slot] as Dictionary).get("gun", ""))
+		if g != "" and slot != b.arms.cur and float(Guns.row(g).get("cm", 20.0)) > _hides(id):
+			return true
+	return false
 
 
 ## 0 mild, 1 cool, 2 cold: how warm people dress.
@@ -549,7 +566,11 @@ func _tick(_dt: float) -> void:
 	if Clock.tick_count % 6 == 2:
 		for peer: int in players.bodies:
 			if Net.is_host() or peer == Net.my_peer():
-				(players.bodies[peer] as Body).back = on_back(players.bodies[peer], Players.id_of(peer))
+				var b: Body = players.bodies[peer]
+				var all := all_on_back(b, Players.id_of(peer))
+				b.back = all[0] if not all.is_empty() else ""
+				b.back_two = all[1] if all.size() > 1 else ""
+				b.hip = on_hip(b, Players.id_of(peer))
 	if not Net.is_host() or Clock.tick_count % Clock.TICK_HZ != 11:
 		return
 	var t0 := Cost.begin()
