@@ -22,7 +22,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float s = info.y * 57.0;
 	float n = lump(UV * 3.0 + s) * 0.65 + lump(UV * 7.0 + s * 1.7) * 0.35;
-	float cloud = (1.0 - smoothstep(0.25, 1.0, length(p) + (n - 0.5) * 0.7)) * (0.55 + 0.6 * n);
+	float cloud = (1.0 - smoothstep(0.25, 1.0, length(p) + (n - 0.5) * 0.7)) * (0.55 + 0.6 * n) * (1.0 - smoothstep(0.72, 1.0, length(p)));      // gone before the square ends
 	float bead = 1.0 - smoothstep(0.5, 0.9, length(p));
 	ALPHA = clamp(mix(cloud, bead, info.z) * tint.a, 0.0, 1.0);
 	ALBEDO = tint.rgb * (1.0 - info.x);

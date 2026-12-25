@@ -62,7 +62,7 @@ func tell(delta: float, r: Cars.Row, p_k: float, dark: bool, cold: bool) -> void
 		_ran = false
 	if _whose != r.id:
 		_whose = r.id
-		_things.dress(r.id, model, Face.rows().get(model, {}) if not Models.bike(model) else {})
+		_things.dress(r.id, model, Face.rows().get(model, {}) if not Models.open(model) else {})
 	_things.feel(delta, r.vel, r.q)
 	var runs := c.drivetrain.running or not c.motor.is_empty() and reads.on
 	if runs and not _ran and bool((Face.rows().get(model, {}) as Dictionary).get("sweep", false)):

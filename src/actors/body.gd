@@ -333,7 +333,7 @@ func step(c: Cmd) -> void:
 		Mode.LADDER:
 			_ladder(c, pressed)
 		Mode.SWIM:
-			_swim(c, wish)
+			_swim(c, wish, pressed)
 		Mode.REST:
 			_resting(c, pressed)
 		Mode.COVER:
@@ -1122,9 +1122,9 @@ func choices(known: Variant = null) -> Array:
 				out.append({"act": "reload", "text": inside, "hold": false, "at": Vector3.INF})
 			if _grip(holds) == "back":
 				out.append({"act": "sling", "text": "SLING", "hold": false, "at": Vector3.INF})
-	if rides != null and mode in [Mode.GROUND, Mode.COVER] and stun <= 0.0:
+	if rides != null and mode in [Mode.GROUND, Mode.COVER, Mode.SWIM] and stun <= 0.0:
 		var d: Dictionary = rides.call(&"door_near", at(), forward())
-		if not d.is_empty():
+		if not d.is_empty() and (mode != Mode.SWIM or d.has("boat")):
 			var handle: Vector3 = d.handle
 			if bool(d.get("taken", false)):
 				out.append({"act": "enter", "text": "PULL THEM OUT", "hold": false, "at": handle})
@@ -1266,10 +1266,10 @@ func _resting(c: Cmd, pressed: int) -> void:
 # -------------------------------------------------------------------------------------------------------------- cars
 ## Into the car whose door is within reach. Everyone who steps this body comes to the same answer, and the host's counts.
 func _board() -> bool:
-	if rides == null or not mode in [Mode.GROUND, Mode.COVER] or stun > 0.0:
+	if rides == null or not mode in [Mode.GROUND, Mode.COVER, Mode.SWIM] or stun > 0.0:
 		return false
 	var o: Dictionary = rides.call(&"door_near", at(), forward())
-	if o.is_empty():
+	if o.is_empty() or mode == Mode.SWIM and not o.has("boat"):
 		return false
 	var sec := int(o.get("sec", 0))
 	if sec & Lock.COLD and not keys.has(o.id) and (sec & Lock.LOCKED or sec & Lock.TRIED == 0):
@@ -1515,7 +1515,9 @@ func _into_water() -> void:
 	_set_stance(Stance.STAND)
 
 
-func _swim(c: Cmd, wish: Vector3) -> void:
+func _swim(c: Cmd, wish: Vector3, pressed: int) -> void:
+	if pressed & Cmd.B.ENTER and _board():      # into a boat, over its side
+		return
 	var p := at()
 	var top := water() + FLOAT
 	var under := p.y < top - 0.25

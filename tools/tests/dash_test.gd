@@ -39,7 +39,7 @@ func _go() -> void:
 
 func _designs() -> void:
 	var rows := Face.rows()
-	var all: Array = Array(Models.ids()) + Array(Models.bikes())
+	var all: Array = Array(Models.ids()) + Array(Models.bikes()) + Array(Models.boats())
 	for id: String in all:
 		check(rows.has(id), "%s has a dash of its own" % id)
 	var seen: Dictionary = {}
@@ -63,6 +63,7 @@ func _designs() -> void:
 			if p.k == "lamps":
 				for l: String in p.list:
 					check(l in Icons.NAMES, "%s: lamp %s has a picture" % [id, l])
+					check(face.LAMP.has(l), "%s: lamp %s has a color" % [id, l])
 			var at := Vector2(float(p.at[0]), float(p.at[1])) if p.has("at") and p.at[0] is float else Vector2.ZERO
 			check(Rect2(-4, -4, float(d.size[0]) + 8, float(d.size[1]) + 60).has_point(at), "%s: %s is on it" % [id, p.k])
 		var says: Array = (d.parts as Array).filter(func(p: Dictionary) -> bool: return p.get("of", "") == "speed")

@@ -106,7 +106,7 @@ static func set_to(t: float, game_s: float, wind: float, from_deg: float) -> voi
 		_stream = Vector2.ZERO
 		return
 	level = tide(game_s) if is_nan(hold) else hold
-	rising = (tide(game_s + 60.0) - level) / 60.0 / _fastest
+	rising = (tide(game_s + 60.0) - level) / 60.0 / _fastest if is_nan(hold) else 0.0
 	var off := cos(deg_to_rad(from_deg - float(table.usual)))
 	rough = 0.0
 	for i in n:

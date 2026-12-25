@@ -13,6 +13,8 @@ const CarView := preload("res://src/view/car_view.gd")
 const BikeView := preload("res://src/view/bike_view.gd")
 const TrailerView := preload("res://src/view/trailer_view.gd")
 const TrailerMesh := preload("res://src/view/trailer_mesh.gd")
+const BoatView := preload("res://src/view/boat_view.gd")
+const BoatMesh := preload("res://src/view/boat_mesh.gd")
 const BikeMesh := preload("res://src/view/bike_mesh.gd")
 const Voices := preload("res://src/view/voices.gd")
 const CarSound := preload("res://src/view/car_sound.gd")
@@ -86,7 +88,7 @@ func drawn(id: int) -> Transform3D:
 
 ## The traffic goes along a flat line; its wheels go over what is there. Eases, so nobody sees it jump.
 func _feel(r: Cars.Row, xf: Transform3D, d: float, delta: float) -> void:
-	if graph == null or not r.npc or d > ROCKS or Models.bike(r.model) or r.car != null and not r.car.freeze:
+	if graph == null or not r.npc or d > ROCKS or Models.bare(r.model) or r.car != null and not r.car.freeze:
 		_rock.erase(r.id)
 		return
 	var k: Array = _rock.get(r.id, [])
@@ -118,6 +120,8 @@ func roads(g: Graph) -> void:
 func _flat(r: Cars.Row) -> Transform3D:
 	if r.car == null:
 		var at := r.at + r.vel * minf(r.moved, 0.5)
+		if Models.boat(r.model):
+			at = Cars.Boat.rest(Models.row(r.model), at)
 		return Transform3D(Basis(r.q), world.from_world(at.x, at.y, at.z))
 	return r.car.get_global_transform_interpolated() if r.car.is_inside_tree() else r.car.transform
 
@@ -136,7 +140,7 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	if Models.bike(r.model):
 		_straddle(look, r, xf, seat, w)
 		return
-	var p := Cars.seated(r.model, seat, w)
+	var p := Cars.seated(r.model, seat, w, cars.other_side(r, seat))
 	var yaw := xf.basis.get_euler().y
 	look.at = xf * (p.at as Vector3)
 	look.yaw = yaw + float(p.yaw)
@@ -147,7 +151,8 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	look.left = (p.at as Vector3).x < 0.0
 	if r.npc or r.mate and seat > 0:
 		look.belt = Cars.careful(r.id, seat)
-	look.room = float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
+	look.perch = float((Models.seats(r.model)[seat] as Dictionary).get("perch", 0.0))
+	look.room = 9.0 if Models.boat(r.model) else float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
 	if seat > 0 and bool(look.aiming) and w >= 1.0:
 		look.side = signf((Models.seats(r.model)[seat] as Dictionary).at.x)
 		if near.has(id):
@@ -155,6 +160,9 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	if seat == 0 and r.car != null:
 		var rim := Models.rim(r.model)
 		look.wheel = {"at": (rim[0] as Vector3) - (p.at as Vector3), "tilt": rim[1], "radius": rim[2], "turn": (near[id] as CarView).rim_angle() if near.has(id) else 0.0, "gear": r.car.gear_now()}
+		if near.has(id) and Models.boat(r.model) and Models.pedal(r.model):
+			var hands: Array = (near[id] as BoatView).grips()
+			look.wheel.grips = [(hands[0] as Vector3) - (p.at as Vector3), (hands[1] as Vector3) - (p.at as Vector3)]
 		if Models.manual(r.model):
 			look.wheel.lever = Vector3(-(p.at as Vector3).x, 0.40, -0.375)
 
@@ -200,7 +208,7 @@ func update(delta: float, cam: Camera3D) -> void:
 	_time += delta
 	var eye := cam.global_position
 	for r: Cars.Row in cars.near_:
-		if not _shut.has(r.id) and not Models.bike(r.model) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
+		if not _shut.has(r.id) and not Models.bare(r.model) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
 	_turn += 1
 	for r: Cars.Row in cars.about.values():
@@ -217,7 +225,7 @@ func update(delta: float, cam: Camera3D) -> void:
 			if v == null:
 				_free(r.id)
 				_clear(r.id)
-				v = BikeView.new() if Models.bike(r.model) else TrailerView.new() if Models.trailer(r.model) else CarView.new()
+				v = BikeView.new() if Models.bike(r.model) else TrailerView.new() if Models.trailer(r.model) else BoatView.new() if Models.boat(r.model) else CarView.new()
 				v.setup(r)
 				add_child(v)
 				near[r.id] = v
@@ -442,7 +450,7 @@ func _batch(model: String) -> Dictionary:
 	var tiny := model.ends_with("~")
 	var ridden := model.trim_suffix("~").ends_with("+")
 	var id := model.trim_suffix("~").trim_suffix("+")
-	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.tiny_of(id) if tiny else CarMesh.far_of(id)
+	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else BoatMesh.far_boat(id) if Models.boat(id) else CarMesh.tiny_of(id) if tiny else CarMesh.far_of(id)
 	m.instance_count = ROOM
 	m.visible_instance_count = 0
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
@@ -467,7 +475,7 @@ func _batch(model: String) -> Dictionary:
 ## What wet ground shows of the lamps on cars (Lamplight.movers): the pair that looks at us.
 func lit(eye: Vector3, out: Array) -> void:
 	for r: Cars.Row in cars.about.values():
-		if r.look.size() < 17 or r.look[16] & (3 | Cars.F.BRAKE) == 0 or Models.trailer(r.model):
+		if r.look.size() < 17 or r.look[16] & (3 | Cars.F.BRAKE) == 0 or Models.trailer(r.model) or Models.boat(r.model):
 			continue
 		var xf := drawn(r.id)
 		var to := eye - xf.origin

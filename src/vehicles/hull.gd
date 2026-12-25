@@ -38,7 +38,7 @@ static func top(s: Dictionary, z: float) -> float:
 ## over: m above it that still count.
 static func under(rows: Array, at: Vector3, over: float = 0.06) -> Dictionary:
 	for r: Object in rows:
-		if (r.at as Vector3).distance_squared_to(at) > 49.0 or Models.bike(r.model):
+		if (r.at as Vector3).distance_squared_to(at) > 49.0 or Models.open(r.model):
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		var xf: Transform3D = r.xf()
@@ -74,7 +74,7 @@ static func nose(rows: Array, at: Vector3) -> float:
 	var least := 36.0
 	for r: Object in rows:
 		var d := (r.at as Vector3).distance_squared_to(at)
-		if d < least and not Models.bike(r.model) and (r.vel as Vector3).length() > 1.0:
+		if d < least and not Models.open(r.model) and (r.vel as Vector3).length() > 1.0:
 			least = d
 			best = float(Models.row(r.model).shape.hood[0])
 	return best
@@ -112,7 +112,7 @@ static func push_out(boxes: Array, p: Vector3, r: float) -> Vector3:
 static func boxes(rows: Array, at: Vector3, offset: Vector3, far: float = 7.0) -> Array:
 	var out: Array = []
 	for r: Object in rows:
-		if (r.at as Vector3).distance_squared_to(at) < far * far and not Models.bike(r.model):
+		if (r.at as Vector3).distance_squared_to(at) < far * far and not Models.open(r.model):
 			var xf: Transform3D = r.xf()
 			if xf.basis.y.y > 0.5:
 				xf.origin -= offset
