@@ -10,6 +10,8 @@ const VFont := preload("res://src/ui/vfont.gd")
 const Chart := preload("res://src/ui/chart.gd")
 const Sheet := preload("res://src/ui/map_sheet.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Controls := preload("res://src/view/controls.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
 const WIDE := 250.0
 const TALL := 500.0
 const ICONS := 124.0               # where the apps begin, and from one row to the next
@@ -367,7 +369,7 @@ func _paper() -> void:
 	_text(String(shell.typing.hint), 20.0, 138.0, 12.0, DIM, bold, WIDE - 40.0)
 	for i in list.size():
 		_text(list[i], 20.0, 162.0 + i * 17.0, 13.0, INK)
-	_text("ENTER sends, ESC doesn't", WIDE * 0.5, 120.0 + h - 14.0, 10.5, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
+	_text("ENTER sends, ESC doesn't" if not Controls.pad else "%s sends   up, down: letter   right: next" % ("cross" if Prompts._sony else "A"), WIDE * 0.5, 120.0 + h - 14.0, 10.5, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_marks() -> void:

@@ -10,7 +10,8 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Police := preload("res://src/police/police.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
-const SHOTS := ["hud_walk", "hud_drive", "hud_chase", "hud_map", "hud_map_near", "hud_map_all", "hud_big_text", "hud_menu"]
+const SHOTS := ["hud_walk", "hud_drive", "hud_chase", "hud_map", "hud_map_near", "hud_map_all", "hud_big_text", "hud_menu", "hud_pad", "hud_pad_car"]
+const Controls := preload("res://src/view/controls.gd")
 
 var play: Node
 var me: Body
@@ -43,7 +44,7 @@ func _go() -> void:
 		Settings.put("hud/size", 1.5 if s == "hud_big_text" else 1.0)
 		play.crew.put(Vector3.INF)
 		var c: Police.Case = null
-		if s == "hud_walk":
+		if s in ["hud_walk", "hud_pad"]:
 			me.put(Vector3(-79.0, 5.3, 200.0))
 			await _load()
 			await _aim(0.3)
@@ -84,7 +85,13 @@ func _go() -> void:
 			play.hud.big.open(Vector2(30, -40) if s == "hud_map" else Vector2(-60, 130))
 			play.hud.big.zoom = 0.9 if s == "hud_map" else (0.115 if s == "hud_map_all" else 2.6)
 			await _wait(0.4)
+		if s.begins_with("hud_pad"):
+			_lb(true)
+			await _wait(0.8)
 		await _take(s)
+		if s.begins_with("hud_pad"):
+			_lb(false)
+			Controls.pad = false
 		play.hud.big.shut()
 		if c != null:
 			c.why = "over"
@@ -103,6 +110,13 @@ func _go() -> void:
 		get_tree().current_scene.pick = 2
 		await _take("hud_menu")
 	get_tree().quit()
+
+
+func _lb(down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = JOY_BUTTON_LEFT_SHOULDER
+	e.pressed = down
+	Input.parse_input_event(e)
 
 
 func _yaw(from: Vector3, to: Vector3) -> float:

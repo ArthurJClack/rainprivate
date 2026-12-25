@@ -7,6 +7,7 @@ const ACROSS := 3                  # icons in a row
 const FRESH := 9.0                 # s a notification can be opened with the button that takes the phone out
 
 signal moved()                     # something looks different
+const LETTERS := " abcdefghijklmnopqrstuvwxyz0123456789.,!?'-"      # what a controller goes through, up and down
 
 var phone: Phone
 var on := false                    # it is in our hand
@@ -223,6 +224,17 @@ func letter(s: String) -> void:
 	if not typing.is_empty() and String(typing.text).length() < Phone.LONGEST:
 		typing.text = String(typing.text) + s
 		moved.emit()
+
+
+## Writing with a controller: the last letter turns into the one after it, or the one before.
+func roll(by: int) -> void:
+	if typing.is_empty():
+		return
+	var text := String(typing.text)
+	var at := LETTERS.find(text.right(1).to_lower()) if text != "" else (0 if by > 0 else 1)
+	var c := LETTERS[posmod(at + by, LETTERS.length())]
+	typing.text = text.left(-1) + (c.to_upper() if text.length() < 2 else c)
+	moved.emit()
 
 
 func rub_out() -> void:

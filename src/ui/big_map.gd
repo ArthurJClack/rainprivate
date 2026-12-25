@@ -166,7 +166,7 @@ func _over() -> void:
 	_top.draw_rect(Rect2(0, size.y - 38 * lk, size.x, 38 * lk), Color(Look.DARK, 0.8))
 	var pad: bool = Prompts.Controls.pad
 	var x := 26 * lk
-	for b: Array in [["Mark", Prompts.cap("fire", pad, Prompts._sony)], ["Remove", Prompts.cap("aim", pad, Prompts._sony)], ["Zoom"] + (["L1", "R1"] if pad and Prompts._sony else (["LB", "RB"] if pad else ["MMB"])), ["Close", Prompts.cap("map", pad, Prompts._sony)]]:
+	for b: Array in [["Mark", Prompts.cap("fire", pad, Prompts._sony)], ["Remove", Prompts.cap("aim", pad, Prompts._sony)], ["Zoom"] + (["L1", "R1"] if pad and Prompts._sony else (["LB", "RB"] if pad else ["MMB"])), ["Close", ("circle" if Prompts._sony else "B") if pad else Prompts.cap("map", false)]] + ([["Menu", Prompts.cap("map", true, Prompts._sony)]] if pad else []):
 		for c: String in b.slice(1):
 			var w := Prompts.cap_wide(c, lk)
 			Prompts.button(_top, c, Rect2(x, size.y - (19.0 + Prompts.CAP * 0.5) * lk, w, Prompts.CAP * lk), 1.0, lk, false, 0.0)
