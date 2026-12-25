@@ -137,8 +137,11 @@ func _car(model: String, at: Vector3 = PIER, yaw: float = -PI * 0.5) -> Cars.Row
 func _sit(r: Cars.Row) -> void:
 	me.put(r.xf() * Vector3(-1.45, 0.1, 0.0))
 	await _wait(0.4)
-	await _press(Cmd.B.ENTER)
-	await _until(func() -> bool: return me.mode == Body.Mode.RIDE and me.way_t >= 1.0, 5.0)
+	for k in 3:                        # a first press can come too early
+		if me.mode == Body.Mode.RIDE:
+			break
+		await _press(Cmd.B.ENTER)
+		await _until(func() -> bool: return me.mode == Body.Mode.RIDE and me.way_t >= 1.0, 5.0)
 	check(me.mode == Body.Mode.RIDE and me.spot == 0, "we sit at the wheel")
 
 
