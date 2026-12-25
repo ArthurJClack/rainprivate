@@ -1,0 +1,35 @@
+{
+	"_schema": "Where people come from (src/pop/generator.gd). A life is one line from every chapter, told one at a time to whoever keeps talking to them; `secret` only to somebody they like. {town}, {years}, {kin}, {job}, {part} are theirs and stay the same. All places are made up.",
+	"towns": ["Tolliver Bay", "Cold Fork", "Quill Harbor", "Marrowstone Flats", "Port Sable", "Easting", "Dry Lake", "Wenlock", "Alder Crossing", "Three Pines", "Lower Tamsin", "Granite Pass", "Oxbow", "Saint Orrin", "Kettle Landing", "Ruby Slough", "Harrow Point", "Little Norway", "Copper Hill", "Vantage Mills"],
+	"kin": ["sister", "brother", "mother", "father", "grandmother", "uncle", "cousin", "best friend"],
+	"jobs": ["at the cannery", "on a crab boat", "at the paper mill", "in the orchards", "for the county", "in a call center", "driving a bus", "at the shipyard", "in a school kitchen", "selling insurance", "on the ferries", "at a sawmill"],
+	"parts": ["the old brick end", "the hill", "the flats by the tracks", "the streets behind the market", "the blocks under the viaduct"],
+	"from": [
+		"I grew up in {town}. One light, and it blinked.", "Born here. Same hospital, same rain.", "I'm from {town}, east of the mountains. You could see weather coming for days.", "My folks came over with two suitcases. One was all books.",
+		"{town}. You haven't heard of it. That's its whole charm.", "I grew up four blocks from here. It took me {years} years to go four blocks.", "We moved eleven times before I was ten. I can pack a kitchen in an hour.", "I was born on a boat, more or less. My mother says less."
+	],
+	"came": [
+		"Came for a summer job, {years} years ago. Long summer.", "My {kin} had a couch in {part}. That was the whole plan.", "I followed somebody here. They left. I liked the coffee.", "The mill closed, so the whole street moved. Half of {town} lives here now.",
+		"I got off the ferry to stretch my legs. {years} years, now.", "I came to look after my {kin}. Then I just sort of stayed.", "There was work here. There used to be a lot of work here.", "I never picked this place. I just stopped leaving."
+	],
+	"before": [
+		"Before this I was {job}. My hands still remember it.", "I spent {years} years {job}. They gave me a pen.", "I used to work {job}. I still wake up at four.", "I quit {job} with one sentence. I've been polishing that sentence since.",
+		"I wanted to be a pilot. I ended up {job}. Then I ended up here.", "I was {job} till my back filed a complaint."
+	],
+	"family": [
+		"My {kin} calls every Sunday. I pretend to be busy, then we talk for an hour.", "My {kin} and I don't speak. It was about a boat.", "I've got a kid in {town}. Smarter than me. Taller too, now.", "It's me and my {kin} against the world. The world's ahead.",
+		"I was married once. Lovely person. Awful idea.", "My {kin} raised me. Anything good about me, blame them.", "Everybody I'm related to lives within six blocks. Pray for me."
+	],
+	"turn": [
+		"I won four thousand dollars once. Gone by the weekend. Best weekend.", "I was in the fire on the old pier. I don't stand near kitchens.", "I pulled a kid out of the water one winter. Never found out the name.", "A tree took my car, my porch and my marriage in one night.",
+		"I had a shop of my own, {years} years ago, in {part}. I still have the sign.", "They put my picture in the paper once. Wrong name under it.", "I got lost in the hills for two days. I came back nicer."
+	],
+	"dream": [
+		"One day I'll buy a little place out by {town}. A porch. No phone.", "I'm saving for a boat. I've got the rope so far.", "I want to see a desert. Any desert. I want to be dry.", "I'd open a diner. Six stools. No specials. Nobody named Todd.",
+		"I just want one year where nothing breaks.", "I'm going to write it all down someday. Change the names. Barely."
+	],
+	"secret": [
+		"Can I tell you something? I took money from {job}. Years ago. I paid back half.", "I told everybody my {kin} died. We just had a fight.", "I saw what they unload at the piers at night. I never said a word to anybody.", "I'm not from {town}. I just liked how it sounded.",
+		"I've got a bag packed by the door. I've had it there for {years} years.", "The name I go by isn't the first one I had.", "I still have a key to a place that isn't mine. I go and sit there sometimes."
+	]
+}

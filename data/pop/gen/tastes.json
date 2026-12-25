@@ -1,0 +1,12 @@
+{
+	"_schema": "What people like to wear (src/pop/generator.gd): on top of the kit of their work (data/clothing/kits.json). weight = [young, middle, old]. likes = pieces they pick that many times as often (0 = never). colors = what they go for when a piece comes in one of them, sure = how often they do.",
+	"plain": {"weight": [4, 6, 6], "likes": {}, "colors": ["gray", "navy", "black", "cream"], "sure": 0.4},
+	"dark": {"weight": [4, 2, 0.5], "likes": {"leather_jacket": 4, "ringer": 3, "hoodie": 1.5, "work_boots": 2, "chain": 3, "beanie": 1.5}, "colors": ["black", "charcoal", "dark brown", "plum"], "sure": 0.9},
+	"earth": {"weight": [2, 4, 3], "likes": {"flannel": 2, "work_jacket": 2, "fleece": 2, "trail_shoes": 3, "bucket_hat": 2, "windbreaker": 0.4}, "colors": ["olive", "moss", "brown", "tan", "khaki", "green", "rust"], "sure": 0.8},
+	"loud": {"weight": [3, 1.4, 0.8], "likes": {"windbreaker": 4, "track_pants": 2, "puffer": 2, "sunglasses": 3}, "colors": ["red", "orange", "yellow", "purple", "pink", "teal", "sky blue", "bright red"], "sure": 0.85},
+	"harbor": {"weight": [1, 3, 4], "likes": {"rain_shell": 3, "sweater": 3, "beanie": 3, "thermal": 2, "rain_boots": 3}, "colors": ["navy", "yellow", "cream", "steel", "faded blue"], "sure": 0.8},
+	"sporty": {"weight": [4, 2, 0.6], "likes": {"track_pants": 6, "shorts": 3, "windbreaker": 4, "sneakers": 3, "cap": 3, "hoodie": 2, "jeans": 0.5}, "colors": ["white", "gray", "red", "blue", "teal"], "sure": 0.7},
+	"vintage": {"weight": [2.5, 2, 2], "likes": {"denim_jacket": 4, "cardigan": 4, "felt_hat": 4, "glasses": 2, "scarf": 3, "bomber": 2}, "colors": ["rust", "maroon", "copper", "faded blue", "tan", "plum", "cream"], "sure": 0.85},
+	"street": {"weight": [4, 1.2, 0], "likes": {"hoodie": 3, "bomber": 3, "cargos": 3, "cap": 2, "chain": 4, "sunglasses": 2, "ringer": 2}, "colors": ["black", "white", "red", "olive", "gray"], "sure": 0.7},
+	"neat": {"weight": [1.4, 4, 4], "likes": {"polo": 4, "undershirt": 4, "sweater": 3, "slacks": 4, "wool_coat": 3, "trench": 3, "dress_shoes": 3, "hoodie": 0.2, "track_pants": 0}, "colors": ["white", "navy", "charcoal", "sky blue", "cream"], "sure": 0.8}
+}

@@ -86,7 +86,7 @@ func update(delta: float, eye: Vector3) -> void:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		if not on.has(r.id):
-			on[r.id] = _light_up(s.has("amber"))
+			on[r.id] = _light_up(2 if s.has("amber") else (0 if s.has("medic") else 1))
 		var o: Dictionary = on[r.id]
 		o.seen = true
 		var f := flash(_time + float(r.id & 7) * 0.13)
@@ -103,7 +103,7 @@ func update(delta: float, eye: Vector3) -> void:
 			n.position = xf * Vector3(wide if k == 1 else -wide, y, z)
 			n.scale = Vector3.ONE * size
 		if d < LIT:
-			near.append([d, xf * Vector3(0, y + 0.5, z), f, s.has("amber")])
+			near.append([d, xf * Vector3(0, y + 0.5, z), f, AMBER if s.has("amber") else (RED if s.has("medic") or f.x > 0.0 else BLUE)])
 		var a: AudioStreamPlayer3D = o.siren
 		a.position = xf.origin + Vector3.UP * 1.2
 		var loud := bits & 32 != 0 and d < HEARD
@@ -124,16 +124,17 @@ func update(delta: float, eye: Vector3) -> void:
 		l.visible = k < near.size() and near[k][2] != Vector2.ZERO
 		if l.visible:
 			l.position = near[k][1]
-			l.light_color = AMBER if bool(near[k][3]) else (RED if (near[k][2] as Vector2).x > 0.0 else BLUE)
+			l.light_color = near[k][3]
 			l.light_energy = 3.2
 
 
-func _light_up(amber: bool) -> Dictionary:
+## right: which glow the right side has. The left is red, unless both are amber.
+func _light_up(right: int) -> Dictionary:
 	var o := {"seen": true}
 	for k in 2:
 		var n := MeshInstance3D.new()
 		n.mesh = _quad
-		n.material_override = _glow[k if not amber else 2]
+		n.material_override = _glow[right if k == 1 or right == 2 else 0]
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 		o[["left", "right"][k]] = n

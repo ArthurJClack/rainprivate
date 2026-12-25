@@ -91,6 +91,11 @@ func _last(id: int) -> String:
 	return ""
 
 
+## One of those lines, in whatever way they put it.
+func _is(said: String, what: String) -> bool:
+	return (minds.talk._table[what] as Array).any(func(l: String) -> bool: return l.similarity(said) > 0.6)
+
+
 func _go() -> void:
 	_start()
 	DirAccess.remove_absolute(OUT)
@@ -142,7 +147,7 @@ func _talks(me: Body) -> void:
 	await _wait(0.6)
 	check(absf(angle_difference(l.yaw, PI)) < 0.4, "and turn to us")
 	var again := await _say(l, "greet")
-	check(again in minds.talk._table.again, "and know us from then on (%s)" % again)
+	check(_is(again, "again"), "and know us from then on (%s)" % again)
 	var way := await _say(l, "way")
 	check(way.contains("block") or way.contains("corner") or way.contains("walk"), "they know the way (%s)" % way)
 	var chat := await _say(l, "chat")
@@ -150,10 +155,10 @@ func _talks(me: Body) -> void:
 	var key := Wallet.key_of(1)
 	var was := minds.memory.opinion(3, key, Clock.game_s)
 	var huh := await _say(l, "insult")
-	check(huh in minds.talk._table.insult_hurt and minds.memory.opinion(3, key, Clock.game_s) < was - 0.2, "an insult hurts (%s)" % huh)
+	check(_is(huh, "insult_hurt") and minds.memory.opinion(3, key, Clock.game_s) < was - 0.2, "an insult hurts (%s)" % huh)
 	var tough := _stage(4, me.at() + Vector3(1.6, 0, 0), 0.0, {"brave": 0.9})
 	huh = await _say(tough, "insult")
-	check(huh in minds.talk._table.insult_back, "not everybody (%s)" % huh)
+	check(_is(huh, "insult_back"), "not everybody (%s)" % huh)
 	var far := _stage(5, me.at() + Vector3(0, 0, -9.0), 0.0, {})
 	check(await _say(far, "greet") == "", "nobody hears us from 9 m")
 	await _say(l, "threaten")
@@ -211,7 +216,7 @@ func _gunpoint(me: Body) -> void:
 	cmd.aim_yaw = 0.0
 	cmd.buttons = Cmd.B.AIM
 	await _until(func() -> bool: return l.gesture == Residents.HANDS, 3.0)
-	check(l.gesture == Residents.HANDS and _last(l.one.id) in minds.talk._table.hands, "at gunpoint the hands go up (%s)" % _last(l.one.id))
+	check(l.gesture == Residents.HANDS and _is(_last(l.one.id), "hands"), "at gunpoint the hands go up (%s)" % _last(l.one.id))
 	var stood := l.at
 	await _wait(2.0)
 	check(l.gesture == Residents.HANDS and l.at.distance_to(stood) < 0.3, "and stay up")
@@ -219,7 +224,7 @@ func _gunpoint(me: Body) -> void:
 	cmd.aim_yaw = cmd.yaw
 	await _wait(2.2)
 	check(l.gesture != Residents.HANDS and l.scared > 0.0, "until it points somewhere else, then they run")
-	check(brave.scared <= 0.0 and brave.gesture == 0 and _last(brave.one.id) in minds.talk._table.hands_brave, "the brave one doesn't care (%s)" % _last(brave.one.id))
+	check(brave.scared <= 0.0 and brave.gesture == 0 and _is(_last(brave.one.id), "hands_brave"), "the brave one doesn't care (%s)" % _last(brave.one.id))
 	check(seen.any(func(c: Dictionary) -> bool: return c.what == "threat" and c.witness == brave.one.id), "but saw it")
 	cmd.buttons = 0
 	cmd.slot = 0
@@ -238,7 +243,7 @@ func _hushed(me: Body) -> void:
 	check(minds.calling(l) and l.gesture == Residents.PHONE, "a carjacking gets phoned in (%s)" % _last(l.one.id))
 	var had := Wallet.has(1)
 	var t := await _say(l, "bribe")
-	check(t in minds.talk._table.bribe_take and Wallet.has(1) < had and minds.money == Wallet.has(1), "money makes them hang up (%s, $%d)" % [t, had - Wallet.has(1)])
+	check(_is(t, "bribe_take") and Wallet.has(1) < had and minds.money == Wallet.has(1), "money makes them hang up (%s, $%d)" % [t, had - Wallet.has(1)])
 	await _wait(9.0)
 	check(calls.is_empty() and minds.memory.about(30, Wallet.key_of(1), Clock.game_s).all(func(r: Dictionary) -> bool: return r.what != "carjacking"), "and forget all about it")
 	var good := _stage(31, here + Vector3(0, 0, -2.5), PI, {"brave": 0.6, "honest": 1.0, "greedy": 0.0})
@@ -246,7 +251,7 @@ func _hushed(me: Body) -> void:
 	minds.deed("carjacking", Players.id_of(1), here)
 	await _wait(1.0)
 	t = await _say(good, "bribe")
-	check(t in minds.talk._table.bribe_no, "not the honest ones (%s)" % t)
+	check(_is(t, "bribe_no"), "not the honest ones (%s)" % t)
 	minds.hush(good)
 
 
@@ -255,7 +260,7 @@ func _next_day(me: Body) -> void:
 	Clock.game_s += Days.DAY
 	var good := _stage(31, me.at() + Vector3(0, 0, -7.0), PI, {"brave": 0.4, "honest": 1.0})
 	await _until(func() -> bool: return good.scared > 0.0, 4.0)
-	check(good.scared > 0.0 and _last(good.one.id) in minds.talk._table.know_you, "they know us the next day (%s)" % _last(good.one.id))
+	check(good.scared > 0.0 and _is(_last(good.one.id), "know_you"), "they know us the next day (%s)" % _last(good.one.id))
 	var other := _stage(32, me.at() + Vector3(0, 0, -2.4), PI, {"social": 0.9})
 	minds.memory.add(32, {"what": "killing", "who": "", "desc": {"top": "olive", "build": "heavyset"}, "car": {}, "by_ear": false, "x": 0.0, "z": 0.0, "at": Clock.game_s - 9000.0, "sure": 0.7})
 	var t := await _say(other, "chat")

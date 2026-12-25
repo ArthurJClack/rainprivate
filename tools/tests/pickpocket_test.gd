@@ -229,6 +229,9 @@ func _home() -> void:
 	me.put(room.spot([float(room.of.door), 0.15, 0.75]))
 	await _until(func() -> bool: return room.ready and Streamer.running() and play.players._stands(me), 12.0)
 	await _wait(0.5)
+	for o: Residents.Life in folk.lives:         # and nobody comes home just now
+		if o.one.home == room.door and o.mode != Residents.M.GONE:
+			folk.send_away(o, "hospital", Clock.game_s + 6.0 * Days.H)
 	var doors: Object = play.burglary.inside.doors
 	if absf(doors.list[room.leaf].goal) > 0.3:       # whoever left last
 		doors._say(room.leaf, 0.0, 2.0, doors.list[room.leaf].flags, "shut")

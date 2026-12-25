@@ -3,8 +3,8 @@ extends Node
 ##
 ##   out of the car   somebody gets out, does something and gets back in: two drivers after a crash, one who had enough of
 ##                    you, whoever works for the city
-##   jobs             a wreck is winched onto a flatbed, a sign is put up again, lights are mended, and until then an
-##                    officer stands in a big crossing and waves people through
+##   jobs             a wreck is winched onto a flatbed, a sign is put up again, lights are mended, an ambulance comes for
+##                    somebody (src/pop/lifecycle.gd), and as long as the lights are out an officer stands in a big crossing and waves people through
 ##   the curb         some of the traffic parks and walks off, and somebody else comes out of a door and drives away
 ##
 ## Numbers: data/traffic/controls.json. Where nobody is near to see it, the result is there and no truck ever drove.
@@ -35,7 +35,7 @@ const POINT := 2
 const SQUARE := 32.0               # m, of the lists of what is where
 const SEEN := 110.0                # m from a player where people really get out
 const WINCH := 1.3                 # m/s
-const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol"}
+const TRUCKS := {"tow": "hookline", "fix": "cityworks", "cop": "patrol", "medic": "lifeline"}
 
 ## Somebody who left their car.
 class Person:
@@ -54,7 +54,12 @@ class Person:
 	var over := false
 
 class Job:
-	var kind := ""                 # tow, fix, cop
+	var kind := ""                 # tow, fix, cop, medic
+	# medic: src/pop/lifecycle.gd has the patient
+	var alive := true
+	var still := Callable()        # is somebody still lying there?
+	var board := Callable()        # they are ready for them. Without anybody to see it: they are gone
+	var aboard := Callable()       # are they in the back?
 	var at := Vector3.ZERO
 	var wreck: Cars.Row = null
 	var prop := -1
@@ -232,6 +237,7 @@ func _mind(b: Body, p: Person) -> Cmd:
 				_next(p)
 		"do":
 			_face(c, b, s[3])
+			c.stance = int(s[4]) if s.size() > 4 else 0
 			p.stray.pose = int(s[1])
 			if p.t > float(s[2]):
 				_next(p)
@@ -296,6 +302,12 @@ func _face(c: Cmd, b: Body, at: Vector3) -> void:
 		if absf(angle_difference(b.yaw, c.yaw)) > 0.5:       # turns their feet as well
 			c.move = Vector2(0, 0.12)
 			c.buttons = Cmd.B.WALK
+
+
+## Somebody who isn't one of ours walks there with our legs: `p` keeps how they get on. True: they are there.
+func lead(c: Cmd, b: Body, p: Person, to: Vector3, near: float) -> bool:
+	p.t += DT
+	return _walk(c, b, p, to, near)
 
 
 ## Toward it, round what stands there. True: they are there.
@@ -474,9 +486,21 @@ func _drop(j: Job) -> void:
 				(j.truck.trip as Traffic.Trip).aside = 0.0
 
 
+## An ambulance for somebody. The three callables: see Job.
+func call_medic(at: Vector3, wait: float, alive: bool, still: Callable, board: Callable, aboard: Callable) -> Job:
+	var j := _new("medic", at, wait)
+	j.alive = alive
+	j.still = still
+	j.board = board
+	j.aboard = aboard
+	return j
+
+
 ## Is it still there to be done?
 func _due(j: Job) -> bool:
 	match j.kind:
+		"medic":
+			return bool(j.still.call())
 		"tow":
 			return cars.rows.has(j.wreck.id) and not j.wreck.riders.has(0) and (town.wrecks.has(j.wreck) or carried.has(j.wreck.id))
 		"fix":
@@ -489,6 +513,8 @@ func _due(j: Job) -> bool:
 ## The work itself.
 func _do(j: Job) -> void:
 	match j.kind:
+		"medic":
+			j.board.call(null)
 		"tow":
 			if not carried.has(j.wreck.id):
 				town.wrecks.erase(j.wreck)
@@ -580,6 +606,11 @@ func _begin(j: Job) -> void:
 			steps = [["go", j.at, 1.0], ["say", "fix"], ["do", HANDS, float(r.crew_for), j.at], ["run", func() -> void:
 				if _due(j):
 					_do(j)], ["say", "done"], ["do", TALK, 1.5, j.at], ["in"]]
+		"medic":
+			var by := j.at + ((j.truck.at - j.at) * Vector3(1, 0, 1)).normalized() * 0.75
+			steps = [["go", by, 0.55], ["say", "medic"], ["do", HANDS, 5.0, j.at, 1], ["say", "medic_go"], ["run", func() -> void: j.board.call(j.truck)],
+				["wait", j.aboard, TALK, j.at], ["in"]] if j.alive else [["go", by, 0.55], ["do", HANDS, 3.5, j.at, 1], ["say", "medic_dead"], ["do", HANDS, 3.0, j.at, 1],
+				["run", func() -> void: j.board.call(j.truck)], ["in"]]
 		"cop":
 			var spot := _island(j.node)
 			id = Officer.id_of(j.truck.id, 0)
@@ -646,6 +677,8 @@ func _send(j: Job) -> bool:
 				traffic.send(t, 0, e[1])
 				traffic.order(t, j.kind, to, stop[1], stop[2], 400.0)
 				r.keep = true
+				if j.kind == "medic":
+					r.windows |= Cars.BEACON
 				j.truck = r
 				return true
 		if float(e[2]) > 1100.0:
@@ -688,7 +721,7 @@ func _stop_at(j: Job) -> Array:
 			bad = aside + absf(along)
 		if bad < least:
 			least = bad
-			best = [p, s, -0.4 if j.kind == "fix" else 0.0]
+			best = [p, s, -0.4 if j.kind != "tow" else 0.0]
 	return best
 
 

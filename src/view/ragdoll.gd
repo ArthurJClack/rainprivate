@@ -23,6 +23,7 @@ const APART := [[P.HP_L, P.AN_L, 0.34], [P.HP_R, P.AN_R, 0.34], [P.SH_L, P.WR_L,
 const ROUNDS := 5
 const FASTEST := 13.0              # m/s any point may go
 const LEASH := 0.22
+const GIVES := 0.3                 # share of its length a bone may be off for a moment
 const STILL := 0.035               # m/s
 const SLEEP := 0.5                 # s of that
 const LONGEST := 6.0               # s until it is left alone whatever it does (draped over an edge it can rock for ever)
@@ -191,6 +192,8 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 	var fastest := 0.0
 	for i in COUNT:
 		_sweep(space, i)
+	_regain(space)
+	for i in COUNT:
 		fastest = maxf(fastest, p[i].distance_squared_to(_was[i]))
 	_calm = _calm + DT if sqrt(fastest) < STILL * DT * (1.0 + maxf(age - 2.0, 0.0) * 5.0) + 0.0004 else 0.0
 	asleep = _calm > SLEEP or age > LONGEST
@@ -250,6 +253,25 @@ func _sweep(space: PhysicsDirectSpaceState3D, i: int) -> void:
 		_rub(i, _side[i])
 	if _ground[i] != Vector3.ZERO and _level[i] + r > p[i].dot(_ground[i]):
 		_rub(i, _ground[i])
+
+
+## A corner can hold one end of a bone while the rest goes on. Whatever is far off its length then comes back a good part
+## of the way at once, both ends, and still not through anything.
+func _regain(space: PhysicsDirectSpaceState3D) -> void:
+	for k in _long.size():
+		var a := _a[k]
+		var b := _b[k]
+		var d := p[b] - p[a]
+		var l := d.length()
+		var off := l - clampf(l, _long[k] * (1.0 - GIVES), _long[k] * (1.0 + GIVES))
+		if absf(off) < 0.001 or l < 0.0001:
+			continue
+		d *= 0.5 * off / l
+		for i: int in [a, b]:
+			_start[i] = p[i]
+			p[i] += d if i == a else -d
+			_was[i] += (d if i == a else -d) * 0.5
+			_sweep(space, i)
 
 
 ## Cloth on wood and stone: slides a little, doesn't bounce.

@@ -73,7 +73,7 @@ func _fill() -> void:
 	var theirs := list.filter(func(a: Dictionary) -> bool: return String(a.key) == "").size()
 	while theirs < int(row.ads):
 		theirs += 1
-		var one: Folk.One = (phone.residents.lives[_dice.randi() % phone.residents.lives.size()] as Residents.Life).one
+		var one: Folk.One = phone.residents.anybody(_dice).one
 		var a := {"kind": "car" if _dice.randf() < float(row.cars) else "clothes", "who": one.name, "key": "", "person": one.id, "door": one.home, "title": true}
 		var part := lerpf(float(row.least_pay[1]), float(row.least_pay[0]), float(one.traits.greedy))
 		if one.home < 0:
@@ -292,7 +292,7 @@ func second() -> void:
 
 ## A resident takes it.
 func _bite(a: Dictionary) -> void:
-	var by: String = (phone.residents.lives[_dice.randi() % phone.residents.lives.size()] as Residents.Life).one.name
+	var by: String = phone.residents.anybody(_dice).one.name
 	var seller := _peer_of(String(a.key))
 	if a.kind == "car":
 		var c: Cars.Row = phone.theft.cars.rows.get(int(a.car))

@@ -913,6 +913,8 @@ func _extras(t: SurfaceTool) -> void:
 		_box(t, Vector3(0.96, 0.03, 0.2), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.3, 0.1, 0.22), Vector3(k * 0.32, float(s.height) + 0.08, z), AMBER, PLAIN, 0.12)
+	if bool(s.get("medic", false)):
+		_ambulance(t)
 	if s.has("band"):
 		_livery(t)
 	if bool(s.get("rack", false)):
@@ -922,6 +924,25 @@ func _extras(t: SurfaceTool) -> void:
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.02), BLACK, PLAIN, 0.4)
 	_box(t, Vector3(0.18, 0.04, 0.004), Vector3(0, _edge() - 0.06, float(s.roof[0]) + 0.033), Color(0.3, 0.33, 0.35), METAL, 0.05)
 	_box(t, Vector3(0.004, 0.55, 0.004), Vector3(half * 0.8, _shoulder(float(s.cowl[0]) - 0.15) + 0.28, float(s.cowl[0]) - 0.12), BLACK, PLAIN, 0.4)
+
+
+## An ambulance: a red band down the sides, a cross on each and lamps on the roof and at the back.
+func _ambulance(t: SurfaceTool) -> void:
+	var red := Color(0.42, 0.012, 0.01)
+	var y := float(s.belt) - 0.12
+	var from := float((s.doors as Array)[-1]) + 0.05
+	for k: float in [-1.0, 1.0]:
+		var by := Vector3(k * 0.012, 0, 0)
+		_soft()
+		_quad(t, _side_at(k, from, y - 0.2) + by, _side_at(k, _back() - 0.3, y - 0.2) + by, _side_at(k, _back() - 0.3, y) + by, _side_at(k, from, y) + by, Vector3(k, 0, 0), red, PLAIN, 0.35)
+		var mid := _side_at(k, (from + _back()) * 0.5, float(s.belt) + 0.27)
+		_box(t, Vector3(0.02, 0.36, 0.12), mid, red, PLAIN, 0.4)
+		_box(t, Vector3(0.02, 0.12, 0.36), mid, red, PLAIN, 0.4)
+		_box(t, Vector3(0.24, 0.09, 0.05), Vector3(k * half * 0.6, float(s.height) - 0.16, _back() - 0.02), Color(0.30, 0.008, 0.006), PLAIN, 0.12)
+	var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
+	_box(t, Vector3(1.3, 0.03, 0.26), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.46, 0.11, 0.26), Vector3(k * 0.42, float(s.height) + 0.085, z), Color(0.30, 0.008, 0.006), PLAIN, 0.12)
 
 
 ## A city bus: a band along the sides, the box over the windshield with its line, seats and poles.

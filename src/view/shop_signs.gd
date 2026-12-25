@@ -10,6 +10,7 @@ const USES := ["cafe", "shop", "bar", "hotel"]
 
 var world: Origin
 var residents: Residents
+var hiring: Dictionary = {}        # door -> true: somebody who worked there is dead. src/pop/lifecycle.gd
 var _doors := PackedInt32Array()
 var _signs: Array[Node3D] = []
 var _of := PackedInt32Array()      # which door each hangs in, -1: none
@@ -37,6 +38,27 @@ func _ready() -> void:
 		l.pixel_size = 0.0022
 		l.position.z = 0.009
 		n.add_child(l)
+		var paper := MeshInstance3D.new()      # taped under it
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(0.27, 0.35)
+		var white := StandardMaterial3D.new()
+		white.albedo_color = Color(0.74, 0.71, 0.62)
+		white.roughness = 0.95
+		sheet.material = white
+		paper.mesh = sheet
+		paper.position = Vector3(0.03, -0.34, 0.004)
+		paper.rotation.z = 0.05
+		paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hand := Label3D.new()
+		hand.text = "HELP\nWANTED"
+		hand.font_size = 40
+		hand.outline_size = 0
+		hand.line_spacing = -6.0
+		hand.pixel_size = 0.0013
+		hand.modulate = Color(0.45, 0.03, 0.02)
+		hand.position.z = 0.003
+		paper.add_child(hand)
+		n.add_child(paper)
 		n.visible = false
 		add_child(n)
 		_signs.append(n)
@@ -68,10 +90,17 @@ func update(delta: float, eye: Vector3) -> void:
 		var at := residents.walks.before(_of[k], 0.165) + Vector3.UP * 1.55
 		n.position = world.from_world(at.x, at.y, at.z)
 		n.rotation.y = float(residents.walks.doors[_of[k]].yaw)
+		(n.get_child(1) as Node3D).visible = hiring.has(_of[k])
 		var on := residents.open.has(_of[k])
 		var l: Label3D = n.get_child(0)
 		l.text = "OPEN" if on else "CLOSED"
 		l.modulate = Color(0.35, 1.0, 0.55) if on else Color(0.62, 0.2, 0.16)
+
+
+## Is the other one up as well?
+func wants(door: int) -> bool:
+	var k := _of.find(door)
+	return k >= 0 and (_signs[k].get_child(1) as Node3D).visible
 
 
 ## What the sign in a door says, "" if it is too far away to have one.

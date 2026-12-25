@@ -1,0 +1,597 @@
+{
+	"_schema": "How people sound (src/pop/generator.gd). No recordings yet: pitch (1 = the usual), rough, breath and speed (words come that much faster and stay up that much shorter) are what a recorded or made-up voice gets, and what a line on screen can show already is the speed, the way of putting things (ways: word -> their word) and the tics (what they begin or end with, chance = how often). age = [young, middle, old] how often.",
+	"bases": {
+		"boom": {
+			"pitch": 0.7,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"drum": {
+			"pitch": 0.717,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"growl": {
+			"pitch": 0.734,
+			"rough": 0.8,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"gravel": {
+			"pitch": 0.751,
+			"rough": 0.8,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"low": {
+			"pitch": 0.768,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 0.9,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"gravelly": {
+			"pitch": 0.785,
+			"rough": 0.7,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"cello": {
+			"pitch": 0.802,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"hollow": {
+			"pitch": 0.818,
+			"rough": 0.1,
+			"breath": 0.4,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"bark": {
+			"pitch": 0.835,
+			"rough": 0.4,
+			"breath": 0.1,
+			"speed": 1.15,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"round": {
+			"pitch": 0.852,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"velvet": {
+			"pitch": 0.869,
+			"rough": 0.1,
+			"breath": 0.4,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"rust": {
+			"pitch": 0.886,
+			"rough": 0.6,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"drawl": {
+			"pitch": 0.903,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 0.78,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"hoarse": {
+			"pitch": 0.92,
+			"rough": 0.7,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"smoky": {
+			"pitch": 0.937,
+			"rough": 0.5,
+			"breath": 0.4,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"rasp": {
+			"pitch": 0.954,
+			"rough": 0.8,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"honey": {
+			"pitch": 0.971,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 0.88,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"warm": {
+			"pitch": 0.988,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"brass": {
+			"pitch": 1.005,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"fog": {
+			"pitch": 1.022,
+			"rough": 0.1,
+			"breath": 0.6,
+			"speed": 0.85,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"dry": {
+			"pitch": 1.038,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"hum": {
+			"pitch": 1.055,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"silk": {
+			"pitch": 1.072,
+			"rough": 0.1,
+			"breath": 0.4,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"crackle": {
+			"pitch": 1.089,
+			"rough": 0.6,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"breath": {
+			"pitch": 1.106,
+			"rough": 0.1,
+			"breath": 0.8,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"whisper": {
+			"pitch": 1.123,
+			"rough": 0.1,
+			"breath": 0.9,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"crisp": {
+			"pitch": 1.14,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.12,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"clip": {
+			"pitch": 1.157,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.25,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"snap": {
+			"pitch": 1.174,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.3,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"reed": {
+			"pitch": 1.191,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"lilt": {
+			"pitch": 1.208,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.08,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"thin": {
+			"pitch": 1.225,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				0.4,
+				1,
+				2.5
+			]
+		},
+		"nasal": {
+			"pitch": 1.242,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"sharp": {
+			"pitch": 1.258,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"tin": {
+			"pitch": 1.275,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				1,
+				1,
+				1
+			]
+		},
+		"bright": {
+			"pitch": 1.292,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"bell": {
+			"pitch": 1.309,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"flute": {
+			"pitch": 1.326,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"chime": {
+			"pitch": 1.343,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.0,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		},
+		"squeak": {
+			"pitch": 1.36,
+			"rough": 0.1,
+			"breath": 0.1,
+			"speed": 1.2,
+			"age": [
+				2,
+				1,
+				0.4
+			]
+		}
+	},
+	"ways": {
+		"plain": {
+			"weight": 8,
+			"words": {}
+		},
+		"easy": {
+			"weight": 4,
+			"words": {
+				"going to": "gonna",
+				"want to": "wanna",
+				"kind of": "kinda",
+				"have to": "gotta",
+				"I don't know": "I dunno",
+				"them": "'em"
+			}
+		},
+		"harbor": {
+			"weight": 2,
+			"words": {
+				"you": "ya",
+				"your": "yer",
+				"yes": "aye",
+				"nothing": "nothin'",
+				"something": "somethin'",
+				"everything": "everythin'"
+			}
+		},
+		"proper": {
+			"weight": 2,
+			"words": {
+				"Hey.": "Good day.",
+				"Yeah?": "Yes?",
+				"can't": "cannot",
+				"don't": "do not",
+				"won't": "will not",
+				"it's": "it is",
+				"It's": "It is",
+				"I'm": "I am"
+			}
+		},
+		"country": {
+			"weight": 2,
+			"words": {
+				"going to": "fixin' to",
+				"nothing": "nothin'",
+				"something": "somethin'",
+				"isn't": "ain't",
+				"The rain": "This dang rain",
+				"my": "m'"
+			}
+		}
+	},
+	"tics": {
+		"none": {
+			"weight": 9,
+			"chance": 0,
+			"before": [],
+			"after": []
+		},
+		"you know": {
+			"weight": 3,
+			"chance": 0.35,
+			"before": [],
+			"after": [
+				" You know?",
+				" You know how it is."
+			]
+		},
+		"well": {
+			"weight": 3,
+			"chance": 0.35,
+			"before": [
+				"Well. ",
+				"Well, see. "
+			],
+			"after": []
+		},
+		"listen": {
+			"weight": 2,
+			"chance": 0.3,
+			"before": [
+				"Listen. ",
+				"Okay, listen. "
+			],
+			"after": []
+		},
+		"honest": {
+			"weight": 2,
+			"chance": 0.3,
+			"before": [
+				"Honestly? ",
+				"Not gonna lie. "
+			],
+			"after": []
+		},
+		"right": {
+			"weight": 2,
+			"chance": 0.35,
+			"before": [],
+			"after": [
+				" Right?",
+				" Am I right?"
+			]
+		},
+		"uh": {
+			"weight": 2,
+			"chance": 0.4,
+			"before": [
+				"Uh. ",
+				"Um. "
+			],
+			"after": []
+		},
+		"friend": {
+			"weight": 1.5,
+			"chance": 0.35,
+			"before": [],
+			"after": [
+				" My friend.",
+				" Friend."
+			]
+		},
+		"sigh": {
+			"weight": 1.5,
+			"chance": 0.3,
+			"before": [
+				"Ugh. ",
+				"*sigh* "
+			],
+			"after": []
+		},
+		"laugh": {
+			"weight": 2,
+			"chance": 0.3,
+			"before": [
+				"Ha! "
+			],
+			"after": [
+				" Ha!",
+				" Heh."
+			]
+		},
+		"anyway": {
+			"weight": 1.5,
+			"chance": 0.3,
+			"before": [],
+			"after": [
+				" Anyway.",
+				" So, yeah."
+			]
+		}
+	}
+}

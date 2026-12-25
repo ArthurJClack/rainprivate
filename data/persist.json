@@ -5,5 +5,6 @@
 	"part": {"street": 4, "hidden": 48, "walks": 14, "most": 16, "sight": 70, "tell": false},
 	"hole": {"street": 72, "hidden": 0, "walks": 5, "most": 10, "full": "refuse", "sight": 40, "tell": true},
 	"nook": {"street": 0, "hidden": 0, "walks": 0, "most": 40, "full": "refuse", "sight": 40, "tell": true},
+	"memorial": {"street": 150, "hidden": 150, "walks": 5, "most": 4, "sight": 45, "tell": true},
 	"bag": {"street": 30, "hidden": 360, "walks": 6, "most": 99, "sight": 50, "tell": false}
 }

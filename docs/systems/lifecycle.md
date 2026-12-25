@@ -1,0 +1,46 @@
+# What comes after
+
+src/pop/lifecycle.gd, numbers in data/pop/lifecycle.json, tests: `lifecycle`. Pictures: `res://tools/shots/after.tscn`.
+
+People who are hurt, arrested or killed are missing from the street for as long as that takes, and the city closes the gap
+again without ever forgetting it happened. The host decides everything; clients hear the marks (who limps, who has an arm in
+plaster) and the doors with a sign up (`&"lives"`). Who a newcomer is follows from the world's seed, the slot and the turn
+(src/pop/folk.gd), so it is the same on every machine without a word.
+
+## Hurt
+- What somebody lost is counted from `combat.hit`. Once they have calmed down (`residents.calmed`) and it was more than a
+  graze (`hurt.below`), they need the hospital.
+- With a player near they go down on one knee and an ambulance is called: a job of src/traffic/works.gd (kind `medic`, car
+  `lifeline`). The medic kneels beside them, and they walk to the back of it together. Nobody near: they are just gone.
+- `residents.send_away(l, why, until)` takes somebody out of the street; the same person is back at `until`, with everything
+  they remember. They come home with a limp, a cast or a bandage by where they were hit (`Mark`), for `hurt.marks` days.
+- The dead are fetched the same way after somebody has come across them (`left.found`).
+
+## Arrested
+- Whoever starts a fight (`tempers.rung`), draws a gun or kills somebody is wanted. An officer on foot near them has them
+  put their hands up and takes them away; nobody near, there may be a knock on the door hours later (`jail.caught`).
+- Hitting back is no offense.
+
+## Dead
+- For good. Friends remember the loss for days and talk about it; if one of them saw who did it, the others hear it too.
+- The next morning there are candles, flowers, a picture and a name by the nearest wall (persist kind `memorial`, drawn by
+  src/view/memorial_view.gd), and in the evening the friends who can meet there (`Days.Act.VIGIL`, `residents.summon`). Several dead in one place
+  share one.
+- Those many people knew, those behind a counter and officers are in the news: `Events.passed_away`, read by Puddle.
+- The door they worked at has a HELP WANTED sign until somebody has the job.
+- Somebody new comes after two days, never all at once (`dead.rate`), and sooner while a neighborhood (700 m squares) has
+  less than 85% of its people. One in four is family of whoever was there: the same last name.
+- A police force that lost officers has a car less out for every two of them, for three days, and never less than half
+  (`Force.thin`).
+- The people of the story can't be killed (src/story/cast.gd), so nobody has to take over from them.
+
+## Visitors
+- Slots after the locals (`folk.locals` on) are people from out of town: they live at the hotel, have no job and go about all
+  day. On a normal day there are 5% of them, and one more for every local who is missing, so the streets don't empty.
+- They change every morning, and nothing about them is kept. As soon as a player talks to one, hurts one or picks a pocket
+  they live here (`stay()`, saved in `people.stayed`): the same person tomorrow, with a room and what they remember.
+- Nobody appears within 130 m of a player: they start at home, behind a door (`residents._appear`).
+
+## Not in yet
+Nobody visits anybody in the hospital, the hospital and the jail are not places one can go to, and a visitor who stayed
+doesn't look for a job.

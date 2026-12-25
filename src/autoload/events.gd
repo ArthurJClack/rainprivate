@@ -26,6 +26,7 @@ signal plate_changed(car: int, by: int)
 signal pocket_picked(by: int, from: int, what: String)
 signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)
+signal passed_away(news: Dictionary)       # {name, title, kind, x, z}: somebody is dead, there is a vigil, a place is open again
 # economy
 signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)
 @warning_ignore_restore("unused_signal")

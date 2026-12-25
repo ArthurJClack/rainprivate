@@ -41,6 +41,9 @@ const FILM := 15 | 1 << 4          # 15 and which: a byte more of how they look 
 const SHOVE := 15 | 2 << 4
 const COWER := 15 | 3 << 4
 const FISTS := 15 | 4 << 4
+const HURT := 15 | 5 << 4          # down on a knee, holding where it hurts
+const MOURN := 15 | 6 << 4         # hands folded, eyes down
+const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -89,9 +92,15 @@ class Life:
 	var gesture := 0
 	var last := 0                  # tick they were moved
 	var told: Array = []           # [tick, at, vel, yaw, bytes]
-	var back := 0.0                # GONE: game time someone new comes
+	var back := 0.0                # GONE: game time someone new comes, or they do:
+	var away := ""                 #   why they aren't here, if it is still them (src/pop/lifecycle.gd). "" = they are dead
+	var fit := 1.0                 # how much of their pace a bad leg leaves them
 
 signal opened(door: int, on: bool)
+signal died(l: Life)                 # for good. Whoever hears it may still change when somebody new comes (`back`)
+signal calmed(l: Life)               # they are over it and on their way again
+signal returned(l: Life, why: String)      # the same person is here again
+signal moved_in(l: Life)             # somebody new
 signal dodged(l: Life, by: int)      # had to jump out of the way of the car that person drives
 
 var players: Players
@@ -99,6 +108,7 @@ var cars: Cars
 var strays: Strays
 var town: Town = null
 var weather: Weather = null
+var wanted := Callable()           # (Life) -> does this visitor come today? src/pop/lifecycle.gd. None: nobody visits
 var walks: Walks
 var folk: Folk
 var days: Days
@@ -153,7 +163,7 @@ func _ready() -> void:
 		if peer != Net.my_peer():
 			Net.calls.send(&"shops", [open.keys(), []], peer))
 	var kept: Dictionary = Game.state.people
-	folk = Folk.new(walks, Game.state.rng.world_seed, kept.get("turns", {}))
+	folk = Folk.new(walks, Game.state.rng.world_seed, kept.get("turns", {}), kept.get_or_add("stayed", {}))
 	days = Days.new(folk)
 	_look()
 	for o in folk.all:
@@ -163,6 +173,8 @@ func _ready() -> void:
 	days.rate = _rate()
 	var today := Clock.day()
 	var made := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		if folk.visits(i):
+			return
 		lives[i].plan = days.plan(lives[i].one, today - 1)
 		lives[i].tomorrow = days.plan(lives[i].one, today), lives.size())
 	WorkerThreadPool.wait_for_group_task_completion(made)
@@ -174,6 +186,9 @@ func _ready() -> void:
 		if gone.has(o.slot):
 			l.mode = M.GONE
 			l.back = float(gone[o.slot])
+			l.away = String((kept.get("away", {}) as Dictionary).get(o.slot, ""))
+		elif folk.visits(o.slot):
+			l.mode = M.GONE
 		else:
 			_settle(l)
 	Clock.tick.connect(_tick)
@@ -212,6 +227,21 @@ func _settle(l: Life) -> void:
 		_advance(l, (now - go) / _rate() * l.one.pace)
 	else:
 		_arrive(l)
+
+
+## The same for somebody who wasn't here until now: never out of thin air in front of a player.
+func _appear(l: Life) -> void:
+	l.plan = []
+	_settle(l)
+	if l.mode != M.IN and _away(l.at) < UNSEEN:
+		_work(l, -1)
+		_leave_seat(l)
+		_vanish(l)
+		l.pose = 0
+		l.due = 0
+		l.k = 0                        # still at home then, and off to wherever they should be
+		l.mode = M.IN
+		l.at = walks.door(l.one.home)
 
 
 func _next_day(l: Life) -> void:
@@ -270,7 +300,7 @@ func _set_out(l: Life, was: Days.Step = null, now: bool = false) -> void:
 			head.append_array([walks.before(was.place, -Walks.DEEP), walks.before(was.place, 0.5)])
 		else:
 			head.append(l.at)
-	elif was != null and was.act == Days.Act.STROLL:
+	elif was != null and was.act in [Days.Act.STROLL, Days.Act.VIGIL]:
 		from = was.place
 		head.append(l.at)
 	elif was != null:
@@ -283,7 +313,7 @@ func _set_out(l: Life, was: Days.Step = null, now: bool = false) -> void:
 	var to := -1
 	match s.act:
 		Days.Act.BENCH, Days.Act.RAIL: to = walks.seat_at[s.place]
-		Days.Act.STROLL: to = s.place
+		Days.Act.STROLL, Days.Act.VIGIL: to = s.place
 		_: to = walks.door_at[s.place]
 	if was != null and was.place == s.place and from == to:
 		_follow(l, head, PackedInt64Array(), _tail(l, s))     # only out of the door and to the side
@@ -302,6 +332,7 @@ func _tail(l: Life, s: Days.Step) -> PackedVector3Array:
 	match s.act:
 		Days.Act.BENCH, Days.Act.RAIL: return PackedVector3Array([walks.seat(s.place)])
 		Days.Act.STROLL: return PackedVector3Array()
+		Days.Act.VIGIL: return PackedVector3Array([s.to])
 		Days.Act.FRONT, Days.Act.MEET: return PackedVector3Array([_beside(l, s)])
 	var tail := PackedVector3Array([walks.before(s.place, 0.5)])
 	_find_nook(l, s)
@@ -417,6 +448,10 @@ func _arrive(l: Life) -> void:
 			l.at = _beside(l, s)
 			var along := l.at - walks.before(s.place, 0.7)
 			l.yaw = atan2(along.x, along.z) if along.length() > 2.0 else atan2(-along.x, -along.z)
+		Days.Act.VIGIL:
+			l.at = s.to
+			l.yaw = atan2(s.to.x - s.face.x, s.to.z - s.face.z)
+			l.gesture = MOURN
 		Days.Act.STROLL:
 			s.until = minf(s.until, Clock.game_s + 600.0)
 	l.look = l.yaw
@@ -435,6 +470,40 @@ func _beside(l: Life, s: Days.Step) -> Vector3:
 		return walks.before(s.place, 0.5) + right * side * (0.95 + 0.45 * float(l.one.slot / 2 % 2))
 	var first := s.with < 0 or l.one.slot < s.with
 	return walks.before(s.place, 0.7) + right * (1.95 if first else 2.85)
+
+
+## Somewhere else until then, for a reason of their own: a step in their day that wasn't planned. false: they can't.
+func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bool:
+	if not l.mode in [M.IN, M.OUT, M.WALK] or l.fled or l.held > 0.0 or l.scared > 0.0 or l.plan.is_empty() or l.plan[l.k].act == Days.Act.WORK:
+		return false
+	for k in range(l.k, l.plan.size()):
+		if l.plan[k].act == Days.Act.WORK and l.plan[k].at < until:
+			return false
+	var here := l.plan[l.k]
+	var go := Days.Step.new()
+	go.act = Days.Act.VIGIL
+	go.place = point
+	go.to = to
+	go.face = face
+	go.at = Clock.game_s
+	go.until = until
+	var again := Days.Step.new()
+	again.act = Days.Act.HOME
+	again.place = l.one.home
+	again.at = until
+	again.until = maxf(here.until, until + 60.0)
+	if l.mode == M.WALK:               # turns round
+		l.plan.insert(l.k, go)
+		l.plan.insert(l.k + 1, again)
+		l.off_k = -1
+		_set_out(l)
+		return true
+	here.until = minf(here.until, Clock.game_s)
+	l.plan.insert(l.k + 1, go)
+	l.plan.insert(l.k + 2, again)
+	l.off_k = l.k
+	l.off = Clock.game_s
+	return true
 
 
 func _vanish(l: Life) -> void:
@@ -765,14 +834,34 @@ func _check(l: Life) -> void:
 	match l.mode:
 		M.BODY: return
 		M.GONE:
-			if now >= l.back:
+			if now < l.back:
+				return
+			if l.away != "":           # out of the hospital, or out of jail
+				var why := l.away
+				l.away = ""
+				(Game.state.people.get_or_add("away", {}) as Dictionary).erase(l.one.slot)
+				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
+				_appear(l)
+				returned.emit(l, why)
+			elif l.one.slot >= folk.locals:
+				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
+				if not wanted.is_valid() or not wanted.call(l):
+					l.back = now + 1800.0
+					return
+				(Game.state.people.get_or_add("minds", {}) as Dictionary).erase(l.one.slot)
+				l.one = folk.visitor(l.one.slot, 1 + Clock.day() % 1900)
+				folk.all[l.one.slot] = l.one
+				_appear(l)
+				moved_in.emit(l)
+			else:
 				_thinker.finish()
 				l.one = folk.replace(l.one.slot)
 				l.plan = []
 				(Game.state.people.get_or_add("minds", {}) as Dictionary).erase(l.one.slot)
 				(Game.state.people.get_or_add("turns", {}) as Dictionary)[l.one.slot] = l.one.turn
 				(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
-				_settle(l)
+				_appear(l)
+				moved_in.emit(l)
 			return
 		M.WALK:
 			_rank(l)
@@ -782,7 +871,7 @@ func _check(l: Life) -> void:
 			if l.tier == Tier.ABSTRACT:
 				var s := (Clock.tick_count - l.last) * Clock.DT
 				l.last = Clock.tick_count
-				_advance(l, s * l.one.pace * hurry())
+				_advance(l, s * l.one.pace * l.fit * hurry())
 			return
 	if l.mode == M.OUT:
 		_rank(l)
@@ -879,10 +968,10 @@ func _walk(l: Life, dt: float) -> void:
 	var a := l.pts[l.i]
 	var b := l.pts[l.i + 1]
 	var long := maxf(a.distance_to(b), 0.001)
-	var v := l.one.pace * l.slow * hurry()
+	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.scared > 0.0:
-		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0)
+		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0) * l.fit
 	var link: Walks.Link = l.over[l.i]
 	if link != null and l.s <= 0.01 and not l.clear:
 		if l.scared > 0.0 or _may_cross(l, link, long / l.one.pace):
@@ -1156,6 +1245,7 @@ func _calm(id: int, at: Vector3) -> void:
 		l.k += 1
 	_set_out(l)
 	_rank(l)
+	calmed.emit(l)
 
 
 ## They didn't. Someone else moves in the morning after next.
@@ -1169,8 +1259,62 @@ func _ended(id: int) -> void:
 
 
 func _gone_for_good(l: Life) -> void:
-	l.back = (Clock.day() + 2) * Days.DAY + 5.0 * Days.H
-	(Game.state.people.get_or_add("gone", {}) as Dictionary)[l.one.slot] = l.back
+	var gone: Dictionary = Game.state.people.get_or_add("gone", {})
+	if gone.has(l.one.slot) and l.away == "":
+		return                         # they were dead already when they were laid out
+	l.away = ""
+	(Game.state.people.get_or_add("away", {}) as Dictionary).erase(l.one.slot)
+	comes(l, (Clock.day() + 2) * Days.DAY + 5.0 * Days.H)
+	died.emit(l)
+
+
+## Anybody who lives here right now, for whoever needs a name: not the dead, not somebody up for the weekend.
+func anybody(dice: RandomNumberGenerator) -> Life:
+	var l: Life = lives[dice.randi() % folk.locals]
+	for n in 20:
+		if l.mode != M.GONE:
+			break
+		l = lives[dice.randi() % folk.locals]
+	return l
+
+
+## When somebody new takes the place of the dead.
+func comes(l: Life, when: float) -> void:
+	l.back = when
+	(Game.state.people.get_or_add("gone", {}) as Dictionary)[l.one.slot] = when
+
+
+## They are taken somewhere, and are here again then: the same person, with everything they know.
+func send_away(l: Life, why: String, until: float) -> void:
+	if l.mode == M.BODY:
+		strays.send_off(l.one.id)
+	if l.mode == M.BODY or l.mode == M.GONE:
+		return
+	comes(l, until)
+	l.away = why
+	(Game.state.people.get_or_add("away", {}) as Dictionary)[l.one.slot] = why
+	_off_the_street(l)
+
+
+## A visitor whose stay is over, or who hasn't come yet.
+func leaves(l: Life, back: float) -> void:
+	_off_the_street(l)
+	l.back = back
+
+
+func _off_the_street(l: Life) -> void:
+	_work(l, -1)
+	_leave_seat(l)
+	l.held = 0.0
+	l.scared = 0.0
+	l.nerve = -1.0
+	l.fled = false
+	l.due = 0
+	l.pose = 0
+	l.gesture = 0
+	l.vel = Vector3.ZERO
+	_vanish(l)
+	l.mode = M.GONE
 
 
 # ------------------------------------------------------------------------------------------------------------ what others see
@@ -1188,15 +1332,26 @@ func _share(l: Life) -> void:
 				and (l.told[2] as Vector3).distance_squared_to(l.vel) < (0.16 if l.vel != Vector3.ZERO else 0.0001):
 			return
 	l.told = [Clock.tick_count, l.at, l.vel, l.yaw, key, l.look]
-	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat), 3.0 if l.tier == Tier.REAL else 1.0)
+	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat, _with_dog(l)), 3.0 if l.tier == Tier.REAL else 1.0)
 
 
-static func looks(yaw: float, look: float, mode: int, gesture: int, seat: int) -> PackedByteArray:
+## From home out for a walk and back, the dog comes along. Not when something is up.
+func _with_dog(l: Life) -> bool:
+	if l.one.mind.pet != "dog" or l.mode == M.BODY or l.scared > 0.0 or l.gesture in [HANDS, HURT, COWER] or l.k < 1 or l.k >= l.plan.size():
+		return false
+	var walks_: Array = [Days.Act.STROLL, Days.Act.BENCH, Days.Act.RAIL]
+	var before := l.plan[l.k - 1].act
+	return l.plan[l.k].act in walks_ and before == Days.Act.HOME or l.plan[l.k].act == Days.Act.HOME and before in walks_ and l.k > 1 and l.plan[l.k - 2].act == Days.Act.HOME
+
+
+static func looks(yaw: float, look: float, mode: int, gesture: int, seat: int, dog: bool = false) -> PackedByteArray:
 	var x := PackedByteArray()
 	x.resize(Players.LOOKS)
 	x.encode_u8(0, roundi(fposmod(yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_u8(1, roundi(fposmod(look, TAU) / TAU * 256.0) & 255)
-	x.encode_u8(3, mode | (Body.Stance.CROUCH << 4 if gesture == COWER else 0))
+	x.encode_s8(2, -34 if gesture == MOURN else (-24 if gesture == HURT else 0))
+	x.encode_u8(3, mode | (Body.Stance.CROUCH << 4 if gesture in [COWER, HURT] else 0))
+	x.encode_u8(4, Players.WITH_DOG if dog else 0)
 	x.encode_u8(5, gesture & 15)
 	x.encode_u8(6, gesture >> 4)
 	x.encode_s16(7, seat)

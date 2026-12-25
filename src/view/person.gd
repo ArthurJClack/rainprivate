@@ -83,6 +83,8 @@ var _fall := 0.0                   # m/s on the way down
 var _give := 0.0                   # m the knees gave when we came down
 var _give_v := 0.0
 var _own := 0.0                    # so that no two shift their weight together
+var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
+var _dressing: Array[Node3D] = []  # what of that one can see
 var _doing := 0                    # the gesture they are at,
 var _since := 0.0                  #   and since when
 var _tugged := 0.0                 # s of pulling a driver out
@@ -103,6 +105,9 @@ func dress(o: Dictionary) -> void:
 	_offv = _off.duplicate()
 	tall = float(o.get("tall", 1.0))
 	_own = float(absi(int(o.get("seed", 0))) % 613) * 0.41
+	_way = o.get("walk", {})
+	_habit = o.get("habit", {})
+	_seed = float(int(o.get("seed", 0)) % 97)
 	for c: Node in get_children():
 		c.queue_free()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -147,6 +152,10 @@ func dress(o: Dictionary) -> void:
 	_at.resize(B.size())
 
 
+var _way: Dictionary = {}              # how they walk: a row of data/pop/gen/look.json, walks
+var _habit: Dictionary = {}            # and what they do when they stand around
+var _seed := 0.0
+var _still := 0.0                      # s they have been standing
 var _shades := false
 var _soiled := Vector4.ZERO
 var _slung: MeshInstance3D = null      # the long gun on the back
@@ -213,6 +222,8 @@ func show_head(on: bool) -> void:
 ## Every frame. look: {at (local), yaw, look_yaw, pitch, vel, mode, stance, aiming, high, stun, gesture, way, lean (at a rail), water}
 func pose(delta: float, look: Dictionary) -> void:
 	_time += delta
+	if int(look.get("mark", 0)) != _mark:
+		_bandage(int(look.get("mark", 0)))
 	position = look.at
 	var yaw := float(look.yaw)
 	rotation = Vector3(0, yaw, 0)
@@ -278,6 +289,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		_:
 			if stance == Body.Stance.PRONE:
 				_prone(delta)
+			elif int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == 5 and _v.length() < 0.4:
+				_kneel()
 			else:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
@@ -294,6 +307,13 @@ func pose(delta: float, look: Dictionary) -> void:
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
 		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
+	elif _mark & 12 != 0 and free:         # the arm that is in plaster, across the chest
+		var side := 0 if _mark & 4 != 0 else 1
+		_arm(side, _at[B.CHEST] + Vector3(0.03 if side == 0 else -0.03, 0.06, -0.24), Vector3(-0.5 if side == 0 else 0.5, -1, 0.3))
+	elif not _habit.is_empty() and mode == Body.Mode.GROUND and int(look.gesture) == 0 and gun == "" and not bool(look.stun) and stance == Body.Stance.STAND:
+		_idle(delta)
+	else:
+		_still = 0.0
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
 	if int(look.gesture) == 0:
@@ -478,9 +498,11 @@ func _walk(delta: float, stunned: bool) -> void:
 	var reach := minf(cycle * planted * 0.5, 0.6) * moving
 	var lift := lerpf(0.07, 0.24, run) * moving
 	var breathe := sin(_time * 1.7) * 0.004
-	var hips := Vector3(0, lerpf(0.925 - 0.03 * run, 0.58, _low) + breathe - (0.16 if stunned else 0.0), 0.0)
-	hips.y += cos(_phase * TAU * 2.0) * lerpf(-0.014, 0.035, run) * moving
-	hips.x = sin(_phase * TAU) * 0.018 * moving * (1.0 - run)
+	var own := 1.0 - run               # a run looks much the same on everybody
+	var slouch := float(_way.get("slouch", 0.0)) * lerpf(1.0, 0.4, run)
+	var hips := Vector3(0, lerpf(0.925 - 0.03 * run, 0.58, _low) + breathe - (0.16 if stunned else 0.0) - absf(slouch) * 0.05, 0.0)
+	hips.y += cos(_phase * TAU * 2.0) * lerpf(-0.014 * float(_way.get("bounce", 1.0)), 0.035, run) * moving
+	hips.x = sin(_phase * TAU) * 0.018 * float(_way.get("sway", 1.0)) * moving * own
 	hips.y -= _give
 	# The weight goes from one leg to the other and stays there a while.
 	var rests := smoothstep(-0.35, 0.35, sin(_time * 0.31 + _own) + 0.4 * sin(_time * 0.73 + _own * 1.7)) * 2.0 - 1.0
@@ -488,8 +510,13 @@ func _walk(delta: float, stunned: bool) -> void:
 	hips.y += (0.022 - absf(rests) * 0.012) * idle
 	var hang := rests * 0.055 * idle
 	# Into the turn, and against whatever pushes: off the line, to a stop, round a corner.
-	var roll := clampf(-_spun * speed * 0.013, -0.2, 0.2) + clampf(-_pull.x * 0.006, -0.12, 0.12) * moving
+	var roll := clampf(-_spun * speed * 0.013, -0.2, 0.2) + clampf(-_pull.x * 0.006, -0.12, 0.12) * moving + sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
 	var tip := clampf(_pull.z * 0.011, -0.16, 0.20) * (0.4 + 0.6 * moving)
+	var bad := 0 if _mark & 1 != 0 else (1 if _mark & 2 != 0 else -1)      # the leg they spare
+	if bad >= 0:
+		var on := sin(PI * clampf(fposmod(_phase + bad * 0.5, 1.0) / planted, 0.0, 1.0)) * moving
+		hips.y -= 0.055 * on
+		hips.x += (-0.035 if bad == 0 else 0.035) * on
 	# The lower foot decides how far the hips drop on uneven ground.
 	_ground(delta)
 	_sink = lerpf(_sink, minf(minf(float(_foot_y[0]), float(_foot_y[1])), 0.0), 1.0 - exp(-14.0 * delta))
@@ -498,30 +525,32 @@ func _walk(delta: float, stunned: bool) -> void:
 	_lean = lerpf(_lean, (0.05 + 0.17 * run + 0.1 * smoothstep(5.0, 7.0, speed)) * moving, 1.0 - exp(-8.0 * delta))
 	var bow := -(_lean * ahead + 0.5 * _low + (0.5 if stunned else 0.0)) + tip - _give * 1.3
 	var twist := sin(_phase * TAU) * lerpf(0.1, 0.22, run) * moving
+	bow -= float(_way.get("lean", 0.0)) * moving * own
 	hips.z += 0.12 * _low + _give * 0.25
 	hips.x += roll * -0.25
 	# The hips stay with the feet, the shoulders lead.
 	var lag := (angle_difference(rotation.y, _set[0]) + angle_difference(rotation.y, _set[1])) * 0.5 if moving < 1.0 else 0.0
 	var side_on := Basis(Vector3.BACK, roll)
-	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8),
-		Basis(Vector3.UP, -twist) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow + 0.012 * sin(_time * 1.7) * idle))
+	_torso(hips, Basis(Vector3.UP, twist * 0.6 + lag * 0.6) * side_on * Basis(Vector3.BACK, hang) * Basis(Vector3.RIGHT, bow * 0.45), Basis(Vector3.UP, lag * 0.25) * side_on * Basis(Vector3.BACK, -hang * 0.4) * Basis(Vector3.RIGHT, bow * 0.8 - slouch * 0.5),
+		Basis(Vector3.UP, -twist) * side_on * Basis(Vector3.BACK, -hang * 0.8) * Basis(Vector3.RIGHT, bow - slouch + 0.012 * sin(_time * 1.7) * idle))
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var ph := fposmod(_phase + side * 0.5, 1.0)
 		var along: float
+		var far := reach * (0.55 if side == bad else 1.0)
 		var up := 0.0
 		var toe := 0.0
 		if ph < planted:
 			var u := ph / planted
-			along = reach * (1.0 - 2.0 * u)
+			along = far * (1.0 - 2.0 * u)
 			toe = -maxf(u - 0.6, 0.0) * 1.3 * moving
 			up = maxf(u - 0.6, 0.0) * 0.16 * moving
 		else:
 			var u := (ph - planted) / (1.0 - planted)
-			along = lerpf(-reach, reach, smoothstep(0.0, 1.0, u))
-			up = lift * sin(PI * pow(u, 0.75)) + 0.06 * moving * (1.0 - u) * (1.0 - u)
+			along = lerpf(-far, far, smoothstep(0.0, 1.0, u))
+			up = lift * (0.35 if side == bad else 1.0) * sin(PI * pow(u, 0.75)) + 0.06 * moving * (1.0 - u) * (1.0 - u)
 			toe = lerpf(-0.6 - 0.5 * run, 0.25, u) * moving
-		var wide := lerpf(0.105, 0.07, run * ahead) + 0.05 * _low
+		var wide := lerpf(0.105 + float(_way.get("wide", 0.0)), 0.07, run * ahead) + 0.05 * _low
 		var foot := Vector3(s * wide, ANKLE + up + float(_foot_y[side]), -0.02 - 0.1 * _low * s) + go * along
 		var stands := angle_difference(rotation.y, _set[side]) if moving <= 0.35 else 0.0
 		if stands != 0.0 or float(_set_t[side]) < 1.0:
@@ -529,9 +558,100 @@ func _walk(delta: float, stunned: bool) -> void:
 			foot.y += sin(float(_set_t[side]) * PI) * 0.055
 		# Whoever stands has the toes out a little, and the free leg further.
 		var out := -s * (0.14 + 0.10 * maxf(-s * rests, 0.0)) * idle
-		_leg(side, foot, toe, Basis(Vector3.UP, stands + out * 0.6) * Vector3(s * (0.12 + 0.08 * _low), 0, -1), stands + out)
+		_leg(side, foot, toe, Basis(Vector3.UP, stands + out * 0.6) * Vector3(s * (0.12 + 0.08 * _low + float(_way.get("toe", 0.0)) * own), 0, -1), stands + out)
 		var beat := -cos((ph - 0.05) * TAU) * moving
-		_swing(side, lerpf(0.05 + beat * 0.42, 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run) + _give * 1.6 + 0.02 * sin(_time * 0.9 + _own + side) * idle, lerpf(0.18 + 0.12 * maxf(beat, 0.0) + 0.05 * sin(_time * 0.6 + _own + side * 2.0) * idle, 1.5, maxf(run, _low * 0.6)))
+		_swing(side, lerpf(0.05 + beat * 0.42 * float(_way.get("swing", 1.0)), 0.1 + beat * 0.85, run) + 0.35 * _low, lerpf(0.07, 0.13, run) + _give * 1.6 + 0.02 * sin(_time * 0.9 + _own + side) * idle, lerpf(0.18 + 0.12 * maxf(beat, 0.0) + 0.05 * sin(_time * 0.6 + _own + side * 2.0) * idle, 1.5, maxf(run, _low * 0.6)))
+
+
+## Nobody just stands there: hands in the pockets, arms crossed, a look at the watch. Until somebody wants something.
+func _idle(delta: float) -> void:
+	_still = _still + delta if _v.length() < 0.15 and _low < 0.1 else 0.0
+	var k := smoothstep(0.6, 1.4, _still)
+	if k <= 0.0:
+		return
+	var hold_ := bool(_habit.get("hold", false))
+	if not hold_:
+		var every := float(_habit.get("every", 9.0))
+		var t := fposmod(_time + _seed * 1.7, every)
+		var how := float(_habit.get("for", 2.0))
+		k *= smoothstep(0.0, 0.45, t) * (1.0 - smoothstep(how - 0.45, how, t))
+		if k <= 0.0:
+			return
+	var c := _at[B.CHEST]
+	var g := _g[B.CHEST]
+	var h := _at[B.HIPS]
+	match String(_habit.name):
+		"pockets":
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_ease(side, h + Vector3(s * 0.165, 0.005, -0.06), Vector3(s, -0.3, 0.8), k)
+		"crossed":
+			_ease(0, c + g * Vector3(0.10, 0.02, -0.215), Vector3(-0.8, -1, 0.1), k)
+			_ease(1, c + g * Vector3(-0.10, -0.015, -0.245), Vector3(0.8, -1, 0.1), k)
+		"hips":
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_ease(side, h + Vector3(s * 0.175, 0.07, -0.02), Vector3(s, 0, 0.35), k)
+		"behind":
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_ease(side, h + Vector3(s * 0.035, -0.02, 0.19), Vector3(s, -0.2, 0.8), k)
+		"watch":
+			_ease(0, c + g * Vector3(-0.02, 0.0, -0.30), Vector3(-1, -0.5, 0.1), k)
+			_g[B.HEAD] = _g[B.HEAD] * Basis(Vector3.RIGHT, -0.42 * k) * Basis(Vector3.UP, 0.12 * k)
+		"scratch":
+			_ease(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.085, 0.15 + 0.012 * sin(_time * 19.0), 0.04), Vector3(1, -0.2, 0), k)
+			_g[B.HEAD] = _g[B.HEAD] * Basis(Vector3.BACK, 0.12 * k)
+		"neck":
+			_ease(1, _at[B.NECK] + Vector3(0.045, 0.02 + 0.012 * sin(_time * 5.0), 0.085), Vector3(1, 0.1, -0.3), k)
+			_g[B.HEAD] = _g[B.HEAD] * Basis(Vector3.BACK, 0.2 * k * sin(_time * 1.7))
+		"stretch":
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_ease(side, _at[B.HEAD] + Vector3(s * 0.10, 0.34, 0.03), Vector3(s, 0.1, 0.1), k)
+		"tap":
+			var up := maxf(sin(_time * 13.0), 0.0) * 0.45 * k
+			_leg(1, Vector3(0.115, ANKLE + float(_foot_y[1]), -0.06), up, Vector3(0.15, 0, -1))
+
+
+## An arm on its way from where it hangs to a place.
+func _ease(side: int, to: Vector3, pole: Vector3, k: float) -> void:
+	var hand := _at[B.HAND_L if side == 0 else B.HAND_R]
+	_arm(side, hand.lerp(to, k), pole)
+
+
+## Plaster round a forearm, or a bandage round the head.
+func _bandage(mark: int) -> void:
+	_mark = mark
+	for n in _dressing:
+		n.get_parent().queue_free()
+	_dressing.clear()
+	for w: Array in [[4, "fore_l"], [8, "fore_r"], [16, "head"]]:
+		if mark & int(w[0]) == 0:
+			continue
+		var hold_ := BoneAttachment3D.new()
+		skel.add_child(hold_)
+		hold_.bone_name = w[1]
+		var n := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		var arm := int(w[0]) != 16
+		c.top_radius = 0.068 if arm else 0.143
+		c.bottom_radius = 0.055 if arm else 0.146
+		c.height = 0.23 if arm else 0.05
+		c.radial_segments = 9
+		c.rings = 1
+		c.cap_top = arm
+		c.cap_bottom = arm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.80, 0.78, 0.72)
+		m.roughness = 0.95
+		c.material = m
+		n.mesh = c
+		n.scale.z = 1.0 if arm else 1.12
+		n.position = Vector3(0, -0.135, 0) if arm else Vector3(0, 0.172, 0.006)
+		n.visible = arm or not headless
+		hold_.add_child(n)
+		_dressing.append(n)
 
 
 ## Feet find the ground under them: two short rays, only near the camera.
@@ -917,6 +1037,11 @@ func bone(b: int) -> Transform3D:
 	return Transform3D(_g[b], _at[b] - _g[b] * Mesh_.REST[b])
 
 
+## Where a hand is, in our own space. side: 0 left.
+func hand_at(side: int) -> Vector3:
+	return _at[B.HAND_L if side == 0 else B.HAND_R] + Vector3(0, -0.10, 0)
+
+
 func phase() -> float:
 	return _phase
 
@@ -1154,6 +1279,14 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0
 				_arm(side, _at[B.HEAD] + Vector3(s * 0.12, -0.20 + 0.015 * sin(_time * 5.0 + side * PI), -0.30), Vector3(s * 0.7, -1, 0))
+		MORE + 5:                      # on one knee, both arms round the belly
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.HIPS] + _g[B.CHEST] * Vector3(-s * 0.07, 0.17 + 0.004 * sin(_time * 5.0), -0.17), Vector3(s, -0.7, 0.2))
+		MORE + 6:                      # hands folded in front
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, _at[B.HIPS] + Vector3(s * 0.025, 0.02, -0.19), Vector3(s, -0.8, 0.2))
 		9:                             # hands up
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

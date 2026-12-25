@@ -1,0 +1,48 @@
+{
+	"_schema": "How people are built and move (src/pop/generator.gd). weight = how often. builds: bulk = how thick from to, belly, chest, hips and tall = times the usual one, word = what a witness says. cuts: [young, middle, old] = how often at that age, word goes in front of the color, low = also seen under a hat. hair and skin: sRGB. walks: swing and bounce of the arms and the body, sway of the hips, wide = m the feet are further apart, toe = how far they point outward, slouch = rad the back is bent, lean = rad forward. habits: what they do when they stand around: every = s from one time to the next, for = s it takes; hold = they do it all the time they stand. ink = how many have tattooed arms, bearded = how many ever let one grow. shave = days between two shaves. cars: who drives what, pay = dollars a week from to.",
+	"ink": 0.16,
+	"bearded": 0.42,
+	"shave": [1, 1, 2, 4, 9, 30],
+	"skin": ["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c", "b97f5a", "8d5b3e", "66402a", "eac3a6", "3f271a", "ad7750"],
+	"hair": {
+		"17120e": {"word": "black", "weight": [6, 5, 1]}, "35241a": {"word": "dark", "weight": [6, 5, 1]}, "5c4028": {"word": "brown", "weight": [5, 5, 1]}, "8a6a42": {"word": "blond", "weight": [3, 2.4, 0.5]},
+		"4a1f12": {"word": "red", "weight": [1, 0.8, 0.2]}, "6e6a66": {"word": "gray", "weight": [0, 1.6, 7]}, "a8a49c": {"word": "white", "weight": [0, 0.2, 5]}, "1f4a5c": {"word": "blue", "weight": [0.35, 0.08, 0]}, "7a2c50": {"word": "pink", "weight": [0.35, 0.05, 0]}
+	},
+	"builds": [
+		{"name": "slight", "word": "skinny", "weight": 3, "bulk": [0.86, 0.92], "belly": 0.94, "chest": 0.95, "hips": 0.96, "tall": [0.93, 0.99]},
+		{"name": "lanky", "word": "skinny", "weight": 3, "bulk": [0.88, 0.95], "belly": 0.94, "chest": 0.98, "hips": 0.94, "tall": [1.02, 1.08]},
+		{"name": "plain", "word": "average", "weight": 6, "bulk": [0.97, 1.05], "belly": 1.0, "chest": 1.0, "hips": 1.0, "tall": [0.96, 1.03]},
+		{"name": "fit", "word": "average", "weight": 3, "bulk": [0.98, 1.04], "belly": 0.93, "chest": 1.06, "hips": 0.96, "tall": [0.98, 1.05]},
+		{"name": "curvy", "word": "average", "weight": 3, "bulk": [0.99, 1.07], "belly": 1.0, "chest": 0.97, "hips": 1.11, "tall": [0.94, 1.0]},
+		{"name": "broad", "word": "heavyset", "weight": 2, "bulk": [1.08, 1.15], "belly": 1.0, "chest": 1.09, "hips": 1.0, "tall": [1.0, 1.07]},
+		{"name": "stout", "word": "heavyset", "weight": 2, "bulk": [1.12, 1.2], "belly": 1.14, "chest": 1.03, "hips": 1.08, "tall": [0.93, 0.99]},
+		{"name": "round", "word": "heavyset", "weight": 2, "bulk": [1.14, 1.24], "belly": 1.24, "chest": 1.02, "hips": 1.05, "tall": [0.97, 1.03]}
+	],
+	"cuts": {
+		"short": {"weight": [4, 5, 4]}, "buzz": {"weight": [2.5, 2, 1]}, "crop": {"weight": [3, 2.5, 1.5]}, "curly": {"weight": [2.5, 2, 1.5]}, "afro": {"weight": [1.4, 1, 0.4]},
+		"long": {"weight": [3, 2.5, 0.8], "word": "long", "low": true}, "bob": {"weight": [2.2, 2.4, 2], "low": true}, "pony": {"weight": [2.4, 1.8, 0.5], "word": "tied-back", "low": true}, "bun": {"weight": [1.4, 1.2, 1.4], "word": "tied-back"},
+		"mohawk": {"weight": [0.5, 0.15, 0], "word": "spiked"}, "locs": {"weight": [1.2, 0.9, 0.2], "word": "long", "low": true}, "receding": {"weight": [0, 1.6, 4]}, "bald": {"weight": [0.3, 1.4, 2.5]}
+	},
+	"walks": [
+		{"name": "plain", "weight": [4, 5, 2]},
+		{"name": "brisk", "weight": [2, 3, 0.5], "swing": 1.35, "bounce": 1.1, "lean": 0.05},
+		{"name": "bouncy", "weight": [3, 1, 0], "swing": 1.15, "bounce": 2.0},
+		{"name": "swagger", "weight": [2, 1.5, 0], "swing": 1.25, "sway": 1.9, "wide": 0.03, "toe": 0.18, "lean": -0.04},
+		{"name": "slouch", "weight": [3, 1.6, 1], "swing": 0.6, "slouch": 0.16, "bounce": 0.8},
+		{"name": "stiff", "weight": [0.5, 2, 2], "swing": 0.45, "bounce": 0.5, "sway": 0.5, "lean": -0.03},
+		{"name": "hips", "weight": [2, 2, 0.5], "swing": 1.0, "sway": 2.4, "wide": -0.03},
+		{"name": "waddle", "weight": [0.4, 1.4, 2], "swing": 0.8, "sway": 2.6, "wide": 0.045, "toe": 0.25},
+		{"name": "stoop", "weight": [0, 0.4, 5], "swing": 0.5, "slouch": 0.26, "bounce": 0.6, "wide": 0.015},
+		{"name": "march", "weight": [0.7, 1, 0.6], "swing": 1.6, "bounce": 1.2, "slouch": -0.05},
+		{"name": "drift", "weight": [2, 1, 1], "swing": 0.75, "sway": 1.4, "toe": 0.1, "slouch": 0.07},
+		{"name": "pigeon", "weight": [1, 0.8, 0.8], "swing": 0.85, "toe": -0.14}
+	],
+	"habits": [
+		{"name": "none", "weight": 3}, {"name": "pockets", "weight": 5, "hold": true}, {"name": "crossed", "weight": 3, "hold": true}, {"name": "hips", "weight": 2, "hold": true}, {"name": "behind", "weight": 2, "hold": true},
+		{"name": "watch", "weight": 2, "every": 11.0, "for": 2.2}, {"name": "scratch", "weight": 2, "every": 13.0, "for": 1.8}, {"name": "stretch", "weight": 1.5, "every": 19.0, "for": 3.2}, {"name": "neck", "weight": 2, "every": 12.0, "for": 2.4}, {"name": "tap", "weight": 2, "every": 6.0, "for": 3.5}
+	],
+	"cars": [
+		{"model": "plover", "pay": [0, 900], "weight": 4}, {"model": "wren", "pay": [0, 1100], "weight": 4}, {"model": "estate22", "pay": [0, 1300], "weight": 3}, {"model": "timberline", "pay": [500, 1800], "weight": 3}, {"model": "packmule", "pay": [400, 1300], "weight": 1},
+		{"model": "overlook", "pay": [900, 3000], "weight": 4}, {"model": "marquess", "pay": [1000, 9000], "weight": 3}, {"model": "sleet", "pay": [1300, 9000], "weight": 3}, {"model": "raijin", "pay": [1300, 9000], "weight": 2, "taste": ["street", "sporty"]}, {"model": "sorano160", "pay": [1100, 9000], "weight": 2, "taste": ["street", "sporty"]}, {"model": "kite", "pay": [300, 1600], "weight": 2}, {"model": "vandal", "pay": [900, 9000], "weight": 1, "taste": ["street", "vintage"]}
+	]
+}

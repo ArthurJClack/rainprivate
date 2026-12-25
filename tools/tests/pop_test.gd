@@ -73,7 +73,7 @@ func _who() -> void:
 	var a := Folk.new(walks, 7)
 	var b := Folk.new(walks, 7)
 	var c := Folk.new(walks, 8)
-	check(a.all.size() == 300 and range(300).all(func(i: int) -> bool: return a.all[i].name == b.all[i].name and a.all[i].home == b.all[i].home and a.all[i].work == b.all[i].work), "the same seed makes the same 300")
+	check(a.locals == 300 and range(a.all.size()).all(func(i: int) -> bool: return a.all[i].name == b.all[i].name and a.all[i].home == b.all[i].home and a.all[i].work == b.all[i].work), "the same seed makes the same 300")
 	check(range(300).filter(func(i: int) -> bool: return a.all[i].name == c.all[i].name).size() < 10, "another seed others")
 	check(a.all.all(func(o: Folk.One) -> bool: return o.home >= 0 and o.name != "" and Folk.slot_of(o.id) == o.slot), "everyone has a name, a home and a number")
 	var working := a.all.filter(func(o: Folk.One) -> bool: return o.work >= 0)
@@ -156,7 +156,7 @@ func _week() -> void:
 	check(early < due * 0.01, "and not when they shouldn't (%d)" % early)
 	check(busiest > 70 and busiest < 240, "the streets fill up by day")
 	check(met > 20, "friends meet")
-	check(r.lives.all(func(l: Residents.Life) -> bool: return maxf(l.plan[l.k].until, r._leaves(l)) > Clock.game_s - 7200.0), "nobody is stuck in the past")
+	check(r.lives.all(func(l: Residents.Life) -> bool: return l.mode == M.GONE or maxf(l.plan[l.k].until, r._leaves(l)) > Clock.game_s - 7200.0), "nobody is stuck in the past")
 	# Loaded again, everybody is where they were.
 	var was: Array = r.lives.map(func(l: Residents.Life) -> Array: return [l.mode, l.at])
 	_done_with(r)

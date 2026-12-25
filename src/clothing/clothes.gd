@@ -43,7 +43,7 @@ signal refitted(id: int, before: PackedByteArray)      # host: a player wears so
 signal noted(text: String)         # for our own player
 
 static var sets: Dictionary = {}   # person id -> what they have on (Outfit), players
-static var kits: Dictionary = {}   # resident id -> kit | cold << 4 | wet << 6
+static var kits: Dictionary = {}   # resident id -> kit | cold << 4 | wet << 6 | Gen.bits_of() << 8
 static var soiled: Dictionary = {} # person id -> PackedFloat32Array [wet, dirt, blood, torn], 0 .. 1; who is clean isn't in it
 static var _looks: Dictionary = {} # person id -> [set, look]
 
@@ -344,6 +344,7 @@ func _wear(id: int, w: PackedByteArray) -> void:
 func _kit(id: int, k: int) -> void:
 	if kits.get(id, -1) != k and k & 15 < KITS.size():
 		kits[id] = k
+		Outfit.Gen.told[Outfit.number_of(id)] = k >> 8
 		_looks.erase(id)
 		changed.emit(id)
 
@@ -634,12 +635,13 @@ func _dress_them() -> void:
 		if kits.has(id) and (residents.out.has(id) and (l.tier != Residents.Tier.ABSTRACT or l.mode != Residents.M.IN) or int(kits[id]) & 0x70 == now):
 			continue
 		var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
-		var k := KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now
+		var k := KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
 		_kit(id, k)
 		news.append_array([id, k])
 	for id: int in kits.keys():
 		if not there.has(id):
 			kits.erase(id)
+			Outfit.Gen.told.erase(Outfit.number_of(id))
 			soiled.erase(id)
 	if not news.is_empty():
 		for p: int in players.bodies:

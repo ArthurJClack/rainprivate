@@ -11,6 +11,7 @@ extends RefCounted
 
 const Book := preload("res://src/police/book.gd")
 const Dossier := preload("res://src/police/dossier.gd")
+const Folk := preload("res://src/pop/folk.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const TABLE := "res://data/police/agencies.json"
@@ -30,6 +31,7 @@ class Force:
 	var door_yaw := 0.0
 	var home: Array = []           # [piece, s] beside it
 	var beats: Dictionary = {}     # beat -> its lanes
+	var short: Array = []          # game time by which each officer killed has been replaced, part of the save
 	var lost: Array = []           # s when it lost a car: the budget
 
 	## Cars it has out at this hour, of n.
@@ -39,6 +41,13 @@ class Force:
 			if hour >= float(s[0]):
 				share = float(s[1])
 		return ceili(of * share - 0.001)
+
+	## Cars that stay in for want of somebody to drive them: half the officers killed lately, and never too many.
+	func thin(of: int) -> int:
+		for i in range(short.size() - 1, -1, -1):
+			if float(short[i]) <= Clock.game_s:
+				short.remove_at(i)     # somebody new has been hired
+		return mini(short.size() / 2, int(of * float(Folk.life().police.most)))
 
 	## s until a lost car is replaced. Past what the budget has for a day it takes three times as long.
 	func wait(now_s: float) -> float:
@@ -77,6 +86,7 @@ func setup(table: Dictionary, map: String, save: Dictionary, p_graph: RefCounted
 		f.n = forces.size()
 		f.key = k
 		f.row = row
+		f.short = (save.get_or_add("short", {}) as Dictionary).get_or_add(k, [])
 		f.book = Book.new(row, files.get_or_add(k, []), f.n)
 		forces.append(f)
 

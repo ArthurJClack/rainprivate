@@ -7,7 +7,7 @@
 	"late": [12, 70],
 	"again": 60,
 	"grows": 240,
-	"likes": {"crime": 90, "police": 60, "weather": 24, "day": 16, "shop": 12, "lost": 30, "player": 20},
+	"likes": {"crime": 90, "police": 60, "weather": 24, "day": 16, "shop": 12, "lost": 30, "gone": 80, "player": 20},
 	"crime": {
 		"shots": ["was that GUNSHOTS?? {at}", "shots fired by {at}. staying inside, thanks", "Somebody is shooting near {at}. Stay away from there."],
 		"killing": ["someone was just killed at {at}. I can't stop shaking", "There's a body at {at}. {desc}. If you saw anything, say so.", "{at}. somebody is dead. what is happening to this city"],
@@ -28,6 +28,10 @@
 		"air": ["helicopter over {at} again. nobody is sleeping tonight"]
 	},
 	"video": ["[video] {at} just now. {desc}. somebody has to know who this is", "[video] I got the WHOLE thing. {at}. {desc}. share this", "[video] my hands are still shaking. {desc}, at {at}"],
+	"gone": ["{name} is dead. I can't believe I'm writing this.", "Rest easy, {name}. {title}, friend, terrible singer.", "They took {name} from us at {at}. If you know something, say something.", "{name}, {title}, gone just like that. Hug your people."],
+	"gone_officer": ["An officer was killed at {at}. {name}. Two kids.", "Flags are down for {name}. Whatever you think of the police.", "{name} walked my kid home once. Rest in peace."],
+	"vigil": ["Candles for {name} at {at}, around half past six. Come if you knew them.", "We're meeting at {at} at six thirty for {name}. Bring a candle."],
+	"filled": ["{shop} is open again. New face behind the counter.", "somebody finally took the job at {shop}"],
 	"lost": ["Has anyone seen my {car}? It was parked at {at}. Plate {plate}.", "my {car} got STOLEN from {at}. plate {plate}. please share", "{car}, {plate}, gone from {at}. I had groceries in there"],
 	"weather": {
 		"clear": ["the mountain is out", "sun. actual sun. nobody at work is working", "Blue sky. Suspicious."],

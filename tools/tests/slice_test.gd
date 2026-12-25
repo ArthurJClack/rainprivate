@@ -63,7 +63,7 @@ func _wakes() -> Cars.Row:
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)
 	await _wait(0.6)
 	check(home.room.holds(me.at() + Vector3.UP * 0.5), "we wake up in the safehouse")
-	check(play.cars.rows.size() > 150 and play.residents.lives.size() == 300, "outside there are %d cars and %d people with a day" % [play.cars.rows.size(), play.residents.lives.size()])
+	check(play.cars.rows.size() > 150 and play.residents.folk.locals == 300, "outside there are %d cars and %d people with a day" % [play.cars.rows.size(), play.residents.lives.size()])
 	check(await _walk(home.room.spot([1.6, -1.2]), 0.3) and await _walk(home.room.spot([1.6, 2.5]), 0.5), "and walk out of the door")
 	_act("on the pier")
 	var r := await _car("marquess")

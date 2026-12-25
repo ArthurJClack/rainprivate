@@ -4,6 +4,7 @@ extends RefCounted
 ## same number unless src/clothing/clothes.gd was told something else. `says` is what a witness can tell: only what is on top.
 
 const Ids := preload("res://src/core/ids.gd")
+const Gen := preload("res://src/pop/generator.gd")
 const NUMBERS := 0xffffff00        # person numbers from here on are players
 const STORY := 0x4000000           # person numbers from here to twice that: src/story/cast.gd
 const DIR := "res://data/clothing/"
@@ -12,8 +13,6 @@ enum { BASE, MID, OUTER, ARMOR, LEGS, FEET, HEAD, EYES, HANDS, EXTRA, FACE, HELM
 const BYTES := 36                  # of a set
 const PATTERNS := ["plain", "plaid", "stripes", "camo", "knit", "quilted", "hivis", "check", "denim", "leather"]
 const PATTERN_WORDS := {"plaid": "plaid", "stripes": "striped", "camo": "camo", "check": "checked"}
-const SKIN := ["e0b394", "c68e6c", "a06a48", "7a4c33", "51321f", "d3a27c"]
-const HAIR := {"17120e": "black", "35241a": "dark", "5c4028": "brown", "8a6a42": "blond", "6e6a66": "gray", "4a1f12": "red"}
 
 static var pieces: Dictionary = {}     # id -> row of pieces.json, with `id`
 static var by_n: Dictionary = {}       # n -> the same row
@@ -21,6 +20,7 @@ static var colors: Dictionary = {}     # name -> [n, linear color]
 static var color_n: Dictionary = {}    # n -> name
 static var kits: Dictionary = {}
 static var shops: Dictionary = {}
+static var _racks: Dictionary = {}     # kit + taste -> for every slot, piece -> how often
 static var _story: Array = []
 static var _made: Dictionary = {}      # person number -> look, as long as nobody was told anything else
 
@@ -41,6 +41,12 @@ static func prepare() -> void:
 			p[k].id = k
 			by_n[int(p[k].n)] = p[k]
 	p.erase("_schema")
+	Gen.prepare()
+	for kit: String in kits:
+		if kits[kit] is Dictionary and (kits[kit] as Dictionary).has("base"):
+			for taste: String in Gen.row("tastes"):
+				if taste != "_schema":
+					_racks[kit + taste] = SLOTS.map(func(slot: String) -> Dictionary: return _liked(kits[kit].get(slot, {}), Gen.row("tastes")[taste].likes))
 	pieces = p
 
 
@@ -168,6 +174,13 @@ static func _pick(r: RandomNumberGenerator, from: Dictionary, ok: Callable = Cal
 	return ""
 
 
+static func _liked(from: Dictionary, likes: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in from:
+		out[k] = float(from[k]) * float(likes.get(k, 1.0))
+	return out
+
+
 ## A set for whoever has that number. cold: 0 mild, 1 cool, 2 cold. The same person in other weather puts on something else
 ## over the same clothes.
 static func dressed(s: int, kit: String = "street", cold: int = 1, wet: bool = false) -> PackedByteArray:
@@ -175,9 +188,13 @@ static func dressed(s: int, kit: String = "street", cold: int = 1, wet: bool = f
 	var k: Dictionary = kits[kit]
 	var r := RandomNumberGenerator.new()
 	var wear := empty()
+	var of_taste := Gen.taste(s)
+	var taste: Dictionary = Gen.row("tastes")[of_taste]
+	var mine: Array = _racks[kit + of_taste]
+	var salt := int(Gen.told.get(s, 0)) >> 2
 	for i: int in [BASE, LEGS, FEET, HEAD, EYES, HANDS, EXTRA, MID, OUTER]:
-		r.seed = hash("wear%d %s %d" % [s, kit, i])
-		var from: Dictionary = k.get(SLOTS[i], {})
+		r.seed = hash("wear%d %s %d" % [s + salt * 100003, kit, i])
+		var from: Dictionary = mine[i]
 		var id := _pick(r, from)
 		if i == MID and warmth(wear) >= float(kits.need[cold]) and cold == 0:
 			id = ""
@@ -185,8 +202,8 @@ static func dressed(s: int, kit: String = "street", cold: int = 1, wet: bool = f
 			var need := float(kits.need[cold]) - warmth(wear)
 			var dry_ := float(kits.dry)
 			if wet:                        # whatever of theirs is good for it
-				var good := _pick(r, from, func(p: String) -> bool: return float(pieces[p].rain) >= dry_)
-				id = good if good != "" else id
+				var tight := _pick(r, from, func(p: String) -> bool: return float(pieces[p].rain) >= dry_)
+				id = tight if tight != "" else id
 			elif need <= 0.0 and not (id != "" and pieces[id].has("passes")):
 				id = ""
 			elif need > 4.0:
@@ -196,7 +213,11 @@ static func dressed(s: int, kit: String = "street", cold: int = 1, wet: bool = f
 			id = "jeans"
 		if id != "":
 			var p: Dictionary = pieces[id]
-			put(wear, id, String(p.colors[r.randi() % (p.colors as Array).size()]), String(p.pats[r.randi() % (p.pats as Array).size()]))
+			var in_: Array = p.colors
+			if r.randf() < float(taste.sure):  # one of theirs, if it comes in it
+				var good := in_.filter(func(c: String) -> bool: return (taste.colors as Array).has(c))
+				in_ = good if not good.is_empty() else in_
+			put(wear, id, String(in_[r.randi() % in_.size()]), String(p.pats[r.randi() % (p.pats as Array).size()]))
 	return wear
 
 
@@ -213,15 +234,11 @@ static func kit_of(title_: String, use: String, pay: int) -> String:
 
 
 # -------------------------------------------------------------------------------------------------------------- how it looks
-## Skin, hair, build: theirs for good.
+## Skin, hair, build: theirs for good (src/pop/generator.gd), but for a beard, which grows.
 static func body(s: int) -> Dictionary:
-	var r := RandomNumberGenerator.new()
-	r.seed = hash("outfit%d" % s)
-	var skin := Color(SKIN[r.randi() % SKIN.size()]).srgb_to_linear() * 0.8
-	var grey := skin.get_luminance()
-	var hair := String(HAIR.keys()[r.randi() % HAIR.size()])
-	return {"skin": Color(grey, grey, grey).lerp(skin, 0.6), "hair": Color(hair).srgb_to_linear(), "hair_word": HAIR[hair],
-		"bulk": r.randf_range(0.9, 1.18), "beard": 1.0 if r.randf() < 0.3 else 0.0, "seed": s}
+	var o := Gen.body(s)
+	o.beard = Gen.beard(o, Clock.day())
+	return o
 
 
 ## Everything src/view needs to draw them, and `says`.
@@ -250,9 +267,16 @@ static func _tint(wear: PackedByteArray, slot: int) -> Color:
 	return colors[color_n[wear[slot * 3 + 1]]][1] if wear[slot * 3] != 0 else Color.BLACK
 
 
+static func bare_arms(wear: PackedByteArray) -> bool:
+	for i: int in [BASE, MID, OUTER]:
+		if wear[i * 3] != 0 and not String(at(wear, i).shape) in ["tank", "tee", "polo", "vest"]:
+			return false
+	return true
+
+
 ## top is a color, coat what it is: from far off one sees only the first.
 static func says_of(o: Dictionary, wear: PackedByteArray) -> Dictionary:
-	var says := {"hair": o.hair_word, "build": "skinny" if float(o.bulk) < 0.97 else ("heavyset" if float(o.bulk) > 1.1 else "average"), "beard": float(o.beard) > 0.5, "face": int(o.seed)}
+	var says := {"hair": o.hair_word, "build": o.build, "beard": float(o.beard) > 0.5, "face": int(o.seed)}
 	var t := top_of(wear)
 	if t >= 0:
 		says.top = _tone(wear[t * 3 + 1], wear[t * 3 + 2])
@@ -264,6 +288,8 @@ static func says_of(o: Dictionary, wear: PackedByteArray) -> Dictionary:
 	says.hat = "%s %s" % [_tone(wear[HEAD * 3 + 1], wear[HEAD * 3 + 2]), at(wear, HEAD).noun] if wear[HEAD * 3] != 0 else ""
 	if wear[EYES * 3] != 0:
 		says.eyes = String(at(wear, EYES).noun)
+	if bool(o.get("ink", false)) and bare_arms(wear):
+		says.ink = "tattoos"
 	return says
 
 

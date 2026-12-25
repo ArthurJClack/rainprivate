@@ -1,0 +1,59 @@
+{
+	"_schema": "What goes on in people (src/pop/generator.gd, said by src/pop/talk.gd). hobbies: likes = things of data/pop/templates.json `fun` they do that many times as often, traits = added to theirs, lines = what they say about it. quirks and fears: lines, traits. pets: weight, walks = goes out with them on a leash, lines with {pet}. No two in a row the same.",
+	"hobbies": {
+		"fishing": {"likes": {"rail": 3}, "traits": {"calm": 0.1}, "lines": ["I fish off the rail in the mornings. Caught a boot once. Nice boot.", "Salmon don't care who you are. That's what I like about them.", "Rule one of fishing: lie. Rule two: lie bigger.", "The guy next to me caught a shopping cart. He threw it back."]},
+		"birds": {"likes": {"rail": 2, "bench": 2}, "traits": {"calm": 0.1}, "lines": ["Counted four kinds of gull before breakfast. Nobody was impressed.", "There's a heron that thinks it owns pier forty.", "Crows remember faces. Be nice to crows. I mean it.", "Saw an eagle take a man's sandwich. Whole pier applauded."]},
+		"cards": {"likes": {"bar": 1.6, "meet": 1.6}, "traits": {"greedy": 0.1}, "lines": ["Cards on Thursday. I'm up eleven dollars since spring.", "Never play cards with somebody who brings their own deck.", "I had four queens once. Nobody was there. Nobody believes me.", "It's not gambling if you're good. It's gambling. I'm not good."]},
+		"cars": {"likes": {"stroll": 1.4}, "traits": {}, "lines": ["I've got an engine in my kitchen. It's staying there.", "Somebody drove by in an old Vandal this morning. I nearly cried.", "You can hear a bad bearing from two blocks off. That bus? Bad bearing.", "Automatic, manual, I don't judge. I judge a little."]},
+		"running": {"likes": {"stroll": 2.5, "rail": 1.5}, "traits": {"restless": 0.15}, "lines": ["I run the seawall when it's dry. So, twice a year.", "Did nine miles on Sunday. I'm telling everybody.", "The trick is to run toward a donut.", "My watch says I'm twelve percent faster than somebody's grandmother."]},
+		"reading": {"likes": {"cafe": 1.6, "bench": 1.8}, "traits": {"calm": 0.05, "social": -0.1}, "lines": ["I'm halfway through a book about concrete. It gets good.", "The library lets you sit for hours and nobody asks you anything.", "The detective did it. I'm not even sorry I told you.", "I read the last page first. Life's uncertain."]},
+		"cooking": {"likes": {"shop": 1.7}, "traits": {}, "lines": ["The trick with clams is to stop messing with them.", "I made a chowder last night that could end a war.", "Garlic. Then more garlic. Then you ask who's coming.", "Somebody at the market sold me a fish that had already been thawed. I know where they park."]},
+		"music": {"likes": {"bar": 1.7}, "traits": {"social": 0.1}, "lines": ["We've got a band. We've got three bass players. It's a problem.", "I play Tuesdays to eleven people and a dog. The dog claps.", "We played a wedding. They got divorced before the second set.", "I've got a song about the viaduct. It just goes on and on. Like the viaduct."]},
+		"chess": {"likes": {"bench": 2.4, "meet": 1.3}, "traits": {"calm": 0.1}, "lines": ["I lost at chess to a nine year old. She talked trash, too.", "Never trade your queen before lunch.", "There's a man at the park who's never lost. He's also never finished.", "I see four moves ahead. In chess. In life I see lunch."]},
+		"thrift": {"likes": {"shop": 2.4}, "traits": {"greedy": 0.05}, "lines": ["This jacket? Six dollars. SIX.", "There's a lamp at the thrift place that's been looking at me for weeks.", "I found a coat with a love letter in the pocket. I mailed it.", "Never buy a used toaster. I've got four."]},
+		"photos": {"likes": {"stroll": 2, "rail": 1.6}, "traits": {}, "lines": ["I take pictures of doors. Only doors. I've got nine hundred.", "The light's best right after the rain. So, all the time.", "Stand there. No, don't look at me. Okay, you moved.", "I took a picture of a puddle that looks exactly like my boss."]},
+		"garden": {"likes": {"bench": 1.4}, "traits": {"calm": 0.1}, "lines": ["I've got tomatoes on the fire escape. Two. I named them.", "Slugs. Don't get me started on slugs.", "Everything I plant turns into mint. I don't plant mint.", "The trick is coffee grounds. For the roses. And for me."]},
+		"trivia": {"likes": {"bar": 1.5, "meet": 1.5}, "traits": {"social": 0.1}, "lines": ["What's the only bridge in town that opens? None of them. Trick question.", "Our trivia team is called Second Place. We earned it.", "Name three kinds of fog. See, most people can only do two.", "An octopus has three hearts. Mine's plenty."]},
+		"knitting": {"likes": {"cafe": 1.5}, "traits": {"calm": 0.1}, "lines": ["I knit. Yes, I made the hat. No, you can't have it.", "Everybody I know is getting a scarf. They know what they did.", "This is a sock. It's going to be a sock. Have some faith.", "I dropped a stitch in March and I still think about it."]},
+		"tabletop": {"likes": {"meet": 2}, "traits": {}, "lines": ["Saturday I'm a wizard. Weekdays I'm this.", "I've been painting the same tiny knight since June.", "I rolled a one last night. We don't have a ship anymore.", "My elf died. I took Monday off."]},
+		"boxing": {"likes": {"stroll": 1.3}, "traits": {"brave": 0.15}, "lines": ["I box a little. Mostly I get hit a little.", "Keep your left up. That's free advice.", "Skip rope. Ten minutes. You'll meet your maker.", "The gym on the second floor smells like 1974. I love it."]},
+		"nothing": {"likes": {}, "traits": {}, "lines": ["People keep asking what I do for fun. I sit down. That's what.", "I had a hobby once. It was expensive and I was bad at it."]}
+	},
+	"quirks": {
+		"counts": {"lines": ["Forty one steps from my door to the corner. Forty two if I'm tired.", "That's the third red car this morning. I'm keeping a list.", "Eleven people on this corner. Twelve, with you.", "There's a brick missing on every block. Count them. You'll see."]},
+		"weather": {"lines": ["My knee says rain by six. My knee's never wrong.", "Barometer's falling. You can taste it, like pennies.", "That's a mackerel sky. Wet by morning.", "It isn't raining. It's just the air being honest."]},
+		"names_gulls": {"lines": ["See that gull? That's Gerald. Don't feed Gerald.", "Gerald's got a girlfriend. We're all very happy for him.", "That one's Patricia. Patricia's bad news.", "Gerald stole a hot dog out of a stroller. I was almost proud."]},
+		"superstitious": {"lines": ["Never cross Harbor Street on a yellow. I've seen things.", "I don't step on the metal plates. You shouldn't either.", "Whistle on a dock and somebody drowns. Everybody knows that.", "I knocked on wood this morning. It was laminate. So we'll see."]},
+		"coupons": {"lines": ["Don't pay full price for soup. Nobody has to live like that.", "I've got a coupon for that. I've got a coupon for everything.", "Two for one on tires. I don't have a car. I've got two tires.", "The good soup goes on sale on the ninth. Mark it down."]},
+		"theories": {"lines": ["The fog's not on the forecast, is it. Ask yourself why.", "Why does the ferry have eleven lifeboats? Who's the eleventh for?", "The viaduct is two inches longer every winter. Where's it going?", "They've changed the crosswalk sound. They want us walking faster."]},
+		"hums": {"lines": ["Sorry, was I humming? It's the song from the mattress ad.", "I've had the same tune in my head since the nineties.", "Doo doo doo. What? Nothing.", "If you know the end of this one, please, tell me. I'm begging."]},
+		"polite": {"lines": ["Sorry. Was I in your way? Sorry.", "After you. No, please. After you.", "Thank you for stopping. You didn't have to stop.", "I'm so sorry about the weather."]},
+		"blunt": {"lines": ["I'll be honest, that's a lot of outfit.", "You've got something in your teeth. No, other side.", "You look tired. I say that as a stranger.", "No offense, but you stand like a cop."]},
+		"early": {"lines": ["I'm an hour early for everything. You see a lot of parking lots that way.", "On time is late. Early is late. Be there the night before.", "I had breakfast at four. I'll have dinner at three.", "If you're early you get the good chair. Nobody ever talks about the good chair."]},
+		"lost": {"lines": ["I've lived here for years and I still can't find the post office.", "Is this east? It feels like east.", "Is there a Fourth Avenue? I keep finding Third.", "I'm not lost. I'm collecting streets."]},
+		"collects": {"lines": ["I collect ferry tickets. Used ones. They have more to say.", "Found a nice bolt today. Pocket's full of nice bolts.", "You throwing that out?", "I've got every bus transfer from last year. Ask me about July."]},
+		"sleepless": {"lines": ["I don't sleep much. You hear trucks at three, down by the piers.", "Four hours a night. The ceiling and me, we're close.", "Three in the morning's a nice time. It's just us and the street sweeper.", "I tried counting sheep. They unionized."]},
+		"sandwich": {"lines": ["Best sandwich of my life was in this town and I can't remember where.", "It's the bread. Everybody thinks it's the meat. It's the bread.", "Hot take. Soup's just a loose sandwich.", "If it falls apart, it was honest."]}
+	},
+	"fears": {
+		"water": {"lines": ["Live by the sea my whole life and can't swim. Don't laugh."], "traits": {}},
+		"dogs": {"lines": ["Is there a dog around? Don't tell me it's friendly."], "traits": {"brave": -0.05}},
+		"heights": {"lines": ["They offered me a place on the ninth floor. I said how about the first."], "traits": {}},
+		"cops": {"lines": ["I didn't do anything and I still sweat when a patrol car slows down."], "traits": {"brave": -0.1}},
+		"guns": {"lines": ["A truck backfires and I'm on the floor. Every time."], "traits": {"brave": -0.2}},
+		"rent": {"lines": ["You know what keeps me up? The first of the month."], "traits": {"greedy": 0.1}},
+		"alone": {"lines": ["The apartment gets loud when it's quiet. You know?"], "traits": {"social": 0.15}},
+		"quake": {"lines": ["One good shake and all this brick comes down. I think about it in the shower."], "traits": {}},
+		"nothing": {"lines": ["What am I afraid of? At my age? Stairs."], "traits": {"brave": 0.15}}
+	},
+	"values": {
+		"family": {"traits": {"social": 0.05}}, "money": {"traits": {"greedy": 0.2, "honest": -0.05}}, "law": {"traits": {"honest": 0.2}}, "freedom": {"traits": {"restless": 0.15}}, "peace": {"traits": {"calm": 0.15, "brave": -0.05}}, "pride": {"traits": {"brave": 0.15, "calm": -0.1}}, "kindness": {"traits": {"honest": 0.1, "social": 0.1}}
+	},
+	"pets": {
+		"none": {"weight": 12, "lines": []},
+		"dog": {"weight": 5, "walks": true, "names": ["Biscuit", "Captain", "Pickle", "Moss", "Tugboat", "Mabel", "Radar", "Noodle", "Bosun", "Clementine"], "lines": ["{pet} sits by the door from four o'clock on. I'm home at six.", "{pet} ate a whole stick of butter. No regrets. The dog, I mean.", "I got {pet} from the shelter. {pet} would say it's the other way round."]},
+		"cat": {"weight": 5, "names": ["Admiral", "Soup", "Dolores", "Pepper", "Fog", "Mister Business", "Olive", "Static"], "lines": ["{pet} knocked my coffee off the counter. Eye contact the whole time.", "I've got a cat. {pet} pays no rent and complains about the service."]},
+		"fish": {"weight": 1, "names": ["Larry", "The Mayor", "Bubbles", "Number Four"], "lines": ["I've got a fish, {pet}. Good listener."]},
+		"bird": {"weight": 0.8, "names": ["Kevin", "Duchess", "Sixpence"], "lines": ["{pet} learned the smoke alarm. That's my parrot. That's my life."]}
+	}
+}

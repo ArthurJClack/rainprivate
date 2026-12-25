@@ -8,15 +8,17 @@ const Rng := preload("res://src/core/rng.gd")
 const H := 3600.0
 const DAY := 86400.0
 
-enum Act { HOME, WORK, CAFE, SHOP, BAR, FRONT, BENCH, RAIL, MEET, STROLL }     # up to BAR indoors
+enum Act { HOME, WORK, CAFE, SHOP, BAR, FRONT, BENCH, RAIL, MEET, STROLL, VIGIL }     # up to BAR indoors
 const FUN := {"cafe": Act.CAFE, "shop": Act.SHOP, "bar": Act.BAR, "bench": Act.BENCH, "rail": Act.RAIL, "meet": Act.MEET, "stroll": Act.STROLL}
 
 class Step:
 	var act := Act.HOME
 	var at := 0.0                  # when they want to be there
 	var until := 0.0
-	var place := -1                # a door; BENCH and RAIL: a seat; STROLL: a point; MEET: the door they meet at
+	var place := -1                # a door; BENCH and RAIL: a seat; STROLL, VIGIL: a point; MEET: the door they meet at
 	var with := -1                 # MEET: who
+	var to := Vector3.ZERO         # VIGIL: where they stand,
+	var face := Vector3.ZERO       #   and what they look at
 
 var folk: Folk
 var walks: Walks
@@ -48,6 +50,7 @@ func spot(s: Step) -> Vector3:
 	match s.act:
 		Act.BENCH, Act.RAIL: return walks.seat(s.place)
 		Act.STROLL: return walks.at[s.place]
+		Act.VIGIL: return s.to
 	return walks.door(s.place)
 
 
@@ -150,7 +153,7 @@ func _free(out: Array[Step], o: Folk.One, r: RandomNumberGenerator, from: float,
 			var h := fposmod(t, DAY) / H
 			if h < float(row.hours[0]) or h > float(row.hours[1]) or f == last:
 				continue
-			like[f] = float(row.like) * (0.25 + 1.5 * float(o.traits.get(String(row.mood), 0.5)))
+			like[f] = float(row.like) * float(o.likes.get(f, 1.0)) * (0.25 + 1.5 * float(o.traits.get(String(row.mood), 0.5)))
 			sum += float(like[f])
 		var x := r.randf() * sum
 		var what := ""

@@ -21,6 +21,7 @@ const Residents := preload("res://src/pop/residents.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Tempers := preload("res://src/pop/tempers.gd")
+const Lifecycle := preload("res://src/pop/lifecycle.gd")
 const Police := preload("res://src/police/police.gd")
 const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
@@ -47,7 +48,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -69,6 +70,7 @@ var residents: Residents = null    # null: nobody lives on this map
 var tempers: Tempers = null        # what makes them angry, and what they do then
 var minds: Minds = null            # what they notice and say
 var police: Police = null
+var lifecycle: Lifecycle = null    # hospital, jail, the dead and whoever comes after them
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
 var identity: Identity = null      # who the police think somebody is
@@ -179,6 +181,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			left.found.connect(func(n: int) -> void:
 				if left.things[n].k == "body":
 					police.come_across(left.things[n].at))
+			lifecycle = Lifecycle.new()
+			lifecycle.setup(minds, tempers, police, left)
+			to.add_child(lifecycle)
 			cameras = Cameras.new()
 			cameras.setup(police, places, inside)
 			to.add_child(cameras)

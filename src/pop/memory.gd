@@ -96,6 +96,15 @@ func about(slot: int, who: String, now: float) -> Array:
 	return out
 
 
+## What happened to themselves lately, or to a friend of theirs: src/pop/lifecycle.gd. {} = nothing.
+func own(slot: int, now: float) -> Dictionary:
+	var best := {}
+	for r: Dictionary in store.get(slot, []):
+		if String(r.what) in ["loss", "hospital", "jail"] and left(r, now) > 0.1 and (best.is_empty() or r.what == "loss"):
+			best = r
+	return best
+
+
 ## -1 hates them .. 1 likes them. Only someone whose face they know is anyone to them.
 func opinion(slot: int, who: String, now: float) -> float:
 	var sum := 0.0
@@ -146,6 +155,8 @@ static func words(desc: Dictionary) -> String:
 		out += ", beard"
 	if desc.has("eyes"):
 		out += ", %s" % desc.eyes
+	if desc.has("ink"):
+		out += ", tattooed arms"
 	if String(desc.get("mask", "")) != "":
 		out += ", %s" % (String(desc.mask) if String(desc.mask) == "hood up" else "a %s on" % desc.mask)
 	if desc.has("bag"):
