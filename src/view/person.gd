@@ -110,7 +110,7 @@ var cold := 0.0                    # s they lie there without moving a finger
 var _guard := 0.0                  # s the fists stay up after one
 var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
-var _sore := 0                     # the same for what was hit just now: a leg to spare, an arm held still, 32 the middle
+var _sore := 0                     # the same for what was hit just now: a leg to spare, an arm held still, 32 the middle, 64 the head
 var _sore_s := 0.0                 # s that still hurts
 var _dressing: Array[Node3D] = []  # what of that one can see
 var _doing := 0                    # the gesture they are at,
@@ -427,6 +427,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		_arm(side, _at[B.CHEST] + Vector3(0.03 if side == 0 else -0.03, 0.06, -0.24), Vector3(-0.5 if side == 0 else 0.5, -1, 0.3))
 	elif _sore & 32 != 0 and free:         # a hand on it
 		_arm(0, _at[B.HIPS] + _g[B.CHEST] * Vector3(0.03, 0.19 + 0.004 * sin(_time * 5.0), -0.17), Vector3(-1, -0.7, 0.2))
+	elif _sore & 64 != 0 and free:         # holds their head
+		_arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.10, 0.04, -0.10), Vector3(1, -0.5, -0.2))
 	elif not _habit.is_empty() and mode == Body.Mode.GROUND and int(look.gesture) == 0 and gun == "" and not bool(look.stun) and stance == Body.Stance.STAND:
 		_idle(delta)
 	else:
@@ -637,6 +639,11 @@ func _walk(delta: float, stunned: bool) -> void:
 	# Into the turn, and against whatever pushes: off the line, to a stop, round a corner.
 	var roll := clampf(-_spun * speed * 0.013, -0.2, 0.2) + clampf(-_pull.x * 0.006, -0.12, 0.12) * moving + sin(_phase * TAU) * 0.05 * (float(_way.get("sway", 1.0)) - 1.0) * moving * own
 	var tip := clampf(_pull.z * 0.011, -0.16, 0.20) * (0.4 + 0.6 * moving)
+	if _sore & 64 != 0:                # the street won't hold still
+		var dizzy := smoothstep(0.0, 6.0, _sore_s)
+		roll += 0.10 * sin(_time * 1.9 + _own) * dizzy
+		tip += 0.07 * sin(_time * 1.3 + _own * 2.0) * dizzy
+		hips.x += 0.05 * sin(_time * 1.9 + _own - 0.6) * dizzy
 	var bad := 0 if (_mark | _sore) & 1 != 0 else (1 if (_mark | _sore) & 2 != 0 else -1)      # the leg they spare
 	if bad >= 0:
 		var on := sin(PI * clampf(fposmod(_phase + bad * 0.5, 1.0) / planted, 0.0, 1.0)) * moving
@@ -1274,8 +1281,8 @@ func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false, twist: 
 	_push_zone = zone
 	_push_s = 0.6
 	_hurt_dead = fatal
-	if strong >= 0.45 and zone > 0:    # they feel that for a while
-		_sore = [0, 32, 32, 4, 8, 1, 2][zone]
+	if strong >= 0.45:    # they feel that for a while
+		_sore = [64, 32, 32, 4, 8, 1, 2][zone]
 		_sore_s = 14.0 + 26.0 * strong
 	if doll != null:                   # down already: what was hit jumps
 		var at := doll.p[(HIT_POINTS[zone] as Array)[0]]
