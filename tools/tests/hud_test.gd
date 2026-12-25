@@ -261,16 +261,20 @@ func _panels() -> void:
 				hud.radio.hear("DISPATCH", "Caller says robbery, 1st Avenue near Cedar Street. They're looking for somebody heavyset in an olive jacket and black jeans, brown beanie.")
 			hud.cargo.tell(7, ["marquess", "packmule"][state % 2])
 			hud.small.marks = marks
-			hud.small.head = "WED 12:34 PM"
-			hud.small.street = "Tamarack Street"
+			hud.small.needed = true
+			hud.small.night = state == 2
+			hud.small.limit = 13.4
+			hud.small.left = 800.0 if state > 1 else 0.0
+			hud.small.next = {"kind": ["left", "sharp_right", "ramp", "arrive", "back"][state], "street": "Cedar Street", "far": 90.0, "then": "right"}
 			for speed: float in [-1.0, 25.0]:
+				hud.small.device = "" if speed < 0.0 else ["clip", "nav", "tablet", "moto", "rally"][state]
 				hud.small.tell(0.5, Vector2(-79, 200), state * 1.3, speed)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			n += 1
 		var r := hud.small.rect()
 		var all := Rect2(Vector2.ZERO, hud.small.size)
-		check(all.encloses(r) and r.position.y > 60.0, "the map fits at %d%% (%s)" % [roundi(s * 100), r])
+		check(all.encloses(r) and r.size.x > 60.0, "the map fits at %d%% (%s)" % [roundi(s * 100), r])
 		for z: float in [0.5, 1.2, 3.0]:
 			hud.big.open(Vector2(-79, 200))
 			hud.big.marks = marks
@@ -281,12 +285,17 @@ func _panels() -> void:
 		hud.big.shut()
 	Settings.put("hud/size", 1.0)
 	# Up on the small map is the way we look.
+	hud.small.needed = true
 	hud.small.tell(10.0, Vector2(0, 0), 0.0, -1.0)
 	var mid := hud.small.to_map(Vector2.ZERO)
 	check(hud.small.to_map(Vector2(0, -10)).y < mid.y - 5.0, "facing north, north is up")
 	hud.small.tell(10.0, Vector2(0, 0), PI * 0.5, -1.0)
 	check(hud.small.to_map(Vector2(-10, 0)).y < mid.y - 5.0 and absf(hud.small.to_map(Vector2(-10, 0)).x - mid.x) < 0.5, "facing west, west is up")
 	check((hud.small.sheet.get_transform() * Vector2(-10, 0)).distance_to(hud.small.to_map(Vector2(-10, 0))) < 0.5, "and the streets lie under the marks")
+	hud.small.needed = false
+	for i in 3:
+		hud.small.tell(10.0, Vector2.ZERO, 0.0, -1.0)
+	check(hud.small.rect() == Rect2(), "on foot with nowhere to go there is no map")
 	hud.big.cross = Vector2(100, 50)
 	check(hud.big.to_map(Vector2(100, 50)).is_equal_approx(hud.big.size * 0.5), "the cross is in the middle of the big map")
 	for want: Array in [["less", false, true], ["none", false, false], ["full", true, true]]:

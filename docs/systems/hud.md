@@ -15,7 +15,7 @@ to Words), `fade`. The stroke font (`vfont.gd`) is left for the menus and the ma
 | top right | `police_hud.gd` | shields (heat; blinking = they look for us), below them what they go by (struck out = changed since), 7 s after a change |
 | top right, below | `gun_hud.gd` | ammo: while aiming, 3 s after a change, or when low. Also crosshair, hit marks, the wheels |
 | at the crosshair | `theft_hud.gd`, `dip_dial.gd` | the scanner, sweeper, cloner, dials |
-| bottom left / middle | `minimap.gd`, `car_hud.gd` | the map, the dash. `rect()` of the dash keeps the others off it. |
+| bottom left / middle | `minimap.gd`, `car_hud.gd` | the map: no words, on foot only while it is needed, at the wheel the car's GPS; the dash of the car (both dash.md). `rect()` of each keeps the others off it. |
 | bottom, middle | `story_hud.gd`, `radio_hud.gd` | what people say; what to do, for 6 s; the radio in words only with `hud/radio_words` |
 | bottom right | `prompts.gd` | buttons, with a dot at the thing out there; hints (`hints.gd`) are buttons here too |
 | all of it | `big_map.gd` | M: the whole map with names; fire sets our mark, aim takes it away, wheel zooms. The world and our feet go on. |
@@ -52,4 +52,4 @@ however far). For now everyone in the world is one crew; crews come with the onl
 Test: `python tools/run_tests.py hud` (parts: `-- only streets symbols panels map police guest`). Pictures: `res://tools/shots/hud.tscn` in the game,
 `hud_states.tscn` of every state in a few seconds.
 
-Not yet: weather over the map (1.15 sets `hud.small.head`), a different map per floor or tunnel, more agencies.
+Not yet: a different map per floor or tunnel, more agencies.

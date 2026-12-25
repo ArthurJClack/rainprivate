@@ -84,11 +84,7 @@ func _process(_delta: float) -> void:
 		c.set(&"peek", peek)
 	gun.top = police.below()
 	prompts.help = hints.rows()
-	var dash := Rect2()
-	if car.visible and car.has_method(&"rect"):
-		dash = car.call(&"rect")
-	elif car.visible and not (car.get(&"_now") as Array).is_empty():      # speed and gear, bottom right
-		dash = Rect2(car.size - Vector2(202, 104) * Look.k(car), Vector2(202, 104) * Look.k(car))
+	var dash := car.rect()
 	prompts.clear = dash
 	var taken := car.size.y - dash.position.y if dash.has_area() and dash.position.x < car.size.x * 0.6 else 0.0
 	radio.above = taken

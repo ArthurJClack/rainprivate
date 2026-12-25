@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## Things that stay where they were left (docs/systems/persist.md): the list and its clocks, guns, the dead, car parts, holes and
 ## loose bricks, wrecks, all of it after leaving and coming back, and what somebody who joins later finds.
-## `-- only <part ...>` runs just those: list gun dead parts dig wall floor bags tow again guest.
+## `-- only <part ...>` runs just those: list gun dead trunk parts dig wall floor bags tow again guest.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -47,7 +47,7 @@ func _go() -> void:
 	await _to(AT)
 	var parts := Array(OS.get_cmdline_user_args())
 	parts.erase("only")
-	for p: Array in [["list", _list], ["gun", _gun], ["dead", _dead], ["parts", _parts], ["dig", _dig], ["wall", _wall], ["floor", _floor], ["bags", _bags],
+	for p: Array in [["list", _list], ["gun", _gun], ["dead", _dead], ["trunk", _trunk], ["parts", _parts], ["dig", _dig], ["wall", _wall], ["floor", _floor], ["bags", _bags],
 			["tow", _tow], ["again", _again], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			cmd = Cmd.new()
@@ -79,6 +79,59 @@ func _use() -> void:
 	await _wait(0.1)
 	cmd.buttons = 0
 	await _wait(0.1)
+
+
+# ------------------------------------------------------------------------------------------------------------ into a trunk
+func _trunk() -> void:
+	left.things.clear()
+	left.cells.clear()
+	for d: int in play.combat.drops.keys():      # guns of the parts before
+		play.combat.drops.erase(d)
+	await _to(AT)
+	for o: Cars.Row in play.cars.rows.values():
+		if o.at.distance_to(AT) < 25.0:
+			play.cars.remove(o.id)
+	var r: Cars.Row = play.cars.add("plover", 1, AT + Vector3(0, 0.45, 6.0), PI)
+	r.keep = true
+	var one: RefCounted = play.residents.folk.all[9]
+	var n := left.put("body", AT + Vector3(0, 0, -0.6), 0.5, {"id": one.id})
+	await _until(func() -> bool: return play.players.strays.has(one.id), 5.0)
+	await _wait(0.6)
+	me.put(AT + Vector3(0, 0.05, 0.5))
+	me.yaw = 0.0
+	await _wait(0.4)
+	check(me.prompt() == "DRAG", "somebody dead on the ground (%s)" % me.prompt())
+	await _use()
+	check(me.drags == one.id, "taken by the arms")
+	var back: Vector3 = r.xf() * Loads.behind(r.model)
+	cmd.move = Vector2(0, -1)
+	await _until(func() -> bool: return me.prompt() == "PUT THEM IN", 6.0)
+	cmd.move = Vector2.ZERO
+	check(me.prompt() == "PUT THEM IN" and me.at().distance_to(back) < 2.2, "to the back of the car (%s)" % me.prompt())
+	await _use()
+	check(me.drags == 0 and not play.players.strays.has(one.id) and int(left.things[n].trunk) == r.id, "and in")
+	check(int(loads.bodies.get(r.id, 0)) == 1 and loads.weight(r.id) > 70.0, "the car carries them (%.0f kg)" % loads.weight(r.id))
+	left.things[n]["_put"] = Clock.game_s - 9.0 * 3600.0
+	left.things[n]["till"] = Clock.game_s - 1.0
+	await _wait(1.0)
+	check(left.things.has(n) and not left.things[n].has("_found"), "nobody finds anybody in there")
+	check(play.police.stops._holds(r.id), "but a search would")
+	check(me.prompt() == "PULL THEM OUT", "they can come out again (%s)" % me.prompt())
+	await _use()
+	await _wait(0.4)
+	check(me.drags == one.id and play.players.strays.has(one.id) and not left.things[n].has("trunk") and loads.bodies.is_empty(), "and do, into our hands")
+	cmd.move = Vector2(0, -1)
+	await _wait(0.5)
+	cmd.move = Vector2.ZERO
+	await _use()
+	check(me.drags == 0 or me.prompt() != "PUT THEM IN", "let go or put back in")
+	if me.drags != 0:
+		me.drags = 0
+	if not left.things[n].has("trunk"):
+		play.strays.pack(one.id, r.id)
+		play.get_node("Haul")._count(r.id)
+	check(play.police.stops.seize(r.id) == "killing" and not left.things.has(n) and loads.bodies.is_empty(), "the police open it: that is a killing")
+	play.cars.remove(r.id)
 
 
 # ---------------------------------------------------------------------------------------------------------------- the list
