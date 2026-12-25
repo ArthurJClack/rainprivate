@@ -167,7 +167,7 @@ func _ready() -> void:
 		if peer != Net.my_peer():
 			Net.calls.send(&"shops", [open.keys(), []], peer))
 	var kept: Dictionary = Game.state.people
-	folk = Folk.new(walks, Game.state.rng.world_seed, kept.get("turns", {}), kept.get_or_add("stayed", {}))
+	folk = Folk.new(walks, Game.state.rng.world_seed, kept.get("turns", {}), kept.get_or_add("stayed", {}), kept.get_or_add("posts", []))
 	days = Days.new(folk)
 	_look()
 	for o in folk.all:
@@ -533,6 +533,82 @@ func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bo
 	l.off_k = l.k
 	l.off = Clock.game_s
 	return true
+
+
+## a gets the job b has, from now on. Whoever is in the middle of it goes home, and the new one starts right away.
+func trade(a: Life, b: Life) -> void:
+	folk.trade(a.one.slot, b.one.slot)
+	for l: Life in [a, b]:
+		l.tomorrow = []
+		l.asked = -1
+	if not b.plan.is_empty():
+		_day_off(b, a.one.work)
+	if not a.plan.is_empty() and a.mode in [M.IN, M.OUT, M.WALK] and days.works(a.one, a.day):
+		_start_work(a)
+
+
+func _step(act: int, place: int, at: float, until: float) -> Days.Step:
+	var s := Days.Step.new()
+	s.act = act as Days.Act
+	s.place = place
+	s.at = at
+	s.until = until
+	return s
+
+
+## Nothing at that door for the rest of the day.
+func _day_off(l: Life, door: int) -> void:
+	var there := func(s: Days.Step) -> bool: return s.place == door and s.act in [Days.Act.WORK, Days.Act.FRONT]
+	var here := l.plan[l.k]
+	var rest: Array[Days.Step] = []
+	for s in l.plan.slice(l.k + 1):
+		if not there.call(s):
+			rest.append(s)
+	var end := l.plan[-1].until
+	var list: Array[Days.Step] = [here]
+	var walked: bool = l.mode == M.WALK and there.call(here)
+	if there.call(here):
+		var home := _step(Days.Act.HOME, l.one.home, Clock.game_s, rest[0].at if not rest.is_empty() else end)
+		if walked:
+			list = [home]
+		else:
+			here.until = Clock.game_s
+			list.append(home)
+	list.append_array(rest)
+	l.plan = list
+	l.k = 0
+	l.off_k = -1
+	if walked and not l.fled:
+		_set_out(l)
+
+
+func _start_work(l: Life) -> void:
+	var now := Clock.game_s
+	var from := l.day * Days.DAY + l.one.shift.x * Days.H
+	var to := l.day * Days.DAY + l.one.shift.y * Days.H
+	if now > to - Days.H:
+		return                         # tomorrow, then
+	from = maxf(from, now)
+	var here := l.plan[l.k]
+	var end := maxf(l.plan[-1].until, to + 60.0)
+	var list: Array[Days.Step] = [here]
+	if from > now + Days.H:            # what they were up to until then
+		for s in l.plan.slice(l.k + 1):
+			if s.until < from:
+				list.append(s)
+		if list[-1].act != Days.Act.HOME:
+			list.append(_step(Days.Act.HOME, l.one.home, minf(list[-1].until, from), from))
+		list[-1].until = minf(list[-1].until, from)
+	else:
+		here.until = now
+	var walked := l.mode == M.WALK and list.size() == 1 and from <= now + Days.H
+	list.append(_step(Days.Act.WORK, l.one.work, from, to))
+	list.append(_step(Days.Act.HOME, l.one.home, to, end))
+	l.plan = list
+	l.k = int(walked)
+	l.off_k = -1
+	if walked:
+		_set_out(l)
 
 
 func _vanish(l: Life) -> void:

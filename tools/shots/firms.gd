@@ -36,6 +36,11 @@ func _go() -> void:
 	var cmd := Cmd.new()
 	play.players.read_input = func() -> Cmd: return cmd
 	var firms: Firms = play.firms
+	if OS.get_cmdline_user_args().has("hire"):
+		await _hire(cmd, me, firms)
+		Game.close_world()
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("signs"):
 		await _signs(cmd, me, firms)
 		Game.close_world()
@@ -91,6 +96,53 @@ func _go() -> void:
 	await _take("firms_map")
 	Game.close_world()
 	get_tree().quit()
+
+
+## Offering somebody a job in front of the shop, and what the phone says about who works there.
+func _hire(cmd: Cmd, me: Body, firms: Firms) -> void:
+	var p: Vault.Place = play.vault.all.filter(func(q: Vault.Place) -> bool: return firms.for_sale(q) and q.kind in ["bakery", "diner", "records", "clothes"])[0]
+	firms._rows[p.id] = {"key": Firms.Wallet.key_of(1), "name": "", "price": 5000, "since": Clock.game_s - 9.0 * Days.DAY, "day": 9, "today": 412.0, "dirty": 0, "open": true, "was": Clock.game_s,
+		"luck": 1.0, "ups": {}, "more": 1.0, "till": 0.0, "shut": 0.0, "seen": Clock.game_s, "log": [688, 540], "ask": -1, "asked": 0.0, "next": INF}
+	firms._changed()
+	Bank.change(1, 30_000, "Test")
+	var folk: Node = play.residents
+	var at: Vector3 = p.room.spot([1.0, 3.2])
+	me.put(at + Vector3.UP * 0.3)
+	await _wait(3.0)
+	var some: Array = folk.lives.filter(func(x: Object) -> bool: return x.one.title == "between jobs" and x.one.slot < folk.folk.locals and x.mode in [1, 2, 0])
+	for k in 3:
+		firms._willing.get_or_add(1, []).append(some[k + 1].one.slot)
+	var l: Object = some[0]
+	folk._vanish(l)
+	folk._leave_seat(l)
+	folk._work(l, -1)
+	l.nook = []
+	var s := Days.Step.new()
+	s.act = Days.Act.VIGIL
+	s.place = folk.walks.nearest(at)
+	s.to = at
+	s.face = p.room.spot([-1.0, 4.0])
+	s.at = Clock.game_s
+	s.until = Clock.game_s + Days.DAY
+	l.plan = [s, l.plan[-1]] as Array[Days.Step]
+	l.k = 0
+	folk._arrive(l)
+	await _look_at(cmd, me, p.room.spot([-1.0, 4.0]), at + Vector3.UP * 1.3)
+	play.controls.yaw = me.yaw
+	play._talk = l.one.id
+	play.minds.speak(l.one.id, "greet")
+	await _wait(0.6)
+	print("talking to ", play._near, " of ", l.one.id, " may hire: ", play._may_hire())
+	await _take("firms_job")
+	await _wait(1.0)
+	play.minds.speak(l.one.id, "job")
+	await _wait(1.0)
+	var shell: RefCounted = play.hud.phone.shell
+	play.hud.phone.take()
+	for x: Array in [["shop", p.i], ["shop_staff", p.i], ["shop_post", [p.i, firms.mine[p.i].staff[0][0]]]]:
+		shell.open("swapline", x[0], x[1])
+		await _wait(0.8)
+		await _take("firms_" + x[0])
 
 
 ## Four fronts with a sign of somebody's own.

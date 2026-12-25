@@ -82,7 +82,7 @@ Jewelers with glass cases to smash, and dye packs in stolen money (docs/systems/
 A hospital one can walk into: who we hurt lies in it, the desk patches us up, one wakes up outside it (docs/systems/lifecycle.md; test `ward`; `residents.lay(l, door, k)`, `combat.wakes`, `Residents.SLEEP`).
 A jail one can walk into: people in its cells, bail, keys to break them out, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
 Laundries: machines for red bills and bloody jackets, books for marked ones (docs/systems/cash.md; test `washers`; `Washers.of(p)`, `Washers.keeps_books(room)`).
-Shops one can buy and run: takings, books for marked bills, questions from the staff, a sign of one's own, partners (docs/systems/firms.md; test `firms`; `firms.for_sale(p)`, `vault.owned(b, p)`, event `shop_robbed`).
+Shops one can buy and run: takings, books for marked bills, questions from the staff, a sign of one's own, partners, hiring people off the street (docs/systems/firms.md; test `firms`; `firms.for_sale(p)`, `vault.owned(b, p)`, event `shop_robbed`, `residents.trade(a, b)`).
 2.20 cash: pockets that fill up, cash machines, what is lost when busted or dead, hot goods and fences, a crew account, stakes (docs/systems/cash.md; test `cash`; `Cash.hot(name)`, `Wallet.room(peer)`).
 2.21 greet, taunt, calm, provoke (hold T), who started it, warning and wounding shots, guns that show, a trunk rack (docs/systems/talk.md; test `talk`; `social.judge`, `intent.how(id)`, `strays.nerve`). Phase 2 is done.
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).
