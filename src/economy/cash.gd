@@ -27,6 +27,7 @@ const SOLID := 40.0                # m from a player at which a machine is somet
 const SIZE := Vector3(0.62, 1.55, 0.5)
 const TAKE := 1.3                  # m to money on the ground
 const MONEY := 1000000             # what lies about, for Body: that + its number in persist.gd
+const TRUCK := 1999999             # and from there on what src/economy/rounds.gd says
 const KEPT := 24                   # uses of an account that the bank remembers
 
 signal noted(text: String)         # our own player
@@ -54,6 +55,7 @@ var burglary: Node = null
 var residents: Node = null
 var loads: Node = null
 var left: Node = null              # src/core/persist.gd
+var rounds: Node = null            # the truck that fills them: src/economy/rounds.gd
 var graph: RefCounted = null       # the streets, for their names
 var all: Array[Atm] = []
 var board: Dictionary = {}         # {title, list: [[id, text], ...]} of the machine our own player stands at
@@ -194,14 +196,18 @@ func near(b: Body) -> int:
 				var to := (a.at - at) * Vector3(1, 0, 1)
 				if to.length() < float(table().atm.reach) and absf(a.at.y - at.y) < 1.0 and to.normalized().dot(look) > 0.4 and (at - a.at).dot(Vector3(sin(a.yaw), 0, cos(a.yaw))) > 0.1:
 					return a.n + 1
-	return 0
+	return int(rounds.near(b)) if rounds != null else 0
 
 
 func handle(x: int) -> Vector3:
+	if x >= TRUCK:
+		return rounds.handle(x)
 	return (left.things[x - MONEY].at as Vector3) + Vector3.UP * 0.1 if x >= MONEY else all[x - 1].at + Vector3.UP * 1.15
 
 
-func word(_b: Body, x: int) -> String:
+func word(b: Body, x: int) -> String:
+	if x >= TRUCK:
+		return rounds.word(b, x)
 	if x >= MONEY:
 		var t: Dictionary = left.things.get(x - MONEY, {})
 		return "TAKE $%d" % int(t.get("sum", 0)) if int(t.get("sum", 0)) > 0 else "TAKE WHAT LIES THERE"
@@ -210,6 +216,9 @@ func word(_b: Body, x: int) -> String:
 
 func use(b: Body, x: int) -> void:
 	if not Net.is_host() or b.again or not players.bodies.values().has(b):
+		return
+	if x >= TRUCK:
+		rounds.use(b, x)
 		return
 	var peer := int(players.bodies.find_key(b))
 	if x >= MONEY:

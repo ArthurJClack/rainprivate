@@ -23,4 +23,4 @@
 
 `bank_pulled` is posted when the police read an account.
 
-Not in yet: skimming or ripping out a machine, dye packs (3.15), laundering (3.5), robbing the van that fills them.
+Not in yet: skimming or ripping out a machine, dye packs (3.15), laundering (3.5). The truck that fills them: rounds.md.

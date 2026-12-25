@@ -1,0 +1,15 @@
+{
+	"_schema": "Gun stores (src/crime/gun_store.gd) and armor plates (src/combat/plates.gd). guns = what is on the wall and its price, with one magazine in it. rounds = $ for one, by caliber. sold = the piece of clothing the plates go in, and the colors it comes in. back = share of the price an old plate is worth, times its condition. plates: n = the number that travels and sits in saves, never reuse one; look = what is drawn; price for one; kg; holds = joules a square centimeter it stops when whole (9 mm 800, .357 1500, buckshot 500, 5.56 6300, .308 7600; what is on the gun changes it); frail = share of that it has lost when it is used up; takes = joules until it is used up; blunt = share of the harm that comes through all the same; material = what it sounds like, data/materials.json. small = how much of a side plate there is: takes, kg and price times that. issued = what somebody the city dresses in a carrier has in it, front back left right.",
+	"guns": {"harbor_9": 420, "tillicum_six": 560, "breakwater": 640, "wasp": 1450, "timberline": 1180, "foundry_15": 1650},
+	"rounds": {"9mm": 0.5, "357": 1.0, "12ga": 1.0, "556": 0.9, "308": 1.6},
+	"sold": {"piece": "plate_carrier", "colors": ["black", "olive", "tan"]},
+	"back": 0.4,
+	"small": 0.5,
+	"issued": ["poly", "poly", "", ""],
+	"plates": {
+		"poly": {"n": 1, "look": [0.80, 0.80, 0.74], "price": 160, "kg": 1.3, "holds": 3200, "frail": 0.35, "takes": 9000, "blunt": 0.07, "material": "polymer"},
+		"steel": {"n": 2, "look": [0.40, 0.43, 0.46], "price": 230, "kg": 3.8, "holds": 7000, "frail": 0.3, "takes": 30000, "blunt": 0.13, "material": "steel_plate"},
+		"ceramic": {"n": 3, "look": [0.72, 0.60, 0.46], "price": 480, "kg": 2.7, "holds": 11000, "frail": 0.5, "takes": 9500, "blunt": 0.05, "material": "ceramic"},
+		"boron": {"n": 4, "look": [0.16, 0.17, 0.20], "price": 940, "kg": 3.2, "holds": 17000, "frail": 0.5, "takes": 17000, "blunt": 0.04, "material": "ceramic"}
+	}
+}

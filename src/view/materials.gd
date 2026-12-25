@@ -3,9 +3,9 @@ extends RefCounted
 
 const Textures := preload("res://src/render/texture_sets.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
-const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads", "stripe": "roads"}
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
-const PLAIN := {"concrete": "pavement", "planks": "planks"}
+const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",

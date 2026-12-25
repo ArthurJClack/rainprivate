@@ -1,49 +1,55 @@
 extends Node3D
-## One room of every kind in data/interiors/kits.json, straight from the plan, without a city around it: build/shots/kit_*.png.
-##   godot --path . res://tools/shots/kits.tscn -- [kind ...]
+## Every gun as it came and in its ready-made builds, on a sheet each: build/shots/kit_*.png.
+##   godot --path . res://tools/shots/kits.tscn -- [gun ...]
 
-const Plan := preload("res://src/interiors/plan.gd")
-const View := preload("res://src/view/interior_view.gd")
-const Materials := preload("res://src/view/materials.gd")
-const Textures := preload("res://src/render/texture_sets.gd")
+const Guns := preload("res://src/combat/guns.gd")
+const Kit := preload("res://src/combat/kit.gd")
+const GunMesh := preload("res://src/view/gun_mesh.gd")
 
 
 func _ready() -> void:
+	Guns.prepare()
+	Kit.prepare()
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
-	Materials.prepare()
-	Plan.prepare()
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.30, 0.32, 0.34)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(0.5, 0.52, 0.55)
-	env.environment.ambient_light_energy = 0.35
+	env.environment.ambient_light_color = Color(0.7, 0.8, 1.0)
+	env.environment.ambient_light_energy = 2.2
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.environment.tonemap_exposure = 1.6
 	add_child(env)
+	for d: Array in [[Vector3(-50, 40, 0), 3.0], [Vector3(-10, -130, 0), 2.0]]:
+		var l := DirectionalLight3D.new()
+		l.rotation_degrees = d[0]
+		l.light_energy = d[1]
+		add_child(l)
 	var cam := Camera3D.new()
-	cam.fov = 78.0
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	add_child(cam)
 	var want := OS.get_cmdline_user_args()
-	var kinds: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Plan.KITS)) as Dictionary).kinds
-	for kind: String in kinds if want.is_empty() else want:
-		var kit: Dictionary = kinds[kind]
-		var home := kind == "home"
-		var row := Plan.make({"seed": hash(kind), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
-		var room := Node3D.new()
-		room.add_child(View._mesh(View._surfaces(row.boxes)))
-		room.add_child(View._mesh(View._surfaces(row.lamps)))
-		for p: Array in row.lights:
-			var l := OmniLight3D.new()
-			l.position = Vector3(p[0], p[1], p[2])
-			l.omni_range = 9.0
-			l.light_energy = 1.5 if row.has("dim") else 2.4
-			l.light_color = Color(1.0, 0.8, 0.58) if row.has("dim") else Color(1.0, 0.94, 0.84)
-			room.add_child(l)
-		add_child(room)
-		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
-		for k in 8:
-			Textures.poll()
-			await get_tree().process_frame
+	for id: String in Kit.guns:
+		if not want.is_empty() and not want.has(id):
+			continue
+		var shown: Array[Node3D] = []
+		var names: Array = [""] + (Kit.guns[id].kits as Dictionary).keys()
+		var long: bool = Guns.row(id).slot == "long"
+		var step := 0.3 if long else 0.2
+		for i in names.size():
+			var m := MeshInstance3D.new()
+			m.mesh = GunMesh.of(id, Kit.named(id, names[i]))
+			m.rotation = Vector3(0.0, 0.0, 0.0)
+			m.position = Vector3(0, -step * i, 0)
+			add_child(m)
+			shown.append(m)
+		cam.size = step * names.size() + 0.03
+		cam.position = Vector3(3, -step * (names.size() - 1) * 0.5 - 0.0, -0.22 if long else -0.08)
+		cam.look_at(cam.position + Vector3(-1, 0, 0))
+		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://build/shots/kit_%s.png" % kind)
-		room.queue_free()
+		get_viewport().get_texture().get_image().save_png("res://build/shots/kit_%s.png" % id)
+		for n in shown:
+			n.queue_free()
 	get_tree().quit()

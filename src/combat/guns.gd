@@ -1,24 +1,42 @@
 extends RefCounted
 ## The rows of data/guns.json. A gun is its id everywhere; `number()` is its place in the file, for the wire.
 
+const Kit := preload("res://src/combat/kit.gd")
 const PATH := "res://data/guns.json"
 
 static var rows: Dictionary = {}
 static var calibers: Dictionary = {}
 static var ids: Array = []
+static var _base: Dictionary = {}      # as in the file
+static var _with: Dictionary = {}      # gun -> {kit: row}
 
 
 static func prepare() -> void:
 	if ids.is_empty():
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		calibers = d.calibers
-		rows = d.guns
+		_base = d.guns
+		for id: String in _base:
+			rows[id] = Kit.build(id, _base[id], calibers, PackedByteArray())
 		ids = rows.keys()
 
 
-static func row(id: String) -> Dictionary:
+## With what is on it (src/combat/kit.gd); without a kit, as it came.
+static func row(id: String, kit: PackedByteArray = PackedByteArray()) -> Dictionary:
 	prepare()
-	return rows.get(id, {})
+	if kit.is_empty() or not Kit.has(id):
+		return rows.get(id, {})
+	var made: Dictionary = _with.get_or_add(id, {})
+	if not made.has(kit):
+		if made.size() > 64:
+			made.clear()
+		made[kit] = Kit.build(id, _base[id], calibers, kit)
+	return made[kit]
+
+
+## Of something carried, lying about or put away: {gun, mag, spare, kit}.
+static func of(c: Dictionary) -> Dictionary:
+	return row(String(c.get("gun", "")), c.get("kit", PackedByteArray()))
 
 
 static func number(id: String) -> int:
@@ -39,7 +57,7 @@ static func vec(a: Array) -> Vector3:
 ## worked out from the seed and not drawn from the world's dice, because the shooter's screen needs the same answer
 ## before the host has one.
 static func rays(g: Dictionary, dir: Vector3, cone: float, seed_: int) -> PackedVector3Array:
-	var cal: Dictionary = calibers[g.caliber]
+	var cal: Dictionary = g.cal
 	var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
 	var side := dir.cross(up).normalized()
 	up = side.cross(dir)

@@ -304,7 +304,7 @@ static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, 
 		if m != null:
 			var solid := PackedVector3Array()
 			var kinds := PackedByteArray()
-			for mat: StringName in [&"road", &"verge", &"ground", &"concrete", &"facade", &"planks", &"paint", &"glow"]:
+			for mat: StringName in [&"road", &"verge", &"ground", &"concrete", &"tarmac", &"facade", &"planks", &"paint", &"glow"]:
 				m.faces(mat, solid, kinds)
 			solid.append_array(m.blocks)
 			kinds.append_array(m.block_kinds)

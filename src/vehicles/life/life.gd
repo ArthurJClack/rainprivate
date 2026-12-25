@@ -149,7 +149,7 @@ func _life(r: Cars.Row) -> Dictionary:
 ## What everybody can see of it.
 static func _seen(r: Cars.Row) -> Dictionary:
 	var out := {}
-	for k: String in ["t", "p", "f", "d", "nospare", "held", "h"]:
+	for k: String in ["t", "p", "f", "d", "nospare", "held", "h", "seal"]:
 		if r.life.has(k) and typeof(r.life[k]) == TYPE_INT and int(r.life[k]) != 0:
 			out[k] = r.life[k]
 	if int(r.life.get("p", 0)) == 0 and r.theft.has("vin"):
@@ -1024,7 +1024,7 @@ func _stash(peer: int, b: Body, r: Cars.Row, what: String) -> void:
 		"gun_out":
 			var g: Dictionary = in_.gun
 			in_.erase("gun")
-			var got: Array = b.arms.take(String(g.gun), int(g.mag), int(g.spare))
+			var got: Array = b.arms.take(String(g.gun), int(g.mag), int(g.spare), g.get("kit", PackedByteArray()))
 			if not (got[1] as Dictionary).is_empty():
 				in_.gun = got[1]
 		"gun_in":

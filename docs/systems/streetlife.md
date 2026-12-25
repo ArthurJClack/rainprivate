@@ -22,4 +22,4 @@ lamps and washing across alleys, litter, weeds.
 
 **Inside** see docs/systems/interiors.md: `data/interiors/decor.json`.
 
-Tests: `bumps`, `clutter`. Pictures: `around.tscn -- around_alley around_fire around_curb`, `kits.tscn` for one room of every kind.
+Tests: `bumps`, `clutter`. Pictures: `around.tscn -- around_alley around_fire around_curb`, `rooms.tscn` for one room of every kind.

@@ -333,7 +333,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(1, roundi(fposmod(b.look_yaw, TAU) / TAU * 256.0) & 255)
 	x.encode_s8(2, clampi(roundi(b.look_pitch * 80.0), -127, 127))
 	x.encode_u8(3, b.mode | b.stance << 4)
-	x.encode_u8(4, int(b.aiming) | int(b.first_person) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.arms_full()) << 6)
+	x.encode_u8(4, int(b.aiming) | int(b.arms.lit and bool(b.arms.row().get("light", false))) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.arms_full()) << 6)
 	x.encode_u8(5, doing(b) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
 	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0) if b.drags == 0 else HAULS)
 	x.encode_s16(7, b.spot)

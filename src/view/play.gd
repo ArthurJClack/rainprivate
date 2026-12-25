@@ -33,6 +33,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Drawbridge := preload("res://src/world/drawbridge.gd")
+const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -99,7 +101,10 @@ const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Feeds := preload("res://src/view/feeds.gd")
 const FAR := 600.0                 # m the crosshair reaches
-const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
+const GunFeel := preload("res://src/view/gun_feel.gd")
+const GunStore := preload("res://src/crime/gun_store.gd")
+const Smith := preload("res://src/combat/smith.gd")
+const Kit := preload("res://src/combat/kit.gd")
 
 var world: Origin
 var sky: SkyView
@@ -110,6 +115,10 @@ var controls := Controls.new()
 var cam := Eyes.new()
 var hud := Hud.new()
 var combat: Combat
+var smith: Smith = null            # work on guns
+var grip := GunFeel.new()             # the gun in our own hands
+var _room := 9.0                   # m to the wall in front of us
+var _of_feel := ""
 var guns: GunView
 var gun_hud := hud.gun
 var crew := Crew.new()
@@ -150,6 +159,7 @@ var feeds: Feeds = null            # and what they see of us, small
 var identity: Identity = null
 var masks: Masks = null
 var clothes: Clothes = null        # who wears what
+var gun_store: GunStore = null     # guns and armor plates over the counter
 var police_hud := hud.police
 var theft_hud := hud.theft
 var life: Life = null              # fuel, plates, tint: src/vehicles/life/life.gd
@@ -171,6 +181,7 @@ var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
 var cash: Node = null              # cash machines and money on the ground
+var rounds: Node = null            # the armored truck
 var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -186,6 +197,7 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
@@ -232,6 +244,12 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	if not bridges.spans.is_empty():
+		var spans := DrawbridgeView.new()
+		spans.world = world
+		spans.bridges = bridges
+		spans.cars = cars
+		world.add_child(spans)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
 	fleet = Fleet.new()
 	fleet.world = world
@@ -304,6 +322,14 @@ func _ready() -> void:
 	if lifecycle != null:
 		people.marks = lifecycle.marks
 	hud.wardrobe.clothes = clothes
+	hud.smithy.wanted.connect(smith.ask)
+	hud.smithy.clicked.connect(_click)
+	hud.counter.wanted.connect(gun_store.ask)
+	hud.counter.clicked.connect(_click)
+	gun_store.sold.connect(hud.counter.done)
+	gun_store.refused.connect(hud.counter.no)
+	gun_store.changed.connect(hud.plates.tell)
+	hud.plates.tell(Players.id_of(Net.my_peer()))
 	hud.wardrobe.tried.connect(people.try_on)
 	clothes.noted.connect(hud.story.note)
 	clothes.changed.connect(func(id: int) -> void:
@@ -378,6 +404,7 @@ func _ready() -> void:
 		safes.world = world
 		safes.vault = vault
 		safes.guns = guns
+		safes.rounds = rounds
 		world.add_child(safes)
 	if town != null:
 		signals = Signals.new()
@@ -543,13 +570,13 @@ func _process(delta: float) -> void:
 	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
-	var scope := me.arms.armed() and float(gun.zoom) < SCOPED and me.arms.ads > 0.0
+	var scope := me.arms.armed() and String((gun.get("sight", {}) as Dictionary).get("kind", "")) == "scope" and me.arms.ads > 0.0
 	var riding := controls.riding and cars.rows.has(me.ride) and me.way_t > 0.45
 	var first := (controls.first_person or scope) and not hud.wardrobe.visible and not down and (riding or not controls.riding)
-	var scoped := scope and me.arms.ads > 0.75
+	var scoped := false                # nothing is drawn over the view any more: the glass is on the gun
 	cam.zoom = float(gun.zoom)
 	cam.ads = me.arms.ads
-	people.first = {"first": first, "scoped": scoped}
+	people.first = {"first": first, "through": me.arms.ads if first else 0.0}
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = weather.gloomy
@@ -592,6 +619,7 @@ func _process(delta: float) -> void:
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first, own.fallen())
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
+	_hands(delta, me, own, first)
 	sky.follow(cam.position)
 	_stir()
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
@@ -627,7 +655,7 @@ func _process(delta: float) -> void:
 func _hold_phone(delta: float, me: Body) -> void:
 	var p := hud.phone
 	var can := me.mode in [Body.Mode.GROUND, Body.Mode.REST, Body.Mode.COVER, Body.Mode.RIDE, Body.Mode.AIR] and me.health > 0.0 and me.wire <= 0.0
-	var busy := hud.pause.visible or hud.wardrobe.visible or hud.big.visible
+	var busy := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.counter.visible or hud.big.visible
 	phone.money = minds.money if minds != null else 0
 	if p.on():
 		if not can or busy or me.arms_full() or Controls.hit("phone"):
@@ -684,12 +712,14 @@ func _cover() -> void:
 ## The outer layer off and on, or the wardrobe where there is one.
 func _dress(me: Body) -> void:
 	var w := hud.wardrobe
-	hud.bare(w.visible)
+	_work_on_guns(me)
+	_shop(me)
+	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible)
 	if w.visible:
 		w.money = minds.money if minds != null else 0
 		if clothes.place(me) != w.place or hud.pause.visible:
 			w.shut()
-	elif Controls.hit("outer") and Engine.get_process_frames() - w.shut_at > 2 and not controls.riding and not controls.mapping:
+	elif Controls.hit("outer") and not hud.counter.visible and Engine.get_process_frames() - maxi(w.shut_at, hud.counter.shut_at) > 2 and not controls.riding and not controls.mapping:
 		var p := clothes.place(me)
 		if p == Clothes.Place.NONE:
 			clothes.ask("outer")
@@ -698,6 +728,34 @@ func _dress(me: Body) -> void:
 		w.money = minds.money if minds != null else 0
 		w.turn = cam.best_mirror(me, people.own().position)
 		w.open(p, String(r.of.name) if r != null else ("WARDROBE" if p == Clothes.Place.HOME else "IN THE TRUNK"), Clothes.stock(r) if r != null else [])
+
+
+func _click(what: String) -> void:
+	guns.sound.tick("dry" if what == "tick" else what, -14.0 if what == "tick" else -8.0, 1.7 if what == "tick" else 1.0)
+
+
+## Over the counter of a gun store.
+func _shop(me: Body) -> void:
+	var c := hud.counter
+	var r := gun_store.store(me.at())
+	if c.visible:
+		c.money = minds.money if minds != null else 0
+		c.arms = me.arms
+		if r == null or hud.pause.visible or me.health <= 0.0 or controls.riding:
+			c.shut()
+	elif r != null and Controls.hit("outer") and Engine.get_process_frames() - c.shut_at > 2 and not controls.riding and not controls.mapping and me.health > 0.0 and me.mode == Body.Mode.GROUND:
+		c.open(me.arms)
+
+
+## The gun in hand on the table, or between the hands where there is none.
+func _work_on_guns(me: Body) -> void:
+	var s := hud.smithy
+	var c: Dictionary = me.arms.carried[me.arms.cur]
+	if s.visible:
+		if hud.pause.visible or me.health <= 0.0 or controls.riding or s.slot != me.arms.cur or String(c.get("gun", "")) != s.gun or s.bench and not smith.bench(me):
+			s.shut()
+	elif Controls.hit("smith") and Engine.get_process_frames() - s.shut_at > 2 and not controls.riding and not controls.mapping and me.arms.armed() and Kit.has(me.arms.gun()) and me.arms.loading <= 0.0 and me.health > 0.0:
+		s.open(me.arms.cur, me.arms.gun(), me.arms.kit(), smith.bench(me))
 
 
 ## The phone held on a car: focus, and the car in the middle of the picture.
@@ -1013,6 +1071,10 @@ func _choose(me: Body) -> void:
 	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
 	var by := int(Controls.hit("next")) - int(Controls.hit("last"))
+	var glass := people.own().rig if people.own() != null else null
+	if by != 0 and a.ads > 0.5 and glass != null and glass.turn(-by):
+		guns.sound.tick("dry", -16.0, 1.6)
+		by = 0
 	if by != 0:
 		for n in Arms.SLOTS:
 			controls.slot = posmod(controls.slot + by, Arms.SLOTS)
@@ -1030,7 +1092,7 @@ func _choose(me: Body) -> void:
 
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
-	var out := hud.pause.visible or hud.wardrobe.visible
+	var out := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.counter.visible
 	Controls.away = out or hud.phone.writing()
 	if DisplayServer.get_name() != "headless":
 		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
@@ -1098,6 +1160,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("bag", me.holds != 0 and me._grip(me.holds) == "back")
 	add.call("job", runs != null and not runs.job.is_empty())
 	add.call("gun", ground and me.arms.armed())
+	add.call("gun_eyes", ground and me.arms.armed() and me.arms.ads > 0.6 and bool(people.first.get("first", false)))
 	var s := holdup.at(me.at()) if holdup != null else null
 	add.call("rob", s != null and s.by == Net.my_peer() and s.phase in [Holdup.P.FROZEN, Holdup.P.FILL])
 	add.call("pulled", _pulled > 0.0)
@@ -1120,6 +1183,7 @@ func _doing(me: Body) -> Dictionary:
 	if cash != null and ground:
 		var there: int = cash.near(me)
 		add.call("atm", there > 0 and there < cash.MONEY)
+		add.call("armored", there >= cash.TRUCK)
 		add.call("rich", phone != null and int(phone.money) > 2500)
 	if vault != null:
 		add.call("basket", not vault.basket.is_empty())
@@ -1138,7 +1202,7 @@ func _doing(me: Body) -> Dictionary:
 
 ## Whatever a bullet or a fist lands on feels it.
 func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet: Combat.Ballistics.Bullet) -> void:
-	if material == "flesh" or material == "water" or what == "out":
+	if material == "flesh" or material == "water" or what in ["out", "plate"]:
 		return
 	if bullet == null:
 		props.blow(at, -normal * 32.0, Props.BLOW)
@@ -1172,6 +1236,10 @@ func _pick_from_board(me: Body) -> void:
 		if Controls.hit("say_%d" % (i + 1)):
 			vault.ask(String(more[i][0]))
 			return
+	more = rounds.more() if rounds != null else []
+	if not more.is_empty() and Controls.hit("say_1"):
+		rounds.ask(String(more[0][0]))
+		return
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
@@ -1195,7 +1263,7 @@ func _board() -> Dictionary:
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.
 func _look(me: Body) -> void:
-	var dir := -cam.basis.z
+	var dir := -(cam.basis * Basis(Vector3.UP, grip.off.x) * Basis(Vector3.RIGHT, grip.off.y)).z
 	var barrel := me.barrel()
 	var eye := world.from_world(barrel.x, barrel.y, barrel.z)
 	var from := cam.position + dir * maxf((eye - cam.position).dot(dir), 0.05)
@@ -1203,8 +1271,10 @@ func _look(me: Body) -> void:
 	var a := Vector3(w[0], w[1], w[2])
 	var to := a + dir * FAR
 	var wall := combat._wall(a, to)
+	_room = 9.0
 	if not wall.is_empty():
 		to = wall.at
+		_room = a.distance_to(to)
 	var tick := players.view_tick()
 	var me_id := Players.id_of(Net.my_peer())
 	var t := combat.targets.trace(a, to, tick, {me_id: true})
@@ -1221,6 +1291,28 @@ func _look(me: Body) -> void:
 		controls.help = assist.update(get_process_delta_time(), cam.position, controls.yaw, controls.pitch, near, float(Settings.value("aim/slowdown")), float(Settings.value("aim/magnetism")))
 
 
+## The gun in front of our own eyes, after the camera has its place.
+func _hands(delta: float, me: Body, own: People.Person, first: bool) -> void:
+	var a := me.arms
+	var g := a.row()
+	if not first or not a.armed() or own.rig == null:
+		grip.off = Vector2.ZERO
+		_of_feel = ""
+		if own.rig != null:
+			own.rig.shine(Vector3.INF)
+		return
+	if _of_feel != a.gun():
+		_of_feel = a.gun()
+		grip.fresh()
+	var speed := Vector2(me.velocity.x, me.velocity.z).length()
+	var hold := Controls.held("sprint") and speed < 0.6
+	grip.update(delta, g, a.ads, Vector2(controls.yaw, controls.pitch), me.velocity if not controls.riding else Vector3.ZERO, me.stance, me.stamina, _room, hold, a.loaded(), a.busy,
+		speed > 4.9 and a.raised <= 0.0 and not me.aiming)
+	own.in_eyes(cam.transform, grip.place, a)
+	var w := controls.target
+	own.rig.shine(people.to_global(world.from_world(w.x, w.y, w.z)) if a.lit and bool(g.get("laser", false)) and w != Vector3.INF and a.loading <= 0.0 else Vector3.INF)
+
+
 ## Any car that ran into something.
 func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 	if r.id == players.mine().ride and dv > 1.0:
@@ -1232,6 +1324,7 @@ func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 func _fired(peer: int, s: Arms.Shot, _seen: float) -> void:
 	if peer == Net.my_peer():
 		controls.kick(s.kick)
+		grip.kick(s.kick, float(s.row.get("weight", 2.0)))
 		cam.shake = minf(cam.shake + s.kick.y * 0.35, 1.6)
 
 
@@ -1263,7 +1356,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
 	hud.show_gun(not controls.riding or me.aiming or me.spot > 0 and a.armed())
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
-		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
+		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "sights": bool(people.first.get("first", false)) and a.armed() and (a.ads > 0.4 or a.loading > 0.0 or grip.lowered()), "off": (grip.off * -360.0 / tan(deg_to_rad(cam.fov * 0.5))).snapped(Vector2.ONE), "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
 	var p := me.barrel()
 	combat.ear = p
@@ -1291,6 +1384,14 @@ func _tell_car(delta: float, me: Body) -> void:
 	elif _near != 0 and (pockets == null or pockets.mine.is_empty()):
 		_talk_prompts(list)
 	elif not controls.riding:
+		if me.arms.armed() and Kit.has(me.arms.gun()) and smith.bench(me):
+			list.append({"act": "smith", "text": "GUNSMITH", "hold": false, "at": Vector2.INF})
+		var store := gun_store.store(me.at())
+		if store != null and store.row.has("register"):
+			var g := store.spot(store.row.register) + Vector3.UP * 0.4
+			var p := world.from_world(g.x, g.y, g.z)
+			var ahead := not cam.is_position_behind(p) and me.at().distance_to(g) < 5.0
+			list.append({"act": "outer", "text": "GUNS AND ARMOR", "hold": false, "at": cam.unproject_position(p) if ahead else Vector2.INF})
 		var where := clothes.place(me)
 		if where != Clothes.Place.NONE:
 			var g := clothes.handle(where, me)
@@ -1352,6 +1453,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
+	if more.is_empty() and rounds != null:
+		more = rounds.more()
 	for i in more.size():
 		list.append({"act": "say_%d" % (i + 1), "text": more[i][1], "hold": false, "at": Vector2.INF})
 	prompts.tell(delta, list)
@@ -1484,10 +1587,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).keycode in Tools.KEYS:
 		_tools().press((e as InputEventKey).keycode)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		controls.mouse((e as InputEventMouseMotion).relative, minf(cam.fov / cam.fov_, 1.0))
+		controls.mouse((e as InputEventMouseMotion).relative, minf(cam.fov / cam.fov_, 1.0) * _finer())
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()
 		else:
 			hud.pause.open()
 			get_viewport().set_input_as_handled()
+
+
+## How much slower the look turns behind a glass that magnifies.
+func _finer() -> float:
+	var own := people.own()
+	return 1.0 if own == null or own.rig == null or not own.rig.scope() else lerpf(1.0, 1.25 / pow(own.rig.times() + 0.25, 0.8), players.mine().arms.ads)
