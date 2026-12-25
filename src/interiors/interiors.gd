@@ -51,7 +51,15 @@ func setup(p_world: Origin, p_players: Players, p_doors: Doors, p_residents: Res
 		doors.fronts[r.leaf] = r
 		for i in r.doors.slice(1):
 			doors.inner[i] = true
-		(_grid.get_or_add(Vector2i((Vector2(r.at.x, r.at.z) / CELL).floor()), []) as Array).append(r)
+		_put(r, r.at)
+		if not r.back.is_empty():
+			_put(r, r.spot([float(r.back[0]), float(r.back[2])]))
+
+
+func _put(r: Rooms.Room, p: Vector3) -> void:
+	var here: Array = _grid.get_or_add(Vector2i((Vector2(p.x, p.z) / CELL).floor()), [])
+	if not here.has(r):
+		here.append(r)
 
 
 func _ready() -> void:
@@ -82,7 +90,7 @@ func near(p: Vector3, far: float) -> Array[Rooms.Room]:
 	for x in range(a.x, b.x + 1):
 		for y in range(a.y, b.y + 1):
 			for r: Rooms.Room in _grid.get(Vector2i(x, y), []):
-				if r.at.distance_squared_to(p) < far * far:
+				if r.off(p) < far and not out.has(r):
 					out.append(r)
 	return out
 
@@ -112,7 +120,7 @@ func _stream() -> void:
 				var of := r.of
 				_jobs[r] = [WorkerThreadPool.add_task(func() -> void: box.row = Plan.make(of), false, "rooms"), box]
 	for r: Rooms.Room in live.keys():
-		if eyes.all(func(e: Vector3) -> bool: return e.distance_squared_to(r.at) > KEPT * KEPT):
+		if eyes.all(func(e: Vector3) -> bool: return r.off(e) > KEPT):
 			_drop(r)
 
 

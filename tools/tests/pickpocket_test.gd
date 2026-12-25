@@ -220,7 +220,7 @@ func _home() -> void:
 		return
 	var l := await _mark(slot)
 	await _lift(l, "keys")
-	check(me.latch.keys() == [room.leaf], "their key is for that door %s" % [me.latch.keys()])
+	check(me.latch.has(room.leaf), "their key is for that door %s" % [me.latch.keys()])
 	Clock.game_s = floorf(Clock.game_s / Days.DAY) * Days.DAY + 26.0 * Days.H
 	folk._vanish(l)
 	for o: Residents.Life in folk.out.values():

@@ -282,6 +282,8 @@ func _garage() -> void:
 	garage.pick(1)
 	note("tools: %s" % [garage.options()])
 	check(garage.options().size() == 5 and String(garage.options()[1]).contains("BRING 3 CARS"), "tools, some of them for people Birdie knows")
+	check(garage.pick(4) and garage.options().size() < 6 and String(garage.options()[1]).begins_with("DRILL"), "and the rest of them: %s" % [garage.options()])
+	garage.pick(garage.options().size() - 1)
 	garage.pick(0)
 	await _wait(0.4)
 	check(me.gear == Gear.CLONER and Wallet.has(1) == 5000 - 650, "a cloner for $650")

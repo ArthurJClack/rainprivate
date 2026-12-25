@@ -5,7 +5,7 @@ extends "res://tools/tests/waterfront_test.gd"
 
 const Graph := preload("res://src/roads/graph.gd")
 const SPARE := "user://tests/city_bake"
-const CELL_KB := 400               # a full cell on disk
+const CELL_KB := 420               # a full cell on disk (the fullest has 403, back halls included)
 const TILE_KB := 800               # a far tile
 const KM2_MB := 6.0                # all of a map, by the km2 it covers
 

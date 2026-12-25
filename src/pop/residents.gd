@@ -536,6 +536,10 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 	if s.act == Days.Act.WORK and not row.has("clerk"):
 		return
 	var free := [-1] if s.act == Days.Act.WORK else range((row.browse as Array).size())
+	if s.act == Days.Act.WORK and guards(l):
+		if not row.has("guard"):
+			return
+		free = [-2]
 	if s.act == Days.Act.HOME and sleeps(l):
 		free = range(BEDS, BEDS + (row.beds as Array).size())
 	for o in lives:
@@ -549,7 +553,14 @@ func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
 	if int(l.nook[1]) >= BEDS:
 		return row.beds[int(l.nook[1]) - BEDS]
+	if int(l.nook[1]) == -2:
+		return row.guard
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
+
+
+## Paid to stand in a shop and look at people.
+static func guards(l: Life) -> bool:
+	return bool((l.one.job as Dictionary).get("guard", false))
 
 
 ## At home at this hour.
@@ -641,6 +652,8 @@ func nerve_of(l: Life, from: Vector3) -> bool:
 # ------------------------------------------------------------------------------------------------------------------ shops
 ## They are at work at that door from now on, -1: at none.
 func _work(l: Life, door: int) -> void:
+	if guards(l):                      # it takes somebody else to open up
+		door = -1
 	if l.post == door:                 # on another chair in there
 		return
 	for d: int in [l.post, door]:

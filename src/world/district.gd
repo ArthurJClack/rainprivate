@@ -28,6 +28,7 @@ const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
+const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
 const Weather := preload("res://src/world/weather.gd")
@@ -48,7 +49,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -88,6 +89,7 @@ var holdup: Holdup = null          # stores and who robs them
 var story: Intro = null            # the first hour. Whoever builds this puts it in the tree, once somebody listens to it
 var tow := Tow.new()
 var interiors: Interiors = null    # the rooms behind all the other front doors
+var vault: Vault = null            # safes, alarm companies and shelves of the shops
 var burglary: Burglary = null      # going in there uninvited
 var phone: Phone = null            # everybody's, and what is in them
 var insides: Array[Rooms.Room] = []
@@ -233,8 +235,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 				burglary = Burglary.new()
 				burglary.setup(interiors, minds, holdup, props)
 				burglary.police = police
+			vault = Vault.new()
+			for part: String in ["burglary", "cameras", "police", "theft", "tempers"]:
+				vault.set(part, get(part))
+			vault.setup(holdup)
+			if burglary != null:
+				burglary.vault = vault
 				to.add_child(burglary)
+			to.add_child(vault)
 			pockets = Pockets.new()
+			pockets.vault = vault
 			for part: String in ["players", "residents", "minds", "tempers", "security", "burglary", "police", "weather"]:
 				pockets.set(part, get(part))
 			to.add_child(pockets)
@@ -261,7 +271,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	to.add_child(identity)
 	if residents != null:
 		phone = Phone.new()
-		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity"]:
+		for part: String in ["players", "residents", "minds", "police", "town", "runs", "garage", "theft", "clothes", "cameras", "home", "weather", "identity", "vault"]:
 			phone.set(part, get(part))
 		to.add_child(phone)
 		if story != null:
@@ -273,6 +283,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	liquids.residents = residents
 	if loads != null:
 		loads.bags.fuel = liquids
+	if vault != null:
+		vault.liquids = liquids
 	to.add_child(liquids)
 	tow.setup(cars, players)
 	tow.loads = loads

@@ -9,6 +9,7 @@ extends Node
 
 const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
+const Rules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -27,6 +28,7 @@ const REACH := 1.35
 const PANEL := 500                 # what near() says for it
 const COUNTER := 600               # of a pawn shop
 const COUNT := 24.0                # s the panel gives
+const COUNT_BACK := 40.0           #   and from the back door of a shop, which is a longer way
 const DISARM := 5.0
 const RING := 80.0                 # s
 const FORGETS := 3.0 * 86400.0     # game s until a place has got over it
@@ -36,7 +38,7 @@ const PHONES := 9.0                # seconds awake with somebody about before th
 const PAWN := 0.45                 # of what it is worth
 const BITE := 7.0
 
-enum A { NONE, READY, COUNTS, RINGS, OFF }
+enum A { NONE, READY, COUNTS, RINGS, OFF, SILENT }      # the last one: nobody in there hears it
 
 signal noted(text: String)                      # our own player
 signal rang(r: Rooms.Room)                      # every machine: its siren went off
@@ -66,6 +68,7 @@ var players: Players
 var holdup: Holdup
 var props: Props
 var police: Node = null
+var vault: Node = null             # src/crime/store_security.gd: what shops have
 var me := {"doing": "", "part": 0.0}
 var mine: Array = []               # what our own player has taken: [[name, worth], ...]
 var number: Dictionary = {}        # Room -> its number in inside.all
@@ -153,11 +156,15 @@ func wealth(r: Rooms.Room) -> float:
 static func _has_alarm(r: Rooms.Room, rich: float) -> bool:
 	if String(r.of.use) == "apartments":
 		return _share(r, "alarm") < 0.12 + 0.2 * rich
-	return _share(r, "alarm") < (0.85 if Rooms.kit(r).has("till") else 0.6)
+	return _share(r, "alarm") < 0.6
 
 
 static func _has_dog(r: Rooms.Room) -> bool:
 	return String(r.of.use) == "apartments" and _share(r, "dog") < 0.16
+
+
+func is_store(r: Rooms.Room) -> bool:
+	return vault != null and vault.of_room.has(r)
 
 
 func state(r: Rooms.Room) -> State:
@@ -167,7 +174,7 @@ func state(r: Rooms.Room) -> State:
 func _came(r: Rooms.Room) -> void:
 	var s := State.new()
 	s.room = r
-	s.alarm = A.READY if _has_alarm(r, wealth(r)) else A.NONE
+	s.alarm = A.READY if (vault.alarmed(r) if is_store(r) else _has_alarm(r, wealth(r))) else A.NONE
 	s.dog = r.spot([0.0, 0.0, -1.9]) if _has_dog(r) else Vector3.INF
 	var was: Array = _kept.get(r.id, [])
 	if not was.is_empty() and Clock.game_s - float(was[2]) < FORGETS:
@@ -180,7 +187,7 @@ func _came(r: Rooms.Room) -> void:
 
 func _keep(s: State) -> void:
 	if s.at > 0.0 and Clock.game_s - s.at < FORGETS:
-		_kept[s.room.id] = [s.taken, A.OFF if s.alarm in [A.COUNTS, A.RINGS] else s.alarm, s.at]
+		_kept[s.room.id] = [s.taken, A.OFF if s.alarm in [A.COUNTS, A.RINGS, A.SILENT] else s.alarm, s.at]
 	else:
 		_kept.erase(s.room.id)
 
@@ -225,15 +232,18 @@ func _run(s: State, peers: Array) -> void:
 		s.at = Clock.game_s
 		if s.alarm == A.READY:
 			s.alarm = A.COUNTS
-			s.t = COUNT
+			s.t = COUNT_BACK if is_store(s.room) and s.room.behind((players.bodies[thieves[0]] as Body).at()) else COUNT
+		if is_store(s.room):
+			for peer: int in thieves:
+				vault.filmed(peer, s.room)
 	match s.alarm:
 		A.COUNTS:
 			s.t -= DT
 			if s.t <= 0.0:
-				s.alarm = A.RINGS
+				s.alarm = A.RINGS if not is_store(s.room) or vault.siren(s.room) else A.SILENT
 				s.t = RING
 				_siren(s)
-		A.RINGS:
+		A.RINGS, A.SILENT:
 			s.t -= DT
 			if s.t <= 0.0:
 				s.alarm = A.OFF
@@ -242,6 +252,8 @@ func _run(s: State, peers: Array) -> void:
 		noise += _steps(players.bodies[peer]) * DT
 	if s.alarm == A.RINGS:
 		noise += 3.0 * DT
+		if is_store(s.room) and not s.called:
+			_neighbors(s, 0.4 * DT)
 	s.heard = maxf(s.heard - 0.04 * DT, 0.0)
 	_people(s, noise, thieves)
 	_dog(s, thieves[0] if not thieves.is_empty() else 0)
@@ -259,6 +271,10 @@ static func _steps(b: Body) -> float:
 
 
 func _siren(s: State) -> void:
+	if is_store(s.room) and vault.tripped(s.room):
+		if s.alarm == A.RINGS:
+			_note(s.by, "THE ALARM IS GOING OFF")
+		return                         # whoever watches it takes a moment to call
 	s.called = true
 	if police != null:
 		police.alarm("break_in", s.room.at)
@@ -365,6 +381,46 @@ func _loud(s: State, how: float) -> void:
 				police.alarm("break_in", at))
 
 
+## Somebody works on a safe in there, `how` a second is as loud as somebody running.
+func noise(r: Rooms.Room, how: float) -> void:
+	var s := state(r)
+	if s == null:
+		return
+	for l: Life in residents.out.values():
+		if not l.nook.is_empty() and int(l.nook[0]) == r.door and not s.seen.has(l):
+			s.wakes[l] = float(s.wakes.get(l, 0.0)) + how
+	_neighbors(s, how)
+
+
+## A noise that goes on: sooner or later somebody next door has had enough.
+func _neighbors(s: State, how: float) -> void:
+	var night := Clock.hour() >= 22 or Clock.hour() < 6
+	if not s.called and _dice.randf() < how * (0.03 if night else 0.012):
+		s.called = true
+		if police != null:
+			police.alarm("break_in", s.room.at)
+
+
+## Its wires are cut: whatever it was about to do, it doesn't.
+func silence(r: Rooms.Room) -> void:
+	var s := state(r)
+	if s != null and s.alarm != A.NONE:
+		s.alarm = A.OFF
+		s.at = Clock.game_s
+		_say(s)
+
+
+## The shop is open again and somebody has set it.
+func rearm(r: Rooms.Room) -> void:
+	_kept.erase(r.id)
+	var s := state(r)
+	if s != null and s.alarm == A.OFF:
+		s.alarm = A.READY
+		s.called = false
+		s.heard = 0.0
+		_say(s)
+
+
 func _near(at: Vector3, far: float) -> State:
 	var best: State = null
 	var least := far
@@ -422,12 +478,12 @@ func near(b: Body) -> int:
 	var s := state(r)
 	if s == null:
 		return 0
-	if r.row.has("panel") and s.alarm == A.COUNTS and _off(_spot(r, PANEL), b) < REACH:
+	if r.row.has("panel") and (s.alarm == A.COUNTS or s.alarm == A.RINGS or s.alarm == A.SILENT) and _off(_spot(r, PANEL), b) < REACH:
 		return 1 + 1000 * n + PANEL
 	if Rooms.kit(r).get("buys", false) and _clerk(r) and _off(_spot(r, COUNTER), b) < 1.7 and not swag_of(b).is_empty():
 		return 1 + 1000 * n + COUNTER
 	if inside.is_open(r):
-		return 0                       # not in front of everybody: that is 2.19
+		return 0                       # not in front of everybody: shelves are store_security.gd's
 	var best := 0
 	var least := REACH
 	for i in (r.row.loot as Array).size():
@@ -469,6 +525,8 @@ func word(b: Body, x: int) -> String:
 	if players.mine() == b and String(me.doing) != "":
 		return "%s %d%%" % [me.doing, roundi(float(me.part) * 100.0)]
 	if i == PANEL:
+		if is_store(r):
+			return "SWITCH THE ALARM OFF" if int(Rules.row(int(r.of.get("tier", 0))).code) == 0 else ("TYPE THE CODE" if (vault.notes.get(r.id, {}) as Dictionary).has("code") else "TRY A CODE")
 		return "SWITCH THE ALARM OFF"
 	if i == COUNTER:
 		var sum := 0
@@ -503,26 +561,35 @@ func _go_on(peer: int) -> void:
 	var b: Body = players.bodies.get(peer)
 	var s: State = _states.get(int(w[0]))
 	var i := int(w[1])
-	if b == null or s == null or b.health <= 0.0 or b.mode != Body.Mode.GROUND or b.at().distance_to(w[3]) > 0.7 or i == PANEL and s.alarm != A.COUNTS:
+	if b == null or s == null or b.health <= 0.0 or b.mode != Body.Mode.GROUND or b.at().distance_to(w[3]) > 0.7 or i == PANEL and not s.alarm in [A.COUNTS, A.RINGS, A.SILENT]:
 		_stop(peer)
 		return
 	w[2] = float(w[2]) + DT
 	var row: Dictionary = {} if i == PANEL else table[s.room.row.loot[i][3]]
-	var need := DISARM if i == PANEL else float(row.s)
+	var pad: Dictionary = vault.panel(peer, s.room) if i == PANEL and is_store(s.room) else {}
+	var need := float(pad.get("s", DISARM)) if i == PANEL else float(row.s)
 	if i != PANEL:
 		for l: Life in residents.out.values():
 			if not l.nook.is_empty() and int(l.nook[0]) == s.room.door and l.pose == 2:
 				s.wakes[l] = float(s.wakes.get(l, 0.0)) + float(row.loud) * DT
 	if float(w[2]) < need:
-		Net.calls.send(&"burg_me", ["SWITCHING IT OFF" if i == PANEL else ("CRACKING IT" if s.room.row.loot[i][3] == "safe" else "SEARCHING"), float(w[2]) / need], peer)
+		Net.calls.send(&"burg_me", [("SWITCHING IT OFF" if String(pad.get("code", "")) == "" else "TYPING") if i == PANEL else ("CRACKING IT" if s.room.row.loot[i][3] == "safe" else "SEARCHING"), float(w[2]) / need], peer)
 		return
 	_stop(peer)
-	if i == PANEL:
+	if i == PANEL and not bool(pad.get("ok", true)):
+		if s.alarm == A.COUNTS:
+			s.t = maxf(s.t - 5.0, 0.5)     # it doesn't like that
+		_note(peer, "WRONG CODE")
+	elif i == PANEL:
+		if not pad.is_empty():
+			vault.quiet(s.room)
 		s.alarm = A.OFF
 		_note(peer, "THE ALARM IS OFF")
 	else:
 		s.taken |= 1 << i
 		s.at = Clock.game_s
+		if is_store(s.room):
+			vault.leave(vault.of_room[s.room], "search")
 		_found(peer, s, row)
 	_say(s)
 

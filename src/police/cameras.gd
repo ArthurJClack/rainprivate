@@ -22,6 +22,7 @@ const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
+const Rules := preload("res://src/crime/store_rules.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Graph := preload("res://src/roads/graph.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -50,8 +51,11 @@ class Cam:
 	var wide := PI                 # to either side
 	var far := 20.0
 	var box := Vector3.INF         # where its recorder is
+	var box_turn := INF            #   and how it hangs, INF: like the camera
 	var state := St.ON
 	var until := 0.0               # game s: when that is over
+	var room: Rooms.Room = null    # the shop it hangs in
+	var cloud := false             # and its pictures are somewhere else already
 	var tape: Array = []           # [{case, what, desc, car, plates, at, t}], newest last
 
 var row: Dictionary
@@ -65,6 +69,7 @@ var police: Police
 var mine := 0                      # on every machine: which kinds see our own player, one bit each
 var work: Dictionary = {}          # host: peer -> [camera, s, of how many]
 var busy := 0.0                    # our own work at a box, 0 .. 1
+var inside: Dictionary = {}        # number of a door -> the cameras in the shop behind it
 var _saves: Dictionary = {}
 var _by: Dictionary = {}           # Vector2i -> the cameras that may see something there
 var _boxes: Dictionary = {}        # Vector2i -> cameras whose box is around there
@@ -86,6 +91,7 @@ func setup(p_police: Police, places: Dictionary, insides: Array) -> void:
 	world = combat.world
 	row = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	_over_doors(places.doors, insides)
+	_in_shops(insides)
 	_over_crossings(police.town.graph, places.get("props", []))
 	_over_roads(police.town.graph)
 	for c in list:
@@ -151,6 +157,25 @@ func _over_doors(doors: Array, insides: Array) -> void:
 			in_.yaw = r.yaw + float(x.face)
 			in_.box = r.spot(x.box)
 			c.box = in_.box            # one recorder for both, in the back
+			in_.room = r
+			inside[r.door] = [in_]
+
+
+## In every shop that has one (src/crime/store_rules.gd): in a corner of it, and a recorder or a router somewhere in there.
+func _in_shops(insides: Array) -> void:
+	for r: Rooms.Room in insides:
+		if r.camera.is_empty() or r.door < 0:
+			continue
+		var c := _new(K.SHOP, r.id + "_in")
+		c.room = r
+		c.cloud = bool(r.camera.cloud)
+		c.turn = r.yaw + float(r.camera.wall)
+		c.foot = r.spot(r.camera.at)
+		c.at = c.foot + Basis(Vector3.UP, c.turn) * (Vector3(0.0, -0.2, 0.25) if c.cloud else Vector3(0.0, -0.08, 0.42))
+		c.yaw = r.yaw + float(r.camera.face)
+		c.box = r.spot(r.camera.box)
+		c.box_turn = r.yaw + float(r.camera.turn)
+		inside[r.door] = [c]
 
 
 ## A post of its own at a corner of every so manieth crossing with lights.
@@ -291,7 +316,7 @@ func sees(c: Cam, b: Body) -> float:
 	var at := b.at() + Vector3.UP * (0.95 if riding else (1.45 if b.stance == Body.Stance.STAND else 0.6))
 	var to := at - c.at
 	var d := to.length()
-	if d > c.far or b.health <= 0.0:
+	if d > c.far or b.health <= 0.0 or c.room != null and not c.room.holds(b.at()):
 		return 0.0
 	if c.wide < PI and Vector2(to.x, to.z).length() > 0.8 and absf(angle_difference(c.yaw, atan2(-to.x, -to.z))) > c.wide:
 		return 0.0
@@ -385,7 +410,7 @@ func _record(c: Cam, r: Dictionary, x: Dictionary) -> void:
 					if not (t.plates as Array).has(p):
 						(t.plates as Array).append(p)
 				return
-		c.tape.append({"case": r.case, "what": r.what, "desc": (x.desc as Dictionary).duplicate(), "car": x.car, "plates": (x.plates as Array).duplicate(), "at": r.at, "t": r.t})
+		c.tape.append({"case": r.case, "what": r.what, "desc": (x.desc as Dictionary).duplicate(), "car": x.car, "plates": (x.plates as Array).duplicate(), "at": r.at, "t": r.t, "place": x.get("place", -1)})
 		if c.tape.size() > TAPE:
 			c.tape.pop_front()
 		return
@@ -508,10 +533,11 @@ func handle(n: int) -> Vector3:
 	return list[n - 1].box
 
 
-func word(_b: Body, n: int) -> String:
+func word(_b: Body, _n: int) -> String:
 	if busy > 0.0:
 		return "STAY THERE  %d%%" % roundi(busy * 100.0)
-	return "LOOP THE CAMERA"
+	var c := list[_n - 1]
+	return "LOOP THE CAMERA" if c.room == null else ("UNPLUG THE CAMERA" if c.cloud else "CLEAR THE TAPE")
 
 
 ## Everything on the recorder this box belongs to.
@@ -527,7 +553,7 @@ func use(b: Body, n: int) -> void:
 	if peer == null or work.has(peer) or c.state != St.ON:
 		return
 	var has := _same_box(c).any(func(o: Cam) -> bool: return not o.tape.is_empty())
-	work[peer] = [c, 0.0, float(row.shop.work) + (float(row.shop.wipe) if has else 0.0)]
+	work[peer] = [c, 0.0, float(row.shop.work) + (float(row.shop.wipe) if has else 0.0) if c.room == null else float(Rules.row(int(c.room.of.get("tier", 0))).wipe)]
 	minds.deed("tampering", Players.id_of(peer), b.at())
 
 
@@ -541,7 +567,8 @@ func _work(dt: float) -> void:
 		if not over and float(w[1]) >= float(w[2]):
 			over = true
 			for o: Cam in _same_box(c):
-				o.tape.clear()
+				if not o.cloud:
+					o.tape.clear()
 				if o.state == St.ON:
 					turn(o, St.LOOPED, float(row.shop.loop))
 		if over:

@@ -23,6 +23,7 @@ const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/vehicles/buyers.json"
 const GROUP := Cast.FIRST / Cast.ROLES - 1      # nobody's story
 const ROLE := 4                    # Birdie's place in the cast of data/story/intro.json
+const ROWS := 4                    # tools at once: there are five buttons to say something with
 const NEAR := 3.4                  # m to talk
 const TOLD := 30.0                 # m within which the board is kept up to date
 const PAGES := {"car": "THIS CAR", "gear": "TOOLS", "want": "WHO'S BUYING"}
@@ -38,6 +39,7 @@ var theft: Theft
 var loads: Loads
 var people: Cast
 var board: Dictionary = {}         # our own: {wants: [[name, model, color, pay], ...], car: {...} or {}, gear: [[what, price, ok], ...], find: $ or 0}
+var _from := 0                     # which of the tools comes first on that page
 var page := ""                     # our own: which part of it we look at
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}        # part of the save: {wants: [{who, model, color, pay, until}]}
@@ -179,7 +181,10 @@ func options() -> Array:
 				return ["SELL IT, $%d%s" % [int(car.pay), {"want": " (ON THE LIST)", "parts": " (FOR PARTS)", "off": ""}[car.why]], "PULL THE TRACKERS, $%d" % int(car.pull), "RESPRAY, $%d" % int(car.paint), "NEW PLATE AND PAPERS, $%d" % int(car.papers),
 					"IT'S YOURS" if bool(car.mine) else ("MAKE IT MINE, $%d" % int(car.own) if not bool(car.hot) else "TOO HOT TO REGISTER: PAPERS FIRST")]
 		"gear":
-			return (board.get("gear", []) as Array).map(func(g: Array) -> String: return "%s, $%d" % [Gear.row(String(g[0])).name, int(g[1])] if bool(g[2]) else "%s: BRING %d CARS FIRST" % [Gear.row(String(g[0])).name, int(Gear.row(String(g[0])).sold)])
+			var all_: Array = board.get("gear", [])
+			if _from >= all_.size():
+				_from = 0
+			return all_.slice(_from, _from + ROWS).map(func(g: Array) -> String: return "%s, $%d" % [Gear.row(String(g[0])).name, int(g[1])] if bool(g[2]) else "%s: BRING %d CARS FIRST" % [Gear.row(String(g[0])).name, int(Gear.row(String(g[0])).sold)]) + (["SHOW ME THE REST"] if all_.size() > ROWS else [])
 		"want":
 			return (board.get("wants", []) as Array).map(func(w: Array) -> String: return "%s: %s%s, $%d" % [w[0], (_color(w[1], int(w[2])) + " ") if int(w[2]) >= 0 else "", String(Models.row(w[1]).name).to_upper(), int(w[3])])
 	var out: Array = []
@@ -209,12 +214,17 @@ func pick(i: int) -> bool:
 	if page == "":
 		if i < _pages().size():
 			page = _pages()[i]
+			_from = 0
 			return true
 		ask("find")
 		return false
 	match page:
 		"car": ask(["sell", "pull", "paint", "papers", "own"][clampi(i, 0, 4)])
-		"gear": ask("gear_" + String(board.gear[i][0]))
+		"gear":
+			if i >= mini(ROWS, (board.gear as Array).size() - _from):
+				_from = _from + ROWS if _from + ROWS < (board.gear as Array).size() else 0
+				return true
+			ask("gear_" + String(board.gear[_from + i][0]))
 	page = ""
 	return false
 

@@ -46,6 +46,7 @@ var players: Players
 var cars: Cars
 var list: Array[Door] = []
 var fronts: Dictionary = {}        # number -> its room (src/crime/rooms.gd): the street is where its z points
+var tough: Dictionary = {}         # numbers of shop doors: their pins are src/crime/store_security.gd's
 var inner: Dictionary = {}         # numbers of those between rooms, which nobody sees from the street
 var _busy: Dictionary = {}         # numbers of those that aren't as the map has them
 var open_till: Dictionary = {}     # number -> tick until which a picked one stays open

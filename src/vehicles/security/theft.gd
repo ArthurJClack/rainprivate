@@ -110,6 +110,12 @@ func give(peer: int, what: String) -> void:
 	_welcome(peer)
 
 
+## Used up.
+func spend(peer: int, what: String) -> void:
+	_state.gear[Wallet.key_of(peer)] = gear_of(peer) & ~int(Gear.row(what).bit)
+	_welcome(peer)
+
+
 func sold(peer: int) -> int:
 	return int((_state.sold as Dictionary).get(Wallet.key_of(peer), 0))
 
