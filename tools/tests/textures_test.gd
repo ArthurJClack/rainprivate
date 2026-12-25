@@ -26,6 +26,9 @@ func _ready() -> void:
 				check(false, "%s has its %s map" % [id, part])
 				continue
 			var n := img.get_width()
+			if r.set == "prints":         # covers and labels: a sheet of pictures, no size in the world and nothing to tile
+				check(n == img.get_height() and n == nearest_po2(n), "%s%s is a square sheet" % [id, part])
+				continue
 			check(n == img.get_height() and n == nearest_po2(n) and is_equal_approx(n / float(r.meters), float(density[r.density])), "%s%s is %d px for %.1f m" % [id, part, n, r.meters])
 			check(img.detect_alpha() != Image.ALPHA_NONE or part == "_n", "%s%s carries its fourth channel" % [id, part])
 			var seam := _seam(img)
