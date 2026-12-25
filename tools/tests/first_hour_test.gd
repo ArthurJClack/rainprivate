@@ -276,6 +276,9 @@ func _short() -> bool:
 		await _until(func() -> bool: return play.players._stands(me) and r.car != null, 15.0)
 		await _wait(0.5)
 		await _face(r.at)
+		await _until(func() -> bool: return loads.near(me) == r.id, 8.0)      # the car has to stand still first
+		if loads.near(me) != r.id:
+			note("the trunk: %.2f m/s, mode %d, holds %d, %s aboard, %.2f m" % [r.vel.length(), me.mode, me.holds, loads.manifest.get(r.id), me.at().distance_to(r.xf() * Loads.behind(r.model))])
 		await _press(Cmd.B.USE)
 		me.put(van.xf() * (Loads.behind(van.model) + Vector3(0, 0.1, 0.25)))
 		await _wait(0.5)

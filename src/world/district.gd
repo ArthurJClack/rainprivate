@@ -19,6 +19,7 @@ const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Drawbridge := preload("res://src/world/drawbridge.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
@@ -58,7 +59,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -76,6 +77,7 @@ var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
+var bridges := Drawbridge.new()
 var home: Safehouse = null         # null: this map has none
 var strays: Strays = null
 var scrap: Scrap = null                 # what came off cars
@@ -158,6 +160,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(doors)
 	docks.setup(world, players.spots.data.get("docks", []))
 	to.add_child(docks)
+	bridges.setup(world, players.spots.data.get("bridges", []))
+	bridges.busy = _on_bridge
+	to.add_child(bridges)
 	if den != null:
 		home = Safehouse.new()
 		home.setup(players, combat, den)
@@ -177,6 +182,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		town.props = props
 		town.strays = strays
 		town.combat = combat
+		bridges.changed.connect(_bridge_changed)
 		to.add_child(town)
 		if players.spots.data.has("blocks"):
 			var places := players.spots.data
@@ -365,3 +371,23 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	to.add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)
+
+
+## Is somebody between the arms? Then the bridge waits.
+func _on_bridge(s: Drawbridge.Span) -> bool:
+	for id: int in players.bodies:
+		if Drawbridge.on(s, Vector3(players.bodies[id].at())):
+			return true
+	for r: Cars.Row in cars.near_:
+		if Drawbridge.on(s, r.at):
+			return true
+	if town != null:
+		for t in town.traffic.trips:
+			if Drawbridge.on(s, t.at):
+				return true
+	return false
+
+
+func _bridge_changed(s: Drawbridge.Span) -> void:
+	if town.traffic != null:
+		town.traffic.close(s.mid, Drawbridge.GATE + 2.5, s.shut())

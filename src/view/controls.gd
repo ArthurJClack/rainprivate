@@ -7,7 +7,8 @@ const PATH := "res://data/controls.json"
 const HOLD := 0.38                 # s of crouch that means prone
 const GESTURES := ["", "wave", "point", "thumbs_up", "shrug"]
 const PHONE_HAS := ["fire", "aim", "next", "last"]
-const PHONE_PAD := ["wave", "point", "thumbs_up", "shrug", "say_1", "say_2", "say_3", "say_4", "lights", "signal_left", "signal_right", "hazards", "gear_up", "engine", "jump", "crouch"]
+const PHONE_PAD := ["wave", "point", "thumbs_up", "shrug", "say_1", "say_2", "say_3", "say_4", "sling", "mask", "focus", "lights", "signal_left", "signal_right", "hazards", "gear_up", "engine", "jump", "crouch"]
+const DPAD := ["sling", "mask", "focus"]      # on a pad these share it with what one says, and with the lights of a car
 const PHONE_KEYS := {"throttle": KEY_UP, "brake": KEY_DOWN, "steer_left": KEY_LEFT, "steer_right": KEY_RIGHT}
 const READS := 5                   # gestures nobody presses a button for: src/actors/body.gd
 const CALLS := 6
@@ -15,6 +16,7 @@ const PAD_SPEED := 2.9             # rad/s at full stick
 
 static var pad := false           # the last thing touched was a controller
 static var phone := false          # it is in our hand: the wheel, the mouse buttons, the arrows and the d-pad are its own
+static var dpad_taken := false
 static var _names: PackedStringArray = []
 static var changed := 0             # times a key was moved: whoever keeps their names looks again
 
@@ -144,7 +146,7 @@ static func arrows(ours: bool) -> void:
 
 
 static func _ours(a: String) -> bool:
-	return not away and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
+	return not away and not (pad and dpad_taken and a in DPAD) and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
 
 
 func nod(gesture: int) -> void:
@@ -195,6 +197,7 @@ func update(delta: float) -> void:
 		cross += stick * 700.0 * delta
 		stick = Vector2.ZERO
 	wheel = held("wheel") and not riding and not mapping and not phone
+	dpad_taken = talking or riding
 	if held("mask") and not mapping and not phone:
 		if _mask_for == 0.0:
 			wheel_at = Vector2.ZERO
