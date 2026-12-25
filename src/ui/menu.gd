@@ -17,13 +17,14 @@ const ROW := 34.0
 
 const MAIN := [["halloway", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["test", "TEST CITY"], ["multi", "MULTIPLAYER"], ["options", "OPTIONS"], ["quit", "QUIT"]]
 const OPTIONS := [["video/resolution", "RESOLUTION"], ["video/textures", "TEXTURES"], ["video/ps2_filter", "PS2 LOOK"], ["video/fullscreen", "FULLSCREEN"],
-	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["back", "BACK"]]
+	["audio/master", "VOLUME"], ["audio/music", "MUSIC"], ["audio/sfx", "EFFECTS"], ["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["back", "BACK"]]
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["net/password", "PASSWORD"], ["net/character", "CHARACTER"], ["back", "BACK"]]
 const TYPED := ["net/address", "net/password"]
 const HINTS := {
 	"hud/show": "FULL, LESS (NO MAP, CLOCK, CARGO OR RADIO) OR NONE. U CHANGES IT IN THE GAME.",
 	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",
 	"hud/north_up": "OFF: THE WAY YOU LOOK IS UP ON THE SMALL MAP.",
+	"hud/cams": "A SMALL PICTURE FROM EVERY CAMERA THAT SEES YOU.",
 	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",
 	"driving/auto_clutch": "WORKS THE PEDAL IN CARS WITH A STICK SHIFT. PICKING GEARS STAYS YOURS: E UP, Q DOWN.",
 	"driving/rumble": "TIRES, BUMPS AND GEARS THROUGH THE CONTROLLER WHILE YOU DRIVE.",

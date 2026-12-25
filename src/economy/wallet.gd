@@ -1,9 +1,23 @@
 extends RefCounted
 ## The cash in each player's pocket, whole dollars, kept with the world by character. Host only; whoever it belongs to is told.
-## What money is beyond that (banks, dirty and clean) comes with 2.20 and 3.5.
+## More than `pocket()` ends up in a bag, src/economy/cash.gd sees to that. In the bank: bank.gd.
 
 const START := 240
 const OWNER := "?"                 # whoever the world belongs to, alone or with friends in it: the same pockets either way
+
+static var _pocket := 0
+
+
+## Dollars that go into pockets.
+static func pocket() -> int:
+	if _pocket == 0:
+		_pocket = int(JSON.parse_string(FileAccess.get_file_as_string("res://data/economy/cash.json")).pocket)
+	return _pocket
+
+
+## How much more fits.
+static func room(peer: int) -> int:
+	return maxi(pocket() - has(peer), 0)
 
 
 static func key_of(peer: int) -> String:

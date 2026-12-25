@@ -55,6 +55,7 @@ func _host() -> void:
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	Game.to_play("waterfront")
 	Game.state.doors.clear()           # the last run kicked one in
+	Game.state.left.clear()            # and left its driver lying there
 	await _until(func() -> bool: return _scene() == "Play", 5.0)
 	play = get_tree().current_scene
 	play.town.set_busy(0.0)

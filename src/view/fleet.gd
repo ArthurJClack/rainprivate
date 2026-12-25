@@ -36,6 +36,7 @@ var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
 var _slots: Dictionary = {}        # car -> [model, slot, where, look]
 var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
+var _lent := 0                      # the car that has the picture of its dash on
 var _turn := 0
 
 
@@ -45,6 +46,16 @@ func _ready() -> void:
 		position = Vector3.ZERO        # what hangs here is placed in the shifted space every frame
 		for s: Array in _slots.values():
 			s[2] = Vector3.INF)
+
+
+## The dash of the car we look out of, needles and all, onto the panel behind its steering wheel. 0: nobody's.
+func cluster(id: int, hud: Control) -> void:
+	if _lent != id and near.has(_lent):
+		(near[_lent] as CarView).cluster(null, 0.0)
+	_lent = id if near.has(id) else 0
+	if _lent != 0:
+		var t: Texture2D = hud.call(&"glass")
+		(near[id] as CarView).cluster(t, float(t.get_width()) / maxf(t.get_height(), 1.0))
 
 
 ## Where a car is drawn, in the space of the floating origin.

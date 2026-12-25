@@ -25,6 +25,8 @@
 	"radio_cam_call": ["City camera has a {what}, {at}. Pictures are coming in.", "It's on camera: {what}, {at}."],
 	"radio_cam": ["Camera's got them. {at}.", "Somebody on a city camera fits: {desc}. {at}."],
 	"radio_plate": ["Plate reader hit, {at}.", "That plate just went by {at}. {desc}."],
+	"radio_bank": ["Bank sent the records over. Every cash machine they used, with pictures.", "We've got their account. The bank is watching the card."],
+	"radio_card": ["That card was just used, {at}.", "Bank calls: they're at a cash machine, {at}."],
 	"radio_tracker": ["Tracker puts that stolen car {at}, {dir}.", "Got a ping on the stolen {desc}, {at}."],
 	"radio_tape": ["Store camera has it. {desc}.", "Got the recording here. {desc}."],
 	"radio_off": ["Call it off. It's not worth somebody's life.", "Break it off, everyone. We'll find them another day."],
@@ -38,5 +40,5 @@
 	"radio_home": ["That's my fuel. Heading back.", "We have to go in. Good luck down there."],
 	"radio_dog": ["Dog's out! Stay clear!", "Letting the dog go."],
 	"radio_nothing": ["Nothing here. Clearing the call."],
-	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "gas_theft": "gas drive-off", "pickpocket": "pickpocket", "impound_break": "car taken from impound", "body": "body", "arson": "a fire, set on purpose", "explosion": "explosion", "burglary": "burglary", "shoplifting": "shoplifter", "trespass": "somebody who won't leave a shop", "line_down": "a shop's alarm line went dead", "car_break_in": "car break-in", "tampering": "somebody at a camera", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "masked": "somebody who won't show their face", "false_papers": "false papers", "bribery": "trying to buy an officer", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
+	"radio_words": {"robbery": "robbery", "carjacking": "carjacking", "shots": "shots fired", "assault": "assault", "hit_and_run": "hit and run", "break_in": "break-in", "gas_theft": "gas drive-off", "pickpocket": "pickpocket", "impound_break": "car taken from impound", "body": "body", "body_moved": "somebody dragging a body", "arson": "a fire, set on purpose", "explosion": "explosion", "burglary": "burglary", "shoplifting": "shoplifter", "trespass": "somebody who won't leave a shop", "line_down": "a shop's alarm line went dead", "car_break_in": "car break-in", "tampering": "somebody at a camera", "car_theft": "stolen car", "killing": "homicide", "threat": "person with a gun", "gun_out": "person with a gun", "evading": "car that won't stop", "masked": "somebody who won't show their face", "false_papers": "false papers", "bribery": "trying to buy an officer", "contraband": "smuggling", "gunrunning": "guns in a car", "officer": "officer down"}
 }
