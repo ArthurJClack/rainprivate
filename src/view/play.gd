@@ -414,6 +414,7 @@ func _ready() -> void:
 		speech.people = people
 		world.add_child(speech)
 		minds.said.connect(speech.say)
+		minds.petted.connect(func(id: int, who: int) -> void: people.dogs.pet(id, who, Minds.PETS))
 	combat.struck.connect(_blow)
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)

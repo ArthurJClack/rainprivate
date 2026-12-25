@@ -119,6 +119,7 @@ func _go() -> void:
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)
 	await _wait(0.5)
 	await _talks(me)
+	await _dogs(me)
 	await _witnesses(me)
 	await _gunpoint(me)
 	await _hushed(me)
@@ -137,6 +138,47 @@ func _say(l: Residents.Life, what: String) -> String:
 	minds.speak(l.one.id, what)
 	await _wait(0.1)
 	return _last(l.one.id)
+
+
+## Somebody out with the dog: it barks at a gun, and doesn't mind a hand on its back.
+func _dogs(me: Body) -> void:
+	_clear()
+	var l := _stage(3, me.at() + Vector3(0, 0, -2.0), 0.0, {"social": 0.6, "brave": 0.9, "calm": 0.9})
+	var home := Days.Step.new()
+	home.act = Days.Act.HOME
+	home.place = l.one.home
+	home.until = Clock.game_s - 1.0
+	l.plan = [home, l.plan[0], l.plan[-1]]
+	l.k = 1
+	var had: Dictionary = l.one.mind
+	l.one.mind = had.merged({"pet": "dog", "called": "Biscuit"}, true)
+	check(folk.with_dog(l), "out with the dog")
+	await _wait(0.8)
+	var dogs: Node3D = play.people.dogs
+	check(dogs.all.has(l.one.id), "there it is")
+	if not dogs.all.has(l.one.id):
+		return
+	var d: RefCounted = dogs.all[l.one.id]
+	d.wild = 0.6
+	await _wait(0.8)
+	var quiet: int = dogs.barked
+	await _wait(1.0)
+	check(dogs.barked == quiet, "nothing to bark at")
+	var says := await _say(l, "pet")
+	check(says.contains("Biscuit"), "they tell us its name (%s)" % says)
+	check(dogs.pets(Players.id_of(1)) and minds.memory.about(l.one.slot, minds.who(Players.id_of(1)), Clock.game_s).any(func(r: Dictionary) -> bool: return r.what == "pet"), "and like us for it")
+	await _wait(1.5)
+	var gap := (d.at as Vector3).distance_to(play.world.from_world(me.at().x, me.at().y, me.at().z))
+	check(gap < 1.2, "it comes over (%.1f m)" % gap)
+	await _wait(3.0)
+	check(not dogs.pets(Players.id_of(1)), "for a while")
+	dogs.barked = 0
+	for k in 20:                       # somebody runs by
+		dogs.folk[77] = [d.at + Vector3(3, 0, 0), 6.0, false]
+		await get_tree().process_frame
+	await _wait(1.0)
+	check(dogs.barked > 0, "a runner is something to bark at (%d times)" % dogs.barked)
+	l.one.mind = had
 
 
 func _talks(me: Body) -> void:

@@ -88,7 +88,7 @@ func _open(t: Traffic.Trip) -> void:
 	var h := Halt.new()
 	h.trip = t
 	h.dir = (at[1] * Vector3(1, 0, 1)).normalized()
-	h.door = at[0] + Basis(h.dir.cross(Vector3.UP), Vector3.UP, -h.dir) * DOOR
+	h.door = at[0] + h.dir.cross(Vector3.UP) * -float(t.errand.side) + Basis(h.dir.cross(Vector3.UP), Vector3.UP, -h.dir) * DOOR
 	_halts[t] = h
 	var dice: RandomNumberGenerator = Game.state.rng.stream("riders")
 	h.off = dice.randi_range(0, MOST)

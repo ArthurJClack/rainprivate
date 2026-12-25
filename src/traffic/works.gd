@@ -1120,8 +1120,9 @@ func _pull_out(r: Cars.Row, tries: int) -> void:
 
 
 # ----------------------------------------------------------------------------------------------------------------- the bus
-## Which lane each shelter belongs to.
+## Which lane each shelter belongs to, and how far over the bus goes to get to the curb: src/actors/spots.gd keeps that free.
 func _find_stops() -> void:
+	var bays: Array = players.spots.data.get("bays", [])
 	for i in props.list.size() if props != null else 0:
 		if String(props.list[i][0]) != "shelter":
 			continue
@@ -1140,3 +1141,10 @@ func _find_stops() -> void:
 				best = [p, s]
 		if not best.is_empty() and float(best[1]) > 16.0 and (best[0] as Ways.Piece).length - float(best[1]) > 14.0:
 			(traffic.bus_stops.get_or_add(best[0], []) as Array).append(float(best[1]))
+			var on: Array = (best[0] as Ways.Piece).at(float(best[1]))
+			for b: Dictionary in bays:
+				var off := Vector3(float(b.x), 0, float(b.z)) - (on[0] as Vector3) * Vector3(1, 0, 1)
+				var side := off.x * (on[1] as Vector3).z - off.z * (on[1] as Vector3).x
+				if absf(off.dot(on[1])) < 12.0 and side < -1.6 and side > -4.5:
+					traffic.bus_bays[[best[0], float(best[1])]] = side + 0.25      # wider than a car
+					break

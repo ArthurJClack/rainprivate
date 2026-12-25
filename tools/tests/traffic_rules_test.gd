@@ -562,7 +562,7 @@ func _riders(p: Ways.Piece, s: float, r: Cars.Row) -> void:
 	var h: RefCounted = riders._halts[r.trip]
 	var way: Array = p.at(s)
 	var right: Vector3 = (way[1] as Vector3).cross(Vector3.UP)
-	check((h.door - way[0]).dot(right) > 1.0 and h.door.distance_to(way[0]) < 5.0, "its door is at the curb")
+	check((h.door - way[0]).dot(right) > 1.0 and h.door.distance_to(way[0]) < 7.0, "its door is at the curb")
 	h.off = 0
 	h.on.clear()
 	var far: RefCounted = null
@@ -615,7 +615,8 @@ func _bus() -> void:
 		town.traffic._plan(r.trip)
 		check((r.trip as Traffic.Trip).errand.get("kind", "") == "bus", "a bus means to stop here")
 		var got: bool = await _when(func() -> bool: return (r.trip as Traffic.Trip).rest > 0.0, 30.0)
-		check(got and r.at.distance_to(p.at(s)[0]) < 3.0, "it does (%.1f m off)" % r.at.distance_to(p.at(s)[0]))
+		check(got and r.at.distance_to(p.at(s)[0]) < 4.0, "it does (%.1f m off)" % r.at.distance_to(p.at(s)[0]))
+		note("pulled over %.1f m, wanted %.1f; %d stops on %d lanes have room for that" % [(r.trip as Traffic.Trip).side, float((r.trip as Traffic.Trip).errand.get("side", 0.0)), town.traffic.bus_bays.size(), stops.size()])
 		var at := r.at
 		await _riders(p, s, r)
 		got = await _when(func() -> bool: return r.at.distance_to(at) > 12.0, 40.0)
