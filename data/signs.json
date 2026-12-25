@@ -1,0 +1,56 @@
+{
+	"_schema": "How business signs look; drawn by src/bake/sign_kit.gd. styles: draw = which way it is built (channel: solid letters with sides, script: neon tubes, painted: a board with a border and lamps over it, box: lit from inside, marquee: bulbs round the edge, arch: letters on a curve, halo: dark metal letters lit from behind, stencil: painted straight on the wall), use = how often per kind of lot, face = a typeface from data/sign_letters.json, lower = small letters after the first, slant = lean, track = room between letters, open = only the edge of the letters, wood = on planks, shadow = how far the painted shadow falls, line = a swash under the name. boards = [board, letters, line] sRGB for the painted ones. taglines = small print by lot. icons = strokes on a 9 by 9 grid, like the glyphs in src/ui/vfont.gd. icon_for = the first word found in the name decides, then the kind of lot. A row in data/brands.json picks its own with \"sign\": style, and \"icon\".",
+	"styles": {
+		"channel": {"draw": "channel", "use": {"shop": 3, "cafe": 1, "offices": 2}, "face": "archivo"},
+		"channel_round": {"draw": "channel", "use": {"shop": 2, "cafe": 3}, "face": "righteous", "lower": true},
+		"channel_fat": {"draw": "channel", "use": {"shop": 3, "cafe": 1, "warehouse": 1}, "face": "bungee"},
+		"channel_script": {"draw": "channel", "use": {"shop": 2, "cafe": 2}, "face": "lobster", "lower": true},
+		"racer": {"draw": "channel", "use": {"shop": 2, "warehouse": 1}, "face": "ops", "slant": 0.2},
+		"script": {"draw": "script", "use": {"bar": 5, "cafe": 3, "hotel": 2, "shop": 1}, "face": "yellowtail", "lower": true, "line": true},
+		"script_soft": {"draw": "script", "use": {"bar": 2, "cafe": 3, "hotel": 1}, "face": "pacifico", "lower": true},
+		"tubes": {"draw": "script", "use": {"bar": 4, "hotel": 2, "cafe": 1}, "face": "monoton"},
+		"open_tubes": {"draw": "script", "use": {"bar": 4, "shop": 3}, "face": "bebas", "open": true, "track": 0.09},
+		"painted": {"draw": "painted", "use": {"shop": 4, "cafe": 3, "bar": 1}, "face": "abril", "lower": true, "shadow": 0.03},
+		"painted_slab": {"draw": "painted", "use": {"shop": 4, "cafe": 2, "warehouse": 1}, "face": "slab", "shadow": 0.035},
+		"painted_script": {"draw": "painted", "use": {"shop": 2, "cafe": 3}, "face": "oleo", "lower": true, "shadow": 0.03, "line": true},
+		"western": {"draw": "painted", "use": {"shop": 2, "bar": 4, "cafe": 1}, "face": "rye", "wood": true, "shadow": 0.025},
+		"hand": {"draw": "painted", "use": {"shop": 2, "cafe": 2, "bar": 1}, "face": "marker", "wood": true},
+		"box": {"draw": "box", "use": {"shop": 4, "cafe": 2, "offices": 1}, "face": "archivo", "lower": true},
+		"box_tall": {"draw": "box", "use": {"shop": 3, "cafe": 2}, "face": "bebas", "track": 0.04},
+		"box_fat": {"draw": "box", "use": {"shop": 2, "cafe": 2}, "face": "bowlby"},
+		"marquee": {"draw": "marquee", "use": {"bar": 3, "hotel": 3, "shop": 1}, "face": "limelight"},
+		"arch": {"draw": "arch", "use": {"cafe": 3, "bar": 2, "shop": 2, "hotel": 1}, "face": "slab"},
+		"arch_deco": {"draw": "arch", "use": {"cafe": 1, "bar": 1, "hotel": 2}, "face": "limelight"},
+		"halo": {"draw": "halo", "use": {"offices": 4, "hotel": 2}, "face": "cinzel"},
+		"halo_plain": {"draw": "halo", "use": {"offices": 3, "shop": 1}, "face": "bebas", "track": 0.12},
+		"stencil": {"draw": "stencil", "use": {"warehouse": 5}, "face": "stencil"},
+		"stencil_big": {"draw": "stencil", "use": {"warehouse": 3}, "face": "bebas", "track": 0.05}
+	},
+	"boards": [["1f3a33", "f0e3bd", "c9a24a"], ["6e1f1c", "f4e6c4", "e0b04a"], ["1d2f4d", "f2ead2", "c94f3a"], ["e9dcb8", "7a241c", "2d4a3a"], ["ece4cf", "20364f", "b88a2e"], ["2b2622", "e8c878", "b5563a"], ["c98a2c", "2a1c14", "f3e8cc"], ["3f5a3a", "f5edd0", "d9a03c"], ["7fa3a0", "1f2b2e", "f1e8d0"], ["4a2a4f", "f3d9a0", "d97a5a"]],
+	"taglines": {
+		"shop": ["EST. 1961", "SINCE 1948", "OPEN LATE", "WE BUY & SELL", "COME ON IN", "LOCALLY OWNED", "REPAIRS WHILE YOU WAIT"],
+		"cafe": ["FRESH DAILY", "HOT & HONEST", "BREAKFAST ALL DAY", "TO GO", "SINCE 1974", "BAKED HERE"],
+		"bar": ["COLD BEER", "DARTS & POOL", "LIVE MUSIC FRI.", "NO MINORS", "HAPPY HOUR 4-6", "SINCE 1933"],
+		"hotel": ["VACANCY", "WEEKLY RATES", "COLOR TV", "HARBOR VIEWS"],
+		"offices": ["SUITES 100-400", "EST. 1912"],
+		"warehouse": ["RECEIVING IN REAR", "DOCKS 1-4", "WHOLESALE ONLY"]
+	},
+	"icons": {
+		"cup": "13 17 28 58 67 63 13|64 84 86 66|30 31|50 51", "mug": "22 28 68 62 22|63 83 87 67|11 31 40 50 61 71", "fish": "05 23 53 75 57 27 05|75 93 97 75|24 25",
+		"anchor": "42 48|33 53|15 17 38 48 58 77 75|40 51 42 31 40", "book": "43 23 12 17 28 48 68 87 82 63 43|43 48", "record": "30 60 93 96 69 39 06 03 30|43 53 55 45 43",
+		"cross": "30 60 63 93 96 66 69 39 36 06 03 33 30", "hammer": "11 61 72 63 13 11|33 39 49 43", "balls": "12 21 32 23 12|52 61 72 63 52|36 45 56 47 36", "shoe": "12 17 97 86 56 42 12|18 98",
+		"bottle": "41 51 53 64 69 39 34 43 41|36 66", "camera": "02 22 31 61 72 92 98 08 02|44 54 65 66 57 47 36 35 44", "shirt": "30 42 62 70 93 75 74 79 29 24 25 03 30", "hook": "50 57 48 37 26 35|40 60",
+		"washer": "10 80 89 19 10|35 44 54 65 66 57 47 36 35|22 32", "basket": "13 83 78 28 13|33 41|63 51", "donut": "30 60 93 96 69 39 06 03 30|43 53 64 65 56 46 35 34 43", "bowl": "14 84 75 68 38 25 14|70 34|90 54",
+		"bread": "15 23 43 73 85 88 18 15|34 45|54 65", "bed": "02 08|06 86 88|86 84 34 36", "gull": "04 22 45 73 94", "card": "20 70 79 29 20|43 54 45 34 43", "crate": "11 81 88 18 11|11 88|81 18", "flake": "41 49|13 77|17 73",
+		"temple": "04 40 84 04|15 18|35 38|55 58|75 78|08 88", "scales": "40 48|28 68|12 72|12 04 24 12|72 64 84 72", "umbrella": "05 22 40 62 85 05|40 47 57 56", "compass": "40 17|40 77|25 55", "tooth": "11 31 42 51 71 83 74 69 58 46 38 29 14 03 11",
+		"needle": "80 28 19|80 71|38 58 67 87", "guitar": "80 53|53 65 57 49 28 16 24 43 53", "dumbbell": "03 06|12 17|14 74 |72 77|83 86", "scissors": "10 57|60 27|17 28 19 08 17|67 78 69 58 67", "star": "40 53 93 65 78 46 18 25 03 33 40",
+		"pin": "38 43|14 74|23 63", "key": "14 32 54 36 14|44 94 96|74 75", "joystick": "18 88 86 16 18|46 42|31 51 52 32 31", "flower": "44 41 53 44 74 55 44 47 35 44 14 33 44|47 49"
+	},
+	"icon_for": {
+		"COFFEE": "cup", "BAKERY": "bread", "DELI": "bread", "DONUT": "donut", "NOODLE": "bowl", "PHOTO": "camera", "PHO": "bowl", "TERIYAKI": "bowl", "CHOWDER": "bowl", "DINER": "cup", "RECORDS": "record", "BOOKS": "book", "PAWN": "balls", "TACKLE": "hook", "PHARMACY": "cross",
+		"HARDWARE": "hammer", "TIMBER": "hammer", "SHOES": "shoe", "TAILOR": "needle", "SEWING": "needle", "OUTFITTERS": "shirt", "LIQUOR": "bottle", "GROCERY": "basket", "CORNER": "basket", "LAUNDRY": "washer", "SUDS": "washer", "NET LOFT": "anchor", "GULL": "gull", "CARD": "card",
+		"COLD": "flake", "SEAFOOD": "fish", "FREIGHT": "crate", "SUPPLY": "crate", "ROPE": "anchor", "LEGAL": "scales", "LAW": "scales", "INSURANCE": "umbrella", "MUTUAL": "umbrella", "ENGINEER": "compass", "MARITIME": "anchor", "MARINER": "anchor", "BARBER": "scissors", "SALON": "scissors", "TATTOO": "star",
+		"GYM": "dumbbell", "BOXING": "dumbbell", "ARCADE": "joystick", "DENTAL": "tooth", "CLINIC": "cross", "LOCKSMITH": "key", "FLORIST": "flower", "FLOWERS": "flower", "GUITAR": "guitar", "MUSIC": "guitar", "BOWL": "pin",
+		"_use": {"shop": "basket", "cafe": "cup", "bar": "mug", "hotel": "bed", "offices": "temple", "warehouse": "crate"}
+	}
+}

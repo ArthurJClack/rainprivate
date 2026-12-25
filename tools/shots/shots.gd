@@ -2,6 +2,7 @@ extends Node
 ## Renders screens to build/shots/*.png for review. Needs a display (or xvfb-run), and a baked map for the island ones.
 ##   godot --path . res://tools/shots/shots.tscn               everything
 ##   godot --path . res://tools/shots/shots.tscn -- menu town   only these
+##   ... -- at=waterfront,-60,9,4,-1.57,0.05                     from anywhere: map, x, y, z, yaw, pitch(, night): at_0.png, at_1.png ...
 
 const Textures := preload("res://src/render/texture_sets.gd")
 const Fly := preload("res://src/view/fly.gd")
@@ -49,10 +50,17 @@ func _ready() -> void:
 		await _shot("menu", 20)
 		menu.queue_free()
 	var fly: Fly = null
-	for v: String in VIEWS:
+	var views := VIEWS.duplicate()
+	for a: String in want.duplicate():
+		if a.begins_with("at="):
+			var f := a.substr(3).split(",")
+			var key := "at_%d" % (views.size() - VIEWS.size())
+			views[key] = [f[0], Vector3(float(f[1]), float(f[2]), float(f[3])), float(f[4]), float(f[5]), f.size() > 6]
+			want.append(key)
+	for v: String in views:
 		if not want.is_empty() and not want.has(v):
 			continue
-		var d: Array = VIEWS[v]
+		var d: Array = views[v]
 		if fly == null or Game.map != String(d[0]):
 			if fly != null:
 				fly.free()

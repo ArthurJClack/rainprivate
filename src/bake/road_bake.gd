@@ -7,7 +7,7 @@ extends RefCounted
 const Graph := preload("res://src/roads/graph.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
-const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0}
+const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0, "smooth": 7.0, "joint": 8.0}
 const SHOULDER := 1.6
 const DROP := 0.75
 const CURB := 0.14
@@ -133,6 +133,8 @@ func _edge(i: int) -> void:
 	var bridge: bool = e.deck == "bridge"
 	if e.get("oneway", false) and c.paint:
 		look = LOOK.oneway
+	elif c.paint and e.surface == "tarmac":
+		look = LOOK.smooth
 	var wide := float(e.get("walk", WALK))
 	var s: float = _trims.get(Vector2i(i, 0), 0.0)
 	for k in p.size() - 1:
@@ -202,6 +204,7 @@ func _junction(n: int) -> void:
 	var rim: Array[Vector3] = []       # going round by heading: each arm's left corner, then its right, seen from the node
 	var y := 0.0
 	var loose := 0
+	var even := 0
 	for arm: Dictionary in arms:
 		var p := _trimmed(int(arm.edge))
 		var r := _rights(p)
@@ -212,11 +215,12 @@ func _junction(n: int) -> void:
 		rim.append(at + right * float(arm.half))
 		y += at.y
 		loose += int(graph.edges[int(arm.edge)].surface in ["gravel", "dirt"])
+		even += int(graph.edges[int(arm.edge)].surface == "tarmac")
 	var middle: Vector3 = graph.nodes[n].pos
 	middle.y = y / arms.size()
 	var o := _corner(middle)
 	var m := _merger(middle)
-	var look: float = LOOK.loose if loose == arms.size() else LOOK.junction
+	var look: float = LOOK.loose if loose == arms.size() else (LOOK.joint if even == arms.size() else LOOK.junction)
 	for k in rim.size():
 		var a := rim[k]
 		var b := rim[(k + 1) % rim.size()]

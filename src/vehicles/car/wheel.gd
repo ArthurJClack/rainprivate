@@ -532,11 +532,11 @@ func cast(space: PhysicsDirectSpaceState3D, exclude: Array[RID], car_up: Vector3
 			for rid in exclude:
 				(rc as RayCast3D).add_exception_rid(rid)
 	_rc_holder.global_transform = Transform3D(Basis(car_up.cross(-fwd_flat), car_up, -fwd_flat), from)
-	# The ground's small-scale shape and its potholes (src/world/underfoot.gd) are read at each ray's own point: the
+	# The ground's small-scale shape, waves, patches and potholes (src/world/underfoot.gd) are read at each ray's own point: the
 	# circle settles on whatever is highest across its footprint.
 	var fine_n: FastNoiseLite = Under.fine()
 	var rough: float = _rough
-	var worn: float = Under.age(surface)
+	var worn := Under.age(surface) > 0.0
 	var off := Under.offset
 	for k in rays:
 		var rc: RayCast3D = _rc[k]
@@ -548,8 +548,8 @@ func cast(space: PhysicsDirectSpaceState3D, exclude: Array[RID], car_up: Vector3
 		var eff: float = o.distance_to(hp) + _ray_lift[k]
 		var hc := rc.get_collider()
 		var gh := fine_n.get_noise_2d(hp.x + off.x, hp.z + off.y) * rough if rough > 0.0 else 0.0
-		if worn > 0.5:
-			gh -= Under.hole(hp.x, hp.z, worn)
+		if worn:
+			gh += Under.relief(hp.x, hp.z, surface)
 		eff -= gh
 		var hn := rc.get_collision_normal()
 		nrm_sum += hn * _ray_w[k]
