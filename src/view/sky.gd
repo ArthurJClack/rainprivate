@@ -186,7 +186,8 @@ func _paint(w: Weather) -> void:
 	_env.ambient_light_sky_contribution = day
 	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
 	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.35 * closed, day) * float(Settings.value("video/brightness"))
-	Mats.set_night(1.0 - smoothstep(0.12, 0.8, day * (1.0 - 0.25 * closed) * (1.0 - 0.35 * fog)))
+	Mats.set_night(1.0 - smoothstep(0.12, 0.8, w.bright))
+	Mats.set_hour(w.hour())
 	if _hills != null:
 		var m: ShaderMaterial = _hills.material_override
 		m.set_shader_parameter("haze", horizon.lerp(horizon.linear_to_srgb(), clampf(rain * 0.7 + fog * 1.6, 0.0, 1.0)))

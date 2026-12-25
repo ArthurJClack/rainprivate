@@ -23,10 +23,13 @@ const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
 const Scenes := preload("res://src/bake/scenes.gd")
 const Grime := preload("res://src/bake/grime.gd")
+const Roofs := preload("res://src/bake/roofs.gd")
 const C := Merge.Class
 const WALL := {"siding": 0.0, "brick": 1.0, "concrete": 2.0, "metal": 3.0, "logs": 4.0, "stucco": 5.0, "roof": 6.0}
 const PLAIN := 1.0                 # alpha of a facade without a layout
 const PARAPET := 0.9
+const PARAPET_OUT := 0.97          # alphas of a facade: the two sides of a parapet with its metal cap
+const PARAPET_IN := 0.94
 const IRON := Color(0.035, 0.04, 0.042)
 ## Lamp -> [m its light lands in front of it, half size of the pool, color]
 const POOLS := {"lamp_low": [0.0, 6.0, Color(1.0, 0.72, 0.42)]}
@@ -422,6 +425,7 @@ func _lot(p: Dictionary) -> void:
 	# The body, and for a tall one a slimmer tower on top of it.
 	var steps := floors > int(s.tower)
 	var h1 := gh + (int(s.tower) / 2 - 1) * fh if steps else h
+	var roof := Roofs.of(p, s)
 	var open_side := [side_gap > 0.4 or int(p.corner) == 1, side_gap > 0.4 or int(p.corner) == -1]     # north, south
 	var inside: Dictionary = _rooms[p.inside] if full and String(p.get("inside", "")) != "" else {}
 	var rooms := _behind(p, body) if full else {}
@@ -434,19 +438,19 @@ func _lot(p: Dictionary) -> void:
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
 		_volume(mid + Vector3.UP * h1, n, w - inset, deep * 0.5 - inset, h - h1, 0.0, 0.0, tint, s, seed_v + 1.0, [true, true])
-		_roof(mid + Vector3.UP * h1, n, w, deep * 0.5, seed_v, tint)
+		_roof(mid + Vector3.UP * h1, n, w, deep * 0.5, seed_v, roof)
 		mid += Vector3.UP * h1
-		_roof(mid + Vector3.UP * (h - h1), n, w - inset, deep * 0.5 - inset, seed_v, tint)
+		_roof(mid + Vector3.UP * (h - h1), n, w - inset, deep * 0.5 - inset, seed_v, roof)
 		if full:
-			_clutter(mid + Vector3.UP * (h - h1), n, w - inset, deep * 0.5 - inset, s, r, tint, seed_v)
+			_clutter(mid + Vector3.UP * (h - h1), n, w - inset, deep * 0.5 - inset, p, s, r, tint, seed_v)
 		if floors > 30:
 			_crown(mid + Vector3.UP * (h - h1), minf(w, deep * 0.5) - inset, p)
 	elif float(s.pitch) > 0.0:
-		_gable(mid + Vector3.UP * h, n, w, deep * 0.5, float(s.pitch), tint, seed_v, r)
+		_gable(mid + Vector3.UP * h, n, w, deep * 0.5, float(s.pitch), tint, seed_v, r, roof)
 	else:
-		_roof(mid + Vector3.UP * h, n, w, deep * 0.5, seed_v, tint)
+		_roof(mid + Vector3.UP * h, n, w, deep * 0.5, seed_v, roof)
 		if full and not p.coarse:
-			_clutter(mid + Vector3.UP * h, n, w, deep * 0.5, s, r, tint, seed_v)
+			_clutter(mid + Vector3.UP * h, n, w, deep * 0.5, p, s, r, tint, seed_v)
 	if not full:
 		return
 	var brand := _brand(p, r)
@@ -496,21 +500,42 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 			var out := half if k % 2 == 0 else w
 			if float(s.pitch) == 0.0:
 				var turn := Basis(Vector3.UP.cross(d), Vector3.UP, d)
-				_trim(Vector3(along * 2.0, PARAPET, 0.3), Transform3D(turn, mid + d * (out - 0.15) + Vector3.UP * (h + PARAPET * 0.5)), tint.darkened(0.1), seed_v, C.ALWAYS, wall)
+				_parapet(mid + d * out + Vector3.UP * h, d, along, tint.darkened(0.1), seed_v, wall)
 
 
-func _roof(at: Vector3, n: Vector3, w: float, half: float, seed_v: float, tint: Color) -> void:
+## What stands up around a flat roof: outside, inside and the metal over it, which src/render/facade.gdshader draws.
+func _parapet(at: Vector3, d: Vector3, along: float, tint: Color, seed_v: float, wall: String) -> void:
+	const DEEP := 0.3
+	var right := Vector3.UP.cross(d)
+	var up := Vector3.UP * PARAPET
+	var info := Vector2(float(WALL[wall]), seed_v)
+	for k in 3:
+		var a := at + right * -along
+		var b := at + right * along
+		var p: Array[Vector3] = [a, a + up, b + up, b]
+		var y0 := 0.0
+		var y1 := PARAPET
+		if k == 1:
+			p = [b - d * DEEP, b - d * DEEP + up, a - d * DEEP + up, a - d * DEEP]
+		elif k == 2:
+			p = [a + up, a + up - d * DEEP, b + up - d * DEEP, b + up]
+			y0 = PARAPET - 0.02
+		_m.quad(&"facade", C.ALWAYS, p, [Vector2(-along, y0), Vector2(-along, y1), Vector2(along, y1), Vector2(along, y0)] as Array[Vector2], Color(tint, PARAPET_IN if k == 1 else PARAPET_OUT), info)
+
+
+## A flat one. What the numbers mean: src/render/roof.gdshader.
+func _roof(at: Vector3, n: Vector3, w: float, half: float, seed_v: float, roof: Dictionary) -> void:
 	var right := Vector3.UP.cross(n)
 	var p: Array[Vector3] = [at + right * -w + n * half, at + right * -w - n * half, at + right * w - n * half, at + right * w + n * half]
+	var uv: Array[Vector2] = [Vector2(-w, half), Vector2(-w, -half), Vector2(w, -half), Vector2(w, half)]
 	if (p[2] - p[0]).cross(p[1] - p[0]).y < 0.0:
 		p.reverse()
-	var g := (tint.r + tint.g + tint.b) / 3.0
-	var dark := Color(0.05, 0.052, 0.055).lerp(Color(g, g, g), 0.12)
-	_m.quad(&"facade", C.ALWAYS, p, [Vector2(-w, 50), Vector2(-w, 50 + half * 2), Vector2(w, 50 + half * 2), Vector2(w, 50)] as Array[Vector2], Color(dark, PLAIN), Vector2(float(WALL.concrete), seed_v))
+		uv.reverse()
+	_m.quad(&"roof", C.ALWAYS, p, uv, Color(minf(w / 64.0, 1.0), minf(half / 64.0, 1.0), Roofs.drains(w, half) / 16.0, float(roof.tint)), Roofs.info(roof, seed_v))
 
 
 ## A pitched roof with its gable to the street.
-func _gable(at: Vector3, n: Vector3, w: float, half: float, pitch: float, tint: Color, seed_v: float, r: RandomNumberGenerator) -> void:
+func _gable(at: Vector3, n: Vector3, w: float, half: float, pitch: float, tint: Color, seed_v: float, r: RandomNumberGenerator, made: Dictionary) -> void:
 	var right := Vector3.UP.cross(n)
 	var rise := w * pitch
 	for k: float in [1.0, -1.0]:
@@ -527,7 +552,7 @@ func _gable(at: Vector3, n: Vector3, w: float, half: float, pitch: float, tint: 
 		var slope := eave.distance_to(top)
 		var len_ := half + 0.45
 		var uv: Array[Vector2] = [Vector2(-len_, 0), Vector2(-len_, slope), Vector2(len_, slope), Vector2(len_, 0)]
-		_m.quad(&"facade", C.ALWAYS, [eave - a, top - a, top + a, eave + a] as Array[Vector3], uv, Color(roof, PLAIN), info)
+		_m.quad(&"roof", C.ALWAYS, [eave - a, top - a, top + a, eave + a] as Array[Vector3], uv, Color(roof * (0.85 if Roofs.KINDS[made.kind] == "shingle" else 1.3), minf(slope / 16.0, 1.0)), Roofs.info(made, seed_v))
 		_m.quad(&"facade", C.ALWAYS, [eave + a, top + a, top - a, eave - a] as Array[Vector3], uv, Color(roof.darkened(0.5), PLAIN), info)
 
 
@@ -541,7 +566,7 @@ func _crown(at: Vector3, half: float, p: Dictionary) -> void:
 		if full and p.name != "":
 			_text(at + d * (half + 0.26) + Vector3.UP * 5.0, d, p.name, 2.6, Color(0.8, 0.95, 1.0), 2.5, C.ALWAYS)
 	_m.box(&"paint", C.ALWAYS, Vector3(0.5, 22.0, 0.5), Transform3D(Basis(), at + Vector3.UP * 11.0), Color(0.3, 0.05, 0.04))
-	_m.box(&"glow", C.ALWAYS, Vector3(0.9, 0.9, 0.9), Transform3D(Basis(), at + Vector3.UP * 22.2), Color(1.0, 0.06, 0.03), Vector2(4.0, 0))
+	_m.box(&"glow", C.ALWAYS, Vector3(0.9, 0.9, 0.9), Transform3D(Basis(), at + Vector3.UP * 22.2), Color(1.0, 0.06, 0.03), Vector2(4.0, -1.0))
 
 
 # --------------------------------------------------------------------------------------------------------- the front
@@ -965,15 +990,15 @@ func _ladder(l: Dictionary) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------- roofs
-func _clutter(at: Vector3, n: Vector3, w: float, half: float, s: Dictionary, r: RandomNumberGenerator, tint: Color, seed_v: float) -> void:
+func _clutter(at: Vector3, n: Vector3, w: float, half: float, p: Dictionary, s: Dictionary, r: RandomNumberGenerator, tint: Color, seed_v: float) -> void:
 	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
 	var spots: Array = []
 	var place := func(size: float) -> Vector3:
 		for tries in 8:
-			var p := Vector3(r.randf_range(-1, 1) * maxf(w - size - 0.8, 0.0), 0, r.randf_range(-1, 1) * maxf(half - size - 1.6, 0.0))
-			if spots.all(func(q: Array) -> bool: return p.distance_to(q[0]) > size + float(q[1])):
-				spots.append([p, size])
-				return p
+			var at_ := Vector3(r.randf_range(-1, 1) * maxf(w - size - 0.8, 0.0), 0, r.randf_range(-1, 1) * maxf(half - size - 1.6, 0.0))
+			if spots.all(func(q: Array) -> bool: return at_.distance_to(q[0]) > size + float(q[1])):
+				spots.append([at_, size])
+				return at_
 		return Vector3.INF
 	if w < 3.0 or half < 4.0 or float(s.clutter) <= 0.0:
 		return
@@ -981,6 +1006,7 @@ func _clutter(at: Vector3, n: Vector3, w: float, half: float, s: Dictionary, r: 
 	if head != Vector3.INF:            # the way up from inside
 		_trim(Vector3(2.8, 2.6, 3.6), Transform3D(turn, at + turn * head + Vector3.UP * 1.3), tint.darkened(0.2), seed_v, C.BUILDINGS, s.wall)
 		_paint(Vector3(0.9, 2.0, 0.08), Transform3D(turn, at + turn * (head + Vector3(0, 1.0, 1.83))), IRON * 4.0)
+		Roofs.put(self, "door_lamp", at, n, head + Vector3(0, 2.25, 1.8))
 	if r.randf() < float(s.tank) and w > 5.0:
 		var t: Vector3 = place.call(2.4)
 		if t != Vector3.INF:
@@ -990,11 +1016,12 @@ func _clutter(at: Vector3, n: Vector3, w: float, half: float, s: Dictionary, r: 
 			_drum(&"paint", at + turn * (t + Vector3.UP * 5.4), 1.85, 0.1, 1.1, Color(0.10, 0.10, 0.10))
 	for k in mini(int(w * half * 4.0 / 100.0 * float(s.clutter)) + 1, 9):
 		var size := Vector3(r.randf_range(1.0, 2.6), r.randf_range(0.8, 1.7), r.randf_range(1.0, 2.2))
-		var p: Vector3 = place.call(maxf(size.x, size.z) * 0.6)
-		if p == Vector3.INF:
+		var q: Vector3 = place.call(maxf(size.x, size.z) * 0.6)
+		if q == Vector3.INF:
 			continue
-		_paint(size, Transform3D(turn, at + turn * p + Vector3.UP * (size.y * 0.5 + 0.15)), Color(0.28, 0.29, 0.28) * r.randf_range(0.7, 1.2), C.BUILDINGS)
-		_paint(Vector3(size.x * 0.7, 0.12, size.z * 0.7), Transform3D(turn, at + turn * p + Vector3.UP * (size.y + 0.2)), IRON * 2.0)
+		r.randf()                      # was its color: whatever is drawn after this must stay what it was
+		Roofs.put(self, "unit_big" if size.x > 2.1 and w > 7.0 else ("unit_mid" if size.x > 1.5 else "unit_small"), at, n, q)
+	Roofs.dress(self, p, at, n, w, half, spots)
 
 
 ## An upright eight-sided drum or cone, sitting on `at`.
@@ -1126,7 +1153,7 @@ func _hall(h: Dictionary) -> void:
 				_wall(at, x * face, gap, 4.6, tall, tint, h.wall, sv)
 			else:
 				_wall(at, x * face, half, -0.2, tall, tint, h.wall, sv)
-	_gable(mid + Vector3.UP * tall, Vector3.RIGHT, half, len_, 0.42, tint, sv, r)
+	_gable(mid + Vector3.UP * tall, Vector3.RIGHT, half, len_, 0.42, tint, sv, r, {"kind": Roofs.KINDS.find("metal"), "age": 0.85, "tint": 0.5})
 	if not full:
 		return
 	var text := String(h.sign)

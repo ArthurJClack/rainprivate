@@ -5,6 +5,7 @@ extends Node3D
 
 const Origin := preload("res://src/world/origin.gd")
 const Things := preload("res://src/view/things.gd")
+const Lamps := preload("res://src/world/lamps.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
 const Mats := preload("res://src/view/materials.gd")
 const LAYER := 1 << 16             # visual layer of whoever a lamp shines on, next to the ones of src/view/feeds.gd
@@ -44,7 +45,7 @@ func _ready() -> void:
 		var l := SpotLight3D.new()
 		l.light_cull_mask = LAYER | OWN
 		l.rotation.x = -PI * 0.5
-		l.spot_range = 13.0
+		l.spot_range = 16.0
 		l.spot_angle = 66.0
 		l.spot_angle_attenuation = 0.7
 		l.spot_attenuation = 1.0
@@ -63,7 +64,7 @@ func update(delta: float, eye: Vector3) -> void:
 		for i in LAMPS:
 			_lights[i].visible = false
 			_of[i] = -1
-		_mirror([], [])
+		_mirror([])
 		return
 	if _due <= 0.0:
 		_due = LOOK
@@ -72,20 +73,20 @@ func update(delta: float, eye: Vector3) -> void:
 		var l := _lights[i]
 		l.visible = _of[i] != -1
 		if l.visible:
-			l.light_energy = ENERGY * Mats.night_now * (1.0 - smoothstep(FULL, FAR, Vector2(l.position.x - eye.x, l.position.z - eye.z).length()))
+			l.light_energy = ENERGY * Mats.night_now * _how(_of[i]) * (1.0 - smoothstep(FULL, FAR, Vector2(l.position.x - eye.x, l.position.z - eye.z).length()))
 
 
 func _choose(k: Things.Kind, eye: Vector3) -> void:
 	var near: Array = []
 	var wet := maxf(Underfoot.wetness, Underfoot.pools) > 0.05
 	var reach := SEEN if wet else FAR
-	var arm := float(k.row.pool[0])
-	var c: Array = k.row.pool[2]
+	var head: Array = k.row.head
+	var lamp := Vector3(float(head[0]), float(head[1]), float(head[2]))
 	for i: int in k.slot:
-		if not things.stands(i):
+		if things.shines(i) < 0.02:
 			continue
 		var xf := things.place_of(i)
-		var at := xf * Vector3(0, 6.9, arm)
+		var at := xf * lamp
 		var d := Vector2(at.x - eye.x, at.z - eye.z).length()
 		if d < reach:
 			near.append([d, i, at])
@@ -96,7 +97,7 @@ func _choose(k: Things.Kind, eye: Vector3) -> void:
 		if d < reach:
 			near.append([d, -2 - i, at])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	_mirror(near if wet else [], c)
+	_mirror(near if wet else [])
 	near = near.filter(func(a: Array) -> bool: return a[0] < FAR)
 	near.resize(mini(near.size(), LAMPS))
 	# Who has a light keeps it.
@@ -113,15 +114,20 @@ func _choose(k: Things.Kind, eye: Vector3) -> void:
 		var i := _of.find(-1)
 		_of[i] = id
 		_lights[i].position = want[id]
-		_lights[i].light_color = _color(id, c).lerp(Color.WHITE, 0.25 if id >= 0 else 0.0)
+		_lights[i].light_color = _color(id).lerp(Color.WHITE, 0.25 if id >= 0 else 0.0)
 
 
-func _color(id: int, c: Array) -> Color:
-	return Color(float(c[0]), float(c[1]), float(c[2])) if id >= 0 else Color(0.96, 0.97, 0.90)
+func _color(id: int) -> Color:
+	return (Lamps.color(things.lamps.all[id], things.shines(id)) if things.lamps != null and things.lamps.all.has(id) else Lamps.WARM) if id >= 0 else Color(0.96, 0.97, 0.90)
+
+
+## 0 .. 1: those under a gas station's roof just burn.
+func _how(id: int) -> float:
+	return things.shines(id) if id >= 0 else 1.0
 
 
 ## Wet ground shows the nearest of them. near: [m, which, where], nearest first.
-func _mirror(near: Array, c: Array) -> void:
+func _mirror(near: Array) -> void:
 	var n := mini(near.size(), SHOWN)
 	if n == 0 and _mirrored == 0:
 		return
@@ -132,8 +138,8 @@ func _mirror(near: Array, c: Array) -> void:
 	colors.resize(SHOWN)
 	for i in n:
 		var p: Vector3 = near[i][2]
-		var hue := _color(int(near[i][1]), c)
-		at[i] = Vector4(p.x, p.y, p.z, Mats.night_now * (1.0 - smoothstep(SEEN * 0.6, SEEN, float(near[i][0]))))
+		var hue := _color(int(near[i][1]))
+		at[i] = Vector4(p.x, p.y, p.z, Mats.night_now * _how(int(near[i][1])) * (1.0 - smoothstep(SEEN * 0.6, SEEN, float(near[i][0]))))
 		colors[i] = Vector3(hue.r, hue.g, hue.b)
 	Mats.set_lamps(at, colors, n)
 

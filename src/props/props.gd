@@ -33,12 +33,13 @@ const BLOW := 130.0                # J of a fist or a bat
 const G := 9.8
 const LIFT := {"wood": 1.9, "drywall": 2.0}      # how much the water carries of it, against its weight, where the row has no `floats`
 
-enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8, AWAY = 16 }      # AWAY: one of the spares, and nowhere right now
+enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8, AWAY = 16, DARK = 32 }      # AWAY: one of the spares, and nowhere right now. DARK: a lamp that was shot out
 
 signal knocked(i: int, strong: float, at: Vector3)     # m/s it changed speed by; at: world
 signal broke(i: int, at: Vector3, vel: Vector3)
 signal spilt(i: int, at: Vector3)
 signal changed(i: int)                                 # there or gone, whole or broken: worth drawing at once
+signal darkened(i: int, at: Vector3)                    # the glass of a lamp comes down
 signal struck(i: int, at: Vector3, energy: float)      # a bullet or a blow, J
 
 class Live:
@@ -518,6 +519,12 @@ func loosen(i: int) -> void:
 	_mark(i, F.LOOSE | (F.JET if l.row.has("jet") else 0), place(i), Vector3.ZERO)
 	_touch(l)
 	knocked.emit(i, 6.0, place(i) * Vector3(0, l.mid, 0))
+
+
+## The light of a street lamp goes out for good, the rest of it stays. at: world, where the glass is.
+func darken(i: int, at: Vector3) -> void:
+	_mark(i, F.DARK, place(i), Vector3.ZERO)
+	darkened.emit(i, at)
 
 
 ## In pieces, whatever it takes.

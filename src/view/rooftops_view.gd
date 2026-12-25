@@ -1,0 +1,170 @@
+extends Node3D
+## Draws what stands on roofs (data/rooftops.json, placed by src/bake/roofs.gd): one draw per kind of thing and material, of those
+## close enough. Nothing here moves by itself: fans and vanes turn in src/render/painted.gdshader. Child of the floating origin. Looks only.
+
+const Origin := preload("res://src/world/origin.gd")
+const Merge := preload("res://src/bake/cell_merge.gd")
+const Mats := preload("res://src/view/materials.gd")
+const Roofs := preload("res://src/bake/roofs.gd")
+const Cost := preload("res://src/core/cost.gd")
+const CELL := 64.0
+const STEP := 20.0                 # m the eye moves until the list is gone through again
+const SIDES := 10                  # of a drum
+
+class Kind:
+	var reach := 100.0
+	var cells: Dictionary = {}     # Vector2i -> [Transform3D, world]
+	var many: Array[MultiMesh] = []
+
+var world: Origin
+var kinds: Array[Kind] = []
+var _from := Vector3.INF           # world: where the eye was then
+var _next := 0                     # kinds still to be gone through
+
+
+func setup(p_world: Origin, places: Array) -> void:
+	world = p_world
+	Roofs.prepare()
+	Mats.prepare()
+	var by: Dictionary = {}
+	var count: Dictionary = {}
+	for p: Array in places:
+		var id := String(p[0])
+		if not Roofs.table.has(id):
+			continue
+		if not by.has(id):
+			var k := Kind.new()
+			k.reach = float(Roofs.table[id].reach)
+			by[id] = k
+			kinds.append(k)
+		var at := Vector3(float(p[1]), float(p[2]), float(p[3]))
+		((by[id] as Kind).cells.get_or_add(Vector2i(floori(at.x / CELL), floori(at.z / CELL)), []) as Array).append(Transform3D(Basis(Vector3.UP, float(p[4])), at))
+		count[id] = int(count.get(id, 0)) + 1
+	for id: String in by:
+		for part: Array in pieces_of(Roofs.table[id]):
+			(by[id] as Kind).many.append(_many(part[0], int(count[id]), part[1]))
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO
+		for k in kinds:                # all at once, or they stand somewhere else for a moment
+			_put(k)
+		_next = kinds.size())
+
+
+## A row of data/rooftops.json as meshes: [[mesh, material], ...].
+static func pieces_of(row: Dictionary) -> Array:
+	var m := Merge.new()
+	for p: Array in row.parts:
+		var c: Array = p[3]
+		m.box(StringName(p[0]), 0, _vec(p[1]), Transform3D(Basis(Vector3.RIGHT, float(p[6])), _vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[5]), float(p[4])))
+	for d: Array in row.get("drums", []):
+		_drum(m, StringName(d[0]), _vec(d[1]), _vec(d[2]), d[3], float(d[4]))
+	var out: Array = []
+	for part: Dictionary in m.commit():
+		for s: Array in part.surfaces:
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
+			out.append([mesh, s[0]])
+	return out
+
+
+## shape: radius below, radius above, height.
+static func _drum(m: Merge, mat: StringName, shape: Vector3, foot: Vector3, c: Array, mode: float) -> void:
+	var color := Color(float(c[0]), float(c[1]), float(c[2]))
+	var up := Vector3.UP * shape.z
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for k in SIDES + 1:
+		var a := TAU * k / SIDES
+		var d := Vector3(cos(a), 0, sin(a))
+		v.append_array([foot + d * shape.x, foot + up + d * shape.y])
+		var out := Vector3(d.x * shape.z, shape.x - shape.y, d.z * shape.z).normalized()
+		n.append_array([out, out])
+		if k < SIDES:
+			idx.append_array([k * 2, k * 2 + 2, k * 2 + 1, k * 2 + 1, k * 2 + 2, k * 2 + 3])
+	var at := v.size()
+	for k in SIDES:
+		var a := TAU * k / SIDES
+		v.append(foot + up + Vector3(cos(a), 0, sin(a)) * shape.y)
+		n.append(Vector3.UP)
+		if k > 1:
+			idx.append_array([at, at + k - 1, at + k])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var colors := PackedColorArray()
+	colors.resize(v.size())
+	colors.fill(color)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var uv := PackedVector2Array()
+	uv.resize(v.size())
+	for i in v.size():
+		uv[i] = Vector2(atan2(v[i].x - foot.x, v[i].z - foot.z) * shape.x, v[i].y - foot.y)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var w := PackedVector2Array()
+	w.resize(v.size())
+	w.fill(Vector2(0.0, mode))
+	arrays[Mesh.ARRAY_TEX_UV2] = w
+	m.add(mat, 0, arrays, Transform3D.IDENTITY)
+
+
+static func _vec(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+func _many(mesh: Mesh, n: int, mat: String) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = n
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = Mats.named(mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mat == "glow" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	node.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 900, 18000))
+	add_child(node)
+	return mm
+
+
+## eye: local.
+func update(eye: Vector3) -> void:
+	var t0 := Cost.begin()
+	var at := Vector3(eye.x + world.offset_x, 0, eye.z + world.offset_z)
+	if at.distance_to(_from) > STEP or _from == Vector3.INF:
+		var first := _from == Vector3.INF
+		_from = at
+		_next = 0
+		if first:
+			for k in kinds:
+				_put(k)
+			_next = kinds.size()
+	if _next < kinds.size():           # one kind a frame
+		_put(kinds[_next])
+		_next += 1
+	Cost.end(&"rooftops", t0)
+
+
+func _put(k: Kind) -> void:
+	if _from == Vector3.INF:
+		return
+	var n := 0
+	var far := k.reach + STEP
+	var here := Vector2(_from.x, _from.z)
+	for x in range(floori((here.x - far) / CELL), floori((here.x + far) / CELL) + 1):
+		for z in range(floori((here.y - far) / CELL), floori((here.y + far) / CELL) + 1):
+			for t: Transform3D in k.cells.get(Vector2i(x, z), []):
+				if Vector2(t.origin.x, t.origin.z).distance_squared_to(here) > far * far:
+					continue
+				var xf := Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
+				for mm in k.many:
+					mm.set_instance_transform(n, xf)
+				n += 1
+	for mm in k.many:
+		mm.visible_instance_count = n

@@ -7,19 +7,21 @@ const Graph := preload("res://src/roads/graph.gd")
 const Props := preload("res://src/props/props.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Signs := preload("res://src/traffic/control.gd")
-const HEADS := [Vector3(-4.2, 5.1, 0.145), Vector3(0, 3.0, 0.385)]
-const ARROW := Vector3(-4.55, 4.78, 0.13)
-const WALK := Vector3(-0.35, 2.42, 0)        # looks at who comes across this arm
+const HEADS := [Vector3(-4.2, 5.86, 0.212), Vector3(0, 3.35, 0.372)]
+const ARROW := Vector3(-4.545, 5.51, 0.212)
+const WALK := Vector3(-0.386, 2.72, -0.10)        # looks at who comes across this arm
 const COLORS := [Color(0.95, 0.03, 0.02), Color(0.95, 0.42, 0.02), Color(0.03, 0.75, 0.30)]      # alpha: which shape
 const GO := Color(0.03, 0.75, 0.30, 0.75)
 const STAY := Color(0.95, 0.30, 0.02, 0.5)
 const WALKS := Color(0.85, 0.9, 0.95, 0.25)
-const EACH := 4                    # lamps a post
+const COUNT := Vector3(-0.386, 2.72, 0.105)
+const COUNTS := 7                  # s of warning people on foot get
+const EACH := 5                    # lamps a post
 const RED := 0
 const YELLOW := 1
 const GREEN := 2
 const NONE := 3
-const STEP := 0.32                 # m between lamps
+const STEP := 0.35                 # m between lamps
 const TURNS := 4                   # frames until every post has been looked at
 
 var world: Origin
@@ -40,6 +42,7 @@ func _ready() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true          # x: the number a lamp shows, +1
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.28, 0.28)
 	mm.mesh = quad
@@ -57,7 +60,7 @@ func _ready() -> void:
 		_all = true)
 
 
-## What a post shows: lamp | arrow << 2 | walk (0 nothing, 1 a hand, 2 somebody walking) << 3.
+## What a post shows: lamp | arrow << 2 | walk (0 nothing, 1 a hand, 2 somebody walking) << 3 | s left to get across << 5.
 static func shows(g: Graph, n: int, edge: int, t: float) -> int:
 	var state := int(g.out.get(n, Graph.Out.WORKS))
 	if state in [Graph.Out.DARK, Graph.Out.COP]:
@@ -72,11 +75,18 @@ static func shows(g: Graph, n: int, edge: int, t: float) -> int:
 		Graph.Light.YELLOW: lamp = YELLOW
 		Graph.Light.GREEN: lamp = GREEN
 	var walk := 0
+	var left := 0
 	if g.phased(n):                    # across this arm, while its cars stand
 		walk = 1
 		if now == Graph.Light.RED:
-			walk = 2 if g.light(n, edge, t + 7.0) == Graph.Light.RED else int(on)
-	return lamp | int(g.arrow(n, edge, t)) << 2 | walk << 3
+			if g.light(n, edge, t + COUNTS) == Graph.Light.RED:
+				walk = 2
+			else:                      # the hand blinks and the seconds run down
+				walk = int(on)
+				left = 1
+				while left < COUNTS and g.light(n, edge, t + left) == Graph.Light.RED:
+					left += 1
+	return lamp | int(g.arrow(n, edge, t)) << 2 | walk << 3 | left << 5
 
 
 ## Every frame, a quarter of the posts each time; all of them after the origin has moved.
@@ -97,7 +107,10 @@ func update() -> void:
 		for h in 2:
 			_lamp(k * EACH + h, home * Transform3D(Basis(), (HEADS[h] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp] if lamp != NONE else Color.BLACK, lamp != NONE)
 		_lamp(k * EACH + 2, home * Transform3D(Basis(), ARROW), GO, now & 4 != 0)
-		_lamp(k * EACH + 3, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), WALK), STAY if now >> 3 == 1 else WALKS, now >> 3 != 0)
+		_lamp(k * EACH + 3, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), WALK), STAY if now >> 3 & 3 == 1 else WALKS, now >> 3 & 3 != 0)
+		var n := k * EACH + 4
+		_lamp(n, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), COUNT), STAY, now >> 5 != 0)
+		multimesh.set_instance_custom_data(n, Color(float((now >> 5) + 1), 0, 0))
 	_all = false
 
 

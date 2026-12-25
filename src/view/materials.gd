@@ -3,14 +3,14 @@ extends RefCounted
 
 const Textures := preload("res://src/render/texture_sets.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
-const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads"}
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
 const MIRRORS := ["road", "stripe", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
 const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",
-	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
+	"facade": "res://src/render/facade.gdshader", "roof": "res://src/render/roof.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
 	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader"}
 
 static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
@@ -60,6 +60,11 @@ static func set_night(k: float) -> void:
 	night_now = k
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)
+
+
+## h of the day: who has a light on behind their window.
+static func set_hour(h: float) -> void:
+	(_made["facade"] as ShaderMaterial).set_shader_parameter("hour", h)
 
 
 ## The street lamps wet ground shows (src/render/lamp_mirror.gdshaderinc). at: xyz as drawn, w = how bright.

@@ -4,6 +4,7 @@ extends Node3D
 
 const SoftBox := preload("res://src/view/soft_box.gd")
 const Props := preload("res://src/props/props.gd")
+const Lamps := preload("res://src/world/lamps.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
 const GunView := preload("res://src/view/gun_view.gd")
@@ -24,6 +25,8 @@ class Kind:
 	var slot: Dictionary = {}      # number -> place in the MultiMesh
 	var reach := 100.0
 	var pools: MultiMesh = null
+	var glow: MultiMesh = null     # street lamps: what shines, in the color it has now
+	var lit: Dictionary = {}       # number -> place among the pools
 
 class Piece:
 	var at := Vector3.ZERO         # local
@@ -37,6 +40,7 @@ class Piece:
 
 var world: Origin
 var props: Props
+var lamps: Lamps = null
 var guns: GunView
 var kinds: Array[Kind] = []
 var by_id: Dictionary = {}
@@ -84,6 +88,14 @@ func _ready() -> void:
 	Game.props.appeared.connect(func(id: int) -> void: _news(id - 1))
 	Game.props.vanished.connect(func(id: int) -> void: _news(id - 1))
 	props.broke.connect(_broke)
+	props.darkened.connect(func(_i: int, at: Vector3) -> void:
+		var here := world.from_world(at.x, at.y, at.z)
+		crumbs(here, Vector3(0.15, 0.03, 0.2), Vector3.DOWN * 0.8, 26, _ground(here))
+		guns.sound.say("glass", at, 0.0, 9.0, 1.1))
+	if lamps != null:
+		for i: int in lamps.all:
+			if Lamps.restless(lamps.all[i]):
+				_fits.append(i)
 	props.knocked.connect(_knocked)
 	props.spilt.connect(_spilt)
 
@@ -96,7 +108,10 @@ static func pieces_of(row: Dictionary) -> Array:
 		var turn := Basis(Vector3.RIGHT, float(p[5])) if p.size() > 5 else Basis()
 		var c: Array = p[3]
 		if p.size() > 6:
-			m.add(StringName(p[0]), Merge.Class.PROPS, SoftBox.arrays(Props._vec(p[1]), Color(float(c[0]), float(c[1]), float(c[2])), float(p[4]), p[6]), Transform3D(turn, Props._vec(p[2])))
+			var a := SoftBox.arrays(Props._vec(p[1]), Color(float(c[0]), float(c[1]), float(c[2])), absf(float(p[4])), p[6])
+			if float(p[4]) < 0.0:      # says itself how bright it is: src/render/painted.gdshader
+				(a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).fill(Vector2(-float(p[4]), -2.0))
+			m.add(StringName(p[0]), Merge.Class.PROPS, a, Transform3D(turn, Props._vec(p[2])))
 			continue
 		m.box(StringName(p[0]), Merge.Class.PROPS, Props._vec(p[1]), Transform3D(turn, Props._vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[4]) if p.size() > 4 else 0.0, 0.0))
 	for part: Dictionary in m.commit():
@@ -110,6 +125,8 @@ static func pieces_of(row: Dictionary) -> Array:
 func _build(k: Kind) -> void:
 	for p: Array in pieces_of(k.row):
 		k.many.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
+		if k.row.has("head") and String(p[1]) == "glow":
+			k.glow = k.many[-1]
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -190,6 +207,7 @@ func update(delta: float, eye: Vector3) -> void:
 		if k != null and k.slot.has(i):
 			var l: Props.Live = props.live.get(i)
 			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _still(i))
+	_burn(delta)
 	_fly(delta)
 	_spray(delta, eye)
 	Cost.end(&"things", t0)
@@ -202,7 +220,7 @@ func _news(i: int) -> void:
 
 ## A lamp that is up and lit, and where anything is, local.
 func stands(i: int) -> bool:
-	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY) == 0
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) == 0
 
 
 func place_of(i: int) -> Transform3D:
@@ -231,6 +249,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 	var ez := eye.z + world.offset_z
 	var far := k.reach * k.reach
 	k.slot.clear()
+	k.lit.clear()
 	for i: int in k.all:
 		var h: Vector3 = props.home[i].origin
 		if i >= props.spares and props.broken(i):
@@ -249,8 +268,8 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
 		_lay(k, n, xf)
-		for mm: MultiMesh in k.many:   # a lamp that fell is dark
-			mm.set_instance_color(n, Color.WHITE if k.pools == null or f & Props.F.LOOSE == 0 else Color(0.06, 0.06, 0.06))
+		for mm: MultiMesh in k.many:
+			mm.set_instance_color(n, Color.WHITE)
 		k.slot[i] = n
 		n += 1
 		if k.pools != null and f & Props.F.LOOSE == 0:
@@ -261,11 +280,55 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			var b := float(p[6])
 			k.pools.set_instance_transform(lit, Transform3D(Basis(Vector3(half, (b - a) * 0.5, 0), Vector3.UP, Vector3(0, 0, half)), Vector3(mid.x, xf.origin.y + (a + b) * 0.5 + 0.02, mid.z)))
 			k.pools.set_instance_color(lit, Color.WHITE)
+			k.lit[i] = lit
 			lit += 1
+		if k.glow != null:
+			_shine(k, i)
 	for mm: MultiMesh in k.many:
 		mm.visible_instance_count = n
 	if k.pools != null:
 		k.pools.visible_instance_count = lit
+
+
+# --------------------------------------------------------------------------------------------------------------- lamps
+const LOOKS := 40                  # lamps a frame that are asked how bright they are
+var _asked := 0
+var _shines: Dictionary = {}       # number -> 0 .. 1, as drawn
+var _fits := PackedInt32Array()    # the ones that flicker, close enough to be drawn
+var _fit_due := 0.0
+
+
+## How bright a street lamp is drawn, 0 .. 1.
+func shines(i: int) -> float:
+	return float(_shines.get(i, 0.0))
+
+
+func _shine(k: Kind, i: int) -> void:
+	var how := lamps.now(i) if lamps != null and lamps.all.has(i) else (Materials.night_now if stands(i) else 0.0)
+	var c := Lamps.color(lamps.all[i], how) if lamps != null and lamps.all.has(i) else Lamps.WARM
+	_shines[i] = how
+	k.glow.set_instance_color(k.slot[i], Color(c.r * how, c.g * how, c.b * how))
+	how *= 0.62 / maxf(c.get_luminance(), 0.3)      # white looks brighter than orange, but lights a street no better
+	if k.lit.has(i):
+		k.pools.set_instance_color(k.lit[i], Color(c.r * how, c.g * how, c.b * how))
+
+
+## A few of them a frame, the ones that flicker as often as it takes.
+func _burn(delta: float) -> void:
+	_fit_due -= delta
+	for k in kinds:
+		if k.glow == null or k.slot.is_empty():
+			continue
+		var all: Array = k.slot.keys()
+		for n in mini(LOOKS, all.size()):
+			_asked = (_asked + 1) % all.size()
+			_shine(k, all[_asked])
+		if _fit_due <= 0.0 and lamps != null:
+			for i: int in _fits:
+				if k.slot.has(i):
+					_shine(k, i)
+	if _fit_due <= 0.0:
+		_fit_due = 0.05
 
 
 # -------------------------------------------------------------------------------------------------------------- pieces
