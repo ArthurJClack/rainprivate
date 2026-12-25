@@ -33,6 +33,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Drawbridge := preload("res://src/world/drawbridge.gd")
+const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -85,6 +87,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Drive := preload("res://src/view/drive.gd")
 const Feel := preload("res://src/view/feel.gd")
 const Fleet := preload("res://src/view/fleet.gd")
+const TowView := preload("res://src/view/tow_view.gd")
 const Voices := preload("res://src/view/voices.gd")
 const Chase := preload("res://src/view/chase.gd")
 const Replay := preload("res://src/core/replay.gd")
@@ -128,6 +131,7 @@ var cars: Cars
 var drive := Drive.new()
 var feel := Feel.new()
 var fleet: Fleet
+var tows: TowView
 var props: Props
 var things: Things
 var scrap: Scrap                   # what came off cars
@@ -195,6 +199,7 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
@@ -241,6 +246,12 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	if not bridges.spans.is_empty():
+		var spans := DrawbridgeView.new()
+		spans.world = world
+		spans.bridges = bridges
+		spans.cars = cars
+		world.add_child(spans)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
 	fleet = Fleet.new()
 	fleet.world = world
@@ -250,6 +261,11 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	tows = TowView.new()
+	tows.world = world
+	tows.cars = cars
+	tows.fleet = fleet
+	world.add_child(tows)
 	tire_fx.world = world
 	tire_fx.fleet = fleet
 	world.add_child(tire_fx)
@@ -264,6 +280,10 @@ func _ready() -> void:
 		chores.fleet = fleet
 		chores.life = life
 		life.noted.connect(hud.story.note)
+		cars.towing.parted.connect(func(l: Cars.Towing.Link, why: String) -> void:
+			var r: Cars.Row = cars.rows.get(l.by)
+			if why in ["snap", "knock", "roll"] and r != null and cars.towing.driver(r) == Net.my_peer():
+				hud.story.note("THE STRAP SNAPPED" if l.kind == Cars.Towing.STRAP else "THE TRAILER CAME OFF"))
 		if pockets != null:
 			pockets.noted.connect(hud.story.note)
 		world.add_child(chores)
@@ -576,6 +596,7 @@ func _process(delta: float) -> void:
 		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
+	tows.update(delta, cam.global_position)
 	if security != null:
 		locks.update(delta)
 	beacons.update(delta, cam.position)
@@ -604,7 +625,7 @@ func _process(delta: float) -> void:
 		if not _riding:
 			chase.start(controls, xf.basis.get_euler().y)
 		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
-		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
+		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"), cars.towing.tail(r))
 	else:
 		cam.step = own.phase()
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first, own.fallen())

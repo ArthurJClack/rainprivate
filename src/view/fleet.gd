@@ -11,6 +11,8 @@ const CarMesh := preload("res://src/view/car_mesh.gd")
 const Kit := preload("res://src/render/kit_models.gd")
 const CarView := preload("res://src/view/car_view.gd")
 const BikeView := preload("res://src/view/bike_view.gd")
+const TrailerView := preload("res://src/view/trailer_view.gd")
+const TrailerMesh := preload("res://src/view/trailer_mesh.gd")
 const BikeMesh := preload("res://src/view/bike_mesh.gd")
 const Voices := preload("res://src/view/voices.gd")
 const CarSound := preload("res://src/view/car_sound.gd")
@@ -156,7 +158,7 @@ func update(delta: float, cam: Camera3D) -> void:
 			if v == null:
 				_free(r.id)
 				_clear(r.id)
-				v = CarView.new() if not Models.bike(r.model) else BikeView.new()
+				v = BikeView.new() if Models.bike(r.model) else TrailerView.new() if Models.trailer(r.model) else CarView.new()
 				v.setup(r)
 				add_child(v)
 				near[r.id] = v
@@ -191,6 +193,8 @@ func _listen(delta: float, eye: Vector3) -> void:
 	var own := me.ride if me != null and me.mode == Body.Mode.RIDE else 0
 	var list: Array = []
 	for r: Cars.Row in cars.near_:
+		if Models.trailer(r.model):
+			continue
 		var busy: bool = r.look[16] & (Cars.F.RUNNING | Cars.F.HORN) != 0 or r.vel.length_squared() > 0.5 or r.id == own or _shut.has(r.id)
 		if busy:
 			var d := r.car.position.distance_to(eye) - (15.0 if sounds.has(r.id) else 0.0)
@@ -361,7 +365,7 @@ func _batch(model: String) -> Dictionary:
 	m.use_colors = true                # without them the mesh's own colors come out as 0
 	var ridden := model.ends_with("+")
 	var id := model.trim_suffix("+")
-	m.mesh = CarMesh.far_of(id) if not Models.bike(id) else BikeMesh.far_bike(id, ridden)
+	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.far_of(id)
 	m.instance_count = ROOM
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
 	var free: Array = []

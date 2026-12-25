@@ -289,7 +289,10 @@ func _glasses(c: Color, dark: bool) -> void:
 		for x: float in [-0.034, 0.034]:
 			_tube(_with([[Vector3(x, 1.702 + y - tall, -0.092), 0.004, 0.004, B.HEAD, B.HEAD, 0.0], [Vector3(x, 1.702 + y - tall, -0.092), 0.029, 0.013, B.HEAD, B.HEAD, 0.0],
 				[Vector3(x, 1.702 + y + tall, -0.092), 0.030, 0.013, B.HEAD, B.HEAD, 0.0], [Vector3(x, 1.702 + y + tall, -0.092), 0.004, 0.004, B.HEAD, B.HEAD, 0.0]], c), 6)
-	_tube(_with([[Vector3(0, 1.708, 0.0), 0.079, 0.094, B.HEAD, B.HEAD, 0.0], [Vector3(0, 1.713, 0.0), 0.079, 0.094, B.HEAD, B.HEAD, 0.0]], c))
+	# The bridge, and an arm along each temple to the ear.
+	for bar: Array in [[0.0, -0.096, 0.008, 0.002], [-0.0745, -0.045, 0.0022, 0.046], [0.0745, -0.045, 0.0022, 0.046]]:
+		var at := Vector3(bar[0], 1.706, bar[1])
+		_tube(_with([[at, 0.0005, 0.0005, B.HEAD, B.HEAD, 0.0], [at, bar[2], bar[3], B.HEAD, B.HEAD, 0.0], [at + Vector3.UP * 0.006, bar[2], bar[3], B.HEAD, B.HEAD, 0.0], [at + Vector3.UP * 0.006, 0.0005, 0.0005, B.HEAD, B.HEAD, 0.0]], c), 6)
 
 
 func _neckwear(shape: String, c: Color, pat: int) -> void:

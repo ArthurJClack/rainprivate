@@ -423,6 +423,11 @@ func _theft() -> void:
 func _guest_breaks_in() -> void:
 	DirAccess.remove_absolute(OUT)
 	check(Game.host() == OK, "the district can be hosted")
+	play.police.amnesty()              # they were still here about the last car, and would pull the guest out of this one
+	for i in range(play.strays.list.size() - 1, -1, -1):
+		play.strays._drop(i)
+	play.police.set_process(false)
+	play.police.set_physics_process(false)
 	var r := await _car(Lock.COLD | Lock.LOCKED | 1)
 	me.put(AT + Vector3(-6, 0, 6))
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/lock_test.tscn", "--", "joins"])
