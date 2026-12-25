@@ -58,3 +58,8 @@ A person who left their car is a stray (`strays.step_out`) with a list of steps,
 Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash steal rage curb bus guest`). Pictures: `tools/shots/rules.tscn`.
 
 Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.
+
+## Bicycles
+A row of `models` in `data/traffic.json` that is pedaled gets legs (`Trip.legs`, m/s at most) and rides by the parked cars (`Trip.hug`).
+They keep to streets, off the big roads, and nobody sets out in a downpour. A car behind one goes past it (`_pass`, `Trip.past`): out by
+`PAST`, which still is its own side of the street, unless the corner is near. Test: `traffic_rules`, part `pedal`.

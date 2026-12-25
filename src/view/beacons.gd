@@ -86,7 +86,7 @@ func update(delta: float, eye: Vector3) -> void:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		if not on.has(r.id):
-			on[r.id] = _light_up(2 if s.has("amber") else (0 if s.has("medic") else 1))
+			on[r.id] = _light_up(2 if s.has("amber") else (0 if s.has("medic") or s.has("engine") else 1))
 		var o: Dictionary = on[r.id]
 		o.seen = true
 		var f := flash(_time + float(r.id & 7) * 0.13)
@@ -103,7 +103,7 @@ func update(delta: float, eye: Vector3) -> void:
 			n.position = xf * Vector3(wide if k == 1 else -wide, y, z)
 			n.scale = Vector3.ONE * size
 		if d < LIT:
-			near.append([d, xf * Vector3(0, y + 0.5, z), f, AMBER if s.has("amber") else (RED if s.has("medic") or f.x > 0.0 else BLUE)])
+			near.append([d, xf * Vector3(0, y + 0.5, z), f, AMBER if s.has("amber") else (RED if s.has("medic") or s.has("engine") or f.x > 0.0 else BLUE)])
 		var a: AudioStreamPlayer3D = o.siren
 		a.position = xf.origin + Vector3.UP * 1.2
 		var loud := bits & 32 != 0 and d < HEARD
