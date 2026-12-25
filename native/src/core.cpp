@@ -418,6 +418,8 @@ struct Train {
 			double f = sr < TC_COUPLE ? 1.0 : clampd((1.0 - sr) / (1.0 - TC_COUPLE), 0.0, 1.0);
 			c[C_CLUTCH_TORQUE] = std::pow(we / c[C_TC_K], 2.0) * f;
 			c[C_TC_RATIO] = lerpd(c[C_TC_TR], 1.0, clampd(sr / TC_COUPLE, 0.0, 1.0));
+		} else if (c[C_FREEWHEEL] != 0.0) {
+			c[C_CLUTCH_TORQUE] = 0.0;
 		} else {
 			double sr2 = clampd(we / maxd(omega_d, 1.0), 0.0, 1.0);
 			double f2 = sr2 < TC_COUPLE ? 1.0 : clampd((1.0 - sr2) / (1.0 - TC_COUPLE), 0.0, 1.0);
@@ -427,7 +429,7 @@ struct Train {
 
 	bool tc_locked(double omega_d) const {
 		int gear = (int)c[C_GEAR];
-		return gear >= cv->n_gears - 1 && gear >= 3 && omega_d > 1400.0 * RPM_TO_RAD && !is_shifting();
+		return c[C_TC_LOCK] < 0.0 && gear >= cv->n_gears - 1 && gear >= 3 && omega_d > 1400.0 * RPM_TO_RAD && !is_shifting();
 	}
 
 	void wind_step(double dt, double g, double carrier, double load_sum, double inertia_sum, bool locked) {
@@ -706,16 +708,26 @@ struct Train {
 		c[C_TC_RATIO] = 1.0;
 		bool conv = c[C_TC_K] > 0.0 && (gear != 0 || (is_shifting() && pending_gear != 0)) && n_driven > 0 && !tc_locked(omega_d);
 		if (conv) {
-			g = gear_ratio(is_shifting() ? pending_gear : gear);
+			g = c[C_BOX_RATIO] == 0.0 ? gear_ratio(is_shifting() ? pending_gear : gear) : c[C_BOX_RATIO];
 			omega_d = carrier * g;
 			e = 0.0;
 		}
 		c[C_ENGAGEMENT] = conv ? clampd(omega_d / maxd(c[C_OMEGA_E], 1.0), 0.0, 1.0) : e;
 		double fade = clampd(1.0 - (c[C_CLUTCH_TEMP] - 250.0) / 600.0, 0.5, 1.0);
 		double capacity = c[C_CLUTCH_CAPACITY] * e * fade;
+		double turbine = 0.0;
 		if (conv) {
 			converter(omega_d, g);
 			capacity = 0.0;
+			turbine = c[C_CLUTCH_TORQUE] * c[C_TC_RATIO];
+			if (c[C_TC_LOCK] > 0.0 && g != 0.0) {
+				double i_d = inertia_sum / (g * g) + 0.01;
+				double inv = dt * (1.0 / engine_inertia + 1.0 / i_d);
+				double hold = (c[C_OMEGA_E] - omega_d + dt * ((c[C_ENGINE_TORQUE] - c[C_CLUTCH_TORQUE]) / engine_inertia - (load_sum / g + turbine) / i_d)) / inv;
+				hold = clampd(hold, c[C_FREEWHEEL] != 0.0 ? 0.0 : -c[C_CLUTCH_CAPACITY] * c[C_TC_LOCK], c[C_CLUTCH_CAPACITY] * c[C_TC_LOCK]);
+				c[C_CLUTCH_TORQUE] += hold;
+				turbine += hold;
+			}
 		}
 
 		bool tors = c[C_TORSION] != 0.0 && c[C_S_TORSION_ON] != 0.0 && g != 0.0 && inertia_sum > 0.0 && !conv;
@@ -744,7 +756,7 @@ struct Train {
 		if (conv) {
 			c[C_WIND] = 0.0;
 			c[C_WIND_V] = 0.0;
-			c[C_SHAFT_TORQUE] = c[C_CLUTCH_TORQUE] * c[C_TC_RATIO] * g * c[C_EFFICIENCY];
+			c[C_SHAFT_TORQUE] = turbine * g * c[C_EFFICIENCY] * c[C_BOX_SHARE];
 		} else if (tors) {
 			wind_step(dt, g, carrier, load_sum, inertia_sum, locked && c[C_CLUTCH_TORQUE] == cl0);
 		} else {

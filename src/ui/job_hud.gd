@@ -12,7 +12,7 @@ const GO := Color(1.0, 0.72, 0.28)
 const LOW := Color(1.0, 0.45, 0.25)
 const DARK := Color(0.02, 0.03, 0.03, 0.55)
 const FEET := 3.28084
-const WORDS := {"over": "JOB'S OFF", "van": "THE VAN IS GONE. JOB'S OFF", "dead": "NOBODY LEFT TO PAY YOU", "rested": "GOOD AS NEW. GAME SAVED", "wanted": "NOT WHILE THEY ARE LOOKING FOR YOU", "left": "PUT IN THE LOCKER"}
+const WORDS := {"broke": "MONEY DOWN FIRST", "over": "JOB'S OFF", "van": "THE VAN IS GONE. JOB'S OFF", "dead": "NOBODY LEFT TO PAY YOU", "rested": "GOOD AS NEW. GAME SAVED", "wanted": "NOT WHILE THEY ARE LOOKING FOR YOU", "left": "PUT IN THE LOCKER"}
 
 var runs: Runs = null
 var _now: Array = []

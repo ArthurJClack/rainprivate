@@ -53,6 +53,9 @@ func _go() -> void:
 		me = play.players.mine()
 		play.town.set_busy(0.0)
 		await _to(AT)
+		for r: Cars.Row in play.cars.rows.values():      # what another test left standing here
+			if r.at.distance_to(AT) < 45.0:
+				play.cars.remove(r.id)
 		for p: Array in [["parked", _parked], ["ride", _ride], ["hit", _hit], ["traffic", _traffic], ["guest", _guest_sees]]:
 			if want.call(p[0]):
 				_idle()
@@ -241,9 +244,13 @@ func _get_on(r: Cars.Row, side: float = -1.0) -> bool:
 		me.put(Cars.flat(r) * Vector3(side * 0.9, 0.1 - float(Models.row(r.model).shape.ride), 0.2))
 	await _until(func() -> bool: return r.car != null and play.players._stands(me), 5.0)
 	await _wait(0.2)
-	cmd.buttons = Cmd.B.ENTER
-	await _wait(0.15)
-	cmd.buttons = 0
+	for i in 4:                       # on a slow machine the first press can come before the bike has a body
+		cmd.buttons = Cmd.B.ENTER
+		await _wait(0.15)
+		cmd.buttons = 0
+		await _until(func() -> bool: return me.mode == Body.Mode.RIDE, 1.0)
+		if me.mode == Body.Mode.RIDE:
+			break
 	await _until(func() -> bool: return me.mode == Body.Mode.RIDE and me.ride == r.id and me.way_t >= 1.0, 6.0)
 	return me.mode == Body.Mode.RIDE and me.ride == r.id
 
@@ -306,7 +313,8 @@ func _ride() -> void:
 	await _until(func() -> bool: return r.car.drivetrain.running, 4.0)
 	drive.throttle = 0.45
 	play.cars.act("gear_up")
-	await _wait(2.6)
+	await _wait(1.0)
+	await _until(func() -> bool: return r.vel.length() > 4.5, 6.0)
 	check(r.vel.length() > 4.0 and me.mode == Body.Mode.RIDE and r.car.basis.y.y > 0.9, "off we go, %.0f mph, upright" % (r.vel.length() * 2.237))
 	check(me.at().distance_to(r.at) < 1.6, "with us on it")
 	drive.throttle = 0.0

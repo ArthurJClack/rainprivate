@@ -14,6 +14,8 @@ const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Town := preload("res://src/traffic/town.gd")
+const Bank := preload("res://src/economy/bank.gd")
+const Cash := preload("res://src/economy/cash.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/smuggling.json"
 const FIRST := 0x2000000           # person numbers from here to twice that; the first is the skipper
@@ -346,12 +348,19 @@ func options(id: int) -> Array:
 		if not job.is_empty():
 			return ["GIVE UP THE JOB"]
 		for o: Array in offers:
-			out.append("%d %s TO %s, $%d" % [int(o[1]), String(Loads.rows[o[0]].name), String(table.drops[int(o[3])].name), int(o[2])])
+			var down := stake(int(o[2]))
+			out.append("%d %s TO %s, $%d%s" % [int(o[1]), String(Loads.rows[o[0]].name), String(table.drops[int(o[3])].name), int(o[2]), ", $%d DOWN" % down if down > 0 else ""])
 		if Net.players.size() > 1 and not offers.is_empty():
 			out.append("CREW SPLIT: %s" % ("WHOEVER TAKES IT GETS MORE" if by_role else "EVEN"))
 	elif not job.is_empty() and int(job.done) > 0:
 		out.append("THAT'S ALL I'VE GOT ($%d)" % int(job.due))
 	return out
+
+
+## What the skipper wants to see first for a job that pays that much. It comes back with the pay.
+static func stake(pay: int) -> int:
+	var row: Dictionary = Cash.table().stake
+	return roundi(pay * float(row.share) / float(row.round)) * int(row.round) if pay >= int(row.from) else 0
 
 
 func ask(id: int, i: int) -> void:
@@ -377,7 +386,13 @@ func _asked(peer: int, x: Variant) -> void:
 			if i == 0:
 				_drop(mine, "over")
 		elif i < list.size():
+			var down := stake(int(list[i][2]))
+			if down > 0 and not Wallet.pay(peer, down, &"stake"):
+				say(c, "broke")
+				_note(peer, "broke", down)
+				return
 			_take(peer, list[i])
+			_of(key)["stake"] = down
 			say(c, "take")
 		elif i == list.size():
 			(_state.get_or_add("role", {}) as Dictionary)[key] = not bool((_state.get_or_add("role", {}) as Dictionary).get(key, false))
@@ -482,8 +497,15 @@ func _settle(c: Contact, peer: int) -> void:
 	for p: int in players.bodies:
 		if (r.hands as Dictionary).has(Wallet.key_of(p)):
 			here.append(p)
-	for p: int in share(sum, here, r).keys():
-		var part: int = share(sum, here, r)[p]
+	var parts := share(sum, here, r)
+	if int(r.get("stake", 0)) > 0:         # to whoever put it down
+		var by := here.filter(func(p: int) -> bool: return Wallet.key_of(p) == String(r.taker))
+		if by.is_empty():
+			Bank.book(String(r.taker), int(r.stake), "Your stake back")
+		else:
+			parts[by[0]] = int(parts[by[0]]) + int(r.stake)
+	for p: int in parts:
+		var part: int = parts[p]
 		Wallet.change(p, part, &"smuggling")
 		_note(p, "paid", part)
 	settled.emit(here)
@@ -514,7 +536,7 @@ func _drop(r: Dictionary, why: String) -> void:
 	runs.erase(r)
 	for p: int in players.bodies:
 		if (r.hands as Dictionary).has(Wallet.key_of(p)):
-			_note(p, why, 0)
+			_note(p, why, int(r.get("stake", 0)) if Wallet.key_of(p) == String(r.taker) else 0)
 	var c: Contact = contacts.get(id_of(int(r.id)))
 	if c != null:
 		c.leaves = true

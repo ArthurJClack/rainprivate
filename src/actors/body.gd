@@ -122,6 +122,7 @@ var pins := -1                     # or the one whose pins we work on: src/crime
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
+var purse: Object = null           # cash machines and money on the ground: src/economy/cash.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
@@ -799,6 +800,10 @@ func _use() -> bool:
 		holds = 0
 		toss = 0.0
 		return true
+	var note_ := int(purse.call(&"near", self)) if purse != null else 0
+	if note_ != 0:
+		purse.call(&"use", self, note_)
+		return true
 	var till := int(tills.call(&"near", self)) if tills != null else 0
 	if till != 0:
 		tills.call(&"use", self, till)
@@ -907,6 +912,9 @@ func prompt() -> String:
 		return "LIGHT IT"
 	if holds != 0:
 		return "PUT DOWN"
+	var note_ := int(purse.call(&"near", self)) if purse != null else 0
+	if note_ != 0:
+		return String(purse.call(&"word", self, note_))
 	var till := int(tills.call(&"near", self)) if tills != null else 0
 	if till != 0:
 		return String(tills.call(&"word", self, till))
@@ -953,6 +961,7 @@ func choices() -> Array:
 		var o_ := _care() if bug.is_empty() else {}
 		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() and o_.is_empty() else 0
 		var nook := int(nooks.call(&"near", self)) if nooks != null and car == 0 and mode != Mode.REST else 0
+		var note_ := int(purse.call(&"near", self)) if purse != null and holds == 0 and car == 0 and nook == 0 else 0
 		var till := int(tills.call(&"near", self)) if tills != null and car == 0 and nook == 0 else 0
 		if not bug.is_empty():
 			where = bug.at
@@ -964,6 +973,8 @@ func choices() -> Array:
 			where = nooks.call(&"handle", nook)
 		elif say == "LIGHT IT":
 			where = fuel.call(&"handle", self)
+		elif note_ != 0:
+			where = purse.call(&"handle", note_)
 		elif till != 0:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:

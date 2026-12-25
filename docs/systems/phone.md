@@ -45,4 +45,4 @@ On the host `asked` checks everything that comes in. `say(peer, app, what, x)` a
   sandwiches. Posts about a place can be put on the map.
 - **ScanCat**: the city dispatcher, 40 seconds late, for free. Pro is every agency, live, and where, and buzzes for calls near you.
 
-Not in yet: large cash in the bank making somebody curious (`flag`, 2.20), the phone as evidence, real voices in calls.
+Not in yet: the phone as evidence, real voices in calls.

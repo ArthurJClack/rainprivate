@@ -470,6 +470,8 @@ func _physics_process(dt: float) -> void:
 	bodywork.step(dt)
 	for r: Row in near_:
 		_run(r, dt)
+		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
+			r.car.draft = _wake(r)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
 		if r.at.y < 7.0:
 			flood.call(&"step", r, world.offset_x, world.offset_z, dt, players.bodies)
@@ -644,6 +646,8 @@ func _make(r: Row) -> void:
 	else:
 		c = Car.new()
 		c.setup(Models.spec(r.model), Ids.number_of(r.id))
+	if not Models.bike(r.model):
+		c.fit_box(r.model)
 	c.name = "Car%d" % Ids.number_of(r.id)
 	c.manual_mode = bool(Models.row(r.model).get("manual_mode", false))
 	c.set_meta(&"material", "sheet_metal")
@@ -720,6 +724,25 @@ func _run(r: Row, dt: float) -> void:
 		c.driven = false
 		r.firm = 0.0
 	_follow(r, c, dt)
+
+
+## How much of the air the car ahead takes for this one.
+func _wake(r: Row) -> float:
+	var v := r.vel.length()
+	if v < 12.0:
+		return 0.0
+	var ahead := r.vel / v
+	var right := ahead.cross(Vector3.UP)
+	var most := 0.0
+	var nose := -float(Models.row(r.model).shape.nose)
+	for o: Row in near_:
+		var to := o.at - r.at
+		var along := to.dot(ahead)
+		if o == r or along <= 0.0 or along > 50.0 or absf(to.y) > 3.0:
+			continue
+		var s: Dictionary = Models.row(o.model).shape
+		most = maxf(most, Car.wake_of(maxf(along - nose - float(s.back), 0.5), to.dot(right), float(s.width), o.vel.dot(ahead) / v))
+	return most
 
 
 ## From following to being simulated here, with the speed it had.
