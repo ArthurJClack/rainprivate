@@ -78,6 +78,12 @@ static func pedal(id: String) -> bool:
 	return bike(id) and int(row(id).bike.get("plate", 1)) == 0
 
 
+## "bus" or "cab": one rides along in it while its driver drives. "": no such thing.
+static func fare(id: String) -> String:
+	var w := String(row(id).get("works", ""))
+	return w if w == "bus" or w == "cab" else ""
+
+
 static func number(id: String) -> int:
 	if trailer(id):
 		return BEHIND + _trailers.find(id)
@@ -163,6 +169,13 @@ static func seats(id: String) -> Array:
 		var door := int(p[2]) + (d.size() - 1 if side > 0 else 0)
 		var stand := lerpf(float(d[int(p[2])]), float(d[int(p[2]) + 1]), 0.6)
 		out.append({"at": Vector3(side * half * 0.43, y, float(p[1])), "out": Vector3(side * (half + 0.45), -float(s.ride), stand), "door": door, "side": side})
+	for b: Array in s.get("benches", []):      # a bus: everybody in by the front door on the right and down the aisle
+		var by: Dictionary = out[1]
+		var at := Vector3(float(b[0]), y, float(b[1]))
+		var walk := PackedVector3Array([by.out, Vector3(half * 0.55, y, (by.out as Vector3).z), Vector3(0, y, (by.out as Vector3).z + 0.45), Vector3(0, y, at.z), at])
+		out.append({"at": at, "out": by.out, "door": by.door, "side": 1, "walk": walk})
+	if s.has("benches"):
+		out.remove_at(1)
 	_seats[id] = out
 	return out
 

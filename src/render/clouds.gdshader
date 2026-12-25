@@ -63,7 +63,8 @@ void fragment() {
 	a += thin;
 	float veil = misty * mix(1.0 - smoothstep(0.0, 0.45, d.y), 1.0, smoothstep(0.7, 1.0, misty));
 	veil = max(veil, (1.0 - smoothstep(0.02, 0.17, d.y)) * smoothstep(0.05, 0.4, misty));      // as thick as on the mountains
-	c = mix(c, mist, veil);
+	// Rain hides the shape of the clouds, not that some hang lower than others.
+	c = mix(c, mist * mix(1.0, mix(1.20, 0.72, fold), smoothstep(0.06, 0.5, d.y) * 0.8), veil);
 	a = max(a, veil);
 	float s = star(d) * stars * (1.0 - a) * smoothstep(0.02, 0.25, d.y);
 	ALBEDO = mix(c, vec3(0.9, 0.95, 1.0), clamp(s * 4.0, 0.0, 1.0));

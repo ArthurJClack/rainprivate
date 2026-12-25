@@ -13,6 +13,11 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
   The hookline is a flatbed itself.
 - **Bikes** go into any `bed`: pickups, the open trailer, flatbeds (E beside the bike, `load.reach` from the tailgate). They are pushed, not winched, hop over a tailgate, and stand strapped down by four
   straps. Same link as a car on a deck, so saved and online by itself. `floor_of(shape)` is how high the bed is.
+- **Freight** (`src/props/ties.gd`, test `ties`): loose things from the street (`data/props.json`: not bolted, up to `freight.kg`) strapped down in a `bed`. E at the tail with one in the hands, hold E beside
+  a barrel or trash can near the tail; E with empty hands takes the last one out. `slot()` finds a place from the cab back, then on top of what `stacks` or `bears`. A tied thing has no body: `props.ties.on`
+  says which car and where in it, so nothing is sent while it rides. A crash over `freight.holds` or a roll throws all of it out. Save: `tied` in the props section. Smuggled cases keep the tail end.
+- **Backing up** (`steering.gd` `_back_up`, option `driving/trailer`): the stick asks for a fold between car and trailer, the car steers the wrong way round for it. `Car.rig` has the measures.
+- **From the seat**: N drops what hangs on the ball or strap while standing, and hitches a trailer whose cup is within `seat` of the ball (`towing.from_seat`).
 - **Sounds** (`src/view/tow_sound.gd`): rattling comes from how fast its springs move, more when it is empty; a clunk when the slack in the hitch changes sides; the winch; a strap letting go.
   `python tools/film.py tow` and `winch` film them.
 - **Hitch ratings** by class and model: 0 is no ball. Over it nothing stops anyone, but the truck squats, the brakes fade and the box hunts and gets hot.
@@ -22,4 +27,4 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
 - **Online**: the host owns the links (`tow`, `tow_cut`, `tow_off`). Whoever drives simulates the whole train and sends every piece of it; for everyone else a hitched trailer is set onto the ball.
 - **Save**: section `cars`, key `tow` of a row.
 
-**Not yet**: barrels and crates tied down on the utility trailer, trailer lights that need a plug, scales, boats.
+**Not yet**: trailer lights that need a plug, scales, boats.

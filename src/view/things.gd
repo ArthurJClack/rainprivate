@@ -176,14 +176,29 @@ func update(delta: float, eye: Vector3) -> void:
 		var k: Kind = by_id.get(props.list[i][0])
 		if k != null and k.slot.has(i):
 			var l: Props.Live = props.live.get(i)
-			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _local(props.place(i)))
+			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _still(i))
 	_fly(delta)
 	_spray(delta, eye)
 	Cost.end(&"things", t0)
 
 
+## A lamp that is up and lit, and where anything is, local.
+func stands(i: int) -> bool:
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY) == 0
+
+
+func place_of(i: int) -> Transform3D:
+	return _local(props.place(i))
+
+
 func _local(t: Transform3D) -> Transform3D:
 	return Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
+
+
+## Something without a body: where it was put, or on the car it is tied down on.
+func _still(i: int) -> Transform3D:
+	var on: Variant = props.ties.drawn(i) if props.ties.on.has(i) else null
+	return on if on != null else _local(props.place(i))
 
 
 func _lay(k: Kind, n: int, xf: Transform3D) -> void:
@@ -202,7 +217,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var h: Vector3 = props.home[i].origin
 		if i >= props.spares and props.broken(i):
 			continue
-		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i)
+		var known := props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i) or props.ties.on.has(i)
 		if known:
 			h = props.place(i).origin
 		var dx := h.x - ex
@@ -212,7 +227,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var f := props.flags(i) if known or props._guess.has(i) else 0
 		if f & (Props.F.BROKEN | Props.F.AWAY) != 0:
 			continue
-		var xf := _local(props.home[i] if not known else props.place(i))
+		var xf := _local(props.home[i]) if not known else _still(i)
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
 		_lay(k, n, xf)

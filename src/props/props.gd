@@ -16,6 +16,7 @@ const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Afloat := preload("res://src/world/afloat.gd")
+const Ties := preload("res://src/props/ties.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/props.json"
 const LAYER := 32
@@ -73,6 +74,7 @@ var heavy: Dictionary = {}         # number -> kg on top of its own: what is in 
 var lob := Callable()              # (number, body, m/s) -> how to throw it so that it gets there, or INF: src/items/bags.gd
 var let_by: Dictionary = {}        # number -> [who threw or dropped it last, step]
 var _held: Dictionary = {}         # number -> who carried it last step
+var ties := Ties.new()             # what is strapped down on a car: no body, and it is where that car is
 var _step := 0
 var _age := 0.0
 
@@ -117,6 +119,7 @@ func _ready() -> void:
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).loose = self)
 	for b: Body in players.bodies.values():
 		b.loose = self
+	ties.setup(self)
 	Clock.tick.connect(_share)
 	if Net.is_host():
 		if Game.state != null:
@@ -134,6 +137,7 @@ func _exit_tree() -> void:
 				_keep(l)
 		for id: int in Game.props.ids():
 			Game.props.drop(id)
+	ties.close()
 	for l: Live in live.values():
 		l.body.queue_free()
 	live.clear()
@@ -231,6 +235,10 @@ func place(i: int) -> Transform3D:
 
 
 func _word(i: int) -> Transform3D:
+	return ties.place(i) if ties.on.has(i) else _last(i)
+
+
+func _last(i: int) -> Transform3D:
 	if Net.is_host():
 		return Transform3D(Basis(moved[i][1] as Quaternion), moved[i][0]) if moved.has(i) else home[i]
 	if not Game.props.has(i + 1):
@@ -251,7 +259,7 @@ func _forget(id: int) -> void:
 		return
 	if live.has(i) and (live[i] as Live).own <= 0.0:
 		_drop(i)
-	if not live.has(i):
+	if not live.has(i) and not ties.on.has(i):
 		_sort_in(i, home[i].origin)
 
 
@@ -270,6 +278,7 @@ func _physics_process(dt: float) -> void:
 		for r: Cars.Row in cars.near_:
 			_driven_into(r, dt)
 	stirring.clear()
+	ties.step(dt)
 	var up := 0
 	for i: int in live.keys():
 		var l: Live = live[i]
@@ -320,7 +329,7 @@ func _around() -> void:
 	var n := 0
 	for e: Vector3 in eyes:
 		for i: int in about(e, NEAR):
-			if live.has(i) or broken(i):
+			if live.has(i) or broken(i) or ties.on.has(i):
 				continue
 			var at := _word(i).origin
 			if Vector2(e.x - at.x, e.z - at.z).length() > NEAR or players.solids != null and not players.solids.ready_at(at.x, at.z):

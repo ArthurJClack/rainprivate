@@ -17,6 +17,8 @@ const SHOTS := {
 	"tow_box": {"by": "packmule", "trailer": "lunchbox", "throttle": 0.4, "s": 2.5, "steer": 0.35, "turn": 0.9, "pitch": -0.15},
 	"tow_bike": {"by": "timberline", "trailer": "landing", "load": "sidewinder", "walk": Vector3(-3.2, 0.1, 7.2), "turn": -0.9, "pitch": -0.2},
 	"tow_bed": {"by": "timberline", "bed": "longshore", "walk": Vector3(-2.6, 0.1, 4.8), "turn": -0.8, "pitch": -0.25},
+	"tow_freight": {"by": "timberline", "freight": ["pallet", "crate", "crate", "barrel", "cone", "box"], "walk": Vector3(-2.4, 0.1, 4.6), "turn": -0.8, "pitch": -0.3},
+	"tow_freight2": {"by": "timberline", "trailer": "landing", "freight": ["barrel", "barrel", "barrel", "crate", "crate", "crate"], "on": 1, "walk": Vector3(-3.4, 0.1, 7.4), "turn": -0.9, "pitch": -0.25},
 	"tow_strap": {"by": "timberline", "strap": "marquess", "throttle": 0.35, "s": 3.0, "turn": 1.2, "pitch": -0.12}}
 
 
@@ -58,6 +60,11 @@ func _go() -> void:
 			if old.at.distance_to(AT) < 45.0:
 				play.cars.remove(old.id)
 		var made := _line_up(play.cars, o)
+		if o.has("freight"):
+			for id: String in o.freight:
+				for i in play.props.spares:
+					if play.props.row_of(i).name == play.props.rows[id].name and not play.props.ties.on.has(i) and play.props.ties.tie(i, made[int(o.get("on", 0))].id):
+						break
 		await get_tree().create_timer(0.6).timeout
 		play.controls.first_person = false
 		play.controls.yaw = 0.0
@@ -120,7 +127,7 @@ func _line_up(cars: Object, o: Dictionary) -> Array:
 			if o.has("t"):
 				l.way = 0.0
 			cars.towing.link(l)
-	else:
+	elif o.has("strap"):
 		var own: Dictionary = Models.row(o.strap).shape
 		var behind = cars.add(o.strap, 1, AT + Vector3(0, 0, hook.z - float(own.nose) + 3.5), 0.0)
 		made.append(behind)

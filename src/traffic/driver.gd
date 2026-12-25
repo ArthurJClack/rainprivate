@@ -124,12 +124,4 @@ func _on_line() -> bool:
 
 
 static func _nearest(p: Ways.Piece, at: Vector3) -> float:
-	var best := INF
-	var s := 0.0
-	for k in p.pts.size() - 1:
-		var on := Geometry3D.get_closest_point_to_segment(at, p.pts[k], p.pts[k + 1])
-		var d := on.distance_squared_to(at)
-		if d < best:
-			best = d
-			s = p.cum[k] + on.distance_to(p.pts[k])
-	return s
+	return p.nearest(at)

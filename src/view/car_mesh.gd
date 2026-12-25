@@ -913,6 +913,8 @@ func _extras(t: SurfaceTool) -> void:
 		_box(t, Vector3(0.96, 0.03, 0.2), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
 		for k: float in [-1.0, 1.0]:
 			_box(t, Vector3(0.3, 0.1, 0.22), Vector3(k * 0.32, float(s.height) + 0.08, z), AMBER, PLAIN, 0.12)
+	if s.has("checks"):
+		_cab(t)
 	if bool(s.get("medic", false)):
 		_ambulance(t)
 	if s.has("band"):
@@ -1038,6 +1040,35 @@ func _ambulance(t: SurfaceTool) -> void:
 	_box(t, Vector3(1.3, 0.03, 0.26), Vector3(0, float(s.height) + 0.02, z), BLACK, PLAIN, 0.5)
 	for k: float in [-1.0, 1.0]:
 		_box(t, Vector3(0.46, 0.11, 0.26), Vector3(k * 0.42, float(s.height) + 0.085, z), Color(0.30, 0.008, 0.006), PLAIN, 0.12)
+
+
+## A cab: a lamp on the roof, a row of checks under the windows, a meter on the dash.
+func _cab(t: SurfaceTool) -> void:
+	var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.15
+	var y := float(s.height)
+	_box(t, Vector3(0.62, 0.03, 0.2), Vector3(0, y + 0.012, z), BLACK, PLAIN, 0.5)
+	_box(t, Vector3(0.54, 0.15, 0.15), Vector3(0, y + 0.1, z), Color(0.95, 0.80, 0.42), PLAIN, 0.3)
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.34, 0.05, 0.006), Vector3(0, y + 0.1, z + k * 0.078), BLACK, PLAIN, 0.6)
+		_box(t, Vector3(0.05, 0.11, 0.155), Vector3(k * 0.296, y + 0.095, z), BLACK, PLAIN, 0.5)
+	var ink := Color(String(s.checks)).srgb_to_linear()
+	var from := float((s.doors as Array)[0]) + 0.04
+	var to := float((s.doors as Array)[-1]) - 0.04
+	var n := 9 if low else 22
+	var high := 0.055
+	for k: float in [-1.0, 1.0]:
+		for i in n:
+			var a := lerpf(from, to, float(i) / n)
+			var b := lerpf(from, to, float(i + 1) / n)
+			for j in 2:
+				if (i + j) % 2 == 0:
+					var low_ := float(s.belt) - 0.17 + j * high
+					var off := Vector3(k * 0.007, 0, 0)
+					_soft()
+					_quad(t, _side_at(k, a, low_) + off, _side_at(k, b, low_) + off, _side_at(k, b, low_ + high) + off, _side_at(k, a, low_ + high) + off, Vector3(k, 0, 0), ink, PLAIN, 0.4)
+	if not low:
+		_box(t, Vector3(0.15, 0.06, 0.08), Vector3(0.1, float(s.cowl[1]) + 0.03, float(s.cowl[0]) + 0.42), BLACK, PLAIN, 0.4)
+		_box(t, Vector3(0.10, 0.028, 0.004), Vector3(0.1, float(s.cowl[1]) + 0.032, float(s.cowl[0]) + 0.462), Color(0.9, 0.12, 0.03), PLAIN, 0.4)
 
 
 ## A city bus: a band along the sides, the box over the windshield with its line, seats and poles.

@@ -2,6 +2,7 @@ extends Node3D
 ## One car close by: doors, wheels, dials, lamps, headlight beams. src/view/fleet.gd says which cars get one and moves it.
 ## Reads the car and its row, writes nothing back.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
@@ -169,6 +170,7 @@ func _piece(mesh: ArrayMesh, m: Material, to: Node3D) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = m
+	n.layers |= Lamplight.LAYER
 	to.add_child(n)
 	return n
 

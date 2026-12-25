@@ -6,6 +6,7 @@ const Graph := preload("res://src/roads/graph.gd")
 const TABLE := "res://data/traffic.json"
 const STEP := 2.0                  # m between the points of a turn
 const SIDE := 2.2                  # m/s2 a driver takes bends at
+const FAST := 30.0                 # m/s nobody is allowed to go
 const WIDE := 2.5                  # m between two paths that don't touch
 const RANKS := {"freeway": 4.0, "main": 3.0, "street": 2.0, "lane": 1.0, "alley": 0.0, "dirt": 0.0}
 
@@ -47,6 +48,18 @@ class Piece:
 		var dir := (pts[i + 1] - pts[i]) / d
 		return [pts[i] + dir * (s - cum[i]), dir]
 
+	## m along it where it comes closest to a spot.
+	func nearest(to_: Vector3) -> float:
+		var least := INF
+		var s := 0.0
+		for k in pts.size() - 1:
+			var on := Geometry3D.get_closest_point_to_segment(to_, pts[k], pts[k + 1])
+			var d := on.distance_squared_to(to_)
+			if d < least:
+				least = d
+				s = cum[k] + on.distance_to(pts[k])
+		return s
+
 var graph: Graph
 var lanes: Array[Piece] = []
 var turns: Array[Piece] = []
@@ -54,6 +67,8 @@ var mouths: Array[Piece] = []
 var by_lane: Dictionary = {}
 var at_node: Dictionary = {}           # node -> its turns
 var _grid: Dictionary = {}             # 3 m squares -> points of the ways in them
+var _net: AStar3D = null
+var _shut := false                     # some of it was closed when we last looked
 static var _table: Dictionary = {}
 
 
@@ -103,6 +118,45 @@ func near(at: Vector3, r: float) -> bool:
 				if absf(q.y - at.y) < 2.5 and Vector2(q.x - at.x, q.z - at.z).length_squared() < r * r:
 					return true
 	return false
+
+
+## [lane, m along it] of the one closest to a spot, not on a bridge above it. most: m/s, no faster road than that.
+func closest(at: Vector3, but: Piece = null, most: float = INF) -> Array:
+	var best: Array = []
+	var least := INF
+	for p in lanes:
+		if p == but or p.ends or p.speed > most or p.pts[0].distance_to(at) > p.length + 90.0:
+			continue
+		var s := clampf(p.nearest(at), minf(6.0, p.length * 0.4), maxf(p.length - 9.0, p.length * 0.6))
+		var on: Vector3 = p.at(s)[0]
+		var d := on.distance_to(at) + absf(on.y - at.y) * 4.0
+		if d < least:
+			least = d
+			best = [p, s]
+	return best
+
+
+## The lanes from the end of one to the end of another, both included, by turns there are: the map's own way may change lanes in
+## a crossing or turn round on the spot, which nothing on the rails can do. Empty = there is none.
+func way(from: Piece, to: int) -> PackedInt32Array:
+	if not by_lane.has(to):
+		return PackedInt32Array()
+	if _net == null:
+		_net = AStar3D.new()           # a lane is a point where it ends, and weighs more the slower it is
+		for p in lanes:
+			_net.add_point(p.id, p.pts[-1], maxf(FAST / p.speed, 1.0))
+		for p in lanes:
+			for n in p.next:
+				_net.connect_points(p.id, n.to.id, false)
+	if not graph.closed.is_empty() or _shut:
+		_shut = not graph.closed.is_empty()
+		for p in lanes:
+			_net.set_point_disabled(p.id, graph.closed.has(p.edge))
+		_net.set_point_disabled(from.id, false)
+	var out := PackedInt32Array()
+	for id in _net.get_id_path(from.id, (by_lane[to] as Piece).id):
+		out.append(lanes[id].lane)
+	return out
 
 
 ## Pieces point at each other, so they have to be let go by hand.
