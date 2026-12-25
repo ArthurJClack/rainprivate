@@ -1213,7 +1213,6 @@ func _tell_car(delta: float, me: Body) -> void:
 				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
 		job_hud.tell(delta, me.at(), mark)
 	car_hud.tell(r)
-	hud.radio.beside = hud.cargo.right()
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
 

@@ -4,6 +4,8 @@ extends Control
 const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
 const Hints := preload("res://src/ui/hints.gd")
+const Notices := preload("res://src/ui/notices.gd")
+const StoryHud := preload("res://src/ui/story_hud.gd")
 const Cost := preload("res://src/core/cost.gd")
 const ROW := 32.0
 
@@ -11,6 +13,8 @@ signal skip()
 signal leave()
 
 var hints: Hints
+var notices: Notices               # what the symbols at the top stood for
+var story: StoryHud
 var messages: Array = []           # [who, text]
 var skips := false                 # still in the first hour
 var page := "main"
@@ -43,7 +47,7 @@ func rows() -> Array:
 	var out: Array = []
 	match page:
 		"main":
-			out = [["on", "GO ON"], ["messages", "MESSAGES (%d)" % messages.size()], ["how", "HOW DOES THIS WORK"]]
+			out = [["on", "GO ON"], ["messages", "MESSAGES (%d)" % messages.size()], ["lately", "LATELY"], ["how", "HOW DOES THIS WORK"]]
 			if skips:
 				out.append(["skip", "SKIP THE BEGINNING"])
 			out.append(["leave", "LEAVE TO THE MENU"])
@@ -62,7 +66,7 @@ func choose() -> void:
 	var id := String(rows()[pick][0])
 	match id:
 		"on": shut()
-		"messages", "how": _go(id)
+		"messages", "lately", "how": _go(id)
 		"skip": _go("sure", 1)
 		"yes":
 			shut()
@@ -80,7 +84,7 @@ func back() -> void:
 	elif Hints.pages.has(page):
 		_go("how", maxi(hints.met().find(page), 0))
 	else:
-		_go("main", {"messages": 1, "how": 2, "sure": 3}.get(page, 0))
+		_go("main", {"messages": 1, "lately": 2, "how": 3, "sure": 4}.get(page, 0))
 
 
 func _input(e: InputEvent) -> void:
@@ -111,6 +115,10 @@ func _k() -> float:
 
 
 func _text() -> Array:
+	if page == "main" and story.goal != "" and skips:
+		return [["", story.goal]]
+	if page == "lately":
+		return notices.lately.map(func(t: String) -> Array: return ["", t]) if not notices.lately.is_empty() else [["", "Nothing yet."]]
 	if page == "messages":
 		var out: Array = []
 		for m: Array in messages:
@@ -122,7 +130,7 @@ func _text() -> Array:
 		return [["", "You wake up in the room on Front Street with the city open to you."]]
 	if Hints.pages.has(page):
 		var out: Array = []
-		for l: String in Hints.pages[page].lines:
+		for l: String in hints.lines(page) + (Hints.pages[page].lines as Array).map(Hints.spell):
 			out.append(["", l])
 		return out
 	return []
@@ -151,6 +159,8 @@ func _draw() -> void:
 	var title := "RAINSHADOW"
 	if page == "messages":
 		title = "MESSAGES"
+	elif page == "lately":
+		title = "LATELY"
 	elif page in ["how", "sure"]:
 		title = "HOW DOES THIS WORK" if page == "how" else "SKIP THE BEGINNING"
 	elif Hints.pages.has(page):
