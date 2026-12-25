@@ -164,6 +164,8 @@ func _struck(at: Vector3, normal: Vector3, material: String, what: String, bulle
 		return
 	var n := 3 if bullet != null and bullet.pellet > 0 else 7
 	if material == "flesh":
+		if bullet != null:
+			_jerk(p, bullet.vel)
 		for i in n:
 			_bit(p, -normal * _dice.randf_range(0.2, 1.5) + _any() * 0.7, 0.035, 0.12, 0.35, dust, 0.0, 0.8)
 		return
@@ -173,6 +175,14 @@ func _struck(at: Vector3, normal: Vector3, material: String, what: String, bulle
 		_bit(p + normal * 0.02, normal * _dice.randf_range(1.0, 5.0) + _any() * 3.0, 0.02, 0.0, _dice.randf_range(0.12, 0.3), Color(4.0, 2.0, 0.6, 1.0), 1.0, 1.0)
 	if what != "blow":
 		_hole(p, normal, dust, 0.05 if bullet == null or bullet.area < 0.6 else 0.065)
+
+
+## A bullet in somebody who lies there. p: ours.
+func _jerk(at: Vector3, vel: Vector3) -> void:
+	var here := position + at
+	for who: Person in people.shown.values() + _dummies.values():
+		if who.doll != null and who.position.distance_squared_to(here) < 2.6:
+			who.doll.poke(here, vel.normalized() * 3.4 + Vector3.UP * 0.8)
 
 
 func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, _sure: bool) -> void:

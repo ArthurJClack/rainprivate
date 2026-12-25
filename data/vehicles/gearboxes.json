@@ -1,0 +1,12 @@
+{
+	"_schema": "How an automatic thinks (src/vehicles/car/auto_box.gd). styles: name; up = [share of the revs a foot that barely touches the pedal gets before the next gear, how late that grows with the pedal: 1 straight, 2 only near the floor]; back = [how far under the shift up the shift back down lies, light foot and floored, as a share]; up_s, down_s = [s a shift takes with a light foot, floored]; think = s it makes up its mind; dip = share of the pull that is lost while one clutch hands over to the other; cut = share of the engine it takes back in a shift; lock = [lowest gear the converter locks in, m/s, pedal it lets go at]; coast = gears up to this one roll free with the foot off, no engine braking; lift = s it stays in a gear after a foot that was hard down comes up; brake = share of the revs it gears down to while braking hard; bump = how hard P or N to D thumps. cars: which one each has; a car that isn't here takes its box_kind.",
+	"styles": {
+		"four_speed": {"name": "4-speed, hydraulic", "up": [0.31, 1.9], "back": [0.62, 0.8], "up_s": [0.62, 0.38], "down_s": [0.6, 0.42], "think": 0.3, "dip": 0.42, "cut": 0.0, "lock": [3, 18.0, 0.62], "coast": 2, "lift": 0.0, "brake": 0.0, "bump": 1.0},
+		"electronic": {"name": "4-speed, electronic", "up": [0.31, 2.0], "back": [0.64, 0.83], "up_s": [0.5, 0.28], "down_s": [0.5, 0.34], "think": 0.2, "dip": 0.32, "cut": 0.25, "lock": [3, 16.0, 0.7], "coast": 1, "lift": 1.2, "brake": 0.3, "bump": 0.6},
+		"police": {"name": "4-speed, firm", "up": [0.33, 1.7], "back": [0.7, 0.88], "up_s": [0.36, 0.22], "down_s": [0.36, 0.26], "think": 0.12, "dip": 0.25, "cut": 0.2, "lock": [3, 18.0, 0.75], "coast": 0, "lift": 2.5, "brake": 0.45, "bump": 0.9},
+		"heavy": {"name": "4-speed, tow and haul", "up": [0.35, 1.7], "back": [0.68, 0.85], "up_s": [0.6, 0.42], "down_s": [0.6, 0.45], "think": 0.3, "dip": 0.38, "cut": 0.1, "lock": [2, 11.0, 0.85], "coast": 0, "lift": 1.5, "brake": 0.45, "bump": 1.2},
+		"twin_clutch": {"name": "6-speed, twin clutch", "up": [0.28, 2.1], "back": [0.62, 0.88], "up_s": [0.1, 0.08], "down_s": [0.14, 0.1], "think": 0.1, "dip": 0.0, "cut": 0.0, "lock": [9, 0.0, 0.0], "coast": 0, "lift": 2.0, "brake": 0.5, "bump": 0.0}
+	},
+	"kinds": {"auto": "electronic", "dct": "twin_clutch"},
+	"cars": {"marquess": "electronic", "patrol": "police", "timberline": "four_speed", "packmule": "four_speed", "overlook": "electronic", "cityworks": "heavy", "hookline": "heavy", "longliner": "heavy", "lifeline": "police"}
+}

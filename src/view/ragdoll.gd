@@ -6,6 +6,8 @@ extends RefCounted
 ## hips never get further than LEASH from it, so every screen agrees to within that.
 ## Everything here is in the space physics runs in.
 
+const Reflex := preload("res://src/view/reflex.gd")
+const Hull := preload("res://src/vehicles/hull.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const B := Mesh_.B
 const DT := 1.0 / 60.0
@@ -21,14 +23,16 @@ const STICKS := [[P.HIPS, P.NECK], [P.NECK, P.HEAD], [P.NECK, P.SH_L], [P.NECK, 
 const APART := [[P.HP_L, P.AN_L, 0.34], [P.HP_R, P.AN_R, 0.34], [P.SH_L, P.WR_L, 0.2], [P.SH_R, P.WR_R, 0.2], [P.KN_L, P.KN_R, 0.14], [P.AN_L, P.AN_R, 0.12], [P.WR_L, P.HIPS, 0.2], [P.WR_R, P.HIPS, 0.2],
 	[P.EL_L, P.HIPS, 0.24], [P.EL_R, P.HIPS, 0.24], [P.HEAD, P.SH_L, 0.26], [P.HEAD, P.SH_R, 0.26], [P.KN_L, P.NECK, 0.62], [P.KN_R, P.NECK, 0.62], [P.HEAD, P.HIPS, 0.55]]
 const ROUNDS := 5
-const FASTEST := 13.0              # m/s any point may go
+const FASTEST := 19.0              # m/s any point may go
 const LEASH := 0.22
+const GIVES := 1.22                # times its length a limb stretches before it lets go of what it hangs on
 const STILL := 0.035               # m/s
 const SLEEP := 0.5                 # s of that
 const LONGEST := 6.0               # s until it is left alone whatever it does (draped over an edge it can rock for ever)
 const AWAKE_MOST := 24             # falling at once every step; with more, they take turns
 const LOOK_EVERY := 3              # steps between looks for the ground under a point
 
+static var hulls: Array = []        # the cars about, as src/vehicles/hull.gd boxes() gives them: src/view/people.gd
 static var _long := PackedFloat32Array()
 static var _a := PackedInt32Array()
 static var _b := PackedInt32Array()
@@ -40,6 +44,12 @@ static var _busy_at := -1
 var p := PackedVector3Array()
 var asleep := false
 var age := 0.0
+var alive := false                 # they do something about it: src/view/reflex.gd
+var wound := -1                    # the zone that hurts, src/combat/targets.gd
+var lying := 0.0                   # s the trunk has been on something
+var own := 0.0                     # nobody flails like the next one
+var held := Vector3.INF            # somebody has them under the arms: where those hands are
+var _near: Array = []              # those of the hulls close enough to matter
 var _was := PackedVector3Array()
 var _wants := PackedVector3Array() # the pose it still tries to hold, in the trunk's space
 var _ground := PackedVector3Array()# per point: normal of what is under it, zero = nothing
@@ -82,6 +92,8 @@ func start(points: PackedVector3Array, velocity: Vector3, push: Dictionary, limp
 		_wants[i] = (p[i] - p[P.HIPS]) * t
 		_limp[i] = float(limp.arms) if i >= P.EL_L and i <= P.WR_R else (float(limp.legs) if i >= P.KN_L else (float(limp.head) if i == P.HEAD else 0.0))
 	age = 0.0
+	lying = 0.0
+	own = float(get_instance_id() % 628) * 0.01
 	_calm = 0.0
 	asleep = false
 
@@ -96,6 +108,18 @@ func shift(by: Vector3) -> void:
 
 ## root: the body's feet. Runs as many whole steps as the time takes.
 func update(delta: float, space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
+	if held != Vector3.INF:
+		asleep = false
+		_calm = 0.0
+		age = clampf(age, 0.5, 2.0)
+	_near.clear()
+	for h: Array in hulls:
+		if (h[0] as Transform3D).origin.distance_squared_to(p[0]) < 36.0:
+			_near.append(h)
+			if asleep and (h[3] as Vector3).length_squared() > 1.0 and Hull.push_out([h], p[0], 0.5) != p[0]:
+				asleep = false
+				_calm = 0.0
+				age = minf(age, 2.0)
 	if asleep:
 		# Still where the body is? A lift, a car or the host may have moved it.
 		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1:
@@ -130,9 +154,18 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 		p[i] += v + fall
 		if (_n + i) % LOOK_EVERY == 0:
 			_look(space, i)
+	if clearance(P.HIPS) < 0.2 or clearance(P.NECK) < 0.2 or not _near.is_empty() and _on_car:
+		lying += DT
+	elif lying > 0.0 and clearance(P.HIPS) > 0.34:
+		lying = 0.0
+	Reflex.act(self)
 	_start = _was.duplicate()
 	for i in COUNT:
 		_ahead(space, i)
+	if held != Vector3.INF:
+		var across := trunk().x * Vector3(0.17, 0.0, 0.17)
+		p[P.SH_L] += ((held - across - p[P.SH_L]) * 0.35).limit_length(0.07)
+		p[P.SH_R] += ((held + across - p[P.SH_R]) * 0.35).limit_length(0.07)
 	var power := 1.0 - age / _hold
 	if power > 0.0:
 		var t := trunk()
@@ -171,6 +204,8 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 					p[a] += d
 					p[b] -= d
 	_joints()
+	if not _near.is_empty():
+		_off_cars()
 	# The body leads. A gentle pull, all points alike, so that nothing stretches.
 	var off := Vector3(root.x - p[0].x, 0.0, root.z - p[0].z)
 	if absf(root.y - p[0].y) > 1.2:
@@ -191,9 +226,53 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 	var fastest := 0.0
 	for i in COUNT:
 		_sweep(space, i)
+	_regain(space)
+	for i in COUNT:
 		fastest = maxf(fastest, p[i].distance_squared_to(_was[i]))
 	_calm = _calm + DT if sqrt(fastest) < STILL * DT * (1.0 + maxf(age - 2.0, 0.0) * 5.0) + 0.0004 else 0.0
 	asleep = _calm > SLEEP or age > LONGEST
+
+
+var _on_car := false
+
+## Sheet metal: they lie on it, slide along it and are taken along.
+func _off_cars() -> void:
+	_on_car = false
+	for i in COUNT:
+		var q := Hull.push_out(_near, p[i], float(THICK[i]))
+		if q == p[i]:
+			continue
+		_on_car = true
+		var with: Vector3 = _near[0][3]
+		for h: Array in _near:
+			if (h[0] as Transform3D).origin.distance_squared_to(q) < (_near[0][0] as Transform3D).origin.distance_squared_to(q):
+				with = h[3]
+		var v := (q - _was[i]).limit_length(FASTEST * DT)
+		p[i] = q
+		_was[i] = q - v.lerp(with * DT, 0.12)
+		_start[i] = q                  # it was moved there, it didn't go there
+
+
+## A hit on somebody who is down already. at: where, by: m/s it gives what is right there.
+func poke(at: Vector3, by: Vector3, wide: float = 0.34) -> void:
+	for i in COUNT:
+		var k := 1.0 - p[i].distance_to(at) / wide
+		if k > 0.0:
+			_was[i] -= by * minf(k * 1.6, 1.0) * DT
+	asleep = false
+	_calm = 0.0
+	age = minf(age, 2.0)
+
+
+## m/s
+func speed_of(i: int) -> Vector3:
+	return (p[i] - _was[i]) / DT
+
+
+## m from a point to the ground below it, 9 = none near.
+func clearance(i: int) -> float:
+	var g := _ground[i]
+	return (p[i].dot(g) - _level[i]) / maxf(g.y, 0.2) if g != Vector3.ZERO else 9.0
 
 
 ## Knees bend one way and elbows the other.
@@ -217,7 +296,7 @@ func _joints() -> void:
 
 
 func _look(space: PhysicsDirectSpaceState3D, i: int) -> void:
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_was[i] + Vector3.UP * 0.12, _was[i] + Vector3.DOWN * (float(THICK[i]) + 0.35), 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_was[i] + Vector3.UP * 0.12, _was[i] + Vector3.DOWN * (float(THICK[i]) + (0.35 if i != P.NECK else 1.6)), 1))
 	if not hit.is_empty() and (hit.normal as Vector3).y > 0.2:
 		_ground[i] = hit.normal
 		_level[i] = (hit.position as Vector3).dot(hit.normal)
@@ -250,6 +329,34 @@ func _sweep(space: PhysicsDirectSpaceState3D, i: int) -> void:
 		_rub(i, _side[i])
 	if _ground[i] != Vector3.ZERO and _level[i] + r > p[i].dot(_ground[i]):
 		_rub(i, _ground[i])
+
+
+## A hand or a foot caught behind an edge comes back to its arm or leg, on the near side of whatever is in between.
+func _regain(space: PhysicsDirectSpaceState3D) -> void:
+	var gives := GIVES if lying < 1.0 else 1.1
+	for k in _long.size():
+		if k != 1 and k != 5 and k != 6 and k < 12:      # the trunk's own
+			continue
+		var a := p[_a[k]]
+		var b := _b[k]
+		var d := p[b] - a
+		var l := d.length()
+		if l < _long[k] * gives and (k > 6 or lying < 1.0 or l > _long[k] * 0.9 or l < 0.01):
+			continue
+		d = d.normalized() * _long[k]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + d, 1))
+		if not hit.is_empty():             # along the face of it, then
+			var n: Vector3 = hit.normal
+			d = d - n * d.dot(n)
+			d = (d.normalized() if d.length() > 0.02 else n) * _long[k] + n * 0.02
+			hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + d, 1))
+			if not hit.is_empty():
+				d = ((hit.position as Vector3) - a) * 0.9
+		var to := p[b].move_toward(a + d, 0.32)      # quick, but the eye can follow
+		var v := (p[b] - _was[b]).limit_length(0.03)
+		p[b] = to
+		_was[b] = to - v
+		_side[b] = Vector3.ZERO
 
 
 ## Cloth on wood and stone: slides a little, doesn't bounce.

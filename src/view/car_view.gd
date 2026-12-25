@@ -38,6 +38,8 @@ var _sway_v := 0.0
 var _was_v := Vector3.ZERO
 var _lamps := Vector4(-1, 0, 0, 0)
 var _dash := Vector4(-1, 0, 0, 0)
+var _cluster: Texture2D = null
+var _cluster_wide := 0.0
 var _more := Vector4(-1, 0, 0, 0)
 
 
@@ -217,6 +219,16 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 		if (dash - _dash).length() > 0.002:
 			_dash = dash
 			_paint.set_shader_parameter("dials", dash)
+
+
+## The picture for the panel with the dials, null: the plain ones.
+func cluster(t: Texture2D, wide: float) -> void:
+	if t == _cluster and is_equal_approx(wide, _cluster_wide):
+		return
+	_cluster = t
+	_cluster_wide = wide
+	_paint.set_shader_parameter("cluster", t)
+	_paint.set_shader_parameter("cluster_wide", wide if t != null else 0.0)
 
 
 ## rad the steering wheel is turned, + = right.
