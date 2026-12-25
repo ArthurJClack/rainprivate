@@ -214,11 +214,12 @@ func _build(o: Dictionary) -> ArrayMesh:
 		rings.append([Vector3(0, 1.682 + sin(a) * 0.118, -0.004 * (1.0 - r)), maxf(0.079 * r * jaw, 0.002), maxf(0.098 * r * jaw, 0.002), B.HEAD, B.HEAD, 0.0, skin])
 	_tube(rings)
 	var hat := String(o.get("hat", ""))
+	var hung: Array = o.get("hung", [])      # models: src/view/head_mesh.gd
 	_pat = int(parts.head[2]) if parts.has("head") else 0
 	if not bool(o.get("bald", false)):  # under a helmet or a hood
-		_hair(String(o.get("cut", "short")), skin, hair, hat, Color(o.get("hat_color", _dark(top)), 1.0 if hat != "hard" else 0.0))
+		_hair(String(o.get("cut", "short")), skin, hair, hat if not hat in hung else "hung", Color(o.get("hat_color", _dark(top)), 1.0 if hat != "hard" else 0.0))
 	_pat = 0
-	if parts.has("eyes"):
+	if parts.has("eyes") and not String(parts.eyes[0]) in hung:
 		_glasses(Color(parts.eyes[1], 0.0), parts.eyes[0] == "dark")
 	if parts.has("extra"):
 		_neckwear(String(parts.extra[0]), Color(parts.extra[1], 1.0), int(parts.extra[2]))

@@ -220,10 +220,12 @@ static func set_night(k: float) -> void:
 static func node(folder: String, id: String, n: int, colors: Dictionary = {}, outside: bool = false, near: Vector2 = Vector2(7, 20), far: float = 0.0, shadow: bool = true) -> Node3D:
 	var out := Node3D.new()
 	var levels := meshes(folder, id, n)
+	var whole := box(folder, id, n)     # the engine measures from the middle of it: the same for all, or there is a gap between two levels
 	for lod in 3:
 		for s: Array in levels[lod]:
 			var m := MeshInstance3D.new()
 			m.mesh = s[0]
+			m.custom_aabb = whole
 			m.material_override = material(s[1], colors.get(s[1], Color.WHITE), outside)
 			m.visibility_range_begin = [0.0, near.x, near.y][lod]
 			m.visibility_range_end = [near.x, near.y, far][lod]

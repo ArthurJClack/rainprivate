@@ -2,6 +2,7 @@
 	"_schema": "Who made each model or folder of textures: path from the repository root -> {author, source, license}. source = how or where it was made. A folder's row covers everything in it.",
 	"assets/materials": {"author": "project", "source": "tools/textures/make.py", "license": "own"},
 	"assets/props": {"author": "project", "source": "tools/blender/models/", "license": "own"},
+	"assets/clothing": {"author": "project", "source": "tools/blender/models/wear.py", "license": "own"},
 	"assets/furniture": {"author": "project", "source": "tools/blender/models/", "license": "own"},
 	"assets/items": {"author": "project", "source": "tools/blender/models/", "license": "own"},
 	"assets/signs": {"author": "project", "source": "tools/blender/models/signs.py", "license": "own"},

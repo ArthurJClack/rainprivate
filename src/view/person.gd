@@ -149,6 +149,17 @@ func dress(o: Dictionary) -> void:
 	skel = Mesh_.skeleton()
 	add_child(skel)
 	_mesh = MeshInstance3D.new()
+	# Hats and glasses there are models of are hung on, the mesh leaves them out.
+	var worn: Array = []
+	var hat := String(o.get("hat", ""))
+	var eyes: Array = (o.get("parts", {}) as Dictionary).get("eyes", ["", Color.BLACK])
+	if hat != "" and not bool(o.get("bald", false)) and Head.made(hat):
+		worn.append([hat, o.get("hat_color", Color(0.05, 0.05, 0.05)), false])
+	if Head.made(String(eyes[0])):
+		worn.append([eyes[0], eyes[1], false])
+	if not worn.is_empty():
+		o = o.duplicate()
+		o["hung"] = worn.map(func(x: Array) -> String: return x[0])
 	_mesh.mesh = _made(o)
 	_closed = 0.0
 	_mesh.skin = skel.create_skin_from_rest_transforms()
@@ -176,9 +187,8 @@ func dress(o: Dictionary) -> void:
 	hold.add_child(face)
 	_shades = String((o.get("parts", {}) as Dictionary).get("eyes", [""])[0]) == "dark"
 	_over.clear()                      # what is over the head: src/clothing/masks.gd, dress()
-	for x: Array in o.get("over", []):
-		var n := MeshInstance3D.new()
-		n.mesh = Head.build(String(x[0]), x[1], bool(x[2]))
+	for x: Array in (o.get("over", []) as Array) + worn:
+		var n := Head.hang(String(x[0]), x[1], bool(x[2]), int(o.get("seed", 0)))
 		n.visible = not headless
 		hold.add_child(n)
 		_over.append(n)

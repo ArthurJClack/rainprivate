@@ -10,6 +10,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Kit := preload("res://src/render/kit_models.gd")
 const NEAR := Vector2(16.0, 42.0)  # m, where a model gives way to its second and third level of detail, more for big things
+const EVERYWHERE := AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
 const PIECES := 420
 const PIECE_LIFE := 9.0            # s
 const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
@@ -26,6 +27,8 @@ class Kind:
 	var slot: Dictionary = {}      # number -> [which list, place in its MultiMeshes]
 	var reach := 100.0
 	var pools: MultiMesh = null
+	var size := 2.0                # m, the furthest any part of it is from where it stands
+	var bounds: Array[AABB] = []   # by list: where the ones in it stand, so that the engine can leave out what is not in view
 
 class Piece:
 	var at := Vector3.ZERO         # local
@@ -44,6 +47,7 @@ var kinds: Array[Kind] = []
 var by_id: Dictionary = {}
 var pieces: Array[Piece] = []
 var _piece_mm: MultiMesh
+var _node: Dictionary = {}         # MultiMesh -> what draws it
 var _next := 0
 var _turn := 0
 var _all := true                   # everything has to be put down again
@@ -127,6 +131,13 @@ func _build(k: Kind) -> void:
 			for s: Array in level:
 				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
 			k.many.append(list)
+	for look in maxi(k.looks, 1):
+		var b := Kit.box(model[0], model[1], look) if k.looks > 0 else AABB(Props._vec(k.row.box[1]) - Props._vec(k.row.box[0]) * 0.5, Props._vec(k.row.box[0]))
+		k.size = maxf(k.size, maxf(b.position.length(), b.end.length()) + b.size.length() + 0.5)
+	k.bounds.resize(k.many.size())
+	for list: Array in k.many:
+		for mm: MultiMesh in list:
+			(_node[mm] as Node3D).visible = false
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -190,8 +201,9 @@ func _many(mesh: Mesh, n: int, mat: Material, shadow: bool) -> MultiMesh:
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
+	node.custom_aabb = EVERYWHERE
 	add_child(node)
+	_node[mm] = node
 	return mm
 
 
@@ -208,7 +220,11 @@ func update(delta: float, eye: Vector3) -> void:
 		var k: Kind = by_id.get(props.list[i][0])
 		if k != null and k.slot.has(i):
 			var l: Props.Live = props.live.get(i)
-			_lay(k, k.slot[i], l.body.get_global_transform_interpolated() if l != null else _still(i))
+			var xf := l.body.get_global_transform_interpolated() if l != null else _still(i)
+			_lay(k, k.slot[i], xf)
+			var list: int = k.slot[i][0]
+			if not k.bounds[list].has_point(xf.origin):      # it is on its way out of there
+				_bound(k, list, EVERYWHERE)
 	_fly(delta)
 	_spray(delta, eye)
 	Cost.end(&"things", t0)
@@ -238,10 +254,20 @@ func _lay(k: Kind, at: Array, xf: Transform3D) -> void:
 		mm.set_instance_transform(at[1], xf * k.turn)
 
 
+## Where the ones in a list are. The engine draws nothing of a list that is out of view, in the picture and in each of the
+## sun's four shadow maps.
+func _bound(k: Kind, list: int, where: AABB) -> void:
+	k.bounds[list] = where
+	for mm: MultiMesh in k.many[list]:
+		(_node[mm] as GeometryInstance3D).custom_aabb = where
+
+
 func _put_down(k: Kind, eye: Vector3) -> void:
 	var filled := PackedInt32Array()
 	filled.resize(k.many.size())
 	var lit := 0
+	var bounds: Array[AABB] = []
+	bounds.resize(k.many.size())
 	var ex := eye.x + world.offset_x
 	var ez := eye.z + world.offset_z
 	var far := k.reach * k.reach
@@ -268,6 +294,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			var off := sqrt(dx * dx + dz * dz)
 			list = _look(k, i) * 3 + (0 if off < k.near.x else (1 if off < k.near.y else 2))
 		var at := [list, filled[list]]
+		bounds[list] = AABB(xf.origin, Vector3.ZERO) if filled[list] == 0 else bounds[list].expand(xf.origin)
 		filled[list] += 1
 		_lay(k, at, xf)
 		var dark := k.pools != null and f & Props.F.LOOSE != 0
@@ -286,8 +313,12 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 	for list in k.many.size():
 		for mm: MultiMesh in k.many[list]:
 			mm.visible_instance_count = filled[list]
+			(_node[mm] as Node3D).visible = filled[list] > 0
+		if filled[list] > 0:
+			_bound(k, list, bounds[list].grow(k.size))
 	if k.pools != null:
 		k.pools.visible_instance_count = lit
+		(_node[k.pools] as Node3D).visible = lit > 0
 
 
 # -------------------------------------------------------------------------------------------------------------- pieces
