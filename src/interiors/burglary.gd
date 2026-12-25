@@ -64,6 +64,7 @@ static var table: Dictionary = {}
 
 var inside: Interiors
 var minds: Minds
+var washers: Node = null           # src/economy/washers.gd
 var residents: Residents
 var players: Players
 var holdup: Holdup
@@ -681,7 +682,12 @@ func _sell(peer: int, r: Rooms.Room) -> void:
 	var sum := 0
 	var keeps: Array = []
 	var n := 0
+	var later := 0
+	var books: bool = washers != null and washers.keeps_books(r)
 	for t: Array in _swag(peer):
+		if books and String(t[0]).contains("MARKED"):
+			later += int(washers.book(peer, r, int(t[1]), heat))
+			continue
 		var gives := offer(r, t, heat)
 		sum += gives
 		n += int(gives > 0)
@@ -692,6 +698,8 @@ func _sell(peer: int, r: Rooms.Room) -> void:
 	if n > 0:
 		Wallet.change(peer, sum, &"pawn")
 	var text := "" if n == 0 else ("SOLD FOR $%d" % sum if n == 1 else "SOLD %d FOR $%d" % [n, sum])
+	if later > 0:
+		washers.note(peer, "$%d COMES THROUGH THEIR BOOKS" % later)
 	if not keeps.is_empty():
 		var other: Rooms.Room = cash.fence_near(r.at) if cash != null else null
 		text += ("" if n == 0 else ". ") + "THEY WON'T TOUCH THE %s" % keeps[0][0] + ("" if other == null else ". ASK AT %s, %s" % [other.of.name, cash.street(other.at)])

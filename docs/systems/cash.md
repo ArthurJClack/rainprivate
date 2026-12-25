@@ -17,10 +17,20 @@
 - **Hot goods** have a word from `hot` in their name. Pawn shops don't touch them and say who might. `is_fence(room)`: some pawn
   shops and laundries have somebody in the back who pays half, less for each step of heat. Marked bills (45 % of what is in a
   time-lock safe) can't be spent, a fence takes them at 65 %.
+- **Washing it** (`src/economy/washers.gd`, part `washers`, `data/economy/washers.json`, `src/view/washers_view.gd`; test
+  `washers`, pictures `tools/shots/washers.tscn`). Every machine in a laundry is one (`row.drums` in the room's plan, from
+  pieces with `drum`). Some do other people's wash, the same ones for everybody. A free one takes, for $3:
+  - up to $2,000 of stained bills (jewelers.md): after 45 s 55 % is clean, a quarter still red, the rest pulp. Honest people who
+    see it go in know what it is;
+  - the jacket: dirt and blood come out, dye leaves a shade.
+  Whoever opens it takes it, and after three minutes the clerk clears it out.
+- **Books**: a laundry with somebody in the back doesn't pay for marked bills, it puts them through its books: 85 % (3 % less
+  per step of heat) comes into the account in eight parts, one per game hour while the shop is open. A pawn shop pays 65 % on the
+  spot. When the police read the account (`_pull`), what is still to come is frozen. Saved in `Game.state.stores.books`.
 - **Crew account**: in the Cedar app. Anybody puts in, $500 a day out without asking, more needs somebody else's yes. By
   character, in `Game.state.people.crews`, so it doesn't matter who hosts.
 - **A stake**: a job from $700 up wants 12 % down, said before you take it. It comes back with the pay, and is gone with the job.
 
 `bank_pulled` is posted when the police read an account.
 
-Not in yet: skimming or ripping out a machine, laundering (3.5). The truck that fills them: rounds.md.
+Not in yet: skimming or ripping out a machine, businesses of one's own to launder with (3.5). The truck that fills them: rounds.md.

@@ -1,0 +1,7 @@
+{
+	"_schema": "Washing machines in laundries, and what a laundry does with bills that have a number on them (src/economy/washers.gd). cost = $ a wash, run = s it takes, load = $ of stained bills in one machine at most, clean = share of them that comes out fit to spend, red = share that stays stained, the rest is pulp. coat = what a wash leaves of [dirt, blood, dye] on a jacket. dirty = from how much on it washing one is offered. wait = s until whoever works there clears out a machine nobody came back to. busy = share of the machines that do somebody else's wash while the shop is open, turn = game minutes until those are others. reach = m. books: share = of marked bills that a laundry with somebody in the back pays into one's account, heat = less for each step of heat, part = share of it in one go, least = $ in one go, every = game hours between two, while it is open.",
+	"cost": 3, "run": 45, "load": 2000, "clean": 0.55, "red": 0.25,
+	"coat": [0.0, 0.05, 0.3], "dirty": 0.15,
+	"wait": 180, "busy": 0.3, "turn": 25, "reach": 0.95,
+	"books": {"share": 0.85, "heat": 0.03, "part": 0.125, "least": 60, "every": 1.0}
+}

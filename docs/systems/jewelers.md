@@ -36,4 +36,4 @@ officer who sees it stops you (`dyed` in `data/pop/deeds.json`).
 
 Tests that count money to the dollar set `play.dye.luck = 0.0`.
 
-Not in yet: washing stained bills, trackers in the money.
+Stained bills go into a machine at a laundry: cash.md. Not in yet: trackers in the money.

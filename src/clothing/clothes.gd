@@ -539,6 +539,42 @@ func _outer(d: Dictionary, w: PackedByteArray, id: int, peer: int) -> void:
 	d.wear = Array(w)
 
 
+## Host: the jacket they have on goes somewhere else, with what is on it. As in `off`: [piece, color, pattern, dirt, blood, dye].
+func coat_off(peer: int) -> Array:
+	var d := _of(peer)
+	var w := PackedByteArray(d.wear)
+	var id := Players.id_of(peer)
+	if w[Outfit.OUTER * 3] == 0:
+		return []
+	var arm: Array = d.off
+	d.off = []
+	_outer(d, w, id, peer)
+	var coat: Array = d.off
+	d.off = arm
+	_tell(peer)
+	return coat
+
+
+## And back out of the machine, onto their back if there is nothing there.
+func coat_back(peer: int, coat: Array) -> void:
+	if coat.size() < 6:
+		return
+	var left: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/economy/washers.json")) as Dictionary).coat
+	var x := coat.duplicate()
+	for i in 3:
+		x[3 + i] = float(coat[3 + i]) * float(left[i])
+	var d := _of(peer)
+	var w := PackedByteArray(d.wear)
+	if w[Outfit.OUTER * 3] != 0:
+		(d.closet as Array).append(x.slice(0, 3))
+	else:
+		var arm: Array = d.off
+		d.off = x
+		_outer(d, w, Players.id_of(peer), peer)
+		d.off = arm
+	_tell(peer)
+
+
 func _wash(id: int, to: Array) -> void:
 	soiled[id] = PackedFloat32Array(to)
 	_share(id)

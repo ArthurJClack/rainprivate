@@ -30,7 +30,7 @@ const COVER := 2.6                 # s after which someone who isn't aimed at an
 const FILLING := 6.5               # s it takes them to empty the till
 const PRYING := 3.2                # s it takes us
 const REACH := 1.5                 # m to the register
-const WHATS := 64                  # things to touch in one store: near()
+const WHATS := 128                 # things to touch in one store: near()
 const CALM := 7.0                  # s without a robber until they lower their hands
 
 enum P { QUIET, SHOCK, FROZEN, FILL, BAG, REFUSE }

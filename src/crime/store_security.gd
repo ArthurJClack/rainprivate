@@ -97,6 +97,7 @@ var loads: Node = null
 var tempers: Node = null
 var dye: Node = null               # src/economy/dye.gd
 var cases: Node = null             # src/crime/cases.gd: glass cases
+var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var minds: Minds
 var residents: Residents
 var players: Players
@@ -450,6 +451,9 @@ func near(b: Body, p: Place) -> int:
 	var case: int = cases.near(b, p) if cases != null else 0
 	if case != 0:
 		return case
+	var drum: int = washers.near(b, p) if washers != null else 0
+	if drum != 0:
+		return drum
 	var best := 0
 	var least := 1.15
 	var list: Array = p.room.row.get("shelves", _none)
@@ -467,12 +471,16 @@ func handle(p: Place, w: int) -> Vector3:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
 		What.PAY: return p.room.spot(p.room.row.register)
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		return washers.where(p, w - int(washers.FIRST)) if w - int(washers.FIRST) < (washers.of(p) as Array).size() else p.room.at
 	if cases != null and w >= cases.FIRST:
 		return cases.where(p, w - int(cases.FIRST)) if w - int(cases.FIRST) < (cases.of(p) as Array).size() else p.room.at
 	return p.room.spot(p.room.row.shelves[w - What.SHELF]) if w - What.SHELF < (p.room.row.get("shelves", _none) as Array).size() else p.room.at
 
 
 func word(b: Body, p: Place, w: int) -> String:
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		return washers.word(b, p, w - int(washers.FIRST))
 	if cases != null and w >= cases.FIRST:
 		return cases.word(b, p, w - int(cases.FIRST))
 	if b == players.mine() and not mine.is_empty():
@@ -542,6 +550,9 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	var peer := int(found)
 	if _work.has(peer) or _dials.has(peer):
+		return
+	if washers != null and w >= washers.FIRST and p.kind == "laundry":
+		washers.use(peer, b, p, w - int(washers.FIRST))
 		return
 	if cases != null and w >= cases.FIRST:
 		cases.use(peer, b, p, w - int(cases.FIRST))

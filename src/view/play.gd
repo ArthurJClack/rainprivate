@@ -73,6 +73,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
+const WashersView := preload("res://src/view/washers_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
@@ -215,6 +216,7 @@ var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var cases: Node = null             # glass cases in shops
+var washers: Node = null           # the machines in a laundry
 var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -503,6 +505,12 @@ func _ready() -> void:
 		smoke.guns = guns
 		world.add_child(smoke)
 		dye.noted.connect(hud.story.note)
+	if washers != null:
+		var suds := WashersView.new()
+		suds.world = world
+		suds.washers = washers
+		world.add_child(suds)
+		washers.noted.connect(hud.story.note)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world

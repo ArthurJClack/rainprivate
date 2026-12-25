@@ -45,6 +45,7 @@ class Atm:
 
 static var _table: Dictionary = {}
 
+var washers: Node = null           # src/economy/washers.gd
 var players: Players
 var world: Origin
 var inside: Array = []             # Array[Rooms.Room]
@@ -416,6 +417,8 @@ func _pull() -> void:
 			if list.is_empty() and int(acc.flags) == 0:
 				continue
 			pulled += 1
+			if washers != null:
+				washers.frozen(peer)
 			if not list.is_empty() and Clock.game_s - float(list[0].t) < float(row.fresh) * HOUR:
 				police.forces[case.force].book.learn(case, {"desc": list[0].desc, "car": {}, "plates": []})
 			if int(acc.flags) > 0:
