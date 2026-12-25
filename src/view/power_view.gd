@@ -120,6 +120,11 @@ func update(delta: float, eye: Vector3) -> void:
 	elif not _near.is_empty():         # one after the other, for what others did
 		_turn = (_turn + 1) % _near.size()
 		_hang(_near[_turn])
+	if not _down.is_empty():           # put up again, maybe while nobody was near
+		var k: int = _down.keys()[Engine.get_process_frames() % _down.size()]
+		if not _is_down(k):
+			_down.erase(k)
+			_lights()
 	for i: int in props.stirring:
 		for s: Span in _by.get(i, []):
 			if s.slot >= 0:

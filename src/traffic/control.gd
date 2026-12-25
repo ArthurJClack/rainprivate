@@ -19,6 +19,7 @@ var posts: Dictionary = {}         # prop -> [node, edge], the traffic lights
 var by_node: Dictionary = {}       # node -> its posts
 var signs: Dictionary = {}         # edge * 2 + (it ends at edge.b) -> prop, the stop signs
 var stops: Dictionary = {}         # prop -> key in signs, -1: it stands for nobody
+var wooden: Dictionary = {}        # prop -> true, the power poles: nobody drives by them, but crews put them up again
 var shots: Dictionary = {}         # node -> bullets it has taken
 var _down: Dictionary = {}         # prop -> true, as of the last look
 var _keep: Dictionary = {}         # node -> state, the host's word
@@ -37,6 +38,8 @@ func setup(p_graph: Graph, p_props: Props, ways: Ways = null) -> void:
 					(by_node.get_or_add(int(arm[0]), []) as Array).append(i)
 			"stop":
 				stops[i] = -1
+			"powerpole", "powerpole_can":
+				wooden[i] = true
 	if ways != null:
 		_match(ways)
 
@@ -101,7 +104,7 @@ func stands(p: Ways.Piece) -> bool:
 ## A few times a second, on every machine: what has been knocked over since?
 func look() -> void:
 	graph.night = _night()
-	for list: Dictionary in [posts, stops]:
+	for list: Dictionary in [posts, stops, wooden]:
 		for i: int in list:
 			var is_down := (props.moved.has(i) or Game.props.has(i + 1)) and down(i)
 			if is_down == _down.has(i):
