@@ -10,11 +10,14 @@ extends RefCounted
 ##   loot    [[x, y, z, row of data/interiors/loot.json], ...]
 ##   panel   [x, y, z, face] of the alarm
 ##   look    a number that tells two layouts apart
+##   back    [x, from z, to z] of the hall from the back room to the back door, for places that have one
+##   shelves [[x, y, z], ...] where customers reach for things, camera, guard: src/crime/store_security.gd
 ##
 ## Shops: an aisle along the front, from it one down every gap between the shelves and one behind the counter, which leads on
 ## to the back room. Homes: the living room at the front, a hall from there to the back, rooms on both sides of it. So
 ## everything can be reached by construction; interiors_test walks through all of them anyway.
 
+const Rules := preload("res://src/crime/store_rules.gd")
 const PIECES := "res://data/interiors/pieces.json"
 const KITS := "res://data/interiors/kits.json"
 const WALL := 0.12
@@ -26,6 +29,11 @@ const WIDE := 22.0
 const HALL := 1.3
 const LOOT := 9                    # places worth a look, more or less
 const LEAF := 1.16                 # an opening for data/doors.json `staff_door`, `room_door`
+const PASS := 1.5                  # m wide, the hall to the back door
+const PASS_H := 2.6
+const RISE := 0.18                 # m, a step of its stairs at most,
+const RUN := 0.29                  #   and how deep they are
+const STAIRS_AT := 1.8             # m into it where they begin
 
 static var _pieces: Dictionary = {}
 static var _kits: Dictionary = {}
@@ -48,6 +56,7 @@ static func prepare() -> void:
 	if _kits.is_empty():
 		_pieces = JSON.parse_string(FileAccess.get_file_as_string(PIECES))
 		_kits = JSON.parse_string(FileAccess.get_file_as_string(KITS))
+		Rules.prepare()
 
 
 ## What kind of place that is, by its sign.
@@ -104,14 +113,16 @@ func _make(of: Dictionary) -> Dictionary:
 	_pal = _kits.palettes[which]
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
-	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": []}
+	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": []}
 	if _kit.get("dim", false):
 		_out.dim = true
-	_shell()
+	_shell(of.get("back", []))
 	if kind == "home":
 		_home(door * _m)
 	else:
 		_shop()
+		if _kit.has("till"):
+			_guarded(of, door * _m)
 	_out.look = _look
 	if kind != "home":                 # there they sit on things
 		_out.browse = (_out.browse as Array).filter(func(b: Dictionary) -> bool: return _clear(b.at[0], b.at[1]))
@@ -128,6 +139,44 @@ func _make(of: Dictionary) -> Dictionary:
 		if drop.call(_out.loot[k]):
 			_out.loot.remove_at(k)
 	return _out
+
+
+## What guards it and what customers can reach. tier: of store_rules.gd, the baker has worked it out.
+func _guarded(of: Dictionary, door: float) -> void:
+	var t := int(of.get("tier", 0))
+	_out.tier = t
+	for i in (_out.loot as Array).size():
+		if _out.loot[i][3] == "safe":
+			_out.safe = _out.loot[i].slice(0, 3)
+			_out.safe_face = _out.loot[i][4]
+			_out.loot.remove_at(i)
+			break
+	var back := -float(_out.back_at)
+	var desk: Array = _out.register
+	var id := String(of.get("id", ""))
+	if Rules.has(id, t, "recorder"):
+		var u := _w * 0.5 - 0.55
+		var at := [snappedf(u * _m, 0.01), minf(_h - 0.35, 2.75), snappedf(-back + 0.02, 0.01)]
+		var to := Vector2(float(desk[0]) - float(at[0]), float(desk[2]) - float(at[2])).lerp(Vector2(door * _m - float(at[0]), -float(at[2])), 0.35)
+		_out.camera = {"at": at, "wall": 0.0, "face": snappedf(atan2(-to.x, -to.y), 0.001), "cloud": bool(Rules.row(t).cloud)}
+		if _out.has("store"):          # on the other side of that wall, next to the door
+			_out.camera.box = [snappedf((float(_out.lane) + LEAF * 0.5 + 0.34) * _m, 0.01), 1.45, snappedf(-back - WALL - 0.09, 0.01)]
+			_out.camera.turn = PI
+		else:                          # under the counter
+			_out.camera.box = [snappedf(float(_out.lane) * _m + 0.3 * _m, 0.01), 0.75, snappedf(float(desk[2]) - 0.55, 0.01)]
+			_out.camera.turn = -PI * 0.5 * _m
+	if bool(Rules.row(t).guard):       # just inside, where they see both the door and the room
+		for u: float in [door + 1.25, door - 1.25, door + 1.7, door - 1.7, door + 0.95]:
+			if absf(u) < _w * 0.5 - 0.5 and _clear(u * _m, -0.75, 0.33):
+				_out.guard = {"at": [snappedf(u * _m, 0.01), -0.75], "face": _face("b" if absf(u) > 1.0 else "r"), "way": [[snappedf(door * _m, 0.01), -0.9]]}
+				break
+	var found: Array = []
+	for s: Array in _out.shelves:      # out in the shop, with room to stand before it
+		if float(s[2]) > -back + 0.1 and float(s[0]) * _m > float(desk[0]) * _m + 0.5 and _clear(s[3], s[4], 0.28):
+			found.append([s[0], s[1], s[2]])
+	while found.size() > 14:
+		found.remove_at(_r.randi() % found.size())
+	_out.shelves = found
 
 
 ## The things to take one can walk up to, from the door on.
@@ -180,13 +229,159 @@ func _color(n: Variant, goods: Array) -> Array:
 
 
 ## Walls and the like: inside, so any building may stand around it.
-func _shell() -> void:
+func _shell(back: Array) -> void:
 	var floor_: Array = _kit.floor
 	_box(floor_[0], Vector3(_w, 0.3, _d), Vector3(0, -0.145, -_d * 0.5), floor_[1], 0.0, true)
 	_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], 0.0, true)
 	for k: float in [-1.0, 1.0]:
 		_wall(Vector3(WALL, _h, _d), Vector3((_w * 0.5 - 0.06) * k, _h * 0.5, -_d * 0.5))
-	_wall(Vector3(_w, _h, WALL), Vector3(0, _h * 0.5, -_d + 0.06))
+	if back.is_empty():
+		_wall(Vector3(_w, _h, WALL), Vector3(0, _h * 0.5, -_d + 0.06))
+		return
+	var u := float(back[0]) * _m
+	_across(-_d + 0.06, -_w * 0.5, _w * 0.5, [[u, LEAF, "staff_door"]])
+	var lift := float(back[2]) if back.size() > 2 else 0.0
+	_out.back = [float(back[0]), -_d, -_d - float(back[1]), lift]
+	var hall := passage(float(back[0]), -_d, float(back[1]), int(_r.seed), lift)
+	for b: Array in hall.lamps:
+		_out.lamps.append((_out.boxes as Array).size())
+		_out.boxes.append(b)
+	for k: String in ["boxes", "solids", "lights"]:
+		(_out[k] as Array).append_array(hall[k])
+
+
+## The stairs in a hall `long` m deep whose back door lies `lift` m over the room: [steps, where they begin, m each goes up].
+## No steps where none are needed, -1 where they don't fit.
+static func stairs(long: float, lift: float) -> Array:
+	var n := ceili(absf(lift) / RISE - 0.01)
+	if n == 0:
+		return [0, long, 0.0]
+	return [n if STAIRS_AT + n * RUN + 1.9 <= long else -1, STAIRS_AT, lift / n]
+
+
+## How high the floor lies `d` m into that hall.
+static func level(long: float, lift: float, d: float) -> float:
+	var s := stairs(long, lift)
+	return 0.0 if d < float(s[1]) or int(s[0]) <= 0 else float(s[2]) * mini(floori((d - float(s[1])) / RUN) + 1, int(s[0]))
+
+
+## The hall from a back room at x, z out to the back wall of the building, `long` m further. In the room's own meters, the
+## same for rooms made by hand. In the hills the alley lies up to a storey over or under the street: then there are stairs.
+## The box with the phone and alarm wires hangs outside, to the right of the door.
+static func passage(x: float, z: float, long: float, seed_: int, lift: float = 0.0) -> Dictionary:
+	var out := {"boxes": [], "solids": [], "lamps": [], "lights": []}
+	var box := func(mat: String, size: Vector3, at: Vector3, c: Array, shine: float = 0.0, solid: bool = false) -> void:
+		var mid := [x + at.x, at.y, z - at.z]
+		out.boxes.append([mat, [size.x, size.y, size.z], mid, c, shine])
+		if solid:
+			out.solids.append([[size.x, size.y, size.z], mid])
+	var half := PASS * 0.5
+	var wide := PASS + WALL * 2.0
+	var s := stairs(long, lift)
+	var first := float(s[1])
+	var rise := float(s[2])
+	var last := first + int(s[0]) * RUN
+	# In stretches with a ceiling each: [from, to, lowest floor, highest floor].
+	var parts: Array = [[0.0, first, 0.0, 0.0]]
+	var k_ := 0
+	while k_ < int(s[0]):
+		var to := mini(k_ + 4, int(s[0]))
+		var y0 := rise * (k_ + 1)
+		var y1 := rise * to
+		parts.append([first + k_ * RUN, first + to * RUN, minf(y0, y1), maxf(y0, y1)])
+		k_ = to
+	if int(s[0]) > 0:
+		parts.append([last, long, lift, lift])
+	var wall: Array = [[0.42, 0.44, 0.40], [0.50, 0.46, 0.36], [0.36, 0.40, 0.44], [0.48, 0.42, 0.40]][absi(seed_) % 4]
+	var dado := [float(wall[0]) * 0.4, float(wall[1]) * 0.42, float(wall[2]) * 0.4]
+	var side := 1.0 if (seed_ / 4) % 2 == 0 else -1.0
+	for i in parts.size():
+		var p: Array = parts[i]
+		var len_ := float(p[1]) - float(p[0])
+		var mid := (float(p[0]) + float(p[1])) * 0.5
+		var low := float(p[2])
+		var over := float(p[3]) + PASS_H
+		# The ceiling reaches up to the next one, the walls down to the floor before.
+		var top := over
+		for q: int in [i - 1, i + 1]:
+			if q >= 0 and q < parts.size():
+				top = maxf(top, float(parts[q][3]) + PASS_H)
+				low = minf(low, float(parts[q][2]))
+		var steps := len_ < 4.5 * RUN and i > 0 and i < parts.size() - 1
+		if not steps:
+			box.call("concrete", Vector3(wide, 0.3, len_), Vector3(0, float(p[2]) - 0.145, mid), [0.62, 0.61, 0.58], 0.0, true)
+		box.call("inner", Vector3(wide, top - over + WALL, len_), Vector3(0, (over + top + WALL) * 0.5, mid), [0.5, 0.49, 0.46], 0.0, true)
+		for k: float in [-1.0, 1.0]:
+			box.call("inner", Vector3(WALL, top - low, len_), Vector3((half + 0.06) * k, (top + low) * 0.5, mid), wall, 2.0, true)
+			if not steps:
+				box.call("paint", Vector3(0.012, 0.9, len_ - 0.05), Vector3((half - 0.004) * k, float(p[2]) + 0.55, mid), dado)
+		# Pipes under the ceiling, and up the wall where it jumps.
+		box.call("paint", Vector3(0.09, 0.09, len_), Vector3(-side * (half - 0.14), over - 0.12, mid), [0.3, 0.12, 0.08])
+		box.call("paint", Vector3(0.05, 0.05, len_), Vector3(-side * (half - 0.27), over - 0.1, mid), [0.35, 0.33, 0.3])
+		if i > 0:
+			var was := float(parts[i - 1][3]) + PASS_H
+			if absf(was - over) > 0.05:
+				var at_ := float(p[0]) + (-0.06 if was > over else 0.06)
+				box.call("paint", Vector3(0.09, absf(was - over), 0.09), Vector3(-side * (half - 0.14), (was + over) * 0.5 - 0.12, at_), [0.3, 0.12, 0.08])
+				box.call("paint", Vector3(0.05, absf(was - over), 0.05), Vector3(-side * (half - 0.27), (was + over) * 0.5 - 0.1, at_), [0.35, 0.33, 0.3])
+		for j in floori(len_ / 2.4):
+			box.call("paint", Vector3(0.42, 0.03, 0.05), Vector3(-side * (half - 0.2), over - 0.05, float(p[0]) + 1.2 + j * 2.4), [0.16, 0.16, 0.16])
+	for i in int(s[0]):
+		var y := rise * (i + 1)
+		var under := minf(y, y - rise) - 0.3
+		var zs := first + (i + 0.5) * RUN
+		box.call("concrete", Vector3(PASS, y - under, RUN), Vector3(0, (y + under) * 0.5, zs), [0.56, 0.55, 0.52], 0.0, true)
+		box.call("paint", Vector3(PASS - 0.02, 0.012, 0.05), Vector3(0, y + 0.002, zs + (RUN * 0.5 - 0.03) * (-1.0 if rise > 0.0 else 1.0)), [0.5, 0.36, 0.03])
+	# A meter, an extinguisher, a mop and what nobody has thrown out yet, all along one side.
+	box.call("paint", Vector3(0.12, 0.6, 0.4), Vector3(-side * (half - 0.06), 1.45, 1.3), [0.24, 0.27, 0.26])
+	box.call("paint", Vector3(0.03, 0.14, 0.14), Vector3(-side * (half - 0.13), 1.55, 1.3), [0.55, 0.55, 0.5])
+	box.call("paint", Vector3(0.14, 0.46, 0.14), Vector3(side * (half - 0.09), 1.0, 0.8), [0.42, 0.03, 0.02])
+	box.call("paint", Vector3(0.05, 0.1, 0.06), Vector3(side * (half - 0.09), 1.27, 0.8), [0.03, 0.03, 0.03])
+	var at := 2.0 if int(s[0]) == 0 else last + 0.9
+	var n := absi(seed_) / 8
+	while at < long - 2.2:
+		match n % 5:
+			0:                         # flattened cartons against the wall
+				box.call("paint", Vector3(0.14, 0.9, 0.9), Vector3(side * (half - 0.1), lift + 0.46, at), [0.36, 0.24, 0.13])
+				box.call("paint", Vector3(0.06, 0.7, 1.1), Vector3(side * (half - 0.21), lift + 0.36, at + 0.15), [0.42, 0.29, 0.17])
+			1:                         # crates of empties
+				for k in 2 + n % 2:
+					box.call("paint", Vector3(0.34, 0.27, 0.46), Vector3(side * (half - 0.19), lift + 0.145 + 0.28 * k, at), [[0.05, 0.12, 0.3], [0.32, 0.05, 0.03], [0.4, 0.3, 0.05]][(n + k) % 3], 0.0, true)
+			2:                         # a bucket and a mop
+				box.call("paint", Vector3(0.3, 0.32, 0.34), Vector3(side * (half - 0.18), lift + 0.17, at), [0.55, 0.42, 0.04])
+				box.call("planks", Vector3(0.03, 1.4, 0.03), Vector3(side * (half - 0.08), lift + 0.9, at + 0.05), [0.8, 0.65, 0.45])
+			3:                         # a board with keys and shifts
+				box.call("planks", Vector3(0.03, 0.5, 0.8), Vector3(side * (half - 0.02), lift + 1.5, at), [0.9, 0.7, 0.5])
+				for k in 3:
+					box.call("paint", Vector3(0.012, 0.2, 0.15), Vector3(side * (half - 0.04), lift + 1.5 + 0.05 * (k % 2), at - 0.24 + 0.24 * k), [0.6, 0.59, 0.53])
+			4:
+				box.call("paint", Vector3(0.3, 0.1, 0.3), Vector3(side * (half - 0.2), lift + 0.055, at), [0.05, 0.05, 0.05])
+		n = n / 5 + 3 + n % 7
+		at += 2.7
+	box.call("glow", Vector3(0.34, 0.14, 0.04), Vector3(0, lift + 2.36, long - 0.05), [0.9, 0.06, 0.03], 1.8)
+	var lit: Array = [long * 0.25, long * 0.75]
+	if int(s[0]) > 0:
+		lit = [first * 0.6, (last + long) * 0.5]
+		if int(s[0]) > 8:
+			lit.append(first + (floori(int(s[0]) / 8.0) * 4 + 2) * RUN)
+	for zl: float in lit:
+		var over := 0.0
+		for p: Array in parts:
+			if zl >= float(p[0]) and zl <= float(p[1]):
+				over = float(p[3]) + PASS_H
+		out.lamps.append(["glow", [0.18, 0.05, 1.0], [x, over - 0.03, z - zl], [0.95, 1.0, 0.86], 2.4])
+		out.lights.append([x, over - 0.5, z - zl])
+	var wires := Vector3(-1.15, lift + 1.35, long + 0.09)
+	box.call("paint", Vector3(0.36, 0.52, 0.16), wires, [0.2, 0.22, 0.2])
+	box.call("paint", Vector3(0.05, 1.5, 0.05), wires + Vector3(0.08, 1.0, -0.02), [0.13, 0.13, 0.13])
+	box.call("paint", Vector3(0.05, 1.1, 0.05), wires + Vector3(-0.08, -0.8, -0.02), [0.13, 0.13, 0.13])
+	box.call("paint", Vector3(0.12, 0.06, 0.01), wires + Vector3(0, 0.14, 0.085), [0.5, 0.42, 0.05])
+	return out
+
+
+## Where that box is, seen from the hall's row.back: [x, y, z, the way it looks].
+static func wires(back: Array) -> Array:
+	return [float(back[0]) - 1.15, float(back[3]) + 1.35, float(back[2]) - 0.17, PI]
 
 
 func _wall(size: Vector3, at: Vector3) -> void:
@@ -244,9 +439,14 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it
 		_out.solids.append([[s.z if swap else s.x, tall, s.x if swap else s.z], [snappedf(u * _m, 0.001), tall * 0.5, z]])
+	if _out.kind != "home" and (row.has("goods") or row.has("shelf")) and s.y > 0.8:
+		for k: float in ([1.0, -1.0] if piece in ["gondola", "table_goods", "bookcase_low", "record_bin", "rail"] else [1.0]):
+			var at := b * Vector3(0.0, minf(s.y * 0.72, 1.25), (s.z * 0.5) * k)
+			var out := b * Vector3(0.0, 0.0, (s.z * 0.5 + 0.5) * k)
+			_out.shelves.append([snappedf((u + at.x) * _m, 0.01), snappedf(at.y, 0.01), snappedf(z + at.z, 0.01), (u + out.x) * _m, z + out.z])
 	for l: Array in row.get("loot", []):
 		var at := b * Vector3(l[0], l[1], l[2])
-		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]])
+		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]] + ([snappedf(turn * (_m if swap else 1.0), 0.001)] if l[3] == "safe" else []))
 	for k: String in ["sit", "sleep"] if _out.kind == "home" else []:
 		if row.has(k):
 			var at := b * Vector3(row[k][0], 0.0, row[k][1])
@@ -381,12 +581,23 @@ func _shop() -> void:
 	u = cu + cs.z * 0.5 + 0.55
 	_out.browse.append({"at": [snappedf(u * _m, 0.01), mid], "face": _face("l"), "way": [[snappedf(u * _m, 0.01), -0.9]]})
 	_lamps(left, right, 0.0, back, 3)
+	_out.back_at = back
+	_out.lane = lane
+	if store > 0.0:
+		_out.store = store
 	_out.panel = [snappedf((lane + LEAF * 0.5 + 0.22) * _m, 0.01), 1.45, back + 0.03, 0.0]
 	if store > 0.0:
 		_across(back - WALL * 0.5, left, right, [[lane, LEAF, "staff_door"]])
 		var stuff: Array = ["safe"] if _kit.has("till") else ["file_cabinet"]
 		stuff.append_array(_mix(["cartons", "shelf_wall", "crates", "file_cabinet"], ["workbench", "washer"], _w))
-		_line(stuff, left + (0.0 if _r.randf() < 0.5 else 1.2), right, -_d + WALL, "f")
+		var keep: Array = []
+		if _out.has("back"):
+			var u_ := float(_out.back[0]) * _m
+			keep = [[u_ - 0.72, u_ + 0.72]]
+			if left + _size(stuff[0]).x + 0.05 > u_ - 0.72:       # that one has to fit in
+				_line([stuff.pop_front()], u_ + 0.75, right, -_d + WALL, "f")
+				keep[0][1] = u_ + 0.8 + 0.9
+		_line(stuff, left + (0.0 if _r.randf() < 0.5 or not keep.is_empty() else 1.2), right, -_d + WALL, "f", keep)
 		_lamps(left, right, back, -_d, 1)
 	elif _kit.has("till"):             # under the counter
 		_out.loot.append([snappedf(lane * _m, 0.01), 0.5, mid + 0.4, "safe"])

@@ -20,6 +20,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
+const Rules := preload("res://src/crime/store_rules.gd")
 const Aliases := preload("res://src/identity/aliases.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -53,6 +54,7 @@ var minds: Minds
 var tempers: Tempers
 var security: Security
 var burglary: Burglary = null
+var vault: Node = null             # src/crime/store_security.gd: the keys of a shop
 var police: Node = null
 var weather: Node = null
 var tries: Dictionary = {}         # host: peer -> Try
@@ -396,6 +398,10 @@ func _take(peer: int, l: Life, what: String) -> void:
 		"phone":
 			_swag(peer, "%s'S PHONE" % _first(o.name), _worth(o, "phone"))
 			it.day = _day_of(o)
+			var shop: Dictionary = vault.keys_of(o.slot) if vault != null else {}
+			if not shop.is_empty() and vault.code(shop.place) != "" and Rules.share(shop.place.id, "phone%d" % o.id) < 0.5:
+				it.day.append("A NOTE: ALARM %s" % vault.code(shop.place))
+				vault.learn(peer, shop.place, "code", "THE CODE IS %s" % vault.code(shop.place))
 			note(peer, "%s'S PHONE" % _first(o.name))
 		"keys":
 			var said: Array = []
@@ -412,6 +418,10 @@ func _take(peer: int, l: Life, what: String) -> void:
 				said.append("%s, %s" % [String(Models.row(c.model).name).to_upper(), _way(l.at, c.at)])
 			it.home = o.home
 			it.leaf = _leaf(o.home)
+			var shop: Dictionary = vault.keys_of(o.slot) if vault != null else {}
+			if not shop.is_empty():
+				it.leaves = shop.leaves
+				said.append("THE SHOP: " + minds.talk.place(o.work).to_upper())
 			if o.home >= 0:
 				said.append("HOME: " + minds.talk.place(o.home).to_upper())
 			it.day = said
@@ -470,7 +480,10 @@ static func _hour(h: float) -> String:
 
 
 func _tell(peer: int) -> void:
-	var homes: Array = loot(peer).filter(func(i: Dictionary) -> bool: return i.k == "keys" and int(i.get("leaf", -1)) >= 0).map(func(i: Dictionary) -> int: return int(i.leaf))
+	var homes: Array = []
+	for i: Dictionary in loot(peer):
+		if i.k == "keys":
+			homes.append_array(([i.leaf] if int(i.get("leaf", -1)) >= 0 else []) + (i.get("leaves", []) as Array))
 	if players.bodies.has(peer):
 		_hand(players.bodies[peer], homes)
 	if peer == Net.my_peer() or Net.is_ready(peer):

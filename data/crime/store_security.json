@@ -1,0 +1,42 @@
+{
+	"_schema": "How shops guard themselves (src/crime/store_rules.gd has the arithmetic, src/crime/store_security.gd the rest). kinds = [share of them that are medium, share that are high] by the kind of shop in data/interiors/kits.json; districts = added to both. tiers, low / medium / high: recorder = share that has a camera inside at all, cloud = its pictures leave the shop as they are taken, wipe = s to clear or unplug what the recorder has, pins = how many the lock of the back door has, s = how long the needle takes across, wide = how much of its way is green, alarm = share that has one, siren = whether it makes noise, call = s from then until somebody hears of it (null: nobody but the neighbors), line = s after the wires are cut until somebody is sent to have a look (null: nobody notices), cut = s it takes to cut them, code = how many digits, panel = s to type or guess, guard = one stands inside while it is open, tags = things from this price on beep at the door (0: nothing does), safe = its row in safes. faster = what a district's call time is multiplied by. safes: name, dial = numbers to find (0: a plain lock to pry), s and wide of the needle, slip = numbers lost with a miss, pry / drill = s it takes, loud = noise a second of prying or drilling (a jog is 0.45), wait = s of its time lock after it is dialed, stays = s it can be opened for then, blast = [least, most] share of the money that survives a charge, day = $ that go into it for every hour the shop is open, most = $ it ever holds. charge = s its fuse burns, power. bank = days between two trips to the bank, at = hour of it. found = s after opening time until somebody sees what happened. case = m and s one has to look at something to remember it. watch = m from which one can read a code off somebody's fingers. shelves = [what, $] a customer can take, by kind. carry = things one can have in hand. seen = how well a clerk has to see it to be sure. runs = how brave a guard or clerk has to be to come after us.",
+	"kinds": {
+		"grocer": [0.45, 0.0], "books": [0.15, 0.0], "records": [0.3, 0.0], "liquor": [0.65, 0.12], "pawn": [0.45, 0.5], "clothes": [0.45, 0.06], "laundry": [0.1, 0.0], "pharmacy": [0.5, 0.42],
+		"photo": [0.55, 0.22], "tools": [0.45, 0.05], "shop": [0.35, 0.05], "bakery": [0.2, 0.0], "diner": [0.35, 0.0], "bar": [0.45, 0.06], "hotel": [0.5, 0.42]
+	},
+	"districts": {"ph_downtown": [0.05, 0.1], "ph_old_mill": [-0.12, -0.05], "ph_waterfront": [-0.05, 0.0], "gv_town": [-0.1, -0.08], "ph_northgate": [0.05, 0.03], "ph_stadiums": [0.0, 0.05]},
+	"tiers": [
+		{"name": "LOW", "recorder": 0.5, "cloud": false, "wipe": 5.0, "pins": 1, "s": 1.5, "wide": 0.17, "alarm": 0.3, "siren": true, "call": null, "line": null, "cut": 5.0, "code": 0, "panel": 4.0, "guard": false, "tags": 0, "safe": "lockbox"},
+		{"name": "MEDIUM", "recorder": 1.0, "cloud": false, "wipe": 7.0, "pins": 2, "s": 1.25, "wide": 0.13, "alarm": 1.0, "siren": true, "call": [35, 50], "line": null, "cut": 8.0, "code": 3, "panel": 6.0, "guard": false, "tags": 60, "safe": "drop"},
+		{"name": "HIGH", "recorder": 1.0, "cloud": true, "wipe": 7.0, "pins": 3, "s": 1.05, "wide": 0.11, "alarm": 1.0, "siren": false, "call": [60, 90], "line": 240, "cut": 12.0, "code": 4, "panel": 8.0, "guard": true, "tags": 30, "safe": "timed"}
+	],
+	"faster": {"ph_downtown": 0.8, "ph_old_mill": 1.25, "gv_town": 1.4},
+	"safes": {
+		"lockbox": {"name": "LOCKBOX", "dial": 0, "s": 1.4, "wide": 0.14, "slip": 0, "pry": 11.0, "drill": 9.0, "loud": 0.25, "wait": 0, "stays": 0, "blast": [0.15, 0.4], "day": 9, "most": 420},
+		"drop": {"name": "DROP SAFE", "dial": 3, "s": 1.7, "wide": 0.12, "slip": 1, "pry": 0, "drill": 38.0, "loud": 0.55, "wait": 0, "stays": 0, "blast": [0.35, 0.6], "day": 34, "most": 1900},
+		"timed": {"name": "TIME-LOCK SAFE", "dial": 4, "s": 1.5, "wide": 0.10, "slip": 2, "pry": 0, "drill": 70.0, "loud": 0.55, "wait": 120, "stays": 60, "blast": [0.35, 0.6], "day": 72, "most": 4600}
+	},
+	"charge": {"fuse": 7.0, "power": 0.55},
+	"bank": 3, "at": 10.0, "found": 25.0,
+	"case": [7.5, 0.7],
+	"watch": 2.6,
+	"carry": 6, "seen": 0.22, "runs": 0.62,
+	"shelves": {
+		"grocer": [["CANNED PEACHES", 3], ["CEREAL", 5], ["COFFEE TIN", 11], ["SODA SIX-PACK", 6], ["BATTERIES", 9], ["RAZOR BLADES", 18], ["COLD CUTS", 8]],
+		"books": [["PAPERBACK", 8], ["ATLAS", 34], ["COOKBOOK", 27], ["FIRST EDITION", 140], ["FIELD GUIDE", 19], ["COMIC", 4]],
+		"records": [["LP", 22], ["SINGLE", 6], ["BOX SET", 85], ["GUITAR STRINGS", 12], ["HEADPHONES", 64], ["RARE PRESSING", 160]],
+		"liquor": [["RYE", 32], ["RED WINE", 18], ["TWELVE YEAR SCOTCH", 88], ["CARTON OF SMOKES", 74], ["CHEWING TOBACCO", 9], ["LIGHTER", 5]],
+		"pawn": [["WATCH", 145], ["CAMERA", 190], ["GOLD RING", 260], ["HARMONICA", 24], ["POCKET KNIFE", 38], ["BINOCULARS", 72]],
+		"clothes": [["SOCKS", 9], ["BELT", 34], ["SILK TIE", 48], ["LEATHER GLOVES", 66], ["CASHMERE SCARF", 120], ["SUNGLASSES", 58]],
+		"laundry": [["SOAP", 4], ["DRYER SHEETS", 5], ["SOMEBODY'S SHIRT", 14]],
+		"pharmacy": [["ASPIRIN", 7], ["COUGH SYRUP", 11], ["PERFUME", 78], ["VITAMINS", 24], ["TEST KIT", 32], ["SHAMPOO", 8]],
+		"photo": [["FILM", 14], ["LENS FILTER", 42], ["CAMERA", 230], ["FLASH", 95], ["TRIPOD", 68], ["ALBUM", 16]],
+		"tools": [["PLIERS", 17], ["POWER DRILL", 118], ["PADLOCK", 21], ["FISHING REEL", 84], ["HEADLAMP", 36], ["BOX OF SCREWS", 6]],
+		"shop": [["MUG", 9], ["CANDLE", 14], ["TOY BOAT", 26], ["POSTCARDS", 3], ["CLOCK", 58], ["UMBRELLA", 22]],
+		"bakery": [["CINNAMON ROLL", 5], ["LOAF OF BREAD", 7], ["BAG OF BEANS", 16]],
+		"diner": [["PIE", 6], ["DINER MUG", 12]],
+		"bar": [["SNACK MIX", 4], ["BOTTLE OF RYE", 38]],
+		"hotel": [["SOUVENIR SPOON", 9], ["NEWSPAPER", 2]],
+		"corner_store": [["GUM", 2], ["CHIPS", 4], ["COLD BREW", 5], ["BATTERIES", 9], ["MAP", 7], ["RAZOR BLADES", 18]]
+	}
+}

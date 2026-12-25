@@ -363,6 +363,11 @@ func _fight(l: Life, foe: int, how: How) -> bool:
 	return residents.strays.lead(l.one.id, mind, fires)
 
 
+## After somebody who runs off with something. false: they can't, or too many are at it already.
+func chase(l: Life, foe: int) -> bool:
+	return _fight(l, foe, How.CHASE)
+
+
 func _enough(r: Row, line_: String = "") -> Cmd:
 	r.how = How.NONE
 	rows.erase(r.l)

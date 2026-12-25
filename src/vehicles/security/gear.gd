@@ -7,6 +7,8 @@ const PRO := 2
 const RELAY := 4
 const SWEEPER := 8
 const PHONE := 16
+const DRILL := 32                  # for safes: src/crime/store_security.gd
+const CHARGE := 64
 const QUARTERS := 4                # a tracker comes out in that many pulls
 const SLACK := 0.08                # s: the host and the player's machine may differ that much
 

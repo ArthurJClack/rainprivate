@@ -1,0 +1,44 @@
+# Store security (2.19)
+
+Every shop can be robbed, loud or quiet. How hard that is follows from what it sells, where it stands and who owns it.
+
+- `data/crime/store_security.json` has all the numbers, its `_schema` says what they mean. `src/crime/store_rules.gd` works out from them and a shop's id: its tier
+  (low, medium, high), whether it has an alarm or a recorder, its code this week, what is in the safe by now, the day of its bank run. Static and without the Game, so
+  the baker, the plans of the rooms and the host all come to the same answer.
+- `src/crime/store_security.gd` is the part `vault` of the district, host only for the rules. It has a `Place` for each of `holdup.stores`.
+
+| | low | medium | high |
+|---|---|---|---|
+| back door | 1 pin | 2 pins | 3 pins |
+| camera | half of them, recorder in the back | recorder in the back | dome, pictures go to the cloud |
+| alarm | some, a siren | siren, 3 digits | silent, 4 digits, somebody is called after 60 to 90 s |
+| safe | lockbox: pry it | drop safe: 3 numbers | time lock: 4 numbers, then 2 minutes, then it stays open for one |
+| people | a clerk | a clerk | a guard inside the door |
+
+## Quiet
+1. **Case it** while it is open. Looking at a camera, the panel, the safe, the back door or the wires for a moment writes them down in the Jotter, an app on the phone.
+2. **The back door**: hold the button, let go on the green, once per pin (`Body.pins`, `_dials`). Or the keys of somebody who works there (docs/systems/pockets.md).
+3. **The alarm**: a switch, or a code: read off their fingers as they open or lock up, on the phone of somebody who works there, or given away at gunpoint. Or cut the box
+   beside the back door: then nothing is counted and nothing gets to the cloud, but an alarm company notices a dead line after four minutes.
+4. **The recorder**: clear it. What a cloud camera has seen is gone for good, so cut its line or unplug it before it sees you.
+5. **The safe**: the dial (the same needle), a drill (loud, jams, can be left running), or a charge (a wall of noise, and part of the money burns).
+
+What is left behind (`Place.trace`: till, safe, shelf, wires, search) is found shortly after they open up again. Then the police hear of a burglary, with whatever the
+tape shows. A clean quiet job leaves them with nothing to go by.
+
+## Loud
+docs/systems/holdup.md, and while one player keeps the clerk busy another can work the safe. A guard tells people to put a gun away, and draws their own if it stays out.
+
+## While it is open
+Customers can take things off the shelves (`basket`), and pay for them, or not. Whoever saw it says so at the door, shouts, calls or comes running. A gate beeps in shops
+with tags. The back is for staff.
+
+## Back doors
+In the hills the alley lies up to a storey over or under the street. `Buildings._hall_of` puts the door where the paving is, `Plan.passage` builds stairs in the hall behind it, and
+`Room.floor_at(z)` / `Room.spot([x, z])` know how high the floor is there. `Room.back` = [x, from z, to z, how far up the door is].
+
+**Online**: `vault` (one shop's state) goes out when it changes; `vault_know`, `vault_has` and the dial only to who they are about. The host judges the needle. State is in `stores.vaults`.
+
+**Test**: `python tools/run_tests.py store` (parts: `-- only rules quiet tape watched loud looks code shelves guard guest`). Pictures: `res://tools/shots/heist.tscn`.
+
+**Not yet**: a jeweler, shops that are open all night (nobody covers 24 hours), an alarm in the corner store.

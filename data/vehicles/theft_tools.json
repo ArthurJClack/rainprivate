@@ -1,11 +1,13 @@
 {
-	"_schema": "Gadgets for modern cars (src/vehicles/security/theft.gd), sold at the garage. gear: name, price, bit (its place in Body.gear, never change one), sold = cars one must have brought before the garage trusts one with it, s = seconds it takes. Cloners: to = the best lock tier it can do, beeps = how often one has to let go of the button in time, window = s to do it in. relay: from = the lock tier that has a key that talks, reach = m from the car within which the owner's key must be. jam = s a car's system stays locked after a miss. scan: s to hold the phone on a car, reach in m. call: s your own car takes at least, m it covers in a second, most = s at most. locked_away = game hours a car of yours can stand open before somebody might take it, and risk = the chance each hour after that.",
+	"_schema": "Gadgets for modern cars (src/vehicles/security/theft.gd), sold at the garage. gear: name, price, bit (its place in Body.gear, never change one), sold = cars one must have brought before the garage trusts one with it, s = seconds it takes. Cloners: to = the best lock tier it can do, beeps = how often one has to let go of the button in time, window = s to do it in. relay: from = the lock tier that has a key that talks, reach = m from the car within which the owner's key must be. drill and charge are for safes (data/crime/store_security.json); a charge is gone once it is used. jam = s a car's system stays locked after a miss. scan: s to hold the phone on a car, reach in m. call: s your own car takes at least, m it covers in a second, most = s at most. locked_away = game hours a car of yours can stand open before somebody might take it, and risk = the chance each hour after that.",
 	"gear": {
 		"cloner": {"name": "KEY CLONER", "price": 650, "bit": 1, "sold": 0, "s": 8.0, "to": 3, "beeps": 3, "window": 0.7},
 		"cloner_pro": {"name": "PRO KEY CLONER", "price": 2600, "bit": 2, "sold": 3, "s": 10.0, "to": 4, "beeps": 4, "window": 0.55},
 		"relay": {"name": "RELAY BOX", "price": 1900, "bit": 4, "sold": 2, "s": 4.0, "from": 3, "reach": 45.0},
 		"sweeper": {"name": "TRACKER SWEEPER", "price": 380, "bit": 8, "sold": 0, "s": 1.0, "reach": 5.0},
-		"phone": {"name": "APP CUTTER", "price": 1400, "bit": 16, "sold": 3, "s": 8.0}
+		"phone": {"name": "APP CUTTER", "price": 1400, "bit": 16, "sold": 3, "s": 8.0},
+		"drill": {"name": "DRILL FOR SAFES", "price": 480, "bit": 32, "sold": 0, "s": 1.0},
+		"charge": {"name": "SHAPED CHARGE", "price": 350, "bit": 64, "sold": 1, "s": 1.0}
 	},
 	"jam": 600.0,
 	"scan": {"s": 1.0, "reach": 14.0},

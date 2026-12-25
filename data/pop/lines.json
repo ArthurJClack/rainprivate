@@ -81,5 +81,13 @@
 	"till_freeze": ["...", "I... I can't...", "Oh god. Oh god."],
 	"till_no": ["No.", "Not today. Get out of my store.", "You picked the wrong place."],
 	"till_done": ["That's all of it. Just go.", "It's in the bag. Please leave.", "There. Take it and go."],
-	"till_gun": ["Drop it!", "I warned you!", "Get out! Get OUT!"]
+	"till_gun": ["Drop it!", "I warned you!", "Get out! Get OUT!"],
+	"robbed": ["Oh no. Oh no no no. We've been robbed.", "Somebody was in here last night!", "It's all gone. Look at this."],
+	"racket": ["What is that noise?", "Is somebody drilling back there?", "Do you hear that?"],
+	"sold": ["Thanks. Come again.", "There you go.", "That's everything? Good.", "Have a good one."],
+	"thief": ["Hey! You didn't pay for that!", "Stop! Thief!", "Get back here with that!", "That's not yours!"],
+	"pay_first": ["The register is over here.", "You going to pay for that?", "I can ring you up here."],
+	"staff_only": ["Hey, that's staff only back there.", "You can't be back here.", "Customers stay out front, please."],
+	"put_away": ["Put that thing away or leave.", "No guns in here. Out.", "Easy. Put it away."],
+	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."]
 }

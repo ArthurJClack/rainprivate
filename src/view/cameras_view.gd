@@ -34,14 +34,23 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	position = world.from_world(0.0, 0.0, 0.0)       # what is in here has world coordinates
 	var by := {K.SHOP: [], K.CLOUD: [], K.READER: []}
+	var domes: Array = []
 	for c in cameras.list:
-		(by[c.kind] as Array).append(c)
+		(by[c.kind] as Array if not c.cloud else domes).append(c)
 		_states.append(-1)
 	_shops = _many(by[K.SHOP], _bracket())
 	var boxes := {}                    # two cameras may share one
-	for c: Cameras.Cam in by[K.SHOP]:
-		boxes[c.box] = c.turn
-	var mm_ := _many(by[K.SHOP].slice(0, boxes.size()), _recorder()).multimesh
+	var indoors: Array = []
+	for c: Cameras.Cam in by[K.SHOP] + domes:
+		if c.box_turn == INF:
+			boxes[c.box] = c.turn
+		else:
+			indoors.append(c)
+	_many(domes, _eyeball())
+	var low := _many(indoors, _recorder(false)).multimesh
+	for i in indoors.size():
+		low.set_instance_transform(i, Transform3D(Basis(Vector3.UP, indoors[i].box_turn), indoors[i].box))
+	var mm_ := _many(by[K.SHOP].slice(0, boxes.size()), _recorder(true)).multimesh
 	for i in boxes.size():
 		mm_.set_instance_transform(i, Transform3D(Basis(Vector3.UP, boxes.values()[i]), boxes.keys()[i]))
 	_many(by[K.CLOUD], _dome())
@@ -99,14 +108,28 @@ static func _bracket() -> ArrayMesh:
 
 
 ## The gray box its wire runs into, a small window with the time in its door.
-static func _recorder() -> ArrayMesh:
+static func _recorder(piped: bool) -> ArrayMesh:
 	var t := SurfaceTool.new()
 	t.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Pursuit._block(t, Vector3(0.3, 0.4, 0.14), Vector3.ZERO, GRAY)
 	Pursuit._block(t, Vector3(0.26, 0.36, 0.02), Vector3(0, 0, 0.075), PALE)
 	Pursuit._block(t, Vector3(0.14, 0.05, 0.02), Vector3(0, 0.1, 0.082), DARK)
 	Pursuit._block(t, Vector3(0.025, 0.07, 0.03), Vector3(0.1, -0.04, 0.09), DARK)
-	Pursuit._block(t, Vector3(0.03, 1.1, 0.03), Vector3(0, 0.75, -0.04), GRAY)
+	if piped:
+		Pursuit._block(t, Vector3(0.03, 1.1, 0.03), Vector3(0, 0.75, -0.04), GRAY)
+	t.generate_normals()
+	return t.commit()
+
+
+## The kind that sends its pictures away: a small ball on an arm.
+static func _eyeball() -> ArrayMesh:
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Pursuit._block(t, Vector3(0.14, 0.14, 0.03), Vector3(0, 0, 0.015), PALE)
+	Pursuit._block(t, Vector3(0.05, 0.05, 0.26), Vector3(0, 0, 0.14), PALE)
+	Pursuit._block(t, Vector3(0.18, 0.07, 0.18), Vector3(0, -0.05, 0.25), PALE)
+	Pursuit._block(t, Vector3(0.14, 0.07, 0.14), Vector3(0, -0.115, 0.25), DARK)
+	Pursuit._block(t, Vector3(0.08, 0.04, 0.08), Vector3(0, -0.165, 0.25), DARK)
 	t.generate_normals()
 	return t.commit()
 

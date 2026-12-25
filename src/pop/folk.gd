@@ -213,7 +213,10 @@ func _jobs() -> void:
 				to = minf(to, from + long * 2.0 - 0.5)
 			# One that is open for longer takes two, when there are enough people.
 			hours[i] = Vector2(from, minf(to, from + long))
-			places.append([float(row.rank) + r.randf(), i, row, Vector2(from, minf(to, from + long))])
+			var rank := float(row.rank) + r.randf()
+			places.append([rank, i, row, Vector2(from, minf(to, from + long))])
+			if bool((walks.doors[i] as Dictionary).get("guard", false)):       # hired right after whoever they watch over
+				places.append([rank + 0.0001, i, _table.guard, Vector2(from, minf(to, from + long))])
 			if to - from > long + 3.0:
 				places.append([1.5 + r.randf(), i, row, Vector2(maxf(to - long, from + long - 0.5), to)])
 	places.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -230,6 +233,9 @@ func _jobs() -> void:
 			o.job = p[2]
 			o.shift = p[3]
 			o.title = o.job.title[r.randi() % (o.job.title as Array).size()]
+			if o.job.get("guard", false):   # nobody hires a timid one
+				o.traits.brave = maxf(float(o.traits.brave), 0.6)
+				o.traits.calm = maxf(float(o.traits.calm), 0.5)
 			if not staff.has(o.work):
 				staff[o.work] = []
 			(staff[o.work] as Array).append(k)
