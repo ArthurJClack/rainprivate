@@ -98,6 +98,8 @@ func commit() -> Array:
 				for xf: Transform3D in xforms:
 					for part: Array in c.parts:
 						add(part[0], cls, part[1], xf)
+						if part[0] == &"foliage":
+							_own_seed(cls, (part[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), xf.origin)
 				continue
 			var buf := PackedFloat32Array()
 			for xf: Transform3D in xforms:
@@ -112,6 +114,15 @@ func commit() -> Array:
 		if not surfaces.is_empty():
 			out.append({"surfaces": surfaces, "reach": REACH[cls], "margin": MARGIN[cls], "multi": PackedFloat32Array()})
 	return out
+
+
+## A plant that is merged loses the place it stands at, and with it what makes it unlike the next one: UV2.y keeps it.
+func _own_seed(cls: int, n: int, at: Vector3) -> void:
+	var w: PackedVector2Array = _slots[cls][&"foliage"].w
+	var salt := 0.01 + 0.98 * fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 437.585, 1.0)
+	for i in range(w.size() - n, w.size()):
+		w[i].y = salt
+	_slots[cls][&"foliage"].w = w
 
 
 ## Everything collected so far, into a checksum. A repeated thing counts by its name: its shape is code (Baker.VERSION).
