@@ -2,6 +2,9 @@ extends RefCounted
 ## The symbols of the gunsmith (src/ui/smithy.gd), drawn with lines: one for each place on a gun, each number and each
 ## ready-made kit, and the rounds and triggers, which have no shape of their own on the gun. All on a field of 28 by 28.
 
+const Look := preload("res://src/ui/look.gd")
+const TALL := 1.5                  # the font's size for a capital as high as h
+
 
 static func draw(c: CanvasItem, what: String, r: Rect2, ink: Color) -> void:
 	var u := r.size.x / 28.0
@@ -172,3 +175,23 @@ static func _round(c: CanvasItem, mid: Vector2, h: float, brass: Color, tip: Col
 		c.draw_circle(Vector2(mid.x, y + h * 0.12), w * 0.2, Color(0.02, 0.03, 0.03, tip.a))
 	elif id == "armor_piercing":
 		c.draw_line(Vector2(mid.x, y + h * 0.1), Vector2(mid.x, y + h * 0.38), Color(1, 1, 1, tip.a), w * 0.16)
+
+
+# --------------------------------------------------------------------------------------------- words and button caps
+
+
+## p: the top left corner of a capital h high.
+static func text(c: CanvasItem, p: Vector2, t: String, h: float, col: Color) -> void:
+	c.draw_string(Look.FONT, p + Vector2(0, h * 1.02), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * TALL), col)
+
+
+static func wide(t: String, h: float) -> float:
+	return Look.wide(t, h * TALL)
+
+
+## Behind the letter of a button.
+static func cap(c: CanvasItem, box: Rect2, k: float, a: float) -> void:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(Look.INK, a)
+	s.set_corner_radius_all(int(4.0 * k))
+	c.draw_style_box(s, box)
