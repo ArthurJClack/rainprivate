@@ -7,7 +7,7 @@
 		"bar": {"label": "BARS", "uses": ["bar"], "words": []},
 		"clothes": {"label": "CLOTHES", "uses": ["shop"], "words": ["OUTFITTERS", "TAILOR", "SHOES", "SEWING", "SUPPLY", "HARDWARE"]},
 		"grocer": {"label": "GROCERIES", "uses": ["shop"], "words": ["GROCERY", "CORNER", "LIQUOR"]},
-		"pharmacy": {"label": "PHARMACIES", "uses": ["shop"], "words": ["PHARMACY"]},
+		"hospital": {"label": "HOSPITALS", "uses": ["shop"], "words": ["HOSPITAL"]}, "jail": {"label": "THE JAIL", "uses": ["shop"], "words": ["JAIL"]}, "pharmacy": {"label": "PHARMACIES", "uses": ["shop"], "words": ["PHARMACY"]},
 		"pawn": {"label": "PAWN SHOPS", "uses": ["shop"], "words": ["PAWN"]},
 		"guns": {"label": "GUN STORES", "uses": ["shop"], "words": ["ARMS", "GUNWORKS"]},
 		"bank": {"label": "BANKS", "uses": ["offices"], "words": ["FEDERAL", "TRUST"]},

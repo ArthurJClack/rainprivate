@@ -42,6 +42,7 @@ behind the city police's door (`3_3_e_0`), one on each map: a kit like any shop'
 - The keys hang behind the desk: with the clerk gone or their hands up (holdup.gd) one can take them, once, and open cells with them until one is `out.far` away,
   down or arrested. Whoever comes out runs (`residents._flee`) and is wanted for what they did (`lifecycle.offences`), the police hear of a `breakout` and look for whoever
   was seen doing it. Those without bail always pay (`out.pays`), the rest if they are honest.
+- src/view/jail_view.gd draws the doors in the bars and swings one when the host opens that cell (`jail.opened`, `beds[k].door`: its hinge and its other side).
 - Residents who like a player (`writes`) send one text from their cell.
 - `police.searched(id, guns, level)`: the guns an arrest takes wait at the desk for `things.keeps` days, for a fee, unless the case was `things.level` or worse.
   What there is no free slot for stays there. Players come out at that door anyway.

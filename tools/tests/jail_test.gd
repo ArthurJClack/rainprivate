@@ -242,6 +242,8 @@ func _breaks() -> void:
 	check(me.prompt() == "OPEN THE CELL", "at the bars: \"%s\"" % me.prompt())
 	await _tap()
 	await _until(func() -> bool: return l.away == "" and l.fled, 8.0)
+	var bars: Node3D = play.world.get_node("JailView")
+	check(bars.doors.size() == (p.room.row.beds as Array).size() and not bars._going.is_empty(), "%d doors, one of them open" % bars.doors.size())
 	check(l.away == "" and l.fled and l.scared > 0.0 and not jail.cells.has(l), "out, and running: %s" % [lines.slice(-1)])
 	check(play.lifecycle.offences.has(l), "still wanted for what they did")
 	await _until(func() -> bool: return play.police.cases().size() > 0, 18.0)
@@ -326,7 +328,7 @@ func _guest_sees() -> void:
 	check(int(x.held) >= 3, "the guest sees %d people behind bars" % int(x.held))
 	check(String(x.asked).begins_with("BAIL "), "is offered \"%s\"" % x.asked)
 	check(bool(x.told) and Wallet.has(2) == 1500 - Jail.bail("petty") and jail.count.bailed == before + 1, "and pays $%d" % (1500 - Wallet.has(2)))
-	check(String(x.cell) == "OPEN THE CELL" and jail.count.out == was + 1, "with the keys they open one, too: \"%s\"" % x.cell)
+	check(String(x.cell) == "OPEN THE CELL" and jail.count.out == was + 1 and bool(x.swung), "with the keys they open one, too: \"%s\"" % x.cell)
 
 
 func _guest() -> void:
@@ -338,7 +340,7 @@ func _guest() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 45.0)
 	_find()
 	_parts()
-	var x := {"held": 0, "asked": "", "told": false, "cell": ""}
+	var x := {"held": 0, "asked": "", "told": false, "cell": "", "swung": false}
 	var p := jail.place
 	await _until(func() -> bool: return inside.at(me.at()) != null and inside.at(me.at()).ready, 30.0)
 	await _until(func() -> bool:
@@ -365,6 +367,7 @@ func _guest() -> void:
 			await _face(p.room.spot(c.up) + Vector3.UP * 1.2)
 	await _until(func() -> bool: return me.prompt() == "OPEN THE CELL", 5.0)
 	x.cell = me.prompt()
+	jail.opened.connect(func(_k: int) -> void: x.swung = true)
 	await _tap()
 	await _wait(1.0)
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
