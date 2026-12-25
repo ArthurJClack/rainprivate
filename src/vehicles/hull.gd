@@ -31,9 +31,10 @@ static func top(s: Dictionary, z: float) -> float:
 	return lerpf(float(deck[1]), float(s.tail), clampf(inverse_lerp(float(deck[0]), float(s.back), z), 0.0, 1.0))
 
 
-## The car somebody with their feet at `at` (world) lies on or against: {vel, up: m from them to the top of it, side: the
-## way to its nearer edge} or {vel, out: the way out of it}; {} = none.
-static func under(rows: Array, at: Vector3) -> Dictionary:
+## The car somebody with their feet at `at` (world) lies on or against: {row, vel, up: m from them to the top of it, side: the
+## way to its nearer edge} or {row, vel, out: the way out of it}; {} = none.
+## over: m above it that still count.
+static func under(rows: Array, at: Vector3, over: float = 0.06) -> Dictionary:
 	for r: Object in rows:
 		if (r.at as Vector3).distance_squared_to(at) > 49.0 or Models.bike(r.model):
 			continue
@@ -47,9 +48,9 @@ static func under(rows: Array, at: Vector3) -> Dictionary:
 			continue
 		var h := p.y + float(s.ride)
 		var high := top(s, clampf(p.z, float(s.nose), float(s.back)))
-		var vel: Vector3 = r.vel
+		var vel: Vector3 = (r.vel as Vector3) + (r.spin as Vector3).cross(at - (r.at as Vector3))
 		var rising := h > LOW
-		if h > high + 0.06 or h < -1.0 or not rising:
+		if h > high + over or h < -1.0 or not rising:
 			continue
 		if high - h > REACH:
 			var nose := p.z - (float(s.nose) - LONG)
@@ -60,8 +61,8 @@ static func under(rows: Array, at: Vector3) -> Dictionary:
 				out = Vector3(0, 0, -1)
 			elif tail < side:
 				out = Vector3(0, 0, 1)
-			return {"vel": vel, "out": xf.basis * out}
-		return {"vel": vel, "up": high - h, "side": xf.basis * Vector3(signf(p.x) if absf(p.x) > 0.02 else 1.0, 0, 0)}
+			return {"row": r, "vel": vel, "out": xf.basis * out}
+		return {"row": r, "vel": vel, "up": high - h, "side": xf.basis * Vector3(signf(p.x) if absf(p.x) > 0.02 else 1.0, 0, 0)}
 	return {}
 
 

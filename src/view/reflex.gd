@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ##   flail    in the air: arms go round, legs run on nothing
 ##   brace    the ground comes closer: hands first, chin on the chest if it comes from behind
+##   cling    on a car that drives: arms spread over the sheet metal, belly down
 ##   curl     tumbling along: arms over the head, knees up
 ##   clutch   lying there: a hand on what hurts
 
@@ -11,6 +12,7 @@ const FLAIL := 0.15                # share of the way a point goes in a step
 const BRACE := 0.17
 const CURL := 0.09
 const CLUTCH := 0.07
+const CLING := 0.16
 const DYING := 2.6                 # s until the hand lets go
 
 ## Where it hurts, by zone: [point, and one more to hold between] of Ragdoll.P
@@ -28,6 +30,9 @@ static func act(d: RefCounted) -> void:
 	var hips: Vector3 = p[P.HIPS]
 	var v: Vector3 = d.speed_of(P.HIPS)
 	var clear: float = d.clearance(P.NECK)
+	if d.alive and d.rides.length() > 2.0:
+		_cling(d, p, t, CLING)
+		return
 	if d.lying < 0.08 and clear > 0.75:
 		if d.age > 0.12 and (v.y < -1.0 or clear > 1.9):
 			_flail(d, p, t, FLAIL * life)
@@ -70,6 +75,23 @@ static func _brace(d: RefCounted, p: PackedVector3Array, t: Basis, v: Vector3, c
 			_go(d, d.P.WR_L + side, to, k)
 	if not face_down:                  # on the back: the head stays off the ground
 		_go(d, d.P.HEAD, neck + t * Vector3(0, 0.15, -0.15), k)
+
+
+## Belly to the metal, hands and feet apart. up: out of the car.
+static func _cling(d: RefCounted, p: PackedVector3Array, t: Basis, k: float) -> void:
+	var up := Vector3.UP
+	var ahead := (t.y - up * t.y.dot(up)).normalized()
+	var right := ahead.cross(up)
+	var neck := p[d.P.NECK]
+	var hips := p[d.P.HIPS]
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_go(d, d.P.SH_L + side, neck + right * s * 0.185 - ahead * 0.07, k * 0.7)
+		_go(d, d.P.HP_L + side, hips + right * s * 0.095, k * 0.7)
+		_go(d, d.P.WR_L + side, neck + right * s * 0.42 + ahead * 0.3 - up * 0.1, k)
+		_go(d, d.P.KN_L + side, hips + right * s * 0.3 - ahead * 0.28 - up * 0.04, k * 0.6)
+		_go(d, d.P.AN_L + side, hips + right * s * (0.3 + 0.05 * sin(d.age * 5.0 + side * 2.0)) - ahead * 0.68, k * 0.6)
+	_go(d, d.P.HEAD, neck + ahead * 0.16 + up * 0.09, k)
 
 
 static func _curl(d: RefCounted, p: PackedVector3Array, t: Basis, k: float) -> void:
