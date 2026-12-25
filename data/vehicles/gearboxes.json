@@ -8,5 +8,5 @@
 		"twin_clutch": {"name": "6-speed, twin clutch", "up": [0.28, 2.1], "back": [0.62, 0.88], "up_s": [0.1, 0.08], "down_s": [0.14, 0.1], "think": 0.1, "dip": 0.0, "cut": 0.0, "lock": [9, 0.0, 0.0], "coast": 0, "lift": 2.0, "brake": 0.5, "bump": 0.0}
 	},
 	"kinds": {"auto": "electronic", "dct": "twin_clutch"},
-	"cars": {"marquess": "electronic", "patrol": "police", "timberline": "four_speed", "packmule": "four_speed", "overlook": "electronic", "cityworks": "heavy", "hookline": "heavy", "longliner": "heavy", "lifeline": "police"}
+	"cars": {"marquess": "electronic", "patrol": "police", "patrol_suv": "police", "patrol_slick": "police", "timberline": "four_speed", "packmule": "four_speed", "overlook": "electronic", "cityworks": "heavy", "hookline": "heavy", "longliner": "heavy", "lifeline": "police"}
 }

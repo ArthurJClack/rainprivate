@@ -50,6 +50,7 @@ const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
 const OUT := 99.0                  # stun of someone who won't get up by themselves
 const RISE_FOR := 1.15             # s from the ground to the feet
+const HURTS := 2.1                 # times that for somebody close to dead
 const GET_IN := 1.15               # s from the street to the seat
 const GET_OUT := 0.95
 const TUG_FOR := 0.95              # s it takes to pull a driver out
@@ -97,6 +98,8 @@ var landed := 0.0                  # m/s this step's landing had, 0 = none; the 
 var chill := 0.0                   # 0 .. 1: how cold they are; breath comes back slower. These four from src/clothing/clothes.gd
 var grip := 1.0                    # of the shoes, 1 = plain ones
 var quiet := 1.0                   # how loud their steps are, the same way
+var back_two := ""                 # and the other one, if there are two
+var hip := false                   # a pistol at the belt that their clothes don't cover
 var back := ""                     # the long gun everybody can see on their back
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var rides: Object = null           # the cars around: src/vehicles/cars.gd
@@ -113,6 +116,7 @@ var boots: Object = null           # the trunks around: src/smuggling/loads.gd
 var care: Object = null            # wheels to change, plates to take, pumps: src/vehicles/life/life.gd
 var nooks: Object = null           # holes to dig, loose bricks: src/items/stashes.gd
 var fuel: Object = null            # what is spilled and burns: src/world/liquids.gd
+var rack: Object = null            # long guns in their own trunk: src/items/gunrack.gd
 var home: Object = null            # bed and locker: src/home/safehouse.gd
 var spoils: Object = null          # drawers, safes, alarm panels: src/interiors/burglary.gd
 var latch: Dictionary = {}         # front doors whose key we have, and
@@ -299,6 +303,7 @@ func step(c: Cmd) -> void:
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
 	if hands & Cmd.H.SLING and boots != null:
 		_sling()
 	if drags != 0:                     # no hand left for anything else
@@ -365,6 +370,7 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	elif mode == Mode.BREAK:
 		_let_be()
 	mode = Mode.DOWN
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING      # what it did to their speed is in there already
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
 	velocity = (velocity + push).limit_length(THROWN)
@@ -408,7 +414,7 @@ func _lie() -> void:
 
 
 func _get_up() -> void:
-	way_t = minf(way_t + DT / RISE_FOR, 1.0)
+	way_t = minf(way_t + DT / (RISE_FOR * lerpf(HURTS, 1.0, smoothstep(15.0, 65.0, health)) * (1.0 if legs > 0.95 else 1.25)), 1.0)
 	velocity.x *= 0.8
 	velocity.z *= 0.8
 	velocity.y -= GRAVITY * DT
@@ -565,6 +571,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		mode = Mode.GROUND
 		_air = 0.0
 		velocity.y = 0.0
+		if Tumble.aboard(self):
+			return false
 	else:
 		_air = minf(_air + DT, 9.0)
 		if mode == Mode.GROUND and stance == Stance.CROUCH and not sprint and holds == 0 and Moves.lower(self, before, going):
@@ -785,6 +793,10 @@ func _use() -> bool:
 			_work_on({"id": o_.car, "seat": o_.do}, Task.CARE)
 			_set_stance(Stance.CROUCH if bool(care.call(&"low", int(o_.do))) else Stance.STAND)
 		return true
+	var shelf := int(rack.call(&"near", self)) if rack != null else 0
+	if shelf != 0:
+		rack.call(&"use", self, shelf)
+		return true
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		boots.call(&"use", self, car)
@@ -896,12 +908,17 @@ func _in_reach() -> int:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	if mode == Mode.DOWN:
+		return "HOLD ON" if Tumble.could_hang(self) else ""
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name
 	var o_ := _care()
 	if not o_.is_empty():
 		return String(o_.text)
+	var shelf := int(rack.call(&"near", self)) if rack != null else 0
+	if shelf != 0:
+		return String(rack.call(&"word", self, shelf))
 	var car := int(boots.call(&"near", self)) if boots != null else 0
 	if car != 0:
 		return String(boots.call(&"word", self, car))
@@ -954,6 +971,8 @@ func prompt() -> String:
 func choices() -> Array:
 	var out: Array = []
 	var say := prompt()
+	if mode == Mode.DOWN:
+		return [{"act": "use", "text": say, "hold": true, "at": Vector3.INF}] if say != "" else []
 	if say != "":
 		var where := Vector3.INF
 		var thing := _in_reach()
@@ -967,6 +986,8 @@ func choices() -> Array:
 			where = bug.at
 		elif not o_.is_empty():
 			where = o_.at
+		elif rack != null and int(rack.call(&"near", self)) != 0:
+			where = rack.call(&"handle", int(rack.call(&"near", self)))
 		elif car != 0:
 			where = boots.call(&"handle", car)
 		elif nook != 0:

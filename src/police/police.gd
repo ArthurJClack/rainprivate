@@ -89,6 +89,8 @@ var players: Players
 var combat: Combat
 var minds: Minds
 var residents: Residents
+var social: Node = null            # src/pop/social.gd: small things a word settles, and guns that show
+var intent: Node = null            # src/combat/intent.gd: what being shot at does to officers
 var cash: Node = null              # src/economy/cash.gd: what they had on them
 var identity: Node = null         # src/identity/identity.gd: who they think somebody is
 var life: Node = null              # src/vehicles/life/life.gd
@@ -466,12 +468,14 @@ func _watch() -> void:
 			if c == null:
 				c = _pick_out(u.force, id, b, how, d)
 				if c != null:
-					_say(e, "stop" if c.level < 3 else "gun")
+					_say(e, "gun_away" if c.what == "long_gun" and c.level == 1 else ("stop" if c.level < 3 else "gun"))
 			if c == null:
 				if o == null and u.state in [S.BEAT, S.POST]:
 					stops.look(u, peer, b, d)
 				continue
 			_spot(c, id, b, how, d)
+			if social != null and social.put_away(c, id, b, o):
+				continue
 			_assign(u, c)
 			if d < least:
 				least = d
@@ -496,6 +500,8 @@ func _pick_out(f: Force, id: int, b: Body, how: float, d: float) -> Case:
 			return c
 	if gun and d < 30.0:
 		return _witness(f, "gun_out", id, b, b.at(), 0, how)
+	if social != null and how > 0.12 and social.minded(id, b, d):
+		return _witness(f, "long_gun", id, b, b.at(), 0, how)
 	if identity != null:
 		identity.seen(f, says)
 	var old := f.book.on_file(says, car, tag)
@@ -599,11 +605,21 @@ func hold(o: Officer, t: Dictionary, dt: float) -> void:
 	if int(_held.get(id, -1)) == _step or b.mode != Body.Mode.DOWN and Vector2(b.velocity.x, b.velocity.z).length() > 1.4:
 		return
 	_held[id] = _step
+	var case: Case = (o.unit as Unit).case
+	if social != null and case != null and Minds.is_player(id) and social.small(case):
+		social.check(o, id, b, case, dt * 0.5)
+		return
 	if not _cuff.has(id):
 		_say([null, o], "cuff")
 	_cuff[id] = float(_cuff.get(id, 0.0)) + dt * 0.5
 	if float(_cuff[id]) >= float(row_of(o).cuff):
 		_arrest(id, b, (o.unit as Unit).force)
+
+
+## One of ours has had enough of somebody.
+func catch_at(o: Officer, what: String, id: int, b: Body) -> void:
+	var u: Unit = o.unit
+	_assign(u, _witness(u.force, what, id, b, b.at(), 0, 1.0))
 
 
 func tackle(o: Officer, t: Dictionary) -> void:
@@ -816,11 +832,11 @@ func about(peer: int) -> Array:
 				continue
 			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "mask": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
 			var w := Memory.wearing(c.desc).trim_prefix("a ").trim_prefix("an ") if k == "top" else String(c.desc[k]) if k != "face" and k != "beard" else ""
-			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat)])
+			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat), k])
 		if not c.car.is_empty():
-			list.append([Radio.car_words(c.car), c.car == car])
+			list.append([Radio.car_words(c.car), c.car == car, "car"])
 		if not c.plates.is_empty():
-			list.append(["plate " + String(c.plates[-1]), c.plates.has(tag)])
+			list.append(["plate " + String(c.plates[-1]), c.plates.has(tag), "plate"])
 		var what := String((_lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " ")))
 		out.append([String(f.row.short), c.level, list, what if c.from == "" else "%s, from %s" % [what, c.from], _helps(f, c, id, b, car, tag), c.desc.get("face", 0) == int(Clothes.look(id).says.face)])
 	out.sort_custom(func(x: Array, y: Array) -> bool: return int(x[1]) > int(y[1]))

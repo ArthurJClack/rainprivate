@@ -52,6 +52,7 @@ func _go() -> void:
 	_center()
 	_shifts()
 	_old_save()
+	Clock.tick.disconnect(play.tempers._tick)      # nobody who is bumped into knocks us out while we wait
 	await _deputy()
 	Game.to_menu()
 	await get_tree().process_frame

@@ -99,7 +99,7 @@ static func row(id: String) -> Dictionary:
 
 static func spec(id: String) -> Dictionary:
 	if not _specs.has(id):
-		_specs[id] = BikeSpec.build(row(id)) if bike(id) else TrailerSpec.build(row(id)) if trailer(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
+		_specs[id] = BikeSpec.build(row(id)) if bike(id) else TrailerSpec.build(row(id)) if trailer(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % String(row(id).get("spec", id))))
 	return _specs[id]
 
 

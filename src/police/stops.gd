@@ -368,6 +368,10 @@ func _holds(car: int) -> bool:
 func seize(car: int) -> String:
 	var worst := 0
 	var what := ""
+	var r: Cars.Row = police.cars.rows.get(car)
+	if r != null and r.life.has("rack"):      # the guns in the trunk go too
+		r.life.erase("rack")
+		police.cars._keep(r)
 	if police.loads == null:
 		return what
 	if police.loads.bodies.has(car):   # nothing else in there matters after that

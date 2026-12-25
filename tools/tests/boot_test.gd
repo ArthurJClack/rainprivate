@@ -2,6 +2,8 @@ extends "res://tools/tests/test_base.gd"
 ## The project boots, the menu opens, its pages and settings work, and it closes.
 
 const Cost := preload("res://src/core/cost.gd")
+const Options := preload("res://src/ui/options.gd")
+const Controls := preload("res://src/view/controls.gd")
 const Menu := preload("res://src/ui/menu.gd")
 
 
@@ -19,16 +21,25 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(Time.get_ticks_msec() - t0 < 2000, "the menu opens in under 2 s")
 	check(menu.size.x >= 1280.0 and menu._back.size == menu.size, "the menu and its backdrop fill the screen (%s)" % menu.size)
+	var seen := {}
+	for p: Array in Options.PAGES:
+		menu.open(StringName(String(p[0])))
+		for i in menu.rows().size():
+			menu.pick = i
+			var key := String((menu.rows()[i] as Array)[0])
+			if key.contains("/"):
+				seen[key] = true
+				var before: Variant = Settings.value(key)
+				menu.change(-1)
+				check(Settings.value(key) != before, "left changes %s" % key)
+				Settings.put(key, before)
+			if key.contains("/") or key.begins_with("key:"):
+				check(Menu.value_text(key) != "", "%s shows a value" % key)
+		menu.choose()
+		check(menu.page == &"options", "BACK goes back from %s" % p[1])
+	check(seen.size() > 20, "%d options" % seen.size())
+	_keys()
 	menu.open(&"options")
-	for i in menu.rows().size():
-		menu.pick = i
-		var key := String((menu.rows()[i] as Array)[0])
-		if key.contains("/"):
-			var before: Variant = Settings.value(key)
-			menu.change(-1)
-			check(Settings.value(key) != before, "left changes %s" % key)
-			Settings.put(key, before)
-			check(Menu.value_text(key) != "", "%s shows a value" % key)
 	menu.pick = menu.rows().size() - 1
 	menu.choose()
 	check(menu.page == &"main", "BACK goes back")
@@ -62,3 +73,17 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(not is_instance_valid(menu), "the menu closes")
 	done("BOOT")
+
+
+## A key goes somewhere else and comes back.
+func _keys() -> void:
+	Controls.prepare()
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_KP_5
+	e.pressed = true
+	check(Options.take("key:jump", e) and Controls.name_of("jump") == "KP 5", "jump goes on another key (%s)" % Controls.name_of("jump"))
+	check(e.is_action(&"p_jump"), "and that key jumps")
+	e = InputEventKey.new()
+	e.physical_keycode = KEY_BACKSPACE
+	e.pressed = true
+	check(Options.take("key:jump", e) and Controls.name_of("jump") == "SPACE", "backspace gives the old one back")

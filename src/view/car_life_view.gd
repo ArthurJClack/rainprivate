@@ -53,7 +53,7 @@ func _ready() -> void:
 	_plates.visible_instance_count = 0
 	_many(_plates)
 	for i in WORDS:
-		_labels.append(_label(0.00178, 48, Color(0.05, 0.10, 0.20)))
+		_labels.append(_label(0.00140, 48, Color(0.05, 0.10, 0.20)))
 	for i in 2:
 		var l := _label(0.0022, 40, Color(0.75, 1.0, 0.72))
 		l.shaded = false

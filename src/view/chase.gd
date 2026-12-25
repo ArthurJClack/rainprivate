@@ -49,7 +49,7 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	_aim = Vector2(controls.yaw, controls.pitch)
 	cam.blend = 1.0 if first else 0.0
 	cam.shake *= exp(-9.0 * delta)
-	var wobble := Basis(Vector3.BACK, sin(cam.shake * 31.0) * cam.shake * 0.014) * Basis(Vector3.RIGHT, sin(cam.shake * 23.0) * cam.shake * 0.010)
+	var wobble := Basis(Vector3.BACK, sin(cam.shake * 31.0) * cam.shake * 0.014 * float(Settings.value("video/sway"))) * Basis(Vector3.RIGHT, sin(cam.shake * 23.0) * cam.shake * 0.010 * float(Settings.value("video/sway")))
 	if first:
 		var at: Vector3 = (Models.seats(model)[seat] as Dictionary).at
 		var eye := Vector3(0, EYE, -0.04)
@@ -65,7 +65,7 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 		var look := angle_difference(car_yaw, controls.yaw) + (PI * 0.93 if back else 0.0)
 		cam.basis = held * Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, controls.pitch) * wobble
 		cam.position = xf * (at + eye + _shift)
-		cam.fov = lerpf(cam.fov, Eyes.FOV + 6.0, e.call(10.0))
+		cam.fov = lerpf(cam.fov, float(Settings.value("video/fov")) + 6.0, e.call(10.0))
 		return
 	_v = vel
 	var s: Dictionary = Models.row(model).shape
@@ -86,4 +86,4 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	var room := cam._clear(pivot, cam.basis.z * want).length()
 	_far = room if room < _far or _far == 0.0 else lerpf(_far, room, e.call(4.0 + 8.0 * out))
 	cam.position = pivot + cam.basis.z * _far
-	cam.fov = lerpf(cam.fov, Eyes.FOV - 6.0 + 16.0 * smoothstep(8.0, 55.0, speed), e.call(5.0))
+	cam.fov = lerpf(cam.fov, float(Settings.value("video/fov")) - 6.0 + 16.0 * smoothstep(8.0, 55.0, speed), e.call(5.0))
