@@ -386,7 +386,7 @@ func near(b: Body, reach: float = REACH) -> int:
 	for r: Cars.Row in cars.near_:
 		if r.at.distance_squared_to(at) > 25.0 or r.trip != null or r.npc or r.vel.length() > 0.7 or Basis(r.q).y.y < 0.5:
 			continue
-		if b.holds == 0 and (not manifest.has(r.id) or closed.has(r.id)):
+		if b.holds == 0 and (not manifest.has(r.id) or closed.has(r.id)) or int(r.life.get("seal", 0)) == 1:      # seal: src/economy/rounds.gd
 			continue
 		if r.sec & Lock.LOCKED and not b.keys.has(r.id) and not in_the_open(r.model):
 			continue

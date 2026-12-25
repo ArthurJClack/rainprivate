@@ -31,6 +31,7 @@ var _quick: Array = []             # [from, to, color, width, s left]: what was 
 var _offs: Dictionary = {}         # shooter -> from where bullets start to where the muzzle is
 var _lights: Array[OmniLight3D] = []
 var _l_next := 0
+var _wisp := 0.0                   # s to the next breath of smoke
 var _flashes: Array = []           # [person or null, place, direction, size, s left]
 var _on_ground: Dictionary = {}    # drop number -> node
 var _dummies: Dictionary = {}      # id -> Person
@@ -133,7 +134,14 @@ func _shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: 
 	if String(g.mode) in ["semi", "auto"]:
 		var right := rays[0].cross(Vector3.UP).normalized()
 		var brass := Color(0.45, 0.28, 0.08, 1.0) if String(g.caliber) != "12ga" else Color(0.3, 0.02, 0.02, 1.0)
-		_bit(start - rays[0] * 0.3, right * _dice.randf_range(1.6, 2.6) + Vector3.UP * _dice.randf_range(1.2, 2.2), 0.022, 0.0, 0.9, brass, 0.15, 1.0)
+		var out := start - rays[0] * 0.3
+		var floor_ := -INF
+		if p != null and p.rig != null and p.rig.visible:      # ours: out of its own port, onto the ground
+			out = p.rig.global_transform * p.rig.port() - global_position
+			right = p.rig.global_basis.x.normalized()
+			var g_ := impacts._ground(out)
+			floor_ = (g_.position as Vector3).y if not g_.is_empty() else -INF
+		_bit(out, right * _dice.randf_range(1.6, 2.6) + Vector3.UP * _dice.randf_range(1.2, 2.2), 0.022, 0.0, 0.9 if floor_ == -INF else 6.0, brass, 0.15, 1.0, floor_)
 
 
 func _swung(id: int, _gun: String) -> void:
@@ -245,10 +253,25 @@ func update(delta: float) -> void:
 			l.light_energy *= exp(-delta * 38.0)
 			l.visible = l.light_energy > 0.1
 	impacts.update(delta)
+	_smoke(delta)
 	_ground_guns()
 	_pose_dummies(delta)
 	_listen_to_hands()
 	Cost.end(&"gun_view", t0)
+
+
+## A barrel that has worked hard smokes for a while after it stops.
+func _smoke(delta: float) -> void:
+	var own := people.own()
+	if own == null or own.rig == null or not own.rig.visible or own.rig.heat < 0.3 or own.rig.rested() < 0.12:
+		return
+	_wisp -= delta
+	if _wisp > 0.0:
+		return
+	_wisp = 0.05
+	var hot: float = smoothstep(0.3, 0.9, own.rig.heat)
+	var at := own.rig.global_transform * own.rig.mouth() - global_position
+	_bit(at, Vector3.UP * 0.22 + _any() * 0.05, 0.012, 0.10, _dice.randf_range(0.7, 1.3), Color(0.42, 0.42, 0.43, 0.22 * hot), 0.0, -0.05)
 
 
 ## Bullets in the air as streaks, and flashes as three crossed blades.

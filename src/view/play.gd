@@ -179,6 +179,7 @@ var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
 var cash: Node = null              # cash machines and money on the ground
+var rounds: Node = null            # the armored truck
 var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -394,6 +395,7 @@ func _ready() -> void:
 		safes.world = world
 		safes.vault = vault
 		safes.guns = guns
+		safes.rounds = rounds
 		world.add_child(safes)
 	if town != null:
 		signals = Signals.new()
@@ -1172,6 +1174,7 @@ func _doing(me: Body) -> Dictionary:
 	if cash != null and ground:
 		var there: int = cash.near(me)
 		add.call("atm", there > 0 and there < cash.MONEY)
+		add.call("armored", there >= cash.TRUCK)
 		add.call("rich", phone != null and int(phone.money) > 2500)
 	if vault != null:
 		add.call("basket", not vault.basket.is_empty())
@@ -1224,6 +1227,10 @@ func _pick_from_board(me: Body) -> void:
 		if Controls.hit("say_%d" % (i + 1)):
 			vault.ask(String(more[i][0]))
 			return
+	more = rounds.more() if rounds != null else []
+	if not more.is_empty() and Controls.hit("say_1"):
+		rounds.ask(String(more[0][0]))
+		return
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
@@ -1437,6 +1444,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
+	if more.is_empty() and rounds != null:
+		more = rounds.more()
 	for i in more.size():
 		list.append({"act": "say_%d" % (i + 1), "text": more[i][1], "hold": false, "at": Vector2.INF})
 	prompts.tell(delta, list)

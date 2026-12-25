@@ -8,7 +8,6 @@ const Kit := preload("res://src/combat/kit.gd")
 const Guns := preload("res://src/combat/guns.gd")
 const GunMesh := preload("res://src/view/gun_mesh.gd")
 const GunRig := preload("res://src/view/gun_rig.gd")
-const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
 const Marks := preload("res://src/ui/gun_marks.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -423,7 +422,7 @@ func _draw_spots(k: float, a: float) -> void:
 	if _what() == "zero":
 		var t := "%d M" % int(Kit.zero(gun, kit, float(Guns._base[gun].zero)))
 		var h := 26.0 * k
-		VFont.draw(self, Vector2(size.x * 0.5 - VFont.width(t, h) * 0.5, size.y - 152.0 * k), t, h, Color(Look.INK, a), 2.6 * k)
+		Marks.text(self, Vector2(size.x * 0.5 - Marks.wide(t, h) * 0.5, size.y - 152.0 * k), t, h, Color(Look.INK, a))
 
 
 func _draw_tiles(k: float, a: float) -> void:
@@ -511,7 +510,7 @@ func _draw_numbers(k: float, a: float) -> void:
 		if absf(now - was) > 0.004:
 			draw_rect(Rect2(bar.position.x + bar.size.x * minf(now, was), bar.position.y, bar.size.x * absf(now - was), bar.size.y), Color(Look.GO, a) if now > was else Color(Look.LOW, 0.55 * a))
 		draw_rect(Rect2(bar.position.x + bar.size.x * was - 0.7 * k, bar.position.y - 3.0 * k, 1.4 * k, bar.size.y + 6.0 * k), Color(Look.INK, 0.8 * a))
-		VFont.draw(self, Vector2(bar.end.x + 12.0 * k, y + 6.0 * k), row[1], 11.0 * k, Color(Look.INK, a), 1.4 * k)
+		Marks.text(self, Vector2(bar.end.x + 12.0 * k, y + 6.0 * k), row[1], 11.0 * k, Color(Look.INK, a))
 		y += 34.0 * k
 
 
@@ -531,9 +530,9 @@ static func _numbers(g: Dictionary, own: Dictionary) -> Array:
 
 
 func _cap(t: String, p: Vector2, k: float, a: float) -> float:
-	var w := maxf(18.0 * k, VFont.width(t, 9.0 * k) + 10.0 * k)
-	draw_rect(Rect2(p, Vector2(w, 18.0 * k)), Color(Look.INK, a))
-	VFont.draw(self, p + Vector2((w - VFont.width(t, 9.0 * k)) * 0.5, 4.8 * k), t, 9.0 * k, Color(0.05, 0.07, 0.08, a), 1.5 * k)
+	var w := maxf(18.0 * k, Marks.wide(t, 9.0 * k) + 10.0 * k)
+	Marks.cap(self, Rect2(p, Vector2(w, 18.0 * k)), k, a)
+	Marks.text(self, p + Vector2((w - Marks.wide(t, 9.0 * k)) * 0.5, 4.8 * k), t, 9.0 * k, Color(0.05, 0.07, 0.08, a))
 	return w
 
 
@@ -547,7 +546,7 @@ func _draw_keys(k: float, a: float) -> void:
 		if _slides():
 			list.append([["Q", "E"] if not Controls.pad else ["LB", "RB"], "Slide"])
 		list.append([["RMB"] if not Controls.pad else ["LT"], "Sights"])
-		list.append([["T"] if not Controls.pad else ["B"], "Done"])
+		list.append([[Prompts.cap("smith", false)] if not Controls.pad else ["B"], "Done"])
 	elif _rig.scope() and (_rig.g.sight.mags as Array).size() > 1:
 		list.append([["WHEEL"], "%dx" % int(_rig.times())])
 		a = 1.0
@@ -559,10 +558,10 @@ func _draw_keys(k: float, a: float) -> void:
 			for c: String in item[0]:
 				if pass_ == 1:
 					_cap(c, Vector2(x, size.y - 38.0 * k), k, a)
-				x += maxf(18.0 * k, VFont.width(c, 9.0 * k) + 10.0 * k) + 4.0 * k
+				x += maxf(18.0 * k, Marks.wide(c, 9.0 * k) + 10.0 * k) + 4.0 * k
 			if item[1] != "":
 				if pass_ == 1:
-					VFont.draw(self, Vector2(x + 4.0 * k, size.y - 34.0 * k), String(item[1]).to_upper(), 10.0 * k, Color(Look.INK, 0.9 * a), 1.3 * k)
-				x += VFont.width(String(item[1]).to_upper(), 10.0 * k) + 4.0 * k
+					Marks.text(self, Vector2(x + 4.0 * k, size.y - 34.0 * k), String(item[1]), 10.0 * k, Color(Look.INK, 0.9 * a))
+				x += Marks.wide(String(item[1]), 10.0 * k) + 4.0 * k
 			x += 22.0 * k
 		w = x - from - 22.0 * k
