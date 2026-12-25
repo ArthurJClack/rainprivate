@@ -38,6 +38,9 @@ const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const ShopSigns := preload("res://src/view/shop_signs.gd")
+const Social := preload("res://src/pop/social.gd")
+const Intent := preload("res://src/combat/intent.gd")
+const Rack := preload("res://src/items/gunrack.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Speech := preload("res://src/view/speech.gd")
 const Police := preload("res://src/police/police.gd")
@@ -65,6 +68,9 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const TireFx := preload("res://src/view/tire_fx.gd")
+const Steps := preload("res://src/view/steps.gd")
+const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
 const GpsVoice := preload("res://src/view/gps_voice.gd")
@@ -126,6 +132,11 @@ var doors: Doors = null            # null: none on this map
 var strays: Strays
 var residents: Residents = null    # null: nobody lives on this map
 var shop_signs: ShopSigns = null
+var social: Social = null          # GREET, TAUNT, CALM DOWN, PROVOKE
+var intent: Intent = null
+var rack: Rack = null
+var _whom := 0                     # who we look at with the social key held
+var _whom_at := Vector3.ZERO
 var minds: Minds = null            # what they notice and say
 var left: Node = null              # what lies about: src/core/persist.gd
 var liquids: Node = null           # what is spilled, and fire: src/world/liquids.gd
@@ -167,6 +178,9 @@ var cargo := CargoView.new()
 var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
+var steps := Steps.new()
+var tire_fx := TireFx.new()        # smoke, dust, skid marks
+var ambience := Ambience.new()
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
@@ -227,6 +241,9 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	tire_fx.world = world
+	tire_fx.fleet = fleet
+	world.add_child(tire_fx)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -293,11 +310,22 @@ func _ready() -> void:
 		if id == Players.id_of(Net.my_peer()):
 			hud.wardrobe.again())
 	world.add_child(people)
+	steps.world = world
+	steps.crowd = people.shown
+	steps.me = Players.id_of(Net.my_peer())
+	if interiors != null:
+		steps.room = func(at: Vector3) -> String:
+			var r := interiors.at(at)
+			return "" if r == null else ("wood" if String(r.of.use) == "apartments" else "stone")
+	world.add_child(steps)
+	ambience.world = world
+	add_child(ambience)
 	guns = GunView.new()
 	guns.world = world
 	guns.combat = combat
 	guns.people = people
 	world.add_child(guns)
+	guns.impacts.watch(liquids, weather)
 	things = Things.new()
 	things.world = world
 	things.props = props
@@ -525,6 +553,7 @@ func _process(delta: float) -> void:
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = weather.gloomy
+	fleet.rain = weather.values.rain
 	if town != null:
 		signals.update()
 	fleet.first = riding and first
@@ -559,13 +588,17 @@ func _process(delta: float) -> void:
 		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
 	else:
-		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
+		cam.step = own.phase()
+		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first, own.fallen())
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
 	sky.follow(cam.position)
 	_stir()
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
+	tire_fx.update(delta, get_viewport().get_camera_3d())
+	steps.update(cam.global_position)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
@@ -726,6 +759,11 @@ func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 # ---------------------------------------------------------------------------------------------------------- talking
 ## Who stands in front of us, and what we say to them. E starts it, then 1 to 5 or the d-pad.
 func _converse(me: Body) -> void:
+	if _address(me):
+		_near = 0
+		_talk = 0
+		controls.talking = true
+		return
 	_fingers(me)
 	var best := 0
 	var least := Minds.TALK_FAR if _talk != 0 else 2.6
@@ -796,6 +834,46 @@ func _converse(me: Body) -> void:
 	for i in range(1, Minds.SAYS.size()):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
+
+
+## The social key held: whoever is nearest to the middle of the screen, as far as a voice goes. True: 1 to 4 are ours.
+func _address(me: Body) -> bool:
+	_whom = 0
+	if social == null or Controls.phone or not Controls.held("social") or not me.mode in [Body.Mode.GROUND, Body.Mode.REST, Body.Mode.COVER] or me.health <= 0.0:
+		return false
+	var at := me.at()
+	var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
+	var tick := players.view_tick()
+	var best := 0.0
+	for id: int in people.shown:
+		if id == Players.id_of(Net.my_peer()) or not Game.people.has(id) or combat.is_down(id):
+			continue
+		var p := Game.people.position(id, tick)
+		var to := Vector3(p[0], p[1], p[2]) - at
+		var d := to.length()
+		var on := (to * Vector3(1, 0, 1)).normalized().dot(dir)
+		if d > float(social.row.far) or on < 0.8 and d > 2.0 or on < 0.3:
+			continue
+		var good := on * 1.5 + (1.0 - d / float(social.row.far)) * 0.4
+		if good > best:
+			best = good
+			_whom = id
+			_whom_at = Vector3(p[0], p[1] + 1.2, p[2])
+	if _whom != 0:
+		for i in Social.WAYS.size():
+			if Controls.hit("say_%d" % (i + 1)):
+				social.speak(_whom, i)
+				controls.nod([1, 4, 0, 2][i])
+				break
+	return true
+
+
+func _address_prompts(list: Array) -> void:
+	var p := world.from_world(_whom_at.x, _whom_at.y, _whom_at.z)
+	if cam.is_position_behind(p):
+		return
+	for i in Social.NAMES.size():
+		list.append({"act": "say_%d" % (i + 1), "text": Social.NAMES[i], "hold": false, "at": cam.unproject_position(p)})
 
 
 ## Whose pocket can we get at, and the hand in it: hold use at their back, let go on the green. A tap still talks.
@@ -930,7 +1008,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and not (social != null and Controls.held("social")) and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
@@ -1087,7 +1165,7 @@ func _pick_from_board(me: Body) -> void:
 	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and Controls.hit("say_1"):
 		life.ask("help")
 		return
-	if _talk != 0 or police != null and not police.window.is_empty():
+	if _talk != 0 or social != null and Controls.held("social") or police != null and not police.window.is_empty():
 		return
 	var more: Array = vault.more() if vault != null else []
 	for i in more.size():
@@ -1207,7 +1285,10 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append(c)
 	if not _dip.is_empty():
 		_dip_prompts(list)
-	if _near != 0 and (pockets == null or pockets.mine.is_empty()):
+	if _whom != 0:
+		list.clear()
+		_address_prompts(list)
+	elif _near != 0 and (pockets == null or pockets.mine.is_empty()):
 		_talk_prompts(list)
 	elif not controls.riding:
 		var where := clothes.place(me)
@@ -1287,7 +1368,6 @@ func _tell_car(delta: float, me: Body) -> void:
 	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
 	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
-	hud.radio.beside = hud.cargo.right()
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
 
@@ -1404,7 +1484,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).keycode in Tools.KEYS:
 		_tools().press((e as InputEventKey).keycode)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV)
+		controls.mouse((e as InputEventMouseMotion).relative, minf(cam.fov / cam.fov_, 1.0))
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()

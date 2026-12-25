@@ -122,9 +122,10 @@ func update(delta: float, space: PhysicsDirectSpaceState3D, root: Vector3) -> vo
 				age = minf(age, 2.0)
 	if asleep:
 		# Still where the body is? A lift, a car or the host may have moved it.
-		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1:
+		if Vector2(p[0].x - root.x, p[0].z - root.z).length() > LEASH + 0.1 or absf(root.y - p[0].y) > 1.2:
 			asleep = false
 			_calm = 0.0
+			age = minf(age, 2.0)
 		return
 	var now := Engine.get_process_frames()
 	if now != _busy_at:
@@ -206,6 +207,8 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 	_joints()
 	if not _near.is_empty():
 		_off_cars()
+	else:
+		rides = Vector3.ZERO
 	# The body leads. A gentle pull, all points alike, so that nothing stretches.
 	var off := Vector3(root.x - p[0].x, 0.0, root.z - p[0].z)
 	if absf(root.y - p[0].y) > 1.2:
@@ -221,6 +224,9 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 			p[i] += off
 			_was[i] += off - (off.limit_length(0.004) if not jump else Vector3.ZERO)
 			if jump:
+				if p[i].y < root.y + 0.05:     # it fell where there was no street yet
+					p[i].y = root.y + 0.05
+					_was[i].y = p[i].y
 				_start[i] = p[i]
 				_side[i] = Vector3.ZERO
 	var fastest := 0.0
@@ -234,10 +240,12 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 
 
 var _on_car := false
+var rides := Vector3.ZERO          # m/s of the car they lie on
 
 ## Sheet metal: they lie on it, slide along it and are taken along.
 func _off_cars() -> void:
 	_on_car = false
+	rides = Vector3.ZERO
 	for i in COUNT:
 		var q := Hull.push_out(_near, p[i], float(THICK[i]))
 		if q == p[i]:
@@ -247,6 +255,8 @@ func _off_cars() -> void:
 		for h: Array in _near:
 			if (h[0] as Transform3D).origin.distance_squared_to(q) < (_near[0][0] as Transform3D).origin.distance_squared_to(q):
 				with = h[3]
+		if i == P.HIPS or i == P.NECK:
+			rides = with
 		var v := (q - _was[i]).limit_length(FASTEST * DT)
 		p[i] = q
 		_was[i] = q - v.lerp(with * DT, 0.12)

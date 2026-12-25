@@ -384,6 +384,7 @@ var _ray_lift: PackedFloat64Array
 var _ray_w: PackedFloat64Array
 
 
+const STEEP := 0.25                # up part of a normal: steeper is a wall, and nothing drives up those
 const GROUND_MASK := 1 | 32        # the world and loose things: a car drives over a box, not over a car
 var _rc: Array = []                # RayCast3D per RAY_OFFSETS entry, on _rc_holder
 var _rc_holder: Node3D
@@ -541,7 +542,7 @@ func cast(space: PhysicsDirectSpaceState3D, exclude: Array[RID], car_up: Vector3
 	for k in rays:
 		var rc: RayCast3D = _rc[k]
 		rc.force_raycast_update()
-		if not rc.is_colliding():
+		if not rc.is_colliding() or rc.get_collision_normal().y < STEEP:
 			continue
 		var o := from + fwd_flat * _ray_x[k]
 		var hp := rc.get_collision_point()

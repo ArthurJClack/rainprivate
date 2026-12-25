@@ -1,6 +1,8 @@
 {
 	"_schema": "Who made each model or folder of textures: path from the repository root -> {author, source, license}. source = how or where it was made. A folder's row covers everything in it.",
 	"assets/materials": {"author": "project", "source": "tools/textures/make.py", "license": "own"},
+	"assets/effects": {"author": "project", "source": "tools/textures/marks.py", "license": "own"},
+	"assets/fonts": {"author": "The Barlow Project Authors (Jeremy Tribby)", "source": "https://github.com/jpt/barlow, from google/fonts", "license": "SIL Open Font License 1.1, assets/fonts/OFL.txt"},
 	"addons/sbr_native": {"author": "project, with parts of Engine Simulator by Ange Yaghi", "source": "native/ (native/THIRD_PARTY.md)", "license": "own, MIT"},
 	"data/sign_letters.json": {"author": "18 type designers, named in docs/licenses/sign_fonts.txt", "source": "github.com/google/fonts, tools/sign_letters.py", "license": "SIL OFL 1.1, Apache 2.0"}
 }

@@ -544,9 +544,9 @@ func _found(n: int) -> void:
 	if t.is_empty() or t.k != "body" or _bodies.has(n):
 		return
 	_bodies[n] = true
-	works.call_medic(t.at, float(row.hurt.call) * 4.0, false, func() -> bool: return left.things.has(n), func(_truck: Variant) -> void:
+	works.call_medic(t.at, float(row.hurt.call) * 4.0, false, func() -> bool: return left.things.has(n) and not left.things[n].has("trunk"), func(_truck: Variant) -> void:
 		_bodies.erase(n)
-		if left.things.has(n):
+		if left.things.has(n) and not left.things[n].has("trunk"):
 			count.rides += 1
 			left.drop(n, "fetched"), Callable())
 
