@@ -154,8 +154,8 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 		var w: Dictionary = me.wear
 		for i in Mesh_.PIECES.size():
 			var piece: String = Mesh_.PIECES[i]
-			if piece == "hat_color" and String(w.get("hat", "")) == "":
-				piece = "hair"
+			if piece == "hair" and w.has("scalp") or piece == "hat_color" and String(w.get("hat", "")) == "":
+				piece = "scalp" if w.has("scalp") else "hair"
 			_looks.set_pixel(i, me.slot, w.get(piece, Color.BLACK))
 		_looks_new = true
 		me.owed = 1.0

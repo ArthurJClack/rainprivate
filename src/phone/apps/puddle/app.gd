@@ -33,6 +33,7 @@ func start() -> void:
 	Events.crime_seen.connect(_crime)
 	Events.crime_filmed.connect(_video)
 	Events.car_stolen.connect(_stolen)
+	Events.passed_away.connect(_gone)
 	_next = Clock.game_s + _dice.randf_range(1.0, float(row.every[0])) * 60.0
 	_sky = phone.weather.kind if phone.weather != null else ""
 
@@ -42,6 +43,7 @@ func stop() -> void:
 		Events.crime_seen.disconnect(_crime)
 		Events.crime_filmed.disconnect(_video)
 		Events.car_stolen.disconnect(_stolen)
+		Events.passed_away.disconnect(_gone)
 
 
 func _posts() -> Array:
@@ -75,7 +77,7 @@ func write(name_: String, text: String, kind: String, at: Vector3 = Vector3.INF,
 ## Somebody who would write it: awake, the more social the likelier.
 func _somebody(use: String = "") -> Folk.One:
 	for n in 24:
-		var l: Residents.Life = phone.residents.lives[_dice.randi() % phone.residents.lives.size()]
+		var l: Residents.Life = phone.residents.anybody(_dice)
 		if l.mode != Residents.M.GONE and _dice.randf() < float(l.one.traits.social) and not Residents.sleeps(l) and (use == "" or l.one.work >= 0 and String(phone.residents.walks.doors[l.one.work].use) == use):
 			return l.one
 	return null
@@ -131,6 +133,16 @@ func _stolen(car: int, _by: int, owner: int) -> void:
 	var text := pick(row.lost, _dice).format({"car": Radio.car_words({"model": r.model, "color": r.color}), "at": _place(at), "plate": Dossier.plate(car)})
 	var who: String = phone.residents.lives[slot].one.name
 	_soon(func() -> void: write(who, text, "lost", at))
+
+
+## The dead, by whoever knew them or knew of them; when their friends meet; and a place that is open again.
+func _gone(news: Dictionary) -> void:
+	var one := _somebody()
+	if one == null or not _may("%s %s" % [news.kind, news.name]):
+		return
+	var at := Vector3(float(news.x), 0.0, float(news.z))
+	var text := pick(row[news.kind], _dice).format({"name": news.name, "title": String(news.title).capitalize(), "at": _place(at), "shop": title(String(news.name)) if news.kind == "filled" else ""})
+	_soon(func() -> void: write(one.name, text, "gone" if news.kind != "filled" else "shop", at))
 
 
 func _soon(what: Callable) -> void:

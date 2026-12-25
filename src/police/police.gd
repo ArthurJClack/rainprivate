@@ -47,6 +47,7 @@ enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST, HOLD }
 
 signal told()                      # any machine: `me` changed
 signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
+signal lost_one(id: int, at: Vector3, force: Force)      # host: an officer is dead
 signal freed(id: int)              # host: out of the station
 signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
 
@@ -1227,6 +1228,7 @@ func _unit(u: Unit, dt: float) -> void:
 	for o in u.crew:
 		if not o.dead and o.body != null and (o.body.stun >= Body.OUT or combat.is_down(o.id)):
 			o.dead = true
+			_killed(u, o)
 			_fallen.append([o.id, o.body, 0.0, o.said])
 			o.body = null
 	if u.crew.all(func(o: Officer) -> bool: return o.dead):
@@ -1269,7 +1271,14 @@ func _unit(u: Unit, dt: float) -> void:
 
 ## More cars out by day than by night.
 func _off_shift(u: Unit) -> bool:
-	return u.post.is_empty() and u.nr > u.force.on_duty(int(u.force.row.units), fmod(Clock.game_s, 86400.0) / 3600.0)
+	var n := int(u.force.row.units)
+	return u.post.is_empty() and u.nr > maxi(u.force.on_duty(n, fmod(Clock.game_s, 86400.0) / 3600.0) - u.force.thin(n), 1)
+
+
+## One of theirs won't come back: until somebody has been hired there are fewer cars out.
+func _killed(u: Unit, o: Officer) -> void:
+	u.force.short.append(Clock.game_s + float(Agencies.Folk.life().police.days) * Memory.DAY)
+	lost_one.emit(o.id, o.body.at(), u.force)
 
 
 ## The end of a shift. Nobody is around to see it leave.

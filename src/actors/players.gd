@@ -39,6 +39,7 @@ const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
 const DIP := 5                     # in somebody's pocket
 const WIRES := 13                  # under the dash
+const WITH_DOG := 128              # in byte 4 of looks(): a dog is along
 const LOOKS := 12                  # bytes of looks()
 const RATE := 66.0                 # commands a second one client may use up
 

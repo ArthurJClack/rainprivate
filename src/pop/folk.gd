@@ -5,9 +5,13 @@ extends RefCounted
 const Walks := preload("res://src/pop/walks.gd")
 const Rng := preload("res://src/core/rng.gd")
 const Ids := preload("res://src/core/ids.gd")
+const Gen := preload("res://src/pop/generator.gd")
+const Outfit := preload("res://src/clothing/outfit.gd")
 const TABLE := "res://data/pop/templates.json"
 const NAMES := "res://data/pop/names.json"
 const BRANDS := "res://data/brands.json"
+const LIFE := "res://data/pop/lifecycle.json"
+const NEAR := 700.0                 # m, the squares nobody looks like anybody else in
 const TURN := 4096                 # person numbers are 1 + slot + TURN * turn: a new one is somebody else
 const TRAITS := ["social", "thirsty", "greedy", "calm", "restless", "brave", "honest"]
 
@@ -32,15 +36,25 @@ class One:
 	var partner := -1              # who they live with
 	var pace := 1.4                # m/s
 	var late := 0.0                # h after everyone else they get up
+	var kin := false               # took over from somebody of their family
+	var n := 0                     # the number everything about them comes from: src/pop/generator.gd
+	var salt := 0                  # how many times they were changed because a neighbor looked just like that
+	var mind: Dictionary = {}      # Gen.mind(): hobby, quirk, fear, value, pet
+	var likes: Dictionary = {}     # thing to do -> that many times as often
+	var regular := ""              # a row of data/pop/gen/regulars.json: one of those everybody knows
 
 var walks: Walks
 var world_seed := 0
-var all: Array[One] = []
+var all: Array[One] = []           # who lives here, and after them the visitors
+var locals := 0                    # how many of those live here
+var stayed: Dictionary = {}        # visitors who are here for good now: slot -> {turn, home, unit}. Part of the save
+var _rooms := PackedInt32Array()   # doors of hotels
 var staff: Dictionary = {}         # door -> slots of who works there
 var hours: Dictionary = {}         # door -> Vector2 opening hours
 static var _table: Dictionary = {}
 static var _names: Dictionary = {}
 static var _brands: Dictionary = {}
+static var _life: Dictionary = {}
 
 
 static func table() -> Dictionary:
@@ -49,6 +63,13 @@ static func table() -> Dictionary:
 		_names = JSON.parse_string(FileAccess.get_file_as_string(NAMES))
 		_brands = JSON.parse_string(FileAccess.get_file_as_string(BRANDS))
 	return _table
+
+
+## data/pop/lifecycle.json
+static func life() -> Dictionary:
+	if _life.is_empty():
+		_life = JSON.parse_string(FileAccess.get_file_as_string(LIFE))
+	return _life
 
 
 static func id_of(slot: int, turn: int) -> int:
@@ -66,16 +87,25 @@ static func turn_of(id: int) -> int:
 
 
 ## turns: slot -> how many times that life was taken over.
-func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}) -> void:
+func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}, p_stayed: Dictionary = {}) -> void:
 	walks = p_walks
+	stayed = p_stayed
 	world_seed = p_seed
 	var t := table()
 	var n := mini(int(float(t.people) * maxf(walks.doors.size() / float(t.doors), 1.0)), int(t.most))
+	locals = n
 	for slot in n:
 		all.append(_make(slot, int(turns.get(slot, 0))))
 	_jobs()
 	_homes()
 	_circles()
+	_regulars()
+	_no_twins()
+	for i in walks.doors.size():
+		if walks.door_at[i] >= 0 and String(walks.doors[i].use) == "hotel":
+			_rooms.append(i)
+	for k in int(n * float(life().visitors.pool)):
+		all.append(visitor(n + k, int((stayed.get(n + k, {}) as Dictionary).get("turn", 1))))
 
 
 func _dice(what: String, slot: int, turn: int) -> RandomNumberGenerator:
@@ -94,11 +124,57 @@ func _make(slot: int, turn: int) -> One:
 	o.age = 18 + int(52.0 * pow(r.randf(), 1.3))
 	for t: String in TRAITS:
 		o.traits[t] = clampf(r.randfn(0.5, 0.22), 0.0, 1.0)
+	o.n = Outfit.number_of(o.id)
+	o.mind = Gen.mind(o.n)
+	Gen.temper(o.mind, o.traits)
+	o.likes = (Gen.row("mind").hobbies[o.mind.hobby].likes as Dictionary).duplicate()
+	if o.mind.pet == "dog":            # it has to go out
+		o.likes.stroll = float(o.likes.get("stroll", 1.0)) * 2.2
 	o.pace = lerpf(float(_table.walk[0]), float(_table.walk[1]), r.randf()) - maxf(o.age - 60, 0) * 0.02
 	o.late = r.randf_range(-0.5, 0.9)
 	if r.randf() < float(_table.armed):
 		o.gun = "harbor_9"
+	if turn > 0 and slot < locals and _dice("kin", slot, turn).randf() < float(life().dead.kin):
+		o.kin = true
+		o.name = "%s %s" % [o.name.get_slice(" ", 0), _make(slot, turn - 1).name.get_slice(" ", 1)]
 	return o
+
+
+## Somebody from out of town. Which one is only a matter of the slot and the turn, so all machines agree without a word.
+func visitor(slot: int, turn: int) -> One:
+	var o := _make(slot, turn)
+	var r := _dice("visit", slot, turn)
+	var was: Dictionary = stayed.get(slot, {})
+	if was.is_empty():
+		o.job = _table.visitor
+		o.title = o.job.title[r.randi() % (o.job.title as Array).size()]
+		o.home = _rooms[r.randi() % _rooms.size()] if not _rooms.is_empty() else all[r.randi() % locals].home
+		o.unit = 100 + slot - locals
+	else:
+		o.job = _table.settler
+		o.title = o.job.title
+		o.home = int(was.home)
+		o.unit = int(was.unit)
+	_money(o)
+	return o
+
+
+func visits(slot: int) -> bool:
+	return slot >= locals and not stayed.has(slot)
+
+
+## They like it here: a room of their own from now on, and the same person tomorrow.
+func settle(o: One) -> void:
+	var r := _dice("room", o.slot, o.turn)
+	for k in 8:                        # upstairs from somebody
+		var home := all[r.randi() % locals].home
+		if o.home < 0 or String(walks.doors[home].use) != "hotel":
+			o.home = home
+			break
+	o.unit = 50 + o.slot - locals
+	o.job = _table.settler
+	o.title = o.job.title
+	stayed[o.slot] = {"turn": o.turn, "home": o.home, "unit": o.unit}
 
 
 ## Somebody new gets the place of whoever is gone: the same job, the same rooms.
@@ -171,11 +247,11 @@ func _jobs() -> void:
 
 
 func _money(o: One) -> void:
+	Gen.told[o.n] = Gen.bits_of(o.age, o.salt)
 	var r := _dice("money", o.slot, o.turn)
 	o.pay = int(lerpf(float(o.job.pay[0]), float(o.job.pay[1]), pow(r.randf(), 1.5)))
 	o.cash = int(o.pay * r.randf_range(0.02, 0.22)) + r.randi() % 20
-	var models: Array = ["plover", "wren", "estate22", "timberline", "overlook", "marquess"] if o.pay < 1400 else ["sleet", "raijin", "sorano160", "marquess"]
-	o.car = models[r.randi() % models.size()] if r.randf() < float(_table.drives) else ""
+	o.car = Gen.car(o.n, o.pay) if r.randf() < float(_table.drives) else ""
 
 
 ## The closest rooms that are free, or upstairs.
@@ -241,6 +317,63 @@ func _circles() -> void:
 					all[k].partner = o.slot
 					all[k].unit = o.unit
 					break
+
+
+## Those everybody knows have a story somebody wrote for them, and a job it goes with.
+func _regulars() -> void:
+	var rows := Gen.row("regulars")
+	var taken := {}
+	for k: String in rows:
+		if k == "_schema":
+			continue
+		var best := -1
+		var least := 0
+		for i in locals:
+			var h := hash("%s %d %d" % [k, i, world_seed])
+			if (best < 0 or h < least) and not taken.has(i) and _suits(all[i], rows[k]):
+				best = i
+				least = h
+		if best < 0:
+			continue
+		taken[best] = true                 # whoever comes after them is nobody special
+		if all[best].turn == 0:
+			all[best].regular = k
+			for part: String in ["hobby", "quirk", "pet"]:
+				all[best].mind[part] = rows[k][part]
+			all[best].likes = Gen.row("mind").hobbies[rows[k].hobby].likes
+			all[best].mind.called = Gen.called(all[best].n, rows[k].pet)
+
+
+## Was the first one there somebody like that?
+func _suits(o: One, want: Dictionary) -> bool:
+	if not (want.titles as Array).has(o.title):
+		return false
+	var age := o.age if o.turn == 0 or o.title in ["retired", "student"] else _make(o.slot, 0).age
+	return age >= int(want.age[0]) and age <= int(want.age[1])
+
+
+## Nobody meets their double in the neighborhood: whoever comes second is made up again.
+func _no_twins() -> void:
+	Outfit.prepare()
+	Gen.prepare()
+	var made: Array[String] = []
+	made.resize(locals)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = combo(all[i]), locals))
+	var seen := {}                     # block of town -> combo -> true
+	for i in locals:
+		var d := walks.door(all[i].home) if all[i].home >= 0 else Vector3.ZERO
+		var there: Dictionary = seen.get_or_add(Vector2i(floori(d.x / NEAR), floori(d.z / NEAR)), {})
+		while there.has(made[i]) and all[i].salt < 60:
+			all[i].salt += 1
+			Gen.told[all[i].n] = Gen.bits_of(all[i].age, all[i].salt)
+			made[i] = combo(all[i])
+		there[made[i]] = true
+
+
+## How they look on a cool dry day, in short.
+func combo(o: One) -> String:
+	var use := String(walks.doors[o.work].use) if o.work >= 0 else ""
+	return Gen.combo(Outfit.look(o.n, Outfit.dressed(o.n, Outfit.kit_of(o.title, use, o.pay))))
 
 
 ## Is somebody supposed to be there now? h: hour of the day, weekday: Monday = 0.

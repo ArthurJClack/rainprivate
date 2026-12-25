@@ -598,7 +598,7 @@ func _on_say(peer: int, x: Variant) -> void:
 				say(l, t)
 				return
 			else:
-				t = talk.small_talk(l.one, _near_place(l), _gossip(l, name_), now)
+				t = talk.small_talk(l.one, _near_place(l), _gossip(l, name_), now, memory.own(slot, now), like)
 				mark = "chat"
 		"way":
 			var door := _ask(peer, l.at)

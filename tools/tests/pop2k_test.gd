@@ -20,7 +20,7 @@ func _ready() -> void:
 
 func _many() -> void:
 	var f := Folk.new(walks, 7)
-	check(f.all.size() == 2000, "%d people" % f.all.size())
+	check(f.locals == 2000, "%d people, and room for %d visitors" % [f.locals, f.all.size() - f.locals])
 	var ids: Dictionary = {}
 	var over := 0
 	for o in f.all:
@@ -108,6 +108,8 @@ func _long_week() -> void:
 		busiest = maxi(busiest, r.out.size())
 		var h := fposmod(Clock.game_s / 3600.0, 24.0)
 		for l in r.lives:
+			if l.mode == M.GONE:           # room for somebody who isn't in town
+				continue
 			looks += 1
 			late += int(maxf(l.plan[l.k].until, r._leaves(l)) < Clock.game_s - 5400.0 and l.mode != M.WALK)
 			if l.mode == M.WALK:

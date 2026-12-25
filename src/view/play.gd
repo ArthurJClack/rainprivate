@@ -28,6 +28,8 @@ const Things := preload("res://src/view/things.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const ScrapView := preload("res://src/view/scrap_view.gd")
 const LiquidView := preload("res://src/view/liquid_view.gd")
+const Lifecycle := preload("res://src/pop/lifecycle.gd")
+const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
@@ -108,6 +110,7 @@ var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
 var earth: StashView = null
+var graves: MemorialView = null
 var puddles: LiquidView = null
 var doors: Doors = null            # null: none on this map
 var strays: Strays
@@ -117,6 +120,7 @@ var minds: Minds = null            # what they notice and say
 var left: Node = null              # what lies about: src/core/persist.gd
 var liquids: Node = null           # what is spilled, and fire: src/world/liquids.gd
 var stashes: Node = null           # holes and loose bricks: src/items/stashes.gd
+var lifecycle: Lifecycle = null    # hospital, jail, and who comes after the dead
 var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
@@ -257,6 +261,8 @@ func _ready() -> void:
 	people.players = players
 	people.clothes = clothes
 	people.masks = masks
+	if lifecycle != null:
+		people.marks = lifecycle.marks
 	hud.wardrobe.clothes = clothes
 	hud.wardrobe.tried.connect(people.try_on)
 	clothes.noted.connect(hud.story.note)
@@ -299,6 +305,11 @@ func _ready() -> void:
 			var name_: String = {"hole": "dirt", "vent": "metal", "brick": "stone"}.get(what, "wood")
 			for k in (4 if what == "hole" else 1):
 				get_tree().create_timer(k * 0.55).timeout.connect(guns.sound.say.bind(name_, at, -9.0, 2.0, 0.7)))
+	graves = MemorialView.new()
+	graves.world = world
+	graves.left = left
+	graves.people = people
+	world.add_child(graves)
 	if doors != null:
 		var gates := Gates.new()
 		gates.world = world
@@ -321,6 +332,7 @@ func _ready() -> void:
 		shop_signs = ShopSigns.new()
 		shop_signs.world = world
 		shop_signs.residents = residents
+		shop_signs.hiring = lifecycle.hiring
 		world.add_child(shop_signs)
 		players.spots.taken = _taken
 		speech = Speech.new()
@@ -518,6 +530,7 @@ func _process(delta: float) -> void:
 	puddles.update(delta, cam.position)
 	if earth != null:
 		earth.update()
+	graves.update()
 	var p := me.at()
 	if shop_signs != null:
 		shop_signs.update(delta, p)

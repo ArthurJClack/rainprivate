@@ -43,7 +43,7 @@ func _go() -> void:
 	play = get_tree().current_scene
 	play.players.read_input = func() -> Cmd: return cmd
 	folk = play.residents
-	check(folk != null and folk.lives.size() == 300, "300 people live here")
+	check(folk != null and folk.folk.locals == 300, "300 people live here")
 	var me: Body = play.players.mine()
 	me.put(AT)
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)

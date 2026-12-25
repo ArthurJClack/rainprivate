@@ -29,5 +29,8 @@
 	"masked": {"grave": 1, "like": 0, "days": 1, "loud": 0, "scare": 0},
 	"false_papers": {"grave": 2, "like": 0, "days": 3, "loud": 0, "scare": 0},
 	"robbery": {"grave": 3, "like": -1.0, "days": 8, "loud": 9, "scare": 0},
+	"loss": {"grave": 0, "like": -1.0, "days": 9, "loud": 0, "scare": 0},
+	"hospital": {"grave": 0, "like": 0, "days": 4, "loud": 0, "scare": 0},
+	"jail": {"grave": 0, "like": 0, "days": 5, "loud": 0, "scare": 0},
 	"killing": {"grave": 5, "like": -1.0, "days": 14, "loud": 30, "scare": 22}
 }

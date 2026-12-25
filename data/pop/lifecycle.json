@@ -1,0 +1,10 @@
+{
+	"_schema": "What happens to people after something happened to them (src/pop/lifecycle.gd). Days are game days, h hours of the day. hurt: below = health at which they need the hospital; days = [health at worst below, days away], the first that fits; ends = h they come home; marks = days a cast or a limp stays after that; limp = how fast they still walk; sees = m from a player within which an ambulance really comes; call = s until it is called; patience = s they wait for it. jail: days by what they did (the rung of data/pop/tempers.json, or killing), caught = chance that they come for somebody nobody saw, after = game hours until then, near = m from an officer who sees it. dead: back = days until somebody new comes for good, rate = the share of a neighborhood that can come a day, floor = below that share of its people the next ones come the first morning, kin = the chance it is a relative, square = m a neighborhood is wide. grief: vigil = h friends meet where it happened, long = h they stay, candles = there at first. fame = who gets into the news: friend, work, kin and killed by hand each add to it. visitors: pool = how many there can be, base = how many there are on a normal day, both shares of the people here; stay = the most of the pool that can be somebody a player knows. police: days = until a new officer is hired, most = the largest share of the cars missing.",
+	"hurt": {"below": 62, "days": [[25, 3], [45, 2], [62, 1]], "ends": 9.5, "marks": 4, "limp": 0.62, "sees": 105, "call": 4, "patience": 150},
+	"jail": {"days": {"swing": 1, "weapon": 3, "killing": 12}, "caught": 0.5, "after": 3, "near": 15},
+	"dead": {"back": 2, "rate": 0.05, "floor": 0.85, "kin": 0.25, "square": 700},
+	"grief": {"vigil": 18.5, "long": 1.2, "candles": 3, "most": 7},
+	"fame": {"friend": 0.12, "work": 0.25, "by_hand": 0.3, "officer": 1.0, "least": 0.45},
+	"visitors": {"pool": 0.14, "base": 0.05, "stay": 0.5},
+	"police": {"days": 3, "most": 0.5}
+}

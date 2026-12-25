@@ -374,7 +374,9 @@ func _bags() -> void:
 			x.rec.till = Clock.game_s + 100.0 + k
 			made.append(x)
 	var more := loads.make("sack", AT, 0.0)
-	check(more != null and not loads.all.has(made[0].id) and loads.all.has(made[1].id), "never too many bags for one more: the oldest one goes")
+	var left_ := made.map(func(x: Loads.Load) -> bool: return loads.all.has(x.id))
+	var gone := left_.find(true)       # one, or a few more if others lie about already
+	check(more != null and gone >= 1 and gone < 6 and not left_.slice(gone).has(false), "never too many bags for one more: the oldest goes (%d of %d)" % [gone, made.size()])
 	for x in made + ([more] if more != null else []):
 		loads.destroy(x, "tidied")
 	await _to(AT)

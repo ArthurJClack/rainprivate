@@ -10,6 +10,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const WEARS := ["city", "state", "county"]      # by the color of a patrol car, data/police/agencies.json
 const Person := preload("res://src/view/person.gd")
+const Dogs := preload("res://src/view/dogs.gd")
 const Crowd := preload("res://src/view/crowd.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -26,11 +27,13 @@ var clothes: Clothes = null         # who changes when
 var glass: Texture2D = null         # what is on our own phone
 var trying := PackedByteArray()    # what our own player holds up in front of a mirror (src/ui/wardrobe.gd)
 var mates: Dictionary = {}         # car -> who sits beside whoever drives it: src/story/intro.gd
+var marks: Dictionary = {}         # person id -> a limp, a cast: src/pop/lifecycle.gd
 var world: Origin
 var players: Players
 var fleet: Fleet = null            # the cars, for whoever sits in one
 var first := {}                    # what else our own body has to know in first person: {first, eye, scoped}
 var crowd := Crowd.new()
+var dogs := Dogs.new()
 var shown: Dictionary:              # person id -> Person, those near enough to be one
 	get: return crowd.near
 var _at: Dictionary = {}           # person id -> [where, yaw], smoothed
@@ -43,12 +46,14 @@ func _ready() -> void:
 		position = Vector3.ZERO        # everyone in here is placed from world coordinates every frame
 		for id: int in _at:
 			_at[id][0] += by
+		dogs.shift(by)
 		crowd.shift(by))
 	if clothes != null:
 		clothes.changed.connect(crowd.redress)
 	if masks != null:
 		masks.changed.connect(crowd.redress)
 	add_child(crowd)
+	add_child(dogs)
 	crowd.made.connect(_name)
 
 
@@ -62,6 +67,7 @@ func update(delta: float) -> void:
 	var me := players.mine()
 	var my_id := Players.id_of(Net.my_peer())
 	crowd.begin(delta, get_viewport().get_camera_3d())
+	dogs.begin()
 	if me != null:
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
 		look.merge(first)
@@ -74,6 +80,7 @@ func update(delta: float) -> void:
 	for id: int in Game.people.ids():
 		if id != my_id:
 			_other(id, tick, delta)
+	dogs.finish(delta, func(id: int) -> bool: return shown.has(id))
 	if fleet != null:
 		_drivers()
 	for id: int in shown:
@@ -114,6 +121,12 @@ func _drivers() -> void:
 func _someone(id: int) -> Dictionary:
 	var n := Ids.number_of(id) * 7 + 11
 	var r: Cars.Row = fleet.cars.rows.get(id)
+	if r != null and String(Cars.Models.row(r.model).get("works", "")) == "medic":
+		var white := Outfit.dressed(n, "dock").duplicate()
+		Outfit.take_off(white, Outfit.HEAD)
+		Outfit.put(white, "windbreaker", "white")
+		Outfit.put(white, "work_pants", "navy")
+		return Outfit.look(n, white)
 	if r != null and Cars.Models.row(r.model).has("works") and String(Cars.Models.row(r.model).works) != "bus":
 		var vest := Outfit.dressed(n, "dock").duplicate()
 		Outfit.put(vest, "hi_vis")
@@ -191,7 +204,12 @@ func _other(id: int, tick: float, delta: float) -> void:
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}
 	if mode == Body.Mode.RIDE and fleet != null:
 		fleet.sit(look, fleet.ride_of(Players.peer_of(id)), spot, x[6] / 255.0)
+	if marks.has(id):
+		look.mark = marks[id]
 	crowd.show_one(id, look, _outfit)
+	if x[4] & Players.WITH_DOG != 0 and shown.has(id):
+		var n: Person = shown[id]
+		dogs.show_one(id, at, yaw, look.vel, n.position + n.basis * n.hand_at(0), delta)
 
 
 func _name(id: int, n: Person) -> void:

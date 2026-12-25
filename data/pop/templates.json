@@ -18,6 +18,8 @@
 		{"share": 0.08, "title": "between jobs", "pay": [0, 240], "outings": 4},
 		{"share": 0.05, "title": "student", "pay": [90, 320], "outings": 3}
 	],
+	"visitor": {"title": ["visitor", "traveler", "sales rep", "deckhand off a ship"], "pay": [500, 2400], "outings": 5},
+	"settler": {"title": "new in town", "pay": [200, 700], "outings": 4},
 	"fun": {
 		"cafe": {"like": 1.0, "hours": [6, 21], "stay": [0.7, 1.4], "mood": "social"},
 		"bar": {"like": 0.9, "hours": [16, 24], "stay": [1.2, 2.8], "mood": "thirsty"},

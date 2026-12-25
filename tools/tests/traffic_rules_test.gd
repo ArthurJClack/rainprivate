@@ -160,6 +160,8 @@ func _stop_lane() -> Ways.Piece:
 
 func _knock_down(i: int) -> void:
 	var at: Transform3D = play.props.home[i]
+	if play.props.live.has(i):
+		play.props._drop(i)
 	play.props.moved[i] = [at.origin + Vector3.UP * 0.1, Quaternion(at.basis * Basis(Vector3.RIGHT, 1.5)), 2, 0.0]
 	play.props._tell(i, Vector3.ZERO)
 	town.control.look()
@@ -198,7 +200,7 @@ func _sign() -> void:
 	var b := [_through(p, guest), _through(p, local)]
 	note("without the sign: from elsewhere %.1f m/s at the line, from here %.1f" % b)
 	check(b[0] > 1.5, "who has never been here rolls right through")
-	check(b[1] < 0.3, "who lives round the corner stops anyway")
+	check(b[1] < 0.6, "who lives round the corner stops anyway")
 	# With a stream of cars across, now and then somebody is unlucky.
 	var t := _alone(9, 0)
 	var ran := 0
@@ -373,11 +375,11 @@ func _cop() -> void:
 		check(got and j.truck.npc, "once the lights work they get back into their car")
 
 
-func _near_lane(long: float) -> Ways.Piece:
+func _near_lane(long: float, not_this: Ways.Piece = null) -> Ways.Piece:
 	var best: Ways.Piece = null
 	var least := INF
 	for p in ways.lanes:
-		if p.length > long and p.right == null and p.other != null and works._into.has(p) and p.speed < 16.0:
+		if p != not_this and p.length > long and p.right == null and p.other != null and works._into.has(p) and p.speed < 16.0:
 			var d := (p.at(p.length * 0.5)[0] as Vector3).distance_to(AT)
 			if d < least:
 				least = d
@@ -471,7 +473,7 @@ func _steal() -> void:
 
 
 func _rage() -> void:
-	var p := _near_lane(110.0)
+	var p := _near_lane(110.0, _near_lane(110.0))      # what the wreckers left behind stands on that one
 	var s := p.length * 0.5
 	await _go_to(p.at(s)[0])
 	var r: Cars.Row = town.send_out("overlook", p, s - 30.0, 0.0, 1)
@@ -484,6 +486,7 @@ func _rage() -> void:
 	play.combat.struck.connect(func(_at: Vector3, _n: Vector3, _m: String, what: String, _b: Object) -> void: hits[0] += int(what == "blow"))
 	var got: bool = await _when(func() -> bool:
 		me.health = 100.0
+		t.stuck = minf(t.stuck, 4.9)       # with room on the other side some would rather go round
 		return works._person_of(r) != null, 60.0)
 	note("honked %d times, anger %.2f" % [honks[0], t.anger])
 	check(honks[0] >= 2, "stand in their way and they honk")

@@ -86,6 +86,7 @@ func _ready() -> void:
 	players.entered.connect(_welcome)
 	for peer: int in players.bodies:
 		_welcome(peer)
+	residents.moved_in.connect(_left_behind)
 	Net.player_ready.connect(_welcome)
 	Clock.tick.connect(_tick)
 
@@ -123,7 +124,15 @@ func _give_owner(r: Cars.Row) -> void:
 	cars._keep(r)
 
 
-## Their life, or null: nobody from here, or someone new in their place.
+## Somebody new lives there now, and the car outside was never theirs.
+func _left_behind(l: Life) -> void:
+	var r: Cars.Row = cars.rows.get(int(_owned.get(l.one.slot, 0)))
+	_owned.erase(l.one.slot)
+	if r != null and r.owner == l.one.slot:
+		r.owner = -1
+
+
+## Their life, or null: nobody from here.
 func owner_of(r: Cars.Row) -> Life:
 	return residents.lives[r.owner] if r.owner >= 0 and r.owner < residents.lives.size() and _owned.get(r.owner, 0) == r.id else null
 
