@@ -62,7 +62,7 @@ void fragment() {
 	c = mix(bright + glow * rim, c, a / max(a + thin, 0.001));
 	a += thin;
 	float veil = misty * mix(1.0 - smoothstep(0.0, 0.45, d.y), 1.0, smoothstep(0.7, 1.0, misty));
-	veil = max(veil, (1.0 - smoothstep(0.02, 0.17, d.y)) * smoothstep(0.05, 0.4, misty));      // as thick as on the mountains
+	veil = max(veil, (1.0 - smoothstep(0.11, 0.32, d.y)) * smoothstep(0.03, 0.25, misty));      // as thick as on the mountains
 	// Rain hides the shape of the clouds, not that some hang lower than others.
 	c = mix(c, mist * mix(1.0, mix(1.20, 0.72, fold), smoothstep(0.06, 0.5, d.y) * 0.8), veil);
 	a = max(a, veil);

@@ -88,7 +88,8 @@ void fragment() {
 			c = mix(c, vec3(0.42, 0.42, 0.40), max(side, dash) * wear * 0.8);
 		}
 		c = mix(c, vec3(0.40, 0.40, 0.38), stripe * smoothstep(0.22, 0.42, vnoise(UV * 5.0) * 0.6 + blotch * 0.4 + grain * 0.15) * 0.85);
-		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools, wnoise(spot * 0.31 + 31.0)));
+		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools,
+				wnoise(spot * 0.31 + 31.0) + (wnoise(spot * 1.3 + 7.0) - 0.5) * 0.34 + (wnoise(spot * 5.1) - 0.5) * 0.10));      // no two alike, ragged at the edge
 	}
 	
 	// Rain runs off along the curb, downhill, and takes a while to stop.
