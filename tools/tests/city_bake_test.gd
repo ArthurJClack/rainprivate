@@ -7,7 +7,7 @@ const Graph := preload("res://src/roads/graph.gd")
 const SPARE := "user://tests/city_bake"
 const CELL_KB := 900               # a full cell on disk (the fullest has 843, downtown: signs, posters and tags are outlines)
 const TILE_KB := 800               # a far tile
-const KM2_MB := 7.0                # all of a map, by the km2 it covers
+const KM2_MB := 7.6                # all of a map, by the km2 it covers (7.3 with leaves on the trees and clutter on the blocks)
 
 
 func _ready() -> void:
