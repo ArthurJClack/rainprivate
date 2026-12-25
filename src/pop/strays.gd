@@ -35,6 +35,7 @@ class Stray:
 	var lead := Callable()         # body -> Cmd: somebody else thinks for them
 	var fires := Callable()
 	var n := 0                     # their number in persist.gd, once dead
+	var cool := false              # not afraid: they walk off, and are back in their day at once
 	var pose := 0                  # a gesture nobody can ask for, while somebody else thinks for them
 
 var world: Origin
@@ -42,6 +43,7 @@ var players: Players
 var cars: Cars
 var list: Array[Stray] = []
 var left: Persist = null
+var nerve := Callable()             # (Stray, Cmd) -> Cmd or null: what being shot at leaves of a plan, src/combat/intent.gd
 
 
 ## Is this somebody the city sent out, not a player?
@@ -198,6 +200,9 @@ func _physics_process(_delta: float) -> void:
 		if s.lent and not dead and s.age > 7.0 and s.body.mode == Body.Mode.GROUND and s.from.distance_to(at) > 25.0:
 			_drop(i)
 			continue
+		if s.lent and s.cool and not dead and not s.lead.is_valid() and s.body.mode == Body.Mode.GROUND and s.body.is_on_floor():
+			_drop(i)
+			continue
 		if near > FAR and (not dead or s.age > LIE_FOR or s.n != 0) or at.y < -40.0:
 			_drop(i)
 			continue
@@ -207,6 +212,12 @@ func _physics_process(_delta: float) -> void:
 			_rest(s, at)
 			continue
 		var own: Cmd = s.lead.call(s.body) if s.lead.is_valid() and not dead and s.body.mode == Body.Mode.GROUND else null
+		if own != null and nerve.is_valid() and not s.cool:
+			var plan := s.lead
+			own = nerve.call(s, own)
+			if own == null and s.lead != plan and s.lead.is_valid():      # it has other plans now
+				own = Cmd.new()
+				own.yaw = s.body.look_yaw
 		if own == null and s.lead.is_valid() and s.body.mode == Body.Mode.GROUND:
 			s.lead = Callable()        # done with that: from here on like anyone
 		s.body.step(own if own != null else _mind(s, at))
@@ -264,10 +275,16 @@ func _cleared(n: int, t: Dictionary, _why: String) -> void:
 
 
 ## Somebody else decides what one of them does, step by step, until `mind(body)` gives null. fires(body): they shot.
+## Does somebody else think for them right now?
+func led(id: int) -> bool:
+	return list.any(func(s: Stray) -> bool: return s.id == id and s.lead.is_valid())
+
+
 func lead(id: int, mind: Callable, fires: Callable) -> bool:
 	for s in list:
 		if s.id == id:
 			s.lead = mind
+			s.cool = false
 			s.fires = fires
 			return true
 	return false
@@ -301,7 +318,7 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 	c.yaw = s.way
 	c.move = Vector2(0, 1)
 	var scared := s.from.distance_to(at) < 32.0
-	c.buttons = Cmd.B.SPRINT if scared else (0 if s.age < 40.0 else Cmd.B.WALK)
+	c.buttons = Cmd.B.SPRINT if scared and not s.cool else (0 if s.age < 40.0 else Cmd.B.WALK)
 	return c
 
 

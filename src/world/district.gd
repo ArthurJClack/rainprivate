@@ -20,6 +20,9 @@ const Strays := preload("res://src/pop/strays.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const Minds := preload("res://src/pop/minds.gd")
+const Social := preload("res://src/pop/social.gd")
+const Intent := preload("res://src/combat/intent.gd")
+const Rack := preload("res://src/items/gunrack.gd")
 const Tempers := preload("res://src/pop/tempers.gd")
 const Lifecycle := preload("res://src/pop/lifecycle.gd")
 const Police := preload("res://src/police/police.gd")
@@ -50,7 +53,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "cash", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -69,6 +72,9 @@ var strays: Strays = null
 var scrap: Scrap = null                 # what came off cars
 var town: Town = null              # null: a map without streets
 var residents: Residents = null    # null: nobody lives on this map
+var social: Social = null          # what is said across the street, and who minds a gun that shows
+var intent: Intent = null          # what shots past somebody, or into a leg, do
+var rack: Rack = null              # long guns in the trunk of one's own car
 var tempers: Tempers = null        # what makes them angry, and what they do then
 var minds: Minds = null            # what they notice and say
 var police: Police = null
@@ -185,6 +191,16 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			left.found.connect(func(n: int) -> void:
 				if left.things[n].k == "body":
 					police.come_across(left.things[n].at))
+			intent = Intent.new()
+			intent.setup(minds, tempers)
+			intent.police = police
+			police.intent = intent
+			to.add_child(intent)
+			social = Social.new()
+			social.setup(minds, tempers, police, places.get("names", []))
+			social.intent = intent
+			police.social = social
+			to.add_child(social)
 			lifecycle = Lifecycle.new()
 			lifecycle.setup(minds, tempers, police, left)
 			to.add_child(lifecycle)
@@ -219,6 +235,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			life.town = town
 			to.add_child(life)
 			police.life = life
+			rack = Rack.new()
+			for part: String in ["players", "cars", "loads", "theft", "life"]:
+				rack.set(part, get(part))
+			to.add_child(rack)
 			impound = Impound.new()
 			impound.setup(life, doors, props)
 			to.add_child(impound)

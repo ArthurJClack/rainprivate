@@ -312,6 +312,16 @@ static func doing(b: Body) -> int:
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
 
 
+static func _no(gun: String) -> int:
+	return maxi(Arms.Guns.number(gun), 0) & 31 if gun != "" else 0
+
+
+## Those two bytes read back: [in hand, on the back, the other one there, is there a pistol at the belt].
+static func guns_of(x: PackedByteArray) -> Array:
+	var n := x.decode_u16(10)
+	return [Arms.Guns.id_of(n & 31), Arms.Guns.id_of(n >> 5 & 31) if n >> 5 & 31 != 0 else "", Arms.Guns.id_of(n >> 10 & 31) if n >> 10 & 31 != 0 else "", n >> 15 == 1]
+
+
 ## What others need to draw a body: [yaw, look yaw, look pitch, mode | stance, flags, gesture, climb, spot, wall, gun, gun on the back].
 static func looks(b: Body) -> PackedByteArray:
 	var x := PackedByteArray()
@@ -325,8 +335,8 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
-	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
-	x.encode_u8(11, maxi(Arms.Guns.number(b.back), 0) if b.back != "" else 0)
+	# Five bits each for the gun in hand and the two on the back, one for a grip that shows at the belt.
+	x.encode_u16(10, maxi(Arms.Guns.number(b.arms.gun()), 0) | _no(b.back) << 5 | _no(b.back_two) << 10 | int(b.hip) << 15)
 	return x
 
 

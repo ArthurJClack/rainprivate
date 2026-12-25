@@ -151,6 +151,8 @@ static func _seen(r: Cars.Row) -> Dictionary:
 			out[k] = r.life[k]
 	if int(r.life.get("p", 0)) == 0 and r.theft.has("vin"):
 		out.p = int(r.theft.vin)
+	if r.life.has("rack"):             # what the trunk says on a client: src/items/gunrack.gd
+		out.rack = (r.life.rack as Array).map(func(g: Dictionary) -> Dictionary: return {"gun": g.gun})
 	for k: String in ["m", "b"]:
 		if float(r.life.get(k, 0.0)) > 0.04:
 			out[k] = snappedf(float(r.life[k]), 0.1)
