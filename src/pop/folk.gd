@@ -47,6 +47,7 @@ var walks: Walks
 var world_seed := 0
 var all: Array[One] = []           # who lives here, and after them the visitors
 var locals := 0                    # how many of those live here
+var posts: Array = []              # [slot, slot] who changed places at work, first to last. Part of the save
 var stayed: Dictionary = {}        # visitors who are here for good now: slot -> {turn, home, unit}. Part of the save
 var _rooms := PackedInt32Array()   # doors of hotels
 var staff: Dictionary = {}         # door -> slots of who works there
@@ -87,9 +88,10 @@ static func turn_of(id: int) -> int:
 
 
 ## turns: slot -> how many times that life was taken over.
-func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}, p_stayed: Dictionary = {}) -> void:
+func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}, p_stayed: Dictionary = {}, p_posts: Array = []) -> void:
 	walks = p_walks
 	stayed = p_stayed
+	posts = p_posts
 	world_seed = p_seed
 	var t := table()
 	var much := walks.doors.size() / float(t.doors)
@@ -107,6 +109,8 @@ func _init(p_walks: Walks, p_seed: int, turns: Dictionary = {}, p_stayed: Dictio
 			_rooms.append(i)
 	for k in int(n * float(life().visitors.pool)):
 		all.append(visitor(n + k, int((stayed.get(n + k, {}) as Dictionary).get("turn", 1))))
+	for x: Array in posts:
+		_trade(int(x[0]), int(x[1]))
 
 
 func _dice(what: String, slot: int, turn: int) -> RandomNumberGenerator:
@@ -191,6 +195,31 @@ func replace(slot: int) -> One:
 		if other.partner == slot:
 			other.partner = -1
 	return o
+
+
+## One gets the other's job, and the other what they did until now: for good, whoever lives there after them.
+func trade(a: int, b: int) -> void:
+	posts.append([a, b])
+	_trade(a, b)
+
+
+func _trade(a: int, b: int) -> void:
+	var x := all[a]
+	var y := all[b]
+	for k: String in ["work", "job", "title", "shift"]:
+		var was: Variant = x.get(k)
+		x.set(k, y.get(k))
+		y.set(k, was)
+	for o: One in [x, y]:
+		o.pay = _wage(o, o.job)
+		if o.work >= 0:
+			var there: Array = staff[o.work]
+			there[there.find(b if o == x else a)] = o.slot
+
+
+## $ a week they would get for that.
+func _wage(o: One, job: Dictionary) -> int:
+	return int(lerpf(float(job.pay[0]), float(job.pay[1]), pow(_dice("money", o.slot, o.turn).randf(), 1.5)))
 
 
 # -------------------------------------------------------------------------------------------------------------- work

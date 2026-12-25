@@ -28,6 +28,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - `python tools/film.py walk` (or turn, skid, rain, street ...) films a scene with sound and lays its frames out on a sheet: build/film/.
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
+- The test `guest` compares what the host and a friend who joined see (docs/systems/playtest.md).
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
 - The world server: `godot --headless --path . res://scenes/server.tscn -- --world <folder>`.
 - On screen: symbols, not words, and only while they matter; words on buttons (one to three), in speech and in menus. A new notice or a long prompt needs a row in data/ui.json (docs/systems/hud.md).
@@ -64,7 +65,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.4 shop cameras, city domes, plate readers, a bandana (docs/systems/cameras.md; test `cameras`).
 2.22 cameras that can be broken, readers one can be too fast for, a plate flipper, pictures of what sees us, the crew's body cams (docs/systems/cameras.md; tests `cameras`, `phone`; `cameras.reads(c, r)`, `feeds.gd`, layers bit 17 and 18 are its).
 2.5 key cloners, relay boxes, trackers, a garage that buys cars, a car of your own (docs/systems/theft.md; test `theft`).
-2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
+2.6 rooms behind every front door, a second floor with stairs in bigger homes, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`; `Plan.climb(of)`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
 2.9 population 3,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
@@ -81,9 +82,9 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/systems/dash.md; test `dash`).
 Jewelers with glass cases to smash, and dye packs in stolen money (docs/systems/jewelers.md; test `jeweler`; `Cases.of(p)`, `clothes.paint(id, how)`, `play.dye.luck = 0.0` where a test counts money).
 A hospital one can walk into: who we hurt lies in it, the desk patches us up, one wakes up outside it (docs/systems/lifecycle.md; test `ward`; `residents.lay(l, door, k)`, `combat.wakes`, `Residents.SLEEP`).
-A jail one can walk into: people in its cells, bail, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
+A jail one can walk into: people in its cells, bail, keys to break them out, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
 Laundries: machines for red bills and bloody jackets, books for marked ones (docs/systems/cash.md; test `washers`; `Washers.of(p)`, `Washers.keeps_books(room)`).
-Shops one can buy and run: takings, books for marked bills, questions from the staff (docs/systems/firms.md; test `firms`; `firms.for_sale(p)`, `vault.owned(b, p)`, event `shop_robbed`).
+Shops one can buy and run: takings, books for marked bills, questions from the staff, a sign of one's own, partners, hiring people off the street, smuggled cases under the counter (docs/systems/firms.md; test `firms`; `firms.for_sale(p)`, `vault.owned(b, p)`, event `shop_robbed`, `residents.trade(a, b)`).
 2.20 cash: pockets that fill up, cash machines, what is lost when busted or dead, hot goods and fences, a crew account, stakes (docs/systems/cash.md; test `cash`; `Cash.hot(name)`, `Wallet.room(peer)`).
 2.21 greet, taunt, calm, provoke (hold T), who started it, warning and wounding shots, guns that show, a trunk rack (docs/systems/talk.md; test `talk`; `social.judge`, `intent.how(id)`, `strays.nerve`). Phase 2 is done.
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).

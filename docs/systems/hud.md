@@ -5,7 +5,7 @@ wardrobe, pause). Nothing stands on screen for good. Holding the wheel button (T
 
 `src/ui/hud.gd` holds every panel. Each is a Control in `src/ui/` that is told what to show (`tell(...)`) and redraws when that changes. All sizes go
 through `look.gd`: `k()` = the picture's height / 720 x the player's text size. Also there: the colors, the letters (`write`, Barlow Semi Condensed), `words` (capitals
-to Words), `fade`. The stroke font (`vfont.gd`) is left for the menus and the maps.
+to Words), `fade`. The stroke font (`vfont.gd`) is left for the menus.
 
 | Where | Panel | Shows |
 |---|---|---|
@@ -18,7 +18,7 @@ to Words), `fade`. The stroke font (`vfont.gd`) is left for the menus and the ma
 | bottom left / middle | `minimap.gd`, `car_hud.gd` | the map: no words, on foot only while it is needed, at the wheel the car's GPS; the dash of the car (both dash.md). `rect()` of each keeps the others off it. |
 | bottom, middle | `story_hud.gd`, `radio_hud.gd` | what people say; what to do, for 6 s; the radio in words only with `hud/radio_words` |
 | bottom right | `prompts.gd` | buttons, with a dot at the thing out there; hints (`hints.gd`) are buttons here too |
-| all of it | `big_map.gd` | M: the whole map with names; fire sets our mark, aim takes it away, wheel zooms. The world and our feet go on. |
+| all of it | `big_map.gd` | M: the whole map with names; fire sets our mark, aim takes it away, wheel zooms. Names make room for each other: districts, then streets, then shops, and what finds no place waits until one zooms in. The world and our feet go on. |
 
 **Symbols** are rows in `data/icons.json`, drawn by `icons.gd` (`draw`, `ring`). All on one sheet: `res://tools/shots/icons.tscn`.
 

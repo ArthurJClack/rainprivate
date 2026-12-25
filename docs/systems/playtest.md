@@ -33,3 +33,6 @@ Off, nothing is connected.
 
 ## Tests
 `playtest_kit_test`: `session` (two minutes of a bot, played back in another process), `friends` (the same with a second bot on the network), `keys`, `telemetry`.
+
+`guest` lets a second player join and compares what both see: prompts in every kind of room, phone pages, map marks, and, for one who joins late, doors, props, cars, cameras, signs and spills.
+A new thing a friend should see belongs in there.

@@ -123,6 +123,8 @@ func _dock() -> void:
 	await _wait(1.5)
 	check(me.is_on_floor() and absf(me.at().y - d.y) < 0.12, "one stands on it (%.2f, it is at %.2f)" % [me.at().y, d.y])
 	var was := me.at()
+	await _shift(d)
+	was = me.at()
 	Clock.set_day_minutes(0.9)         # a tide in half a minute
 	var worst := 0.0
 	var low := INF
@@ -137,6 +139,24 @@ func _dock() -> void:
 	# Up the gangway to the quay.
 	await _walk(Vector3(-238.0, 0, d.mid.z), 0.8, 14.0)
 	check(me.at().x > -239.5 and me.at().y > 3.4, "the gangway leads up to the quay (%s)" % me.at().snapped(Vector3.ONE * 0.1))
+
+
+## The floating origin moves everything back in one step: that is no speed for what lies on the float.
+func _shift(d: Docks.Dock) -> void:
+	var box := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	box.add_child(shape)
+	play.world.add_child(box)
+	box.global_position = d.deck.global_position + Vector3(4.0, 0.55, 0.0)
+	await _wait(1.0)
+	var lies := box.global_position - d.deck.global_position
+	var at0 := d.deck.global_position
+	play.world.recenter(d.deck.global_position + Vector3(300.0, 0.0, 200.0), 0.0)
+	await _wait(1.0)
+	var off := (box.global_position - d.deck.global_position).distance_to(lies)
+	check(at0.distance_to(d.deck.global_position) > 60.0 and off < 0.3, "what lies on it stays when the world shifts (%.2f m)" % off)
+	box.queue_free()
 
 
 func _swim() -> void:

@@ -61,3 +61,8 @@ water, crows, a dog at night, a ship, a train). Less of it indoors and in a car.
 `src/view/birds.gd`, rows in `data/world/birds.json`: pigeons, gulls near the water, crows. They walk about, peck, make room for somebody
 who strolls by and are off when somebody comes too close, a car does or a gun goes off; then they come down elsewhere, now and then on a
 roof. Gone at night and in heavy rain. Only looks: every machine has its own. Test `birds`, pictures `tools/shots/birds.tscn`.
+
+Wet ground shows the street lamps at night: a long smear on wet tarmac, a clear spot in a puddle
+(`src/render/lamp_mirror.gdshaderinc`, the nearest 12 lamps from `src/view/lamplight.gd`, asked for only when it is wet and dark).
+The 12 nearest headlights, tail lights and traffic lights that look at us do the same: `fleet.lit()`, `signals.lit()`, `Lamplight.movers()`.
+Pictures: `weather.tscn -- road_wet lamp_rain road_cars`.

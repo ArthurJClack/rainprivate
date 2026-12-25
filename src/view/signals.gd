@@ -107,3 +107,16 @@ func _lamp(i: int, at: Transform3D, color: Color, on: bool) -> void:
 		return
 	multimesh.set_instance_transform(i, Transform3D(at.basis, world.from_world(at.origin.x, at.origin.y, at.origin.z)))
 	multimesh.set_instance_color(i, color)
+
+
+## What wet ground shows of them (Lamplight.movers): the lower head of every post that faces us.
+func lit(eye: Vector3, reach: float, out: Array) -> void:
+	for p: Array in posts:
+		var lamp: int = int(p[3]) & 3
+		if int(p[3]) < 0 or lamp == NONE:
+			continue
+		var home: Transform3D = props.home[p[0]]
+		var at := world.from_world(home.origin.x, home.origin.y, home.origin.z)
+		var d := at.distance_to(eye)
+		if d < reach and home.basis.z.dot(eye - at) > 0.0:
+			out.append([d, at + home.basis * ((HEADS[0] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp], 0.7])

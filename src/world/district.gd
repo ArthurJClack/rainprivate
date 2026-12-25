@@ -397,6 +397,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		firms = Firms.new()
 		for part: String in ["vault", "burglary", "pockets", "phone"]:
 			firms.set(part, get(part))
+		firms.loads = loads
+		firms.police = police
+		if loads != null:
+			loads.counters = firms
 		pockets.firms = firms
 		phone.firms = firms
 		to.add_child(firms)
@@ -417,6 +421,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		stands.combat = combat
 		stands.weather = weather
 		to.add_child(stands)
+		if phone != null:
+			phone.stands = stands
 	if town != null and combat != null:
 		hoses = Hoses.new()
 		for part: String in ["liquids", "players", "cars", "combat", "minds", "residents"]:

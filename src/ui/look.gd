@@ -46,6 +46,9 @@ static func words(t: String) -> String:
 			while at < w.length() - 1 and not w[at].to_upper() != w[at]:
 				at += 1
 			list[i] = w.substr(0, at) + w[at].to_upper() + w.substr(at + 1) if at == 0 or not w[0].is_valid_int() else w
+	for i in range(2, list.size()):    # 1st and Juniper: streets keep their capital
+		if list[i - 1] == "and" and list[i - 2][0].is_valid_int():
+			list[i] = list[i].capitalize()
 	return " ".join(list).replace(" i ", " I ").replace(" id", " ID")
 
 

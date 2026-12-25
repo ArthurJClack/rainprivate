@@ -15,6 +15,7 @@ Goes on from security.md: what opens the cars wires can't start, what tells thei
 - **Scanner**: hold focus (N) on a parked car within 14 m for a second.
 - `src/vehicles/security/theft.gd`, host, holds all of it. `Row.theft` is the host's and saved with the car. `Row.facts` is what everybody may know (app, jam, found
   trackers); a guest who hears of a car before it has it keeps the news in `_early`.
+- `data/vehicles/chop_shop.json`: what stands round Birdie: the lift, the bench, the container, lamps, the sign. src/bake/chop_shop.gd builds it. Pictures: `theft.tscn -- theft_shop theft_shop_night`.
 - `src/economy/garage.gd`: Birdie at Lowtide Auto, under the viaduct (on the big map). Buys, takes apart what is reported, pulls trackers, paints, makes papers.
   Paint changes what witnesses' descriptions match, papers change plates and VIN (`Dossier.other`), so the hot list no longer finds it. Three buyers at a time, for one model each, for a few days.
 - **A car of one's own**: papers in your name. J calls it: it turns up at the nearest curb nobody sees, with a wall (not a truck) in between or 70 m off. It locks itself when

@@ -12,7 +12,7 @@ const Residents := preload("res://src/pop/residents.gd")
 const Jail := preload("res://src/pop/jail.gd")
 const Players := preload("res://src/actors/players.gd")
 ## name -> hour
-const SHOTS := {"jail_front": 21.0, "jail_room": 14.0, "jail_row": 14.0, "jail_cell": 14.0, "jail_bail": 14.0, "jail_night": 3.0}
+const SHOTS := {"jail_front": 21.0, "jail_room": 14.0, "jail_row": 14.0, "jail_cell": 14.0, "jail_bail": 14.0, "jail_night": 3.0, "jail_keys": 14.0, "jail_open": 14.0}
 
 var play: Node
 var tilt := 0.0
@@ -67,18 +67,20 @@ func _go() -> void:
 		elif s == "jail_row":
 			spot = r.spot([float(r.row.clerk.at[0]) * 0.3, float(r.row.back_at) + 1.6])
 			at = r.spot([-float(r.row.clerk.at[0]), -3.5]) + Vector3.UP * 1.0
-		elif s == "jail_cell" or s == "jail_bail":
+		elif s == "jail_cell" or s in ["jail_keys", "jail_open"] or s == "jail_bail":
 			for l: Residents.Life in jail.cells:
 				if l.pose == 0:
 					talks = l
 			talks = talks if talks != null else jail.cells.keys()[0]
 			jail._save.in[talks.one.slot] = "swing"
 			jail._said_to(1, talks, "greet")
-		if s == "jail_cell":
+		if s == "jail_keys":
+			jail._keys = 1
+		if s in ["jail_cell", "jail_keys", "jail_open"]:
 			var cell: Dictionary = r.row.beds[int(jail.cells[talks])]
 			var out := Basis(Vector3.UP, r.yaw_of(cell)) * Vector3(0, 0, -1.0)
 			at = talks.at + Vector3.UP * 1.1
-			spot = r.spot(cell.up) + out * 2.6 + out.cross(Vector3.UP) * 0.8
+			spot = r.spot(cell.up) + out * (1.4 if s == "jail_keys" else 2.6) + out.cross(Vector3.UP) * (0.0 if s == "jail_keys" else 0.8)
 		elif s == "jail_bail":
 			at = r.spot(r.row.register) + Vector3.UP * 0.3
 			spot = r.spot([float(r.row.register[0]) - signf(float(r.row.clerk.at[0])) * 1.05, float(r.row.register[2]) - 0.1])
@@ -91,6 +93,9 @@ func _go() -> void:
 		await _wait(0.8)
 		if s == "jail_cell":
 			play.speech.say(talks.one.id, "The desk takes $320 for me. I'd remember that.", 60.0)
+		if s == "jail_open":
+			jail._open(1, me, int(jail.cells[talks]))
+			await _wait(0.4)
 		await _wait(0.5)
 		await _take(s)
 	Game.close_world()

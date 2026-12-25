@@ -38,6 +38,7 @@ enum F { BROKEN = 1, LOOSE = 2, JET = 4, SPILT = 8, AWAY = 16 }      # AWAY: one
 signal knocked(i: int, strong: float, at: Vector3)     # m/s it changed speed by; at: world
 signal broke(i: int, at: Vector3, vel: Vector3)
 signal spilt(i: int, at: Vector3)
+signal changed(i: int)                                 # there or gone, whole or broken: worth drawing at once
 signal struck(i: int, at: Vector3, energy: float)      # a bullet or a blow, J
 
 class Live:
@@ -195,6 +196,7 @@ func lay(i: int, at: Vector3, yaw: float, holder: Body = null) -> void:
 	if holder != null:
 		_make(i)
 		holder.holds = i + 1
+	changed.emit(i)
 
 
 ## And out of it again. A client believes it at once for a moment.
@@ -207,6 +209,7 @@ func take_away(i: int) -> void:
 		_drop(i)
 	if not Net.is_host():
 		_guess[i] = [GUESS, F.AWAY]
+		changed.emit(i)
 		return
 	moved.erase(i)
 	Game.props.drop(i + 1)
@@ -497,12 +500,14 @@ func _mark(i: int, flag: int, at: Transform3D, _vel: Vector3) -> void:
 	if not Net.is_host():
 		var g: Array = _guess.get(i, [0.0, 0])
 		_guess[i] = [GUESS, int(g[1]) | flag]
+		changed.emit(i)
 		return
 	var had: Array = moved.get(i, [at.origin, at.basis.get_rotation_quaternion(), 0, 0.0])
 	had[2] = int(had[2]) | flag
 	had[3] = 0.0
 	moved[i] = had
 	_tell(i, Vector3.ZERO)
+	changed.emit(i)
 
 
 ## Torn off its bolts.

@@ -22,6 +22,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Body := preload("res://src/actors/body.gd")
+const Scars := preload("res://src/view/scars.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const GunHud := preload("res://src/ui/gun_hud.gd")
 const Crew := preload("res://src/crew/crew.gd")
@@ -75,6 +76,8 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
+const OwnSigns := preload("res://src/view/own_signs.gd")
+const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
 const WashersView := preload("res://src/view/washers_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
@@ -143,6 +146,7 @@ var grip := GunFeel.new()             # the gun in our own hands
 var _room := 9.0                   # m to the wall in front of us
 var _of_feel := ""
 var guns: GunView
+var scars: Scars                   # marks for whoever comes later
 var gun_hud := hud.gun
 var crew := Crew.new()
 var dash_sounds := DashSounds.new()
@@ -433,6 +437,11 @@ func _ready() -> void:
 	guns.people = people
 	world.add_child(guns)
 	guns.impacts.watch(liquids, weather)
+	scars = Scars.new()
+	scars.world = world
+	scars.players = players
+	scars.impacts = guns.impacts
+	add_child(scars)
 	things = Things.new()
 	things.world = world
 	tows.props = props
@@ -524,6 +533,11 @@ func _ready() -> void:
 		ward.noted.connect(hud.story.note)
 	if jail != null:
 		jail.noted.connect(hud.story.note)
+		var bars := JailView.new()
+		bars.world = world
+		bars.jail = jail
+		bars.name = "JailView"
+		world.add_child(bars)
 	if washers != null:
 		var suds := WashersView.new()
 		suds.world = world
@@ -532,6 +546,11 @@ func _ready() -> void:
 		washers.noted.connect(hud.story.note)
 	if firms != null:
 		firms.noted.connect(hud.story.note)
+		var boards := OwnSigns.new()
+		boards.world = world
+		boards.firms = firms
+		boards.name = "OwnSigns"
+		world.add_child(boards)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -597,6 +616,7 @@ func _ready() -> void:
 	if life != null:
 		for s: Dictionary in life.sites:
 			hud.big.add_shop(String(s.brand), Vector3((float(s.x0) + float(s.x1)) * 0.5, 0, (float(s.z0) + float(s.z1)) * 0.5))
+			lamplight.fixed.append_array(s.get("lamps", []))
 		lookout.life = life
 	if garage != null:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
@@ -773,6 +793,12 @@ func _process(delta: float) -> void:
 	guns.update(delta)
 	things.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
+	var lit: Array = []
+	if Lamplight.shows():
+		fleet.lit(cam.position, lit)
+		if signals != null:
+			signals.lit(cam.position, Lamplight.MOVES, lit)
+	lamplight.movers(lit)
 	pieces.update(cam.position)
 	puddles.update(delta, cam.position)
 	if jets != null:
@@ -1038,6 +1064,7 @@ func _converse(me: Body) -> void:
 				Net.calls.send(&"window_say", String(police.window[0][i]), 0 if not Net.is_host() else Net.my_peer())
 				police.window = []
 				break
+	controls.offering = _talk != 0 and _may_hire()
 	if _near == 0:
 		return
 	if _talk == 0:
@@ -1079,6 +1106,13 @@ func _converse(me: Body) -> void:
 	for i in range(1, Minds.LISTED):
 		if Controls.hit("say_%d" % i):
 			minds.speak(_near, Minds.SAYS[i])
+	if _may_hire() and Controls.hit("enter"):
+		minds.speak(_near, "job")
+
+
+## A shop of our own, so there is something to offer.
+func _may_hire() -> bool:
+	return firms != null and not firms.mine.is_empty() and Players.is_city(_near) and _prompt() == ""
 
 
 ## The social key held: whoever is nearest to the middle of the screen, as far as a voice goes. True: 1 to 4 are ours.
@@ -1228,6 +1262,8 @@ func _talk_prompts(list: Array) -> void:
 		return
 	for i in range(1, Minds.LISTED):
 		list.append({"act": "say_%d" % i, "text": ["", "CHAT", "ASK THE WAY", "INSULT", "THREATEN", "BRIBE ($%d ON YOU)" % minds.money][i], "hold": false, "at": at})
+	if _may_hire():
+		list.append({"act": "enter", "text": "OFFER A JOB", "hold": false, "at": at})
 
 
 ## Does one of the locals sit there?

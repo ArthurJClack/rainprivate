@@ -79,6 +79,7 @@ func _came(r: Rooms.Room) -> void:
 	var by_hand := r.kind != "plan"    # its walls are part of the map
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6)) if not by_hand else []
+		box.upper = _surfaces((row.get("upper", []) as Array).filter(func(b: Array) -> bool: return b.size() < 6))
 		for m: Array in row.get("models", []):
 			Kit.read_(m[4], m[0], int(m[1]))
 		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
@@ -129,6 +130,8 @@ func _process(delta: float) -> void:
 			_jobs.erase(r)
 			var n := Node3D.new()
 			n.add_child(_mesh(box.room))
+			if not (box.upper as Array).is_empty():      # apart: a mesh takes only so many lamps
+				n.add_child(_mesh(box.upper))
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)

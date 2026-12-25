@@ -108,6 +108,8 @@ func _hour(h: float) -> void:
 ## Nobody in there any more, or only somebody behind the counter; and nobody comes back from last time.
 func _staff(p: Vault.Place, at_work: bool, who: int = 5) -> Residents.Life:
 	for l in folk.lives:
+		if l.away != "":                   # ill, or locked up in there
+			continue
 		if not l.plan.is_empty() and l.plan[l.k].place == p.room.door or not l.nook.is_empty() and int(l.nook[0]) == p.room.door:
 			_send(l, -1, Days.Act.HOME)
 	if folk._in.has(p.room.door):

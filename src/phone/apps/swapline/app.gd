@@ -363,6 +363,9 @@ func page(name: String, arg: Variant) -> Dictionary:
 				out.tabs = tabs
 			return out
 		"shop_sell": return shops.sure(arg)
+		"shop_share": return shops.share(arg)
+		"shop_staff": return shops.staff(arg)
+		"shop_post": return shops.post_(arg)
 		"home", "cars":
 			return {"title": "Swapline", "tabs": tabs, "empty": "Nothing right now.", "rows": _rows_of(ads.filter(func(a: Dictionary) -> bool: return a.kind == ("car" if name == "cars" else "clothes") and not _ours(a)))}
 		"ad":

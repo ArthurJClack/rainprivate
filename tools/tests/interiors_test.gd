@@ -67,7 +67,7 @@ func _go() -> void:
 		notes.append(t)
 		note("told: " + t))
 	play.minds.said.connect(func(_id: int, text: String, _s: float) -> void: lines.append(text))
-	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["guest", _guest_sees]]:
+	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["looks", _looks], ["upstairs", _upstairs], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -79,6 +79,7 @@ func _go() -> void:
 
 # ---------------------------------------------------------------------------------------------------------------- the plans
 func _plans() -> void:
+	var tall := 0
 	Plan.prepare()
 	if not Baker.up_to_date("halloway"):
 		check(Baker.new().run("halloway") == OK, "the city bakes")
@@ -98,9 +99,15 @@ func _plans() -> void:
 		kinds[row.kind] = int(kinds.get(row.kind, 0)) + 1
 		n += 1
 		var m := misses(row, of)
+		if row.has("climb"):
+			tall += 1
+			m.append_array(misses(row, of, 1).map(func(x: String) -> String: return "upstairs: " + x))
+			if not (row.beds as Array).any(func(b: Dictionary) -> bool: return b.has("floor")) or (row.beds as Array).all(func(b: Dictionary) -> bool: return b.has("floor")):
+				m.append("no bed on every floor")
 		if not m.is_empty():
 			bad.append([rooms[i].id, row.kind, m])
-	note("%s, %.1f ms at most" % [kinds, slow])
+	note("%s, %.1f ms at most, %d with an upstairs" % [kinds, slow, tall])
+	check(tall > 0, "some homes go up")
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
 	var a := Plan.make(rooms[7].of)
 	check(a == Plan.make(rooms[7].of), "the same door, the same rooms")
@@ -120,14 +127,14 @@ func _plans() -> void:
 
 
 ## 1 = something is there that one can't walk through, given how wide one is.
-static func grid(row: Dictionary, grow: float) -> Array:
+static func grid(row: Dictionary, grow: float, up: float = 0.0) -> Array:
 	var nx := int(float(row.size[0]) / S)
 	var nz := int(float(row.size[2]) / S)
 	var g := PackedByteArray()
 	g.resize(nx * nz)
 	for s: Array in row.solids:
 		var a: Array = s[0]; var c: Array = s[1]
-		if float(c[1]) + float(a[1]) * 0.5 < 0.3 or float(c[1]) - float(a[1]) * 0.5 > 1.8:
+		if float(c[1]) - up + float(a[1]) * 0.5 < 0.3 or float(c[1]) - up - float(a[1]) * 0.5 > 1.8:
 			continue
 		var x0 := float(c[0]) - float(a[0]) * 0.5 - grow + float(row.size[0]) * 0.5
 		var x1 := float(c[0]) + float(a[0]) * 0.5 + grow + float(row.size[0]) * 0.5
@@ -140,11 +147,20 @@ static func grid(row: Dictionary, grow: float) -> Array:
 
 
 ## What in there nobody gets to.
-static func misses(row: Dictionary, of: Dictionary) -> Array:
-	var gg := grid(row, 0.3)
+static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
+	var up := float(row.get("climb", 0.0)) * floor_
+	var gg := grid(row, 0.3, up)
 	var g: PackedByteArray = gg[0]; var nx: int = gg[1]; var nz: int = gg[2]
 	var cell := func(p: Array) -> Vector2i: return Vector2i(clampi(int((float(p[0]) + float(row.size[0]) * 0.5) / S), 0, nx - 1), clampi(int(-float(p[-1]) / S), 0, nz - 1))
 	var st: Vector2i = cell.call([of.door, -0.45])
+	if floor_ == 1:
+		for j in nz:                   # no floor over the stairs
+			for i in nx:
+				var x := (i + 0.5) * S - float(row.size[0]) * 0.5
+				if x > float(row.hole[0]) and x < float(row.hole[1]) and -(j + 0.5) * S < float(row.hole[2]) and -(j + 0.5) * S > float(row.hole[3]):
+					g[j * nx + i] = 1
+		var there: Array = (row.browse as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way
+		st = cell.call(there[-1])
 	if g[st.y * nx + st.x] == 1:
 		return ["door blocked"]
 	var todo := [st]
@@ -169,20 +185,22 @@ static func misses(row: Dictionary, of: Dictionary) -> Array:
 	if row.has("clerk") and not near.call(row.clerk.at, 0.1):
 		miss.append("clerk")
 	for b: Dictionary in row.browse:
-		if not near.call(b.at, 0.1 if row.kind != "home" else 1.6):
+		if int(b.get("floor", 0)) == floor_ and not near.call(b.at, 0.1 if row.kind != "home" else 1.6):
 			miss.append("browse %s" % [b.at])
 	for l: Array in row.loot:
-		if not near.call([l[0], l[2]], 1.0):
+		if (int(up > 0.0 or float(l[1]) < float(row.get("climb", 99.0)))) == int(float(l[1]) >= up) and not near.call([l[0], l[2]], 1.0):
 			miss.append("loot " + l[3])
 	for h: Dictionary in row.beds:
-		if not near.call(h.at, 1.6):
+		if int(h.get("floor", 0)) == floor_ and not near.call(h.at, 1.6):
 			miss.append("bed")
 		for w: Array in h.way:
-			if not near.call(w, 0.15):
+			if absf((float(w[1]) if w.size() > 2 else 0.0) - up) < 0.05 and not near.call(w, 0.15):
 				miss.append("way")
-	if not near.call([row.panel[0], row.panel[2]], 0.8):
+	if floor_ == 0 and not near.call([row.panel[0], row.panel[2]], 0.8):
 		miss.append("panel")
 	for d: Array in row.doors:
+		if int(d.size() > 4) != floor_:
+			continue
 		var a := Vector2(d[1], d[2]) + Vector2(cos(float(d[3])), -sin(float(d[3]))) * 0.57
 		var n := Vector2(-sin(float(d[3])), cos(float(d[3]))) * 0.45
 		if not near.call([a.x + n.x, a.y + n.y], 0.15) or not near.call([a.x - n.x, a.y - n.y], 0.15):
@@ -234,6 +252,8 @@ func _send(l: Residents.Life, door: int, act: int) -> void:
 	folk._work(l, -1)
 	l.nook = []
 	l.pose = 0
+	l.fled = false                     # not still running from us in the part before
+	l.scared = 0.0
 	var s := Days.Step.new()
 	s.act = act
 	s.place = door if door >= 0 else l.one.home if l.one.home != l.plan[l.k].place else folk.lives[9].one.home
@@ -380,10 +400,10 @@ func _pick() -> void:
 	var i := 0
 	var alone := 0.0                   # the one with the most room round it, or the hand goes to its neighbor
 	for k in (r.row.loot as Array).size():
-		if r.row.loot[k][3] in ["drawer", "jewels", "closet"]:
+		if r.row.loot[k][3] in ["drawer", "jewels", "closet"] and float(r.row.loot[k][1]) < 2.0:
 			var gap := 9.0
 			for o in (r.row.loot as Array).size():
-				if o != k:
+				if o != k and float(r.row.loot[o][1]) < 2.0:
 					gap = minf(gap, Vector2(float(r.row.loot[o][0]) - float(r.row.loot[k][0]), float(r.row.loot[o][2]) - float(r.row.loot[k][2])).length())
 			if gap > alone:
 				alone = gap
@@ -511,11 +531,120 @@ func _wakes() -> void:
 	check(play.police.cases().any(func(c: Object) -> bool: return c.what == "burglary"), "and call the police")
 
 
+## Somebody with nerve gets up, comes to the front door and goes back to bed, or finds the lock open, or us.
+func _looks() -> void:
+	for open_: bool in [false, true]:
+		_hour(3.0)
+		lines.clear()
+		var r := _house(false, 3 if open_ else 4)
+		await _to(r, float(r.of.door), 0.75)
+		play.police.amnesty()
+		var l := _live(r, Days.Act.HOME)
+		l.one.traits.calm = 0.3
+		l.one.traits.brave = 0.7
+		l.one.gun = ""
+		if open_:
+			doors.picked(r.leaf)
+		cmd.stance = Body.Stance.CROUCH
+		var bed := l.at
+		var door := r.spot([float(r.of.door), -1.0])
+		me.put(r.spot([float(r.of.door), 0.1, -1.0]))
+		await _wait(0.5)
+		var s: Burglary.State = burg.state(r)
+		s.wakes[l] = 9.0
+		await _until(func() -> bool: return l.pose == 1, 2.0)
+		me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(float(r.of.door), 0.3, 6.0))       # outside for now
+		s.wakes[l] = 5.0
+		check(l.pose == 1, "awake, on the edge of the bed")
+		burg._people(s, 0.0, [])                     # nobody in there: nobody gets up
+		check(l.prowl == 0, "with nobody about they stay in bed")
+		check(folk.prowl(l), "up they get")
+		await _until(func() -> bool: return l.prowl == 2, 25.0)
+		check(l.prowl == 2 and l.at.distance_to(door) < 0.6 and absf(l.at.y - door.y) < 0.2, "and come to the front door, %.1f m from it" % l.at.distance_to(door))
+		var said := str(lines)
+		check(play.police.cases().any(func(c: Object) -> bool: return c.what == "break_in") == open_, "%s: %s" % ["the lock is open, they call" if open_ else "the lock is fine", said])
+		await _until(func() -> bool: return l.prowl == 0 and l.mode == Residents.M.OUT, 35.0)
+		check(l.at.distance_to(bed) < 0.3 and l.pose == 2, "and back to bed, %.1f m from it" % l.at.distance_to(bed))
+		# With us in there, by themselves.
+		if open_:
+			burg._states.erase(int(burg.number[r]))
+			burg._came(r)
+			s = burg.state(r)
+			me.put(r.spot([float(r.of.door), -1.0]) + Vector3.UP * 0.1)
+			s.wakes[l] = 9.0
+			await _until(func() -> bool: return l.pose != 2, 3.0)
+			s.wakes[l] = 4.5
+			await _until(func() -> bool: return l.prowl == 1 or s.seen.has(l), 5.0)
+			check(l.prowl == 1 or s.seen.has(l), "somebody about: they get up")
+			await _until(func() -> bool: return s.seen.has(l), 20.0)
+			check(s.seen.has(l), "and run into us: %s" % [lines])
+	cmd.stance = Body.Stance.STAND
+
+
+## Up the stairs on foot and down again, and somebody who lives up there: in bed, awake, at the front door.
+func _upstairs() -> void:
+	_hour(3.0)
+	cmd.stance = Body.Stance.STAND
+	var tall := _kind("apartments").filter(func(q: Rooms.Room) -> bool: return Plan.climb(q.of) > 0.0)
+	check(not tall.is_empty(), "%d of %d homes go up" % [tall.size(), _kind("apartments").size()])
+	if tall.is_empty():
+		return
+	var r: Rooms.Room = tall.filter(func(q: Rooms.Room) -> bool: return not Burglary._has_alarm(q, burg.wealth(q)) and not Burglary._has_dog(q))[0]
+	await _to(r, float(r.of.door), 0.75)
+	_live(r, -1)
+	doors.picked(r.leaf)
+	var beds: Array = r.row.beds.filter(func(b: Dictionary) -> bool: return b.has("floor"))
+	me.put(r.spot([float(r.of.door), 0.1, -1.0]))
+	await _wait(0.5)
+	for back: bool in [false, true]:
+		var way: Array = (beds[0].way as Array).duplicate()
+		if back:
+			way.reverse()
+		var lost := ""
+		for w: Array in way:
+			var to := r.spot(w)
+			var t := 0.0
+			while Vector2(to.x - me.at().x, to.z - me.at().z).length() > 0.3 and t < 6.0:
+				var d := to - me.at()
+				cmd.yaw = atan2(-d.x, -d.z)
+				cmd.aim_yaw = cmd.yaw
+				cmd.move = Vector2(0, 0.6)
+				await _wait(0.03)
+				t += 0.03
+				for n: int in play.doors.around(me.at(), 1.2):
+					if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
+						doors.use(n, me.at())
+			cmd.move = Vector2.ZERO
+			if absf(me.at().y - to.y) > 0.55 or t >= 6.0:
+				lost = "at %s, wanted %s after %.1f s" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t]
+				break
+		check(lost == "", "%s the stairs on foot: %s" % ["down" if back else "up", lost])
+		check(r.holds(me.at()) and inside.at(me.at()) == r, "still in the same home")
+	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(float(r.of.door), 0.3, 5.0))
+	await _wait(0.3)
+	var l: Residents.Life = folk.lives[5]
+	l.one.unit = 1
+	_send(l, r.door, Days.Act.HOME)
+	await _wait(0.6)
+	var up := float(r.row.climb)
+	check(not l.nook.is_empty() and l.at.y > r.at.y + up, "who lives upstairs is in bed upstairs: %s" % [l.nook])
+	burg.state(r).wakes[l] = 0.0
+	l.pose = 1
+	check(folk.prowl(l), "they get up")
+	await _until(func() -> bool: return l.prowl == 2, 45.0)
+	check(l.prowl == 2 and absf(l.at.y - r.at.y) < 0.2, "and come down to the front door (%d, %d, %s)" % [l.prowl, l.mode, l.at - r.at])
+	l.one.unit = 0
+	_live(r, -1)
+
+
 # ------------------------------------------------------------------------------------------------------------------ a guest
 func _guest_sees() -> void:
 	_hour(3.0)
 	play.police.amnesty()
-	var r := _house(true, 2)
+	var k := 0
+	while Plan.climb(_house(true, k).of) == 0.0:
+		k += 1
+	var r := _house(true, k)
 	await _to(r, float(r.of.door), 1.5)
 	_live(r, -1)
 	check(Game.host() == OK, "the district can be hosted")
@@ -528,6 +657,10 @@ func _guest_sees() -> void:
 	var b: Body = play.players.bodies[2]
 	doors.picked(r.leaf)
 	b.put(r.spot([float(r.of.door), 0.1, -1.0]))
+	await _until(func() -> bool: return burg.state(r) != null and burg.state(r).alarm == A.RINGS, 55.0)
+	await _wait(1.0)
+	var bed: Dictionary = r.row.beds.filter(func(q: Dictionary) -> bool: return q.has("floor"))[0]
+	b.put(r.spot(bed.way[-1]) + Vector3.UP * 0.1)
 	await _until(func() -> bool: return FileAccess.file_exists(OUT), 60.0)
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
 	OS.kill(pid)
@@ -538,6 +671,7 @@ func _guest_sees() -> void:
 	check(int(x.look) == int(r.row.look), "the guest stands in the same room")
 	check(bool(x.counts) and bool(x.rings), "and hears the same alarm")
 	check(bool(x.took) and burg.state(r).taken != 0, "what it takes is gone for everyone")
+	check(absf(float(x.up) - float(r.row.climb)) < 0.1 and absf(b.at().y - r.at.y - float(r.row.climb)) < 0.1, "and it has a floor under it upstairs too, %.2f m up" % float(x.up))
 
 
 func _guest() -> void:
@@ -549,7 +683,7 @@ func _guest() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 45.0)
 	_find()
 	burg.noted.connect(func(t: String) -> void: notes.append(t))
-	var x := {"look": 0, "counts": false, "rings": false, "took": false}
+	var x := {"look": 0, "counts": false, "rings": false, "took": false, "up": 0.0}
 	await _until(func() -> bool: return inside.at(me.at()) != null, 30.0)
 	await _wait(1.0)
 	var r := inside.at(me.at())
@@ -557,8 +691,9 @@ func _guest() -> void:
 		x.look = r.row.look
 		await _until(func() -> bool: return burg.state(r) != null and burg.state(r).alarm == A.COUNTS, 5.0)
 		x.counts = burg.state(r) != null and burg.state(r).alarm == A.COUNTS
-		var l: Array = r.row.loot[0]
-		for q: Array in r.row.loot:    # the closest one, on foot
+		var low: Array = r.row.loot.filter(func(q: Array) -> bool: return float(q[1]) < 2.0)
+		var l: Array = low[0]
+		for q: Array in low:           # the closest one, on foot
 			if r.spot([q[0], 0.0, q[2]]).distance_to(me.at()) < r.spot([l[0], 0.0, l[2]]).distance_to(me.at()):
 				l = q
 		var at := r.spot([l[0], 0.0, l[2]])
@@ -577,6 +712,9 @@ func _guest() -> void:
 		x.notes = notes
 		await _until(func() -> bool: return burg.state(r).alarm == A.RINGS, 30.0)
 		x.rings = burg.state(r).alarm == A.RINGS
+		await _until(func() -> bool: return me.at().y > r.at.y + 2.0, 10.0)
+		await _wait(2.0)
+		x.up = me.at().y - r.at.y
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()

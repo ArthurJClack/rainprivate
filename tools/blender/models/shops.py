@@ -234,7 +234,8 @@ def tool_chest(k, n):
 
 
 @f_("car_lift", 1)
-def car_lift(k, n):
+def car_lift(k, n, up=0.0):
+    """up: how far off the floor its arms are."""
     c = PAINT.of("2456a8")
     for s in (-1, 1):
         k.box((.30, 3.0, .10), (s * 1.55, 1.50, -.12), c, bevel=.006)
@@ -244,9 +245,9 @@ def car_lift(k, n):
         for x in (-.2, .2):
             for z in (-.24, .20):
                 k.bolt((s * 1.55 + x, .028, z), .018)
-        k.box((.17, .60, .14), (s * 1.50, .55, .02), YEL, bevel=.006)
+        k.box((.17, .60, .14), (s * 1.50, .55 + up, .02), YEL, bevel=.006)
         for z, a in ((.75, -28), (-.75, 28)):
-            k.push((s * 1.40, .30, .02), (0, s * a, 0))
+            k.push((s * 1.40, .30 + up, .02), (0, s * a, 0))
             k.box((.09, .09, .62), (-s * .10, 0, math.copysign(.32, z)), YEL, bevel=.006)
             k.box((.07, .07, .44), (-s * .10, 0, math.copysign(.76, z)), STEEL, bevel=.004)
             k.cyl(.065, .05, (-s * .10, .06, math.copysign(.95, z)), RUBBER, sides=16, bevel=.004)
@@ -291,9 +292,13 @@ def engine_stand(k, n):
     k.box((.08, .74, .08), (0, .50, -.30), c, (-6, 0, 0), bevel=.005)
     k.cyl(.05, .22, (0, .84, -.24), STEEL, (90, 0, 0), sides=14)
     k.cyl(.10, .02, (0, .84, -.12), c, (90, 0, 0), sides=18)
-    if n == 1:
-        return
-    k.push((0, .84, .20))
+    if n == 0:
+        motor(k, (0, .84, .20))
+
+
+def motor(k, at):
+    """A V8 with its headers on, without a gearbox."""
+    k.push(at)
     k.box((.28, .30, .50), (0, -.03, 0), CAST, bevel=.014)
     k.box((.22, .14, .48), (0, -.24, 0), BLACK, bevel=.02)
     for s in (-1, 1):
@@ -335,7 +340,7 @@ def engine_hoist(k, n):
     top = 1.52 + math.sin(math.radians(14)) * 1.13
     for i in range(7):
         k.push((0, top - .06 - i * .035, .70), (0, 90 * (i % 2), 0))
-        loop(k, [(math.cos(a) * .012, math.sin(a) * .023, 0) for a in [TAU * j / 10 for j in range(10)]], .0035, STEEL, 5)
+        loop(k, [(math.cos(a) * .012, math.sin(a) * .023, 0) for a in [TAU * j / 10 for j in range(10)]], .0035, STEEL, 5, fine=2)
         k.pop()
     k.tube([(0, top - .30, .70), (0, top - .36, .70), (.035, top - .40, .70), (.03, top - .45, .70), (-.02, top - .45, .70), (-.03, top - .41, .70)], [.010, .012, .014, .014, .010, .004], CAST, 8)
 

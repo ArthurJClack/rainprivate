@@ -1,10 +1,12 @@
 {
-	"_schema": "The city's jail (src/pop/jail.gd). held = how many sit in there at least, besides those the police brought in; stay = [least, most] days of theirs. for = what those are in for: how often each. bail = $ by what somebody did, 0 = there is none; reach = m from the desk. lies = share of the prisoners who lie down by day. owes = residents more honest than this pay the bail back, back = [least, most] times what it was, after = [least, most] game hours. things: base = $ for having one's guns back, share = and that part of what they cost, level = from a case that bad on they are evidence, keeps = game days, gun = $ of one no shop sells. known = s until whoever works there places a face the police look for.",
+	"_schema": "The city's jail (src/pop/jail.gd). held = how many sit in there at least, besides those the police brought in; stay = [least, most] days of theirs. for = what those are in for: how often each. bail = $ by what somebody did, 0 = there is none; reach = m from the desk. lies = share of the prisoners who lie down by day. owes = residents more honest than this pay the bail back, back = [least, most] times what it was, after = [least, most] game hours. things: base = $ for having one's guns back, share = and that part of what they cost, level = from a case that bad on they are evidence, keeps = game days, gun = $ of one no shop sells. writes = how much somebody has to like a player to write to them from there. out: breaking somebody out. reach = m from the bars, far = m from the jail at which the keys are no use any more, alarm = s until it is raised, [with the clerk there, without], pays = $ from those who get out; the ones without bail always pay. known = s until whoever works there places a face the police look for.",
 	"held": 4, "stay": [1, 3],
 	"for": {"petty": 6, "swing": 3, "weapon": 2, "killing": 1},
 	"bail": {"petty": 180, "swing": 320, "weapon": 700, "killing": 0},
 	"reach": 1.7, "lies": 0.35,
 	"owes": 0.42, "back": [1.0, 1.35], "after": [10, 40],
 	"things": {"base": 40, "share": 0.25, "level": 4, "keeps": 3, "gun": 200},
+	"writes": 0.25,
+	"out": {"reach": 1.9, "far": 60, "alarm": [3, 14], "pays": {"petty": 120, "swing": 240, "weapon": 600, "killing": 2400}},
 	"known": 6
 }

@@ -6,6 +6,7 @@ const Kit := preload("res://src/render/kit_models.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
+const MIRRORS := ["road", "stripe", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
 const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}
 
 const SHADERS := {
@@ -61,3 +62,14 @@ static func set_night(k: float) -> void:
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)
 	Kit.set_night(k)
+
+
+## The street lamps wet ground shows (src/render/lamp_mirror.gdshaderinc). at: xyz as drawn, w = how bright.
+## moving: cars and traffic lights, which have a list of their own.
+static func set_lamps(at: PackedVector4Array, colors: PackedVector3Array, n: int, moving: bool = false) -> void:
+	for m: String in MIRRORS:
+		var mat := _made[m] as ShaderMaterial
+		if n > 0:
+			mat.set_shader_parameter("movers" if moving else "lamps", at)
+			mat.set_shader_parameter("mover_colors" if moving else "lamp_colors", colors)
+		mat.set_shader_parameter("movers_lit" if moving else "lamps_lit", n)

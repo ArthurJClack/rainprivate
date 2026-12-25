@@ -1,4 +1,4 @@
-"""A cell of the city jail, src/pop/jail.gd: painted block, bars with a sliding door, a bunk, the steel thing with a sink on it."""
+"""A cell of the city jail, src/pop/jail.gd: painted block, bars, a bunk, the steel thing with a sink on it."""
 import math
 
 from kit import CHROME, FABRIC, PAINT, PAPER, PLASTIC, STEEL, Mat, glow
@@ -39,27 +39,23 @@ def courses(k, n):
 
 def bars(k, n):
     z = 1.0
-    for y, h in ((.06, .08), (1.12, .05), (2.0, .05), (2.38, .08)):
+    for y, h in ((2.0, .05), (2.38, .08)):
         k.box((2.04, h, .05), (0, y, z), BAR, bevel=.006)
+    for y, h in ((.06, .08), (1.12, .05)):
+        k.box((1.18, h, .05), (-.43, y, z), BAR, bevel=.006)
+        k.box((.08, h, .05), (.98, y, z), BAR, bevel=.006)
     for i in range(15):
         x = -.98 + i * .14
-        k.cyl(.014, 2.30, (x, 1.22, z), BAR, sides=10, bevel=0)
-        for y in (1.12, 2.0):
+        door = .2 < x < .9
+        k.cyl(.014, .40 if door else 2.30, (x, 2.20 if door else 1.22, z), BAR, sides=10, bevel=0)
+        for y in ((2.0,) if door else (1.12, 2.0)):
             k.cyl(.020, .062, (x, y, z), BAR.shade(1.15), sides=8, bevel=.003, fine=1)
-    # The part that slides: its frame, the track it hangs from, the lock.
+    # What the door hangs in; the door itself is `cell_door`, because it opens.
     for x in (.16, .94):
         k.box((.06, 2.0, .06), (x, 1.0, z), BAR, bevel=.006)
-    k.box((1.70, .10, .05), (.16, 2.10, z + .035), STEEL.of("6a6e70"), bevel=.006)
-    for x in (.32, .78):
-        k.cyl(.045, .022, (x, 2.045, z + .068), STEEL, (90, 0, 0), sides=16, bevel=.004)
-        k.box((.05, .12, .012), (x, 1.99, z + .040), STEEL, bevel=.002, fine=2)
-    k.box((.16, .24, .09), (.24, 1.08, z + .02), STEEL.of("7a7e7c"), bevel=.008)
-    k.cyl(.026, .012, (.24, 1.10, z + .070), CHROME, (90, 0, 0), sides=16, bevel=.003, fine=2)
-    k.box((.007, .026, .003), (.24, 1.095, z + .0775), BLACK, bevel=0, fine=1)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            k.cyl(.007, .006, (.24 + sx * .064, 1.08 + sy * .104, z + .067), CHROME, (90, 0, 0), sides=6, bevel=0, fine=1)
-    k.box((.36, .025, .10), (.56, 1.06, z), STEEL.of("6a6e70"), bevel=.004)      # where the tray goes through
+    for y in (.35, 1.62):
+        k.box((.05, .16, .030), (.955, y, z + .034), STEEL.of("6a6e70"), bevel=.004)
+    k.box((.030, .26, .070), (.165, 1.08, z), STEEL.of("7a7e7c"), bevel=.004)      # what the bolt goes into
     # Its number, the card with a name.
     k.box((.17, .17, .006), (-.60, 2.19, z + .030), PAINT.of("e8e6da"), bevel=.002)
     k.text("ABCD"[n] + "0" + str(n + 2), .070, (-.60, 2.19, z + .0335), BLACK, font=SANS, depth=0, fine=2)

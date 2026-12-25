@@ -19,8 +19,10 @@ const TABLE := "res://data/goods.json"
 const EACH := 16                   # cases of one kind there can be at once
 const REACH := 1.45                # m to the spot behind a car
 const BODY := [250.0, 76.0]        # liters, kg
+const COUNTER := 1                 # what near() says for the counter of a shop of one's own: src/economy/firms.gd
 const OPEN_FOR := 2.2              # s a lid stays up after the last hand was in there
 
+var counters: Node = null          # src/economy/firms.gd: who sells a case under the counter
 signal stowed(l: Load, car: int, peer: int)            # host
 signal taken(l: Load, peer: int)                       # host: picked up, from the ground or out of a car
 signal lost(l: Load, why: String)                      # host: it is no more
@@ -384,6 +386,8 @@ func near(b: Body, reach: float = REACH) -> int:
 		var bag := bags.open_near(b, goods)
 		if bag >= 0:
 			return -bag - 1
+		if counters != null and counters.call(&"counter", b) != null:
+			return COUNTER
 	var at := b.at()
 	var best := 0
 	var least := reach
@@ -403,6 +407,8 @@ func near(b: Body, reach: float = REACH) -> int:
 
 
 func word(b: Body, car: int) -> String:
+	if car == COUNTER:
+		return "LEAVE IT UNDER THE COUNTER"
 	if car < 0:
 		return "PUT IN THE " + String(Bags.rows[_goods(-car)].name)
 	if b.holds == 0 and props.ties.any(car):
@@ -434,6 +440,8 @@ func _room_to(car: int, more: int = 0) -> float:
 
 
 func handle(car: int) -> Vector3:
+	if car == COUNTER:
+		return counters.call(&"till")
 	if car < 0:
 		return props.middle(-car)
 	var r: Cars.Row = cars.rows[car]
@@ -443,6 +451,18 @@ func handle(car: int) -> Vector3:
 ## USE at a trunk. The host does it; a client only lets go of what it held, and hears about the rest.
 func use(b: Body, car: int) -> void:
 	var goods := _goods(b.holds)
+	if car == COUNTER:
+		if b.again:
+			return
+		var i := b.holds - 1
+		if Net.is_host():
+			if _by_n.has(i):
+				counters.call(&"leave", b, _by_n[i])
+		elif bool(counters.call(&"takes", b)):
+			b.holds = 0
+			b.toss = 0.0
+			props.take_away(i)
+		return
 	if car < 0:
 		bags.fill(b, -car - 1)
 		return
@@ -537,7 +557,7 @@ func _tick(dt: float) -> void:
 				taken.emit(l, peer)
 		if n >= 0 and Clock.tick_count % 6 == 0:
 			var car := near(b, REACH if rows.has(_goods(b.holds)) else 4.0)       # a bag can be thrown in
-			if car > 0:
+			if car > COUNTER:
 				_lids[car] = maxf(float(_lids.get(car, 0.0)), 0.6)
 	for car: int in _lids.keys():
 		_lids[car] = float(_lids[car]) - dt

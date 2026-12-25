@@ -9,6 +9,16 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 CLOTH, WOOD, METAL, STONE = "drywall", "wood", "sheet_metal", "concrete"      # rows of data/materials.json
 # id: name, kg, made of, kJ that tear it off, J that break it, blocks people, color, how much of its box one bumps into, more
 NEW = {
+    "pump_island": ("GAS PUMP", 900, METAL, 900, 0, True, (.5, .5, .48), .97, {}),
+    "car_shell": ("STRIPPED CAR", 420, METAL, 900, 0, True, (.17, .06, .04), .9, {}),
+    "lift_up": ("CAR LIFT", 900, METAL, 900, 0, False, (.02, .1, .35), .9, {}),
+    "hoist_engine": ("ENGINE HOIST", 330, METAL, 60, 0, True, (.6, .36, .02), .85, {}),
+    "door_stack": ("CAR DOORS", 96, METAL, 0, 0, True, (.4, .38, .33), .9, {}),
+    "hood_stack": ("HOODS", 44, METAL, 0, 0, False, (.3, .3, .28), .9, {}),
+    "bumper_rack": ("BUMPERS", 40, METAL, 60, 0, False, (.45, .42, .34), .95, {}),
+    "spool_table": ("SPOOL TABLE", 38, WOOD, 0, 0, True, (.3, .2, .11), .9, {"floats": 1.6}),
+    "tube_light": ("TUBE LIGHT", 6, METAL, 60, 0, False, (.6, .7, .64), .95, {}),
+    "yard_office": ("OFFICE", 2900, METAL, 3000, 0, True, (.04, .1, .22), .97, {}),
     "fern": ("FERN", 6, CLOTH, 0, 0, False, (.04, .12, .03), .4, {}),
     "bush": ("BUSH", 60, CLOTH, 60, 0, False, (.03, .10, .02), .6, {}),
     "bush__rhododendron": ("RHODODENDRON", 90, CLOTH, 80, 0, True, (.03, .08, .02), .55, {}),

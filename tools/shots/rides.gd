@@ -47,7 +47,7 @@ func _s_wave() -> void:
 		await get_tree().process_frame
 	await _keep("wave")
 	play.fares.wave(r.id)
-	await _when(func() -> bool: return r.trip.rest > 0.0, 30.0)
+	await _when(func() -> bool: return r.trip != null and r.trip.rest > 0.0, 30.0)
 	_look(r.at + r.xf().basis * Vector3(4.2, 1.5, -5.0), r.at + Vector3.UP * 0.2)
 	await _keep("cab")
 	_look(r.at + r.xf().basis * Vector3(-5.0, 1.2, 1.0), r.at)
@@ -57,7 +57,7 @@ func _s_wave() -> void:
 func _s_in() -> void:
 	var r: Cars.Row = await _cab()
 	play.fares.wave(r.id)
-	await _when(func() -> bool: return r.trip.rest > 0.0, 30.0)
+	await _when(func() -> bool: return r.trip != null and r.trip.rest > 0.0, 30.0)
 	me._get_in(r.id, 3)
 	await _when(func() -> bool: return me.way_t >= 1.0, 5.0)
 	_own_view()
@@ -82,7 +82,7 @@ func _s_in() -> void:
 func _s_first() -> void:
 	var r: Cars.Row = await _cab()
 	play.fares.wave(r.id)
-	await _when(func() -> bool: return r.trip.rest > 0.0, 30.0)
+	await _when(func() -> bool: return r.trip != null and r.trip.rest > 0.0, 30.0)
 	me._get_in(r.id, 3)
 	await _when(func() -> bool: return me.way_t >= 1.0, 5.0)
 	_own_view()
@@ -105,7 +105,7 @@ func _s_ride(inside: bool) -> void:
 		if r == null:
 			continue
 		town.traffic._plan(r.trip)
-		await _when(func() -> bool: return r.trip.rest > 0.0, 30.0)
+		await _when(func() -> bool: return r.trip != null and r.trip.rest > 0.0, 30.0)
 		_own_view()
 		if inside:
 			me._get_in(r.id, 2)

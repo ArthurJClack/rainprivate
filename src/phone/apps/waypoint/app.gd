@@ -34,6 +34,11 @@ func _doors() -> Array:
 	return phone.residents.walks.doors if phone.residents != null else []
 
 
+## What it says over the door by now.
+func _called(i: int) -> String:
+	return String(_doors()[i].get("called", _doors()[i].name))
+
+
 func _goal() -> Vector3:
 	return phone.lookout.call(&"goal") if phone.lookout != null else Vector3.INF
 
@@ -51,7 +56,18 @@ func _near(want: Callable) -> Array:
 
 func _rows_of(list: Array) -> Array:
 	return list.map(func(x: Array) -> Dictionary:
-		return line(title(String(_doors()[x[1]].name)), "Open" if phone.residents.open.has(int(x[1])) else "Closed", far(float(x[0])), ["go", "place", int(x[1])], phone.residents.open.has(int(x[1]))))
+		return line(title(_called(int(x[1]))), "Open" if phone.residents.open.has(int(x[1])) else "Closed", far(float(x[0])), ["go", "place", int(x[1])], phone.residents.open.has(int(x[1]))))
+
+
+## Those somebody stands at, then those where nobody is yet.
+func _carts() -> Array:
+	var out: Array = []
+	for s: RefCounted in phone.stands.all if phone.stands != null else []:
+		if (s.row as Dictionary).has("prop"):
+			out.append([(s.at as Vector3).distance_to(phone.at()), s, int(s.who) != 0 and phone.stands.stands(s)])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[2] == b[2] else bool(a[2]))
+	return out.filter(func(x: Array) -> bool: return float(x[0]) < float(row.far)).slice(0, int(row.near)).map(func(x: Array) -> Dictionary:
+		return line(title(String(x[1].row.sign)), "%s, $%d" % ["Open" if x[2] else "Closed", int(x[1].row.price)], far(float(x[0])), ["route", x[1].front()], bool(x[2])))
 
 
 func _style() -> String:
@@ -66,19 +82,22 @@ func page(name: String, arg: Variant) -> Dictionary:
 			var out: Array = [button("Search by name", ["type", "=search", "Name of the place"])]
 			for k: String in row.finds:
 				out.append(line(title(String(row.finds[k].label)), "", ">", ["go", "list", k]))
+				if k == "food" and phone.stands != null:
+					out.append(line("Food carts", "", ">", ["go", "carts"]))
 			return {"title": "Find a place", "rows": out}
+		"carts": return {"title": "Food carts", "empty": "None around here.", "rows": _carts()}
 		"list":
 			var f: Dictionary = row.finds[String(arg)]
 			return {"title": title(String(f.label)), "empty": "None around here.", "rows": _rows_of(_near(func(d: Dictionary) -> bool:
 				return (f.uses as Array).has(d.use) and ((f.words as Array).is_empty() or (f.words as Array).any(func(w: String) -> bool: return String(d.name).contains(w)))))}
 		"results":
 			var want := String(arg).to_upper()
-			return {"title": "\"%s\"" % arg, "empty": "Nothing by that name.", "rows": _rows_of(_near(func(d: Dictionary) -> bool: return String(d.name).contains(want)))}
+			return {"title": "\"%s\"" % arg, "empty": "Nothing by that name.", "rows": _rows_of(_near(func(d: Dictionary) -> bool: return String(d.name).contains(want) or String(d.get("called", "")).contains(want)))}
 		"place":
 			var i := int(arg)
 			var at: Vector3 = phone.residents.walks.door(i)
 			var h: Variant = hours.get(i)
-			var out: Array = [big(title(String(_doors()[i].name)), far(at.distance_to(phone.at())) + " away"), words(Streets.place(phone.town.graph, at) if phone.town != null else "")]
+			var out: Array = [big(title(_called(i)), far(at.distance_to(phone.at())) + " away"), words(Streets.place(phone.town.graph, at) if phone.town != null else "")]
 			if h is Vector2:
 				out.append(words("%s, %s to %s" % ["Open now" if phone.residents.open.has(i) else "Closed", _hour((h as Vector2).x), _hour((h as Vector2).y)]))
 			out.append(button("Take me there", ["route", at]))
@@ -120,7 +139,7 @@ static func _hour(h: float) -> String:
 
 
 func pages() -> Array:
-	var out: Array = [["home", null], ["find", null], ["results", "RO"], ["ways", null], ["place", _near(func(_d: Dictionary) -> bool: return true)[0][1]]]
+	var out: Array = [["home", null], ["find", null], ["results", "RO"], ["ways", null], ["carts", null], ["place", _near(func(_d: Dictionary) -> bool: return true)[0][1]]]
 	for k: String in row.finds:
 		out.append(["list", k])
 	return out

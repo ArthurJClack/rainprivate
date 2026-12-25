@@ -2,16 +2,19 @@ extends RefCounted
 ## Gas stations, charging lots, car washes and the impound lot, on lots that would be parking otherwise (`lots` in the map's
 ## json: use = gas, charge, wash or impound). Boxes for the cell, and in places.json `service` where everything in them is:
 ## {kind, id, brand, x0, x1, z0, z1, y, ...}; a spot is {x, y, z, yaw}.
-##   gas       pumps: where one stands at a hose, desk: where one pays inside
+##   gas       pumps: where one stands at a hose, desk: where one pays inside, lamps: [x, y, z] under the roof
 ##   charge    posts: a charger each, and `car`: how one stands at it
 ##   wash      bay: the middle of the tunnel, desk
 ##   impound   desk, gate, cars: how they stand in there, out: in front of the gate
 
+const Signs := preload("res://src/bake/sign_kit.gd")
 const USES := ["gas", "charge", "wash", "impound"]
 const STEEL := Color(0.30, 0.31, 0.31)
 const DARK := Color(0.045, 0.05, 0.05)
 const PALE := Color(0.52, 0.52, 0.49)
 const LAMP := Color(0.95, 0.93, 0.82)
+const YELLOW := Color(0.62, 0.40, 0.03)
+const GRADES := [["REG", "4.19"], ["PLUS", "4.49"], ["DSL", "4.89"]]
 
 var b: Object                      # src/bake/buildings.gd
 var front := Vector3.ZERO          # the middle of the lot's street side, in the cell
@@ -62,29 +65,66 @@ func _shine(size: Vector3, u: float, d: float, h: float, c: Color, power: float)
 	b._glow(size, Transform3D(turn, _at(u, d, h)), c, power, b.C.BUILDINGS)
 
 
-## Its name on a pole at the corner, readable from both ways along the street, and a line of small print.
-func _pole(text: String, more: String) -> void:
+## The letters of the shop signs, standing at `at` in the cell and read from where `to` points.
+func _write(at: Vector3, to: Vector3, text: String, size: float, c: Color, power: float) -> void:
+	Signs.load_all()
+	var s := Signs.new(b._m, to)
+	s.fill(Signs.letters(text, size, Signs.SMALL), at, c, power, b.C.BUILDINGS)
+
+
+## Its name on two legs at the corner, readable from both ways along the street, and lines of small print: [left, right] or
+## one word.
+func _pole(text: String, more: Array) -> void:
 	var u := w - 1.3
-	_block(Vector3(0.28, 7.0, 0.28), u, 1.0, 3.5, STEEL, true)
 	var wide := maxf(b._text_width(text, 0.62) + 0.5, 2.6)
-	var mid := _at(u, 1.0 + wide * 0.5 - 0.9, 6.4)
-	b._paint(Vector3(0.26, 1.2, wide), Transform3D(turn, mid), color * 0.35, b.C.BUILDINGS)
-	b._paint(Vector3(0.24, 0.8, wide), Transform3D(turn, mid + Vector3.DOWN * 1.1), DARK, b.C.BUILDINGS)
+	var d := 0.1 + wide * 0.5
 	for e: float in [-1.0, 1.0]:
-		b._text(mid + right * e * 0.15, right * e, text, 0.62, Color(1, 1, 1), 2.2, b.C.BUILDINGS)
-		b._text(mid + Vector3.DOWN * 1.1 + right * e * 0.14, right * e, more, 0.42, Color(1.0, 0.82, 0.4), 2.4, b.C.BUILDINGS)
+		_block(Vector3(0.14, 6.6, 0.2), u, d + e * (wide * 0.5 - 0.35), 3.3, STEEL, true)
+	var mid := _at(u, d, 6.4)
+	var low := more.size() * 0.62 + 0.16
+	var under := mid + Vector3.DOWN * (0.64 + low * 0.5)
+	b._paint(Vector3(0.30, 1.28, wide + 0.08), Transform3D(turn, mid), PALE, b.C.BUILDINGS)
+	b._paint(Vector3(0.26, low, wide), Transform3D(turn, under), DARK, b.C.BUILDINGS)
+	for e: float in [-1.0, 1.0]:
+		var to := right * e
+		b._glow(Vector3(0.02, 1.12, wide - 0.08), Transform3D(turn, mid + to * 0.15), color * 0.42, 1.0, b.C.BUILDINGS)
+		_write(mid + to * 0.17, to, text, 0.62, Color(1, 1, 1), 2.2)
+		var along := Vector3.UP.cross(to)
+		for k in more.size():
+			var at := mid + to * 0.14 + Vector3.DOWN * (0.64 + 0.39 + k * 0.62)
+			if more[k] is Array:
+				_write(at - along * (wide * 0.5 - 0.62), to, more[k][0], 0.32, Color(0.9, 0.9, 0.86), 1.4)
+				_write(at + along * (wide * 0.5 - 0.72), to, more[k][1], 0.46, Color(1.0, 0.72, 0.25), 2.6)
+			else:
+				_write(at, to, more[k], 0.42, Color(1.0, 0.82, 0.4), 2.4)
 
 
 ## A little house with a window somebody sits behind. open: the side of the window, in the lot.
 func _booth(u: float, d: float, size: Vector3, open: Vector3) -> Dictionary:
 	var side := Vector3.UP.cross(open)
 	_block(Vector3(size.x, size.y, size.z), u, d, size.y * 0.5, PALE * 0.8, true)
-	_block(Vector3(size.x + 0.5, 0.22, size.z + 0.5), u, d, size.y + 0.1, color * 0.4, true)
+	_block(Vector3(size.x + 0.08, 0.5, size.z + 0.08), u, d, 0.1, STEEL * 0.6, true)
+	_block(Vector3(size.x + 0.5, 0.36, size.z + 0.5), u, d, size.y + 0.1, PALE, true)
+	b._glow(Vector3(size.x + 0.54, 0.16, size.z + 0.54), Transform3D(turn, _at(u, d, size.y + 0.12)), color * 0.45, 0.9, b.C.BUILDINGS)
+	_block(Vector3(0.95, 0.5, 0.75), u + 0.5, d + 0.3, size.y + 0.5, STEEL * 1.5, true)
 	var out_ := absf(open.x) * size.x * 0.5 + absf(open.z) * size.z * 0.5
 	var wide := (absf(side.x) * size.x + absf(side.z) * size.z) * 0.7
-	var pane := side.abs() * wide + Vector3.UP * 1.05 + open.abs() * 0.04
+	var to := turn * open
+	var along := turn * side
 	var at := Vector2(u, d) + Vector2(open.x, -open.z) * (out_ + 0.02)
-	_shine(pane, at.x, at.y, 1.6, Color(0.30, 0.27, 0.19), 2.4)
+	var wall := _at(at.x, at.y)
+	b._pane(side.abs() * wide + Vector3.UP * 1.05 + open.abs() * 0.04, Transform3D(turn, wall + Vector3.UP * 1.6), true, 3.0)
+	for e: float in [-1.0, 0.0, 1.0]:
+		b._paint(side.abs() * 0.07 + Vector3.UP * 1.13 + open.abs() * 0.1, Transform3D(turn, wall + Vector3.UP * 1.6 + along * e * wide * 0.5), DARK)
+	b._paint(side.abs() * (wide + 0.07) + Vector3.UP * 0.07 + open.abs() * 0.1, Transform3D(turn, wall + Vector3.UP * 2.14), DARK)
+	_write(wall + to * 0.03 + Vector3.UP * (size.y - 0.38), to, "PAY HERE", 0.2, color * 0.35, 0.5)
+	b._wash(Transform3D(Basis(Vector3.UP.cross(to), Vector3.UP, to), wall + to * 0.02), size.y - 0.1, 1.9, Color(1.0, 0.82, 0.58))
+	# The way in for who works there, on the side.
+	var half := absf(side.x) * size.x * 0.5 + absf(side.z) * size.z * 0.5
+	var door := _at(u, d) + along * (half + 0.02)
+	b._paint(open.abs() * 0.98 + Vector3.UP * 2.1 + side.abs() * 0.05, Transform3D(turn, door + Vector3.UP * 1.05), DARK * 1.5)
+	b._paint(open.abs() * 0.86 + Vector3.UP * 2.0 + side.abs() * 0.07, Transform3D(turn, door + Vector3.UP * 1.0), color * 0.22 + PALE * 0.12)
+	b._paint(open.abs() * 0.04 + Vector3.UP * 0.16 + side.abs() * 0.14, Transform3D(turn, door + Vector3.UP * 1.0 + to * 0.33), STEEL * 2.0)
 	at += Vector2(open.x, -open.z) * 0.16
 	_block(side.abs() * (wide + 0.2) + Vector3.UP * 0.06 + open.abs() * 0.4, at.x, at.y, 1.02, STEEL)
 	at += Vector2(open.x, -open.z) * 0.6
@@ -94,33 +134,67 @@ func _booth(u: float, d: float, size: Vector3, open: Vector3) -> Dictionary:
 func _gas(_p: Dictionary) -> void:
 	var half := minf(w - 3.2, 9.5)
 	var pumps: Array = []
+	var lamps: Array = []              # [x, y, z] in the world, for whoever walks under them
 	var mid := 12.5
 	var top := front - n * mid
 	top.y = maxf(_at(0, mid - 5.0).y, _at(0, mid + 5.0).y) + 4.9
 	b._paint(Vector3(half * 2.0, 0.7, 11.0), Transform3D(turn, top), PALE, b.C.BUILDINGS)
-	b._paint(Vector3(half * 2.0 + 0.06, 0.34, 11.06), Transform3D(turn, top + Vector3.UP * 0.1), color * 0.5, b.C.BUILDINGS)
-	b._text(top + n * 5.58 + Vector3.UP * 0.1, n, String(out.brand), 0.5, Color(1, 1, 1), 2.2, b.C.BUILDINGS)
+	b._glow(Vector3(half * 2.0 + 0.06, 0.4, 11.06), Transform3D(turn, top + Vector3.UP * 0.1), color * 0.42, 0.9, b.C.BUILDINGS)
+	b._glow(Vector3(half * 2.0 + 0.08, 0.05, 11.08), Transform3D(turn, top + Vector3.DOWN * 0.22), LAMP, 2.4, b.C.BUILDINGS)
+	b._glow(Vector3(half * 2.0 - 0.3, 0.02, 10.7), Transform3D(turn, top + Vector3.DOWN * 0.355), PALE, 0.3, b.C.BUILDINGS)
+	_write(top + n * 5.55 + Vector3.UP * 0.1, n, String(out.brand), 0.36, Color(1, 1, 1), 2.2)
+	for e: float in [-1.0, 1.0]:
+		_write(top + right * e * (half + 0.05) + Vector3.UP * 0.1, right * e, String(out.brand), 0.36, Color(1, 1, 1), 2.2)
+	for k: float in [-1.0, 0.0, 1.0]:
+		for j: float in [-1.0, 1.0]:
+			b._glow(Vector3(1.1, 0.05, 1.1), Transform3D(turn, top + right * k * half * 0.72 + n * j * 2.8 + Vector3.DOWN * 0.37), LAMP, 5.0, b.C.BUILDINGS)
+			var lamp: Vector3 = (top + right * k * half * 0.72 + n * j * 2.8 + Vector3.DOWN * 0.45 + (b._o as Vector3)).snappedf(0.01)
+			lamps.append([lamp.x, lamp.y, lamp.z])
+			b._pool(_at(k * half * 0.72, mid - j * 2.8) + (b._o as Vector3), 0.0, [0.0, 6.5, Color(0.78, 0.80, 0.72)])
 	for k: float in [-1.0, 1.0]:
 		var u := k * half * 0.5
 		for j: float in [-1.0, 1.0]:
-			b._glow(Vector3(1.5, 0.05, 1.5), Transform3D(turn, top + right * u + n * j * 2.8 + Vector3.DOWN * 0.37), LAMP, 5.0, b.C.BUILDINGS)
 			var post := _at(u, mid + j * 4.6)
 			var h := top.y - post.y
 			b._paint(Vector3(0.3, h, 0.3), Transform3D(turn, post + Vector3.UP * h * 0.5), STEEL * 1.2, b.C.BUILDINGS)
+			b._paint(Vector3(0.38, 1.1, 0.38), Transform3D(turn, post + Vector3.UP * 0.55), color * 0.3, b.C.BUILDINGS)
 			var d := mid + j * 2.6
-			_block(Vector3(1.0, 0.34, 2.6), u, d, 0.0, Color(0.5, 0.5, 0.47))
-			_block(Vector3(0.52, 1.75, 0.95), u, d, 1.0, PALE * 0.9)
-			_block(Vector3(0.56, 0.4, 0.99), u, d, 1.72, color * 0.45)
+			_island(u, d)
 			for e: float in [-1.0, 1.0]:
-				_shine(Vector3(0.02, 0.24, 0.5), u + e * 0.27, d, 1.36, Color(0.12, 0.2, 0.15), 3.0)
-				_block(Vector3(0.09, 0.26, 0.1), u + e * 0.3, d - 0.3, 0.98, DARK)
 				pumps.append(_spot(u + e * 0.95, d, Vector3(-e, 0, 0)))
+				_side(u, d, e, pumps.size())
+			b._glow(Vector3(0.1, 0.02, 5.0), Transform3D(turn, _at(u - 3.3, d, 0.02)), YELLOW, 0.0, b.C.PROPS)
+			b._glow(Vector3(0.1, 0.02, 5.0), Transform3D(turn, _at(u + 3.3, d, 0.02)), YELLOW, 0.0, b.C.PROPS)
 	out.pumps = pumps
+	out.lamps = lamps
 	out.desk = _booth(-w + 3.6, 21.6, Vector3(4.6, 2.7, 3.0), Vector3(0, 0, 1))
-	_pole(String(out.brand), "GAS 4.19")
+	# Ice, and gas in bottles.
+	var ice := -w + 3.6 + 2.3 + 0.95
+	_thing("icebox_big", ice, 21.0, Vector3.BACK)
+	_thing("gascage", ice + 1.75, 21.0, Vector3.BACK)
+	_pole(String(out.brand), GRADES)
 	for k in 2:                        # somewhere to leave a car that isn't at a pump
 		b.src.places.parking.append(_spot(w - 3.0 - k * 3.1, 22.5, Vector3(0, 0, 1)))
 	_back(_p)
+
+
+## A pump on its island (data/props.json `pump_island`), with a crown in the color of the brand. Under it the ground may fall away.
+func _island(u: float, d: float) -> void:
+	_block(Vector3(0.94, 0.34, 2.84), u, d, -0.02, Color(0.5, 0.5, 0.47))
+	_thing("pump_island", u, d, Vector3.FORWARD)
+	_shine(Vector3(0.54, 0.24, 1.0), u, d, 1.94, color * 0.45, 1.4)
+
+
+## Its number, on either side.
+func _side(u: float, d: float, e: float, number: int) -> void:
+	var to := right * e
+	_write(_at(u, d, 1.94) + to * 0.285, to, str(number), 0.19, Color(1, 1, 1), 1.8)
+
+
+## A row of data/props.json that belongs to the lot. to: which way its front looks, in the lot (x right, z to the street).
+func _thing(kind: String, u: float, d: float, to: Vector3) -> void:
+	var q := _spot(u, d, to)
+	b.src.places.props.append([kind, q.x, q.y, q.z, q.yaw])
 
 
 func _charge(_p: Dictionary) -> void:
@@ -141,7 +215,7 @@ func _charge(_p: Dictionary) -> void:
 			b.src.places.get_or_add("chargers", []).append(one.car)
 		d += 3.6
 	out.posts = posts
-	_pole(String(out.brand), "CHARGING")
+	_pole(String(out.brand), ["CHARGING"])
 	_back(_p)
 
 
@@ -156,14 +230,25 @@ func _wash(_p: Dictionary) -> void:
 	top.y = maxf(top.y, _at(u, a + long).y) + 3.75
 	b._paint(Vector3(5.6, 0.3, long + 0.6), Transform3D(turn, top - n * long * 0.5), PALE, b.C.BUILDINGS)
 	b._paint(Vector3(5.6, 0.9, 0.3), Transform3D(turn, top + n * 0.2 + Vector3.UP * 0.3), color * 0.4, b.C.BUILDINGS)
-	b._text(top + n * 0.38 + Vector3.UP * 0.3, n, "CAR WASH", 0.55, Color(1, 1, 1), 2.4, b.C.BUILDINGS)
+	_write(top + n * 0.38 + Vector3.UP * 0.3, n, "CAR WASH", 0.6, Color(1, 1, 1), 2.4)
+	b._glow(Vector3(5.62, 0.06, 0.32), Transform3D(turn, top + n * 0.2 + Vector3.DOWN * 0.1), LAMP, 2.4, b.C.BUILDINGS)
+	for e: float in [-1.0, 1.0]:       # stripes for bad drivers, brushes for the car: no brush stops anything
+		for k in 6:
+			_block(Vector3(0.3, 0.26, 0.1), u + e * 2.5, a - 0.03, 0.2 + k * 0.28, YELLOW if k % 2 == 0 else DARK)
+		for d: float in [a + 3.6, a + 9.2]:
+			for h in 5:
+				b._drum(&"glow", _at(u + e * 1.95, d, 0.3 + h * 0.5), 0.42, 0.34, 0.5, color * (0.30 if h % 2 == 0 else 0.42))
+			_block(Vector3(0.08, 3.0, 0.08), u + e * 2.3, d, 1.5, STEEL)
+	for d: float in [a + 1.6, a + 11.4]:       # strips of felt that hang from the roof
+		for k in 12:
+			b._glow(Vector3(0.22, 1.3, 0.05), Transform3D(turn, _at(u - 1.93 + k * 0.35, d + (k % 2) * 0.1, 0.0) + Vector3.UP * (top.y - _at(u, d).y - 0.8)), (color * 0.35 if k % 3 != 0 else PALE * 0.7), 0.0, b.C.PROPS)
 	for k in 3:
 		_shine(Vector3(0.1, 0.1, 2.2), u - 2.2, a + 2.2 + k * 4.2, 3.0, LAMP, 5.0)
 		_shine(Vector3(0.1, 0.1, 2.2), u + 2.2, a + 2.2 + k * 4.2, 3.0, LAMP, 5.0)
 	out.bay = _spot(u, a + long * 0.5, Vector3(0, 0, -1))
 	out.long = long
 	out.desk = _booth(w - 3.4, 12.0, Vector3(3.6, 2.7, 3.6), Vector3(-1, 0, 0))
-	_pole(String(out.brand), "WASH TINT")
+	_pole(String(out.brand), ["WASH TINT"])
 	_back(_p)
 
 
@@ -209,8 +294,9 @@ func _impound(p: Dictionary) -> void:
 		d += 3.2
 	out.cars = cars
 	_shine(Vector3(0.5, 0.12, 0.3), post + 0.1, 0.35, 2.9, LAMP, 6.0)
-	var over := _at(post + 2.6, 0.7, 3.25)
-	b._text(over, n, "IMPOUND", 0.5, Color(1.0, 0.8, 0.35), 2.4, b.C.BUILDINGS)
+	var over := _at(post + 2.6, 0.7, 3.45)
+	b._paint(Vector3(3.0, 0.8, 0.12), Transform3D(turn, over), DARK, b.C.BUILDINGS)
+	_write(over + n * 0.08, n, "IMPOUND", 0.54, Color(1.0, 0.72, 0.25), 2.4)
 	_back(p)
 
 

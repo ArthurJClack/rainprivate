@@ -1,6 +1,6 @@
 {
 	"_schema": "Colors clothes come in. n = the number that travels over the network, never reuse one. hex = sRGB. The name is what a witness says.",
-	"black": {"n": 1, "hex": "1b1b1e"},
+	"black": {"n": 1, "hex": "2b2b2f"},
 	"charcoal": {"n": 2, "hex": "3a3a3e"},
 	"gray": {"n": 3, "hex": "77777a"},
 	"white": {"n": 4, "hex": "aeaba2"},

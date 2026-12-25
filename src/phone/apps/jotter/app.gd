@@ -2,7 +2,9 @@ extends "res://src/phone/app.gd"
 ## Jotter: what we have noticed about shops while they were open, one page for each. It all comes from
 ## src/crime/store_security.gd `notes`; nothing here asks the host.
 
-var _names: Dictionary = {}        # id of a shop -> [name, where]
+const Firms := preload("res://src/economy/firms.gd")
+
+var _places: Dictionary = {}       # id of a shop -> Vault.Place
 
 
 func _notes() -> Dictionary:
@@ -10,11 +12,10 @@ func _notes() -> Dictionary:
 
 
 func _shop(shop: String) -> Array:
-	if not _names.has(shop):
-		for p: RefCounted in phone.vault.all:
-			if p.id == shop:
-				_names[shop] = [phone.minds.talk.place(p.room.door), p.room.at]
-	return _names.get(shop, ["A shop", Vector3.ZERO])
+	for p: RefCounted in phone.vault.all if not _places.has(shop) else []:
+		if p.id == shop:
+			_places[shop] = p
+	return [Firms.name_of(_places[shop]), _places[shop].room.at] if _places.has(shop) else ["A shop", Vector3.ZERO]
 
 
 static func small(text: String) -> String:

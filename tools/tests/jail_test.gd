@@ -24,7 +24,7 @@ func _parts() -> Array:
 	jail.noted.connect(func(t: String) -> void:
 		notes.append(t)
 		note("told: " + t))
-	return [["room", _room], ["talk", _talks], ["bail", _bails], ["brought", _brought], ["things", _things], ["wanted", _wanted], ["guest", _guest_sees]]
+	return [["room", _room], ["talk", _talks], ["bail", _bails], ["brought", _brought], ["things", _things], ["breaks", _breaks], ["letter", _letter], ["wanted", _wanted], ["guest", _guest_sees]]
 
 
 func _inside(hour: float = 13.0) -> Vault.Place:
@@ -39,6 +39,8 @@ func _inside(hour: float = 13.0) -> Vault.Place:
 	play.clothes.rested(1)
 	play.combat.nurse(Players.id_of(1))
 	jail._seen.clear()
+	jail._pick.clear()
+	jail._hang()
 	notes.clear()
 	lines.clear()
 	Game.state.cash[Wallet.key_of(1)] = 2000
@@ -204,6 +206,80 @@ func _things() -> void:
 	me.arms.cur = 0
 
 
+func _breaks() -> void:
+	var p := await _inside()
+	jail._save.owed.clear()
+	jail._save.things.clear()
+	var id := Players.id_of(1)
+	var l := _one("killing")
+	await _by_cell(l)
+	play.minds.said_to.emit(1, l, "greet")
+	await _wait(0.4)
+	lines.clear()
+	play.minds.said_to.emit(1, l, "greet")
+	await _until(func() -> bool: return not lines.is_empty(), 2.0)
+	check(str(lines).contains("$%d" % Jail.reward("killing")), "no bail, but an offer: %s" % [lines])
+	check(not me.prompt().begins_with("OPEN"), "no keys, no opening")
+	await _stand_by(p, _desk_at(p))
+	check(not me.prompt().begins_with("TAKE THE KEYS"), "not with the clerk looking")
+	var s: Object = play.holdup.stores[p.i]
+	s.phase = 2
+	check(jail._offer(1).has("hook"), "but with the clerk's hands up")
+	s.phase = 0
+	for o in folk.lives:                                   # everybody but those in the cells
+		if o.away == "" and (not o.plan.is_empty() and o.plan[o.k].place == p.room.door or not o.nook.is_empty() and int(o.nook[0]) == p.room.door):
+			_send(o, -1, Days.Act.HOME)
+	folk._news[p.room.door] = Clock.tick_count - Residents.CLOSES
+	await _until(func() -> bool: return jail.cells.size() >= int(Jail.table().held) and s.clerk == null, 10.0)
+	l = _one("killing")
+	await _until(func() -> bool: return me.prompt().begins_with("TAKE THE KEYS"), 5.0)
+	check(me.prompt() == "TAKE THE KEYS TO THE CELLS", "nobody there: \"%s\"" % me.prompt())
+	await _tap()
+	await _wait(0.4)
+	check(jail._keys == 1 and notes.has("KEYS TO THE CELLS"), "got them")
+	await _by_cell(l)
+	await _until(func() -> bool: return me.prompt() == "OPEN THE CELL", 4.0)
+	check(me.prompt() == "OPEN THE CELL", "at the bars: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return l.away == "" and l.fled, 8.0)
+	var bars: Node3D = play.world.get_node("JailView")
+	check(bars.doors.size() == (p.room.row.beds as Array).size() and not bars._going.is_empty(), "%d doors, one of them open" % bars.doors.size())
+	check(l.away == "" and l.fled and l.scared > 0.0 and not jail.cells.has(l), "out, and running: %s" % [lines.slice(-1)])
+	check(play.lifecycle.offences.has(l), "still wanted for what they did")
+	await _until(func() -> bool: return play.police.cases().size() > 0, 18.0)
+	check(_known().any(func(c: Array) -> bool: return c[0] == "breakout"), "the alarm goes: %s" % [_known()])
+	await _until(func() -> bool: return not p.room.holds(l.at), 20.0)
+	check(not p.room.holds(l.at), "out of the door")
+	check(jail._save.owed.size() == 1 and int(jail._save.owed[0][3]) == Jail.reward("killing"), "they mean to pay")
+	var had := Bank.has(1)
+	jail._save.owed[0][4] = Clock.game_s
+	await _until(func() -> bool: return jail._save.owed.is_empty(), 10.0)
+	check(Bank.has(1) == had + Jail.reward("killing"), "and do: $%d" % (Bank.has(1) - had))
+	jail._searched(id, [], 0)
+	check(jail._keys == 0, "an arrest takes the keys")
+	play.police.amnesty()
+	play.lifecycle.offences.clear()
+
+
+func _letter() -> void:
+	me.put(jail.place.room.at + Vector3(0, 0.5, 0) + Basis(Vector3.UP, jail.place.room.yaw).z * 90.0)
+	await _until(func() -> bool: return jail.cells.is_empty(), 20.0)
+	var l: Residents.Life = null
+	for o in folk.lives:
+		if o.mode == Residents.M.IN and o.away == "" and o.post < 0 and o.one.slot < folk.folk.locals and not folk.close.has(o.one.id):
+			l = o
+			break
+	play.minds.deed_seen("bailed", l, 1, 1.0)
+	var before: int = jail.count.wrote
+	play.lifecycle.jail(l)
+	await _until(func() -> bool: return jail.count.wrote > before, 25.0)
+	check(jail.count.wrote == before + 1, "a friend writes from their cell")
+	var list: Array = play.phone.apps.burnr._of(1).get("r:%d" % l.one.id, {}).get("list", [])
+	check(str(list).contains("$%d" % Jail.bail("swing")), "%s" % [list])
+	await _wait(12.0)
+	check(jail.count.wrote == before + 1, "once")
+
+
 func _wanted() -> void:
 	var p := await _inside()
 	var id := Players.id_of(1)
@@ -234,9 +310,14 @@ func _guest_sees() -> void:
 	var b: Body = play.players.bodies[2]
 	b.put(_beside(p, _desk_at(p), 0.85))
 	var before: int = jail.count.bailed
+	var was: int = jail.count.out
 	await _until(func() -> bool:
 		if jail.count.bailed == before and jail.cells.has(l):
 			play.minds.said_to.emit(2, l, "greet")
+		elif jail.count.bailed > before and jail._keys == 0 and jail.count.out == was:
+			jail._keys = 2
+			var cell: Dictionary = p.room.row.beds[int(jail.cells.values()[0])]
+			b.put(p.room.spot(cell.up) + Basis(Vector3.UP, p.room.yaw_of(cell)) * Vector3(0, 0, -1.3) + Vector3.UP * 0.2)
 		return FileAccess.file_exists(OUT), 60.0)
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
 	OS.kill(pid)
@@ -247,6 +328,7 @@ func _guest_sees() -> void:
 	check(int(x.held) >= 3, "the guest sees %d people behind bars" % int(x.held))
 	check(String(x.asked).begins_with("BAIL "), "is offered \"%s\"" % x.asked)
 	check(bool(x.told) and Wallet.has(2) == 1500 - Jail.bail("petty") and jail.count.bailed == before + 1, "and pays $%d" % (1500 - Wallet.has(2)))
+	check(String(x.cell) == "OPEN THE CELL" and jail.count.out == was + 1 and bool(x.swung), "with the keys they open one, too: \"%s\"" % x.cell)
 
 
 func _guest() -> void:
@@ -258,7 +340,7 @@ func _guest() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 45.0)
 	_find()
 	_parts()
-	var x := {"held": 0, "asked": "", "told": false}
+	var x := {"held": 0, "asked": "", "told": false, "cell": "", "swung": false}
 	var p := jail.place
 	await _until(func() -> bool: return inside.at(me.at()) != null and inside.at(me.at()).ready, 30.0)
 	await _until(func() -> bool:
@@ -278,6 +360,16 @@ func _guest() -> void:
 	await _tap()
 	await _until(func() -> bool: return notes.any(func(t: String) -> bool: return t.contains(" IS OUT")), 6.0)
 	x.told = notes.any(func(t: String) -> bool: return t.contains(" IS OUT"))
+	await _until(func() -> bool: return jail.me.has("keys") and me.at().distance_to(_desk_at(p)) > 1.9, 8.0)
+	await _wait(0.5)
+	for c: Dictionary in p.room.row.beds:
+		if me.at().distance_to(p.room.spot(c.up)) < 1.7:
+			await _face(p.room.spot(c.up) + Vector3.UP * 1.2)
+	await _until(func() -> bool: return me.prompt() == "OPEN THE CELL", 5.0)
+	x.cell = me.prompt()
+	jail.opened.connect(func(_k: int) -> void: x.swung = true)
+	await _tap()
+	await _wait(1.0)
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()

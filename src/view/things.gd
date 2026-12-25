@@ -2,6 +2,7 @@ extends Node3D
 ## Draws what stands about in the street (src/props/props.gd), one draw per kind and material however many there are, the
 ## light under the lamps, the pieces of what broke and the water of torn off hydrants. Child of the floating origin.
 
+const SoftBox := preload("res://src/view/soft_box.gd")
 const Props := preload("res://src/props/props.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
@@ -15,6 +16,8 @@ const PIECES := 420
 const PIECE_LIFE := 9.0            # s
 const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
 const NOISE := {"wood": "wood", "sheet_metal": "metal", "glass": "glass", "concrete": "stone", "drywall": "draw"}
+
+const HURRY := 4                   # kinds a frame drawn anew because one of them changed
 
 class Kind:
 	var id := ""
@@ -50,6 +53,7 @@ var _piece_mm: MultiMesh
 var _node: Dictionary = {}         # MultiMesh -> what draws it
 var _next := 0
 var _turn := 0
+var _fresh: Dictionary = {}        # kinds with one that came, went or broke: next in line
 var _all := true                   # everything has to be put down again
 var _drip := 0.0
 var _flying := false
@@ -85,6 +89,9 @@ func _ready() -> void:
 		for p: Piece in pieces:
 			p.at += by
 			p.floor_ += 0.0)
+	props.changed.connect(_news)
+	Game.props.appeared.connect(func(id: int) -> void: _news(id - 1))
+	Game.props.vanished.connect(func(id: int) -> void: _news(id - 1))
 	props.broke.connect(_broke)
 	props.knocked.connect(_knocked)
 	props.spilt.connect(_spilt)
@@ -94,9 +101,12 @@ func _ready() -> void:
 static func pieces_of(row: Dictionary) -> Array:
 	var out: Array = []
 	var m := Merge.new()
-	for p: Array in row.parts:         # [material, size, middle, color, shine, turn about x]
+	for p: Array in row.parts:         # [material, size, middle, color, shine, turn about x, round]
 		var turn := Basis(Vector3.RIGHT, float(p[5])) if p.size() > 5 else Basis()
 		var c: Array = p[3]
+		if p.size() > 6:
+			m.add(StringName(p[0]), Merge.Class.PROPS, SoftBox.arrays(Props._vec(p[1]), Color(float(c[0]), float(c[1]), float(c[2])), float(p[4]), p[6]), Transform3D(turn, Props._vec(p[2])))
+			continue
 		m.box(StringName(p[0]), Merge.Class.PROPS, Props._vec(p[1]), Transform3D(turn, Props._vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[4]) if p.size() > 4 else 0.0, 0.0))
 	for part: Dictionary in m.commit():
 		for s: Array in part.surfaces:
@@ -211,7 +221,10 @@ func _many(mesh: Mesh, n: int, mat: Material, shadow: bool) -> MultiMesh:
 ## eye: local.
 func update(delta: float, eye: Vector3) -> void:
 	var t0 := Cost.begin()
-	# One kind a frame goes over its whole list: who is close enough, and where they are by now.
+	# One kind a frame goes over its whole list: who is close enough, and where they are by now. What just changed doesn't wait.
+	for k: Kind in _fresh.keys().slice(0, HURRY):
+		_put_down(k, eye)
+		_fresh.erase(k)
 	for n in (kinds.size() if _all else mini(1, kinds.size())):
 		_turn = (_turn + 1) % kinds.size()
 		_put_down(kinds[_turn], eye)
@@ -228,6 +241,11 @@ func update(delta: float, eye: Vector3) -> void:
 	_fly(delta)
 	_spray(delta, eye)
 	Cost.end(&"things", t0)
+
+
+func _news(i: int) -> void:
+	if i >= 0 and i < props.list.size() and by_id.has(props.list[i][0]):
+		_fresh[by_id[props.list[i][0]]] = true
 
 
 ## A lamp that is up and lit, and where anything is, local.
@@ -408,7 +426,7 @@ func _broke(i: int, at: Vector3, vel: Vector3) -> void:
 	_say(row, at, 3.0, 9.0)
 	if glass:
 		guns.sound.say("glass", at, 0.0, 8.0, 0.7)
-	_turn = maxi(kinds.find(by_id[props.list[i][0]]) - 1, 0) if kinds.find(by_id[props.list[i][0]]) > 0 else kinds.size() - 1      # gone the next frame
+	_news(i)
 
 
 func _knocked(i: int, strong: float, at: Vector3) -> void:

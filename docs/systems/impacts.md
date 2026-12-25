@@ -11,6 +11,11 @@ don't see the same drop in the same place, and nothing in the rules may ask abou
 - `data/blood.json`: every number about blood. `data/materials.json`: `mark`, `wide`, `chips`, `hang` say what a hit on that stuff leaves.
 - `tools/textures/marks.py` paints `assets/effects/marks.png` (8 x 4 pictures: light, thickness, cover). A new picture = a cell there and a name in `Marks.Cell`.
 
+## For whoever wasn't there
+`src/view/scars.gd`: when two players come within 60 m of each other for the first time, or again after having been 130 m apart, each gets the newest 400 marks within 90 m
+from the other (40 bytes each, `Marks.pack` / `unpack`). So a friend who joins late finds the same holes and the same dried blood. The host arranges it and hands on what one client
+has for another, which also works on the world server, where nobody looks. Marks both saw land are left out by place. Test: `impacts` part `given`, `guest` part `late`.
+
 ## On things
 Concrete and brick spall, wood splits along the grain, metal is punched (and torn where the bullet comes out), glass cracks and drops splinters.
 Chips fall and stay on the ground, dust hangs. An explosion (`liquids.boomed`) burns the ground and puts soot up the walls near it.
@@ -30,6 +35,6 @@ The option BLOOD (`game/blood`) turns all blood off here, also what already lies
 
 **Costs**: about 0.04 ms a frame and 0.1 ms for a hit on somebody, one draw call for all marks. Past 70 m nothing is worked out.
 
-**Test**: `python tools/run_tests.py impacts` (parts: `-- only rows holes blood shoes ages off cost`). Pictures: `res://tools/shots/blood.tscn` (`-- wall street holes boom`).
+**Test**: `python tools/run_tests.py impacts` (parts: `-- only rows holes blood shoes ages given off cost`). Pictures: `res://tools/shots/blood.tscn` (`-- wall street holes boom`).
 
 **Not yet**: holes that move with cars and doors, blood on whoever stands close, water washing off prints, cleaning up.

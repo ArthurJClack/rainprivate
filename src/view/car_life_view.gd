@@ -55,8 +55,9 @@ func _ready() -> void:
 	for i in WORDS:
 		_labels.append(_label(0.00140, 48, Color(0.05, 0.10, 0.20)))
 	for i in 2:
-		var l := _label(0.0022, 40, Color(0.75, 1.0, 0.72))
+		var l := _label(0.00155, 44, Color(0.03, 0.05, 0.03))
 		l.shaded = false
+		l.line_spacing = 125.0 / 1.55 - 44.0 * 1.2
 		_screens.append(l)
 	_cords.mesh = _im
 	var dark := StandardMaterial3D.new()
@@ -236,8 +237,8 @@ func _show_pump(_night: bool) -> void:
 		return
 	var at: Dictionary = life.sites[int(p.site)].pumps[int(p.pump)]
 	var turn := Basis(Vector3.UP, float(at.yaw))
-	_screens[0].transform = Transform3D(turn, _local(Vector3(float(at.x), float(at.y) + 1.44, float(at.z))) + turn * Vector3(0, -0.08, -0.65))
-	var text := "$%.2f\n%.3f GAL" % [float(p.sum), float(p.l) / Table.GALLON]
+	_screens[0].transform = Transform3D(turn, _local(Vector3(float(at.x), float(at.y) + 1.44, float(at.z))) + turn * Vector3(-0.10, 0.128, -0.683))      # on the screens of `pump_island`
+	var text := "$%.2f\n%.3f" % [float(p.sum), float(p.l) / Table.GALLON]
 	if _screens[0].text != text:
 		_screens[0].text = text
 

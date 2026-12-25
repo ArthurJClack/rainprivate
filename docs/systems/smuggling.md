@@ -26,3 +26,5 @@ it changes. Nothing needs a player on the host.
 **Test**: `python tools/run_tests.py smuggle_v0` (parts: `-- only run ticket found flee guest`). Pictures: `res://tools/shots/smuggle.tscn`.
 
 **Not yet**: plates and wanted cars (2.14), hidden compartments, more suppliers and prices that move (Phase 2), dogs (4.14).
+
+A case can also be sold from under the counter of a shop of one's own: [firms.md](firms.md).

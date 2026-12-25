@@ -11,6 +11,7 @@ extends RefCounted
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
 
 const Service := preload("res://src/bake/service.gd")
+const ChopShop := preload("res://src/bake/chop_shop.gd")
 const Garden := preload("res://src/bake/garden.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
@@ -100,6 +101,7 @@ func bake() -> void:
 		_text((g.at as Vector3) - _o, g.n, g.text, float(g.h), g.color, 1.6, C.ALWAYS)
 	if not full:
 		return
+	ChopShop.make(self)
 	for c: Dictionary in src.copies:
 		_furniture(c)
 	for t: Array in src.street_trees:
@@ -437,6 +439,8 @@ func _lot(p: Dictionary) -> void:
 	var hall := _hall_of(src, p, body, rooms) if full else []
 	if not rooms.is_empty():
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
+		if p.use == "apartments" and floors > 1:
+			rooms.top = snappedf(h1 - float(rooms.up), 0.01)
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
@@ -792,7 +796,9 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	src.places.doors.append({"id": id, "x": o.x, "y": o.y, "z": o.z, "yaw": yaw, "use": p.use, "brand": rec.brand, "name": rec.get("name", ""), "guard": StoreRules.guarded(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat)})
 	var mid: Vector3 = out.call(Vector3.ZERO)
 	var room := {"id": p.id, "kind": "plan", "door": id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw, "leaf": (src.places.gates as Array).size(), "inner": 0, "panes": f.panes, "sill": sill,
-		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "door": door_at}}
+		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
+	if rooms.has("top"):               # there may be a floor upstairs
+		room.of.top = rooms.top
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
@@ -840,7 +846,7 @@ func _inner_doors() -> void:
 		room.first = (src.places.gates as Array).size()
 		room.inner = (made[i] as Array).size()
 		for d: Array in made[i]:
-			var q := (xf * Vector3(d[1], 0.0, d[2])).snappedf(0.001)
+			var q := (xf * Vector3(d[1], float(d[4]) if d.size() > 4 else 0.0, d[2])).snappedf(0.001)
 			src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(float(room.yaw) + float(d[3]), 0.0001), "locked": false})
 
 
