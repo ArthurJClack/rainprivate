@@ -273,6 +273,8 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	if town != null:
+		fleet.roads(town.graph)
 	tows = TowView.new()
 	tows.world = world
 	tows.cars = cars
