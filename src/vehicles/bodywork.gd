@@ -160,6 +160,11 @@ func shot(at: Vector3, vel: Vector3) -> void:
 	if not Net.is_host():
 		return
 	for r in cars.near_:
+		if Models.boat(r.model) and r.at.distance_squared_to(at) < 49.0:
+			var in_: Vector3 = (r.xf() as Transform3D).affine_inverse() * at
+			if r.car != null and r.car.body_box().grow(0.15).has_point(in_):
+				cars.hole(r, in_)
+				return
 		if r.at.distance_squared_to(at) > 16.0 or Models.bare(r.model):
 			continue
 		var back: Transform3D = r.xf().affine_inverse()

@@ -39,7 +39,7 @@ func _go() -> void:
 
 func _designs() -> void:
 	var rows := Face.rows()
-	var all: Array = Array(Models.ids()) + Array(Models.bikes())
+	var all: Array = Array(Models.ids()) + Array(Models.bikes()) + Array(Models.boats())
 	for id: String in all:
 		check(rows.has(id), "%s has a dash of its own" % id)
 	var seen: Dictionary = {}

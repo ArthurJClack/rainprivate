@@ -53,5 +53,5 @@ Water runs along curbs, downhill (`gutter` in `road.gdshader`), and drips from t
 Pictures: `res://tools/shots/water.tscn`, `boats.tscn`; `Sea.hold` stops the tide for them.
 
 ## Not yet
-Boats one steers (4.11), cars on boats, waves that break on a beach, wakes behind anything but the taxis. Not measured on a real graphics card: the plan allows 1.5 ms. Nobody has
+Cars on boats, waves that break on a beach, boats out at sea with somebody else in them (the ones one drives: docs/systems/skiffs.md). Not measured on a real graphics card: the plan allows 1.5 ms. Nobody has
 listened to the sounds by ear.

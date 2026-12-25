@@ -4,6 +4,7 @@ extends RefCounted
 
 const Car := preload("res://src/vehicles/car/car.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
+const Boat := preload("res://src/vehicles/boat/boat.gd")
 ## grip: x the tires'. tc_room: how much wheelspin the help lets through, 1 = as much as the tires use.
 const PRESETS := {
 	"arcade": {"grip": 1.15, "esc": "sport", "steer_help": 0.85, "abs_on": true, "tc_on": true, "tc_room": 2.2, "auto_reverse": true, "allow_stall": false, "clutch_assist": true, "breaks": false},
@@ -48,6 +49,8 @@ func drive(dt: float, c: Car, raw: Dictionary) -> void:
 		if c is Bike:                  # its rider is quicker than a steering wheel, and leans less at speed by themselves
 			top = 1.0
 			rate = maxf(rate, 2.6)
+		elif c is Boat:                # it turns less by itself the faster it goes
+			top = 1.0
 		steer = move_toward(steer, s * top, rate * dt)
 	else:
 		steer = move_toward(steer, signf(s) * pow(absf(s), 1.45), 7.0 * dt)

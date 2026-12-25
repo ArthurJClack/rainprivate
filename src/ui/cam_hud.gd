@@ -106,7 +106,7 @@ func tell(delta: float, r: Cars.Row, next: Dictionary) -> void:
 ## Nothing of it is there most of the time.
 func _tell_plate(delta: float, r: Cars.Row, next: Dictionary) -> void:
 	_plate_t = maxf(_plate_t - delta, 0.0)
-	if r == null or Cars.Models.pedal(r.model):
+	if r == null or Cars.Models.pedal(r.model) or Cars.Models.boat(r.model):
 		_plate_t = 0.0 if r == null else _plate_t
 		_was = ""
 		_car = 0

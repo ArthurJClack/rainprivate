@@ -18,6 +18,9 @@ const Shapes := preload("res://src/vehicles/car/hull.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
+const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Berths := preload("res://src/vehicles/boat/berths.gd")
+const Sea := preload("res://src/world/sea.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Handling := preload("res://src/vehicles/handling.gd")
 const Ids := preload("res://src/core/ids.gd")
@@ -51,6 +54,7 @@ const BELT := 31.0                 # and that no belt does
 const CLICK := 4.0                 # s after sitting down until it is on. Leaning out with a gun takes it off
 const CAREFUL := 86                # of a hundred of the city's drivers wear one
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
+const PATCHED := 0.02              # of what a boat holds, a second: how fast the harbor pumps out and tanks up one that lies at a dock
 const OFTEN := 3                   # ticks between shares
 
 enum F { LOW = 1, HIGH = 2, LEFT = 4, RIGHT = 8, BRAKE = 16, REVERSE = 32, HORN = 64, RUNNING = 128 }
@@ -147,6 +151,7 @@ func _ready() -> void:
 	Net.calls.on(&"car_state", _state_came, true)
 	Net.calls.on(&"car_back", _put_back)
 	Net.calls.on(&"came_off", _claims_off, true)
+	Net.calls.on(&"boat_hole", func(_from: int, id: int) -> void: holed(id))
 	bumps.setup(self)
 	bodywork.setup(self)
 	towing.setup(self)
@@ -169,6 +174,7 @@ func _exit_tree() -> void:
 	Net.calls.off(&"car_state")
 	Net.calls.off(&"car_back")
 	Net.calls.off(&"came_off")
+	Net.calls.off(&"boat_hole")
 	bumps.close()
 	bodywork.close()
 	if Net.is_host():
@@ -224,6 +230,9 @@ func _open() -> void:
 	if not bool(st.props.get("trailers", false)):
 		st.props["trailers"] = true
 		_park_trailers()
+	if not bool(st.props.get("boats", false)):
+		st.props["boats"] = true
+		_moor_boats()
 
 
 func _park() -> void:
@@ -304,6 +313,26 @@ func _park_trailers() -> void:
 				var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
 				add(id, rng.randi() % 16, Vector3(here.x + side * (1.0 - float(Models.row(id).shape.width) * 0.5), float(p.y), here.y), float(p.yaw))
 				break
+
+
+## Boats at the floating docks. A world from before there were any gets them too.
+func _moor_boats() -> void:
+	var free := Berths.all(players.spots.data.get("docks", []))
+	var rng := Game.state.rng.stream("boats")
+	for id: String in Models.boats():
+		for n in int(Models.row(id).boat.stands):
+			if not free.is_empty():
+				moor(id, free.pop_at(rng.randi() % free.size()), rng)
+
+
+## Host: a boat in that berth. A motor wants a key, or wires; oars are oars.
+func moor(id: String, berth: Dictionary, rng: RandomNumberGenerator) -> Row:
+	var lies := Berths.lay(berth, Models.row(id).shape)
+	var r := add(id, rng.randi() % 16, (lies[0] as Vector3) + Vector3.UP * (Sea.level - float(Models.row(id).shape.ride)), lies[1])
+	if not Models.pedal(id):
+		r.sec = Lock.COLD | Lock.TRIED | rng.randi_range(0, 1)
+	_keep(r)
+	return r
 
 
 ## Host: a new car standing on the road at `at`.
@@ -438,6 +467,8 @@ static func look(r: Row) -> PackedByteArray:
 	if r.mate and x[19] == 0:
 		x[19] = NPC
 	x[22] = r.shape.number if r.shape != null else 0
+	if c is Boat:                      # it never has dents: how much water is in it
+		x[22] = roundi((c as Boat).fill * 255.0)
 	x.encode_u16(23, r.sec)
 	return x
 
@@ -544,7 +575,9 @@ func _physics_process(dt: float) -> void:
 		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
 			r.car.draft = _wake(r)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
-		if r.at.y < 7.0:
+		if r.car is Boat:
+			_wet(r)
+		elif r.at.y < 7.0:
 			flood.call(&"step", r, world.offset_x, world.offset_z, dt, players.bodies)
 	towing.step(dt)
 	if _mine != 0:
@@ -751,6 +784,12 @@ func _make(r: Row) -> void:
 		b.setup_row(Models.row(r.model), Ids.number_of(r.id))
 		b.threw.connect(func(why: String, vel: Vector3) -> void: _threw(r, why, vel))
 		c = b
+	elif Models.boat(r.model):
+		var b := Boat.new()
+		b.setup_row(Models.row(r.model), Ids.number_of(r.id))
+		b.threw.connect(func(why: String, vel: Vector3) -> void: _threw(r, why, vel))
+		b.offset = Vector3(world.offset_x, 0.0, world.offset_z)
+		c = b
 	elif Models.trailer(r.model):
 		var t := Trailer.new()
 		t.setup_row(Models.row(r.model), Ids.number_of(r.id))
@@ -817,6 +856,12 @@ func _run(r: Row, dt: float) -> void:
 	r.honk -= dt
 	if c is Bike:
 		(c as Bike).people = maxi(r.riders.size(), int(r.npc)) + int(r.mate)
+	if c is Boat:
+		var b := c as Boat
+		b.riders = r.riders.keys()
+		b.offset = Vector3(world.offset_x, 0.0, world.offset_z)
+		if _lies(r, b, dt):
+			return
 	if ours(r):
 		if r.pilot != null and c.asleep:
 			c.wake()
@@ -848,6 +893,79 @@ func _run(r: Row, dt: float) -> void:
 		c.driven = false
 		r.firm = 0.0
 	_follow(r, c, dt)
+
+
+## A boat with nobody at the helm is tied up as soon as it has run out, or drops its anchor. After that it goes up and down
+## with the sea, which looks the same on every machine without a word about it. False: it is under way.
+func _lies(r: Row, b: Boat, dt: float) -> bool:
+	var own := ours(r)
+	if r.riders.has(0) or r.npc or r.pilot != null or r.pulled != null:
+		b.tied = false
+		b.adrift = 0.0
+		return false
+	if not own and not Net.is_host() and Game.cars.has(r.id):
+		var x := Game.cars.extra(r.id)
+		if x.size() == LOOK and x != r.look:
+			_read(r, x)
+			_riders_of(r)
+			if r.riders.has(0):
+				return false
+		var p := Game.cars.position(r.id, players.view_tick())
+		r.at = Vector3(p[0], r.at.y, p[2])
+		r.vel = Game.cars.velocity(r.id)
+		b.fill = r.look[22] / 255.0
+	if not b.tied:
+		b.adrift += dt
+		if Vector2(r.vel.x, r.vel.z).length() > Boat.RESTS and b.adrift < Boat.ANCHOR and (own or r.vel != Vector3.ZERO):
+			return false
+		b.quaternion = r.q if not own else b.quaternion
+		b.tie()
+	if not b.freeze:
+		b.freeze = true
+		b.set_physics_process(false)
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
+	if Net.is_host():
+		b.fill = b.soaked(b.fill, dt, false)
+		if (r.id + _step) % 30 == 0 and Berths.beside(players.spots.data.get("docks", []), r.at) and b.fill < 0.95:
+			b.holes = 0                # whoever keeps the harbor sees to it
+			b.fill = maxf(b.fill - PATCHED * dt * 30.0, 0.0)
+			b.refuel(b.fuel_tank * PATCHED * 0.2 * dt * 30.0)
+	b._weigh()
+	var t := b.lie(r.at, dt)
+	r.at = t.origin
+	r.q = t.basis.get_rotation_quaternion()
+	r.vel = Vector3.ZERO
+	r.spin = Vector3.ZERO
+	b.transform = Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
+	return true
+
+
+## Whoever sits in a boat that went down is under water with it.
+func _wet(r: Row) -> void:
+	if r.riders.is_empty():
+		return
+	var top := Sea.height(r.at.x, r.at.z)
+	for seat: int in r.riders:
+		var b: Body = players.bodies.get(int(r.riders[seat]))
+		if b != null:
+			b.drowned = top > (r.xf() * ((Models.seats(r.model)[seat] as Dictionary).at as Vector3)).y + 0.95
+
+
+## Host: a bullet went through a boat's hull at `p`, its own space.
+func hole(r: Row, p: Vector3) -> void:
+	var b := r.car as Boat
+	if b == null or p.y > 0.22:        # over the water it is only a hole
+		return
+	holed(r.id)
+	if r.far:
+		Net.calls.send(&"boat_hole", r.id, towing.driver(r))
+
+
+func holed(id: int) -> void:
+	var r: Row = rows.get(id)
+	if r != null and r.car is Boat:
+		(r.car as Boat).holes = mini((r.car as Boat).holes + 1, 9)
 
 
 ## How much of the air the car ahead takes for this one.
@@ -942,6 +1060,8 @@ func _steer_to(r: Row, c: Car, to: Vector3, q: Quaternion, vel: Vector3, dt: flo
 	c.quaternion = c.quaternion.slerp(q, k)
 	c.speed = -vel.dot(c.basis.z)
 	_wheels_of(c, x)
+	if c is Boat:
+		(c as Boat).fill = x[22] / 255.0
 	c.follow(dt)
 
 
@@ -1078,10 +1198,14 @@ func _share(_dt: float) -> void:
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 or r.mate and s == 1 else 0))
-		x[22] = r.shape.number if r.shape != null else 0
+		if not r.car is Boat:
+			x[22] = r.shape.number if r.shape != null else 0
 		x.encode_u16(23, r.sec)
 		r.look = x
 		var at := r.at + r.vel * minf(r.fresh, LATE) if r.far else r.at
+		if r.car is Boat and (r.car as Boat).tied:      # how the sea lifts it everybody knows
+			at.y = 0.0
+			_set_turn(x, Quaternion(Vector3.UP, (r.car as Boat).yaw))
 		var on := Game.cars.position(r.id, Clock.tick_count)
 		var was := Game.cars.extra(r.id)
 		var ago := Clock.tick_count - Game.cars.since(r.id)
@@ -1166,6 +1290,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 		var list := Models.seats(r.model)
 		var lies := Models.bike(r.model) and Basis(r.q).y.y < 0.6
 		var frame := r.xf() if not Models.bike(r.model) else flat(r)
+		var boat := Models.boat(r.model)
 		var behind := 1.1 if vacant(r.id, 0) else 0.3      # the back seats only when that's clearly what is meant
 		for i in list.size():
 			var taken := i == 0 and r.npc and r.vel.length() < 2.5 and r.windows & PRIED == 0
@@ -1173,13 +1298,20 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 				continue
 			var out := frame * (list[i].out as Vector3)
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
-			if d < least and absf(out.y - at.y) < 1.4:
+			if boat:                       # over either side, and to the helm before anything else
+				var over := frame * ((list[i].out as Vector3) * Vector3(-1, 1, 1))
+				d = minf(d, Vector2(over.x - at.x, over.z - at.z).length() + (0.0 if i < 2 else behind)) + (0.9 if i > 0 and behind > 1.0 else 0.0)
+				out = over if other_side(r, i) else out
+			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.4):      # out of the water too
 				least = d
 				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
 				if fare(r, i):
 					best["fare"] = Models.fare(r.model)
 				if Models.bike(r.model):
 					best["bike"] = "PICK IT UP" if lies else "RIDE"
+				elif boat:
+					best["bike"] = "ROW" if Models.pedal(r.model) else "TAKE THE HELM"
+					best["boat"] = true
 	return best
 
 
@@ -1314,7 +1446,7 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	var r: Row = rows.get(id)
 	if r == null:
 		return {}
-	var p := seated(r.model, seat, w)
+	var p := seated(r.model, seat, w, other_side(r, seat))
 	if Models.bike(r.model):
 		var on := astride(r.xf(), r.model, seat, w)
 		return {"at": on.at, "yaw": on.yaw, "vel": r.vel, "quick": 1.0}
@@ -1324,7 +1456,7 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 
 ## Nothing to shoot through: whoever sits on it.
 func open_air(id: int) -> bool:
-	return rows.has(id) and Models.bike((rows[id] as Row).model)
+	return rows.has(id) and Models.open((rows[id] as Row).model)
 
 
 ## The same on a bike that stands, leans or lies at xf: up with it first, then a leg over. k: how far they are, as w.
@@ -1335,14 +1467,25 @@ static func astride(xf: Transform3D, model: String, seat: int, w: float) -> Dict
 	return {"at": (stands * (p.at as Vector3)).lerp(xf * (p.at as Vector3), smoothstep(0.5, 1.0, k)), "yaw": stands.basis.get_euler().y + float(p.yaw), "k": k}
 
 
+## A boat is boarded from its dock, whichever side of it that is. Every machine finds the same: it goes by where it lies.
+func other_side(r: Row, seat: int) -> bool:
+	if not Models.boat(r.model) or r.vel.length() > 1.5:
+		return false
+	var docks: Array = players.spots.data.get("docks", [])
+	var out: Vector3 = (Models.seats(r.model)[seat] as Dictionary).out
+	return not Berths.beside(docks, r.xf() * out, 0.5) and Berths.beside(docks, r.xf() * (out * Vector3(-1, 1, 1)), 0.5)
+
+
 ## The same in the car's own space.
-static func seated(model: String, seat: int, w: float) -> Dictionary:
+static func seated(model: String, seat: int, w: float, flip: bool = false) -> Dictionary:
 	var list := Models.seats(model)
 	var s: Dictionary = list[clampi(seat, 0, list.size() - 1)]
 	if s.has("walk"):
 		var k := clampf(w * 4.0, 0.0, 3.999)
 		var on: PackedVector3Array = s.walk
 		return {"at": on[int(k)].lerp(on[int(k) + 1], fposmod(k, 1.0)), "yaw": lerpf(PI * 0.5, PI, clampf(k, 0.0, 1.0)) if k < 1.0 else PI * (1.0 - smoothstep(3.0, 3.9, k)), "door": s.door}
+	if flip:
+		s = {"at": s.at, "out": (s.out as Vector3) * Vector3(-1, 1, 1), "side": -int(s.side), "door": s.door}
 	return {"at": (s.out as Vector3).lerp(s.at, smoothstep(0.3, 0.95, w)), "yaw": float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "door": s.door}
 
 
@@ -1353,6 +1496,8 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 		return {}
 	var list := Models.seats(r.model)
 	var other := seat + 1 if seat % 2 == 0 else seat - 1
+	if Models.boat(r.model):
+		return _overboard(r, list, seat, room)
 	for i: int in ([seat, other] if not fare(r, seat) or int(list[seat].side) > 0 else [other, seat]):      # out of a cab on the curb's side
 		if i < 0 or i >= list.size():
 			continue
@@ -1360,6 +1505,21 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 		if bool(room.call(p)) and (i == seat or vacant(id, i)):
 			return {"seat": i, "at": p}
 	return {}
+
+
+## Out of a boat: onto the dock if it lies at one, else into the water.
+func _overboard(r: Row, list: Array, seat: int, room: Callable) -> Dictionary:
+	var best := {}
+	var out: Vector3 = list[seat].out
+	for k: float in ([1.0, -1.0] if not other_side(r, seat) else [-1.0, 1.0]):
+		var p := r.xf() * (out * Vector3(k, 1, 1))
+		var on := world.from_world(p.x, p.y, p.z)
+		var under := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(on + Vector3.UP * 0.9, on + Vector3.DOWN * 0.9, 1))
+		if not under.is_empty():
+			p.y = (under.position as Vector3).y + 0.05
+		if bool(room.call(p + Vector3.UP * 0.1)) and (best.is_empty() or not under.is_empty() and not bool(best.dry)):
+			best = {"seat": seat, "at": p + Vector3.UP * 0.1, "dry": not under.is_empty()}
+	return best
 
 
 # ------------------------------------------------------------------------------------------------------------ off a bike
@@ -1383,7 +1543,7 @@ func crashed(r: Row, l: Vector3) -> void:
 
 ## Host: is there a belt on whoever sits there? Of the city's own drivers every screen knows.
 func belted(r: Row, seat: int) -> bool:
-	if Models.bike(r.model):
+	if Models.open(r.model):
 		return false
 	var b: Body = players.bodies.get(int(r.riders.get(seat, 0)))
 	return b.sat >= CLICK if b != null else careful(r.id, seat)
@@ -1398,7 +1558,7 @@ func _claims_off(from: int, d: Array) -> void:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and not String(d[1]) in ["glass", "loose"] or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.open(r.model) and not String(d[1]) in ["glass", "loose"] or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1440,7 +1600,7 @@ func _people(dt: float) -> void:
 			if float(r.bumped[n]) <= 0.0:
 				r.bumped.erase(n)
 		var v := r.vel.length()
-		if v < 1.6 or r.car is Bike and (r.car as Bike).downed and v < 4.0:
+		if v < 1.6 or r.car is Bike and (r.car as Bike).downed and v < 4.0 or r.car is Boat and (r.car as Boat).planing < 0.1:
 			continue
 		var s: Dictionary = Models.row(r.model).shape
 		var heavy := 1.0 if not r.car is Bike else clampf(r.car.mass / 420.0, 0.3, 0.8)
