@@ -164,7 +164,7 @@ func _get_up(a: Actor) -> void:
 func tell(a: Actor) -> void:
 	var at := a.body.at()
 	var x := Players.looks(a.body)
-	if Game.people.has(a.id) and a.said.size() == 2 and a.said[1] == x and (a.said[0] as Vector3).distance_to(at) < 0.03:
+	if Game.people.has(a.id) and a.said.size() == 2 and a.said[1] == x and (a.said[0] as Vector3).distance_to(at) < 0.03 and Game.people.velocity(a.id).length() < 0.05:
 		return
 	a.said = [at, x]
 	Game.people.set_motion(a.id, at.x, at.y, at.z, a.body.velocity if a.body.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
