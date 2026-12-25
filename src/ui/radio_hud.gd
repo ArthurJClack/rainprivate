@@ -1,12 +1,15 @@
 extends Control
-## What comes over the police radio, as subtitles at the bottom: who, and what they say. Two at a time.
+## What comes over the police radio. A symbol in status.gd says that they are talking; the words only with hud/radio_words on:
+## who, and what they say, two at a time.
 
-const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
+const Status := preload("res://src/ui/status.gd")
+const Subtitle := preload("res://src/ui/subtitle.gd")
 const Cost := preload("res://src/core/cost.gd")
 const MOST := 2
 
-var beside := 0.0                  # px from the left that other panels take
+var status: Status = null
+var above := 0.0                   # px at the bottom that the car's dash takes
 var lines: Array = []              # [who, text, s left]
 
 
@@ -23,6 +26,7 @@ func hear(who: String, text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	status.put("radio", "radio", -1.0, Look.BLUE, not lines.is_empty(), not lines.is_empty(), 0.0)
 	for i in range(lines.size() - 1, -1, -1):
 		lines[i][2] = float(lines[i][2]) - delta
 		if float(lines[i][2]) <= 0.0:
@@ -31,28 +35,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if lines.is_empty():
+	if lines.is_empty() or not bool(Settings.value("hud/radio_words")):
 		return
 	var t0 := Cost.begin()
 	var k := Look.k(self)
-	var h := 11.0 * k
-	var most := minf(size.x * 0.44, 620.0 * k)
-	var y := size.y - 84.0 * k
-	if (size.x - most) * 0.5 < beside:      # as wide as this it would lie on the cargo
-		y = size.y - 134.0 * k
+	var y := size.y - maxf(above + 14.0 * k, 40.0 * k)
 	for i in range(lines.size() - 1, -1, -1):
-		var who := String(lines[i][0]) + ":"
-		var from := VFont.width(who + " ", h)
-		var text := VFont.wrap(String(lines[i][1]), h, most - from)
-		var wide := 0.0
-		for t in text:
-			wide = maxf(wide, from + VFont.width(t, h))
-		var tall := text.size() * 17.0 * k
-		y -= tall
-		var x := (size.x - wide) * 0.5
-		draw_rect(Rect2(x - 9 * k, y - 5 * k, wide + 18 * k, tall + 4 * k), Look.DARK)
-		VFont.draw(self, Vector2(x, y), who, h, Look.BLUE, 1.5 * k)
-		for n in text.size():
-			VFont.draw(self, Vector2(x + from, y + n * 17.0 * k), text[n], h, Look.INK, 1.5 * k)
-		y -= 9 * k
+		y -= Subtitle.draw(self, String(lines[i][0]), String(lines[i][1]), y, Look.BLUE, k) + 6.0 * k
 	Cost.end(&"hud", t0)

@@ -81,7 +81,7 @@ func _rules() -> void:
 	var b := Gear.beeps(99, Gear.cloner(3, 1))
 	check(b.size() == 3 and b[0] > 0.1 and b[1] > b[0] + 0.1 and b[2] > b[1] + 0.1 and b[2] < 0.95, "three beeps, apart from each other: %s" % [b])
 	check(Lock.word(Lock.COLD | Lock.SEEN | 3, false, 1)[0].begins_with("CLONE") and Lock.word(Lock.COLD | Lock.SEEN | 4, false, 1)[0] == "" and Lock.word(Lock.COLD | 3, false, 1, 90.0)[1] == "SYSTEM LOCKED FOR 1:30", "what the button says")
-	check(TheftHud.lines({"name": "X", "value": 9900, "plate": "ABC 123", "tier": 4, "alarm": true, "mine": false, "odds": 1.0, "owner": true, "hot": false, "wants": true}).size() == 6, "and the scanner")
+	check(TheftHud.marks({"name": "X", "value": 9900, "plate": "ABC 123", "tier": 4, "alarm": true, "mine": false, "odds": 1.0, "owner": true, "hot": false, "wants": true}).size() == 6, "and the scanner")
 
 
 # ----------------------------------------------------------------------------------------------------------------- the cloner

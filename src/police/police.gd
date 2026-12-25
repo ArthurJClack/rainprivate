@@ -832,11 +832,11 @@ func about(peer: int) -> Array:
 				continue
 			var t: String = {"face": "your face", "top": "%s", "pants": "%s", "blood": "blood on you", "hat": "%s", "mask": "%s", "build": "%s", "hair": "%s hair", "beard": "beard", "bag": "%s"}[k]
 			var w := Memory.wearing(c.desc).trim_prefix("a ").trim_prefix("an ") if k == "top" else String(c.desc[k]) if k != "face" and k != "beard" else ""
-			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat)])
+			list.append([t % w if t.contains("%s") else t, looks.get(k) == c.desc[k] and (k != "top" or not c.desc.has("coat") or looks.get("coat") == c.desc.coat), k])
 		if not c.car.is_empty():
-			list.append([Radio.car_words(c.car), c.car == car])
+			list.append([Radio.car_words(c.car), c.car == car, "car"])
 		if not c.plates.is_empty():
-			list.append(["plate " + String(c.plates[-1]), c.plates.has(tag)])
+			list.append(["plate " + String(c.plates[-1]), c.plates.has(tag), "plate"])
 		var what := String((_lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " ")))
 		out.append([String(f.row.short), c.level, list, what if c.from == "" else "%s, from %s" % [what, c.from], _helps(f, c, id, b, car, tag), c.desc.get("face", 0) == int(Clothes.look(id).says.face)])
 	out.sort_custom(func(x: Array, y: Array) -> bool: return int(x[1]) > int(y[1]))
