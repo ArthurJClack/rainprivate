@@ -8,8 +8,10 @@ const Walks := preload("res://src/pop/walks.gd")
 const Memory := preload("res://src/pop/memory.gd")
 const Gen := preload("res://src/pop/generator.gd")
 const TABLE := "res://data/pop/lines.json"
+const STREET := "res://data/pop/talk.json"      # what is said across the street: src/pop/social.gd
 const DEEDS := {"shots": "was shooting", "arson": "set something on fire", "explosion": "blew something up", "carjacking": "dragged a driver out of a car", "assault": "beat somebody up", "hit_and_run": "ran somebody over", "body_moved": "was dragging a dead body", "break_in": "kicked a door in", "burglary": "robbed a place", "shoplifting": "walked out without paying", "trespass": "was where only staff goes", "pickpocket": "had a hand in somebody's pocket", "car_break_in": "was breaking into a car", "tampering": "was messing with a camera", "car_theft": "drove off in somebody else's car",
-	"killing": "killed somebody", "threat": "was waving a gun in people's faces", "gun_out": "was walking around with a gun"}
+	"killing": "killed somebody", "threat": "was waving a gun in people's faces", "gun_out": "was walking around with a gun",
+	"long_gun": "was carrying a rifle down the street", "disorder": "was shouting at people", "fight": "got jumped and hit back", "brawl": "was asking for a fight and got one", "wounding": "shot somebody, not to kill", "self_defense": "shot somebody who came at them"}
 const BLOCK := 85.0                # m
 
 var walks: Walks
@@ -24,6 +26,7 @@ func _init(p_folk: Folk) -> void:
 	folk = p_folk
 	walks = folk.walks
 	_table = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+	_table.merge((JSON.parse_string(FileAccess.get_file_as_string(STREET)) as Dictionary).lines)
 
 
 func line(slot: int, what: String, fill: Dictionary = {}) -> String:

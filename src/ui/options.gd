@@ -11,7 +11,7 @@ const ROWS := {
 		["video/sway", "CAMERA MOVEMENT"], ["video/vsync", "VSYNC"], ["video/ps2_filter", "PS2 LOOK"]],
 	"sound": [["audio/master", "EVERYTHING"], ["audio/sfx", "EFFECTS"], ["audio/city", "THE CITY AROUND YOU"], ["audio/steps", "FOOTSTEPS"]],
 	"controls": [["aim/mouse", "MOUSE SPEED"], ["aim/scoped", "MOUSE SPEED AIMING"], ["aim/invert", "MOUSE UPSIDE DOWN"], ["aim/pad", "STICK SPEED"], ["aim/pad_invert", "STICK UPSIDE DOWN"], ["aim/slowdown", "STICK SLOWS ON PEOPLE"], ["aim/magnetism", "STICK FOLLOWS PEOPLE"]],
-	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["map/voice", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["cams/share", "CREW SEES YOUR CAMERA"]]}
+	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["map/voice", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["hud/radio_words", "RADIO IN WORDS"], ["cams/share", "CREW SEES YOUR CAMERA"]]}
 const HINTS := {
 	"video/edges": "TAKES THE STAIRS OUT OF SLANTED LINES. COSTS THE GRAPHICS CARD SOMETHING: TURN IT OFF FIRST IF THE GAME RUNS SLOWLY.",
 	"video/resolution": "WHAT THE GAME IS DRAWN AT BEFORE IT FILLS YOUR SCREEN.",
@@ -24,7 +24,8 @@ const HINTS := {
 	"cams/share": "FRIENDS IN YOUR CREW MAY LOOK THROUGH YOUR BODY CAM.",
 	"driving/rumble": "TIRES, BUMPS AND GEARS THROUGH THE CONTROLLER WHILE YOU DRIVE.",
 	"map/turns": "ARROWS OVER THE SMALL MAP WHILE YOU DRIVE TO A MARK.",
-	"hud/show": "FULL, LESS (NO MAP, CLOCK, CARGO OR RADIO) OR NONE. U CHANGES IT IN THE GAME.",
+	"hud/show": "EVERYTHING SHOWS UP WHEN IT MATTERS AND GOES AGAIN. LESS: NO MAP, CARGO OR RADIO. NONE: NOTHING. U CHANGES IT IN THE GAME.",
+	"hud/radio_words": "ON: WHAT THE POLICE SAY ON THE RADIO IS WRITTEN OUT, NOT ONLY A SYMBOL.",
 	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",
 	"hud/north_up": "OFF: THE WAY YOU LOOK IS UP ON THE SMALL MAP.",
 	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",

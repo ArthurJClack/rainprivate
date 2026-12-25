@@ -6,6 +6,7 @@ extends "res://tools/tests/slice_test.gd"
 const Intro := preload("res://src/story/intro.gd")
 const Cast := preload("res://src/story/cast.gd")
 const Hints := preload("res://src/ui/hints.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
 const Pause := preload("res://src/ui/pause.gd")
 const PAL := "user://tests/first_hour.json"
 
@@ -467,11 +468,12 @@ func _hints() -> void:
 	check(first == "walk" and h.now == "walk" and order.size() == 1, "one at a time")
 	var empty: Array = []
 	for what: String in Hints.hints:
-		for pad: bool in [false, true]:
-			for p: Array in Hints.parts(String(Hints.hints[what].text), pad, false):
-				if bool(p[1]) and String(p[0]) == "":
-					empty.append([what, pad])
-	check(empty.is_empty(), "every button in them has a name (%s)" % str(empty))
+		for b: Array in Hints.buttons(what):
+			if Prompts.cap(String(b[0]), false) == "" or String(b[1]) == "" or String(b[1]).split(" ").size() > 4:
+				empty.append([what, b])
+		if Hints.spell(String(Hints.hints[what].text)).contains("[]"):
+			empty.append([what, "text"])
+	check(empty.is_empty(), "every button in them has a name and a word or two (%s)" % str(empty))
 	h.queue_free()
 
 

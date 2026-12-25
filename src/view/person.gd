@@ -165,6 +165,10 @@ var _seed := 0.0
 var _still := 0.0                      # s they have been standing
 var _shades := false
 var _soiled := Vector4.ZERO
+var _second: MeshInstance3D = null     # and the other one
+var _slung_two := ""
+var _hip: MeshInstance3D = null        # a pistol at the belt
+var _hip_shows := false
 var _slung: MeshInstance3D = null      # the long gun on the back
 var _slung_gun := ""
 static var _shared: ShaderMaterial
@@ -308,7 +312,7 @@ func pose(delta: float, look: Dictionary) -> void:
 				_walk(delta, bool(look.stun))
 	_head(wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch) - (0.38 if int(look.gesture) == READS else 0.0))
 	hold(String(look.get("gun", "")))
-	_sling(String(look.get("back", "")))
+	_sling(String(look.get("back", "")), String(look.get("back_two", "")), bool(look.get("hip", false)))
 	var free := mode in [Body.Mode.GROUND, Body.Mode.COVER, Body.Mode.AIR] or mode == Body.Mode.RIDE and bool(look.aiming) and gun != ""
 	if bool(look.get("carry", false)) and free:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
@@ -946,22 +950,32 @@ func _prone(delta: float) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------ guns in hand
-## A long gun across the back, muzzle over the left shoulder.
-func _sling(id: String) -> void:
-	if id == _slung_gun:
-		return
-	_slung_gun = id
-	if _slung != null:
-		_slung.get_parent().queue_free()
-		_slung = null
-	if id != "":
-		var on := BoneAttachment3D.new()
-		skel.add_child(on)
-		on.bone_name = "chest"
-		_slung = MeshInstance3D.new()
-		_slung.mesh = GunMesh.of(id)
-		_slung.transform = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19))
-		on.add_child(_slung)
+## Long guns across the back, muzzle over the left shoulder and the second one the other way; a pistol at the right hip.
+func _sling(id: String, two: String = "", hip: bool = false) -> void:
+	if id != _slung_gun:
+		_slung_gun = id
+		_slung = _strap(_slung, id, "chest", Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, -0.16, 0.19)))
+	if two != _slung_two:
+		_slung_two = two
+		_second = _strap(_second, two, "chest", Transform3D(Basis(Vector3.BACK, -0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.18, 0.24)))
+	if hip != _hip_shows:
+		_hip_shows = hip
+		_hip = _strap(_hip, "harbor_9" if hip else "", "hips", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), Vector3(0.225, 0.0, 0.02)))
+
+
+func _strap(old: MeshInstance3D, id: String, bone: String, how: Transform3D) -> MeshInstance3D:
+	if old != null:
+		old.get_parent().queue_free()
+	if id == "":
+		return null
+	var on := BoneAttachment3D.new()
+	skel.add_child(on)
+	on.bone_name = bone
+	var m := MeshInstance3D.new()
+	m.mesh = GunMesh.of(id)
+	m.transform = how
+	on.add_child(m)
+	return m
 
 
 func hold(id: String) -> void:
