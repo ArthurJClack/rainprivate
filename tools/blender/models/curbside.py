@@ -228,8 +228,8 @@ def bunch(k, x, y, z, c, kind, many=8):
         k.lathe([(.05, -.02), (.13, .10), (.09, .20), (0, .22)], (x, y, z), PAPER.of(c).shade(.8), sides=8, least=5)
         return
     if k.lod == 1:                                                 # from over there: green, with color on top
-        k.lathe([(.05, -.02), (.12, .08), (.10, .12)], (x, y, z), PAINT.of(GREENS[1]), sides=9)
-        k.lathe([(.10, .12), (.115, .15), (.07, .20), (0, .21)], (x, y, z), PAPER.of(c).shade(.85), sides=9)
+        k.lathe([(.05, -.02), (.12, .08), (.10, .12)], (x, y, z), PAINT.of(GREENS[1]), sides=6)
+        k.lathe([(.10, .12), (.115, .15), (.07, .20), (0, .21)], (x, y, z), PAPER.of(c).shade(.85), sides=6)
     for i in range(many if k.lod == 0 else 4):
         a = i * 2.4 * (1 if k.lod == 0 else 1.6)
         r = .018 + .088 * math.sqrt(i / many)
@@ -238,7 +238,7 @@ def bunch(k, x, y, z, c, kind, many=8):
         k.tube([(x + math.cos(a) * r * .3, y - .02, z + math.sin(a) * r * .3), (px, h, pz)], .0028, PAINT.of(GREENS[i % 3]), 4, fine=1)
         col = PAPER.of(c).shade(k.r.uniform(.82, 1.12))
         if kind == 0:                                              # roses
-            k.lathe([(0, -.016), (.014, -.010), (.021, .006), (.017, .017), (.008, .013), (0, .018)], (px, h, pz), col, sides=9)
+            k.lathe([(0, -.016), (.014, -.010), (.021, .006), (.017, .017), (.008, .013), (0, .018)], (px, h, pz), col, sides=6)
         elif kind == 1:                                            # daisies
             k.lathe([(0, .002), (.028, .006), (.029, .003), (0, -.004)], (px, h, pz), col, (k.r.uniform(-25, 25), 0, k.r.uniform(-25, 25)), sides=10)
             k.ball(.009, (px, h + .005, pz), PAPER.of("d8a020"), 7, squash=(1, .6, 1))
@@ -268,7 +268,7 @@ def flowers(k, n):
     cs = (("b01828", 0), ("e0b020", 1), ("e8e6e0", 1), ("7a3a9a", 3), ("d87a8a", 2), ("d85a1c", 2), ("3a4ac0", 3), ("c02a6a", 0))
     for i in range(8):
         x, y, z = -.525 + (i % 4) * .35, (.365, .715)[i // 4], (.15, -.18)[i // 4]
-        k.lathe([(0, .004), (.090, .0), (.115, .205), (.120, .210), (.112, .212), (.090, .02), (0, .02)], (x, y, z), ZINC if i % 3 else BLACK, sides=18)
+        k.lathe([(0, .004), (.090, .0), (.115, .205), (.120, .210), (.112, .212), (.090, .02), (0, .02)], (x, y, z), ZINC if i % 3 else BLACK, sides=14)
         k.cyl(.104, .003, (x, y + .16, z), GLASS.of("6a8a8a"), sides=14, bevel=0, fine=1)
         bunch(k, x, y + .16, z, *cs[i])
         if i % 2 == 0:
@@ -512,7 +512,7 @@ def firebarrel(k, n):
             y = .13 + r * .28
             c, s = math.cos(a), math.sin(a)
             k.push((c * .2805, y, s * .2805), (0, 90 - math.degrees(a), 0))
-            k.lathe([(0, .002), (.022, .001)], (0, 0, 0), HOLE, (90, 0, 0), sides=9)
+            k.lathe([(0, .002), (.022, .001)], (0, 0, 0), HOLE, (90, 0, 0), sides=6)
             k.lathe([(0, .0025), (.016, .0025)], (0, 0, 0), glow("ff5a14", 3.0 if r == 1 else 1.6), (90, 0, 0), sides=8)
             k.pop()
     k.lathe([(0, .74), (.10, .75), (.20, .725), (.268, .70)], (0, 0, 0), glow("ff4a0a", 2.2), sides=16)

@@ -704,9 +704,10 @@ def winch_drum(k, n):
             a = TAU * i / 6
             rod(k, (s * .92, 1.05, 0), (s * .92, 1.05 + math.sin(a) * .68, math.cos(a) * .68), .018, STEEL, 5, fine=1)
     k.cyl(.42, 1.72, (0, 1.05, 0), Mat("knit", "2a6a5a"), (0, 0, 90), sides=20)
+    m = (20, 12, 7)[k.lod]
     for i in range(15):
         x = -.78 + i * .11
-        k.tube([(x + .04 * math.sin(j * 1.3 + i), 1.05 + math.cos(TAU * j / 20) * (.46 + .05 * math.sin(i * 2.1 + j)), math.sin(TAU * j / 20) * (.46 + .05 * math.sin(i * 2.1 + j))) for j in range(20)], .052, Mat("knit", ("2a6a5a", "2a7a4a", "3a5a6a")[i % 3]), 5, close=True, fine=0 if i % 2 == 0 else 1)
+        k.tube([(x + .04 * math.sin(j * 1.3 + i), 1.05 + math.cos(TAU * j / m) * (.46 + .05 * math.sin(i * 2.1 + j)), math.sin(TAU * j / m) * (.46 + .05 * math.sin(i * 2.1 + j))) for j in range(m)], .052, Mat("knit", ("2a6a5a", "2a7a4a", "3a5a6a")[i % 3]), 5, close=True, fine=0 if i % 2 == 0 else 1)
     for i in range(9):
         a = i * .8
         k.lathe([(0, -.07), (.045, -.05), (.05, .05), (0, .07)], (-.7 + i * .17, 1.05 + math.cos(a) * .55, math.sin(a) * .55), ORANGE, (0, 0, 90), sides=8)
