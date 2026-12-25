@@ -9,6 +9,7 @@ enum Class { PROPS, BUILDINGS, ALWAYS }
 const REACH := [170.0, 480.0, 0.0]     # m; how far each class is drawn, 0 = as long as its cell is
 const MARGIN := [20.0, 40.0, 0.0]
 const REPEAT_MIN := 6                  # fewer copies than this are merged instead
+const PLANTS_MIN := 3                  # the same for plants: their leaves are too many points to write down twice
 
 var _slots: Dictionary = {}            # class -> material -> arrays
 var _copies: Dictionary = {}           # class -> key -> {parts, xforms}
@@ -94,7 +95,7 @@ func commit() -> Array:
 		for key: StringName in _copies[cls]:
 			var c: Dictionary = _copies[cls][key]
 			var xforms: Array = c.xforms
-			if xforms.size() < REPEAT_MIN:
+			if xforms.size() < (PLANTS_MIN if c.parts[0][0] == &"foliage" else REPEAT_MIN):
 				for xf: Transform3D in xforms:
 					for part: Array in c.parts:
 						add(part[0], cls, part[1], xf)
