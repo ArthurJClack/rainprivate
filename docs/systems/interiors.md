@@ -21,13 +21,15 @@ live upstairs are upstairs.
 - Alarms, more often where there is money: 24 s to get to the panel and switch it off (5 s), or the siren goes and the police get the address.
 - Noise wakes people: steps, doors, glass, slow for heavy sleepers. Awake and seeing you, they shout and call, run, or shoot. Awake and not seeing you,
   they phone from the bedroom after a while. Neighbors may hear the loud things. Some homes have a dog.
+- Whoever is awake for 4 seconds with a stranger about and has some nerve (`NERVE`) gets up and comes to the front door (`Residents.prowl`), opening doors on the way. Stay
+  low and out of their way and they decide it was the wind. With the lock picked or broken they phone at once. The others stay in the bedroom and phone from there.
 - What there is to take: `data/interiors/loot.json`, better in richer homes. Things go to a pawn shop during opening hours, for 45%. Eight fit in pockets, 24 with a
   bag. A place that was robbed stays so for three days of game time (`burgled` in the save).
 
 **Online**: rooms aren't sent, everyone works out the same. The host sends what changes: doors, alarms, what is taken, dogs.
 
-**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes guest`). Pictures: `res://tools/shots/inside.tscn`.
+**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks guest`). Pictures: `res://tools/shots/inside.tscn`.
 
 **Shops** have more to break into: docs/systems/store_security.md.
 
-**Not yet**: upper floors, people who get up and come looking.
+**Not yet**: upper floors.

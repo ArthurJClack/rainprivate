@@ -67,7 +67,7 @@ func _go() -> void:
 		notes.append(t)
 		note("told: " + t))
 	play.minds.said.connect(func(_id: int, text: String, _s: float) -> void: lines.append(text))
-	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["guest", _guest_sees]]:
+	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["looks", _looks], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -509,6 +509,56 @@ func _wakes() -> void:
 	check(burg.state(r).seen.has(l), "they see us: %s" % [lines])
 	await _until(func() -> bool: return play.police.cases().any(func(c: Object) -> bool: return c.what == "burglary"), 25.0)
 	check(play.police.cases().any(func(c: Object) -> bool: return c.what == "burglary"), "and call the police")
+
+
+## Somebody with nerve gets up, comes to the front door and goes back to bed, or finds the lock open, or us.
+func _looks() -> void:
+	for open_: bool in [false, true]:
+		_hour(3.0)
+		lines.clear()
+		var r := _house(false, 3 if open_ else 4)
+		await _to(r, float(r.of.door), 0.75)
+		play.police.amnesty()
+		var l := _live(r, Days.Act.HOME)
+		l.one.traits.calm = 0.3
+		l.one.traits.brave = 0.7
+		l.one.gun = ""
+		if open_:
+			doors.picked(r.leaf)
+		cmd.stance = Body.Stance.CROUCH
+		var bed := l.at
+		var door := r.spot([float(r.of.door), -1.0])
+		me.put(r.spot([float(r.of.door), 0.1, -1.0]))
+		await _wait(0.5)
+		var s: Burglary.State = burg.state(r)
+		s.wakes[l] = 9.0
+		await _until(func() -> bool: return l.pose == 1, 2.0)
+		me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(float(r.of.door), 0.3, 6.0))       # outside for now
+		s.wakes[l] = 5.0
+		check(l.pose == 1, "awake, on the edge of the bed")
+		burg._people(s, 0.0, [])                     # nobody in there: nobody gets up
+		check(l.prowl == 0, "with nobody about they stay in bed")
+		check(folk.prowl(l), "up they get")
+		await _until(func() -> bool: return l.prowl == 2, 25.0)
+		check(l.prowl == 2 and l.at.distance_to(door) < 0.6 and absf(l.at.y - door.y) < 0.2, "and come to the front door, %.1f m from it" % l.at.distance_to(door))
+		var said := str(lines)
+		check(play.police.cases().any(func(c: Object) -> bool: return c.what == "break_in") == open_, "%s: %s" % ["the lock is open, they call" if open_ else "the lock is fine", said])
+		await _until(func() -> bool: return l.prowl == 0 and l.mode == Residents.M.OUT, 35.0)
+		check(l.at.distance_to(bed) < 0.3 and l.pose == 2, "and back to bed, %.1f m from it" % l.at.distance_to(bed))
+		# With us in there, by themselves.
+		if open_:
+			burg._states.erase(int(burg.number[r]))
+			burg._came(r)
+			s = burg.state(r)
+			me.put(r.spot([float(r.of.door), -1.0]) + Vector3.UP * 0.1)
+			s.wakes[l] = 9.0
+			await _until(func() -> bool: return l.pose != 2, 3.0)
+			s.wakes[l] = 4.5
+			await _until(func() -> bool: return l.prowl == 1 or s.seen.has(l), 5.0)
+			check(l.prowl == 1 or s.seen.has(l), "somebody about: they get up")
+			await _until(func() -> bool: return s.seen.has(l), 20.0)
+			check(s.seen.has(l), "and run into us: %s" % [lines])
+	cmd.stance = Body.Stance.STAND
 
 
 # ------------------------------------------------------------------------------------------------------------------ a guest

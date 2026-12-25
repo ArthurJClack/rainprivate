@@ -35,6 +35,8 @@ const RING := 80.0                 # s
 const FORGETS := 3.0 * 86400.0     # game s until a place has got over it
 const POCKETS := 8                 # things one can carry like that,
 const WITH_BAG := 24               #   or with a bag
+const UP := 4.0                    # seconds awake until those with the nerve come and look,
+const NERVE := 0.5                 #   which are those braver than this
 const PHONES := 9.0                # seconds awake with somebody about before they pick up the phone
 const PAWN := 0.45                 # of what it is worth
 const BITE := 7.0
@@ -58,6 +60,7 @@ class State:
 	var called := false
 	var wakes: Dictionary = {}     # Life -> what they have heard so far
 	var seen: Dictionary = {}      # Life -> true: they know
+	var looked: Dictionary = {}    # Life -> true: they have been up once
 	var said: Array = []
 
 static var table: Dictionary = {}
@@ -112,6 +115,7 @@ func _ready() -> void:
 	_dice = Game.state.rng.stream("burglary")
 	_kept = Game.state.burgled
 	inside.came.connect(_came)
+	residents.looked.connect(_checks)
 	inside.went.connect(func(r: Rooms.Room) -> void:
 		var n := int(number[r])
 		if _states.has(n):
@@ -300,7 +304,7 @@ func _siren(s: State) -> void:
 # ------------------------------------------------------------------------------------------------------------- who is in there
 func _people(s: State, noise: float, thieves: Array) -> void:
 	for l: Life in residents.out.values():
-		if l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT or minds.busy.has(l) or s.seen.has(l):
+		if l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT and l.prowl == 0 or minds.busy.has(l) or s.seen.has(l):
 			continue
 		if l.pose == 2:
 			s.wakes[l] = float(s.wakes.get(l, 0.0)) + noise
@@ -311,23 +315,55 @@ func _people(s: State, noise: float, thieves: Array) -> void:
 			s.wakes[l] = -1.2          # and awake enough to look in a moment
 			minds.say(l, minds.talk.line(l.one.slot, "wakes"))
 			continue
+		if l.prowl != 0:
+			_opens(s, l)
 		s.wakes[l] = float(s.wakes.get(l, 0.0)) + DT + noise
 		if float(s.wakes[l]) < 0.0:
 			continue
 		for peer: int in thieves:
 			var b: Body = players.bodies[peer]
 			var close := b.at().distance_to(l.at)
-			var how := minds.sees(l, b, close < 3.0 or float(s.wakes[l]) > 2.5)
+			var how := minds.sees(l, b, close < 1.8 if l.prowl != 0 else close < 3.0 or float(s.wakes[l]) > 2.5)
 			if how > 0.12 or close < 1.6:
 				_finds(s, l, b, peer)
 				break
-			if float(s.wakes[l]) > 4.0:
+			if l.prowl != 0:
+				continue
+			if float(s.wakes[l]) > UP and float(l.one.traits.brave) > NERVE and not s.looked.has(l) and String(s.room.of.use) == "apartments":
+				s.looked[l] = true
+				if residents.prowl(l):
+					minds.say(l, minds.talk.line(l.one.slot, "looks"))
+					break
+			if float(s.wakes[l]) > UP:
 				residents.halt(l, 1.0, b.at())       # what was that?
 			if float(s.wakes[l]) > PHONES and not s.called:
 				s.called = true                      # somebody is in there: quietly, from the bedroom
 				minds.say(l, minds.talk.line(l.one.slot, "burglar"))
 				if police != null:
 					police.alarm("break_in", s.room.at)
+
+
+## Doors inside, on their way.
+func _opens(s: State, l: Life) -> void:
+	for i: int in s.room.doors:
+		if i != s.room.leaf and absf(inside.doors.list[i].goal) < 0.3 and l.vel != Vector3.ZERO and inside.doors.handle(i).distance_to(l.at + Vector3.UP) < 1.3:
+			inside.doors.use(i, l.at)
+
+
+## At their own front door: a lock somebody has been at says it all. Otherwise it was the wind, and back to bed.
+func _checks(l: Life) -> void:
+	for s: State in _states.values():
+		if l.nook.is_empty() or int(l.nook[0]) != s.room.door or s.seen.has(l):
+			continue
+		if inside.doors.locked(s.room.leaf):
+			minds.say(l, minds.talk.line(l.one.slot, "looked"))
+			s.wakes[l] = -20.0         # and it takes a while before they get up again
+			return
+		minds.say(l, minds.talk.line(l.one.slot, "lock_gone"))
+		if not s.called:
+			s.called = true
+			if police != null:
+				police.alarm("break_in", s.room.at)
 
 
 ## They have seen somebody who has no business there.

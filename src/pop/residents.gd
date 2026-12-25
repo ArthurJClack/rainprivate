@@ -29,6 +29,7 @@ const LIGHT := 400.0
 const SQUARE := 7.0                # m, twice as far as anyone looks for somebody to step round
 const SLACK := 8.0                 # m past a border before someone changes back
 const EVERY := 5                   # ticks between two moves of a light one
+const LOOKS_ROUND := 6.0           # s
 const RUN := 5.4                   # m/s, scared
 const HEAR := 55.0                 # m a shot sends people running
 const CLOSES := 450                # ticks without anyone at work before the sign turns
@@ -87,6 +88,7 @@ class Life:
 	var seat := -1
 	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
 	var pose := 0                  # in there: 1 sits, 2 lies
+	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back
 	# What src/pop/minds.gd has them do:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
@@ -99,6 +101,7 @@ class Life:
 	var away := ""                 #   why they aren't here, if it is still them (src/pop/lifecycle.gd). "" = they are dead
 	var fit := 1.0                 # how much of their pace a bad leg leaves them
 
+signal looked(l: Life)                           # host: they are at their front door because of a noise
 signal opened(door: int, on: bool)
 signal died(l: Life)                 # for good. Whoever hears it may still change when somebody new comes (`back`)
 signal calmed(l: Life)               # they are over it and on their way again
@@ -371,6 +374,7 @@ func _follow(l: Life, head: PackedVector3Array, ids: PackedInt64Array, tail: Pac
 	for p in tail:
 		l.over.append(null)
 		l.pts.append(p)
+	l.prowl = 0
 	l.due = 0
 	l.i = 0
 	l.s = 0.0
@@ -407,6 +411,15 @@ func _arrive(l: Life) -> void:
 	l.vel = Vector3.ZERO
 	l.aside = 0.0
 	l.want = 0.0
+	if l.prowl == 1:
+		l.prowl = 2
+		l.mode = M.OUT
+		l.held = LOOKS_ROUND
+		l.gaze = l.pts[maxi(l.pts.size() - 2, 0)]      # over the room they came through
+		l.gaze_t = LOOKS_ROUND
+		looked.emit(l)
+		return
+	l.prowl = 0
 	if Days.indoors(s.act) and l.nook.is_empty():
 		_find_nook(l, s)
 	if Days.indoors(s.act) and not l.nook.is_empty():
@@ -784,6 +797,25 @@ func call_out(l: Life, to: Vector3) -> bool:
 	return true
 
 
+## They heard something: from where they sit or lie to the front door, a look round, and back again. false: not in a room one can walk into.
+func prowl(l: Life) -> bool:
+	return l.mode == M.OUT and l.prowl == 0 and l.away == "" and _prowls(l, 1)
+
+
+func _prowls(l: Life, how: int) -> bool:
+	if l.nook.is_empty() or not rooms.has(l.nook[0]):
+		return false
+	var way := _way_in(l)              # from the street
+	way.remove_at(0)
+	if how == 1:
+		way.reverse()
+	if way.size() < 2:
+		return false
+	_follow(l, way, [], [])
+	l.prowl = how
+	return true
+
+
 ## Gives them a fright they run from. false: not in the middle of something worse.
 func nerve_of(l: Life, from: Vector3) -> bool:
 	if l.mode == M.BODY:
@@ -975,6 +1007,8 @@ func _tick(_dt: float) -> void:
 			_stand(l, dt)
 		elif l.mode == M.WALK:
 			_walk(l, dt)
+		elif l.prowl == 2:
+			_prowls(l, 3)
 		if l.gaze_t > 0.0:
 			l.look = l.yaw + clampf(angle_difference(l.yaw, atan2(l.at.x - l.gaze.x, l.at.z - l.gaze.z)), -1.3, 1.3)
 		if out.has(l.one.id):
@@ -1139,6 +1173,8 @@ func _walk(l: Life, dt: float) -> void:
 	var long := maxf(a.distance_to(b), 0.001)
 	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
+	if l.prowl != 0:                   # in socks, in the dark
+		v *= 0.6
 	if l.scared > 0.0:
 		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0) * l.fit
 	var link: Walks.Link = l.over[l.i]
