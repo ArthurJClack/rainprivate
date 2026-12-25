@@ -183,6 +183,11 @@ func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
+## Empty fists held up in front of the face: aiming with nothing in hand.
+func guards() -> bool:
+	return aiming and mode == Mode.GROUND and stun <= 0.0 and not arms.armed()
+
+
 ## Gun held up, down the sights or just after a shot: faces the camera and doesn't sprint.
 func ready_to_fire() -> bool:
 	return aiming or arms.raised > 0.0

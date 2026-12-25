@@ -130,6 +130,7 @@ func _go() -> void:
 	await _dragging()
 	await _getting_up()
 	await _hanging_on()
+	await _fists()
 	await _landing()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
@@ -302,6 +303,51 @@ func _things() -> void:
 	combat.knock(dead, Vector3(6, 4, 0), 1.0)
 	await _steps(60)
 	check(players.strays[dead].at().x > 72.0, "a blast throws whoever lies there (%.1f m)" % (players.strays[dead].at().x - 70.0))
+
+
+## One, two and a hook; fists held up in front; and out cold before dead.
+func _fists() -> void:
+	var a := _someone(Vector3(90, 0.05, 40))
+	var t := _someone(Vector3(90, 0.05, 39.2), PI)
+	var me: Body = players.strays[a]
+	var foe: Body = players.strays[t]
+	await _steps(20)
+	var row: Dictionary = combat.Guns.row("fists")
+	var took: Array[float] = []
+	var note_ := func(id: int, _z: int, _at: Vector3, _by: int, x: float, _h: float, _s: bool) -> void:
+		if id == t:
+			took.append(x)
+	combat.hit.connect(note_)
+	for i in 3:
+		combat._swing(a, me, row, Clock.tick_count, false)
+		await _steps(26)
+		foe.put(Vector3(90, 0.05, 39.2))
+		await _steps(4)
+	check(took.size() == 3 and is_equal_approx(took[0], took[1]) and took[2] > took[0] * 1.5, "every third is a hook (%s)" % [took])
+	await _steps(120)
+	combat.wounds[t].mend()
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	foe.aiming = true
+	took.clear()
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(foe.guards() and took.size() == 1 and took[0] < 6.0, "fists held up take most of it (%s)" % [took])
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	foe.yaw = 0.0
+	foe.aiming = true
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(took.size() == 2 and took[1] > 10.0, "but not from behind (%s)" % [took])
+	var out := [0]
+	combat.out_cold.connect(func(_id: int, _by: int) -> void: out[0] += 1)
+	combat.wounds[t].health = 24.0
+	foe.put(Vector3(90, 0.05, 39.2))
+	await _steps(4)
+	combat._swing(a, me, row, Clock.tick_count, false)
+	check(out[0] == 1 and foe.mode == M.DOWN and not combat.is_down(t) and combat.wounds[t].health >= 7.9, "out cold, not dead (%.0f left)" % combat.wounds[t].health)
+	await _steps(200)
+	check(foe.mode == M.DOWN, "and they lie there for a while")
+	combat.hit.disconnect(note_)
 
 
 func _through_glass() -> void:

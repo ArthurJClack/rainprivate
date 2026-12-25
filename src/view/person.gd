@@ -97,6 +97,8 @@ var _fall := 0.0                   # m/s on the way down
 var _give := 0.0                   # m the knees gave when we came down
 var _give_v := 0.0
 var _fists := 0                    # punches in a row: right, left, a hook from the right, and again
+var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
+var cold := 0.0                    # s they lie there without moving a finger
 var _guard := 0.0                  # s the fists stay up after one
 var _own := 0.0                    # so that no two shift their weight together
 var _mark := 0                     # a limp, a cast, a bandage: src/pop/lifecycle.gd Mark
@@ -330,6 +332,10 @@ func pose(delta: float, look: Dictionary) -> void:
 		if mode != Body.Mode.DOWN:
 			doll = null
 			_at_rest = false
+	if cold > 0.0:
+		cold -= delta
+		if cold <= 0.0 and doll != null and not _hurt_dead:
+			doll.alive = true              # and there they are again
 	_blend = minf(_blend + delta / (SWITCH if mode != Body.Mode.RISE else 0.38), 1.0)
 	if mode == Body.Mode.DOWN and doll != null:
 		_lie(delta)
@@ -389,7 +395,10 @@ func pose(delta: float, look: Dictionary) -> void:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
-	elif (_swing_t < 1.0 or _guard > 0.0) and free:
+	elif (_swing_t < 1.0 or _guard > 0.0 or bool(look.aiming) and mode == Body.Mode.GROUND) and free:
+		_shield = move_toward(_shield, 1.0 if bool(look.aiming) and _swing_t >= 1.0 else 0.0, delta * 7.0)
+		if bool(look.aiming):
+			_guard = maxf(_guard, 0.4 + delta)
 		_punch(delta, wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
 	elif int(look.gesture) > 0 and int(look.gesture) != TUG and (int(look.gesture) < 11 or int(look.gesture) >= READS):
 		_gesture(int(look.gesture) if int(look.gesture) != MORE else MORE + roundi(float(look.way) * 255.0), wrapf(float(look.look_yaw) - yaw, -PI, PI), float(look.pitch))
@@ -1198,7 +1207,8 @@ func _behind_it() -> float:
 
 ## dir: the way the hit pushes, in the space above us. strong: 1 = a hit that takes 40 health. The part that was hit is
 ## thrown and springs back; the pose underneath goes on.
-func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void:
+## twist: a fist from the side also turns the head, + = to the left as seen by whoever threw it.
+func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false, twist: float = 0.0) -> void:
 	_push = Vector3(dir.x, 0.0, dir.z).normalized() * strong
 	_push_zone = zone
 	_push_s = 0.6
@@ -1217,7 +1227,18 @@ func flinch(dir: Vector3, strong: float, zone: int, fatal: bool = false) -> void
 		# What stands up tips the way it's pushed, what hangs swings that way.
 		var lever := Vector3.UP if i <= B.HEAD else Vector3.DOWN
 		_offv[i] = (_offv[i] + lever.cross(d) * float(r[1]) * sqrt(float(react.spring)) * 1.9).limit_length(32.0)
+	if twist != 0.0:
+		var turn := Vector3.UP * twist * (13.0 if zone == 0 else 4.0)
+		_offv[B.HEAD] = (_offv[B.HEAD] + turn).limit_length(32.0)
+		_offv[B.CHEST] += turn * 0.3
 	_shaken = 1.2
+
+
+## How the last punch travels: + = to the left of whoever throws it. 0 with something in hand.
+func from_the_side() -> float:
+	if gun != "" or _swing_t >= 1.0:
+		return 0.0
+	return 1.0 if _fists % 3 == 2 else (0.25 if _fists % 2 == 0 else -0.25)
 
 
 func _spring(delta: float) -> void:
@@ -1265,7 +1286,9 @@ func _let_go(look: Dictionary) -> void:
 	var dead := _hurt_dead and _push_s > 0.0
 	doll = Ragdoll.new()
 	doll.own = _own
-	doll.alive = not dead and not (_at_rest and _hurt_dead)
+	doll.alive = not dead and not (_at_rest and _hurt_dead) and cold <= 0.0
+	if cold > 0.0:
+		doll.age = Ragdoll.Reflex.DYING     # like a sack
 	doll.wound = _push_zone if _push_s > 0.0 and _push.length() > 0.0 else -1
 	doll.start(here * pts, (look.vel as Vector3) * 0.9, push, react.limp, float(react.last if dead else react.brace), get_world_3d().direct_space_state if is_inside_tree() else null)
 
@@ -1489,7 +1512,7 @@ func _punch(delta: float, yaw: float, pitch: float) -> void:
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var shoulder := _at[B.ARM_L + side * (B.ARM_R - B.ARM_L)]
-		var chin := shoulder + face * Vector3(-s * 0.09, -0.02 + 0.012 * sin(_time * 5.0 + side), -0.27 - 0.03 * s)
+		var chin := shoulder + face * Vector3(-s * 0.09, -0.02 + 0.012 * sin(_time * 5.0 + side), -0.27 - 0.03 * s) + face * Vector3(-s * 0.02, 0.15, 0.05) * _shield
 		var at := chin
 		if side == hits:
 			if hook:
