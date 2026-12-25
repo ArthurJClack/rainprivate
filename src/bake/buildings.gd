@@ -19,6 +19,9 @@ const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const VFont := preload("res://src/ui/vfont.gd")
+const Signs := preload("res://src/bake/sign_kit.gd")
+const Scenes := preload("res://src/bake/scenes.gd")
+const Grime := preload("res://src/bake/grime.gd")
 const C := Merge.Class
 const WALL := {"siding": 0.0, "brick": 1.0, "concrete": 2.0, "metal": 3.0, "logs": 4.0, "stucco": 5.0, "roof": 6.0}
 const PLAIN := 1.0                 # alpha of a facade without a layout
@@ -43,6 +46,7 @@ var src: MapSource
 var full: bool
 var _tone: Array = []             # [color, wall, seed] of the front being built
 var _passage: Array = []             # the one behind the rooms being built: [x, long]
+var _dressed: Array = []          # what scenes.gd needs to know about every building
 var _planned: Array = []          # rows of places.rooms whose inner doors are still to be hung
 var _cells: Dictionary
 var _m: Merge                      # the cell being written to, and its corner
@@ -64,6 +68,7 @@ static func _load() -> void:
 		if k.begins_with("_"):
 			s.erase(k)
 	_styles = s
+	Signs.load_all()
 	_rooms = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors.json"))
 
 
@@ -103,6 +108,9 @@ func bake() -> void:
 	for l: Dictionary in src.ladders:
 		_ladder(l)
 	src.places.ladders = src.ladders
+	var scenes := Scenes.new(src)
+	scenes.run(_dressed)
+	Grime.new(self, scenes).run(_dressed)
 
 
 ## Everything from here on goes into the cell that holds this point.
@@ -451,6 +459,8 @@ func _lot(p: Dictionary) -> void:
 				(src.places.rooms[-1] as Dictionary).of.back = hall
 		if r.randf() < float(s.escape) and floors >= 3 and floors <= 8:
 			_escape(fmid - n * deep, -n, w, gh, fh, floors, h, r, -float(hall[0]) if not hall.is_empty() else INF)
+		_dressed.append({"p": p, "house": float(s.pitch) > 0.0, "front": fmid + _o, "n": n, "w": w, "deep": deep, "set_back": set_back, "yard": float(p.x1) - float(p.x0) - set_back - deep, "walk": float(p.get("walk", 3.6)), "gh": gh, "fh": fh, "h": h1,
+			"name": rec.name, "ground": _ground_of(p), "wall": String(s.wall), "seen": open_side, "tint": tint})
 	src.places.parcels.append(rec)
 
 
@@ -599,22 +609,8 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		"lobby": _lobby(at, n, w, gh, p, rec, rooms)
 		_: _stoop(at, n, w, gh, r, p, rec, trim, rooms)
 	if brand != "":
-		var b := _sign_of(brand)
-		var text := String(b.text)
-		var size := clampf((w * 2.0 - 1.4) / (text.length() * 0.92), 0.28, 0.62 if ground != "dock" else 0.8)
-		var y := gh - 0.72 if ground in ["shop", "lobby"] else minf(gh + 0.55, h - 1.3)
-		var wide := _text_width(text, size) + size * 1.4
-		if ground != "stoop":
-			_paint(Vector3(wide, size * 1.75, 0.12), Transform3D(turn, at + n * 0.3 + Vector3.UP * y), IRON * 1.4 if b.look == "neon" else _lin("20332f"), C.BUILDINGS)
-			_text(at + n * 0.38 + Vector3.UP * y, n, text, size, color, 3.0 if b.look == "neon" else 0.7, C.BUILDINGS)
-		# A blade sign, readable from down the street.
-		if b.look == "neon" and h > gh + 2.0:
-			var end := right * (w - 0.9) * (1.0 if r.randf() < 0.5 else -1.0)
-			var tall := clampf(text.length() * 0.62 + 0.5, 2.0, h - gh)
-			var bmid := at + end + n * 0.95 + Vector3.UP * (gh + 0.3 + tall * 0.5)
-			_paint(Vector3(0.22, tall, 1.1), Transform3D(turn, bmid), IRON * 1.6, C.BUILDINGS)
-			for k: float in [-1.0, 1.0]:
-				_text_down(bmid + right * k * 0.13, right * k, text, 0.42, color, 3.0, tall)
+		r.randf()                      # what used to pick the side of the blade sign: the draws after it stay the same
+		Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
 
 
 func _door(at: Vector3, n: Vector3, wide: float, tall: float, c: Color, glass: bool, p: Dictionary, rec: Dictionary, main: bool = true) -> void:

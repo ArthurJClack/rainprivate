@@ -26,6 +26,7 @@ const MAX_PLAYERS := 8
 const PROTOCOL := 6                # raise it when messages change shape
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
+const HELLO_FOR := 12.0            # s after joining in which it is twice that: the whole city at once
 const BURST := 24000.0             # what a quiet connection may save up
 const PACKET := 1100               # bytes, under any internet path's limit
 const NOWHERE := -1                 # the link of someone whose line broke off
@@ -484,6 +485,7 @@ func _on_ready(n: int) -> void:
 	if bool(p.ready):
 		return
 	p.ready = true
+	p.came = Clock.tick_count
 	for s: String in sections.plain:
 		var sec: Dictionary = sections.plain[s]
 		_send_section(n, s, (sec.snapshot as Callable).call(n), true)
@@ -591,7 +593,8 @@ func _host_out() -> void:
 		return
 	_tick = tick
 	for n: int in _credit.keys():
-		_credit[n] = minf(float(_credit[n]) + (tick - before) * BYTES_PER_S * Clock.DT, BURST)
+		var more := 2.0 if tick - int((players.get(n, {}) as Dictionary).get("came", -100000)) < HELLO_FOR / Clock.DT and tick >= int((players.get(n, {}) as Dictionary).get("came", 0)) else 1.0
+		_credit[n] = minf(float(_credit[n]) + (tick - before) * BYTES_PER_S * more * Clock.DT, BURST)
 	for s: String in sections.plain:
 		var sec: Dictionary = sections.plain[s]
 		var since: Dictionary = sec.since
@@ -608,7 +611,10 @@ func _host_out() -> void:
 		if n == 1 or not bool(p.ready):
 			continue
 		if (tick + n) % SEND_EVERY == 0 or tick - before >= SEND_EVERY:
-			for name: String in sections.movers:
+			# They take turns at going first, or the last of them would live off what the others leave.
+			var names: Array = sections.movers.keys()
+			for k in names.size():
+				var name: String = names[(k + (tick + n) / SEND_EVERY) % names.size()]
 				var room := mini(PACKET, int(_credit[n]) - Meter.HEADER)
 				if room < 64:
 					break

@@ -65,7 +65,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
-2.9 population 2,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
+2.9 population 3,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).
 2.10 what is left behind stays: guns, the dead, car parts, holes, loose bricks (docs/systems/persist.md; test `persist`).
 2.11 liquids and fire: spills, leaking barrels and cars, gas trails, explosions, jerrycans (docs/systems/liquids.md; test `liquids`; `liquids.spill(kind, at, ml)`, `liquids.blast(at, power, who)`).
 2.12 masks, helmets, unknown suspects, fake papers (docs/systems/identity.md; test `identity`; `Masks.cover(id)`, `identity.strange`).
@@ -93,4 +93,5 @@ Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `Gu
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).
 The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
+Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

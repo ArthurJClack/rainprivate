@@ -16,6 +16,9 @@ const SHOTS := {
 	"around_flowers": [15.0, Vector3(182, 11.4, -2700), Vector3(178.5, 12.8, -2705), Vector3(172.5, 11.2, -2708)],
 	"around_i7": [16.0, Vector3(1330, 15.4, -249), Vector3(1345, 21.0, -249), Vector3(1410, 6.0, -420)],
 	"around_greenvale": [12.5, Vector3(3789, 7.8, 330), Vector3(3790, 11.0, 345), Vector3(3776, 8.0, 280)],
+	"around_alley": [15.0, Vector3(112, 17.6, -318), Vector3(111, 20.0, -316), Vector3(112.5, 18.2, -336)],
+	"around_fire": [21.0, Vector3(-112, 4.9, -226), Vector3(-111.5, 7.2, -224), Vector3(-109, 5.6, -240)],
+	"around_curb": [12.5, Vector3(281, 30.2, -96), Vector3(280.5, 32.0, -98), Vector3(283.4, 31, -86)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 

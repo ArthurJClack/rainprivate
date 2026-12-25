@@ -46,7 +46,10 @@ const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
 const Hull := preload("res://src/vehicles/hull.gd")
-const EJECT := 17.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const EJECT := 14.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const BELT := 31.0                 # and that no belt does
+const CLICK := 4.0                 # s after sitting down until it is on. Leaning out with a gun takes it off
+const CAREFUL := 86                # of a hundred of the city's drivers wear one
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
@@ -1355,7 +1358,19 @@ func crashed(r: Row, l: Vector3) -> void:
 	if dv < EJECT or l.z < dv * 0.75 or r.pilot != null or r.riders.is_empty() and not r.npc:
 		return
 	var before := r.vel - Basis(r.q) * l
-	_threw(r, "glass", before * 0.6 + Vector3.UP * 2.2)
+	_threw(r, "glass" if dv >= BELT else "loose", before * 0.6 + Vector3.UP * 2.2)
+
+
+## Host: is there a belt on whoever sits there? Of the city's own drivers every screen knows.
+func belted(r: Row, seat: int) -> bool:
+	if Models.bike(r.model):
+		return false
+	var b: Body = players.bodies.get(int(r.riders.get(seat, 0)))
+	return b.sat >= CLICK if b != null else careful(r.id, seat)
+
+
+static func careful(id: int, seat: int) -> bool:
+	return posmod(hash([id, seat]), 100) < CAREFUL
 
 
 func _claims_off(from: int, d: Array) -> void:
@@ -1363,7 +1378,7 @@ func _claims_off(from: int, d: Array) -> void:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and String(d[1]) != "glass" or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and not String(d[1]) in ["glass", "loose"] or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1371,11 +1386,16 @@ func _claims_off(from: int, d: Array) -> void:
 	_off_with(r, String(d[1]), vel)
 
 
-## Host: everyone who was on it.
+## Host: everyone who was on it. why "loose": through the glass, but only those without a belt.
 func _off_with(r: Row, why: String, vel: Vector3) -> void:
+	var held := why == "loose"
+	if held:
+		why = "glass"
 	for seat: int in r.riders.keys():
+		if held and belted(r, seat):
+			continue
 		came_off.emit(r, int(r.riders[seat]), vel, why)
-	if r.npc:
+	if r.npc and not (held and belted(r, 0)):
 		var was := r.vel
 		r.vel = vel
 		bail(r)
