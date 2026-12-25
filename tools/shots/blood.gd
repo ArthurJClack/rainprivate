@@ -72,7 +72,7 @@ func _stand(at: Vector3, yaw: float) -> int:
 
 
 func _shoot(from: Vector3, to: Vector3, gun: String) -> void:
-	play.combat._loose(play.players.id_of(1), gun, from, (to - from).normalized(), 0.0, randi(), Clock.tick_count, true, true)
+	play.combat._loose(play.players.id_of(1), gun, play.combat.Guns.row(gun), from, (to - from).normalized(), 0.0, randi(), Clock.tick_count, true, true)
 
 
 func _wall() -> void:

@@ -96,7 +96,7 @@ func _someone(n: int, at: Vector3) -> int:
 func _shoot(id: int, high: float) -> void:
 	var b: Body = play.players.strays.get(id)
 	var from := b.at() + Vector3(3.0, 1.2, 0.0)
-	play.combat._loose(play.players.id_of(1), "foundry_15", from, (b.at() + Vector3.UP * high - from).normalized(), 0.0, 5, Clock.tick_count, true, true)
+	play.combat._loose(play.players.id_of(1), "foundry_15", play.combat.Guns.row("foundry_15"), from, (b.at() + Vector3.UP * high - from).normalized(), 0.0, 5, Clock.tick_count, true, true)
 
 
 func _blood() -> void:
