@@ -16,8 +16,9 @@ const ENERGY := 6.5
 
 var world: Origin
 var things: Things
+var fixed: Array = []              # lamps that are no things: [x, y, z] in the world, under the roof of a gas station
 var _lights: Array[SpotLight3D] = []
-var _of := PackedInt32Array()      # which lamp each stands in for, -1: none
+var _of := PackedInt32Array()      # which lamp each stands in for, -1: none, from -2 down: one of `fixed`
 var _due := 0.0
 
 
@@ -62,7 +63,7 @@ func update(delta: float, eye: Vector3) -> void:
 		_choose(k, eye)
 	for i in LAMPS:
 		var l := _lights[i]
-		l.visible = _of[i] >= 0
+		l.visible = _of[i] != -1
 		if l.visible:
 			l.light_energy = ENERGY * Mats.night_now * (1.0 - smoothstep(FULL, FAR, Vector2(l.position.x - eye.x, l.position.z - eye.z).length()))
 
@@ -79,6 +80,12 @@ func _choose(k: Things.Kind, eye: Vector3) -> void:
 		var d := Vector2(at.x - eye.x, at.z - eye.z).length()
 		if d < FAR:
 			near.append([d, i, at])
+	for i in fixed.size():
+		var p: Array = fixed[i]
+		var at := world.from_world(float(p[0]), float(p[1]), float(p[2]))
+		var d := Vector2(at.x - eye.x, at.z - eye.z).length()
+		if d < FAR:
+			near.append([d, -2 - i, at])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	near.resize(mini(near.size(), LAMPS))
 	# Who has a light keeps it.
@@ -95,4 +102,4 @@ func _choose(k: Things.Kind, eye: Vector3) -> void:
 		var i := _of.find(-1)
 		_of[i] = id
 		_lights[i].position = want[id]
-		_lights[i].light_color = Color(float(c[0]), float(c[1]), float(c[2])).lerp(Color.WHITE, 0.25)
+		_lights[i].light_color = Color(float(c[0]), float(c[1]), float(c[2])).lerp(Color.WHITE, 0.25) if id >= 0 else Color(0.96, 0.97, 0.90)

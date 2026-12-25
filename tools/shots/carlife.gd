@@ -5,7 +5,7 @@ extends Node
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
-const SHOTS := ["gas", "gas_night", "pump", "charge", "plug", "wash", "impound", "yard", "plate", "tint", "mud", "wheel", "lean", "lumen"]
+const SHOTS := ["gas", "gas_night", "gas_lot", "pump", "charge", "plug", "wash", "impound", "yard", "plate", "tint", "mud", "wheel", "lean", "lumen"]
 
 var play: Node
 var me: Body
@@ -83,6 +83,10 @@ func _shot(s: String) -> void:
 			_car("plover", _v(g.pumps[0]) + Basis(Vector3.UP, float(g.pumps[0].yaw)) * Vector3(0, 0, 2.0), float(g.pumps[0].yaw) + PI * 0.5)
 			var mid := Vector3((float(g.x0) + float(g.x1)) * 0.5, float(g.y) + 1.0, (float(g.z0) + float(g.z1)) * 0.5)
 			_look(mid, Vector3(float(g.x1) + 9.0, float(g.y) + 0.3, float(g.z0) - 6.0))
+		"gas_lot":
+			play.weather.hold(22.5)
+			_car("plover", p + turn * Vector3(0, 0, 2.2), float(g.pumps[2].yaw) + PI * 0.5)
+			_look(_v(g.desk, 1.0), Vector3(float(g.x1) - 7.5, float(g.y) + 0.2, (float(g.z0) + float(g.z1)) * 0.5 - 1.0))
 		"pump":
 			play.controls.first_person = true
 			var r := _car("overlook", p + turn * Vector3(0, 0, 2.2), float(g.pumps[2].yaw) + PI * 0.5)

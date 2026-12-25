@@ -8,6 +8,7 @@ Fuel is in the car's own state (`fuel_l`); nothing else asks how it got there.
 
 - **Places** (`src/bake/service.gd`): a lot with `use` gas, charge, wash or impound in a district file (`lots`) becomes one. The bake writes where pumps, posts, booths, bays
   and the gate stand into the map's `service` list; `life.sites` reads it. Raise `VERSION` in baker.gd when this changes.
+  A pump has a side for each car (screen, grades, card, nozzle, hose), the roof has lamps: a pool on the ground from the bake, and `lamps` for `Lamplight.fixed`, which lights people and cars.
 - **Gas**: hold use at a pump with the car next to it. The clock runs in dollars, pay at the booth. Driving off with a few dollars on it is `gas_theft`, with the plate read out.
   The engine burns `burns` times what it should, or nobody would ever stop. Dash lamp at `warn`, a word at a quarter, `warn` and nearly nothing. Jerrycan: siphon and pour, crouched at the filler.
   Stranded: help comes to the roadside for $60 (the wheel menu).
