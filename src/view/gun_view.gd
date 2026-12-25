@@ -146,10 +146,13 @@ func _shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: 
 		_bit(out, right * _dice.randf_range(1.6, 2.6) + Vector3.UP * _dice.randf_range(1.2, 2.2), 0.022, 0.0, 0.9 if floor_ == -INF else 6.0, brass, 0.15, 1.0, floor_)
 
 
-func _swung(id: int, _gun: String) -> void:
+func _swung(id: int, gun: String) -> void:
 	var p: Person = people.shown.get(id)
 	if p != null:
-		p.swing()
+		if gun == "kick":
+			p.boot()
+		else:
+			p.swing()
 		var w := world.to_world(p.position)
 		sound.say("swing", Vector3(w[0], w[1] + 1.3, w[2]), -4.0, 3.0)
 
@@ -198,12 +201,22 @@ func _hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, 
 		return
 	var way: Vector3 = p.position - _local(_from[by]) if _from.has(by) and by != id else Vector3.ZERO
 	var fighter: Person = people.shown.get(by)
+	var foot := fighter != null and by != id and fighter.boots()
+	if foot:                           # from the ground up, into whatever part of them is nearest
+		way = p.position - fighter.position
 	var side := fighter.from_the_side() if fighter != null and by != id else 0.0
 	if side != 0.0:                    # a fist: the way it came round, and all of it in the head
 		way = way.rotated(Vector3.UP, side * 1.2)
 		if health > 0.0 and health < float(p.react.fists.cold):
 			p.cold = 2.8
 	p.flinch(way, clampf(took / (40.0 if side == 0.0 else 22.0), 0.3 if side == 0.0 else 0.12, 1.8), zone, health == 0.0, side * clampf(took / 22.0, 0.1, 1.3))
+	if foot and p.doll != null:
+		var from := fighter.global_position + Vector3.UP * 0.2
+		var near := 0
+		for i in p.doll.p.size():
+			if p.doll.p[i].distance_squared_to(from) < p.doll.p[near].distance_squared_to(from):
+				near = i
+		p.doll.poke(p.doll.p[near], way.normalized() * 3.6 + Vector3.UP * 1.3, 0.5)
 	if by == id:
 		var u := world.to_world(p.position)
 		sound.say("blow", Vector3(u[0], u[1], u[2]), 0.0, 4.0, 0.8)

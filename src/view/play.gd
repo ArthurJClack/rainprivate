@@ -38,6 +38,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Boats := preload("res://src/world/boats.gd")
+const BoatsView := preload("res://src/view/boats_view.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
@@ -77,6 +79,7 @@ const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
+const Cries := preload("res://src/view/cries.gd")
 const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
@@ -215,6 +218,7 @@ var job_hud := hud.job
 var weather := Weather.new()
 var rain := Rain.new()
 var steps := Steps.new()
+var cries := Cries.new()
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
 var birds: Birds = null            # pigeons, gulls and crows
@@ -223,6 +227,7 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var boats: Boats = null
 var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
@@ -233,6 +238,7 @@ var chase := Chase.new()
 var prompts := hud.prompts
 var car_hud := hud.car
 var _riding := false
+var _deck: Array = [null, 0.0]     # the boat we were on a frame ago, and which way it lay
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
@@ -270,6 +276,12 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	if not Boats.fleet.is_empty():
+		var view := BoatsView.new()
+		view.world = world
+		view.boats = boats
+		view.sea = sea
+		world.add_child(view)
 	if not bridges.spans.is_empty():
 		var spans := DrawbridgeView.new()
 		spans.world = world
@@ -381,6 +393,12 @@ func _ready() -> void:
 			var r := interiors.at(at)
 			return "" if r == null else ("wood" if String(r.of.use) == "apartments" else "stone")
 	world.add_child(steps)
+	cries.world = world
+	cries.crowd = people.shown
+	cries.me = steps.me
+	if liquids != null:
+		cries.on_fire = func() -> Array: return liquids.torches
+	world.add_child(cries)
 	ambience.world = world
 	add_child(ambience)
 	if town != null:
@@ -483,6 +501,7 @@ func _ready() -> void:
 		players.spots.taken = _taken
 		speech = Speech.new()
 		speech.people = people
+		speech.fleet = fleet
 		world.add_child(speech)
 		minds.said.connect(speech.say)
 		minds.petted.connect(func(id: int, who: int) -> void: people.dogs.pet(id, who, Minds.PETS))
@@ -490,6 +509,9 @@ func _ready() -> void:
 	controls.barrel = func() -> Vector3: return players.mine().barrel()
 	players.fired.connect(_fired)
 	combat.hit.connect(_hit)
+	combat.hit.connect(cries.hit)
+	combat.swung.connect(func(id: int, _gun: String) -> void: cries.effort(id))
+	combat.heaved.connect(cries.effort)
 	add_child(hud)
 	crew.players = players
 	add_child(crew)
@@ -668,6 +690,7 @@ func _process(delta: float) -> void:
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
+	_turn_with(me)
 	people.update(delta)
 	if speech != null:
 		speech.update(delta, cam.position)
@@ -693,6 +716,7 @@ func _process(delta: float) -> void:
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
+	cries.update(delta, cam.global_position)
 	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
@@ -859,6 +883,15 @@ func _scan(delta: float, me: Body) -> void:
 		if not (l.get("beeps", PackedFloat32Array()) as PackedFloat32Array).is_empty():
 			wire = [me.wire, l.beeps, l.half, me.beeps_now(l)]
 	theft_hud.tell(delta, _scan_t if best != 0 else 0.0, wire)
+
+
+## On a boat we look the way it takes us.
+func _turn_with(me: Body) -> void:
+	var b := Boats.of(me.aboard)
+	var now := b.hull.get_global_transform_interpolated().basis.get_euler().y if b != null else 0.0
+	if b != null and _deck[0] == b:
+		controls.yaw = wrapf(controls.yaw + angle_difference(float(_deck[1]), now), -PI, PI)
+	_deck = [b, now]
 
 
 ## Who and what moves through the sea leaves rings and foam.
@@ -1236,6 +1269,13 @@ func _ride_along(delta: float, me: Body) -> void:
 	if _cab != 0 and Controls.hit("use"):
 		fares.wave(_cab)
 		controls.nod(1)
+	if Controls.held("social") and not Controls.phone:
+		var says: Array = fares.says()
+		for i in says.size():
+			if Controls.hit("say_%d" % (i + 1)):
+				fares.speak(says[i][0])
+				controls.nod(1)
+				break
 	fares.head_for(lookout.goal())
 	fares.dark = maxf(float(fares.dark) - delta, 0.0)
 	_hold_on = _hold_on + delta if fares.can_skip() and Controls.held("use") else 0.0
@@ -1256,6 +1296,13 @@ func _fare_prompts(list: Array, me: Body) -> void:
 	if r == null or not Cars.fare(r, me.spot):
 		return
 	var meter: Array = fares.cab
+	if not meter.is_empty() and Controls.held("social"):
+		var says: Array = fares.says()
+		for i in says.size():
+			add.call("say_%d" % (i + 1), says[i][1])
+		return
+	if not meter.is_empty() and (_seated < 14.0 or Controls.held("wheel")):
+		add.call("social", "TALK", true)
 	if not meter.is_empty() and lookout.goal() == Vector3.INF and not hud.big.visible:
 		add.call("map", "WHERE TO")
 	if fares.can_skip() and (_seated < 14.0 or Controls.held("wheel") or _hold_on > 0.0):
@@ -1319,6 +1366,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("walk", ground and Vector2(me.velocity.x, me.velocity.z).length() > 1.0)
 	add.call("hang", me.mode == Body.Mode.HANG)
 	add.call("cover", me.mode == Body.Mode.COVER)
+	add.call("ablaze", ground and liquids != null and (liquids.torches as Array).has(steps.me) and me.stance != Body.Stance.PRONE)
 	add.call("swim", me.mode == Body.Mode.SWIM)
 	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
 	add.call("story", story != null and bool(story.me.get("talk", false)))

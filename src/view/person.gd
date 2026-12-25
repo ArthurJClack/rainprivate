@@ -106,6 +106,10 @@ var _went := Vector3.INF            # the car's speed a frame ago
 var _sway := Vector2.ZERO           # rad they hang forward and to the right in it
 var _swayv := Vector2.ZERO
 var _swayed := 1.0
+var burns := false                 # their clothes are on fire
+var _roll := 0.0                   # rad over to one side, lying there and putting it out
+var _roll_t := 0.0
+var _boots := 9.0                  # s since they kicked somebody on the ground
 var _heave := 9.0                  # s since they threw somebody
 var _shield := 0.0                 # 0 .. 1 the fists are up to catch one
 var cold := 0.0                    # s they lie there without moving a finger
@@ -277,6 +281,16 @@ func prone() -> bool:
 	return _kind % 3 == 1
 
 
+## Hit a while ago, and it still shows.
+func hurts() -> bool:
+	return not _hurt_dead and (_sore != 0 or doll != null and doll.wound >= 0)
+
+
+## m/s on the way down.
+func falls() -> float:
+	return _fall if _kind / 3 == Body.Mode.AIR else 0.0
+
+
 ## m/s, the way they go, in the space above us.
 func going() -> Vector3:
 	return Basis(Vector3.UP, rotation.y) * _v
@@ -419,6 +433,8 @@ func pose(delta: float, look: Dictionary) -> void:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
+	elif burns and free and stance != Body.Stance.PRONE:
+		_beats()
 	elif _heave < 0.62 and free:
 		_throw(delta)
 	elif (_swing_t < 1.0 or _guard > 0.0 or bool(look.aiming) and mode == Body.Mode.GROUND) and free:
@@ -441,6 +457,9 @@ func pose(delta: float, look: Dictionary) -> void:
 		_still = 0.0
 	if float(look.get("kick", 0.0)) > 0.0 and mode == Body.Mode.GROUND:
 		_boot(1.0 - float(look.kick))
+	_boots += delta
+	if _boots < 0.5 and mode == Body.Mode.GROUND:
+		_stamp(_boots)
 	if int(look.gesture) == 0:
 		_doing = 0
 	for what: String in _tools:
@@ -1127,6 +1146,11 @@ func _prone(delta: float) -> void:
 	var speed := Vector2(_v.x, _v.z).length()
 	_phase = fposmod(_phase + speed * delta / 0.9, 1.0)
 	var b := Basis(Vector3.RIGHT, -PI * 0.5 + 0.02)
+	_roll_t = _roll_t + delta if burns else 0.0
+	_roll = sin(_roll_t * 3.4) * 2.9 if burns else move_toward(_roll, 0.0, delta * 5.0)
+	if absf(_roll) > 0.02:
+		_rolls(b)
+		return
 	_torso(Vector3(0, 0.15, 0.35), b, b * Basis(Vector3.RIGHT, 0.12), b * Basis(Vector3.RIGHT, 0.32))
 	var moving := smoothstep(0.05, 0.4, speed)
 	for side in 2:
@@ -1134,6 +1158,25 @@ func _prone(delta: float) -> void:
 		var c := cos((_phase + side * 0.5) * TAU) * 0.16 * moving
 		_arm(side, Vector3(s * 0.2, 0.05, -0.42 + c), Vector3(s, 0.0, 0.3))
 		_leg(side, Vector3(s * (0.16 + 0.1 * maxf(-c, 0.0)), 0.08, 1.12 + c), -1.3, Vector3(s, -0.2, 0))
+
+
+## Over and over, arms in, as far sideways as it turns them.
+func _rolls(b: Basis) -> void:
+	var r := Basis(Vector3.BACK, _roll)
+	var mid := Vector3(-_roll * 0.17, 0.18, 0.0)
+	_torso(mid + Vector3(0, 0, 0.35), r * b, r * b * Basis(Vector3.RIGHT, 0.05), r * b * Basis(Vector3.RIGHT, 0.10))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_arm(side, _at[B.CHEST] + r * Vector3(-s * 0.05, -0.17, 0.02), r * Vector3(s, -0.2, 0.6))
+		_leg(side, mid + r * Vector3(s * 0.08, -0.02, 1.12), -1.3, r * Vector3(s * 0.3, -1, 0))
+
+
+## Both hands beat at what burns.
+func _beats() -> void:
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		var u := sin(_time * 15.0 + side * PI)
+		_arm(side, _at[B.CHEST] + _g[B.CHEST] * Vector3(s * (0.10 + 0.10 * maxf(u, 0.0)), -0.12 + 0.20 * sin(_time * 4.1 + side), -0.20 - 0.16 * maxf(u, 0.0)), Vector3(s, -0.4, 0.2))
 
 
 # ------------------------------------------------------------------------------------------------------ guns in hand
@@ -1285,6 +1328,25 @@ func kick(id: String) -> void:
 	_jolt = minf(_jolt * 0.4 + 0.5 + float((Guns.row(id, gun_kit).kick as Array)[0]) * 0.2, 1.6)
 	if rig != null:
 		rig.fire()
+
+
+## At somebody on the ground: back, through, and home again.
+func boot() -> void:
+	_boots = 0.0
+
+
+func boots() -> bool:
+	return _boots < 0.5
+
+
+func _stamp(t: float) -> void:
+	var u := t / 0.5
+	var back := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.28, 0.42, u))
+	var out := smoothstep(0.28, 0.44, u) * (1.0 - smoothstep(0.62, 1.0, u))
+	_leg(0, Vector3(-0.09, ANKLE, 0.03))
+	_leg(1, Vector3(0.09, ANKLE + 0.16 * back + 0.16 * out, 0.42 * back - 0.80 * out), -0.6 * back + 0.25 * out, Vector3(0.1, 0.4, -1))
+	_swing(0, 0.7 * out - 0.3 * back, 0.35, 0.6)
+	_swing(1, -0.5 * out + 0.4 * back, 0.35, 0.5)
 
 
 func heave() -> void:
@@ -1577,12 +1639,12 @@ func _weapon(delta: float, look: Dictionary, yaw: float, prone: bool) -> void:
 
 ## Right hand from over the shoulder down across.
 func _blow(delta: float, yaw: float, pitch: float) -> Transform3D:
-	_swing_t = minf(_swing_t + delta / 0.42, 1.0)
+	_swing_t = minf(_swing_t + delta / 0.5, 1.0)
 	var t := _swing_t
 	var turn := Basis(Vector3.UP, clampf(yaw, -1.2, 1.2)) * Basis(Vector3.RIGHT, pitch * 0.6)
 	var hit := smoothstep(0.12, 0.42, t)
 	var home := smoothstep(0.55, 1.0, t)
-	var at := Vector3(0.3, 0.22, 0.05).lerp(Vector3(-0.12, -0.12, -0.5), hit).lerp(Vector3(0.24, -0.35, -0.12), home)
+	var at := Vector3(0.34, 0.30, 0.12).lerp(Vector3(-0.20, -0.22, -0.52), hit).lerp(Vector3(0.24, -0.35, -0.12), home)
 	return Transform3D(turn * Basis(Vector3.BACK, lerpf(-0.3, 0.7, hit) * (1.0 - home)) * Basis(Vector3.RIGHT, lerpf(lerpf(0.9, -1.7, hit), -0.6, home)), _at[B.CHEST] + turn * at)
 
 

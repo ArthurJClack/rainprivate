@@ -34,6 +34,15 @@ func _run() -> void:
 	check(absf(me.at().y - s.mid.y) < 0.8, "one stands on it (%.2f m off)" % (me.at().y - s.mid.y))
 	check(_gap(s) < 0.06, "flush with the road (%.3f m)" % _gap(s))
 
+	# Somebody came here from far away, and the origin of everything moved on the way.
+	play.world.recenter(Vector3(1300.0, 0.0, 900.0), 10.0)
+	await _wait(0.3)
+	var view: Node3D = null
+	for n: Node in play.world.get_children():
+		if n.get_script() == preload("res://src/view/drawbridge_view.gd"):
+			view = n
+	check(view != null and view._looks[0].leaves[0].global_position.distance_to(s.leaves[0].global_position) < 0.1, "what one sees is what one drives on")
+
 	play.bridges.open(0)
 	await _wait(1.0)
 	var shut: Dictionary = play.town.traffic.shut

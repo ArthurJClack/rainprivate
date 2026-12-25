@@ -3,6 +3,7 @@ extends RefCounted
 ## the shooter had on screen: the host winds people back to that tick. World coordinates.
 
 const Body := preload("res://src/actors/body.gd")
+const Boats := preload("res://src/world/boats.gd")
 const KEEP := 40                   # physics steps of the past
 enum Zone { HEAD, CHEST, BELLY, ARM_L, ARM_R, LEG_L, LEG_R }
 const ZONES := ["head", "chest", "belly", "arm_l", "arm_r", "leg_l", "leg_r"]
@@ -65,7 +66,7 @@ func trace(from: Vector3, to: Vector3, tick: float, but: Dictionary = {}) -> Dic
 		if but.has(id):
 			continue
 		var w := when(id, tick)
-		var at: Vector3 = w[0]
+		var at := Boats.brought(w[0], tick)
 		# Nobody is further than 1.4 m from the middle of themselves.
 		var mid := at + Vector3.UP * 0.9
 		var near := from + way * clampf((mid - from).dot(way) / (len_ * len_), 0.0, 1.0)

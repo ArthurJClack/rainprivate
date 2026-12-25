@@ -38,6 +38,7 @@ static var _sounds: Dictionary = {}
 
 func _ready() -> void:
 	Mats.prepare()
+	world.shifted.connect(func(_by: Vector3) -> void: position = Vector3.ZERO)      # all of it is placed every frame
 	if _sounds.is_empty():
 		_sounds = {"bell": _bell(), "motor": _hum(), "horn": _horn()}
 	_lit = StandardMaterial3D.new()

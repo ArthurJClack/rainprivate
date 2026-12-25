@@ -7,6 +7,7 @@ const Movers := preload("res://src/net/movers.gd")
 const Interest := preload("res://src/net/interest.gd")
 const Ids := preload("res://src/core/ids.gd")
 const PORT := 27577
+const Rpc := preload("res://src/net/rpc.gd")
 const DIR := "user://tests/net"
 const COUNT := 1000
 const HALF := 640.0                # they live in a square of 1.28 km
@@ -15,6 +16,7 @@ var movers := Movers.new("test_movers")
 var wall := 0                      # a plain section: one number that grows
 var seen_wall := -1
 var got_calls: Array = []
+var got_long := 0
 var beat: Array = []               # [wall clock, tick], to compare two processes on one machine
 var _turn := PackedInt32Array()
 var _rng := RandomNumberGenerator.new()
@@ -28,7 +30,10 @@ func _ready() -> void:
 	Net.sections.add_movers(movers)
 	Net.sections.add("test_wall", {"snapshot": _wall, "delta": func(p: int, _since: int) -> PackedByteArray: return _wall(p), "hz": 2.0,
 		"apply": func(b: PackedByteArray, _snap: bool) -> void: seen_wall = b.decode_u32(0)})
-	Net.calls.on(&"test_ask", func(from: int, data: Variant) -> void: Net.calls.send(&"test_answer", int(data) * 2, from), true)
+	Net.calls.on(&"test_ask", func(from: int, data: Variant) -> void:
+		Net.calls.send(&"test_long", range(900), from)
+		Net.calls.send(&"test_answer", int(data) * 2, from), true)
+	Net.calls.on(&"test_long", func(_from: int, data: Variant) -> void: got_long = (data as Array).size() if (data as Array)[-1] == 899 else -1)
 	Net.calls.on(&"test_answer", func(_from: int, data: Variant) -> void: got_calls.append(data))
 	Net.calls.on(&"test_host_only", func(from: int, _data: Variant) -> void: got_calls.append("bad %d" % from))
 	var args := OS.get_cmdline_user_args()
@@ -54,6 +59,15 @@ func _unit() -> void:
 	check(i.ring(149, 0) == Interest.Ring.FULL and i.ring(151, 0) == Interest.Ring.MID and i.ring(401, 0) == Interest.Ring.NONE, "rings at 150 and 400 m")
 	check(i.ring(165, 0, Interest.Ring.FULL) == Interest.Ring.FULL and i.ring(415, 0, Interest.Ring.MID) == Interest.Ring.MID, "leaving takes 20 m more")
 	check(i.ring(421, 0, Interest.Ring.MID) == Interest.Ring.NONE, "but not more than that")
+
+	# Long messages are packed, and the host never unpacks one.
+	var long_ := Net.calls.encode(&"test_long", range(900))
+	var small: PackedByteArray = Net.calls._pack(long_)
+	check(small.size() < long_.size() / 2 and small.decode_u16(0) == Rpc.PACKED, "%d bytes go out as %d" % [long_.size(), small.size()])
+	check(small.slice(6).decompress(small.decode_u32(2), FileAccess.COMPRESSION_ZSTD) == long_, "and are the same when they arrive")
+	var no: int = Net.calls.refused
+	Net.calls.receive(2, small)
+	check(Net.calls.refused == no + 1 and got_long == 0, "nobody can have the host unpack anything")
 
 	# Host and client in one process, with half the packets lost: the client still ends up right.
 	var h := Movers.new("a")
@@ -171,6 +185,7 @@ func _judge(k: int, seconds: float) -> void:
 	check(sum / maxi(_kbit.size(), 1) < 64.0 and top < 256.0, "client %d stays inside 64 kbit/s, 256 at the peak" % k)
 	check(off < 2.0, "client %d's clock is the host's (%.2f ticks off)" % [k, off])
 	check(int(r.wall) > 0 and (r.calls as Array) == [42.0], "client %d hears sections and gets its question answered, and can't send host messages (%s)" % [k, r.calls])
+	check(int(r.long) == 900, "client %d gets a long one whole" % k)
 	check(int(r.seed) == 77 and float(r.near) > 50, "client %d knows the world and what is around it" % k)
 
 
@@ -233,7 +248,7 @@ func _client(k: int) -> void:
 		near = maxf(near, movers.ids().size())
 		await get_tree().process_frame
 	out.merge({"ok": movers.audits_ok, "bad": movers.audits_bad, "skipped": movers.audits_skipped, "near": near, "rtt": Net.clock.rtt, "beat": beat, "wall": seen_wall,
-		"calls": got_calls, "seed": Net.info.get("seed", 0), "join_s": (int(out.get("live", 0)) - t0) / 1000.0}, true)
+		"calls": got_calls, "long": got_long, "seed": Net.info.get("seed", 0), "join_s": (int(out.get("live", 0)) - t0) / 1000.0}, true)
 	var f := FileAccess.open("%s/client_%d.json" % [DIR, k], FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()

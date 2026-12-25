@@ -798,6 +798,7 @@ func _let_go(peer: int, i: int) -> void:
 			if v != Vector3.INF:
 				l.body.linear_velocity = v
 				l.body.angular_damp = 6.0
+		l.body.linear_velocity += b.drift()      # put down on a boat under way
 		l.body.angular_velocity = b.forward().cross(Vector3.UP) * -3.0 * toss
 		l.was = l.body.linear_velocity
 

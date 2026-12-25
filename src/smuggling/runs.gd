@@ -166,7 +166,7 @@ func _tell(c: Contact) -> void:
 	if Game.people.has(c.id) and c.said.size() == 2 and c.said[1] == x and (c.said[0] as Vector3).distance_to(at) < 0.03 and Game.people.velocity(c.id).length() < 0.05:
 		return
 	c.said = [at, x]
-	Game.people.set_motion(c.id, at.x, at.y, at.z, c.body.velocity if c.body.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+	Game.people.set_motion(c.id, at.x, at.y, at.z, c.body.speed(), x, 10.0)
 
 
 func say(c: Contact, what: String, wait: float = 2.5) -> void:

@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Lives under the floating origin (src/world/origin.gd). `position` is the feet, local; everything kept is world.
 
 const Lock := preload("res://src/vehicles/security/lock.gd")
+const Boats := preload("res://src/world/boats.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Spots := preload("res://src/actors/spots.gd")
@@ -109,6 +110,7 @@ var hip := false                   # a pistol at the belt that their clothes don
 var back := ""                     # the long gun everybody can see on their back
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var rides: Object = null           # the cars around: src/vehicles/cars.gd
+var aboard := 0                    # the water taxi we are on, + 1. `velocity` is against its deck then: src/world/boats.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
 var loose: Object = null           # what lies about: src/props/props.gd
 var holds := 0                     # what is carried, its number there + 1
@@ -179,6 +181,56 @@ func at() -> Vector3:
 
 func put(p: Vector3) -> void:
 	position = world.from_world(p.x, p.y, p.z)
+
+
+## Where we are as the host and a client compare it: on a boat, the place on its deck.
+func mark() -> Vector3:
+	return _out(at())
+
+
+## A place in the world, as it goes into a snapshot.
+func _out(p: Vector3) -> Vector3:
+	var b := Boats.of(aboard)
+	return b.xf.affine_inverse() * p if b != null else p
+
+
+## And back.
+func _in(p: Vector3) -> Vector3:
+	var b := Boats.of(aboard)
+	return b.xf * p if b != null else p
+
+
+## Over the ground, whatever we stand on.
+func speed() -> Vector3:
+	var v := velocity + drift()
+	return v if v.length() > 0.15 else Vector3.ZERO
+
+
+## Where we are when the clock says so: on a boat that isn't quite where the last step left it.
+func at_tick(tick: float) -> Vector3:
+	var b := Boats.of(aboard)
+	if b == null:
+		return at()
+	var p := (Boats.pose(b.k, tick)[0] as Transform3D) * (b.flat.affine_inverse() * at())
+	return Vector3(p.x, position.y, p.z)
+
+
+## m/s of the deck under us.
+func drift() -> Vector3:
+	var b := Boats.of(aboard)
+	return b.vel_at(at()) if b != null else Vector3.ZERO
+
+
+## The deck under us has moved.
+func go_along(by: Transform3D) -> void:
+	put(by * at())
+	yaw = wrapf(yaw + by.basis.get_euler().y, -PI, PI)
+	if mode == Mode.CLIMB:
+		for i in 3:
+			_way[i] = by * _way[i]
+	elif mode == Mode.COVER or mode == Mode.HANG:
+		wall = by.basis * wall
+		edge = by * edge
 
 
 func eye() -> float:
@@ -320,6 +372,7 @@ func step(c: Cmd) -> void:
 		return
 	collision_mask = 1 | 16
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
+	platform_floor_layers = 0xffffffff if aboard == 0 else 0      # boats.gd carries us itself
 	if hands & Cmd.H.SLING and boots != null:
 		_sling()
 	if drags != 0:                     # no hand left for anything else
@@ -993,7 +1046,7 @@ func prompt() -> String:
 
 ## Fists up and somebody right in front of us: who that is, 0 = nobody.
 func _grabs() -> int:
-	return int(hauler.call(&"upright", self)) if hauler != null and guards() and stamina > 0.12 else 0
+	return int(hauler.call(&"upright", self)) if hauler != null and guards() and arms.cur == 0 and stamina > 0.12 else 0
 
 
 ## Everything within reach and what the buttons would do with it: [{act (data/controls.json), text, hold, at (world, or
@@ -1556,7 +1609,7 @@ func snapshot() -> PackedByteArray:
 	b.put_u8(mode | stance << 4 | int(winded) << 6 | int(way_high) << 7)
 	b.put_u8(_held)
 	b.put_16(spot)
-	var p := at()
+	var p := mark()
 	for v: Vector3 in [p, velocity]:
 		b.put_float(v.x)
 		b.put_float(v.y)
@@ -1565,6 +1618,7 @@ func snapshot() -> PackedByteArray:
 		b.put_half(f)
 	b.put_u8(_hands & 15 | int(drags != 0) << 4 | _walled << 5 | int(thin) << 7)
 	b.put_u8(roundi(legs * 100.0))
+	b.put_u8(aboard)
 	b.put_u16(holds)
 	b.put_u16(slung)
 	if drags != 0:
@@ -1573,7 +1627,7 @@ func snapshot() -> PackedByteArray:
 	if mode == Mode.CLIMB:
 		b.put_float(way_t)
 		b.put_float(_way_s)
-		for v: Vector3 in [_way[0], _way[1], _way[2], _way_v]:
+		for v: Vector3 in [_out(_way[0]), _out(_way[1]), _out(_way[2]), _way_v]:
 			b.put_float(v.x)
 			b.put_float(v.y)
 			b.put_float(v.z)
@@ -1595,9 +1649,10 @@ func snapshot() -> PackedByteArray:
 		b.put_float(way_t)
 		b.put_float(wall.x)
 		b.put_float(wall.z)
-		b.put_float(edge.x)
-		b.put_float(edge.y)
-		b.put_float(edge.z)
+		var e := _out(edge)
+		b.put_float(e.x)
+		b.put_float(e.y)
+		b.put_float(e.z)
 		b.put_half(_away)
 	return b.data_array
 
@@ -1615,7 +1670,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	way_high = head >> 7 == 1
 	_held = b.get_u8()
 	spot = b.get_16()
-	put(_vec(b))
+	var p := _vec(b)
 	velocity = _vec(b)
 	yaw = b.get_half()
 	stamina = b.get_half()
@@ -1632,6 +1687,8 @@ func restore(bytes: PackedByteArray) -> bool:
 	var pulls := _hands & 16 != 0
 	_hands &= 15
 	legs = b.get_u8() / 100.0
+	aboard = b.get_u8()
+	put(_in(p))
 	holds = b.get_u16()
 	slung = b.get_u16()
 	drags = b.get_64() if pulls else 0
@@ -1640,7 +1697,7 @@ func restore(bytes: PackedByteArray) -> bool:
 		way_t = b.get_float()
 		_way_s = maxf(b.get_float(), 0.05)
 		for i in 3:
-			_way[i] = _vec(b)
+			_way[i] = _in(_vec(b))
 		_way_v = _vec(b)
 	elif mode == Mode.RISE:
 		way_t = b.get_float()
@@ -1660,7 +1717,7 @@ func restore(bytes: PackedByteArray) -> bool:
 		way_t = b.get_float()
 		wall = Vector3(b.get_float(), 0.0, 0.0)
 		wall.z = b.get_float()
-		edge = _vec(b)
+		edge = _in(_vec(b))
 		_away = b.get_half()
 	_collider.disabled = mode == Mode.RIDE
 	_size()

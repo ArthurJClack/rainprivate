@@ -23,6 +23,8 @@ func _process(delta: float) -> void:
 	if Net.is_host() and Net.is_ready(2) and Net.meter.seconds != _second:
 		_second = Net.meter.seconds
 		_bits.append(Net.meter.kbit(2))
+		if _bits[-1] > 0.6 * PEAK:       # who talks that much
+			note("  %.0f kbit/s after %d s with them:%s" % [_bits[-1], _bits.size(), " ".join(Net.meter_lines())])
 
 
 func _go() -> void:

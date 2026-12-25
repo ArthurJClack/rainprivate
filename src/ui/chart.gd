@@ -55,6 +55,18 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 				c.draw_rect(Rect2(p - Vector2(6.6, 4.4) * k, Vector2(13.2, 8.8) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(5.2, 3.0) * k, Vector2(10.4, 6.0) * k), col)
 				c.draw_rect(Rect2(p - Vector2(1.2, 3.0) * k, Vector2(2.4, 6.0) * k), Color(0.02, 0.03, 0.03))
+			"dock":                        # where a boat calls: a hull on water
+				c.draw_circle(p, 6.4 * k, Color(0.02, 0.03, 0.03))
+				c.draw_circle(p, 5.4 * k, col)
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(-3.8, 0.2) * k, p + Vector2(3.8, 0.2) * k, p + Vector2(2.4, 2.8) * k, p + Vector2(-2.4, 2.8) * k]), Color(0.95, 0.95, 0.92))
+				c.draw_rect(Rect2(p - Vector2(1.6, 2.6) * k, Vector2(3.2, 2.2) * k), Color(0.95, 0.95, 0.92))
+			"boat":                        # pointed at both ends
+				var up := Vector2(-sin(float(m.yaw)), -cos(float(m.yaw))).rotated(turn)
+				var side := up.orthogonal()
+				for q: Array in [[8.4, 4.0, Color(0.02, 0.03, 0.03)], [6.8, 2.7, col]]:
+					var a: Vector2 = up * float(q[0]) * k
+					var b: Vector2 = side * float(q[1]) * k
+					c.draw_colored_polygon(PackedVector2Array([p + a, p + a * 0.45 + b, p - a * 0.45 + b, p - a, p - a * 0.45 - b, p + a * 0.45 - b]), q[2])
 			"gas":                         # a pump, or a charger
 				c.draw_rect(Rect2(p - Vector2(4.8, 6.2) * k, Vector2(9.6, 12.4) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(3.4, 4.8) * k, Vector2(6.8, 9.6) * k), col)

@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir", "heave"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt", "among", "hurt", "stir", "heave", "boot", "roll", "bar"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -230,6 +230,46 @@ func _heave() -> void:
 	eye = Vector3(4.2, 1.5, -0.8)
 	play.combat.heave(p[1], p[0], Vector3(0, 0, -1))
 	await _sheet("heave", [2, 6, 11, 17, 24, 32, 44, 70])
+
+
+func _boot() -> void:
+	var p: Array = await _pair()
+	eye = Vector3(3.0, 1.1, -0.4)
+	play.combat.knock(p[0], Vector3(0, 0.3, -0.6), 1.0)
+	for i in 70:
+		await get_tree().process_frame
+	var b: Body = play.strays.players.strays[p[1]]
+	b.arms.cool = 0.0
+	play.combat._swing(p[1], b, play.combat.Guns.row("fists"), Clock.tick_count + Clock.alpha(), false)
+	await _sheet("boot", [1, 6, 11, 14, 17, 22, 30, 50])
+
+
+## Clothes on fire: a few beats, then over and over.
+func _roll() -> void:
+	var id := _someone(AT, PI)
+	who = play.players.strays[id]
+	eye = Vector3(3.0, 1.6, 0.6)
+	await _steps(20)
+	play.liquids.alight[id] = 200
+	play.liquids.torches = [id]
+	await _steps(12)
+	play.strays.lead(id, func(b: Body) -> Cmd: return Cmd.new(), Callable())
+	await _sheet("roll", [2, 8, 60, 90, 110, 130, 150, 170])
+
+
+## The pry bar, from over the shoulder.
+func _bar() -> void:
+	var p: Array = await _pair()
+	eye = Vector3(3.2, 1.5, 0.4)
+	var b: Body = play.players.strays[p[1]]
+	b.arms.carried[5] = {"gun": "pry_bar", "mag": 0, "spare": 0}
+	play.strays.lead(p[1], func(_b: Body) -> Cmd:
+		var c := Cmd.new()
+		c.slot = 5
+		return c, Callable())
+	await _steps(30)
+	play.combat._swing(p[1], b, play.combat.Guns.row("pry_bar"), Clock.tick_count, false)
+	await _sheet("bar", [1, 5, 9, 13, 17, 22, 28, 40])
 
 
 func _tackle() -> void:

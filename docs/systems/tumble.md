@@ -38,6 +38,11 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 - People don't stand inside each other: whoever nobody plays gives way.
 - Fists up (AIM with empty hands) and the use button takes hold of whoever stands within 1.15 m and throws them (`Body.throws`, `haul.gd upright/_throw`,
   `Combat.heave`, numbers in reactions.json `heave`). Those who fight in the city do it now and then too, to anybody whose guard is down.
+- Fists don't reach the ground: with somebody lying at one's feet the fire button is a kick (`Combat._kick/_under`, reactions.json `kick`). The foot
+  lands 14 steps after it set off, and only then does it hurt. In a fight the hot-headed ones do it once to three times (`tempers._on_them`), never to the death.
+- The pry bar comes round from the shoulder and counts 9 steps later (`BAR_LANDS`), where they are by then. It reaches whoever lies there as well.
+- Clothes on fire (`liquids.alight`): people run about for a moment, each as long as their nerves last, then lie down and roll (`Strays._on_fire`), which
+  puts it out four times as fast. Anybody played does that by lying down (hint `ablaze`). `person.gd _beats/_rolls`; the flames sit on the bones.
 - Whoever flies into a wall is hurt by it (`slam`).
 - Getting out of a car swings its door into whoever stands beside it, and a bicycle or bike of the traffic on its way past goes down (`_door`).
 - Whoever falls at the top of a flight of stairs ends at the bottom (`Tumble._stairs`: two steps down in a row, one is a curb).
@@ -52,6 +57,10 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 - `_regain()` brings back a hand or a foot that hangs behind an edge.
 - Bullets, blasts and cars move those who lie there already (`poke`).
 - The ragdoll never says where someone is, the body does. It is at most 0.22 m away from it.
+
+**What one hears** (`src/view/cries.gd`, test `sound`): the air knocked out of somebody, a cry when it was bad, a yell on the way down faster than 6 m/s that
+the ground ends, moaning while it hurts, the breath behind a blow. Made up at start-up: folds in the throat and three resonances, a low and a high throat,
+run at the pitch of the voice they have (`Gen.voice`). Every screen works it out from what it sees, so nothing is sent.
 
 **Dragging** (`src/actors/haul.gd`)
 - The use button in front of anybody who lies there takes them by the arms (`Body.drags`, part of the state). Backwards at 1.45 m/s, SPRINT hurries,

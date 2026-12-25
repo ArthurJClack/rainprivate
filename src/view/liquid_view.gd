@@ -7,6 +7,8 @@ const Spill := preload("res://src/world/spill.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const People := preload("res://src/view/people.gd")
 const Eyes := preload("res://src/view/eyes.gd")
+const Bone := preload("res://src/view/person_mesh.gd").B
+const CLOTHES: Array[int] = [Bone.CHEST, Bone.HIPS, Bone.FORE_R, Bone.SHIN_L]      # where somebody on fire burns
 const TONGUES := 260
 const LAMPS := 3
 const FAR := 130.0                 # m
@@ -218,13 +220,17 @@ func _burn(delta: float, eye: Vector3) -> void:
 		var g: Array = groups.get_or_add(Vector2i(c.x >> 3, c.y >> 3), [Vector3.ZERO, 0])
 		g[0] += here
 		g[1] += 1
+	for id: int in people.shown:
+		(people.shown[id] as People.Person).burns = false
 	for id: int in liquids.torches:
-		var who: Node3D = people.shown.get(id)
+		var who: People.Person = people.shown.get(id)
 		if who == null:
 			continue
-		for k in 3:
+		who.burns = true
+		for k in CLOTHES.size():
 			if n < TONGUES:
-				mm.set_instance_transform(n, Transform3D(Basis.IDENTITY, who.position + Vector3(_wave(id + k), 0.25 + k * 0.38, _wave(id + k + 9))))
+				var on := who.transform * who.skel.get_bone_global_pose(CLOTHES[k]).origin
+				mm.set_instance_transform(n, Transform3D(Basis.IDENTITY, on + Vector3(_wave(id + k), 0.0, _wave(id + k + 9)) * 0.3 + Vector3.DOWN * 0.08))
 				mm.set_instance_custom_data(n, Color(fmod(id * 0.37 + k * 0.31, 1.0), 0.1, 0, 0))
 				n += 1
 	mm.visible_instance_count = n
