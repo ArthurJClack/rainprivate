@@ -1,5 +1,6 @@
 extends Control
-## What is left of the plates we wear, over the health bar: there for a moment after one of them was hit or put in.
+## What is left of the plates we wear, under how we are, top left: there for a moment after one of them was hit or put in,
+## or while the wheel button is held (`peek`).
 
 const GunStore := preload("res://src/crime/gun_store.gd")
 const Counter := preload("res://src/ui/gun_counter.gd")
@@ -9,6 +10,11 @@ const Look := preload("res://src/ui/look.gd")
 const FOR := 5.0                   # s
 const GONE := 0.6
 
+var peek := false:
+	set(v):
+		if v != peek:
+			peek = v
+			queue_redraw()
 var _left := 0.0
 var _set := PackedByteArray()
 var _hot: Array = []
@@ -40,7 +46,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if _left <= 0.0:
+	if _left <= 0.0 and not (peek and not Plates.is_empty(_set) and GunStore.carries(Players.id_of(Net.my_peer()))):
 		return
 	var k := Look.k(self)
-	Counter.set_marks(self, Vector2(74.0 * k, size.y - 62.0 * k), 38.0 * k, _set, minf(_left / GONE, 1.0), _hot if _left > FOR - 0.4 else [])
+	Counter.set_marks(self, Vector2(76.0 * k, 90.0 * k), 34.0 * k, _set, minf(_left / GONE, 1.0) if not peek else 1.0, _hot if _left > FOR - 0.4 else [])

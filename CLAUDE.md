@@ -28,6 +28,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
 - The world server: `godot --headless --path . res://scenes/server.tscn -- --world <folder>`.
+- On screen: symbols, not words, and only while they matter; words on buttons (one to three), in speech and in menus. A new notice or a long prompt needs a row in data/ui.json (docs/systems/hud.md).
 - F3 in game: frame time, ms per system, streaming, memory.
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 

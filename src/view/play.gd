@@ -1372,7 +1372,6 @@ func _tell_car(delta: float, me: Body) -> void:
 	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
 	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
-	hud.radio.beside = hud.cargo.right()
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
 
