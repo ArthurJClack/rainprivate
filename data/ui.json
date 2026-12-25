@@ -101,6 +101,9 @@
 		["PUT THE DRILL ON IT", "Drill"],
 		["TAKE THE *, $*", "Take ${2}"],
 		["THE CASH MACHINE", "Withdraw"],
+		["CASH MACHINE", "Withdraw"],
+		["TAKE $*", "Take ${1}"],
+		["TAKE WHAT LIES THERE", "Take"],
 		["SOMEBODY IS USING IT", "", "clock"]
 	],
 	"notices": [
@@ -239,7 +242,8 @@
 		"rested": ["bed", "good", "GOOD AS NEW. GAME SAVED"],
 		"wanted": ["shield", "bad", "NOT WHILE THEY ARE LOOKING FOR YOU"],
 		"left": ["lock", "good", "PUT IN THE LOCKER"],
-		"stake": ["cash", "plain", "DOWN"]
+		"stake": ["cash", "plain", "DOWN"],
+		"broke": ["cash_bad", "plain", "MONEY DOWN FIRST"]
 	},
 	"learned": {
 		"GET OUT": 3,

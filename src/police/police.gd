@@ -89,6 +89,7 @@ var players: Players
 var combat: Combat
 var minds: Minds
 var residents: Residents
+var cash: Node = null              # src/economy/cash.gd: what they had on them
 var identity: Node = null         # src/identity/identity.gd: who they think somebody is
 var life: Node = null              # src/vehicles/life/life.gd
 var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
@@ -637,6 +638,8 @@ func _arrest(id: int, b: Body, f: Force) -> void:
 		sum = mini(int(f.book.by_level("fine", c.level) * (1.0 + 0.5 * mini(before, 4))), Wallet.has(peer))
 	if sum > 0:
 		Wallet.change(peer, -sum, &"fine")
+	if cash != null:                       # the rest is evidence
+		sum += int(cash.busted(peer))
 	for i in range(1, b.arms.carried.size()):
 		b.arms.carried[i] = {}
 	b.arms.cur = 0

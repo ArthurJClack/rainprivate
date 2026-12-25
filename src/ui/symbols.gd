@@ -57,7 +57,7 @@ static func event(what: String, sum: int) -> Dictionary:
 	var r: Array = table.events[what]
 	var out := {"icon": String(r[0]), "tone": String(r[1]), "label": "", "big": r.size() > 3 and bool(r[3]), "text": String(r[2])}
 	if sum > 0:
-		out.label = ("$%d" if String(r[1]) == "good" and what != "bribed" else "-$%d") % sum
+		out.label = ("$%d" if String(r[1]) != "bad" and what != "bribed" else "-$%d") % sum
 		out.text += ", $%d" % sum
 	return out
 
