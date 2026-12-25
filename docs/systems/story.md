@@ -36,4 +36,4 @@ The pause menu (`src/ui/pause.gd`) doesn't stop the world. Messages, pages, skip
 `first_hour_test`: a bot plays it five times (parts: whole shot caught arrested closed), then skip, hints, pause, pal. Pictures: `res://tools/shots/story.tscn`.
 
 ## Not yet
-The ferry stands at its pier and never sails. Wren and Ike speak in text. What the three messages lead to comes with the missions.
+The Caldera stands at its pier and never sails; the water taxis do (docs/systems/water.md). Wren and Ike speak in text. What the three messages lead to comes with the missions.

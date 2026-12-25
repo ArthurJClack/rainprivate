@@ -8,6 +8,7 @@ const Outfit := preload("res://src/clothing/outfit.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
+const Boats := preload("res://src/world/boats.gd")
 const WEARS := ["city", "state", "county"]      # by the color of a patrol car, data/police/agencies.json
 const Person := preload("res://src/view/person.gd")
 const Smith := preload("res://src/combat/smith.gd")
@@ -39,7 +40,8 @@ var crowd := Crowd.new()
 var dogs := Dogs.new()
 var shown: Dictionary:              # person id -> Person, those near enough to be one
 	get: return crowd.near
-var _at: Dictionary = {}           # person id -> [where, yaw], smoothed
+var extras: Object = null          # who is in the cabins of the boats: src/view/boats_view.gd
+var _at: Dictionary = {}           # person id -> [where, yaw, the boat that is on or null], smoothed
 var _drove: Dictionary = {}        # car id -> ms its driver was last at the wheel
 
 
@@ -48,7 +50,8 @@ func _ready() -> void:
 	world.shifted.connect(func(by: Vector3) -> void:
 		position = Vector3.ZERO        # everyone in here is placed from world coordinates every frame
 		for id: int in _at:
-			_at[id][0] += by
+			if _at[id][2] == null:
+				_at[id][0] += by
 		dogs.shift(by)
 		crowd.shift(by))
 	if clothes != null:
@@ -88,6 +91,8 @@ func update(delta: float) -> void:
 	for id: int in Game.people.ids():
 		if id != my_id:
 			_other(id, tick, delta)
+	if extras != null:
+		extras.call(&"fill", crowd)
 	dogs.finish(delta, func(id: int) -> bool: return shown.has(id))
 	if fleet != null:
 		_drivers()
@@ -242,18 +247,30 @@ func _other(id: int, tick: float, delta: float) -> void:
 		return
 	var to := world.from_world(p[0], p[1], p[2])
 	var yaw := x[0] / 256.0 * TAU
-	var was: Array = _at.get_or_add(id, [to, yaw])
+	var on := Boats.deck_at(Vector3(p[0], p[1], p[2]), tick)
+	var ship: Boats.Boat = on[0] if not on.is_empty() else null
+	if ship != null:                   # on a deck: where they stand on it, and it is somewhere else by now
+		to = on[1]
+	var was: Array = _at.get_or_add(id, [to, yaw, ship])
+	if was[2] != ship:
+		was[0] = to
+		was[2] = ship
 	var at: Vector3 = was[0]
 	at = to if at.distance_to(to) > 3.0 else at.lerp(to, 1.0 - exp(-22.0 * delta))
 	yaw = lerp_angle(float(was[1]), yaw, 1.0 - exp(-16.0 * delta))
 	was[0] = at
 	was[1] = yaw
+	var vel := Game.people.velocity(id)
+	if ship != null:
+		at = ship.hull.get_global_transform_interpolated() * at
+		vel -= ship.vel_at(Vector3(p[0], p[1], p[2]))
+		vel = vel if vel.length() > 0.3 else Vector3.ZERO
 	var mode := x[3] & 15
 	var spot := x.decode_s16(7)
 	var seats: Array = players.spots.seats
 	var guns := Players.guns_of(x)
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,
-		"vel": Game.people.velocity(id), "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
+		"vel": vel, "mode": mode, "stance": x[3] >> 4, "aiming": x[4] & 1 == 1, "high": x[4] & 4 != 0, "stun": x[4] & 8 != 0,
 		"gesture": x[5] & 15, "kick": (x[5] >> 4) / 15.0, "way": x[6] / 255.0, "under": p[1] < Body.FLOAT - 0.35,
 		"gun": _shown(guns[0]), "lit": x[4] & 2 != 0, "back": guns[1], "back_two": guns[2], "hip": guns[3], "raised": x[4] & 16 != 0, "loading": x[4] & 32 != 0, "carry": x[4] & 64 != 0,
 		"lean": mode == Body.Mode.REST and spot >= 0 and spot < seats.size() and String((seats[spot] as Dictionary).get("kind", "")) == "lean"}

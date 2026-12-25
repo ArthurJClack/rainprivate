@@ -207,7 +207,7 @@ func _physics_process(_delta: float) -> void:
 				fired.emit(Net.my_peer(), me.shot, seen)
 			if not Net.is_host():
 				_seq += 1
-				_past.append([_seq, bytes, me.at(), me.mode, me.hands_key(), seen])
+				_past.append([_seq, bytes, me.mark(), me.mode, me.hands_key(), seen])
 				if _past.size() > KEEP:
 					_past.pop_front()
 		if not Net.is_host() and _step % 2 == 0:
@@ -297,10 +297,10 @@ func _share(_dt: float) -> void:
 		var id := id_of(peer)
 		if Game.people.has(id):
 			var on := Game.people.position(id, Clock.tick_count)
-			if Vector3(on[0], on[1], on[2]).distance_to(at) < 0.03 and x == _said.get(peer) and Game.people.velocity(id).distance_to(b.velocity) < 0.3:
+			if Vector3(on[0], on[1], on[2]).distance_to(at) < 0.03 and x == _said.get(peer) and Game.people.velocity(id).distance_to(b.speed()) < 0.3:
 				continue
 		_said[peer] = x
-		Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+		Game.people.set_motion(id, at.x, at.y, at.z, b.speed(), x, 10.0)
 
 
 ## The gesture, or what else the hands do that is drawn like one.
@@ -394,14 +394,14 @@ func _check(me: Body) -> void:
 	var before := me.at()
 	if not me.restore(news.slice(4)):
 		return
-	was[2] = me.at()
+	was[2] = me.mark()
 	was[3] = me.mode
 	was[4] = me.hands_key()
 	me.again = true
 	for i in range(1, _past.size()):
 		var p: Array = _past[i]
 		me.step(Cmd.unpack(p[1]))
-		p[2] = me.at()
+		p[2] = me.mark()
 		p[3] = me.mode
 		p[4] = me.hands_key()
 	me.again = false

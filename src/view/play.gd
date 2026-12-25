@@ -38,6 +38,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Boats := preload("res://src/world/boats.gd")
+const BoatsView := preload("res://src/view/boats_view.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
@@ -219,6 +221,7 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var boats: Boats = null
 var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
@@ -229,6 +232,8 @@ var chase := Chase.new()
 var prompts := hud.prompts
 var car_hud := hud.car
 var _riding := false
+var _boats_view: BoatsView = null
+var _deck: Array = [null, 0.0]     # the boat we were on a frame ago, and which way it lay
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
@@ -266,6 +271,13 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	if not Boats.fleet.is_empty():
+		var view := BoatsView.new()
+		view.world = world
+		view.boats = boats
+		view.sea = sea
+		world.add_child(view)
+		_boats_view = view
 	if not bridges.spans.is_empty():
 		var spans := DrawbridgeView.new()
 		spans.world = world
@@ -674,6 +686,8 @@ func _process(delta: float) -> void:
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
+	people.extras = _boats_view
+	_turn_with(me)
 	people.update(delta)
 	if speech != null:
 		speech.update(delta, cam.position)
@@ -866,6 +880,15 @@ func _scan(delta: float, me: Body) -> void:
 		if not (l.get("beeps", PackedFloat32Array()) as PackedFloat32Array).is_empty():
 			wire = [me.wire, l.beeps, l.half, me.beeps_now(l)]
 	theft_hud.tell(delta, _scan_t if best != 0 else 0.0, wire)
+
+
+## On a boat we look the way it takes us.
+func _turn_with(me: Body) -> void:
+	var b := Boats.of(me.aboard)
+	var now := b.hull.get_global_transform_interpolated().basis.get_euler().y if b != null else 0.0
+	if b != null and _deck[0] == b:
+		controls.yaw = wrapf(controls.yaw + angle_difference(float(_deck[1]), now), -PI, PI)
+	_deck = [b, now]
 
 
 ## Who and what moves through the sea leaves rings and foam.

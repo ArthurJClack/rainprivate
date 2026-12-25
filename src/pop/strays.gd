@@ -403,4 +403,4 @@ func _tell(s: Stray) -> void:
 	if Game.people.has(s.id) and not s.said.is_empty() and s.said[1] == x and (s.said[0] as Vector3).distance_to(at) < 0.03 and b.velocity.length() < 0.15 and Game.people.velocity(s.id).length() < 0.05:
 		return
 	s.said = [at, x]
-	Game.people.set_motion(s.id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+	Game.people.set_motion(s.id, at.x, at.y, at.z, b.speed(), x, 10.0)

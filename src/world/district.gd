@@ -19,6 +19,7 @@ const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Boats := preload("res://src/world/boats.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -62,7 +63,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -80,6 +81,7 @@ var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
+var boats := Boats.new()           # the water taxis
 var bridges := Drawbridge.new()
 var home: Safehouse = null         # null: this map has none
 var strays: Strays = null
@@ -169,6 +171,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(doors)
 	docks.setup(world, players.spots.data.get("docks", []))
 	to.add_child(docks)
+	boats.setup(world, docks, players)
+	to.add_child(boats)
 	bridges.setup(world, players.spots.data.get("bridges", []))
 	bridges.busy = _on_bridge
 	to.add_child(bridges)

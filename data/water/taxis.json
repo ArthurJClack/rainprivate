@@ -1,0 +1,12 @@
+{
+	"_schema": "The water taxis (src/world/boats.gd). stops = the docks they call at, in order and back again, by the `z` of a dock in data/districts/waterfront.json. berth = x of the middle of the boat there, m; side = which side of the float it lies on, -1 = north. lanes = x of the way north and the way south, m; bend = m, how wide it turns. top = m/s, pull = m/s2 it gains and loses. wait = s at a dock. names = one for each boat, of which there is never more than one at a dock.",
+	"stops": [-570.0, 70.0, 576.0],
+	"berth": -287.5,
+	"side": -1,
+	"lanes": [-545.0, -580.0],
+	"bend": 90.0,
+	"top": 11.0,
+	"pull": 0.4,
+	"wait": 26.0,
+	"names": ["Sanderling", "Dunlin"]
+}
