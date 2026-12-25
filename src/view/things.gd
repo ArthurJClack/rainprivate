@@ -8,6 +8,8 @@ const Materials := preload("res://src/view/materials.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Kit := preload("res://src/render/kit_models.gd")
+const NEAR := Vector2(22.0, 60.0)  # m, where a model gives way to its second and third level of detail, more for big things
 const PIECES := 420
 const PIECE_LIFE := 9.0            # s
 const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
@@ -17,8 +19,10 @@ class Kind:
 	var id := ""
 	var row: Dictionary
 	var all: PackedInt32Array      # numbers
-	var many: Array[MultiMesh] = []
-	var slot: Dictionary = {}      # number -> place in the MultiMesh
+	var many: Array = []           # looks x levels of detail lists of MultiMesh; boxes: just one list
+	var looks := 0                 # models to pick from, 0 = drawn as boxes
+	var near := NEAR
+	var slot: Dictionary = {}      # number -> [which list, place in its MultiMeshes]
 	var reach := 100.0
 	var pools: MultiMesh = null
 
@@ -98,8 +102,24 @@ static func pieces_of(row: Dictionary) -> Array:
 
 
 func _build(k: Kind) -> void:
-	for p: Array in pieces_of(k.row):
-		k.many.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
+	k.looks = Kit.count("props", k.id)
+	var worn := PackedInt32Array()     # how many there are of each look
+	worn.resize(maxi(k.looks, 1))
+	for i: int in k.all:
+		worn[_look(k, i)] += 1
+	if k.looks == 0:
+		var list: Array[MultiMesh] = []
+		for p: Array in pieces_of(k.row):
+			list.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
+		k.many.append(list)
+	else:
+		k.near = NEAR * clampf(Kit.box("props", k.id, 0).size.length() / 1.6, 0.5, 2.0)
+	for look in k.looks:
+		for level: Array in Kit.meshes("props", k.id, look):
+			var list: Array[MultiMesh] = []
+			for s: Array in level:
+				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), s[1] != "glass" and s[1] != "ink"))
+			k.many.append(list)
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -133,6 +153,11 @@ func _build_jets() -> void:
 		m.visible = false
 		add_child(m)
 		_jets.append(m)
+
+
+## Which of its models prop i is: the same one for everybody, always.
+static func _look(k: Kind, i: int) -> int:
+	return absi(hash(i * 7 + 3)) % k.looks if k.looks > 1 else 0
 
 
 static var _glass: ShaderMaterial
@@ -186,13 +211,14 @@ func _local(t: Transform3D) -> Transform3D:
 	return Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
 
 
-func _lay(k: Kind, n: int, xf: Transform3D) -> void:
-	for mm: MultiMesh in k.many:
-		mm.set_instance_transform(n, xf)
+func _lay(k: Kind, at: Array, xf: Transform3D) -> void:
+	for mm: MultiMesh in k.many[at[0]]:
+		mm.set_instance_transform(at[1], xf)
 
 
 func _put_down(k: Kind, eye: Vector3) -> void:
-	var n := 0
+	var filled := PackedInt32Array()
+	filled.resize(k.many.size())
 	var lit := 0
 	var ex := eye.x + world.offset_x
 	var ez := eye.z + world.offset_z
@@ -215,11 +241,17 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var xf := _local(props.home[i] if not known else props.place(i))
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
-		_lay(k, n, xf)
-		for mm: MultiMesh in k.many:   # a lamp that fell is dark
-			mm.set_instance_color(n, Color.WHITE if k.pools == null or f & Props.F.LOOSE == 0 else Color(0.06, 0.06, 0.06))
-		k.slot[i] = n
-		n += 1
+		var list := 0
+		if k.looks > 0:
+			var off := sqrt(dx * dx + dz * dz)
+			list = _look(k, i) * 3 + (0 if off < k.near.x else (1 if off < k.near.y else 2))
+		var at := [list, filled[list]]
+		filled[list] += 1
+		_lay(k, at, xf)
+		var dark := k.pools != null and f & Props.F.LOOSE != 0
+		for mm: MultiMesh in k.many[list]:   # a lamp that fell is dark
+			mm.set_instance_color(at[1], Color.WHITE if not dark else (Color(0.06, 0.06, 0.06) if k.looks == 0 else Color(1, 1, 1, 0.1)))
+		k.slot[i] = at
 		if k.pools != null and f & Props.F.LOOSE == 0:
 			var p: Array = props.list[i]
 			var half := float(k.row.pool[1])
@@ -229,8 +261,9 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			k.pools.set_instance_transform(lit, Transform3D(Basis(Vector3(half, (b - a) * 0.5, 0), Vector3.UP, Vector3(0, 0, half)), Vector3(mid.x, xf.origin.y + (a + b) * 0.5 + 0.02, mid.z)))
 			k.pools.set_instance_color(lit, Color.WHITE)
 			lit += 1
-	for mm: MultiMesh in k.many:
-		mm.visible_instance_count = n
+	for list in k.many.size():
+		for mm: MultiMesh in k.many[list]:
+			mm.visible_instance_count = filled[list]
 	if k.pools != null:
 		k.pools.visible_instance_count = lit
 

@@ -1,4 +1,5 @@
 """One good asset passes; a bad one of every kind is turned away for the right reason. No Blender needed."""
+import gzip
 import json
 import math
 import os
@@ -98,6 +99,8 @@ def main():
             return got
 
         for kind, b in budgets.items():
+            if "lod0" not in b:
+                continue
             px = sum(b["density"]) / 2
             good = {"a_LOD0": 200, "a_LOD1": 80, "a_LOD2": 20, "a-col": 12}
             path = "assets/%s/thing.glb" % kind
@@ -121,6 +124,17 @@ def main():
             turned_away("not a .glb", b"hello")
             if b["collider"]:
                 turned_away("no -col mesh", model({k: v for k, v in good.items() if k != "a-col"}, px_per_m=px))
+        chair = os.path.join(import_check.ROOT, "assets", "furniture", "chair.glb.gz")
+        with open(chair, "rb") as f:
+            whole = f.read()
+        plain = gzip.decompress(whole)
+        path = "assets/furniture/chair.glb.gz"
+        check(problems(path, whole) == [], "a packed model passes")
+        check(problems(path, whole, None) == ["has no credits row"], "not without a source")
+        check("can't be read" in problems(path, whole[:400])[0], "nor half of one")
+        check("no such kind" in problems("assets/spaceships/x.glb.gz", whole)[0], "nor one of a kind nobody planned")
+        check("isn't one of" in problems(path, gzip.compress(plain.replace(b'"name":"kit:a"', b'"name":"kit:q"')))[0], "nor one that wears something unknown")
+        check("in that order" in problems(path, gzip.compress(plain.replace(b"_LOD2", b"_LOD7")))[0], "nor one without its third level")
         check("no such kind" in problems("assets/spaceships/x.glb", model({"a_LOD0": 2}))[0], "a kind nobody planned is turned away")
         check(problems("assets/materials/x.png", png(256, 256)) == [], "a good texture passes")
         check("300 x 256" in problems("assets/materials/x.png", png(300, 256))[0], "a crooked one doesn't")

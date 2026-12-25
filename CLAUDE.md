@@ -19,6 +19,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - `python tools/run_tests.py` runs everything (about 9 minutes, most of it the 10 km streaming run and the performance gate). `... core save` runs just those.
 - New system: src/<system>/, tools/tests/<system>_test.gd + .tscn (extend test_base.gd), docs/systems/<system>.md.
 - Models, textures and sounds come in through docs/systems/assets.md and need a credits row.
+- Props, furniture, items and signs are built by code (tools/blender/models/, docs/systems/models.md), not by hand.
 - Screenshots: `godot --path . res://tools/shots/shots.tscn` writes build/shots/.
 - On foot in the district: menu, PORT HALLOWAY. `res://tools/shots/onfoot.tscn` and `people.tscn` take pictures of it, `guns.tscn` of the range,
   `cars.tscn` of every car, `driving.tscn` of getting in and driving, `props.tscn` of what stands about and breaks, `traffic.tscn` of the traffic,

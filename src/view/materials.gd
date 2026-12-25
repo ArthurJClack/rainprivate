@@ -2,6 +2,7 @@ extends RefCounted
 ## The shared materials baked meshes ask for by name.
 
 const Textures := preload("res://src/render/texture_sets.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "concrete": "roads", "planks": "roads", "stripe": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
@@ -46,3 +47,4 @@ static func named(n: String) -> Material:
 static func set_night(k: float) -> void:
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)
+	Kit.set_night(k)

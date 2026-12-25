@@ -3,16 +3,19 @@
     python tools/import_check.py                    everything under assets/
     python tools/import_check.py assets/props/x.glb just these
 
-Models live in assets/<kind>/ as .glb with meshes called <part>_LOD0, _LOD1, _LOD2 and a <part>-col (or -colonly).
+Models live in assets/<kind>/ as .glb with meshes called <part>_LOD0, _LOD1, _LOD2 and a <part>-col (or -colonly), or as
+.glb.gz from tools/blender/build.py, which only need the three levels (docs/systems/models.md).
 Limits per kind: data/assets/budgets.json. Sources: data/assets/credits.json, data/audio/credits.json.
 Exit code = number of problems. Plain Python, no packages.
 """
+import gzip
 import json
 import math
 import os
 import re
 import struct
 import sys
+import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 AUDIO = (".wav", ".ogg", ".mp3")
@@ -103,9 +106,52 @@ def scales(doc):
     return out
 
 
+ROLES = ("kit", "kit:a", "kit:b", "kit:cloth", "kit:wood", "kit:glass", "kit:ink")
+NEEDS = ("POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0")
+
+
+def check_packed(path, kind, budgets, layers):
+    """One of tools/blender/build.py's. layers = (how many the kit set has, how many the prints)."""
+    if "packed" not in budgets.get(kind, {}):
+        return ["no such kind of packed model: '%s'" % kind]
+    try:
+        with gzip.open(path) as f:
+            g = Glb(f.read())
+        doc = g.doc
+        bad = []
+        if len(doc["meshes"]) < 3 or [n["name"][-5:] for n in doc["nodes"][:3]] != ["_LOD0", "_LOD1", "_LOD2"]:
+            return ["has to have the meshes _LOD0, _LOD1, _LOD2 in that order"]
+        for lod, mesh in enumerate(doc["meshes"][:3]):
+            tris = 0
+            for p in mesh["primitives"]:
+                gone = [a for a in NEEDS if a not in p["attributes"]]
+                if gone:
+                    bad.append("LOD%d has no %s" % (lod, ", ".join(gone)))
+                    continue
+                n, many = doc["accessors"][p["indices"]]["count"], doc["accessors"][p["attributes"]["POSITION"]]["count"]
+                tris += n // 3
+                if doc["materials"][p["material"]]["name"] not in ROLES:
+                    bad.append("material '%s' isn't one of %s" % (doc["materials"][p["material"]]["name"], ", ".join(ROLES)))
+                raw = g.view(doc["accessors"][p["indices"]]["bufferView"])[0]
+                if max(struct.unpack_from("<%dI" % n, raw)) >= many:
+                    bad.append("LOD%d points at corners it doesn't have" % lod)
+                raw = g.view(doc["accessors"][p["attributes"]["TEXCOORD_1"]]["bufferView"])[0]
+                worn = {int(x + 0.001) for x in struct.unpack_from("<%df" % (many * 2), raw)[::2]}
+                odd = sorted(x for x in worn if not (0 <= x < layers[0] or 64 <= x < 64 + layers[1]))
+                if odd:
+                    bad.append("LOD%d wears a texture nobody made: %s" % (lod, odd))
+            if tris == 0:
+                bad.append("LOD%d is empty" % lod)
+            elif tris > budgets[kind]["packed"][lod]:
+                bad.append("LOD%d has %d triangles, %s may have %d" % (lod, tris, kind, budgets[kind]["packed"][lod]))
+        return bad
+    except (ValueError, KeyError, IndexError, EOFError, OSError, struct.error, zlib.error) as e:
+        return ["can't be read: %s" % e]
+
+
 def check_model(path, kind, budgets, materials):
     bad = []
-    if kind not in budgets:
+    if "lod0" not in budgets.get(kind, {}):
         return ["no such kind of asset: '%s' (have: %s)" % (kind, ", ".join(budgets))]
     want = budgets[kind]
     try:
@@ -172,7 +218,7 @@ def texture_of(g, prim, materials):
     m = g.doc["materials"][prim["material"]]
     row = materials.get(m.get("name", ""))
     if row:                 # these have their UVs in meters
-        d = {"world": 256, "close": 512}[row["density"]]
+        d = {"world": 256, "close": 512, "kit": 1024, "print": 1024}[row["density"]]
         return d, d
     tex = m.get("pbrMetallicRoughness", {}).get("baseColorTexture")
     if tex is None:
@@ -235,6 +281,7 @@ def check(root=ROOT, only=None):
     else:
         gone = []
     out = gone
+    layers = [sum(1 for r in materials.values() if r.get("set") == s) for s in ("kit", "prints")]
     models = [f for f in files if f.lower().endswith(".glb")]
     for f in sorted(files):
         low = f.lower()
@@ -243,6 +290,10 @@ def check(root=ROOT, only=None):
         if low.endswith(AUDIO):
             why = credited(f, sounds)
             out += [(f, why)] if why else []
+        elif low.endswith(".glb.gz"):
+            why = credited(f, credits)
+            out += [(f, why)] if why else []
+            out += [(f, b) for b in check_packed(os.path.join(root, f), f.split("/")[1], budgets, layers)]
         elif low.endswith((".glb", ".png", ".jpg", ".jpeg")):
             why = credited(f, credits)
             out += [(f, why)] if why else []

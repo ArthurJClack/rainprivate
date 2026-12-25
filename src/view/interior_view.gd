@@ -7,6 +7,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
@@ -75,7 +76,9 @@ func _came(r: Rooms.Room) -> void:
 	var box := {}
 	var row := r.row
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
-		box.room = _surfaces(row.boxes)
+		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))
+		for m: Array in row.get("models", []):
+			Kit.read_("furniture", m[0], int(m[1]))
 		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
 
 
@@ -127,6 +130,14 @@ func _process(delta: float) -> void:
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
+			var colors := {}
+			for k: String in r.row.get("colors", {}):
+				var c: Array = r.row.colors[k]
+				colors[k] = Color(c[0], c[1], c[2])
+			for m: Array in r.row.get("models", []):
+				var piece := Kit.node("furniture", m[0], int(m[1]), colors)
+				piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])), Vector3(m[2][0], m[2][1], m[2][2]))
+				n.add_child(piece)
 			add_child(n)
 			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": []}
 			_stand(r)

@@ -9,7 +9,7 @@ const VERSION := 2
 const SMALL := 3                   # mips left out at first: 512 px become 64
 
 static var _rows: Dictionary = {}
-static var _users: Dictionary = {} # set -> [ShaderMaterial]
+static var _users: Dictionary = {} # set -> [[ShaderMaterial, what it calls the colors], ...]
 static var _arrays: Dictionary = {}# set -> [color, normal, mips left out]
 static var _job := -1
 static var _made: Dictionary = {}  # what the worker made: set -> [color, normal]
@@ -100,12 +100,12 @@ static func pack() -> int:
 
 # ----------------------------------------------------------------------------------------------------------- showing
 ## Main thread. From here on `m` wears the set.
-static func wear(m: ShaderMaterial, set_name: String) -> void:
+static func wear(m: ShaderMaterial, set_name: String, as_: String = "tex_c") -> void:
 	if not _users.has(set_name):
 		_users[set_name] = []
-	(_users[set_name] as Array).append(m)
+	(_users[set_name] as Array).append([m, as_])
 	if _arrays.has(set_name):
-		_dress(m, _arrays[set_name])
+		_dress([m, as_], _arrays[set_name])
 
 
 ## Main thread: the small mips, now. Packs first if nobody did.
@@ -173,13 +173,15 @@ static func bytes() -> int:
 
 static func _show(set_name: String, pair: Array, out: int) -> void:
 	_arrays[set_name] = [pair[0], pair[1], out]
-	for m: ShaderMaterial in _users.get(set_name, []):
-		_dress(m, _arrays[set_name])
+	for u: Array in _users.get(set_name, []):
+		_dress(u, _arrays[set_name])
 
 
-static func _dress(m: ShaderMaterial, a: Array) -> void:
-	m.set_shader_parameter("tex_c", a[0])
-	m.set_shader_parameter("tex_n", a[1])
+static func _dress(u: Array, a: Array) -> void:
+	var m: ShaderMaterial = u[0]
+	m.set_shader_parameter(String(u[1]), a[0])
+	if u[1] == "tex_c":
+		m.set_shader_parameter("tex_n", a[1])
 
 
 ## [color array, normal array] without the `out` biggest mips.
