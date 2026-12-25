@@ -16,6 +16,7 @@ const Cargo := preload("res://src/ui/cargo_hud.gd")
 const StoryHud := preload("res://src/ui/story_hud.gd")
 const DipDial := preload("res://src/ui/dip_dial.gd")
 const TheftHud := preload("res://src/ui/theft_hud.gd")
+const CamHud := preload("res://src/ui/cam_hud.gd")
 const Hints := preload("res://src/ui/hints.gd")
 const PhoneHud := preload("res://src/ui/phone_hud.gd")
 const Status := preload("res://src/ui/status.gd")
@@ -41,6 +42,7 @@ var big := BigMap.new()
 var story := StoryHud.new()
 var dip := DipDial.new()
 var theft := TheftHud.new()
+var cams := CamHud.new()
 var hints := Hints.new()
 var wardrobe := Wardrobe.new()
 var phone := PhoneHud.new()
@@ -58,7 +60,7 @@ func _ready() -> void:
 		c.set(&"notices", notices)
 	hints.symbol.connect(notices.icon)
 	add_child(hints)
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, story, status, notices, big, phone, wardrobe, pause]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, big, phone, wardrobe, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -70,9 +72,9 @@ func apply() -> void:
 	var s := String(Settings.value("hud/show"))
 	for c: Control in [small, cargo, radio]:
 		c.visible = s == "full"
-	for c: Control in [police, job, foot, car, prompts, dip, theft, story, status, notices, phone]:
+	for c: Control in [police, job, foot, car, prompts, dip, theft, cams, story, status, notices, phone]:
 		c.visible = s != "none"
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, story, status, notices, phone]:
+	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, phone]:
 		c.queue_redraw()
 
 
@@ -104,7 +106,7 @@ func bare(on: bool) -> void:
 	_bare = on
 	apply()
 	if on:
-		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, story, status, notices, phone]:
+		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, phone]:
 			c.visible = false
 
 

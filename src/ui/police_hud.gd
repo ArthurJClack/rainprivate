@@ -13,7 +13,6 @@ const STAYS := 7.0                 # s
 const STEP := 30.0
 
 var police: Node = null            # src/police/police.gd
-var cameras: Node = null           # src/police/cameras.gd
 var notices: Notices = null
 var peek := false                  # the wheel button is held: show it all
 var _now: Array = []

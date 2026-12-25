@@ -59,6 +59,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.2 three police agencies, files on suspects, heat 0 to 6 each (docs/systems/police.md; test `agencies`).
 2.3 talking at the car window, box-ins, PIT, spike strips, roadblocks, helicopter, dog (docs/systems/police.md; test `stops`).
 2.4 shop cameras, city domes, plate readers, a bandana (docs/systems/cameras.md; test `cameras`).
+2.22 cameras that can be broken, readers one can be too fast for, a plate flipper, pictures of what sees us, the crew's body cams (docs/systems/cameras.md; tests `cameras`, `phone`; `cameras.reads(c, r)`, `feeds.gd`, layers bit 17 and 18 are its).
 2.5 key cloners, relay boxes, trackers, a garage that buys cars, a car of your own (docs/systems/theft.md; test `theft`).
 2.6 rooms behind every front door, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
