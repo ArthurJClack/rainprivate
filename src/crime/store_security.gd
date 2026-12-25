@@ -38,7 +38,7 @@ const GUARD_GUN := "harbor_9"
 const NEAR := 45.0                 # m from a player within which a shop is looked after
 
 enum S { SHUT, OPEN, BLOWN }
-enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, SHELF = 8 }        # what near() says: 8 and up are shelves
+enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, JAIL, SHELF = 8 }        # what near() says: 8 and up are shelves
 
 signal noted(text: String)                      # our own player
 signal beeped(i: int)                           # every machine: the gate at its door
@@ -97,6 +97,7 @@ var loads: Node = null
 var tempers: Node = null
 var dye: Node = null               # src/economy/dye.gd
 var cases: Node = null             # src/crime/cases.gd: glass cases
+var jail: Node = null              # src/pop/jail.gd: the desk in the jail
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
@@ -461,6 +462,8 @@ func near(b: Body, p: Place) -> int:
 	var case: int = cases.near(b, p) if cases != null else 0
 	if case != 0:
 		return case
+	if jail != null and p.kind == "jail" and jail.near(b, p):
+		return What.JAIL
 	var desk: int = ward.near(b, p) if ward != null else 0
 	if desk != 0:
 		return desk
@@ -488,7 +491,7 @@ func handle(p: Place, w: int) -> Vector3:
 	match w:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
-		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
+		What.PAY, What.BOOKS, What.JAIL: return p.room.spot(p.room.row.register)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
@@ -512,6 +515,7 @@ func word(b: Body, p: Place, w: int) -> String:
 	match w:
 		What.WIRES: return "CUT THE ALARM AND PHONE WIRES"
 		What.BOOKS: return firms.word(b, p)
+		What.JAIL: return jail.word(b)
 		What.PAY:
 			var owed := 0
 			for x: Array in basket:
@@ -589,6 +593,7 @@ func use(b: Body, p: Place, w: int) -> void:
 			minds.deed("tampering", Players.id_of(peer), b.at())
 		What.PAY: _pay(peer, p)
 		What.BOOKS: firms.use(peer, b, p)
+		What.JAIL: jail.use(peer, b, p)
 		What.SAFE: _at_safe(peer, p, b)
 		_: _grab(peer, p, w - What.SHELF, b)
 

@@ -4,6 +4,7 @@
 		"name": "Port Halloway Police Bureau",
 		"short": "PHPB",
 		"door": "3_3_e_0_door",
+		"board": false,
 		"car": "patrol",
 		"units": 4,
 		"crew_back": 90,
