@@ -934,7 +934,7 @@ func prompt() -> String:
 	if mode == Mode.DOWN:
 		return "HOLD ON" if Tumble.could_hang(self) else ""
 	if _grabs() != 0:
-		return "THROW"
+		return "THROW THEM"
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name

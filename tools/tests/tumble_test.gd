@@ -326,10 +326,10 @@ func _throwing() -> void:
 	var id := _someone(Vector3(-17, 0.05, 1.3))
 	var b: Body = players.strays[id]
 	await _steps(20)
-	check(haul.upright(me) == 0 or me.prompt() != "THROW", "no fists up, no throwing")
+	check(haul.upright(me) == 0 or me.prompt() != "THROW THEM", "no fists up, no throwing")
 	cmd.buttons = Cmd.B.AIM
 	await _steps(20)
-	check(haul.upright(me) == id and me.prompt() == "THROW", "somebody to get hold of ('%s')" % me.prompt())
+	check(haul.upright(me) == id and me.prompt() == "THROW THEM", "somebody to get hold of ('%s')" % me.prompt())
 	jostle.hits.clear()
 	_look_at(b)
 	cmd.buttons = Cmd.B.AIM | Cmd.B.USE

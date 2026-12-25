@@ -156,6 +156,7 @@ func _calms() -> void:
 
 ## Two residents at it; we talk one of them down.
 func _bar_fight() -> void:
+	tempers.throwing = 0.0             # one of them on their back ends it before we do
 	var a := _stage(32, AT + Vector3(-0.8, 0, -4.0), PI * 0.5, {"calm": 0.45, "brave": 0.75})
 	var b := _stage(33, AT + Vector3(0.8, 0, -4.0), -PI * 0.5, {"calm": 0.5, "brave": 0.75})
 	tempers._fight(a, b.one.id, Tempers.How.FISTS)
@@ -169,6 +170,7 @@ func _bar_fight() -> void:
 		got.append(await _tells(a, "calm"))
 		await _pause(0.7)
 	check(got.has("settles") and tempers.fighting() == 0, "talked down %s" % [got])
+	tempers.throwing = 1.0
 	await _pause(1.5)
 	check(a.mode != M.GONE and a.scared <= 0.0 and b.scared <= 0.0 and a.mode != M.BODY, "and they walk off, nobody runs (%s %s)" % [M.keys()[a.mode], M.keys()[b.mode]])
 	# With a gun pointed at them it doesn't work.
