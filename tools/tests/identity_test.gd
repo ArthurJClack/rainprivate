@@ -281,11 +281,12 @@ func _rob() -> void:
 	play.masks.put(id, Masks.MASK)
 	var f: Police.Force = police.agencies.whose(c.at)
 	play.minds.deed("robbery", id, me.at())
-	var got := func() -> bool: return f.book.cases.any(func(x: Book.Case) -> bool: return x.what == "robbery" and x.desc.has("top"))
+	# A passer-by further off may call it in as well, without having made out what was over the face.
+	var got := func() -> bool: return f.book.cases.any(func(x: Book.Case) -> bool: return x.what == "robbery" and x.desc.has("top") and x.desc.has("mask"))
 	check(await _until(got, 25.0), "the dome tells the police")
 	if not got.call():
 		return
-	var x: Book.Case = f.book.cases.filter(func(o: Book.Case) -> bool: return o.what == "robbery" and o.desc.has("top"))[0]
+	var x: Book.Case = f.book.cases.filter(func(o: Book.Case) -> bool: return o.what == "robbery" and o.desc.has("top") and o.desc.has("mask"))[0]
 	check(not x.desc.has("face") and String(x.desc.get("mask", "")) == "black ski mask", "a mask, no name: %s" % x.desc)
 	check(not Identity.knows(f, Identity.face_of(1)) and not notes.has("known"), "nobody knows it was us")
 	f.book.close(x, true, Clock.game_s)      # they lost interest

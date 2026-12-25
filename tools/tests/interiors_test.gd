@@ -378,9 +378,16 @@ func _pick() -> void:
 	check(not doors.locked(r.leaf), "and stays open")
 	# Something to take.
 	var i := 0
+	var alone := 0.0                   # the one with the most room round it, or the hand goes to its neighbor
 	for k in (r.row.loot as Array).size():
 		if r.row.loot[k][3] in ["drawer", "jewels", "closet"]:
-			i = k
+			var gap := 9.0
+			for o in (r.row.loot as Array).size():
+				if o != k:
+					gap = minf(gap, Vector2(float(r.row.loot[o][0]) - float(r.row.loot[k][0]), float(r.row.loot[o][2]) - float(r.row.loot[k][2])).length())
+			if gap > alone:
+				alone = gap
+				i = k
 	var at := r.spot([r.row.loot[i][0], 0.0, r.row.loot[i][2]])
 	var spot := _beside(r, at)
 	me.put(spot)
