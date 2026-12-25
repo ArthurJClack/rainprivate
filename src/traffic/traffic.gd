@@ -320,7 +320,7 @@ func _done(t: Trip) -> void:
 ## Is somebody just going round it?
 func _passed_by(t: Trip) -> bool:
 	for o: Trip in _on[t.piece]:
-		if o == t or o.side < 0.6 and o.aside < 0.6:
+		if o == t or o.side < 0.6 and o.aside < 0.6 or o.v < 0.2 and o.stuck > 6.0:      # stuck half way: it waits for us, then
 			continue
 		var apart := absf(o.s - t.s) - (o.length + t.length) * 0.5
 		if apart < 7.0 and o.v > 0.3 or apart < 0.5 and o.side < 1.9:
