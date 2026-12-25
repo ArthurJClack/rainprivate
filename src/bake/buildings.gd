@@ -702,7 +702,7 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	src.places.doors.append({"id": id, "x": o.x, "y": o.y, "z": o.z, "yaw": yaw, "use": p.use, "brand": rec.brand, "name": rec.get("name", ""), "guard": StoreRules.guarded(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat)})
 	var mid: Vector3 = out.call(Vector3.ZERO)
 	var room := {"id": p.id, "kind": "plan", "door": id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw, "leaf": (src.places.gates as Array).size(), "inner": 0, "panes": f.panes, "sill": sill,
-		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "door": door_at}}
+		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)

@@ -29,12 +29,15 @@ signal changed                     # any machine: who has what
 
 static var _t: Dictionary = {}
 
+static var _called: Dictionary = {}        # place id -> the name its owner gave it
+
 var vault: Vault
 var burglary: Node = null          # src/interiors/burglary.gd: what is in their pockets
 var pockets: Node = null           # src/crime/pockets.gd: keys
 var phone: Node = null
 var taken: Dictionary = {}         # shop's number -> name of whoever has it, on every machine
 var mine: Dictionary = {}          # our own: shop's number -> what the host says about it
+var signs: Dictionary = {}         # shop's number -> [what its owner had written over it, lettering, colors], on every machine
 var fresh: Dictionary = {}         # door -> true: it changed hands lately, on every machine
 var _rows: Dictionary = {}         # host: place id -> {key, name, price, since, day, today, dirty, open, was, ups, more, till, shut, seen, log, ask, next}
 var _of: Dictionary = {}           # place id -> Vault.Place
@@ -112,7 +115,15 @@ static func books(p: Vault.Place) -> int:
 
 
 static func name_of(p: Vault.Place) -> String:
-	return String(p.room.of.get("name", "?")).capitalize()
+	return String(_called.get(p.id, p.room.of.get("name", "?"))).capitalize()
+
+
+static func letters() -> Array:
+	return table().sign.letters
+
+
+static func boards() -> Array:
+	return table().sign.boards
 
 
 ## What the paper in its window says, "" = there is none.
@@ -148,9 +159,19 @@ func owns(b: Body, p: Vault.Place) -> bool:
 	return peer != null and has(int(peer), p)
 
 
-## Host.
+## Host: theirs, or a part of it.
 func has(peer: int, p: Vault.Place) -> bool:
+	return _rows.has(p.id) and Wallet.key_of(peer) in _keys(_rows[p.id])
+
+
+## Host: whose name is on the deed.
+func heads(peer: int, p: Vault.Place) -> bool:
 	return _rows.has(p.id) and String(_rows[p.id].key) == Wallet.key_of(peer)
+
+
+## The owner first, then their partners.
+static func _keys(r: Dictionary) -> Array:
+	return [String(r.key)] + (r.get("crew", []) as Array).map(func(c: Array) -> String: return String(c[0]))
 
 
 ## The doors one has keys to, on the host: src/crime/pockets.gd.
@@ -184,6 +205,19 @@ func buzz(key: String, p: Vault.Place, title: String, text: String, route: bool 
 	var peer := _peer_of(key)
 	if peer != 0 and phone != null:
 		phone.buzz(peer, "swapline", title, text, ["route", p.room.at] if route else ["go", "shop", p.i])
+
+
+## The same for everybody who has a part of it.
+func buzz_all(p: Vault.Place, title: String, text: String, route: bool = false) -> void:
+	for key: String in _keys(_rows[p.id]):
+		buzz(key, p, title, text, route)
+
+
+## Everybody gets as much.
+func _pay_all(p: Vault.Place, sum: int, what: String) -> void:
+	var keys := _keys(_rows[p.id])
+	for key: String in keys:
+		_pay(key, sum / keys.size(), what)
 
 
 # -------------------------------------------------------------------------------------------------------------- bought and sold
@@ -221,11 +255,14 @@ static func worth(r: Dictionary, p: Vault.Place) -> int:
 
 
 func sell(peer: int, p: Vault.Place) -> bool:
-	if not has(peer, p):
+	if not heads(peer, p):
 		return false
 	_settle(p, _rows[p.id])
+	var were := _keys(_rows[p.id])
 	_give_up(p)
-	pockets.call(&"_tell", peer)
+	for key: String in were:
+		if _peer_of(key) != 0:
+			pockets.call(&"_tell", _peer_of(key))
 	return true
 
 
@@ -234,6 +271,66 @@ func _give_up(p: Vault.Place) -> void:
 	_pay(String(r.key), worth(r, p), "Sold: %s" % name_of(p))
 	_rows.erase(p.id)
 	_changed()
+
+
+## A new sign, for everybody to see. "" = the old one is back.
+func write(peer: int, p: Vault.Place, text: String) -> bool:
+	if not heads(peer, p):
+		return false
+	var says := ""
+	for ch in text.to_upper().left(int(table().sign.long)):
+		if ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 &'.,-!$+#":
+			says += ch
+	says = says.strip_edges()
+	var r: Dictionary = _rows[p.id]
+	if says == "":
+		r.erase("sign")
+	elif not Bank.pay(peer, cost(p, float(table().sign.cost)), "%s: a sign" % name_of(p)):
+		return false
+	else:
+		r.sign = [says] + ((r.sign as Array).slice(1) if r.has("sign") else [0, absi(p.id.hash()) % boards().size()])
+	_changed()
+	return true
+
+
+## The next lettering (1) or the next colors (2): that's a pot of paint.
+func paint(peer: int, p: Vault.Place, what: int) -> bool:
+	if not heads(peer, p) or not (_rows[p.id] as Dictionary).has("sign") or not what in [1, 2]:
+		return false
+	var s: Array = _rows[p.id].sign
+	s[what] = (int(s[what]) + 1) % (letters() if what == 1 else boards()).size()
+	_changed()
+	return true
+
+
+## Somebody else gets the keys and as much of the takings.
+func share(peer: int, p: Vault.Place, with: int) -> bool:
+	if not heads(peer, p) or has(with, p) or not vault.players.bodies.has(with):
+		return false
+	var crew: Array = (_rows[p.id] as Dictionary).get_or_add("crew", [])
+	if crew.size() >= int(table().partners):
+		return false
+	crew.append([Wallet.key_of(with), phone.name_of(with)])
+	_changed()
+	pockets.call(&"_tell", with)
+	buzz(Wallet.key_of(with), p, name_of(p), "%s made you a partner" % phone.name_of(peer))
+	return true
+
+
+## The owner shows one of them out, or they walk: k = which of them.
+func part(peer: int, p: Vault.Place, k: int) -> bool:
+	if not has(peer, p):
+		return false
+	var crew: Array = (_rows[p.id] as Dictionary).get("crew", [])
+	if k < 0 or k >= crew.size() or not heads(peer, p) and String(crew[k][0]) != Wallet.key_of(peer):
+		return false
+	var key := String(crew[k][0])
+	buzz(key, p, name_of(p), "You are no partner there any more")
+	crew.remove_at(k)
+	_changed()
+	if _peer_of(key) != 0:
+		pockets.call(&"_tell", _peer_of(key))
+	return true
 
 
 ## Into an account, whether they are here or not.
@@ -397,8 +494,9 @@ func _settle(p: Vault.Place, r: Dictionary) -> void:
 	var sum := maxi(roundi(float(r.today)), 0)
 	var clean := roundi(int(r.dirty) * (1.0 - float(table().tax)))
 	if sum + clean > 0:
-		_pay(String(r.key), sum + clean, name_of(p))
-		buzz(String(r.key), p, name_of(p), "$%d today" % (sum + clean))
+		var each := (sum + clean) / _keys(r).size()
+		_pay_all(p, sum + clean, name_of(p))
+		buzz_all(p, name_of(p), "$%d today" % each if each == sum + clean else "$%d today, $%d of it yours" % [sum + clean, each])
 		(r.log as Array).push_front(sum + clean)
 		(r.log as Array).resize(mini((r.log as Array).size(), KEEPS))
 	r.today = 0.0
@@ -412,7 +510,7 @@ func _wonder(p: Vault.Place, r: Dictionary) -> void:
 	r.ask = may[_dice.randi() % may.size()]
 	r.last = r.ask
 	r.asked = Clock.game_s
-	buzz(String(r.key), p, clerk_of(p), String(table().asks[int(r.ask)].text))
+	buzz_all(p, clerk_of(p), String(table().asks[int(r.ask)].text))
 
 
 ## Whoever works there says hello to the boss, once a visit.
@@ -439,10 +537,10 @@ func _robbed(id: String, by: int, sum: int) -> void:
 	if r.is_empty():
 		return
 	var p: Vault.Place = _of[id]
-	var own := by != 0 and String(r.key) == Wallet.key_of(by)
+	var own := by != 0 and Wallet.key_of(by) in _keys(r)
 	if sum == 0:
 		if not own:
-			buzz(String(r.key), p, clerk_of(p), "Somebody has a gun in here. Come quick", true)
+			buzz_all(p, clerk_of(p), "Somebody has a gun in here. Come quick", true)
 		return
 	var lost := maxi(roundi(float(r.today)), 0) + int(r.dirty)
 	r.today = 0.0
@@ -451,12 +549,12 @@ func _robbed(id: String, by: int, sum: int) -> void:
 	if (r.ups as Dictionary).has("insured") and not own:      # they want to see the tape, and it is always their own customer on it
 		back = roundi((lost + sum) * float(table().ups.insured.saves))
 		r.ups.erase("insured")
-		_pay(String(r.key), back, "Insurance: %s" % name_of(p))
+		_pay_all(p, back, "Insurance: %s" % name_of(p))
 	if not own:
-		buzz(String(r.key), p, name_of(p), ("They took $%d. The insurance pays $%d" % [lost + sum, back]) if back > 0 else "They took $%d" % (lost + sum), true)
-	var peer := _peer_of(String(r.key))
-	if peer != 0:
-		_tell(peer)
+		buzz_all(p, name_of(p), ("They took $%d. The insurance pays $%d" % [lost + sum, back]) if back > 0 else "They took $%d" % (lost + sum), true)
+	for key: String in _keys(r):
+		if _peer_of(key) != 0:
+			_tell(_peer_of(key))
 
 
 ## The police have read somebody's account.
@@ -481,13 +579,31 @@ func _pulled(person: int, _agency: int, _uses: int, _flags: int) -> void:
 func _count() -> void:
 	taken.clear()
 	fresh.clear()
+	signs.clear()
 	for id: String in _rows:
 		if _of.has(id):
 			var p: Vault.Place = _of[id]
 			taken[p.i] = String(_rows[id].name)
+			if (_rows[id] as Dictionary).has("sign"):
+				signs[p.i] = (_rows[id].sign as Array).duplicate()
 			if Clock.game_s - float(_rows[id].since) < float(table().fresh) * DAY:
 				fresh[p.room.door] = true
 	_doors_for = -1
+	_rename()
+
+
+## Its new name wherever somebody looks a place up.
+func _rename() -> void:
+	_called.clear()
+	for p in vault.all:
+		if p.room.door < 0:
+			continue
+		var d: Dictionary = vault.residents.walks.doors[p.room.door]
+		if signs.has(p.i):
+			_called[p.id] = String(signs[p.i][0])
+			d.called = _called[p.id]
+		else:
+			d.erase("called")
 
 
 func _changed() -> void:
@@ -521,9 +637,11 @@ func _tell(peer: int) -> void:
 			var r: Dictionary = (_rows[id] as Dictionary).duplicate(true)
 			for k: String in ["key", "was", "luck", "seen", "next"]:
 				r.erase(k)
+			r.head = heads(peer, _of[id])
+			r.crew = (r.get("crew", []) as Array).map(func(c: Array) -> Array: return [c[1], String(c[0]) == Wallet.key_of(peer)])
 			r.today = maxi(int(float(r.today) / 5.0) * 5, 0)
 			own[(_of[id] as Vault.Place).i] = r
-	var now := [taken, fresh, own]
+	var now := [taken, fresh, own, signs]
 	var text := str(now)
 	if _said.get(peer, "") != text:
 		_said[peer] = text
@@ -534,6 +652,8 @@ func _told(_from: int, x: Array) -> void:
 	if not Net.is_host():
 		taken = x[0]
 		fresh = x[1]
+		signs = x[3]
+		_rename()
 		_doors_for = -1
 	mine = x[2]
 	changed.emit()

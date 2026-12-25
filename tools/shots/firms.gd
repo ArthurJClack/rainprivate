@@ -36,6 +36,11 @@ func _go() -> void:
 	var cmd := Cmd.new()
 	play.players.read_input = func() -> Cmd: return cmd
 	var firms: Firms = play.firms
+	if OS.get_cmdline_user_args().has("signs"):
+		await _signs(cmd, me, firms)
+		Game.close_world()
+		get_tree().quit()
+		return
 	var p: Vault.Place = play.vault.all.filter(func(q: Vault.Place) -> bool: return firms.for_sale(q) and q.kind in ["laundry", "bakery", "diner", "records", "clothes"])[0]
 	var r := p.room
 	var door := float(r.of.door)
@@ -86,6 +91,20 @@ func _go() -> void:
 	await _take("firms_map")
 	Game.close_world()
 	get_tree().quit()
+
+
+## Four fronts with a sign of somebody's own.
+func _signs(cmd: Cmd, me: Body, firms: Firms) -> void:
+	var says := ["The Rusty Gull", "Fog & Sons", "Second Tide", "Low Water Social Club"]
+	var list: Array = play.vault.all.filter(func(q: Vault.Place) -> bool: return firms.for_sale(q))
+	for k in 4:
+		var q: Vault.Place = list[k * 5 % list.size()]
+		firms.signs[q.i] = [(says[k] as String).to_upper(), k * 2 + 1, k]
+		play.weather.hold(14.0 if k < 3 else 21.5)
+		me.put(q.room.spot([0.0, 9.0]) + Vector3.UP * 0.3)
+		await _wait(2.0)
+		await _look_at(cmd, me, q.room.spot([-3.0, 9.0]), q.room.spot([0.0, 0.0]) + Vector3.UP * 2.6)
+		await _take("firms_sign_%d" % k)
 
 
 func _look_at(cmd: Cmd, me: Body, spot: Vector3, at: Vector3) -> void:

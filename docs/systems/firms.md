@@ -19,10 +19,14 @@
 - **What the staff asks**: every day or two whoever works there has a question with two answers (`asks`). It comes as a notification
   and waits on the shop's page. Without an answer they decide after a day. A new one is a row.
 - **What one can do**: posters, doing it up, insurance (`ups`).
+- **A sign** (`firms.write`, `paint`): the owner's own words over the door, in one of nine letterings and seven colors (`sign`), on every machine (`firms.signs`) and
+  in Waypoint. src/view/own_signs.gd hangs it in front of the old one, which is part of the baked house. The little signs over the sidewalk stay.
+- **Partners** (`share`, `part`): up to three other players get the keys and an equal share of whatever it brings, can answer the staff and use the books. Selling, the sign
+  and who is in are the owner's.
 - **Selling** gives 80 % back, and half of what doing it up cost. After 60 real days without its owner a shop is sold for them.
 
 `Game.state.stores.firms[map][place id]` has them. Everybody knows what is taken and by whom (`taken`), the owner alone knows how it
 is doing (`mine`): message `firms`. `vault.owned(b, p)` is the question anybody else asks. Our own are on the maps (mark `shop`,
 yellow while somebody there wants an answer).
 
-Not in yet: hiring by hand, one's own name on the sign, sharing one with the crew, other players' raids on the books.
+Not in yet: hiring by hand, other players' raids on the books.

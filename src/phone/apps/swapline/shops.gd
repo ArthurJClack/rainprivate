@@ -96,8 +96,42 @@ func _own(p: Vault.Place, r: Dictionary) -> Dictionary:
 		var cost := Firms.cost(p, float(row_.cost))
 		out.append(line(String(row_.name), String(row_.does), "Done" if has else money(cost), ["ask", "shop_up", [p.i, u]] if not has and int(phone.apps.cedar.sum) >= cost else [], has))
 	out.append(line("Go there", _where(p), ">", ["route", p.room.at]))
+	if bool(r.head):
+		out.append_array(_sign(p))
+	for k in (r.crew as Array).size():
+		var me := bool(r.crew[k][1])
+		if bool(r.head) or me:
+			out.append(line("You" if me else String(r.crew[k][0]), "Partner, gets as much as everybody", "Leave" if me else "Remove", ["ask", "shop_part", [p.i, k]]))
+		else:
+			out.append(line(String(r.crew[k][0]), "Partner", ""))
+	if not bool(r.head):
+		out.append(words("%s owns it." % firms().taken.get(p.i, "Somebody")))
+		return {"title": Firms.name_of(p), "rows": out}
+	if (r.crew as Array).size() < int(Firms.table().partners) and not _others().is_empty():
+		out.append(line("Take in a partner", "The keys and an equal share", ">", ["go", "shop_share", p.i]))
 	out.append(button("Sell it for %s" % money(Firms.worth(r, p)), ["go", "shop_sell", p.i]))
 	return {"title": Firms.name_of(p), "rows": out}
+
+
+func _sign(p: Vault.Place) -> Array:
+	var sum := Firms.cost(p, float(Firms.table().sign.cost))
+	var out: Array = [line("New sign", "Your own name over the door", money(sum), ["type", "shop_sign", "What it says", p.i] if int(phone.apps.cedar.sum) >= sum else [])]
+	var s: Array = firms().signs.get(p.i, [])
+	if not s.is_empty():
+		out.append(line("Letters", "", String(Firms.letters()[int(s[1])][0]), ["ask", "shop_paint", [p.i, 1]]))
+		out.append(line("Colors", "", String(Firms.boards()[int(s[2])][0]), ["ask", "shop_paint", [p.i, 2]]))
+	return out
+
+
+func _others() -> Array:
+	return Net.players.keys().filter(func(q: int) -> bool: return q != Net.my_peer())
+
+
+func share(arg: Variant) -> Dictionary:
+	var p := _place(arg)
+	if p == null or firms() == null or not firms().mine.has(p.i):
+		return {}
+	return {"title": "Who?", "empty": "Nobody else is around.", "rows": _others().map(func(q: int) -> Dictionary: return line(phone.name_of(q), "", ">", ["ask", "shop_share", [p.i, q]]))}
 
 
 ## Nobody sells a shop by pressing one button too many.
@@ -116,13 +150,18 @@ func pages() -> Array:
 	if not list.is_empty():
 		out.append(["shop", (list[0] as Vault.Place).i])
 	for i: int in firms().mine:
-		out.append_array([["shop", i], ["shop_sell", i]])
+		out.append_array([["shop", i], ["shop_sell", i], ["shop_share", i]])
 	return out
 
 
 # ------------------------------------------------------------------------------------------------------------------ the host
 func asked(peer: int, does: String, arg: Variant) -> void:
 	if firms() == null:
+		return
+	if does == "shop_sign":            # [what they wrote, which shop]
+		var q := _place((arg as Array)[1]) if arg is Array and (arg as Array).size() == 2 else null
+		if q != null:
+			firms().write(peer, q, phone.clean((arg as Array)[0]))
 		return
 	var two: Array = arg if arg is Array and (arg as Array).size() == 2 else [arg, null]
 	var p := _place(two[0])
@@ -138,6 +177,15 @@ func asked(peer: int, does: String, arg: Variant) -> void:
 		"shop_up":
 			if two[1] is String:
 				firms().improve(peer, p, two[1])
+		"shop_paint":
+			if two[1] is int:
+				firms().paint(peer, p, two[1])
+		"shop_share":
+			if two[1] is int and firms().share(peer, p, two[1]):
+				phone.buzz(peer, id, Firms.name_of(p), "%s is in" % phone.name_of(two[1]), ["go", "shop", p.i])
+		"shop_part":
+			if two[1] is int:
+				firms().part(peer, p, two[1])
 		"shop_say":
 			if two[1] is bool:
 				firms().answer(peer, p, two[1])

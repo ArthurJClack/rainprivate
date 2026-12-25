@@ -29,7 +29,7 @@ func _parts() -> Array:
 		found.append("%s: %s" % [title, text])
 		note("phone: %s: %s" % [title, text]))
 	p = _offer()
-	return [["market", _market], ["buy", _buy], ["mine", _is_mine], ["day", _a_day], ["books", _books], ["ups", _ups], ["asks", _asks], ["robbed", _robbed], ["pulled", _pulled], ["pages", _pages], ["saved", _saved], ["sold", _sold], ["guest", _guest_sees]]
+	return [["market", _market], ["buy", _buy], ["mine", _is_mine], ["day", _a_day], ["books", _books], ["ups", _ups], ["sign", _signs_], ["asks", _asks], ["robbed", _robbed], ["pulled", _pulled], ["pages", _pages], ["saved", _saved], ["sold", _sold], ["guest", _guest_sees]]
 
 
 func _offer() -> Vault.Place:
@@ -199,6 +199,29 @@ func _ups() -> void:
 	check(absf(firms.rate(p, r) / before - 1.25) < 0.01 and firms.improve(1, p, "ads"), "they wear off, and can go up again")
 
 
+func _signs_() -> void:
+	await _owned()
+	var old := Firms.name_of(p)
+	Bank.change(1, 20_000 - Bank.has(1), "Test")
+	play.phone.ask("swapline", "shop_sign", ["Rusty Gull & sons <3", p.i])
+	await _wait(0.4)
+	check(Firms.name_of(p) == "Rusty Gull & Sons 3" and Bank.has(1) < 20_000, "%s is %s now, for $%d" % [old, Firms.name_of(p), 20_000 - Bank.has(1)])
+	var shell: RefCounted = play.hud.phone.shell
+	check(str(play.phone.apps.waypoint.page("results", "gull").rows).contains("Gull"), "the maps app finds it by that name")
+	var boards: Node3D = play.world.get_node("OwnSigns")
+	await _until(func() -> bool: return boards.up.has(p.i), 4.0)
+	check(boards.up.has(p.i), "and it hangs over the door")
+	var s: Array = (firms.signs[p.i] as Array).duplicate()
+	play.phone.ask("swapline", "shop_paint", [p.i, 1])
+	await _wait(0.4)
+	play.phone.ask("swapline", "shop_paint", [p.i, 2])
+	await _wait(0.4)
+	check(firms.signs[p.i][1] != s[1] and firms.signs[p.i][2] != s[2], "other letters, other colors")
+	check(shell != null and str(play.phone.apps.swapline.page("shop", p.i).rows).contains("New sign"), "the page says so")
+	firms.write(1, p, "")
+	check(Firms.name_of(p) == old, "nothing on it: the old one again")
+
+
 func _asks() -> void:
 	var r := await _owned()
 	await _inside(13.0)
@@ -324,6 +347,14 @@ func _guest_sees() -> void:
 	await _until(func() -> bool: return firms.taken.has(p.i), 60.0)
 	check(firms.taken.has(p.i) and firms.mine.is_empty() and firms.has(2, p), "the guest buys it, and it isn't ours")
 	check(not firms.owns(me, p) and firms.owns(b, p), "both sides know whose it is")
+	await _until(func() -> bool: return firms.mine.has(p.i), 15.0)
+	check(firms.mine.has(p.i) and not bool(firms.mine[p.i].head) and firms.has(1, p) and not firms.heads(1, p), "a part of it is ours")
+	check(not firms.sell(1, p) and not firms.write(1, p, "MINE"), "but not for us to sell")
+	var had := [Bank.has(1), Bank.has(2)]
+	firms._rows[p.id].today = 400.0
+	firms._rows[p.id].dirty = 0
+	firms._settle(p, firms._rows[p.id])
+	check(Bank.has(1) - int(had[0]) == 200 and Bank.has(2) - int(had[1]) == 200, "$400: half of it each")
 	burg._swag(2).append([BILLS, 200])
 	burg._tell_swag(2)
 	await _until(func() -> bool: return FileAccess.file_exists(OUT), 40.0)
@@ -336,6 +367,7 @@ func _guest_sees() -> void:
 	check(x.sale and x.mine and x.asked == "$200 THROUGH THE BOOKS" and int(x.dirty) == 200, "the guest sees the offer, owns it, and puts $200 through its books")
 	check(bool(x.key), "and has the keys")
 	check(at.size() == 3, "it has a register")
+	check(bool(x.partner) and String(x.reads) == "FRIENDS", "they made us a partner and put up a sign: %s" % x.reads)
 
 
 func _guest() -> void:
@@ -347,7 +379,7 @@ func _guest() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 45.0)
 	_find()
 	_parts()
-	var x := {"sale": false, "mine": false, "asked": "", "dirty": 0, "key": false}
+	var x := {"sale": false, "mine": false, "asked": "", "dirty": 0, "key": false, "partner": false, "reads": ""}
 	await _until(func() -> bool: return inside.at(me.at()) != null and int(play.phone.apps.cedar.sum) > 50_000, 30.0)
 	await _wait(1.5)
 	p = vault.of_room[inside.at(me.at())]
@@ -355,6 +387,13 @@ func _guest() -> void:
 	play.phone.ask("swapline", "shop_buy", p.i)
 	await _until(func() -> bool: return firms.mine.has(p.i), 5.0)
 	x.mine = firms.mine.has(p.i)
+	await _wait(0.8)
+	play.phone.ask("swapline", "shop_sign", ["friends", p.i])
+	await _wait(0.8)                                       # one thing at a time: phone.gd
+	play.phone.ask("swapline", "shop_share", [p.i, 1])
+	await _until(func() -> bool: return firms.signs.has(p.i) and not (firms.mine[p.i].crew as Array).is_empty(), 5.0)
+	x.partner = not (firms.mine[p.i].crew as Array).is_empty()
+	x.reads = str((firms.signs.get(p.i, [""]) as Array)[0])
 	await _until(func() -> bool: return not burg.mine.is_empty(), 20.0)
 	await _face(p.room.spot(p.room.row.register))
 	await _wait(0.6)
