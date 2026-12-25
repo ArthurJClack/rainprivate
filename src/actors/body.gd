@@ -305,6 +305,7 @@ func step(c: Cmd) -> void:
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
 	if hands & Cmd.H.SLING and boots != null:
 		_sling()
 	if drags != 0:                     # no hand left for anything else
@@ -371,6 +372,7 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	elif mode == Mode.BREAK:
 		_let_be()
 	mode = Mode.DOWN
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING      # what it did to their speed is in there already
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
 	velocity = (velocity + push).limit_length(THROWN)
@@ -572,6 +574,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		mode = Mode.GROUND
 		_air = 0.0
 		velocity.y = 0.0
+		if Tumble.aboard(self):
+			return false
 	else:
 		_air = minf(_air + DT, 9.0)
 		if mode == Mode.GROUND and stance == Stance.CROUCH and not sprint and holds == 0 and Moves.lower(self, before, going):
@@ -907,6 +911,8 @@ func _in_reach() -> int:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	if mode == Mode.DOWN:
+		return "HOLD ON" if Tumble.could_hang(self) else ""
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name
@@ -968,6 +974,8 @@ func prompt() -> String:
 func choices() -> Array:
 	var out: Array = []
 	var say := prompt()
+	if mode == Mode.DOWN:
+		return [{"act": "use", "text": say, "hold": true, "at": Vector3.INF}] if say != "" else []
 	if say != "":
 		var where := Vector3.INF
 		var thing := _in_reach()

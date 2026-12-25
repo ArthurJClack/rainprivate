@@ -5,7 +5,9 @@ extends RefCounted
 ##   reel       shoved, punched, clipped: a few steps nobody meant to take. Leaning against it helps. A low thing behind the
 ##              knees, a wall at speed or an edge turns it into a fall
 ##   slide      lying on something steep, on the way down it
-##   carried    lying on a car: over the hood and the roof, along with it, and off again (src/vehicles/hull.gd)
+##   carried    lying on a car: over the hood and the roof, along with it, and off again (src/vehicles/hull.gd). USE held:
+##              hanging on to it, for as long as the arms last
+##   aboard     whoever lands on a car that drives goes flat on it
 
 const Cmd := preload("res://src/actors/cmd.gd")
 const Hull := preload("res://src/vehicles/hull.gd")
@@ -20,6 +22,9 @@ const TRIP := 1.7                  # m/s over something knee high
 const SCOOPED := 0.9               # m: a hood that starts lower goes under whoever it hits
 const STEEP := 0.955               # up of a floor that holds whoever lies on it (17 degrees)
 const DRAG := 6.5                  # m/s2 a car's sheet metal holds on with
+const HOLDS := 7.5                 # and how much more hands do, with all their strength
+const ARMS := 13.0                 # s that lasts
+const MOVES := 2.0                 # m/s of a car worth holding on to
 const OFF := 1.1                   # m/s toward the edge of a car that stands
 
 
@@ -114,7 +119,7 @@ static func slide(b: Object, flat: Vector3) -> Vector3:
 
 ## Before someone lying moves: what a car under or against them does. True: it carries them.
 static func carried(b: Object) -> bool:
-	var on: Dictionary = Hull.under(Hull.here, b.at())
+	var on: Dictionary = Hull.under(Hull.here, b.at(), 0.25 if b._held & Cmd.B.USE != 0 and b.health > 0.0 and not b.winded else 0.06)
 	if on.is_empty():
 		return false
 	var car: Vector3 = on.vel
@@ -129,14 +134,50 @@ static func carried(b: Object) -> bool:
 		b.velocity = Vector3(flat.x, b.velocity.y, flat.z)
 		return false
 	var up: float = on.up
+	if up < -0.06 and not hangs_on(b, car):
+		return false
 	if up > 0.0:
 		# The hood comes at them like a ramp, and throws them the faster the more it does.
 		b.position.y += minf(up, 9.0 * DT)
 		b.velocity.y = maxf(b.velocity.y, clampf(up / DT * 0.22, 0.0, 3.6))
 	elif b.velocity.y < 0.0:
 		b.velocity.y = 0.0
+	var hangs := hangs_on(b, car)
+	if hangs:
+		b.stamina = maxf(b.stamina - DT / ARMS, 0.0)
+		b.winded = b.winded or b.stamina <= 0.0
+		b._rest = 0.0
+		if up <= 0.0:                  # arms pull them down to it over every bump
+			b.velocity.y = car.y + up * 12.0
 	if car.length() < 1.0 and b.health > 0.0:
 		with += (on.side as Vector3) * OFF
-	flat = flat.move_toward(with, DRAG * DT)
+	flat = flat.move_toward(with, (DRAG + (HOLDS * (0.35 + 0.65 * b.stamina) if hangs else 0.0)) * DT)
 	b.velocity = Vector3(flat.x, b.velocity.y, flat.z)
 	return true
+
+
+## Hanging on to the car they lie on, which goes at `car`?
+static func hangs_on(b: Object, car: Vector3) -> bool:
+	return b.health > 0.0 and not b.winded and b._held & Cmd.B.USE != 0 and car.length() > MOVES
+
+
+## Something under whoever lies there that they could hang on to: for the HUD.
+static func could_hang(b: Object) -> bool:
+	if b.mode != b.Mode.DOWN or b.health <= 0.0 or b.winded:
+		return false
+	var on: Dictionary = Hull.under(Hull.here, b.at(), 0.25)
+	return on.has("up") and (on.vel as Vector3).length() > MOVES
+
+
+## Feet on the ground after a step: is that ground a car on its way? Nobody stands on one.
+static func aboard(b: Object) -> bool:
+	for i: int in b.get_slide_collision_count():
+		var c: KinematicCollision3D = b.get_slide_collision(i)
+		var o := c.get_collider() as CollisionObject3D
+		if o == null or o.collision_layer & 16 == 0 or c.get_normal().y < 0.5:
+			continue
+		var on: Dictionary = Hull.under(Hull.here, b.at() + Vector3.DOWN * 0.12)
+		if on.has("up") and (on.vel as Vector3).length() > MOVES * 1.5:
+			b.fall(Vector3.ZERO, 0.5)
+			return true
+	return false

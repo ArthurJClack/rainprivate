@@ -14,6 +14,7 @@ const Hull := preload("res://src/vehicles/hull.gd")
 const Props := preload("res://src/props/props.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Haul := preload("res://src/actors/haul.gd")
+const Tumble := preload("res://src/actors/tumble.gd")
 const Jostle := preload("res://src/actors/jostle.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Under := preload("res://src/world/underfoot.gd")
@@ -128,6 +129,8 @@ func _go() -> void:
 	await _through_glass()
 	await _dragging()
 	await _getting_up()
+	await _hanging_on()
+	await _landing()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
 
@@ -405,3 +408,76 @@ func _getting_up() -> void:
 				break
 		took.append(n)
 	check(took[0] > 60 and took[0] < 80 and took[1] > took[0] * 1.6 and took[1] < 200, "whoever is badly hurt takes longer to get up (%s steps)" % [took])
+
+
+## We on the roof of a car at 12 m/s that takes a hard bend; the same without holding on.
+func _hanging_on() -> void:
+	var me := players.mine()
+	var lasted := {}
+	for holds: bool in [true, false]:
+		cmd = Cmd.new()
+		me.rise()
+		me.stamina = 1.0
+		me.winded = false
+		var r := cars.add("plover", 0, Vector3(170, 0.45, 60.0), 0.0)
+		r.keep = true
+		me.put(Vector3(172, 0.05, 60))
+		await _steps(20)
+		r.car.wake()
+		r.car.drivetrain.gear = 0
+		r.car.linear_velocity = Vector3(0, 0, -12.0)
+		me.put(r.at + Vector3(0, 1.75, 0.3))
+		me.velocity = Vector3(0, -1, -12.0)
+		me.mode = M.AIR
+		if holds:
+			cmd.buttons = Cmd.B.USE
+		var n := 0
+		var word := ""
+		for i in 240:
+			if r.car == null:
+				break
+			var t := i / 60.0          # a hard bend
+			r.car.linear_velocity = Vector3(10.0 * clampf(t - 1.0, 0.0, 1.5), r.car.linear_velocity.y, -12.0)
+			r.car.angular_velocity = Vector3.ZERO
+			await _steps(1)
+			if me.prompt() != "":
+				word = me.prompt()
+			if Hull.under(Hull.here, me.at()).has("up"):
+				n = i
+		lasted[holds] = n
+		if holds:
+			check(word == "HOLD ON" and me.stamina < 0.95, "landing on a car that drives, one can hold on (%s, %.2f)" % [word, me.stamina])
+			check(me.at().distance_to(r.at) < 2.5, "and comes along (%.1f m from it)" % me.at().distance_to(r.at))
+			me.stamina = 0.01
+			for i in 20:
+				r.car.linear_velocity = Vector3(15.0, r.car.linear_velocity.y, -12.0)
+				r.car.angular_velocity = Vector3.ZERO
+				await _steps(1)
+			check(not Tumble.hangs_on(me, r.vel) and me.winded, "until the arms give out (%.3f, %s, %s, %s)" % [me.stamina, me.winded, M.keys()[me.mode], me.at() - r.at])
+		cars.remove(r.id)
+		await _steps(90)
+	check(int(lasted[true]) > 200 and int(lasted[false]) < int(lasted[true]), "without that it shakes us off (%s steps)" % [lasted])
+	cmd = Cmd.new()
+	me.rise()
+
+
+func _landing() -> void:
+	jostle.hits.clear()
+	var at := props.place(2).origin
+	var from := props.place(2).origin
+	players.mine().put(at + Vector3(0, 0.05, 8))
+	await _steps(30)
+	var a := _someone(at + Vector3(0.75, 3.2, 0))
+	(players.strays[a] as Body).fall(Vector3.ZERO, 1.0)
+	await _steps(80)
+	check(jostle.hits.has("thumped") and (props.broken(2) or props.place(2).origin.distance_to(from) > 0.05), "whoever comes down hard moves what stands there (%s, %.2f m)" % [jostle.hits, props.place(2).origin.distance_to(from)])
+	var r := cars.add("plover", 0, at + Vector3(0, 0.45, 14), 0.0)
+	r.keep = true
+	await _steps(20)
+	var before := cars.bodywork.shape(r).worth()
+	var c := _someone(r.at + Vector3(0, 4.0, 0.2))
+	(players.strays[c] as Body).fall(Vector3.ZERO, 1.0)
+	await _steps(70)
+	check(jostle.hits.has("dented") and cars.bodywork.shape(r).worth() != before, "and dents the roof (%.3f, %.3f)" % [before, cars.bodywork.shape(r).worth()])
+	cars.remove(r.id)
+	await _steps(3)
