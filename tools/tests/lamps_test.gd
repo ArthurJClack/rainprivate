@@ -93,6 +93,16 @@ func _shot_out() -> void:
 	check(under > 0.6 and after < 0.2, "and people see less there (%.2f, then %.2f)" % [under, after])
 	check(props.place(0).origin.distance_to(props.home[0].origin) < 0.01 and int(props.moved[0][2]) == Props.F.DARK, "it is kept with what else is broken")
 	check(lamps.hit(from, ray) == -1, "there is nothing left to hit")
+	var about := props.players.bodies
+	var watcher := Body.new()
+	props.players.bodies = {7: watcher}
+	watcher.world = props.world
+	watcher.put(Vector3(20, 0, 0))
+	check(not lamps.mend() and lamps.now(0) == 0.0, "nobody fixes it in front of us")
+	props.players.bodies = {}
+	check(lamps.mend() and lamps.now(0) == 1.0 and not props.moved.has(0), "the city does by the next morning")
+	props.players.bodies = about
+	watcher.free()
 	w.turn_plain("clear", 12.0)
 	check(lamps.now(1) == 0.0, "and at noon all are off")
 	minds.free()

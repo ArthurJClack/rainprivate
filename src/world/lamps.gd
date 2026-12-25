@@ -10,6 +10,7 @@ extends Node
 const Props := preload("res://src/props/props.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Weather := preload("res://src/world/weather.gd")
+const Days := preload("res://src/pop/days.gd")
 enum Fault { NONE, DEAD, CYCLES, STAYS_ON, FLICKERS, PURPLE }
 const SODIUM := Color(1.0, 0.50, 0.16)
 const WARM := Color(1.0, 0.76, 0.50)         # LED, 3000 K
@@ -24,6 +25,8 @@ const OFF := 1.75                  #   and how many times that it takes to open 
 const WARMS := 0.05                # daylight further down until a sodium lamp is at full strength
 const HEAD := 0.45                 # m around it a bullet counts
 const RANGE := 90.0
+const FIXED_AT := 10.0             # o'clock: the city has been round the dark ones by then
+const UNSEEN := 150.0              # m, unless somebody is there
 const STEP := 7.0                  # m along a shot between two looks around
 
 class Lamp:
@@ -38,6 +41,7 @@ var props: Props
 var combat: Combat
 var weather: Weather = null
 var all: Dictionary = {}           # number -> Lamp
+var _round := 0                    # which morning the city was last here
 
 
 func setup(p_props: Props, p_combat: Combat, p_weather: Weather) -> void:
@@ -52,6 +56,34 @@ func setup(p_props: Props, p_combat: Combat, p_weather: Weather) -> void:
 func _ready() -> void:
 	if combat != null:
 		combat.shot.connect(_shot)
+	_round = morning_of(Clock.game_s)
+	Clock.tick.connect(_tick)
+
+
+func _tick(_dt: float) -> void:
+	if Clock.tick_count % 300 != 17 or not Net.is_host():
+		return
+	var today := morning_of(Clock.game_s)
+	if today > _round and mend():
+		_round = today
+
+
+static func morning_of(game_s: float) -> int:
+	return floori((game_s - FIXED_AT * Days.H) / Days.DAY)
+
+
+## Host: new lamps in the ones that were shot out, where nobody watches. Are they all done?
+func mend() -> bool:
+	var done := true
+	for i: int in all:
+		if props.flags(i) != Props.F.DARK:
+			continue
+		var at := props.home[i].origin
+		if props.players.bodies.values().any(func(b: Object) -> bool: return (b.at() as Vector3).distance_to(at) < UNSEEN):
+			done = false
+		else:
+			props.put_back(i)
+	return done
 
 
 ## A row of data/props.json that hangs a light over the street.
