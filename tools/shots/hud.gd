@@ -100,7 +100,7 @@ func _go() -> void:
 		Game.to_menu()
 		await _wait(1.0)
 		get_tree().current_scene.open(&"options")
-		get_tree().current_scene.pick = 9
+		get_tree().current_scene.pick = 2
 		await _take("hud_menu")
 	get_tree().quit()
 

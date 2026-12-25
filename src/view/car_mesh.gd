@@ -1076,6 +1076,31 @@ func _cab(t: SurfaceTool) -> void:
 		_box(t, Vector3(0.10, 0.028, 0.004), Vector3(0.1, float(s.cowl[1]) + 0.032, float(s.cowl[0]) + 0.462), Color(0.9, 0.12, 0.03), PLAIN, 0.4)
 
 
+const LINE := "12 CITY LOOP"
+const DOTS := {" ": [0, 0, 0, 0, 0, 0, 0], "1": [4, 12, 4, 4, 4, 4, 14], "2": [14, 17, 1, 6, 8, 16, 31], "C": [14, 17, 16, 16, 16, 17, 14], "I": [14, 4, 4, 4, 4, 4, 14],
+	"L": [16, 16, 16, 16, 16, 16, 31], "O": [14, 17, 17, 17, 17, 17, 14], "P": [30, 17, 17, 30, 16, 16, 16], "T": [31, 4, 4, 4, 4, 4, 4], "Y": [17, 17, 10, 4, 4, 4, 4]}      # rows from the top, 5 bits each
+
+
+## Lamps in rows, as on the front of a bus: `mid` is the middle of the text, which looks forward. Lamps side by side are one piece.
+func _dots(t: SurfaceTool, text: String, mid: Vector3, wide: float) -> void:
+	var step := wide / (text.length() * 6 - 1)
+	_soft()
+	for i in text.length():
+		var rows: Array = DOTS[text[i]]
+		for y in 7:
+			var x := 0
+			while x < 5:
+				var n := 0
+				while x + n < 5 and int(rows[y]) >> (4 - x - n) & 1 == 1:
+					n += 1
+				if n > 0:
+					var left := mid + Vector3(wide * 0.5 - (i * 6 + x) * step, (3.0 - y) * step * 1.15, 0)
+					var over := Vector3.UP * step * 0.46
+					var by := Vector3.LEFT * step * (n - 0.12)
+					_quad(t, left - over, left + by - over, left + by + over, left + over, Vector3.FORWARD, Color(1.0, 0.42, 0.02), PLAIN, 0.4)
+				x += maxi(n, 1)
+
+
 ## A city bus: a band along the sides, the box over the windshield with its line, seats and poles.
 func _livery(t: SurfaceTool) -> void:
 	var c := Color(String(s.band)).srgb_to_linear()
@@ -1089,8 +1114,7 @@ func _livery(t: SurfaceTool) -> void:
 	_box(t, Vector3(half * 1.62, 0.16, 2.2), Vector3(0, float(s.height) + 0.06, z + 5.4), Color(0.5, 0.52, 0.5), PLAIN, 0.7)
 	if low:
 		return
-	for i in 7:                        # the number and where it goes, in dots
-		_box(t, Vector3(0.14 if i != 2 else 0.05, 0.13, 0.01), Vector3(-0.66 + i * 0.22, float(s.height) - 0.2, z - 0.095), Color(0.9, 0.42, 0.03), PLAIN, 0.4)
+	_dots(t, LINE, Vector3(0, float(s.height) - 0.2, z - 0.094), half * 1.38)
 	var floor_ := Models.floor_of(id)
 	for i in 6:
 		for k: float in [-1.0, 1.0]:

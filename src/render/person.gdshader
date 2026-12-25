@@ -66,6 +66,10 @@ void fragment() {
 	float folds = vnoise(rest.xy * vec2(22.0, 9.0) + rest.z * 14.0);
 	float thread = vnoise(UV * 420.0) * 0.5 + 0.5 * step(0.5, fract((UV.x + UV.y) * 160.0));
 	c *= (0.82 + 0.30 * mix(0.5, folds, cloth)) * mix(1.0, 0.8 + 0.4 * thread, weave * 0.6);
+	// Black cloth is a dark gray, and the nap of it catches light along the edges: without both, people in black are holes.
+	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	c += vec3(0.058, 0.058, 0.062) * cloth * (0.5 + folds) * (1.0 - smoothstep(0.0, 0.16, dot(c, vec3(0.3, 0.6, 0.1))));
+	c += (c * 0.6 + 0.06) * cloth * edge * edge * edge;
 	if (dirt + blood > 0.01) {
 		float smear = vnoise(UV * 14.0) * 0.6 + vnoise(UV * 43.0) * 0.4;
 		c = mix(c, vec3(0.055, 0.040, 0.026) * (0.6 + smear), smoothstep(1.0 - dirt * 0.8, 1.15 - dirt * 0.6, smear) * 0.85);

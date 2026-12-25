@@ -114,7 +114,7 @@ static func body(s: int) -> Dictionary:
 	var r := dice("body", s, true)
 	var skin := Color(String((t.skin as Array)[r.randi() % (t.skin as Array).size()])).srgb_to_linear() * 0.8
 	var grey := skin.get_luminance()
-	skin = Color(grey, grey, grey).lerp(skin, 0.6)
+	skin = Color(grey, grey, grey).lerp(skin, 0.6) + Color(0.017, 0.011, 0.008, 0.0)      # dark skin still shines: no holes in the picture
 	var b: Dictionary = draw(r, "builds")
 	var out := {"skin": skin, "seed": s, "build": b.word, "shape": b.name, "bulk": r.randf_range(float(b.bulk[0]), float(b.bulk[1])), "belly": float(b.belly), "chest": float(b.chest), "hips": float(b.hips),
 		"tall": r.randf_range(float(b.tall[0]), float(b.tall[1]))}

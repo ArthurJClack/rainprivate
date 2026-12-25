@@ -24,6 +24,7 @@ const ROUND := ["A", "B", "X", "Y", "cross", "circle", "square", "triangle"]
 const ARROWS := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
 
 static var _of := 0                    # Controls.changed then
+static var _sony := false              # a PlayStation pad
 static var _caps: Dictionary = {}      # act -> [key cap, pad cap], from the input map
 
 var clear := Rect2()                   # px: what is down there already (the car's dash)
@@ -31,7 +32,6 @@ var help: Array = []                   # [[act, label], ...] for the first time 
 var learned: Dictionary = {}           # text -> times its button was pressed while it was up
 var _seen: Dictionary = {}             # act + label -> {show 0..1, at, act, label, icon, cap, hold, fill, n}
 var _held: Dictionary = {}             # act -> s
-var _sony := false
 var _file := ConfigFile.new()
 var _keeps := true
 
@@ -178,7 +178,7 @@ func _draw() -> void:
 	var y := size.y - Look.EDGE * k
 	var wide := 0.0
 	for s: Dictionary in list:
-		wide = maxf(wide, _cap_wide(s.cap, k) + 10.0 * k + Look.wide(s.label, TEXT * k))
+		wide = maxf(wide, cap_wide(s.cap, k) + 10.0 * k + Look.wide(s.label, TEXT * k))
 	if clear.has_area() and clear.end.x > right - wide - 16.0 * k:
 		y = clear.position.y - 12.0 * k
 	list.reverse()
@@ -191,16 +191,16 @@ func _draw() -> void:
 
 ## One line: the word, then the button. at: its right end, in the middle of its height.
 func _row(s: Dictionary, at: Vector2, a: float, k: float) -> void:
-	var w := _cap_wide(s.cap, k)
+	var w := cap_wide(s.cap, k)
 	if s.cap != "":
-		_button(s.cap, Rect2(at - Vector2(w, CAP * k * 0.5), Vector2(w, CAP * k)), a, k, s.hold, s.fill)
+		button(self, s.cap, Rect2(at - Vector2(w, CAP * k * 0.5), Vector2(w, CAP * k)), a, k, s.hold, s.fill)
 	elif s.icon != "":
 		w = CAP * k
 		Icons.draw(self, s.icon, at - Vector2(w * 0.5, 0), 11.0 * k, Color(Look.INK, a))
 	Look.write(self, s.label, at + Vector2(-w - (10.0 * k if w > 0.0 else 0.0), TEXT * 0.34 * k), TEXT * k, Color(Look.INK, a), 1)
 
 
-func _cap_wide(c: String, k: float) -> float:
+static func cap_wide(c: String, k: float) -> float:
 	if c == "":
 		return 0.0
 	if c in ["LMB", "RMB", "MMB", "MOUSE"]:
@@ -208,7 +208,8 @@ func _cap_wide(c: String, k: float) -> float:
 	return CAP * k if c.length() == 1 or c == c.to_lower() else maxf(Look.wide(c, 13.0 * k) + 13.0 * k, CAP * k)
 
 
-func _button(c: String, r: Rect2, a: float, k: float, hold: bool, fill: float) -> void:
+## The button itself on any canvas: the big map has a row of them too.
+static func button(on: CanvasItem, c: String, r: Rect2, a: float, k: float, hold: bool, fill: float) -> void:
 	var down := fill > 0.0
 	var mid := r.get_center()
 	var face := Color(Look.GO if down and not hold else Look.INK, a)
@@ -219,38 +220,38 @@ func _button(c: String, r: Rect2, a: float, k: float, hold: bool, fill: float) -
 	if down:
 		r = r.grow(-1.0 * k)
 	var body := _path(r, bent)
-	draw_colored_polygon(_path(Rect2(r.position + Vector2(0, 1.8 * k), r.size), bent), Color(0, 0, 0, 0.4 * a))
-	draw_colored_polygon(body, face)
+	on.draw_colored_polygon(_path(Rect2(r.position + Vector2(0, 1.8 * k), r.size), bent), Color(0, 0, 0, 0.4 * a))
+	on.draw_colored_polygon(body, face)
 	body.append(body[0])
-	draw_polyline(body, face, 1.0, true)
+	on.draw_polyline(body, face, 1.0, true)
 	if hold:
 		var frame := _path(r.grow(3.6 * k), bent + 3.6 * k)
 		frame.append(frame[0])
-		draw_polyline(frame, Color(Look.INK, 0.35 * a), 2.0 * k, true)
+		on.draw_polyline(frame, Color(Look.INK, 0.35 * a), 2.0 * k, true)
 		if down:
-			draw_polyline(_part(frame, fill), Color(Look.GO, a), 2.6 * k, true)
+			on.draw_polyline(_part(frame, fill), Color(Look.GO, a), 2.6 * k, true)
 	var u := 5.0 * k
 	if ARROWS.has(c):
 		var d: Vector2 = ARROWS[c]
 		var o := d.orthogonal()
-		draw_colored_polygon(PackedVector2Array([mid + d * u, mid - d * u * 0.6 + o * u, mid - d * u * 0.6 - o * u]), ink)
+		on.draw_colored_polygon(PackedVector2Array([mid + d * u, mid - d * u * 0.6 + o * u, mid - d * u * 0.6 - o * u]), ink)
 		return
 	match c:
 		"cross":
-			draw_line(mid - Vector2(u, u) * 0.9, mid + Vector2(u, u) * 0.9, ink, 2.2 * k, true)
-			draw_line(mid + Vector2(-u, u) * 0.9, mid + Vector2(u, -u) * 0.9, ink, 2.2 * k, true)
-		"circle": draw_arc(mid, u, 0, TAU, 24, ink, 2.2 * k, true)
-		"square": draw_rect(Rect2(mid - Vector2(u, u) * 0.9, Vector2(u, u) * 1.8), ink, false, 2.2 * k)
+			on.draw_line(mid - Vector2(u, u) * 0.9, mid + Vector2(u, u) * 0.9, ink, 2.2 * k, true)
+			on.draw_line(mid + Vector2(-u, u) * 0.9, mid + Vector2(u, -u) * 0.9, ink, 2.2 * k, true)
+		"circle": on.draw_arc(mid, u, 0, TAU, 24, ink, 2.2 * k, true)
+		"square": on.draw_rect(Rect2(mid - Vector2(u, u) * 0.9, Vector2(u, u) * 1.8), ink, false, 2.2 * k)
 		"triangle":
 			var t := PackedVector2Array([mid + Vector2(0, -u * 1.1), mid + Vector2(u, u * 0.7), mid + Vector2(-u, u * 0.7), mid + Vector2(0, -u * 1.1)])
-			draw_polyline(t, ink, 2.2 * k, true)
+			on.draw_polyline(t, ink, 2.2 * k, true)
 		"LMB", "RMB", "MMB", "MOUSE":
 			# A mouse, with the button in question filled in.
 			var split := r.position.y + r.size.y * 0.45
-			draw_line(Vector2(r.position.x + k, split), Vector2(r.end.x - k, split), ink, 1.3 * k)
-			draw_line(Vector2(mid.x, r.position.y + k), Vector2(mid.x, split), ink, 1.3 * k)
+			on.draw_line(Vector2(r.position.x + k, split), Vector2(r.end.x - k, split), ink, 1.3 * k)
+			on.draw_line(Vector2(mid.x, r.position.y + k), Vector2(mid.x, split), ink, 1.3 * k)
 			if c == "MMB":
-				draw_rect(Rect2(mid.x - 2.0 * k, r.position.y + 4.0 * k, 4.0 * k, 6.0 * k), ink)
+				on.draw_rect(Rect2(mid.x - 2.0 * k, r.position.y + 4.0 * k, 4.0 * k, 6.0 * k), ink)
 			elif c != "MOUSE":
 				var side := PackedVector2Array()
 				for p in _path(r.grow(-2.0 * k), bent - 2.0 * k):
@@ -261,10 +262,10 @@ func _button(c: String, r: Rect2, a: float, k: float, hold: bool, fill: float) -
 				var hull := Geometry2D.convex_hull(side)
 				hull.remove_at(hull.size() - 1)
 				if hull.size() >= 3:
-					draw_colored_polygon(hull, ink)
+					on.draw_colored_polygon(hull, ink)
 		_:
 			var h := (15.0 if c.length() == 1 else 13.0) * k
-			draw_string(Look.FONT, Vector2(mid.x - Look.wide(c, h) * 0.5, mid.y + h * 0.36), c, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h), ink)
+			on.draw_string(Look.FONT, Vector2(mid.x - Look.wide(c, h) * 0.5, mid.y + h * 0.36), c, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h), ink)
 
 
 ## A box with round corners, clockwise from the middle of the top.
