@@ -265,6 +265,9 @@ func _soothe(l: Residents.Life, peer: int, b: Body, r: Tempers.Row, d: float, li
 			return "breathes"
 		return "runs"
 	if r == null:
+		if b.aiming and b.arms.armed():        # no quarrel, but nobody is fine with that
+			_line(l.one.id, "calm_gun", slot)
+			return "gun"
 		_line(l.one.id, "calm_for_what", slot)
 		return "fine"
 	var s: Soothed = _soothed.get(l)
