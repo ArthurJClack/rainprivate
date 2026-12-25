@@ -38,6 +38,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Moored := preload("res://src/world/moored.gd")
+const MooredView := preload("res://src/view/moored_view.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
@@ -217,6 +219,8 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var moored: Moored = null          # boats at the piers
+var boats := MooredView.new()
 var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
@@ -264,6 +268,8 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	boats.setup(moored)
+	add_child(boats)
 	if not bridges.spans.is_empty():
 		var spans := DrawbridgeView.new()
 		spans.world = world
@@ -684,6 +690,7 @@ func _process(delta: float) -> void:
 	sky.follow(cam.position)
 	_stir()
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
+	boats.show_boats(get_viewport().get_camera_3d().global_position)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)

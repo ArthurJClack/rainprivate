@@ -22,6 +22,9 @@ everybody works it out from the same clock and the same wind, so a crate floats 
 - **Cars:** `src/vehicles/flood.gd`. One floats for about half a minute while it fills, nose first, then it sinks. The engine
   dies when the water reaches it. Tow trucks take sunk ones away.
 - **Docks:** `src/world/docks.gd`, rows in `places.json`. The deck goes up and down, the gangway gets steeper.
+- **Boats:** `src/world/moored.gd`, rows in `data/water/moored.json`: at the piers and on the beach, drawn by `src/view/moored_view.gd`. Each rides on the
+  height of the water under its ends, a big one slower. One can climb aboard; they go nowhere yet. The same file says what stands on a floating dock and
+  what the sea left on the beach.
 - **The cove** beside the ferry pier has a beach that is only there at low water, with stairs down.
 - Bullets stop at the water.
 

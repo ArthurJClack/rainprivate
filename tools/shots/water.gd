@@ -19,6 +19,11 @@ const SHOTS := {
 	"rain": ["downpour", 13.0, 0.2, Vector3(-262, 1.4, 108), Vector3(-275, 0, 114)],
 	"split": ["clear", 13.0, 0.6, Vector3(-268, 0.62, 104), Vector3(-256, 0.3, 92)],
 	"up": ["clear", 13.0, 0.6, Vector3(-275, -1.6, 104), Vector3(-262, 6, 92)],
+	"marina": ["clear", 10.0, 0.4, Vector3(-257, 5.4, 92), Vector3(-284, 0.4, 72)],
+	"aboard": ["overcast", 13.0, 0.2, Vector3(-262, 2.3, 70.6), Vector3(-290, 0.9, 70.5)],
+	"crabbers": ["overcast", 11.0, 0.8, Vector3(-312, 5.5, -100), Vector3(-340, 2.0, -114)],
+	"tug": ["clear", 17.0, 0.4, Vector3(-318, 5.0, 244), Vector3(-341, 2.4, 262)],
+	"wreck": ["overcast", 13.0, -1.2, Vector3(-243, 3.6, -212), Vector3(-256, 0.2, -230)],
 	"under": ["clear", 13.0, 0.6, Vector3(-275, -0.9, 104), Vector3(-256, -1.2, 90)]}
 
 var play: Node

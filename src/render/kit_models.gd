@@ -104,6 +104,17 @@ static func soon(folder: String, id: String, n: int) -> void:
 	_asked[path] = WorkerThreadPool.add_task(read_.bind(folder, id, n), false, "model")
 
 
+## Main thread: is its file read? If not, some other thread starts on it now.
+static func has(folder: String, id: String, n: int) -> bool:
+	var path := file(folder, id, n)
+	_lock.lock()
+	var yes := _ready_.has(path) or _raw.has(path)
+	_lock.unlock()
+	if not yes:
+		soon(folder, id, n)
+	return yes
+
+
 ## Main thread. Per level of detail (0 = all of it): [[mesh, role], ...]. role: "" or a, b, cloth, wood, glass, ink.
 static func meshes(folder: String, id: String, n: int) -> Array:
 	var path := file(folder, id, n)
