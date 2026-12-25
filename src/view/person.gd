@@ -1099,6 +1099,14 @@ func _shine(on: bool) -> void:
 		_torch.visible = on
 
 
+## Nobody sees our own shoulder: it comes along when the arm is too short for a long gun, instead of the hand letting go.
+func _shoulder(first: int, hand: Vector3) -> void:
+	var way := hand - _at[first]
+	var over := way.length() - (ARM + FORE) * 0.95
+	if over > 0.0:
+		_at[first] += way.normalized() * minf(over, 0.4)
+
+
 ## Through our own eyes: the gun where src/view/gun_feel.gd wants it in front of the camera, and the arms after it. After
 ## the camera has its place for this frame. eye: the camera, in the space above us.
 func in_eyes(eye: Transform3D, place: Transform3D, a: Arms) -> void:
@@ -1120,9 +1128,10 @@ func in_eyes(eye: Transform3D, place: Transform3D, a: Arms) -> void:
 	var bolt := rig.bolting()
 	if bolt > 0.0:
 		grip = grip.lerp(Vector3(0.07, float(g.muzzle[1]) - 0.02, 0.10 + 0.05 * bolt), smoothstep(0.0, 0.35, bolt))
+	_shoulder(B.ARM_R, at * grip)
 	_arm(1, at * grip, e.basis * Vector3(0.75, -1.0, 0.15))
 	_g[B.HAND_R] = _along(at.basis * Vector3(-0.1, 0.35, -1.0), at.basis.y)
-	var hold_ := Guns.vec(g.off) + (Vector3(-0.022, -0.045, 0.05) if long else Vector3(-0.022, -0.035, 0.05))
+	var hold_ := Guns.vec(g.off) + (Vector3(-0.022, -0.045, 0.05) if long else Vector3(-0.012, -0.03, 0.085))
 	hold_.z += 0.095 * rig.pumped()
 	var done := a.loaded()
 	if done >= 0.0:
@@ -1136,7 +1145,10 @@ func in_eyes(eye: Transform3D, place: Transform3D, a: Arms) -> void:
 			hold_ = hold_.lerp(well, smoothstep(0.0, 0.10, done) * (1.0 - smoothstep(0.86, 1.0, done))).lerp(belt, gone)
 			if a.empty:
 				hold_ = hold_.lerp(Vector3(-0.03, float(g.muzzle[1]) + 0.015, 0.03), smoothstep(0.72, 0.78, done) * (1.0 - smoothstep(0.92, 0.98, done)))
+	_shoulder(B.ARM_L, at * hold_)
 	_arm(0, at * hold_, e.basis * Vector3(-0.75, -1.0, 0.1))
+	if done < 0.0:                     # palm under it, thumb along our side
+		_g[B.HAND_L] = _along(at.basis * Vector3(0.22, 0.34, -1.0), at.basis * Vector3(-0.7, 0.7, 0.0)) if long else _along(at.basis * Vector3(0.5, 0.35, -1.0), at.basis.y)
 	var c := _g[B.CHEST].inverse()
 	for side in 2:
 		var first := B.ARM_L if side == 0 else B.ARM_R
