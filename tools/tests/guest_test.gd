@@ -292,6 +292,9 @@ func _late() -> void:
 	play.firms._rows[p.id] = {"key": Wallet.key_of(1), "name": "HOST", "price": 5000, "since": Clock.game_s, "day": int(Clock.game_s / Days.DAY), "today": 0.0, "dirty": 0, "open": true, "was": Clock.game_s,
 		"luck": 1.0, "ups": {}, "more": 1.0, "till": 0.0, "shut": 0.0, "seen": Clock.game_s, "log": [], "ask": -1, "asked": 0.0, "next": INF, "sign": ["BEFORE YOU CAME", 1, 1]}
 	play.firms._changed()
+	for k in 12:
+		play.guns.impacts.marks.put(0, 2, play.scars._local(at) + Vector3(k * 0.4 - 3.0, 1.0, 2.0), Vector3.BACK, Vector2(0.1, 0.1), Vector3.ZERO, Color(0.4, 0.3, 0.3))
+		play.guns.impacts.marks.put(1, 4, play.scars._local(at) + Vector3(k * 1.1 - 4.0, 0.02, -3.0), Vector3.UP, Vector2(0.4, 0.4), Vector3.ZERO, Color(0.2, 0.0, 0.0), 0.9, true, true)
 	await _wait(9.0)                       # until it lies still and nothing burns
 	var b := await _friend()
 	if b == null:
@@ -327,7 +330,11 @@ func _late() -> void:
 
 ## What is round there: number of the thing -> what one can see of it.
 func _summary(at: Vector3) -> Dictionary:
-	var out := {"doors": {}, "props": {}, "cars": {}, "pools": {}, "left": {}, "cameras": {}, "open": {}, "hiring": {}, "signs": {}, "sky": {}, "people": {}, "clothes": {}}
+	var out := {"doors": {}, "props": {}, "cars": {}, "pools": {}, "left": {}, "cameras": {}, "open": {}, "hiring": {}, "signs": {}, "sky": {}, "people": {}, "clothes": {}, "holes": {}, "blood": {}}
+	for x: Variant in play.guns.impacts.marks._is:
+		if x != null and (x[1] as Transform3D).origin.distance_to(play.scars._local(at)) < 60.0:
+			var w: Array = Array(play.world.to_world((x[1] as Transform3D).origin + play.guns.position))
+			out["blood" if x[4] else "holes"][str(w.map(func(v: float) -> int: return roundi(v * 20.0)))] = x[0]
 	for i: int in play.doors.around(at, 45.0):
 		var d: RefCounted = play.doors.list[i]
 		out.doors[i] = [d.flags, snappedf(d.goal, 0.1)]

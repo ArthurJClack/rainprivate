@@ -22,6 +22,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Body := preload("res://src/actors/body.gd")
+const Scars := preload("res://src/view/scars.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const GunHud := preload("res://src/ui/gun_hud.gd")
 const Crew := preload("res://src/crew/crew.gd")
@@ -143,6 +144,7 @@ var grip := GunFeel.new()             # the gun in our own hands
 var _room := 9.0                   # m to the wall in front of us
 var _of_feel := ""
 var guns: GunView
+var scars: Scars                   # marks for whoever comes later
 var gun_hud := hud.gun
 var crew := Crew.new()
 var dash_sounds := DashSounds.new()
@@ -429,6 +431,11 @@ func _ready() -> void:
 	guns.people = people
 	world.add_child(guns)
 	guns.impacts.watch(liquids, weather)
+	scars = Scars.new()
+	scars.world = world
+	scars.players = players
+	scars.impacts = guns.impacts
+	add_child(scars)
 	things = Things.new()
 	things.world = world
 	tows.props = props

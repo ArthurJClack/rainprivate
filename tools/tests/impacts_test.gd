@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## What hits leave behind (docs/systems/impacts.md): every material has its look, bullets leave holes on what stands still and only
 ## there, blood lands, drips, sticks to shoes, dries up and goes, dummies have none, and the setting turns all of it off.
-## `-- only <part ...>` runs just those: rows holes blood shoes ages off cost.
+## `-- only <part ...>` runs just those: rows holes blood shoes ages given off cost.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -42,7 +42,7 @@ func _go() -> void:
 	me.put(AT)
 	await _until(func() -> bool: return Streamer.idle() and play.players._stands(me), 25.0)
 	await _wait(0.5)
-	for p: Array in [["rows", _rows], ["holes", _holes], ["blood", _blood], ["shoes", _shoes], ["ages", _ages], ["off", _off], ["cost", _cost]]:
+	for p: Array in [["rows", _rows], ["holes", _holes], ["blood", _blood], ["shoes", _shoes], ["ages", _ages], ["given", _given], ["off", _off], ["cost", _cost]]:
 		if parts.is_empty() or parts.has(p[0]):
 			await (p[1] as Callable).call()
 	note("impacts %.3f ms, at most %.3f" % [Cost.avg(&"impacts"), Cost.peak(&"impacts")])
@@ -163,6 +163,35 @@ func _ages() -> void:
 	for k in m._born.size():
 		m.update(0.0, 0.0)
 	check(m._born[i] < 0.0, "old blood is taken away before its clock comes round")
+
+
+## Marks for somebody who wasn't there: src/view/scars.gd.
+func _given() -> void:
+	var at: Vector3 = play.scars._local(AT)
+	fx.marks.put(Ring.HOLES, Marks.Cell.SPALL, at + Vector3(3.3, 1.2, 0), Vector3.BACK, Vector2(0.1, 0.12), Vector3.ZERO, Color(0.4, 0.3, 0.3))
+	fx.marks.put(Ring.BLOOD, Marks.Cell.POOL, at + Vector3(-5.1, 0, 2), Vector3.UP, Vector2(1.2, 1.2), Vector3.ZERO, Color(0.2, 0.0, 0.0), 0.9, true, true)
+	await _wait(1.0)
+	var b := fx.marks.pack(at, 90.0, 400)
+	check(b.size() >= 2 * Marks.ROW and b.size() <= 400 * Marks.ROW, "%d marks to hand over" % [b.size() / float(Marks.ROW)])
+	check(fx.marks.unpack(b, at, true) == 0, "nobody gets what they have already")
+	var other := Marks.new()
+	other.tell(fx.row)
+	other._time = 5000.0
+	var t := Time.get_ticks_usec()
+	var n := other.unpack(b, at + Vector3(1000, 0, 0), true)      # their world lies elsewhere
+	note("%d marks taken in %.2f ms" % [n, (Time.get_ticks_usec() - t) / 1000.0])
+	var pool: Array = other._is[other._first[Ring.BLOOD] + int(other._next[Ring.BLOOD]) - 1]
+	var o: Vector3 = (pool[1] as Transform3D).origin
+	check(o.distance_to(at + Vector3(995.0 - 0.1, 0, 2)) < 0.05 and pool[4] and pool[5], "the pool lies where it was: %s" % o)
+	check(absf(5000.0 - float(pool[6]) - 1.0) <= 1.0, "and is as old as it was")
+	var clean := Marks.new()
+	clean.tell(fx.row)
+	clean.unpack(b, at, false)
+	check(clean.used[Ring.BLOOD] == 0 and clean.used[Ring.HOLES] > 0, "no blood for whoever turned it off")
+	b.fill(255)
+	check(clean.unpack(b, at, true) == 0, "nonsense leaves no marks")
+	other.free()
+	clean.free()
 
 
 func _off() -> void:
