@@ -27,9 +27,9 @@ def ground_cover(k, n):
                 k.box((.026, .006, .026), (math.cos(a) * r, .012, math.sin(a) * r), CAST.of("4a4542"), (0, -math.degrees(a), 0), bevel=.002, fine=2 if i % 2 == 0 else 1)
         for s in (-1, 1):
             k.box((.05, .002, .022), (s * .235, .0105, 0), HOLE, bevel=0, fine=2)
-        for i, c in enumerate("SEWER" if n == 0 else "CASCARA CITY LIGHT"):
+        for i, c in enumerate("SEWER" if n == 0 else "PORT HALLOWAY CITY LIGHT"):
             if c != " ":
-                a = (i - (2 if n == 0 else 8.5)) * (.30 if n == 0 else .17)
+                a = (i - (2 if n == 0 else 11)) * (.30 if n == 0 else .15)
                 k.push((0, .0105, 0), (0, -math.degrees(a), 0))
                 k.text(c, .045, (0, 0, -.235), CAST.of("5a5552"), (-90, 0, 0), font=HEAVY, depth=.003, fine=2)
                 k.pop()

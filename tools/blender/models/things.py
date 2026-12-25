@@ -602,7 +602,7 @@ def litter(k, n):
 
 
 @model("items", "shoe", 3)
-def shoe(k, n):
+def shoe(k, n, color=None):
     """A sneaker, a boot, a pair tied together."""
     def one(c, sole, high):
         k.loft([[(math.cos(a) * w + s, y, math.sin(a) * l) for a in [TAU * i / 16 for i in range(16)]] for y, w, l, s in ((.0, .040, .135, 0), (.022, .042, .140, 0))], sole)
@@ -612,9 +612,9 @@ def shoe(k, n):
             k.tube([(-.020, .078 + i * .006 - (.012 if i == 0 else 0), z + .012), (0, .086 + i * .006 - (.012 if i == 0 else 0), z + .010), (.020, .078 + i * .006 - (.012 if i == 0 else 0), z + .012)], .0026, FABRIC.of("e8e8e4") if not high else FABRIC.of("c8a050"), 5, fine=2)
         k.box((.030, .003, .070), (0, .0955 if not high else .199, -.066), BLACK.shade(.3), bevel=0)
     if n == 0:
-        one(FABRIC.of("2a5a9a"), RUBBER.of("e8e8e4"), False)
+        one(FABRIC.of(color or "2a5a9a"), RUBBER.of("e8e8e4"), False)
     elif n == 1:
-        one(LEATHER.of("8a5a2a"), RUBBER, True)
+        one(LEATHER.of(color or "8a5a2a"), RUBBER, True)
     else:
         for s in (-1, 1):
             k.push((s * .07, 0, 0), (0, s * 16, 0))

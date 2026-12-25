@@ -54,7 +54,10 @@ def main(args):
         i = args.index("--jobs")
         jobs = int(args[i + 1])
         del args[i:i + 2]
-    want = [a for a in args if not a.startswith("--")]
+    if any(a.startswith("-") and a != "--all" for a in args):
+        print(__doc__)  # an unknown option must not build everything
+        return 0
+    want = [a for a in args if a != "--all"]
     os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
     for f in glob.glob(os.path.join(ROOT, "build", "models_*.json")):
         os.remove(f)
