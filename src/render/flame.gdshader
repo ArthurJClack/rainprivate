@@ -10,8 +10,10 @@ void vertex() {
 	vec3 to_eye = (INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz) * vec3(1.0, 0.0, 1.0);
 	vec3 z = normalize(to_eye + vec3(0.0001, 0.0, 0.0));
 	vec3 x = cross(vec3(0.0, 1.0, 0.0), z);
-	float tall = 0.55 + 0.75 * own.y;
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(x * (0.8 + own.x * 0.5), 0.0), vec4(0.0, tall, 0.0, 0.0), vec4(z, 0.0), MODEL_MATRIX[3]);
+	// Most are small, a few shoot up, and each breathes at its own pace.
+	float wild = own.x * own.x;
+	float tall = (0.45 + 0.75 * own.y + 0.95 * wild) * (0.85 + 0.3 * vnoise(vec2(own.x * 91.0, TIME * 2.6)));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(x * (0.75 + 0.6 * wild + 0.25 * own.y), 0.0), vec4(0.0, tall, 0.0, 0.0), vec4(z, 0.0), MODEL_MATRIX[3]);
 }
 
 void fragment() {
