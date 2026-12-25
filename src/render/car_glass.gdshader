@@ -9,6 +9,7 @@ global uniform vec4 air;                // wind to x, wind to z, haze, rain
 uniform float tint = 0.5;
 uniform int panes = 0;                  // 2 bits each: whole, cracked, gone
 uniform vec2 wipe = vec2(-1.0, 1.0);    // the wipers: how far round (0 .. TAU, down again at TAU; less than 0: parked), s a round takes
+uniform bool wipers = false;            // a car: shop windows are made of this too, and have none
 const vec2 SCREEN = vec2(1.34, 0.72);   // m, about, for every windshield
 varying vec3 rest;
 varying flat float which;
@@ -86,7 +87,7 @@ void fragment() {
 	wet = max(wet, vec2(max(smoothstep(1.0, 0.75, length(head)), trail * 0.45), smoothstep(-0.2, 0.9, head.y) * step(length(head), 1.0)) * goes);
 	wet *= near;
 	float blade = 0.0;
-	if (int(which + 0.5) == 0 && how == 0) {
+	if (wipers && int(which + 0.5) == 0 && how == 0) {
 		float swing = wipe.x < 0.0 ? 0.0 : 0.5 - 0.5 * cos(wipe.x);
 		for (int i = 0; i < 2; i++) {
 			vec2 a = arm(UV * SCREEN, i == 0 ? 0.17 : 0.55);

@@ -72,6 +72,7 @@ func _init(open: bool = true, pond: bool = open) -> void:
 		_hills.mesh = _mountains()
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://src/render/horizon.gdshader")
+		m.render_priority = -127           # after the clouds
 		_hills.material_override = m
 		_hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_hills)
