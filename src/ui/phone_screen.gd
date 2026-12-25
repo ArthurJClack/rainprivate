@@ -232,7 +232,7 @@ func _row(r: Dictionary, y: float, hot: bool) -> void:
 func _draw() -> void:
 	var t0 := Cost.begin()
 	draw_rect(Rect2(Vector2.ZERO, Vector2(WIDE, TALL) * k), BACK)
-	if shell == null:
+	if shell == null or shell.phone == null:      # no world yet
 		return
 	if shell.app == "":
 		_first_page()

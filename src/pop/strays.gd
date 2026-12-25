@@ -30,6 +30,9 @@ class Stray:
 	var from := Vector3.ZERO       # what they run from
 	var way := 0.0                 # yaw
 	var age := 0.0
+	var held := 0.0                # s without getting anywhere, `shun` is the way that led there
+	var shun := 0.0
+	var shun_for := 0.0
 	var look := 0.0                # s until they look where they are going again
 	var said: Array = []
 	var lead := Callable()         # body -> Cmd: somebody else thinks for them
@@ -203,6 +206,9 @@ func _physics_process(_delta: float) -> void:
 		if s.lent and s.cool and not dead and not s.lead.is_valid() and s.body.mode == Body.Mode.GROUND and s.body.is_on_floor():
 			_drop(i)
 			continue
+		if s.lent and not dead and s.age > 45.0 and not s.lead.is_valid() and s.body.mode == Body.Mode.GROUND and s.body.is_on_floor():
+			_drop(i)                   # caught in some corner: they walk home from there
+			continue
 		if near > FAR and (not dead or s.age > LIE_FOR or s.n != 0) or at.y < -40.0:
 			_drop(i)
 			continue
@@ -299,6 +305,14 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 	for b: Body in players.bodies.values():
 		if b.at().distance_to(at) < s.from.distance_to(at) and b.mode != Body.Mode.RIDE:
 			s.from = b.at()
+	# Something lower than the eyes in the way, a planter or a rail: over it, or else another way.
+	s.held = s.held + DT if Vector2(s.body.velocity.x, s.body.velocity.z).length() < 0.4 and s.age > 0.5 else maxf(s.held - DT, 0.0)
+	if s.held > 1.0:
+		s.held = 0.0
+		s.shun = s.way
+		s.shun_for = 2.5
+		s.look = 0.0
+	s.shun_for -= DT
 	s.look -= DT
 	if s.look <= 0.0:
 		s.look = 0.35
@@ -311,7 +325,7 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 			var wall := s.body._ray(eye, eye + dir * 6.0)
 			var free: float = 6.0 if wall.is_empty() else ((wall.position as Vector3) - eye).length()
 			var ground := s.body._ray(eye + dir * minf(free * 0.6, 2.5), eye + dir * minf(free * 0.6, 2.5) + Vector3.DOWN * 2.6)
-			var good := minf(free, 6.0) * 0.4 + dir.dot(away.normalized()) * 2.0 + cos(yaw - s.way) * 0.9 - (6.0 if ground.is_empty() else 0.0)
+			var good := minf(free, 6.0) * 0.4 + dir.dot(away.normalized()) * 2.0 + cos(yaw - s.way) * 0.9 - (6.0 if ground.is_empty() else 0.0) - (4.0 * maxf(cos(yaw - s.shun), 0.0) if s.shun_for > 0.0 else 0.0)
 			if good > best:
 				best = good
 				s.way = yaw
@@ -319,6 +333,8 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 	c.move = Vector2(0, 1)
 	var scared := s.from.distance_to(at) < 32.0
 	c.buttons = Cmd.B.SPRINT if scared and not s.cool else (0 if s.age < 40.0 else Cmd.B.WALK)
+	if s.held > 0.35 and s.held < 0.5:
+		c.buttons |= Cmd.B.JUMP
 	return c
 
 

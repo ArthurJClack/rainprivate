@@ -136,6 +136,8 @@ func _run_over(me: Body) -> void:
 	var b: Body = play.players.strays.get(id)
 	check(b != null and b.mode == Body.Mode.DOWN, "a car knocks someone over")
 	await _until(func() -> bool: return l.mode != M.BODY, 40.0)
+	if l.mode == M.BODY:
+		note("still a body: %s, stun %.1f, at %s, %.0f m from us, v %s, floor %s, ground there %s" % [Body.Mode.keys()[b.mode], b.stun, b.at(), b.at().distance_to(me.at()), b.velocity, b.is_on_floor(), play.players.solids.want(b.at().x, b.at().z)])
 	check(l.mode == M.WALK and not play.players.strays.has(id), "they get up, run, and go on with their day (%s)" % M.keys()[l.mode])
 	await get_tree().create_timer(1.0).timeout
 	check(l.mode != M.BODY and play.combat.wounds.has(id), "hurt, but on their own feet")
