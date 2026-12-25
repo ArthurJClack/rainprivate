@@ -17,6 +17,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Dossier := preload("res://src/police/dossier.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
+const Gear := preload("res://src/vehicles/security/gear.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Bags := preload("res://src/items/bags.gd")
@@ -24,6 +25,7 @@ const EVERY := 6                   # ticks
 const SITE := 45.0                 # m round a station within which it is looked at
 const DESK := 1.7                  # m to a counter
 const HELP := 22.0                 # s until somebody from roadside help comes by
+const WATCHES := 38.0              # m from which an officer sees a plate turn away
 const GONE := -1                   # in life.p: no plate on it
 const DIRT := ["dirt", "mud", "grass", "gravel", "sand", "forest_floor", "leaves"]
 
@@ -60,6 +62,7 @@ var _offers: Dictionary = {}       # body -> [frame, offer]
 var _warned: Dictionary = {}       # our own: car -> how low we said it is
 var _grime: Dictionary = {}        # car -> dirt it picked up under our wheels since we last said so
 var _cut: Dictionary = {}          # "glass car" -> true: that one had its chance
+var _flips: Dictionary = {}        # host: car -> play s from which its plates can be turned again
 var _state: Dictionary = {}        # part of the save: {pockets: {}, owed: {}}, by Wallet.key_of
 
 
@@ -146,7 +149,7 @@ func _life(r: Cars.Row) -> Dictionary:
 ## What everybody can see of it.
 static func _seen(r: Cars.Row) -> Dictionary:
 	var out := {}
-	for k: String in ["t", "p", "f", "d", "nospare", "held"]:
+	for k: String in ["t", "p", "f", "d", "nospare", "held", "h"]:
 		if r.life.has(k) and typeof(r.life[k]) == TYPE_INT and int(r.life[k]) != 0:
 			out[k] = r.life[k]
 	if int(r.life.get("p", 0)) == 0 and r.theft.has("vin"):
@@ -184,7 +187,7 @@ func _know(id: int, x: Dictionary) -> void:
 
 static func _apply(r: Cars.Row) -> void:
 	var p := int(r.life.get("p", 0))
-	if p == GONE:
+	if p == GONE or int(r.life.get("h", 0)) != 0:       # off, or turned away
 		Dossier.bare[r.id] = true
 	else:
 		Dossier.bare.erase(r.id)
@@ -317,8 +320,9 @@ func _find(b: Body) -> Dictionary:
 		if low and not Models.pedal(r.model) and not Models.row(r.model).shape.has("police"):
 			var mine := int(_pocket_of(b).get("plate", 0))
 			var bare := int(r.life.get("p", 0)) == GONE
+			var away := int(r.life.get("h", 0)) != 0 and not bare
 			if mine != 0 or not bare:
-				try.call(Do.PLATE, Table.tail(r.model), "PUT THE PLATE ON" if bare else ("SWAP THE PLATES" if mine != 0 else "TAKE THE PLATE"), float(Table.of("plates").s))
+				try.call(Do.PLATE, Table.tail(r.model), "TURN THE PLATE BACK" if away else "PUT THE PLATE ON" if bare else ("SWAP THE PLATES" if mine != 0 else "TAKE THE PLATE"), float(Table.of("plates").s))
 	return best[1]
 
 
@@ -563,6 +567,11 @@ func _theirs(peer: int, r: Cars.Row) -> bool:
 
 ## The plate on it goes into the pocket, what was in the pocket on it.
 func _swap(peer: int, r: Cars.Row) -> void:
+	if int(r.life.get("h", 0)) != 0:
+		r.life.erase("h")
+		if int(r.life.get("p", 0)) != GONE:
+			tell(r)
+			return
 	var p := pocket_of(peer)
 	var had := int(p.get("plate", 0))
 	var was := int(r.life.get("p", 0))
@@ -897,6 +906,9 @@ func _asked(peer: int, x: Variant) -> void:
 	if what == "help":
 		_help(peer, r)
 		return
+	if what == "flip":
+		_flip(peer, b, r)
+		return
 	var list: Array = _offers_to(peer).get("list", [])
 	if not list.any(func(o: Array) -> bool: return o[0] == what):
 		return
@@ -938,6 +950,30 @@ func _asked(peer: int, x: Variant) -> void:
 	if r != null:
 		cars._keep(r)
 	_show(peer)
+
+
+## From the driver's seat: the plates turn away, or back. An officer who sees that has seen enough.
+func _flip(peer: int, b: Body, r: Cars.Row) -> void:
+	if r == null or b.spot != 0 or b.way_t < 1.0 or b.gear & Gear.FLIPPER == 0 or not flips(r) or Clock.play_s < float(_flips.get(r.id, 0.0)):
+		return
+	_flips[r.id] = Clock.play_s + float(Gear.row("flipper").s)
+	if int(r.life.get("h", 0)) != 0:
+		r.life.erase("h")
+	else:
+		r.life.h = 1
+	tell(r)
+	cars._keep(r)
+	if police != null and int(r.life.get("h", 0)) != 0:
+		for u: RefCounted in police.units:
+			if u.row != null and u.row.at.distance_to(r.at) < WATCHES and (police.combat._wall(u.row.at + Vector3.UP * 1.2, r.at + Vector3.UP * 0.6, [r.car.get_rid()] if r.car != null else []) as Dictionary).is_empty():
+				police.stops.flag(r.id, police.now() + 120.0)
+				break
+	Events.post(&"plate_changed", [r.id, peer])
+
+
+## Is there a plate on it that could be turned?
+static func flips(r: Cars.Row) -> bool:
+	return int(r.life.get("p", 0)) != GONE and not Models.pedal(r.model) and not Models.row(r.model).shape.has("police")
 
 
 func _pays(peer: int, sum: int) -> bool:

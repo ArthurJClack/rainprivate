@@ -44,6 +44,7 @@ var mood := -1.0                   # for tests: every officer's, 0 .. 1
 var ends: Dictionary = {}          # for tests: how a stop ended -> how often
 var _red: Dictionary = {}          # peer -> [node, edge, tick]: at a red light just now
 var _fast: Dictionary = {}         # peer -> s over the limit in front of an officer
+var _flags: Dictionary = {}        # car -> s, police.now(), until which they look out for it: no plate, says a reader
 var _rest: Dictionary = {}         # person -> s, police.now(), when they may be stopped again
 
 
@@ -69,7 +70,7 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "cargo"
 	elif d < police.READS + 6.0 and not u.force.book.on_file({}, {}, police.plate(r.id)).is_empty():
 		why = "plate"
-	elif v > 2.0 and d < 26.0 and Dossier.bare.has(r.id) and police.dice.randf() < 0.25:
+	elif v > 2.0 and d < 26.0 and Dossier.bare.has(r.id) and police.dice.randf() < (0.8 if flagged(r.id) else 0.25):
 		why = "no_plate"
 	elif d < 20.0 and Life.bloody(r) and police.dice.randf() < 0.2:
 		why = "blood"
@@ -87,6 +88,19 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "lamp"
 	if why != "":
 		begin(u, peer, r, why)
+
+
+## Every officer around keeps an eye out for that car until then.
+func flag(car: int, until: float) -> void:
+	_flags[car] = maxf(float(_flags.get(car, 0.0)), until)
+	if _flags.size() > 40:
+		for id: int in _flags.keys():
+			if not flagged(id):
+				_flags.erase(id)
+
+
+func flagged(car: int) -> bool:
+	return police.now() < float(_flags.get(car, -1.0))
 
 
 ## Over the line while it was red, and not after a stop.

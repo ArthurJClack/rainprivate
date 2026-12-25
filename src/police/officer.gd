@@ -63,7 +63,7 @@ func think() -> Cmd:
 	var c := Cmd.new()
 	c.yaw = body.look_yaw
 	c.aim_yaw = c.yaw
-	if body.mode in [Body.Mode.DOWN, Body.Mode.RISE]:
+	if body.mode in [Body.Mode.DOWN, Body.Mode.RISE, Body.Mode.REEL]:
 		return c
 	_grab -= DT
 	_fire -= DT
