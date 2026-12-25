@@ -67,6 +67,7 @@ var moved: Dictionary = {}         # number -> [at, turn, flags, s since]
 var live: Dictionary = {}          # number -> Live
 var stirring: Dictionary = {}      # numbers of what is on the move
 var spares := 0                    # numbers from here on don't stand anywhere by themselves: src/smuggling/loads.gd
+var pool := 0                      # and from here on they are what traffic has in its beds: src/traffic/hauls.gd
 var _grid: Dictionary = {}         # Vector2i -> [numbers]
 var _cell: PackedVector2Array      # which of those each one is in
 var _guess: Dictionary = {}        # client: number -> [s left, what it was]
@@ -87,7 +88,7 @@ static func prepare() -> void:
 	kinds = rows.keys()
 
 
-func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array, more: Array = []) -> void:
+func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array, more: Array = [], cargo: Array = []) -> void:
 	prepare()
 	world = p_world
 	players = p_players
@@ -97,6 +98,9 @@ func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array, mor
 			_put_in(p)
 	spares = list.size()
 	for p: Array in more:
+		_put_in(p)
+	pool = list.size()
+	for p: Array in cargo:
 		_put_in(p)
 	if Net.is_host() and Game.state != null and int(Game.state.props.get("of", 0)) == list.size():
 		moved = Game.state.props.moved
@@ -877,7 +881,7 @@ func _grow_old(dt: float) -> void:
 		if int(m[2]) & F.JET != 0 and float(m[3]) > float(row_of(i).jet):
 			m[2] = int(m[2]) & ~F.JET
 			_tell(i, Vector3.ZERO)
-		if i >= spares or float(m[3]) < PUT_BACK or live.has(i) and ((live[i] as Live).holder != 0 or not (live[i] as Live).still):
+		if i >= spares and i < pool or float(m[3]) < PUT_BACK or live.has(i) and ((live[i] as Live).holder != 0 or not (live[i] as Live).still):
 			continue
 		var seen := false
 		for b: Body in players.bodies.values():

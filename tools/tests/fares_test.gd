@@ -17,7 +17,7 @@ func _name_() -> String:
 func _parts() -> Array:
 	play.fares.said.connect(func(_car: int, what: String) -> void: said.append(what))
 	Wallet.change(1, 500 - Wallet.has(1), &"test")
-	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted], ["guest", _guest_rides]]
+	return [["seats", _seats], ["bus", _ride_bus], ["end", _end_of_line], ["cab", _ride_cab], ["light", _at_a_light], ["skip", _skipped], ["gun", _gun], ["heat", _hunted], ["phone", _by_phone], ["guest", _guest_rides]]
 
 
 func _look_at(at: Vector3) -> void:
@@ -267,6 +267,46 @@ func _hunted() -> void:
 	play.police._heat.erase(id)
 
 
+func _by_phone() -> void:
+	var app: RefCounted = play.phone.apps.curbline
+	var p: Ways.Piece = ways.lanes.filter(func(q: Ways.Piece) -> bool: return q.length > 115.0 and not q.ends and q.speed < 18.0)[0]
+	await _go_to(_walkway(p, 92.0, 6.0))
+	var id: int = play.players.id_of(1)
+	play.police._heat[id] = 2
+	check(play.fares.order(1) == "heat", "no cab with police on us")
+	play.police._heat.erase(id)
+	var before: int = play.cars.rows.size()
+	play.phone.ask("curbline", "order")
+	await _when(func() -> bool: return not (app.get(&"cab") as Array).is_empty(), 3.0)
+	var one: Fares.Ride = play.fares.ordered(1)
+	check(one != null and one.state == Fares.S.COMES, "one is on its way (%s)" % app.get(&"why"))
+	if one == null:
+		return
+	var r: Cars.Row = play.cars.rows[one.id]
+	note("%s, %d m to drive, %d m off, %d cars before and %d now" % [r.model, play.fares.still(one), r.at.distance_to(me.at()), before, play.cars.rows.size()])
+	check(play.fares.order(1) == "" and play.fares.rides.values().filter(func(x: Fares.Ride) -> bool: return x.by == 1).size() == 1, "asking twice doesn't send two")
+	await _wait(0.3)
+	check(play.lookout.marks.any(func(m: Dictionary) -> bool: return m.kind == "cab"), "it is on the map")
+	play.phone.ask("curbline", "cancel")
+	await _wait(0.5)
+	check(play.fares.ordered(1) == null and (app.get(&"cab") as Array).is_empty() and not play.fares.busy.has(r.id), "canceled, it is anybody's again")
+	play.phone.ask("curbline", "order")
+	await _wait(0.5)
+	one = play.fares.ordered(1)
+	check(one != null, "and another one")
+	if one == null:
+		return
+	r = play.cars.rows[one.id]
+	await _go_to(_walkway(p, 30.0, 6.0))         # we don't stand still either
+	var got: bool = await _when(func() -> bool: return one.state == Fares.S.WAITS or play.fares.ordered(1) == null, 100.0)
+	check(got and one.state == Fares.S.WAITS and r.at.distance_to(me.at()) < 30.0, "it finds us where we walked to (%.0f m off, state %d)" % [r.at.distance_to(me.at()), one.state])
+	await _wait(1.2)
+	check(int(app.get(&"cab")[1]) == Fares.S.WAITS and play.hud.phone.shell.notes.any(func(n: Dictionary) -> bool: return n.app == "curbline"), "the phone says that it is here")
+	got = await _get_on(r, 3)
+	await _wait(1.2)
+	check(got and (app.get(&"cab") as Array).is_empty() and int(play.fares.cab[1]) == Fares.S.ASKS, "in we get, and it asks where to")
+
+
 # --------------------------------------------------------------------------------------------------------------- the guest
 func _guest_rides() -> void:
 	DirAccess.remove_absolute(HEARD)
@@ -298,6 +338,7 @@ func _guest_rides() -> void:
 	check(x is Dictionary and int(x.state) == Fares.S.DRIVES and float(x.moved) > 25.0, "the guest is driven")
 	check(x is Dictionary and float(x.off) < 5.0 and x.sits, "sees themselves in it, with the driver")
 	check(x is Dictionary and float(x.worst) < 1.0, "and is not thrown about")
+	check(x is Dictionary and int(x.phoned) == 4 and play.fares.ordered(2) != null, "and orders the next one by phone")
 	check(b.mode == Body.Mode.GROUND and Wallet.has(2) < 200, "rang, got out and paid ($%d)" % (200 - Wallet.has(2)))
 
 
@@ -341,6 +382,10 @@ func _guest() -> void:
 	await _press(Cmd.B.ENTER)
 	await _when(func() -> bool: return me.mode == Body.Mode.GROUND, 15.0)
 	await _wait(1.0)
+	play.phone.ask("curbline", "order")
+	await _when(func() -> bool: return not (play.phone.apps.curbline.cab as Array).is_empty(), 5.0)
+	out.phoned = (play.phone.apps.curbline.cab as Array).size()
+	out.why = play.phone.apps.curbline.why
 	var f := FileAccess.open(HEARD + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()

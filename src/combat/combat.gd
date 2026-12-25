@@ -38,6 +38,7 @@ signal swung(id: int, gun: String)
 signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow, plate (armor somebody wears)
 signal hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool)     # sure: the host's word, not our guess
 signal out_cold(id: int, by: int)    # host: knocked out by a fist
+signal heaved(id: int)             # somebody threw somebody
 signal back(id: int)               # on their feet again
 signal passed(at: Vector3, speed: float)       # a bullet went by close to the camera
 
@@ -87,6 +88,7 @@ func _ready() -> void:
 	process_physics_priority = -5      # after everyone has moved
 	Net.quick.on(&"shot", _heard)
 	Net.calls.on(&"hurt", _told)
+	Net.calls.on(&"heave", func(_from: int, id: int) -> void: heaved.emit(id))
 	Net.calls.on(&"back", func(_from: int, id: int) -> void: _is_back(id))
 	Net.player_ready.connect(_welcome)
 	Clock.tick.connect(_remember)
@@ -108,7 +110,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Net.quick.off(&"shot")
-	for n: StringName in [&"hurt", &"back"]:
+	for n: StringName in [&"hurt", &"back", &"heave"]:
 		Net.calls.off(n)
 
 
@@ -556,6 +558,19 @@ func knock(id: int, push: Vector3, how: float) -> void:
 			b.stun = maxf(b.stun, 0.8)
 	elif b != null:
 		b.fall(push, lerpf(float(_react.down[0]), float(_react.down[1]), clampf(how, 0.0, 1.0)))
+
+
+## Host: `by` has them by the collar and lets go of them that way.
+func heave(by: int, id: int, dir: Vector3) -> void:
+	var b := _body(id)
+	if b == null or b.mode == Body.Mode.DOWN:
+		return
+	strike(id, Targets.Zone.CHEST, b.at() + Vector3.UP * 1.2, float(_react.heave.harm), by)
+	knock(id, dir * float(_react.heave.push) + Vector3.UP * float(_react.heave.up), 0.45)
+	heaved.emit(by)
+	for peer: int in Net.players:
+		if peer != Net.my_peer() and Net.is_ready(peer):
+			Net.calls.send(&"heave", by, peer)
 
 
 ## Host: a car hit someone. push: m/s of the car where it hit them.

@@ -70,7 +70,7 @@ func _go() -> void:
 
 # ----------------------------------------------------------------------------------------------------------------- the pages
 func _pages() -> void:
-	check(phone.apps.size() == 9, "nine apps")
+	check(phone.apps.size() == 10, "ten apps")
 	hud.take()
 	var n := 0
 	for id: String in phone.apps:

@@ -5,7 +5,7 @@ extends RefCounted
 const VFont := preload("res://src/ui/vfont.gd")
 const Look := preload("res://src/ui/look.gd")
 const CREW := ["6ec8ff", "ffd166", "9be564", "ff8fab", "c9a0ff", "ff9f5a", "5fe0c0", "e8e8e8"]
-const STAYS := ["goal", "pin"]     # those that wait at the edge when they are off the map
+const STAYS := ["goal", "pin", "cab"]     # those that wait at the edge when they are off the map
 
 
 static func color_of(peer: int) -> Color:
@@ -51,6 +51,10 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 			"car":
 				c.draw_rect(Rect2(p - Vector2(6.0, 3.6) * k, Vector2(12.0, 7.2) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(4.6, 2.2) * k, Vector2(9.2, 4.4) * k), col)
+			"cab":                         # with its sign on the roof
+				c.draw_rect(Rect2(p - Vector2(6.6, 4.4) * k, Vector2(13.2, 8.8) * k), Color(0.02, 0.03, 0.03))
+				c.draw_rect(Rect2(p - Vector2(5.2, 3.0) * k, Vector2(10.4, 6.0) * k), col)
+				c.draw_rect(Rect2(p - Vector2(1.2, 3.0) * k, Vector2(2.4, 6.0) * k), Color(0.02, 0.03, 0.03))
 			"gas":                         # a pump, or a charger
 				c.draw_rect(Rect2(p - Vector2(4.8, 6.2) * k, Vector2(9.6, 12.4) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(3.4, 4.8) * k, Vector2(6.8, 9.6) * k), col)

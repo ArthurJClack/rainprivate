@@ -36,6 +36,11 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 - A hard landing makes what stands about there jump, and breaks what is light (`_thump`). So does anybody who drops where they stood, a little (`DROPS`).
 - Whoever slides along clears what is loose within an arm's length (`props.walked_into`).
 - People don't stand inside each other: whoever nobody plays gives way.
+- Fists up (AIM with empty hands) and the use button takes hold of whoever stands within 1.15 m and throws them (`Body.throws`, `haul.gd upright/_throw`,
+  `Combat.heave`, numbers in reactions.json `heave`). Those who fight in the city do it now and then too, to anybody whose guard is down.
+- Whoever flies into a wall is hurt by it (`slam`).
+- Getting out of a car swings its door into whoever stands beside it, and a bicycle or bike of the traffic on its way past goes down (`_door`).
+- Whoever falls at the top of a flight of stairs ends at the bottom (`Tumble._stairs`: two steps down in a row, one is a curb).
 - `barged(id, by)` tells tempers.gd, which decides whether they mind.
 
 **What it looks like** (`src/view/ragdoll.gd`, `src/view/reflex.gd`; every screen for itself)
@@ -43,6 +48,7 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
   The dying do it for 2.6 s and ever weaker, the dead not at all. Nothing is pulled while a limb is caught on something.
 - Limbs come to rest on what lies about (layer 32), not in it.
 - Alive and down for longer they stir now and then (`Reflex._stir`): a knee, the head, a hand, half a roll. The dead and those out cold don't.
+- Somebody thrown topples the way they fly, head first (`goes`).
 - `_regain()` brings back a hand or a foot that hangs behind an edge.
 - Bullets, blasts and cars move those who lie there already (`poke`).
 - The ragdoll never says where someone is, the body does. It is at most 0.22 m away from it.
@@ -70,5 +76,5 @@ does that for itself. The limp and the plaster of docs/systems/lifecycle.md are 
 
 **Cost**: `Jostle` under 0.1 ms, 0.12 ms per falling body per step, 24 at a time.
 
-Tests: `persist` (part trunk), `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, that a replay agrees), `ragdoll`.
+Tests: `persist` (part trunk), `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, throwing, doors, stairs, that a replay agrees), `ragdoll`.
 Pictures: `tools/shots/tumble.tscn` on the small map, build/shots/tumble_*.png.

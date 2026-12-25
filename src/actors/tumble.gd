@@ -21,6 +21,8 @@ const BUMP := 2.0                  # and that only knocks the air out of them
 const TRIP := 1.7                  # m/s over something knee high
 const SCOOPED := 0.9               # m: a hood that starts lower goes under whoever it hits
 const STEEP := 0.955               # up of a floor that holds whoever lies on it (17 degrees)
+const ROLLS := 0.7                 # m/s from which somebody goes on down a flight of stairs
+const STAIRS := 2.7                # and how fast they end up
 const DRAG := 6.5                  # m/s2 a car's sheet metal holds on with
 const SPENT := 2.6                 # and for somebody whose arms gave out
 const HOLDS := 7.5                 # and how much more hands do, with all their strength
@@ -113,10 +115,28 @@ static func hit_by_car(b: Object, push: Vector3, seconds: float) -> void:
 ## Lying on a slope: how fast after this step.
 static func slide(b: Object, flat: Vector3) -> Vector3:
 	var n: Vector3 = b.get_floor_normal()
+	if n.y >= STEEP and flat.length() > ROLLS and _stairs(b, flat):
+		return flat.move_toward(flat.normalized() * STAIRS, 3.0 * DT)
 	if n.y >= STEEP:
 		return flat.move_toward(Vector3.ZERO, 7.5 * DT)
 	var down := Vector3(n.x, 0.0, n.z)
 	return (flat + down * b.GRAVITY * DT).move_toward(Vector3.ZERO, 2.6 * DT)
+
+
+## Does it go down in steps that way? Two in a row: one is a curb.
+static func _stairs(b: Object, flat: Vector3) -> bool:
+	var way := flat.normalized()
+	var from: Vector3 = b.at() + Vector3.UP * 0.3
+	var last: float = b.at().y
+	for far: float in [0.45, 0.9]:
+		var hit: Dictionary = b._ray(from + way * far, from + way * far + Vector3.DOWN * 1.4)
+		if hit.is_empty():
+			return false
+		var y: float = (hit.position as Vector3).y
+		if last - y < 0.09 or last - y > 0.5:
+			return false
+		last = y
+	return true
 
 
 ## Before someone lying moves: what a car under or against them does. True: it carries them.

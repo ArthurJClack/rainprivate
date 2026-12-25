@@ -112,6 +112,7 @@ var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
 var loose: Object = null           # what lies about: src/props/props.gd
 var holds := 0                     # what is carried, its number there + 1
+var throws := 0                    # somebody on their feet whom we just took hold of; haul.gd does the rest and puts it back to 0
 var drags := 0                     # somebody lying there whom we pull along by the arms, and
 var hauler: Object = null          #   what knows about that: src/actors/haul.gd
 var slung := 0                     # what hangs on the back, the same way
@@ -497,6 +498,9 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 			return false
 		drags = 0
 		pressed &= ~Cmd.B.USE          # that was the hands opening
+	if pressed & Cmd.B.USE and _grabs() != 0:
+		throws = _grabs()
+		pressed &= ~Cmd.B.USE
 	var strong := wish.length()
 	var sprint := c.buttons & Cmd.B.SPRINT != 0 and strong > 0.5 and c.move.y > -0.2 and not winded and not ready_to_fire() and stun <= 0.0
 	# Sprinting stands you up out of a crouch only by choice: held crouch plus sprint is a crouch-run.
@@ -929,6 +933,8 @@ func prompt() -> String:
 		return "GET UP"
 	if mode == Mode.DOWN:
 		return "HOLD ON" if Tumble.could_hang(self) else ""
+	if _grabs() != 0:
+		return "THROW THEM"
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name
@@ -983,6 +989,11 @@ func prompt() -> String:
 	if i >= 0 and mode == Mode.GROUND:
 		return "LEAN" if String((spots.seats[i] as Dictionary).get("kind", "")) == "lean" else "SIT DOWN"
 	return ""
+
+
+## Fists up and somebody right in front of us: who that is, 0 = nobody.
+func _grabs() -> int:
+	return int(hauler.call(&"upright", self)) if hauler != null and guards() and stamina > 0.12 else 0
 
 
 ## Everything within reach and what the buttons would do with it: [{act (data/controls.json), text, hold, at (world, or

@@ -44,6 +44,7 @@ var clothes: Clothes = null
 var cameras: Cameras = null
 var home: Safehouse = null
 var weather: Weather = null
+var fares: Node = null             # src/traffic/fares.gd: cabs
 var cash: Node = null              # src/economy/cash.gd
 var vault: Node = null             # src/crime/store_security.gd
 var identity: Node = null          # src/identity/identity.gd

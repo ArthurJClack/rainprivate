@@ -1,9 +1,10 @@
 {
-	"_schema": "Riding along for money (src/traffic/fares.gd). bus = $ to get on; waits = s it stands for somebody on their way to its door, reach = m they may be from it. cab: hail = m one can be waved down from, base = $ on the meter at the start, km = $ for each, comes = m of driving it is worth to a free one, waits = s it stands for whoever waved, hurry = times the limit, skip = m left from which holding the button takes one there, side = m left of the lane's line where it stops (minus is toward the curb). lines: what the driver says: ask = no place on the map yet, go = off we go, there = we are there, out = asked to stop, heat = the police want somebody in the back, gun = one of them is waved about, short = not enough money.",
+	"_schema": "Riding along for money (src/traffic/fares.gd). bus = $ to get on; waits = s it stands for somebody on their way to its door, reach = m they may be from it. cab: hail = m one can be waved down from, base = $ on the meter at the start, km = $ for each, comes = m of driving it is worth to a free one, waits = s it stands for whoever waved, hurry = times the limit, skip = m left from which holding the button takes one there, side = m left of the lane's line where it stops (minus is toward the curb). phone: one that was ordered (src/phone/apps/curbline): near = m a free one may be from whoever rings, else one is sent out from from[0] to from[1] m away; comes = m it drives for that, street = m the next street may be from them, waits as above. lines: what the driver says: ask = no place on the map yet, go = off we go, there = we are there, out = asked to stop, heat = the police want somebody in the back, gun = one of them is waved about, short = not enough money.",
 	"bus": 2,
 	"bus_waits": 9.0,
 	"bus_reach": 11.0,
 	"cab": {"hail": 48.0, "base": 4, "km": 6, "comes": 700.0, "waits": 30.0, "hurry": 1.18, "skip": 260.0, "side": -0.55},
+	"phone": {"near": 420.0, "from": [150.0, 420.0], "comes": 2200.0, "street": 70.0, "waits": 80.0},
 	"lines": {
 		"ask": ["Where to?", "Okay. Where are we going?", "Give me a street."],
 		"go": ["You got it.", "Yep, I know it.", "Buckle up, please.", "Sure. Traffic's not bad.", "Fifteen years I drive this street."],
