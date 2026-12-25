@@ -38,6 +38,7 @@
 	"shoulder": {"key": ["X"], "pad": [8]},
 	"view": {"key": ["V"], "pad": [4]},
 	"phone": {"key": ["P"], "pad": [11]},
+	"social": {"key": ["T"]},
 	"wave": {"key": ["7"]},
 	"point": {"key": ["8"], "pad": [14]},
 	"thumbs_up": {"key": ["9"], "pad": [12]},

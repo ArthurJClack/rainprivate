@@ -261,7 +261,7 @@ func _next_day(me: Body) -> void:
 	var good := _stage(31, me.at() + Vector3(0, 0, -7.0), PI, {"brave": 0.4, "honest": 1.0})
 	await _until(func() -> bool: return good.scared > 0.0, 4.0)
 	check(good.scared > 0.0 and _is(_last(good.one.id), "know_you"), "they know us the next day (%s)" % _last(good.one.id))
-	var other := _stage(32, me.at() + Vector3(0, 0, -2.4), PI, {"social": 0.9})
+	var other := _stage(32, me.at() + Vector3(0, 0, -2.4), PI, {"social": 0.9, "brave": 0.9, "calm": 0.9})
 	minds.memory.add(32, {"what": "killing", "who": "", "desc": {"top": "olive", "build": "heavyset"}, "car": {}, "by_ear": false, "x": 0.0, "z": 0.0, "at": Clock.game_s - 9000.0, "sure": 0.7})
 	var t := await _say(other, "chat")
 	check(t.contains("something olive"), "and gossip about others (%s)" % t)

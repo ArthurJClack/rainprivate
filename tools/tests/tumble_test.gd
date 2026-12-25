@@ -127,6 +127,7 @@ func _go() -> void:
 	await _things()
 	await _through_glass()
 	await _dragging()
+	await _getting_up()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
 
@@ -385,3 +386,22 @@ func _dragging() -> void:
 	await _steps(60)
 	check(b.at().distance_to(there) < 0.5, "they stay there (%.2f m)" % b.at().distance_to(there))
 	cmd = Cmd.new()
+
+
+func _getting_up() -> void:
+	var took: Array[int] = []
+	for hp: float in [100.0, 20.0]:
+		var id := _someone(Vector3(140 + hp * 0.1, 0.05, 0))
+		var b: Body = players.strays[id]
+		await _steps(10)
+		if hp < 100.0:
+			combat.strike(id, 3, b.at() + Vector3.UP * 1.3, 100.0 - hp, 0)
+		b.fall(Vector3.ZERO, 0.5)
+		var n := 0
+		for i in 400:
+			await _steps(1)
+			n += int(b.mode == M.RISE)
+			if b.mode == M.GROUND:
+				break
+		took.append(n)
+	check(took[0] > 60 and took[0] < 80 and took[1] > took[0] * 1.6 and took[1] < 200, "whoever is badly hurt takes longer to get up (%s steps)" % [took])

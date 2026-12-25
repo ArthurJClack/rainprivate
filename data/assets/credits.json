@@ -7,5 +7,6 @@
 	"assets/signs": {"author": "project", "source": "tools/blender/models/signs.py", "license": "own"},
 	"assets/cabins": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
 	"assets/rims": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
+	"assets/fonts": {"author": "The Barlow Project Authors (Jeremy Tribby)", "source": "https://github.com/jpt/barlow, from google/fonts", "license": "SIL Open Font License 1.1, assets/fonts/OFL.txt"},
 	"addons/sbr_native": {"author": "project, with parts of Engine Simulator by Ange Yaghi", "source": "native/ (native/THIRD_PARTY.md)", "license": "own, MIT"}
 }

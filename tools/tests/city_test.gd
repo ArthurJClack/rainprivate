@@ -94,8 +94,11 @@ func _someone(me: Body) -> Residents.Life:
 
 
 func _shot(me: Body) -> void:
+	# Somebody close: whoever is far from every player loses their body again.
 	await _until(func() -> bool: return _someone(me) != null, 20.0)
 	var l := _someone(me)
+	if l != null and l.at.distance_to(me.at()) > 30.0:
+		me.put(l.at + Vector3(12, 0.2, 0))
 	check(l != null, "someone walks by")
 	if l == null:
 		return
@@ -107,7 +110,7 @@ func _shot(me: Body) -> void:
 	play.combat._land(Players.id_of(1), id, 1, l.at + Vector3.UP * 1.6, 900.0, true, false)
 	await get_tree().create_timer(2.0).timeout
 	var b: Body = play.players.strays.get(id)
-	check(b != null and b.mode == Body.Mode.DOWN, "and stays down")
+	check(b != null and b.mode == Body.Mode.DOWN, "and stays down (%s)" % ["gone" if b == null else "%s, %.0f left" % [Body.Mode.keys()[b.mode], b.health]])
 	# Everyone gone, the body is cleared, and the flat gets someone new.
 	for i in range(play.strays.list.size() - 1, -1, -1):
 		play.strays._drop(i)
@@ -133,6 +136,8 @@ func _run_over(me: Body) -> void:
 	var b: Body = play.players.strays.get(id)
 	check(b != null and b.mode == Body.Mode.DOWN, "a car knocks someone over")
 	await _until(func() -> bool: return l.mode != M.BODY, 40.0)
+	if l.mode == M.BODY:
+		note("still a body: %s, stun %.1f, at %s, %.0f m from us, v %s, floor %s, ground there %s" % [Body.Mode.keys()[b.mode], b.stun, b.at(), b.at().distance_to(me.at()), b.velocity, b.is_on_floor(), play.players.solids.want(b.at().x, b.at().z)])
 	check(l.mode == M.WALK and not play.players.strays.has(id), "they get up, run, and go on with their day (%s)" % M.keys()[l.mode])
 	await get_tree().create_timer(1.0).timeout
 	check(l.mode != M.BODY and play.combat.wounds.has(id), "hurt, but on their own feet")
