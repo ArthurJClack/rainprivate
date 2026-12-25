@@ -91,6 +91,7 @@ const Garage := preload("res://src/economy/garage.gd")
 const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
+const Feeds := preload("res://src/view/feeds.gd")
 const FAR := 600.0                 # m the crosshair reaches
 const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
 
@@ -134,6 +135,7 @@ var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
+var feeds: Feeds = null            # and what they see of us, small
 var identity: Identity = null
 var masks: Masks = null
 var clothes: Clothes = null        # who wears what
@@ -412,12 +414,24 @@ func _ready() -> void:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
 	if police != null:
 		police_hud.police = police
-		police_hud.cameras = cameras
 		police.noted.connect(police_hud.note)
 		police.noted.connect(func(what: String, _sum: int) -> void:
 			if what == "pull":
 				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
+	if cameras != null and DisplayServer.get_name() != "headless":
+		feeds = Feeds.new()
+		feeds.world = world
+		feeds.cameras = cameras
+		feeds.police = police
+		feeds.people = people
+		feeds.players = players
+		feeds.cars = cars
+		feeds.ride = phone.apps.get("ridealong") if phone != null else null
+		add_child(feeds)
+		Feeds.keep_out(cam)
+		hud.cams.setup(feeds)
+		combat.shot.connect(func(id: int, _gun: String, _from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void: feeds.knock(id, 1.0))
 	if runs != null:
 		job_hud.runs = runs
 		loads.bags.torn.connect(func(at: Vector3, sum: int) -> void:
@@ -573,6 +587,7 @@ func _process(delta: float) -> void:
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+	_tell_cams(delta, me)
 
 
 ## The phone comes out where there is a hand for it, and goes away where there isn't one any more.
@@ -593,6 +608,30 @@ func _hold_phone(delta: float, me: Body) -> void:
 	p.aside = 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
+
+
+## The cameras that have us and the crew's cams, and our plate.
+func _tell_cams(delta: float, me: Body) -> void:
+	var r := cars.mine()
+	if r != null and life != null and Controls.hit("plates") and me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r):
+		life.ask("flip")
+	if feeds == null:
+		return
+	var out := hud.pause.visible or hud.wardrobe.visible or hud.big.visible
+	if feeds.ride != null and not out:
+		if Controls.hit("feed"):
+			feeds.ride.next()
+		if Controls.hit("feed_big") and feeds.ride.watching != 0:
+			feeds.big = not feeds.big
+		hud.cams.watchers = feeds.ride.watchers.size()
+		hud.cams.mate = Phone.name_of(feeds.ride.watching)
+	feeds.on = hud.cams.visible and not out
+	feeds.night = weather.gloomy and weather.daylight < 0.35
+	feeds.wet = float(weather.values.rain)
+	feeds.update(delta, me, cam.position)
+	hud.cams.calm = police.me.heat == 0
+	hud.cams.aside = 0.0 if not hud.phone.on() else 330.0
+	hud.cams.tell(delta, r, cameras.ahead(r) if r != null else {})
 
 
 ## A tap of the mask button turns the mask or the visor, held it is a wheel of everything there is to pull over a head.
@@ -893,7 +932,7 @@ func _choose(me: Body) -> void:
 	for i in range(1, Arms.SLOTS):
 		if _talk == 0 and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
-	if Controls.hit("holster"):
+	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
 	var by := int(Controls.hit("next")) - int(Controls.hit("last"))
 	if by != 0:
@@ -1011,6 +1050,8 @@ func _doing(me: Body) -> Dictionary:
 	add.call("map", hud.big.visible)
 	add.call("phone", not hud.phone.on() and not hud.phone.shell.fresh().is_empty())
 	add.call("phone_out", hud.phone.on())
+	add.call("flipper", r != null and me.gear & Theft.Gear.FLIPPER != 0)
+	add.call("rides", feeds != null and feeds.ride != null and not feeds.ride.can.is_empty())
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
 	_hurt_car -= get_process_delta_time()
 	_pulled -= get_process_delta_time()
@@ -1207,7 +1248,7 @@ func _tell_car(delta: float, me: Body) -> void:
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
 				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")

@@ -67,6 +67,9 @@
 	"hazards": {"key": ["X"]},
 	"window": {"key": ["B"]},
 	"engine": {"key": ["Y"], "pad": [1]},
+	"plates": {"key": ["J"]},
+	"feed": {"key": ["Period"]},
+	"feed_big": {"key": ["Comma"]},
 	"siren": {"key": ["T"]},
 	"gps": {"key": ["H"]},
 	"look_back": {"mouse": [3], "pad": [8]}

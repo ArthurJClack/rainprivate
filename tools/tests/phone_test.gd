@@ -57,7 +57,7 @@ func _go() -> void:
 	play.town.set_busy(0.0)
 	var parts := OS.get_cmdline_user_args().slice(1)
 	await _wait(1.5)
-	for p: Array in [["pages", _pages], ["hands", _hands], ["way", _way], ["bank", _bank], ["swap", _swap], ["sell", _sell], ["texts", _texts], ["feed", _feed], ["scan", _scan], ["guest", _guest_calls], ["pages", _pages]]:
+	for p: Array in [["pages", _pages], ["hands", _hands], ["way", _way], ["bank", _bank], ["swap", _swap], ["sell", _sell], ["texts", _texts], ["feed", _feed], ["scan", _scan], ["ride", _ride], ["guest", _guest_calls], ["pages", _pages]]:
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -70,7 +70,7 @@ func _go() -> void:
 
 # ----------------------------------------------------------------------------------------------------------------- the pages
 func _pages() -> void:
-	check(phone.apps.size() == 8, "eight apps")
+	check(phone.apps.size() == 9, "nine apps")
 	hud.take()
 	var n := 0
 	for id: String in phone.apps:
@@ -491,7 +491,57 @@ func _guest_calls() -> void:
 	check(int(x.pages) > 35 and int(x.hours) == phone.apps.waypoint.hours.size() and int(x.hours) > 0 and int(x.bad) == 0, "every page opens there too (%d, %d bad)" % [int(x.pages), int(x.bad)])
 	check(int(x.hand) in [8, 14], "phones in hands cross the net (%d)" % int(x.hand))
 	check(app.threads.get(key, {"list": []}).list.any(func(t: Array) -> bool: return t[1] == "on my way"), "their answer is here")
+	# Their cam: they let everybody, we look, and what they send comes through the host's hands.
+	var ride: Object = phone.apps.ridealong
+	check(await _until(func() -> bool: return ride.can.has(peer), 5.0), "they let us look through their cam")
+	ride.watch(peer)
+	await _until(func() -> bool: return ride.watching == peer, 3.0)
+	var t0 := Time.get_ticks_msec()
+	while ride.stills < 3 and Time.get_ticks_msec() - t0 < 8000:
+		ride.mind(get_process_delta_time(), true)
+		await get_tree().process_frame
+	check(ride.stills >= 3 and ride.still.size() == 900, "and get their stills (%d of %d bytes)" % [ride.stills, ride.still.size()])
+	check(await _until(func() -> bool: return not ride.can.has(peer), 10.0) and ride.watching == 0, "until they take it back")
 	OS.kill(pid)
+
+
+## Who may look through whose cam. The rules alone, with a second player who is only a number.
+func _ride() -> void:
+	var app: Object = phone.apps.ridealong
+	Settings.put("cams/share", false)
+	Net.players[7] = {"name": "Sal", "link": 0, "ready": false}
+	await _wait(1.0)
+	check(not app.lets(1, 7) and not app.lets(7, 1), "nobody sees anybody's to begin with")
+	app.asked(7, "watch", [1, true])
+	check(not app._eyes.has(7), "and can't just look")
+	app.asked(1, "let", [7, true])
+	check(app.lets(1, 7) and not app.lets(7, 1), "one lets the other, not the other way round")
+	app.asked(7, "watch", [1, true])
+	check(app._eyes.get(7) == [1, true] and app.watchers == [7] and app.wanted, "now they look, and we are told")
+	app.asked(7, "watch", [7, true])
+	check(not app._eyes.has(7), "not through their own")
+	app.asked(7, "watch", [1, false])
+	check(app.watchers == [7] and not app.wanted, "from close by nothing goes over the line")
+	app.asked(1, "let", [7, false])
+	check(not app._eyes.has(7) and app.watchers.is_empty(), "taken back, it ends at once")
+	for junk: Array in [["let", 5], ["let", ["a", 1]], ["let", [99, true]], ["watch", []], ["watch", [1.5, 2]], ["all", "yes"], ["what", null]]:
+		app.asked(7, junk[0], junk[1])
+	check(not bool(app._lets[7].all) and (app._lets[7].to as Dictionary).is_empty(), "nonsense does nothing")
+	app.asked(7, "all", true)
+	check(app.can.has(7), "they let everybody")
+	app.next()
+	await _wait(0.3)
+	check(app.watching == 7, "the key takes the next one who does")
+	app._still(1, PackedByteArray([7, 0, 0, 0, 1, 2, 3]))
+	check(app.still.size() == 3 and app.stills == 1, "a picture of theirs comes in")
+	app._still(1, PackedByteArray([9, 0, 0, 0, 1, 2, 3]))
+	check(app.stills == 1, "one of somebody else doesn't")
+	await _wait(0.3)
+	app.next()
+	await _wait(0.3)
+	check(app.watching == 0, "and after the last one it is off")
+	Net.players.erase(7)
+	app._gone(7)
 
 
 func _guest() -> void:
@@ -526,7 +576,20 @@ func _guest() -> void:
 	f.store_string(JSON.stringify({"texts": (who.call().list as Array).map(func(t: Array) -> String: return t[1]), "money": phone.apps.cedar.sum, "route": route, "ads": phone.apps.swapline.ads.size(), "posts": phone.apps.puddle.feed.size(), "pages": pages, "hours": phone.apps.waypoint.hours.size(), "bad": bad, "hand": hand}))
 	f.close()
 	DirAccess.rename_absolute(OUT + ".tmp", OUT)
-	await get_tree().create_timer(15.0).timeout
+	var ride: Object = phone.apps.ridealong
+	Settings.put("cams/share", true)
+	var small := PackedByteArray()
+	small.resize(900)
+	var sent := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 25_000:
+		ride.mind(0.1, false)
+		if ride.wanted:
+			ride.send(small)
+			sent += 1
+			if sent > 25:
+				Settings.put("cams/share", false)
+		await _wait(0.1)
 	get_tree().quit()
 
 

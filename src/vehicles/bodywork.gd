@@ -121,6 +121,8 @@ func _finish(r, c: Crash) -> void:
 	var dv := c.dv.length()
 	if dv < LEAST:
 		return
+	if cars.ours(r):
+		cars.crashed(r, c.dv)
 	var way := c.dv / dv
 	var box := Dents.box_of(r.model)
 	var at := Vector3.ZERO

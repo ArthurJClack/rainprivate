@@ -14,6 +14,7 @@
 	"assault": {"grave": 3, "like": -1.0, "days": 7, "loud": 16, "scare": 14},
 	"hit_and_run": {"grave": 3, "like": -1.0, "days": 7, "loud": 40, "scare": 0},
 	"body": {"grave": 4, "like": 0, "days": 1, "loud": 0, "scare": 0},
+	"body_moved": {"grave": 4, "like": -0.9, "days": 10, "loud": 0, "scare": 16},
 	"break_in": {"grave": 2, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
 	"burglary": {"grave": 3, "like": -0.8, "days": 7, "loud": 0, "scare": 0},
 	"shoplifting": {"grave": 2, "like": -0.5, "days": 4, "loud": 0, "scare": 0},
