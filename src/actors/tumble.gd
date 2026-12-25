@@ -119,7 +119,7 @@ static func slide(b: Object, flat: Vector3) -> Vector3:
 
 ## Before someone lying moves: what a car under or against them does. True: it carries them.
 static func carried(b: Object) -> bool:
-	var on: Dictionary = Hull.under(Hull.here, b.at())
+	var on: Dictionary = Hull.under(Hull.here, b.at(), 0.25 if b._held & Cmd.B.USE != 0 and b.health > 0.0 and not b.winded else 0.06)
 	if on.is_empty():
 		return false
 	var car: Vector3 = on.vel
@@ -134,6 +134,8 @@ static func carried(b: Object) -> bool:
 		b.velocity = Vector3(flat.x, b.velocity.y, flat.z)
 		return false
 	var up: float = on.up
+	if up < -0.06 and not hangs_on(b, car):
+		return false
 	if up > 0.0:
 		# The hood comes at them like a ramp, and throws them the faster the more it does.
 		b.position.y += minf(up, 9.0 * DT)
@@ -145,6 +147,8 @@ static func carried(b: Object) -> bool:
 		b.stamina = maxf(b.stamina - DT / ARMS, 0.0)
 		b.winded = b.winded or b.stamina <= 0.0
 		b._rest = 0.0
+		if up <= 0.0:                  # arms pull them down to it over every bump
+			b.velocity.y = car.y + up * 12.0
 	if car.length() < 1.0 and b.health > 0.0:
 		with += (on.side as Vector3) * OFF
 	flat = flat.move_toward(with, (DRAG + (HOLDS * (0.35 + 0.65 * b.stamina) if hangs else 0.0)) * DT)
@@ -161,7 +165,7 @@ static func hangs_on(b: Object, car: Vector3) -> bool:
 static func could_hang(b: Object) -> bool:
 	if b.mode != b.Mode.DOWN or b.health <= 0.0 or b.winded:
 		return false
-	var on: Dictionary = Hull.under(Hull.here, b.at())
+	var on: Dictionary = Hull.under(Hull.here, b.at(), 0.25)
 	return on.has("up") and (on.vel as Vector3).length() > MOVES
 
 

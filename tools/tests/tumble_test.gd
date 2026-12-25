@@ -453,7 +453,7 @@ func _hanging_on() -> void:
 				r.car.linear_velocity = Vector3(15.0, r.car.linear_velocity.y, -12.0)
 				r.car.angular_velocity = Vector3.ZERO
 				await _steps(1)
-			check(not Tumble.hangs_on(me, r.vel) and me.winded, "until the arms give out")
+			check(not Tumble.hangs_on(me, r.vel) and me.winded, "until the arms give out (%.3f, %s, %s, %s)" % [me.stamina, me.winded, M.keys()[me.mode], me.at() - r.at])
 		cars.remove(r.id)
 		await _steps(90)
 	check(int(lasted[true]) > 200 and int(lasted[false]) < int(lasted[true]), "without that it shakes us off (%s steps)" % [lasted])
