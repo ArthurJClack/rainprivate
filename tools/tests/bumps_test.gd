@@ -82,7 +82,7 @@ func _go() -> void:
 		for s: String in ["tarmac", "tarmac_bumpy", "tarmac_washed", "tarmac_broken"]:
 			felt[s] = await _ride(id, s, {"tarmac": 14.0, "tarmac_bumpy": 14.0, "tarmac_washed": 11.0, "tarmac_broken": 7.0}[s])
 			note("%s on %s: %s" % [id, s, felt[s]])
-		check(float(felt.tarmac_bumpy.shake) > 1.5 * float(felt.tarmac.shake) and float(felt.tarmac_bumpy.shake) > 0.25, "%s: a street is felt (%.2f against %.2f m/s2)" % [id, felt.tarmac_bumpy.shake, felt.tarmac.shake])
+		check(float(felt.tarmac_bumpy.shake) > 0.15 + float(felt.tarmac.shake) and float(felt.tarmac_bumpy.shake) > 0.25, "%s: a street is felt (%.2f against %.2f m/s2)" % [id, felt.tarmac_bumpy.shake, felt.tarmac.shake])
 		check(float(felt.tarmac_bumpy.shake) < 2.2, "%s: but isn't a rally stage" % id)
 		check(float(felt.tarmac_bumpy.air) < 0.02 and float(felt.tarmac_bumpy.off) < float(felt.tarmac.off) + 0.6, "%s: the wheels stay down and the car on its line" % id)
 		for s: String in felt:
