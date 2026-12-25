@@ -8,6 +8,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Mats := preload("res://src/view/materials.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Person := preload("res://src/view/person.gd")
+const Crowd := preload("res://src/view/crowd.gd")
 const Body := preload("res://src/actors/body.gd")
 const Sounds := preload("res://src/view/drawbridge_view.gd")
 const Sea := preload("res://src/world/sea.gd")
@@ -16,7 +17,6 @@ const Cost := preload("res://src/core/cost.gd")
 const FAR := 1400.0                # m
 const NEAR := 90.0                 # m where one can tell who is in there
 const QUAY := 3.74
-const ID := 1 << 40                # of the first one inside: ids nobody else has
 const SEATS := 6                   # on each side
 const WHITE := Color(0.62, 0.62, 0.57)
 const HULL := Color(0.03, 0.12, 0.16)
@@ -37,6 +37,7 @@ var world: Origin
 var boats: Boats
 var sea: SeaView
 var _looks: Array[Look] = []
+var _inside := Crowd.new()         # not among the others: they are only a picture
 var _trail := ImmediateMesh.new()
 var _foam := StandardMaterial3D.new()
 var _boards: Array = []            # [z of the dock, node, labels]
@@ -46,6 +47,10 @@ var _slow := 0.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_inside)
+	world.shifted.connect(func(by: Vector3) -> void:
+		position = Vector3.ZERO        # everything in here is placed every frame
+		_inside.shift(by))
 	var hum := Sounds._hum()
 	var horn := Sounds._horn()
 	for b in Boats.fleet:
@@ -327,6 +332,9 @@ func _process(delta: float) -> void:
 			_wake(b, v)
 		_party(l, away, int(c.leg))
 	_trails()
+	_inside.begin(delta, cam)
+	_fill()
+	_inside.finish()
 	_slow -= delta
 	if _slow <= 0.0:
 		_slow = 0.5
@@ -401,8 +409,8 @@ static func _party(l: Look, away: float, leg: int) -> void:
 		l.party = hash([l.boat.k, leg, int(Clock.game_s / 3600.0)])
 
 
-## From src/view/people.gd, every frame: who steers, and who sits inside.
-func fill(crowd: Node) -> void:
+## Who steers, and who sits inside.
+func _fill() -> void:
 	for l in _looks:
 		var b := l.boat
 		if _eye.distance_to(b.xf.origin) > NEAR:
@@ -410,8 +418,8 @@ func fill(crowd: Node) -> void:
 		var xf := l.boat.hull.get_global_transform_interpolated()
 		var yaw := b.flat.basis.get_euler().y
 		var ahead := atan2(-b.vel.x, -b.vel.z) if b.vel.length() > 0.5 else PI * 0.5      # out again the way it came in
-		var first := ID + b.k * 1000
-		_show(crowd, first, xf * Vector3(0, Boats.DECK + Boats.CABIN.y + 0.14, 0), ahead, Body.Mode.GROUND)
+		var first := 1 + b.k * 1000
+		_show(first, xf * Vector3(0, Boats.DECK + Boats.CABIN.y + 0.14, 0), ahead, Body.Mode.GROUND)
 		var r := RandomNumberGenerator.new()
 		r.seed = l.party
 		var full := r.randf_range(0.2, 0.75)
@@ -422,13 +430,13 @@ func fill(crowd: Node) -> void:
 				continue
 			var s := -1.0 if i < SEATS else 1.0
 			var at := Vector3(s * 1.5, Boats.DECK, -3.5 + (i % SEATS) * 1.4 + r.randf_range(-0.15, 0.15))
-			_show(crowd, first + who, xf * at, yaw + s * PI * 0.5, Body.Mode.REST, [0, 0, 8, 0][r.randi() % 4])
+			_show(first + who, xf * at, yaw + s * PI * 0.5, Body.Mode.REST, [0, 0, 8, 0][r.randi() % 4])
 
 
-static func _show(crowd: Node, id: int, at: Vector3, yaw: float, mode: int, gesture: int = 0) -> void:
-	crowd.call(&"show_one", id, {"at": at, "yaw": yaw, "look_yaw": yaw, "pitch": 0.0, "vel": Vector3.ZERO, "mode": mode, "stance": 0, "aiming": false,
+func _show(id: int, at: Vector3, yaw: float, mode: int, gesture: int = 0) -> void:
+	_inside.show_one(id, {"at": at, "yaw": yaw, "look_yaw": yaw, "pitch": 0.0, "vel": Vector3.ZERO, "mode": mode, "stance": 0, "aiming": false,
 		"high": false, "stun": false, "gesture": gesture, "way": 1.0, "under": false, "gun": "", "raised": false, "loading": false, "carry": false, "lean": false}, _wears)
 
 
 static func _wears(id: int) -> Dictionary:
-	return Person.outfit(int(id - ID) * 13 + 5)
+	return Person.outfit(id * 13 + 5)

@@ -403,7 +403,7 @@ func _remember(_dt: float) -> void:
 		var b: Body = people[id]
 		if not wounds.has(id):
 			wounds[id] = Wounds.new()
-		targets.put(id, Clock.tick_count, b.at(), b.yaw, Targets.shape_of(b.mode, b.stance))
+		targets.put(id, Clock.tick_count, b.at_tick(Clock.tick_count), b.yaw, Targets.shape_of(b.mode, b.stance))
 	if range_ != null:
 		for id: int in range_.dummies:
 			var d: Dictionary = range_.dummies[id]

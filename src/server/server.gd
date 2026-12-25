@@ -212,6 +212,8 @@ func _park(n: int) -> void:
 	if b.mode == Body.Mode.RIDE and d.cars.rows.has(b.ride):
 		c.car = b.ride
 		at = (d.cars.place(b.ride, b.spot, 0.0).at as Vector3) + Vector3.UP * 0.05       # beside it
+	if b.aboard != 0:
+		at = d.boats.ashore(at)
 	c.at = at
 	c.yaw = b.yaw
 	c.stamina = b.stamina

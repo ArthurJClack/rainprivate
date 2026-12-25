@@ -232,7 +232,6 @@ var chase := Chase.new()
 var prompts := hud.prompts
 var car_hud := hud.car
 var _riding := false
-var _boats_view: BoatsView = null
 var _deck: Array = [null, 0.0]     # the boat we were on a frame ago, and which way it lay
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
@@ -277,7 +276,6 @@ func _ready() -> void:
 		view.boats = boats
 		view.sea = sea
 		world.add_child(view)
-		_boats_view = view
 	if not bridges.spans.is_empty():
 		var spans := DrawbridgeView.new()
 		spans.world = world
@@ -686,7 +684,6 @@ func _process(delta: float) -> void:
 	rooms.update(cam.position)
 	if loads != null:
 		cargo.update()
-	people.extras = _boats_view
 	_turn_with(me)
 	people.update(delta)
 	if speech != null:

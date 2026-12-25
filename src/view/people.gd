@@ -40,7 +40,6 @@ var crowd := Crowd.new()
 var dogs := Dogs.new()
 var shown: Dictionary:              # person id -> Person, those near enough to be one
 	get: return crowd.near
-var extras: Object = null          # who is in the cabins of the boats: src/view/boats_view.gd
 var _at: Dictionary = {}           # person id -> [where, yaw, the boat that is on or null], smoothed
 var _drove: Dictionary = {}        # car id -> ms its driver was last at the wheel
 
@@ -91,8 +90,6 @@ func update(delta: float) -> void:
 	for id: int in Game.people.ids():
 		if id != my_id:
 			_other(id, tick, delta)
-	if extras != null:
-		extras.call(&"fill", crowd)
 	dogs.finish(delta, func(id: int) -> bool: return shown.has(id))
 	if fleet != null:
 		_drivers()
@@ -238,6 +235,12 @@ static func _on_back(b: Body, gun: String) -> PackedByteArray:
 
 static func _shown(gun: String) -> String:
 	return gun if gun != "fists" else ""
+
+
+## Where somebody is drawn who isn't us: in here, on a boat too.
+func where(id: int) -> Vector3:
+	var a: Array = _at[id]
+	return a[0] if a[2] == null else (a[2] as Boats.Boat).hull.get_global_transform_interpolated() * (a[0] as Vector3)
 
 
 func _other(id: int, tick: float, delta: float) -> void:

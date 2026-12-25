@@ -240,6 +240,18 @@ static func holds(at: Vector3) -> bool:
 	return absf(at.x) < HALF.x + 0.1 and absf(at.z) < HALF.y + 0.1 and at.y > 0.35 and at.y < 8.5
 
 
+## The middle of the nearest float: for whoever leaves the game on board, and comes back when it has long sailed.
+func ashore(p: Vector3) -> Vector3:
+	var out := p
+	var least := INF
+	for z: float in row.stops:
+		var d := dock(z)
+		if d != null and absf(d.mid.z - p.z) < least:
+			least = absf(d.mid.z - p.z)
+			out = Vector3(d.mid.x, d.y + 0.1, d.mid.z)
+	return out
+
+
 ## The boat somebody is on, by its number, or null.
 static func of(aboard: int) -> Boat:
 	return fleet[aboard - 1] if aboard > 0 and aboard <= fleet.size() else null

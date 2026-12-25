@@ -292,7 +292,7 @@ func _share(_dt: float) -> void:
 		return
 	for peer: int in bodies:
 		var b: Body = bodies[peer]
-		var at := b.at()
+		var at := b.at_tick(Clock.tick_count)
 		var x := looks(b)
 		var id := id_of(peer)
 		if Game.people.has(id):

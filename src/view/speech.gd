@@ -69,7 +69,7 @@ func update(delta: float, eye: Vector3) -> void:
 
 func _put(id: int, l: Label3D) -> void:
 	if people._at.has(id):
-		l.position = (people._at[id][0] as Vector3) + Vector3.UP * 2.0
+		l.position = people.where(id) + Vector3.UP * 2.0
 		return
 	var seat: Vector3 = Models.seats((fleet.cars.rows[id] as Fleet.Cars.Row).model)[0].at
 	var xf := fleet.drawn(id)

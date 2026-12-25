@@ -202,9 +202,23 @@ func _in(p: Vector3) -> Vector3:
 
 ## Over the ground, whatever we stand on.
 func speed() -> Vector3:
-	var b := Boats.of(aboard)
-	var v := velocity + (b.vel_at(at()) if b != null else Vector3.ZERO)
+	var v := velocity + drift()
 	return v if v.length() > 0.15 else Vector3.ZERO
+
+
+## Where we are when the clock says so: on a boat that isn't quite where the last step left it.
+func at_tick(tick: float) -> Vector3:
+	var b := Boats.of(aboard)
+	if b == null:
+		return at()
+	var p := (Boats.pose(b.k, tick)[0] as Transform3D) * (b.flat.affine_inverse() * at())
+	return Vector3(p.x, position.y, p.z)
+
+
+## m/s of the deck under us.
+func drift() -> Vector3:
+	var b := Boats.of(aboard)
+	return b.vel_at(at()) if b != null else Vector3.ZERO
 
 
 ## The deck under us has moved.
