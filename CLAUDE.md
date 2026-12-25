@@ -77,4 +77,6 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/systems/dash.md; test `dash`).
 2.20 cash: pockets that fill up, cash machines, what is lost when busted or dead, hot goods and fences, a crew account, stakes (docs/systems/cash.md; test `cash`; `Cash.hot(name)`, `Wallet.room(peer)`).
 Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).
+Car physics on top (docs/systems/cars.md): automatics that think (`car/auto_box.gd`, data/vehicles/gearboxes.json; test `auto_box`), slipstream.
+Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.md; tests `towing`, `towing_net`; `tools/shots/towing.tscn`, `trailers.tscn`; `Models.trailer(id)`, `Row.tows/pulled/decked`, `cars.towing.train(r)`; `Models.bare(id)` = no cabin: a bike or a trailer).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

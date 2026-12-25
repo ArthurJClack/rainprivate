@@ -45,7 +45,7 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	if _idle > HOLD and (speed > 2.0 or first):
 		var k: float = e.call(3.2 if first else 1.2 + minf(speed * 0.12, 2.4))
 		controls.yaw = lerp_angle(controls.yaw, way, k)
-		controls.pitch = lerpf(controls.pitch, -0.04 if first else -0.17, k)
+		controls.pitch = lerpf(controls.pitch, -0.04 if first else -0.17 - minf(_tail * 0.014, 0.14), k)
 	_aim = Vector2(controls.yaw, controls.pitch)
 	cam.blend = 1.0 if first else 0.0
 	cam.shake *= exp(-9.0 * delta)
@@ -81,8 +81,8 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 		pivot = pivot.lerp(Vector3(by.x, pivot.y - 0.1, by.z), out)
 	cam.basis = Basis(Vector3.UP, controls.yaw + (PI if back else 0.0)) * Basis(Vector3.RIGHT, controls.pitch) * wobble
 	_tail = lerpf(_tail, tail, e.call(1.5))
-	pivot.y += _tail * 0.09
-	var want := lerpf(long * 0.62 + _tail * 0.95 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)
+	pivot.y += _tail * 0.11
+	var want := lerpf(long * 0.62 + _tail * 1.3 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)
 	var room := cam._clear(pivot, cam.basis.z * want).length()
 	_far = room if room < _far or _far == 0.0 else lerpf(_far, room, e.call(4.0 + 8.0 * out))
 	cam.position = pivot + cam.basis.z * _far
