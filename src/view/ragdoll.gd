@@ -48,6 +48,7 @@ var alive := false                 # they do something about it: src/view/reflex
 var wound := -1                    # the zone that hurts, src/combat/targets.gd
 var lying := 0.0                   # s the trunk has been on something
 var own := 0.0                     # nobody flails like the next one
+var held := Vector3.INF            # somebody has them under the arms: where those hands are
 var _near: Array = []              # those of the hulls close enough to matter
 var _was := PackedVector3Array()
 var _wants := PackedVector3Array() # the pose it still tries to hold, in the trunk's space
@@ -107,6 +108,10 @@ func shift(by: Vector3) -> void:
 
 ## root: the body's feet. Runs as many whole steps as the time takes.
 func update(delta: float, space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
+	if held != Vector3.INF:
+		asleep = false
+		_calm = 0.0
+		age = clampf(age, 0.5, 2.0)
 	_near.clear()
 	for h: Array in hulls:
 		if (h[0] as Transform3D).origin.distance_squared_to(p[0]) < 36.0:
@@ -157,6 +162,10 @@ func _step(space: PhysicsDirectSpaceState3D, root: Vector3) -> void:
 	_start = _was.duplicate()
 	for i in COUNT:
 		_ahead(space, i)
+	if held != Vector3.INF:
+		var across := trunk().x * Vector3(0.17, 0.0, 0.17)
+		p[P.SH_L] += ((held - across - p[P.SH_L]) * 0.35).limit_length(0.07)
+		p[P.SH_R] += ((held + across - p[P.SH_R]) * 0.35).limit_length(0.07)
 	var power := 1.0 - age / _hold
 	if power > 0.0:
 		var t := trunk()

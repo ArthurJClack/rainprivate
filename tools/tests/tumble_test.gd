@@ -13,6 +13,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Hull := preload("res://src/vehicles/hull.gd")
 const Props := preload("res://src/props/props.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Haul := preload("res://src/actors/haul.gd")
 const Jostle := preload("res://src/actors/jostle.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Under := preload("res://src/world/underfoot.gd")
@@ -24,6 +25,7 @@ var cars: Cars
 var props: Props
 var combat: Combat
 var jostle: Jostle
+var haul: Haul
 var cmd := Cmd.new()
 var others: Array[Body] = []
 var seen: Array = []               # what modes the first of them, or we, went through
@@ -113,6 +115,9 @@ func _go() -> void:
 	jostle = Jostle.new()
 	jostle.setup(players, combat, props)
 	add_child(jostle)
+	haul = Haul.new()
+	haul.setup(world, players)
+	add_child(haul)
 	cars.ran_over.connect(combat.run_over)
 	cars.came_off.connect(combat.came_off)
 	await _steps(20)
@@ -121,6 +126,7 @@ func _go() -> void:
 	await _people()
 	await _things()
 	await _through_glass()
+	await _dragging()
 	note("what happened: %s; %.3f ms" % [jostle.hits, preload("res://src/core/cost.gd").avg(&"jostle")])
 	done("TUMBLE")
 
@@ -323,3 +329,59 @@ func _through_glass() -> void:
 			await _steps(100)
 		cars.remove(r.id)
 		await _steps(20)
+
+
+func _dragging() -> void:
+	var me := players.mine()
+	_box(Vector3(120, 0.075, -8), Vector3(8, 0.15, 6))         # a sidewalk
+	me.put(Vector3(120, 0.05, 1.0))
+	me.yaw = 0.0
+	cmd = Cmd.new()
+	var id := _someone(Vector3(120, 0.05, 0))
+	var b: Body = players.strays[id]
+	await _steps(10)
+	me.offers = Callable()             # no guns lie about here
+	check(me.drags == 0 and haul.near(me) == 0, "nobody drags people who stand")
+	combat.strike(id, 1, b.at() + Vector3.UP * 1.3, 200.0, 0)
+	await _steps(60)
+	me.put(b.at() + Vector3(0, 0.05, 1.0))
+	me.yaw = 0.0
+	await _steps(10)
+	check(me.prompt() == "DRAG", "the dead one can be (%s)" % me.prompt())
+	cmd.buttons = Cmd.B.USE
+	await _steps(3)
+	cmd.buttons = 0
+	check(me.drags == id, "by the arms")
+	var twin := Body.new()
+	twin.world = world
+	world.add_child(twin)
+	check(twin.restore(me.snapshot()) and twin.drags == id, "it is part of the state")
+	twin.queue_free()
+	var from := b.at()
+	var mine := me.at()
+	cmd.move = Vector2(0, -1)
+	await _steps(120)
+	var far := b.at().distance_to(from)
+	check(far > 2.0 and far < 3.4 and me.at().distance_to(mine) > 2.2, "%.2f m in two seconds" % far)
+	check(b.at().distance_to(me.at()) < 1.4 and me.forward().z < -0.9, "backwards, %.2f m apart" % b.at().distance_to(me.at()))
+	cmd.move = Vector2(1, 0)
+	await _steps(120)
+	check(b.at().distance_to(me.at()) < 1.6 and me.drags == id, "round a corner (%.2f m)" % b.at().distance_to(me.at()))
+	# Up a curb: the one who drags first, then the other.
+	me.put(Vector3(120, 0.05, -4.2))
+	b.put(Vector3(120, 0.05, -3.3))
+	me.yaw = PI
+	cmd.move = Vector2(0, 1)
+	await _steps(200)
+	check(me.at().y > 0.1 and b.at().y > 0.1 and me.drags == id, "up a curb (%.2f, %.2f)" % [me.at().y, b.at().y])
+	cmd.move = Vector2.ZERO
+	await _steps(2)
+	cmd.buttons = Cmd.B.USE
+	await _steps(3)
+	cmd.buttons = 0
+	check(me.drags == 0 and me.mode == M.GROUND, "and lets go")
+	var there := b.at()
+	cmd.move = Vector2(0, 1)
+	await _steps(60)
+	check(b.at().distance_to(there) < 0.5, "they stay there (%.2f m)" % b.at().distance_to(there))
+	cmd = Cmd.new()

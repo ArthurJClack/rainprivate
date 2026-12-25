@@ -70,6 +70,7 @@ func update(delta: float) -> void:
 	var my_id := Players.id_of(Net.my_peer())
 	crowd.begin(delta, get_viewport().get_camera_3d())
 	_cars_about(get_viewport().get_camera_3d())
+	_in_tow()
 	dogs.begin()
 	if me != null:
 		var look := look_of(me, me.get_global_transform_interpolated().origin + players.slip)
@@ -92,6 +93,21 @@ func update(delta: float) -> void:
 	for id: int in crowd.finish():
 		_at.erase(id)
 	Cost.end(&"people", t0)
+
+
+## Whoever is dragged hangs in the hands of whoever does it.
+func _in_tow() -> void:
+	for p: Person in shown.values():
+		p.held = Vector3.INF
+	for p: Person in shown.values():
+		if not p.hauls:
+			continue
+		var who: Person = null
+		for o: Person in shown.values():
+			if o.doll != null and o.position.distance_to(p.position) < (2.0 if who == null else who.position.distance_to(p.position)):
+				who = o
+		if who != null:
+			who.held = p.global_transform * Vector3(0.0, 0.46, -0.62)
 
 
 ## What those who fall may land on, as it is drawn this frame.
@@ -188,7 +204,7 @@ func try_on(wear: PackedByteArray) -> void:
 
 static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
-		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0), "under": b.at().y < Body.FLOAT - 0.35,
+		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0) if b.drags == 0 else Players.HAULS / 255.0, "under": b.at().y < Body.FLOAT - 0.35,
 		"gun": _shown(b.arms.gun()), "back": b.back, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
 		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
 

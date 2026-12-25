@@ -28,9 +28,17 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 - Bullets, blasts and cars move those who lie there already (`poke`).
 - The ragdoll never says where someone is, the body does. It is at most 0.22 m away from it.
 
+**Dragging** (`src/actors/haul.gd`)
+- The use button in front of anybody who lies there takes them by the arms (`Body.drags`, part of the state). Backwards at 1.45 m/s, SPRINT hurries,
+  up a curb and round corners. The button again, a jump, aiming or 2.3 m between the two lets go. No hand is left for a gun.
+- The dead stay where they were dragged to: `strays.gd` moves their row. Whoever sees it takes it for what it is (deed `body_moved`).
+
+**What still hurts** (`person.gd`, `_sore`): a hit that takes 18 health is felt for up to a minute: a limp, an arm held still, a hand on the belly. Each screen
+does that for itself. The limp and the plaster of docs/systems/lifecycle.md are the same poses, and stay for days.
+
 **Cost**: `Jostle` under 0.1 ms, 0.12 ms per falling body per step, 24 at a time.
 
-**Not here**: ragdolls don't push loose things, dragging a body, limping.
+**Not here**: ragdolls don't push loose things; the dead don't go into a trunk yet.
 
-Tests: `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, that a replay agrees), `ragdoll`.
+Tests: `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, that a replay agrees), `ragdoll`.
 Pictures: `tools/shots/tumble.tscn` on the small map, build/shots/tumble_*.png.

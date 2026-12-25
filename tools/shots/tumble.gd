@@ -3,13 +3,13 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
 var eye := Vector3.ZERO            # from who it watches
 var who: Body = null
-var n := 0
+var n := OS.get_process_id() % 100000      # the dead of the last run still lie there
 
 
 func _go() -> void:
@@ -161,4 +161,64 @@ func _drop() -> void:
 
 
 func _glass() -> void:
-	pass
+	var r: Cars.Row = play.cars.add("plover", 2, AT + Vector3(0, 0.45, 12), 0.0)
+	r.keep = true
+	var wall: Cars.Row = play.cars.add("packmule", 1, AT + Vector3(0, 0.6, -4), PI * 0.5)
+	wall.keep = true
+	await _steps(30)
+	me.put(r.at + Vector3(-1.6, 0.0, 0.0))
+	await _steps(5)
+	me._get_in(r.id, 0, 1.0)
+	await _steps(5)
+	who = me
+	eye = Vector3(1.5, 2.6, 6.5)
+	r.car.wake()
+	r.car.linear_velocity = Vector3(0, 0, -27.0)
+	for i in 120:
+		await _steps(1)
+		if me.mode == Body.Mode.DOWN:
+			break
+	await _sheet("glass", [1, 5, 10, 16, 24, 34, 50, 80])
+	play.cars.remove(r.id)
+	play.cars.remove(wall.id)
+	me.rise()
+	me.put(AT + Vector3(-9, 0.2, 0))
+	await _steps(5)
+
+
+func _drag() -> void:
+	var id := _someone(AT + Vector3(0, 0, -2), 0.0)
+	var b: Body = play.players.strays[id]
+	await _steps(20)
+	play.combat.strike(id, 1, b.at() + Vector3.UP * 1.3, 200.0, 0)
+	await _steps(70)
+	me.put(b.at() + Vector3(0, 0.1, 1.0))
+	me.yaw = 0.0
+	await _steps(10)
+	who = me
+	eye = Vector3(3.6, 1.1, 0.4)
+	cmd = Cmd.new()
+	cmd.buttons = Cmd.B.USE
+	await _steps(3)
+	cmd.buttons = 0
+	print("drags ", me.drags, " ", me.prompt())
+	cmd.move = Vector2(0, -1)
+	await _sheet("drag", [6, 14, 26, 40, 60, 80, 110, 140])
+	cmd = Cmd.new()
+	me.drags = 0
+	me.put(AT + Vector3(-9, 0.2, 0))
+
+
+func _limp() -> void:
+	var id := _someone(AT + Vector3(0, 0, 3), 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.4, 1.1, -0.8)
+	await _steps(20)
+	play.guns._from[1] = AT + Vector3(0, 1.4, -10)
+	play.combat.strike(id, 6, who.at() + Vector3.UP * 0.5, 22.0, 1)
+	play.strays.lead(id, func(_b: Body) -> Cmd:
+		var c := Cmd.new()
+		c.move = Vector2(0, 1)
+		c.buttons = Cmd.B.WALK
+		return c, Callable())
+	await _sheet("limp", [130, 142, 154, 166, 178, 190, 202, 214])

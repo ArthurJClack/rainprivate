@@ -73,5 +73,5 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.17 hospitals, jail, death, newcomers, visitors (docs/systems/lifecycle.md; test `lifecycle`; `residents.send_away(l, why, until)`; slots from `folk.locals` on are visitors).
 2.18 who people are: bodies, hair, walks, habits, taste, voices, minds, life stories, dogs (docs/systems/generator.md; test `generator`; everything comes out of `one.n` through src/pop/generator.gd, `Gen.told` holds age and salt).
 2.19 store security: three tiers, back doors with pins, codes, wires, recorders, safes, guards, shoplifting, the Jotter app (docs/systems/store_security.md; test `store`; `StoreRules.tier/has`, `Room.spot([x, z])` knows the stairs).
-Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Hull.here`).
+Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.
