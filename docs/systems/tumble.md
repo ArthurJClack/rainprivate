@@ -11,6 +11,10 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 **Cars** (`src/vehicles/hull.gd` is where the sheet metal is)
 - `Tumble.hit_by_car`: a hood lower than 0.9 m goes under whoever it hits, so they come up over it, the windshield and the roof. A van takes them along.
 - Lying on a car they are carried with it (`Tumble.carried`), slide with braking and turning, and roll off one that stands if they are alive.
+- Alive and with USE held they hang on (`Tumble.hangs_on`): twice the grip, for 13 s of stamina, less as the arms tire. Hard braking, a swerve or a crash
+  still throws them off. Two in three of the city's people do it by themselves. Whoever lands on a car that drives goes flat on it (`aboard`), so one can
+  jump onto a passing car and ride along. The button shows only while there is something to hold.
+- Whoever comes down on a car leaves a dent there (`Jostle._lands`), and the glass suffers.
 - Under 4.4 m/s a bumper only makes people stagger.
 - A crash that stops the car by more than 17 m/s or so throws people out through the glass (`cars.crashed`, why `"glass"`). They start on the hood with the car's speed.
 - `Hull.here` is this step's cars, set by cars.gd. Bodies read it, nobody else should need to.
@@ -18,6 +22,7 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 **People and things** (`src/actors/jostle.gd`, host only)
 - Sprinting into someone makes them stumble, from behind they go down, a jump is a tackle and takes both.
 - Somebody thrown bowls others over. Things with some speed on them (crates, cans, cones) trip and bruise; cardboard doesn't.
+- A hard landing makes what stands about there jump, and breaks what is light (`_thump`).
 - People don't stand inside each other: whoever nobody plays gives way.
 - `barged(id, by)` tells tempers.gd, which decides whether they mind.
 
@@ -47,8 +52,6 @@ shakes when a landing or a wall takes the speed away.
 does that for itself. The limp and the plaster of docs/systems/lifecycle.md are the same poses, and stay for days.
 
 **Cost**: `Jostle` under 0.1 ms, 0.12 ms per falling body per step, 24 at a time.
-
-**Not here**: ragdolls don't push loose things (the body under them does).
 
 Tests: `persist` (part trunk), `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, that a replay agrees), `ragdoll`.
 Pictures: `tools/shots/tumble.tscn` on the small map, build/shots/tumble_*.png.

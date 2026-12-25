@@ -16,6 +16,7 @@
 		["KICK IN, OR HOLD*", "Kick In / Pick"],
 		["PICKING IT*", "Pick"],
 		["UNLOCK IT", "Unlock"],
+		["HOLD ON", "Hold On"],
 		["LET GO ON THE GREEN", "", "hands"],
 		["GOING THROUGH THEIR POCKETS", "", "hands"],
 		["GO THROUGH THEIR POCKETS", "Search"],
