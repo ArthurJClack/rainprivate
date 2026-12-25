@@ -110,6 +110,9 @@ func _walk() -> void:
 	var free := await _sprint()
 	me.put(AT)
 	var l := loads.make("duffel", AT + Vector3(0, 0.1, -0.8), 0.0)
+	for k in 3:
+		await get_tree().process_frame
+	check(play.things.by_id.duffel.slot.has(l.n), "a bag is drawn the moment it is there")
 	check(bags.put_in(l, "brick", 12) == 12, "30 kg of stones")
 	await _wait(0.6)
 	cmd.yaw = 0.0

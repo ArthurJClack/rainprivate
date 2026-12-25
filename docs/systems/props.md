@@ -27,3 +27,7 @@ Not here yet: shop windows, fences, vending machines, payphones and doors (they 
 
 **Spares**: `setup(..., more)` takes rows that stand nowhere until `lay(i, at, yaw)` puts one into the world; `take_away(i)` removes it (`F.AWAY`).
 They are never tidied up by age. Smuggled cases are these (docs/systems/smuggling.md).
+
+A part of a prop is a box unless its row ends in `round` (src/view/soft_box.gd): a number takes that many m off every edge (cushions, trash
+bags), `["y", 0.28]` only off the edges along y (barrels, bottles, a duffel along x). What comes, goes or breaks is drawn anew the next
+frame (`Props.changed`, `Things._news`); everything else gets a look in turn, one kind a frame.

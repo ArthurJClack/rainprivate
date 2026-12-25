@@ -84,7 +84,7 @@ void fragment() {
 	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
 		float r = vnoise(UV * vec2(9.0, 34.0) + 3.0);
 		c = mix(c, c * 1.6 + 0.02, smoothstep(0.90 - torn * 0.2, 0.93 - torn * 0.2, r) * cloth);
-		c = mix(c, vec3(0.006), smoothstep(0.93 - torn * 0.2, 0.95 - torn * 0.2, r) * cloth);
+		c = mix(c, c * 0.16 + vec3(0.030, 0.020, 0.014), smoothstep(0.93 - torn * 0.2, 0.95 - torn * 0.2, r) * cloth);
 	}
 	float fresh = 0.0;
 	if (hurt.x > 0.01) {                 // soaked through from where it went in, and further down than up

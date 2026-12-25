@@ -97,6 +97,7 @@ func _streets() -> void:
 	var g: Graph = Graph.from_data(_places().roads)
 	check(Streets.street(g, Vector3(-70, 5, 70)) == "1st Avenue", "1st Avenue is 1st Avenue (%s)" % Streets.street(g, Vector3(-70, 5, 70)))
 	var corner := Streets.place(g, Vector3(-68, 5, 278))
+	check(Look.words("4 UNTAXED SMOKES TO 1ST AND JUNIPER") == "4 untaxed smokes to 1st and Juniper", "streets keep their capital: %s" % Look.words("4 UNTAXED SMOKES TO 1ST AND JUNIPER"))
 	check(corner.begins_with("1st Avenue and ") or corner.ends_with(" and 1st Avenue"), "a corner has two names (%s)" % corner)
 	check(Streets.place(g, Vector3(-70, 5, 205)).contains(" near "), "between two corners it is near one (%s)" % Streets.place(g, Vector3(-70, 5, 205)))
 	check(Streets.street(g, Vector3(-3000, 0, 0)) == "", "the open sea has no address")
