@@ -258,11 +258,11 @@ static func _kit(which: String) -> Array:
 			_parts["bloom%d" % k] = _leaves(func(m: Merge) -> void:
 				_ball(m, Vector3(0, 0.34, 0), 0.47, DEEP, 3.0)
 				_tufts(m, Vector3(0, 0.32, 0), 0.46, LEAF, 11)
-				for i in 9:                # the flowers sit on it
+				for i in 11:               # the flowers sit on it
 					var a := i * 2.4
-					var up := 0.25 + 0.6 * fposmod(i * 0.618, 1.0)
+					var up := 0.15 + 0.95 * fposmod(i * 0.618, 1.0)
 					var out := Vector3(cos(a) * cos(up), sin(up) * 0.9, sin(a) * cos(up))
-					_petal(m, Vector3(0, 0.34, 0) + out * 0.53, out, BLOOM[k]))
+					_flower(m, Vector3(0, 0.34, 0) + out * (0.53 + 0.05 * fposmod(i * 0.37, 1.0)), out.normalized(), BLOOM[k] * lerpf(0.7, 1.25, fposmod(i * 0.77, 1.0)), 0.048 + 0.022 * fposmod(i * 0.29, 1.0), a))
 	return _parts[which]
 
 
@@ -304,10 +304,16 @@ static func _ball(m: Merge, at: Vector3, size: float, c: Color, salt: float) -> 
 				m.quad(&"foliage", C.ALWAYS, p, none, shade)
 
 
-static func _petal(m: Merge, at: Vector3, out: Vector3, c: Color) -> void:
-	var u := out.cross(Vector3.UP).normalized() * 0.075
-	var v := u.cross(out).normalized() * 0.075
-	m.quad(&"foliage", C.ALWAYS, [at + u + v, at + u - v, at - u - v, at - u + v] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], c)
+## Five petals, open to `out`.
+static func _flower(m: Merge, at: Vector3, out: Vector3, c: Color, size: float, turn: float) -> void:
+	var u := out.cross(Vector3(0.1, 1.0, 0.05)).normalized().rotated(out, turn)
+	var v := out.cross(u)
+	for i in 5:
+		var a := TAU * i / 5.0
+		var rim: Array[Vector3] = []
+		for s: float in [-0.52, 0.52]:
+			rim.append(at + (u * cos(a + s) + v * sin(a + s)) * size + out * size * 0.35)
+		m.tri(&"foliage", C.ALWAYS, [at, rim[0], rim[1]] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], c * (1.0 if i % 2 == 0 else 0.86))
 
 
 ## A meter of hedge, a meter high: a box whose shoulders are cut.

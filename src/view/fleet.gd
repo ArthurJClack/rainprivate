@@ -2,6 +2,7 @@ extends Node3D
 ## Draws every car: the ones close by as a CarView each, all others with one draw call a model. Child of the floating
 ## origin. Also knows where a car is drawn this frame, for whoever sits in it and for the camera.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -297,6 +298,7 @@ func _wreck(r: Cars.Row, xf: Transform3D, bits: int) -> void:
 		if Models.row(r.model).shape.has("police"):
 			mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 		n.material_override = mat
+		n.layers |= Lamplight.LAYER
 		add_child(n)
 		w = [n, null, 0, -1]
 		_wrecks[r.id] = w

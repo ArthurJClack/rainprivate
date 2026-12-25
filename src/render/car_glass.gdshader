@@ -12,10 +12,12 @@ uniform vec2 wipe = vec2(-1.0, 1.0);    // the wipers: how far round (0 .. TAU, 
 const vec2 SCREEN = vec2(1.34, 0.72);   // m, about, for every windshield
 varying vec3 rest;
 varying flat float which;
+varying vec3 face;                      // the way the pane looks, on the car
 
 void vertex() {
 	rest = VERTEX;
 	which = UV2.x;
+	face = NORMAL;
 	if (dented) {
 		dent(VERTEX, NORMAL);
 	}
@@ -43,6 +45,17 @@ vec2 arm(vec2 p, float at) {
 	return vec2(length(d), (atan(d.y, d.x) - 0.09) / 1.72);
 }
 
+// Drops in a grid `size` m wide, share of the places that have one: x = is there one, y = its bright side. What is behind
+// stands on its head in a drop, so the sky is at its foot.
+vec2 bead(vec2 at, float size, float share, float salt) {
+	vec2 cell = floor(at / size);
+	vec2 p = fract(at / size) - 0.5;
+	float h = h21(cell + salt * 17.0);
+	p -= (vec2(h21(cell + salt * 5.0 + 2.0), h21(cell + salt * 9.0 + 7.0)) - 0.5) * 0.62;
+	float r = length(p * vec2(1.0, 0.85)) / (0.05 + 0.14 * h21(cell + salt * 3.0 + 1.0));
+	return vec2(1.0, smoothstep(0.3, -0.9, p.y / 0.2)) * smoothstep(1.0, 0.72, r) * step(h, share);
+}
+
 void fragment() {
 	int how = panes >> (int(which + 0.5) * 2) & 3;
 	if (how == 2) {                                      // crumbs left in the frame
@@ -56,11 +69,22 @@ void fragment() {
 	}
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	float d = length(VERTEX);
-	float drops = smoothstep(0.70, 0.80, vnoise(vec2(rest.x * 70.0 + rest.z * 60.0, rest.y * 62.0))) * wetness * fade(d, 1.5, 7.0);
-	// Rain runs down it.
-	float lane = floor(rest.x * 38.0 + rest.z * 34.0);
-	float run = fract(rest.y * 1.7 + TIME * (0.25 + 0.5 * h21(vec2(lane, 3.0))) + h21(vec2(lane, 9.0)));
-	drops = max(drops, smoothstep(0.90, 0.99, run) * step(0.62, h21(vec2(lane, floor(TIME * 0.4 + h21(vec2(lane, 5.0)))))) * min(air.w * 2.0, 1.0) * fade(d, 1.5, 7.0));
+	// Where on the pane: across it and down it, in m, however it leans.
+	vec3 n = normalize(face);
+	vec2 on = vec2(abs(n.x) > 0.6 ? rest.z : rest.x, rest.y / max(length(n.xz), 0.4));
+	vec2 near = vec2(fade(d, 1.5, 7.0));
+	// Beads that sit there, a big one now and then, and those that run down and leave a line of small ones.
+	vec2 wet = max(bead(on, 0.019, 0.24, 1.0), bead(on + 3.7, 0.0085, 0.42, 2.0)) * wetness;
+	float lane = floor(on.x / 0.034);
+	float pace = 0.10 + 0.22 * h21(vec2(lane, 3.0));
+	float turn = on.y / 0.55 + TIME * pace + h21(vec2(lane, 9.0));
+	float run = fract(turn);
+	float mid = (fract(on.x / 0.034) - 0.5) * 0.034 + (vnoise(vec2(on.y * 38.0, lane)) - 0.5) * 0.010;
+	float goes = step(0.55, h21(vec2(lane, floor(turn)))) * min(air.w * 2.0, 1.0);
+	vec2 head = vec2(mid, run * 0.55 - 0.012) / vec2(0.0036, 0.0062);
+	float trail = smoothstep(0.0024, 0.0008, abs(mid)) * smoothstep(0.012, 0.03, run * 0.55) * (1.0 - smoothstep(0.05, 0.30, run * 0.55));
+	wet = max(wet, vec2(max(smoothstep(1.0, 0.75, length(head)), trail * 0.45), smoothstep(-0.2, 0.9, head.y) * step(length(head), 1.0)) * goes);
+	wet *= near;
 	float blade = 0.0;
 	if (int(which + 0.5) == 0 && how == 0) {
 		float swing = wipe.x < 0.0 ? 0.0 : 0.5 - 0.5 * cos(wipe.x);
@@ -74,11 +98,12 @@ void fragment() {
 				float up = acos(1.0 - 2.0 * a.y);
 				float last = wipe.x > 6.2832 - up ? 6.2832 - up : (wipe.x > up ? up : -up);
 				float dry = 1.0 - smoothstep(0.0, 5.5, wipe.x - last);
-				drops *= 1.0 - reach * dry * 0.95;
+				wet *= 1.0 - reach * dry * 0.95;
 			}
 		}
 	}
-	ALBEDO = mix(vec3(0.012, 0.016, 0.016), vec3(0.25, 0.27, 0.28), drops * 0.35);
+	float drops = wet.x;
+	ALBEDO = mix(vec3(0.012, 0.016, 0.016), mix(vec3(0.13, 0.14, 0.15), vec3(0.42, 0.45, 0.47), wet.y), drops);
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.7;
 	ALPHA = clamp((FRONT_FACING ? tint : tint * 0.35) + rim * 0.5 + drops * (FRONT_FACING ? 0.16 : 0.34), 0.0, 0.95);
