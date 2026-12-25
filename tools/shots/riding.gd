@@ -22,6 +22,10 @@ const SHOTS := {
 	"ride_kick": {"bike": "skim", "throttle": 0.7, "s": 2.4, "turn": 1.7, "pitch": -0.08},
 	"ride_on": {"bike": "pier800", "way": 0.6, "turn": 1.0, "pitch": -0.1},
 	"ride_eyes": {"bike": "stray7", "throttle": 0.4, "s": 2.4, "first": true, "pitch": -0.25, "steer": 0.2},
+	"ride_cruiser": {"bike": "longshore", "throttle": 0.4, "s": 2.4, "first": true, "pitch": -0.25},
+	"ride_cafe": {"bike": "pier800", "throttle": 0.4, "s": 2.4, "first": true, "pitch": -0.25},
+	"ride_moped": {"bike": "teacup", "throttle": 0.4, "s": 2.4, "first": true, "pitch": -0.25},
+	"ride_gull": {"bike": "gull150", "throttle": 0.4, "s": 2.4, "first": true, "pitch": -0.25},
 	"ride_drops": {"bike": "rainline", "throttle": 0.8, "s": 2.4, "first": true, "pitch": -0.4}}
 
 
