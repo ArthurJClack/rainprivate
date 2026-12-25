@@ -108,7 +108,7 @@ func _in_game() -> void:
 	me.arms.take("foundry_15", 30, 60)
 	me.put(play.home.room.spot([1.6, 0.2, 7.0]))
 	play.weather.turn("rain", true)
-	clothes._wash(Players.id_of(1), [0.6, 0.5, 0.7, 0.3])
+	clothes._wash(Players.id_of(1), [0.6, 0.5, 0.7, 0.3, 0.0])
 	play.controls.yaw = play.home.room.yaw + 1.2
 	cmd.yaw = play.controls.yaw
 	await _wait(3.0)

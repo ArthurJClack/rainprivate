@@ -654,7 +654,7 @@ func tell(l: Life, to: Life = null, sure_of_it: bool = false) -> bool:
 	if minds.memory.of(to.one.slot).any(func(r: Dictionary) -> bool: return r.what == worst.what and int(r.get("case", 0)) == case and case != 0):
 		return false                   # old news
 	var desc := Memory.desc_left(worst, now)
-	for k: String in ["face", "eyes", "beard", "hair", "blood"]:
+	for k: String in ["face", "eyes", "beard", "hair", "blood", "dye"]:
 		desc.erase(k)
 	var rec := {"what": worst.what, "who": "", "desc": desc, "car": (worst.car as Dictionary).duplicate(), "by_ear": false, "x": worst.x, "z": worst.z, "at": worst.at,
 		"sure": float(worst.sure) * float(row.talk.keeps), "case": case, "hops": int(worst.get("hops", 0)) + 1, "from": l.one.slot}

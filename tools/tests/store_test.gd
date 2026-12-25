@@ -71,7 +71,8 @@ func _go() -> void:
 	play.minds.said.connect(func(_id: int, text: String, _s: float) -> void: lines.append(text))
 	Events.store_found.connect(func(shop: String, traces: Array, on_tape: bool) -> void: found.append([shop, traces, on_tape]))
 	var parts := OS.get_cmdline_user_args().slice(1)
-	for p: Array in [["rules", _rules], ["quiet", _quiet], ["tape", _tape], ["watched", _watched], ["loud", _loud], ["looks", _looks], ["code", _code], ["shelves", _shelves], ["guard", _guard], ["guest", _guest_sees]]:
+	play.dye.luck = 0.0                # jeweler_test.gd is about those
+	for p: Array in _parts():
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -79,7 +80,15 @@ func _go() -> void:
 	check(Cost.avg(&"vault") < 0.15, "cheap enough")
 	Game.to_menu()
 	await get_tree().process_frame
-	done("STORE")
+	done(_title())
+
+
+func _title() -> String:
+	return "STORE"
+
+
+func _parts() -> Array:
+	return [["rules", _rules], ["quiet", _quiet], ["tape", _tape], ["watched", _watched], ["loud", _loud], ["looks", _looks], ["code", _code], ["shelves", _shelves], ["guard", _guard], ["guest", _guest_sees]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help

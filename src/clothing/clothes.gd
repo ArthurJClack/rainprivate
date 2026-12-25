@@ -36,7 +36,7 @@ const SHOWS := 0.35                # that much blood is seen
 const REST := 6                    # ticks between two changes
 
 enum Place { NONE, HOME, TRUNK, SHOP }
-enum { WET, DIRT, BLOOD, TORN }
+enum { WET, DIRT, BLOOD, TORN, DYE }
 
 signal changed(id: int)            # somebody looks different
 signal refitted(id: int, before: PackedByteArray)      # host: a player wears something else
@@ -44,7 +44,7 @@ signal noted(text: String)         # for our own player
 
 static var sets: Dictionary = {}   # person id -> what they have on (Outfit), players
 static var kits: Dictionary = {}   # resident id -> kit | cold << 4 | wet << 6 | Gen.bits_of() << 8
-static var soiled: Dictionary = {} # person id -> PackedFloat32Array [wet, dirt, blood, torn], 0 .. 1; who is clean isn't in it
+static var soiled: Dictionary = {} # person id -> PackedFloat32Array [wet, dirt, blood, torn, dye], 0 .. 1; who is clean isn't in it
 static var _looks: Dictionary = {} # person id -> [set, look]
 
 var players: Players
@@ -140,6 +140,8 @@ static func says(id: int) -> Dictionary:
 	var out: Dictionary = (look(id).says as Dictionary).duplicate()
 	if soil_of(id, BLOOD) >= SHOWS:
 		out.blood = "blood on it"
+	if soil_of(id, DYE) >= SHOWS:
+		out.dye = "red dye all over"
 	Masks.hide(id, out)
 	return out
 
@@ -274,7 +276,7 @@ func _of(peer: int) -> Dictionary:
 		var s := []
 		s.resize(int(Outfit.shops.saved))
 		s.fill([])
-		_all[key] = {"wear": Array(Outfit.dressed(Outfit.number_of(id))), "closet": have, "saved": s, "off": [], "soil": [0.0, 0.0, 0.0, 0.0]}
+		_all[key] = {"wear": Array(Outfit.dressed(Outfit.number_of(id))), "closet": have, "saved": s, "off": [], "soil": [0.0, 0.0, 0.0, 0.0, 0.0]}
 	return _all[key]
 
 
@@ -304,7 +306,9 @@ func _enter(peer: int) -> void:
 	var d := _of(peer)
 	_whole(d)
 	var id := Players.id_of(peer)
-	soiled[id] = PackedFloat32Array(d.soil)
+	var soil := PackedFloat32Array(d.soil)
+	soil.resize(5)                     # out of a save from before there was dye
+	soiled[id] = soil
 	_tell(peer)
 
 
@@ -367,8 +371,8 @@ func _kit(id: int, k: int) -> void:
 
 
 func _soil(id: int, b: PackedByteArray, cold_: float) -> void:
-	if b.size() == 4:
-		soiled[id] = PackedFloat32Array([b[0] / 100.0, b[1] / 100.0, b[2] / 100.0, b[3] / 100.0])
+	if b.size() == 5:
+		soiled[id] = PackedFloat32Array([b[0] / 100.0, b[1] / 100.0, b[2] / 100.0, b[3] / 100.0, b[4] / 100.0])
 		if id == Players.id_of(Net.my_peer()) and players.mine() != null:
 			players.mine().chill = cold_
 
@@ -441,12 +445,12 @@ func _asked(from: int, x: Variant) -> void:
 			if where == Place.SHOP or n < 0 or n >= (d.saved as Array).size() or (d.saved[n] as Array).is_empty():
 				return
 			_change_into(d, w, PackedByteArray(d.saved[n]))
-			_wash(id, [0.0, 0.0, 0.0, 0.0])
+			_wash(id, [0.0, 0.0, 0.0, 0.0, 0.0])
 		_:
 			return
 	if x[0] == "put" or x[0] == "strip":
 		if where == Place.HOME:
-			_wash(id, [0.0, 0.0, 0.0, 0.0])
+			_wash(id, [0.0, 0.0, 0.0, 0.0, 0.0])
 	d.wear = Array(w)
 	_tell(from)
 
@@ -516,21 +520,21 @@ func tell(peer: int) -> void:
 
 ## The jacket over the arm, or on again. What it caught goes with it, and comes back with it.
 func _outer(d: Dictionary, w: PackedByteArray, id: int, peer: int) -> void:
-	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0]))
+	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0, 0]))
 	if (d.off as Array).is_empty():
 		if w[Outfit.OUTER * 3] == 0:
 			note(peer, "NOTHING OVER IT TO TAKE OFF")
 			return
 		var k := 1.0 - 0.25 * float(bool(Outfit.at(w, Outfit.OUTER).get("open", false)))
-		d.off = Outfit.take_off(w, Outfit.OUTER) + [s[DIRT] * k * 100.0, s[BLOOD] * k * 100.0]
-		_wash(id, [s[WET], s[DIRT] * (1.0 - k), s[BLOOD] * (1.0 - k), s[TORN]])
+		d.off = Outfit.take_off(w, Outfit.OUTER) + [s[DIRT] * k * 100.0, s[BLOOD] * k * 100.0, s[DYE] * k * 100.0]
+		_wash(id, [s[WET], s[DIRT] * (1.0 - k), s[BLOOD] * (1.0 - k), s[TORN], s[DYE] * (1.0 - k)])
 	else:
 		var off: Array = d.off
 		if w[Outfit.OUTER * 3] != 0:
 			(d.closet as Array).append(Outfit.take_off(w, Outfit.OUTER))
 		Outfit.put_raw(w, off)
-		if off.size() == 5:
-			_wash(id, [s[WET], maxf(s[DIRT], float(off[3]) / 100.0), maxf(s[BLOOD], float(off[4]) / 100.0), s[TORN]])
+		if off.size() >= 5:
+			_wash(id, [s[WET], maxf(s[DIRT], float(off[3]) / 100.0), maxf(s[BLOOD], float(off[4]) / 100.0), s[TORN], maxf(s[DYE], float(off[5]) / 100.0 if off.size() > 5 else 0.0)])
 		d.off = []
 	d.wear = Array(w)
 
@@ -542,7 +546,7 @@ func _wash(id: int, to: Array) -> void:
 
 ## Slept in the room: everything is clean and mended.
 func rested(peer: int) -> void:
-	_wash(Players.id_of(peer), [0.0, 0.0, 0.0, 0.0])
+	_wash(Players.id_of(peer), [0.0, 0.0, 0.0, 0.0, 0.0])
 
 
 # --------------------------------------------------------------------------------------------------------------- what the day does
@@ -556,8 +560,14 @@ func _hurt(id: int, _zone: int, at: Vector3, by: int, took: float, _health: floa
 		_add(by, BLOOD, took * 0.007)
 
 
+## Host: red, from a dye pack (src/economy/dye.gd).
+func paint(id: int, how: float) -> void:
+	_add(id, DYE, maxf(how - soil_of(id, DYE), 0.0))
+	_share(id)
+
+
 func _add(id: int, what: int, by: float) -> void:
-	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0]))
+	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0, 0]))
 	s[what] = clampf(s[what] + by, 0.0, 1.0)
 	soiled[id] = s
 
@@ -589,7 +599,7 @@ func _weather(peer: int, b: Body) -> void:
 	var w: PackedByteArray = sets.get(id, PackedByteArray())
 	if w.is_empty():
 		return
-	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0]))
+	var s: PackedFloat32Array = soiled.get(id, PackedFloat32Array([0, 0, 0, 0, 0]))
 	var at := b.at()
 	var rain := float(weather.values.rain) if weather != null else 0.0
 	var roof := b.mode == Body.Mode.RIDE or rain > 0.02 and not combat._wall(at + Vector3.UP * 1.9, at + Vector3.UP * 40.0).is_empty() or den != null and den.holds(at) or interiors != null and interiors.at(at) != null
@@ -598,6 +608,7 @@ func _weather(peer: int, b: Body) -> void:
 		s[WET] = 1.0
 		s[DIRT] = maxf(s[DIRT] - 0.06, 0.0)
 		s[BLOOD] = maxf(s[BLOOD] - 0.04, 0.0)
+		s[DYE] = maxf(s[DYE] - 0.006, 0.0)      # that stuff is made to stay
 	elif rain > 0.02 and not roof:
 		s[WET] = minf(s[WET] + rain * (1.0 - keeps) / SOAK, 1.0) if s[WET] < 1.0 - keeps * 0.7 else s[WET]
 		s[DIRT] = maxf(s[DIRT] - 0.004 * rain, 0.0)
@@ -642,10 +653,10 @@ func _crash(id: int) -> float:
 func _share(id: int) -> void:
 	var s: PackedFloat32Array = soiled[id]
 	var peer := Players.peer_of(id) if not Players.is_city(id) else 0
-	var b := PackedByteArray([roundi(s[0] * 100.0), roundi(s[1] * 100.0), roundi(s[2] * 100.0), roundi(s[3] * 100.0)])
-	var was: PackedByteArray = _said.get(id, PackedByteArray([0, 0, 0, 0]))
+	var b := PackedByteArray([roundi(s[0] * 100.0), roundi(s[1] * 100.0), roundi(s[2] * 100.0), roundi(s[3] * 100.0), roundi(s[4] * 100.0)])
+	var was: PackedByteArray = _said.get(id, PackedByteArray([0, 0, 0, 0, 0]))
 	var c := snappedf(float(chill.get(peer, 0.0)), 0.05)
-	if range(4).all(func(i: int) -> bool: return absi(b[i] - was[i]) < 3 and (b[i] == 0) == (was[i] == 0)) and is_equal_approx(c, float(_last.get("c%d" % peer, 0.0))):
+	if range(5).all(func(i: int) -> bool: return absi(b[i] - was[i]) < 3 and (b[i] == 0) == (was[i] == 0)) and is_equal_approx(c, float(_last.get("c%d" % peer, 0.0))):
 		return
 	_said[id] = b
 	_last["c%d" % peer] = c

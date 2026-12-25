@@ -389,6 +389,8 @@
 	"lots": {
 		"old_mill_3_0_e_2": {"use": "shop", "brand": "gunworks"},
 		"northgate_1_2_w_0": {"use": "shop", "brand": "northline_arms"},
+		"northgate_1_2_e_3": {"use": "shop", "brand": "low_sun"},
+		"belt_s_3_0_e_0": {"use": "shop", "brand": "pell_wick"},
 		"stadiums_1_1_w_4": {"use": "shop", "brand": "northline_arms"},
 		"greenvale_2_0_e_2": {"use": "shop", "brand": "valley_gunworks"},
 		"old_mill_2_0_w_1": {"use": "gas", "brand": "ridgeline"},

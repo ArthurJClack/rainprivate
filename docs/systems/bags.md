@@ -38,4 +38,4 @@ The host decides who has it and what is in it. Contents go to everyone when they
 `bags_test` (parts: data walk back pack car torn many guest). Pictures: `res://tools/shots/bags.tscn`.
 
 ## Not yet
-Leaking bags (2.11), dye packs and trackers (3.15), people who pick up what you leave. Nothing sells bags yet. No button on a pad for B.
+Leaking bags (2.11), trackers (3.15; dye packs are in jewelers.md), people who pick up what you leave. Nothing sells bags yet. No button on a pad for B.

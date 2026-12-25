@@ -22,6 +22,7 @@ const FLIGHT := 180                # steps after it left a hand that it still co
 
 signal pocketed(peer: int, sum: int, by: String)       # host: cash out of a bag into a pocket. by: the bag's `by`
 signal marked(peer: int, sum: int)                     # host: the same, bills somebody has the numbers of
+signal stained(peer: int, sum: int)                    # host: the same, bills that are red
 signal full(peer: int)                                 # host: no more goes into their pockets
 signal caught(n: int, peer: int)                       # host
 signal torn(at: Vector3, sum: int)                     # everywhere: that much money fell out
@@ -34,6 +35,7 @@ var loads: Node
 var players: Players
 var props: Props
 var cars: Cars
+var dye: Object = null             # what isn't money: src/economy/dye.gd
 var fuel: Object = null            # who pours: src/world/liquids.gd
 var first := 0                     # number of our first spare in props.gd
 var stacks: Dictionary = {}        # number -> [[item, count, load id], ...], on every machine
@@ -253,12 +255,14 @@ func inside(id: int) -> String:
 	var list: Array = stacks.get(id - 1, []) if kind_of(id - 1) != "" else []
 	if list.is_empty():
 		return ""
+	if dye != null and dye.call(&"shows", id):
+		return "PULL OUT THE DYE PACK"
 	var s: Array = list[-1]
 	if s[0] == "gas":
 		return "POUR, %.0f LITERS LEFT" % (int(s[1]) * 0.25) if fuel == null or not fuel.call(&"tips", id) else "STOP POURING"
 	if goods.has(s[0]):
 		return "TAKE OUT " + String(Props.rows[goods[s[0]].case].name)
-	return ("POCKET " if s[0] in ["cash", "marked"] else "TIP OUT ") + String(items[s[0]].text).replace("#", str(int(s[1])))
+	return ("POCKET " if s[0] in ["cash", "marked", "stained"] else "TIP OUT ") + String(items[s[0]].text).replace("#", str(int(s[1])))
 
 
 ## The last thing that went in comes out: money into the pocket, a case into the arms, and the bag to the ground for that.
@@ -272,6 +276,8 @@ func take_out(b: Body) -> void:
 		fuel.call(&"pour", int(players.bodies.find_key(b)), bag)
 		return
 	var peer := int(players.bodies.find_key(b))
+	if dye != null and dye.call(&"opened", b, peer, bag):
+		return
 	var s: Array = (bag.rec.stacks as Array).pop_back()
 	if s[0] == "cash":                     # as much of it as pockets hold
 		var n := mini(int(s[1]), Wallet.room(peer))
@@ -281,6 +287,8 @@ func take_out(b: Body) -> void:
 	weigh(bag)
 	if s[0] == "marked":
 		marked.emit(peer, int(s[1]))
+	elif s[0] == "stained":
+		stained.emit(peer, int(s[1]))
 	elif s[0] == "cash":
 		if int(s[1]) > 0:
 			Wallet.change(peer, int(s[1]), &"bag")

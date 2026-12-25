@@ -26,6 +26,7 @@ A new piece is a row. A new shape is an entry in `person_mesh.gd` CUTS.
   coat whose `hides` is at least the gun's `cm` (data/guns.json) covers it.
 - **Rain and cold.** Rain soaks what isn't rain proof, wet clothes keep less warm, and being cold (`Body.chill`) makes stamina come
   back up to half as fast. A roof dries. Swimming soaks everything and washes.
+- **Red dye** is a fifth one: docs/systems/jewelers.md.
 - **Dirt, blood, tears.** From lying in the wet, being hit, or hitting somebody from close up. On the outer layer it comes off
   with the layer. Changing at home, a rest in the bed, or the sea clean it.
 - **Armor**: a soft vest takes its share of hits to chest and belly, a carrier is as good as the plates in it (armor.md), a hard hat of those to the head.

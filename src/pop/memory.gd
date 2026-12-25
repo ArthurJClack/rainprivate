@@ -163,6 +163,8 @@ static func words(desc: Dictionary) -> String:
 		out += ", with %s" % desc.bag
 	if desc.has("blood"):
 		out += ", blood on their clothes"
+	if desc.has("dye"):
+		out += ", red dye all over them"
 	return out
 
 

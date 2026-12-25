@@ -12,6 +12,7 @@ const Body := preload("res://src/actors/body.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Senses := preload("res://src/pop/senses.gd")
 const Minds := preload("res://src/pop/minds.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
@@ -74,6 +75,8 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "no_plate"
 	elif d < 20.0 and Life.bloody(r) and police.dice.randf() < 0.2:
 		why = "blood"
+	elif d < 20.0 and Clothes.soil_of(Players.id_of(peer), Clothes.DYE) >= Clothes.SHOWS and police.dice.randf() < 0.25:
+		why = "dye"
 	elif v > 2.0 and d < 22.0 and not Dossier.bare.has(r.id) and not Life.legible(r) and not Models.pedal(r.model) and police.dice.randf() < 0.05:
 		why = "dirty_plate"
 	elif v > 2.0 and d < 26.0 and police.dice.randf() < float(Life.Table.tint(int(r.life.get("t", 0))).stop):

@@ -403,6 +403,17 @@ func _neighbors(s: State, how: float) -> void:
 			police.alarm("break_in", s.room.at)
 
 
+## Glass goes in there: whoever sleeps hears that, and an alarm that is on doesn't wait for a code any more.
+func jolt(r: Rooms.Room) -> void:
+	var s := state(r)
+	if s == null:
+		return
+	_loud(s, 1.5)
+	if s.alarm in [A.READY, A.COUNTS]:
+		s.alarm = A.COUNTS
+		s.t = minf(s.t, 0.5) if s.t > 0.0 else 0.5
+
+
 ## Its wires are cut: whatever it was about to do, it doesn't.
 func silence(r: Rooms.Room) -> void:
 	var s := state(r)

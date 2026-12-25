@@ -65,6 +65,8 @@
 	"threat_brave": ["Try it.", "I've been threatened by better.", "Walk away while you can."],
 	"hands": ["Don't shoot!", "Take it easy, take it easy!", "Okay! My hands are up!", "Please don't, please don't."],
 	"hands_brave": ["You going to use that? Didn't think so.", "Put that away before you hurt yourself."],
+	"dyed": ["Oh, that's dye. That's bank dye.", "You're red. Why are you red?", "I saw that on the news. That doesn't come off.", "Is that paint? Please say it's paint.", "Uh huh. And whose money was it?"],
+	"dye_near": ["My coat! That's my good coat!", "What is this? It's everywhere!", "I'm red. I'm completely red!", "Get it off, get it off!"],
 	"masked": ["Nice face.", "Is that a holdup or a costume?", "Uh. Okay.", "You cold, or what?", "Take that thing off, you look like trouble."],
 	"face_shop": ["Face where I can see it, please.", "Take that off in here, would you?", "No masks in the shop. Sorry. Rules."],
 	"face_bank": ["Sir or ma'am, your face. Now, please.", "We need to see your face in here."],

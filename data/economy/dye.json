@@ -1,0 +1,9 @@
+{
+	"_schema": "Packs of dye that look like twenties (src/economy/dye.gd). till = chance that one lies in the bag a clerk fills, by how well the shop is guarded (low, medium, high); mood = times that, by what the clerk made of it (gave in, froze, refused at first); safe = the same for a safe by its name in data/crime/store_security.json; truck = for each sack of the armored truck. away = m from the door, or from the truck, at which it wakes up; fuse = [least, most] s from then on. feel = s one has to have it in the hands to notice that one bundle is wrong. loose = s left to get away from one that was thrown out late, at least. share = of the bills that is ruined. reach = m around it that turn red, wide = s it smokes. clothes = how red whoever holds it gets, near = whoever stands by, car = everybody in the car. stagger = s.",
+	"till": [0.08, 0.35, 0.8], "mood": [0.7, 0.35, 1.6],
+	"safe": {"lockbox": 0.0, "drop": 0.3, "timed": 0.55},
+	"truck": 0.4,
+	"away": 9.0, "fuse": [9, 16], "feel": 2.2, "loose": 1.6,
+	"share": 0.8, "reach": 2.6, "wide": 7.0,
+	"clothes": 1.0, "near": 0.55, "car": 0.7, "stagger": 0.8
+}

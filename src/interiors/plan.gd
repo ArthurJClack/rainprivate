@@ -115,7 +115,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_pal = _kits.palettes[which]
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
-	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": []}
+	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": []}
 	if _kit.get("dim", false):
 		_out.dim = true
 	_shell(of.get("back", []))
@@ -442,7 +442,10 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it
 		_out.solids.append([[s.z if swap else s.x, tall, s.x if swap else s.z], [snappedf(u * _m, 0.001), tall * 0.5, z]])
-	if _out.kind != "home" and (row.has("goods") or row.has("shelf")) and s.y > 0.8:
+	if row.has("smash") and _out.kind != "home" and _out.cases.size() < 12:      # its glass: how wide, tall, deep, and how high up
+		var g: Array = row.smash
+		_out.cases.append([snappedf(u * _m, 0.01), float(g[3]), snappedf(z, 0.01), snappedf(turn * (_m if swap else 1.0), 0.001), float(g[0]), float(g[1]), float(g[2])])
+	elif _out.kind != "home" and (row.has("goods") or row.has("shelf")) and s.y > 0.8:
 		for k: float in ([1.0, -1.0] if piece in ["gondola", "table_goods", "bookcase_low", "record_bin", "rail"] else [1.0]):
 			var at := b * Vector3(0.0, minf(s.y * 0.72, 1.25), (s.z * 0.5) * k)
 			var out := b * Vector3(0.0, 0.0, (s.z * 0.5 + 0.5) * k)

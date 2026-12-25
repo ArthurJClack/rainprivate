@@ -70,6 +70,8 @@ const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
+const CasesView := preload("res://src/view/cases_view.gd")
+const DyeView := preload("res://src/view/dye_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
@@ -205,6 +207,8 @@ var _grabs := 0.0                  # s the button was held over a musician's cas
 var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
+var cases: Node = null             # glass cases in shops
+var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
 var cargo := CargoView.new()
@@ -480,6 +484,18 @@ func _ready() -> void:
 		safes.guns = guns
 		safes.rounds = rounds
 		world.add_child(safes)
+		var glass := CasesView.new()
+		glass.world = world
+		glass.cases = cases
+		glass.guns = guns
+		world.add_child(glass)
+	if dye != null:
+		var smoke := DyeView.new()
+		smoke.world = world
+		smoke.dye = dye
+		smoke.guns = guns
+		world.add_child(smoke)
+		dye.noted.connect(hud.story.note)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -1370,6 +1386,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("masked", ground and Masks.cover(Players.id_of(Net.my_peer())) >= Masks.HIDDEN)
 	add.call("soaked", ground and Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.WET) > 0.5)
 	add.call("bloody", Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.BLOOD) >= Clothes.SHOWS)
+	add.call("dyed", Clothes.soil_of(Players.id_of(Net.my_peer()), Clothes.DYE) >= Clothes.SHOWS)
 	add.call("long_gun", ground and me.back != "")
 	add.call("reader", cameras != null and cameras.mine & 4 != 0 and int(police.me.heat) > 0)
 	if burglary != null and ground:
