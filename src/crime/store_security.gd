@@ -38,7 +38,7 @@ const GUARD_GUN := "harbor_9"
 const NEAR := 45.0                 # m from a player within which a shop is looked after
 
 enum S { SHUT, OPEN, BLOWN }
-enum What { REGISTER, SAFE, WIRES, PAY, SHELF = 8 }        # what near() says: 8 and up are shelves
+enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, SHELF = 8 }        # what near() says: 8 and up are shelves
 
 signal noted(text: String)                      # our own player
 signal beeped(i: int)                           # every machine: the gate at its door
@@ -99,6 +99,7 @@ var dye: Node = null               # src/economy/dye.gd
 var cases: Node = null             # src/crime/cases.gd: glass cases
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
+var firms: Node = null             # src/economy/firms.gd: whose shop it is
 var minds: Minds
 var residents: Residents
 var players: Players
@@ -444,16 +445,19 @@ func wires_at(p: Place) -> Vector3:
 
 ## From holdup.near(): what of this shop is within reach, 0 = nothing.
 func near(b: Body, p: Place) -> int:
-	if not p.cut and wired(p) and Holdup._off(wires_at(p), b) < REACH:
+	var theirs := owned(b, p)          # nobody breaks into their own safe
+	if not theirs and not p.cut and wired(p) and Holdup._off(wires_at(p), b) < REACH:
 		return What.WIRES
 	if not p.room.ready and p.room.kind == "plan" or not p.room.row.has("safe"):
 		return 0
-	if Holdup._off(safe_at(p), b) < REACH and (p.safe == S.SHUT or p.full) and p.fuse < 0.0:
+	if not theirs and Holdup._off(safe_at(p), b) < REACH and (p.safe == S.SHUT or p.full) and p.fuse < 0.0:
 		return What.SAFE
 	var own := b == players.mine()
 	var has := not basket.is_empty() if own else _baskets.values().any(func(x: Basket) -> bool: return x.i == p.i)
 	if has and holdup._staffed(holdup.stores[p.i]) and Holdup._off(p.room.spot(p.room.row.register), b) < DESK:
 		return What.PAY
+	if theirs and int(firms.near(b, p)) != 0:
+		return What.BOOKS
 	var case: int = cases.near(b, p) if cases != null else 0
 	if case != 0:
 		return case
@@ -475,11 +479,16 @@ func near(b: Body, p: Place) -> int:
 	return best
 
 
+## Is it that player's own?
+func owned(b: Body, p: Place) -> bool:
+	return firms != null and firms.owns(b, p)
+
+
 func handle(p: Place, w: int) -> Vector3:
 	match w:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
-		What.PAY: return p.room.spot(p.room.row.register)
+		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
@@ -502,6 +511,7 @@ func word(b: Body, p: Place, w: int) -> String:
 		return "%s %d%%" % [busy[0], roundi(float(busy[1]) * 100.0)]
 	match w:
 		What.WIRES: return "CUT THE ALARM AND PHONE WIRES"
+		What.BOOKS: return firms.word(b, p)
 		What.PAY:
 			var owed := 0
 			for x: Array in basket:
@@ -521,7 +531,7 @@ func word(b: Body, p: Place, w: int) -> String:
 				return "PRY THE %s OPEN" % name_
 			return "HOLD TO TURN THE DIAL: NUMBER %d OF %d" % [p.got + 1, int(p.safe_row.dial)]
 	var g := goods(p, w - What.SHELF)
-	return "TAKE THE %s, $%d" % [g[0], int(g[1])]
+	return "TAKE THE %s" % g[0] if owned(b, p) else "TAKE THE %s, $%d" % [g[0], int(g[1])]
 
 
 func goods(p: Place, k: int) -> Array:
@@ -578,6 +588,7 @@ func use(b: Body, p: Place, w: int) -> void:
 			_work[peer] = [p, "wires", 0.0, float(p.row.cut), b.at(), "CUTTING THE WIRES"]
 			minds.deed("tampering", Players.id_of(peer), b.at())
 		What.PAY: _pay(peer, p)
+		What.BOOKS: firms.use(peer, b, p)
 		What.SAFE: _at_safe(peer, p, b)
 		_: _grab(peer, p, w - What.SHELF, b)
 
@@ -702,6 +713,8 @@ func _empty(peer: int, p: Place, b: Body) -> void:
 	p.since = Clock.game_s
 	_keep(p)
 	minds.deed("burglary", Players.id_of(peer), b.at())
+	if money > 0:
+		Events.post(&"shop_robbed", [p.id, peer, money])
 	if money <= 0:
 		note(peer, "THE BEST OF IT: %d TRAYS" % trays if trays > 0 else ("YOU CAN'T CARRY ANY MORE" if b.slung != 0 or b.holds != 0 else "POCKETS FULL. BRING A BAG"))
 		_say(p)
@@ -912,7 +925,8 @@ func _grab(peer: int, p: Place, k: int, b: Body) -> void:
 	if k < 0 or k >= (p.room.row.get("shelves", _none) as Array).size() or p.gone.has(k):
 		return
 	var g := goods(p, k)
-	if not is_open(p):
+	var theirs := owned(b, p)
+	if theirs or not is_open(p):
 		if burglary == null or burglary._swag(peer).size() >= burglary._room_for(b):
 			note(peer, "YOU CAN'T CARRY ANY MORE")
 			return
@@ -920,6 +934,10 @@ func _grab(peer: int, p: Place, k: int, b: Body) -> void:
 		p.again = Clock.game_s + 20.0 * HOUR
 		burglary._swag(peer).append([g[0], int(g[1])])
 		burglary._tell_swag(peer)
+		if theirs:
+			firms.took(peer, p, int(g[1]))
+			_say(p)
+			return
 		leave(p, "shelf")
 		minds.deed("burglary", Players.id_of(peer), b.at())
 		_say(p)
@@ -1060,7 +1078,7 @@ func _staff_only(p: Place) -> void:
 			guard = _guard(p)
 		var back := p.room.behind(b.at())
 		var armed := guard != null and b.arms.armed()
-		if b.health <= 0.0 or not back and not armed:
+		if b.health <= 0.0 or not back and not armed or owned(b, p):
 			p.told.erase(peer)
 			continue
 		var who: Life = null

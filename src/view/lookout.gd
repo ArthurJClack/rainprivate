@@ -37,6 +37,7 @@ var crew: Crew = null
 var story: Dictionary = {}         # src/story/intro.gd `me`
 var theft: Theft = null
 var cab: Array = []                # the one we ordered: src/phone/apps/curbline
+var firms: Node = null             # src/economy/firms.gd: shops of our own
 var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
@@ -90,6 +91,10 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	if life != null:
 		for s: Dictionary in life.marks(me):
 			marks.append({"kind": "gas", "at": Vector2((float(s.x0) + float(s.x1)) * 0.5, (float(s.z0) + float(s.z1)) * 0.5), "color": Look.LOW})
+	if firms != null:
+		for i: int in firms.mine:
+			var shop: Vector3 = firms.vault.all[i].room.at
+			marks.append({"kind": "shop", "at": Vector2(shop.x, shop.z), "color": Look.LOW if int(firms.mine[i].ask) >= 0 else Look.GO})
 	if not cab.is_empty() and me.ride != int(cab[0]):
 		var c: Cars.Row = cars.rows.get(int(cab[0]))
 		var c_at: Vector3 = c.at if c != null else cab[3]

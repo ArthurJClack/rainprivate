@@ -96,6 +96,8 @@
 	"till_gun": ["Drop it!", "I warned you!", "Get out! Get OUT!"],
 	"robbed": ["Oh no. Oh no no no. We've been robbed.", "Somebody was in here last night!", "It's all gone. Look at this."],
 	"racket": ["What is that noise?", "Is somebody drilling back there?", "Do you hear that?"],
+	"boss": ["Morning, boss. Or whatever it is.", "Boss! It's been a good day so far.", "Hey. I kept the good receipts for you.", "You could have called. I would have mopped.", "There you are. Nothing burned down.", "Boss is here. Everybody look busy."],
+	"boss_new": ["So you're the one. Coffee machine is yours too, then.", "Congratulations. I come with the place.", "New owner, same apron. Welcome.", "You bought it? This one? Well. Good."],
 	"sold": ["Thanks. Come again.", "There you go.", "That's everything? Good.", "Have a good one."],
 	"thief": ["Hey! You didn't pay for that!", "Stop! Thief!", "Get back here with that!", "That's not yours!"],
 	"pay_first": ["The register is over here.", "You going to pay for that?", "I can ring you up here."],

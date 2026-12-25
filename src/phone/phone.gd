@@ -47,6 +47,7 @@ var weather: Weather = null
 var fares: Node = null             # src/traffic/fares.gd: cabs
 var cash: Node = null              # src/economy/cash.gd
 var vault: Node = null             # src/crime/store_security.gd
+var firms: Node = null             # src/economy/firms.gd: shops of one's own
 var identity: Node = null          # src/identity/identity.gd
 var apps: Dictionary = {}          # id -> its app
 var money := 0                     # our own cash, for what a page says

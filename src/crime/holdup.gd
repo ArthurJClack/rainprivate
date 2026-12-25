@@ -269,6 +269,7 @@ func _start(i: int, peer: int) -> void:
 	residents.halt(s.clerk, 2.0, (players.bodies[peer] as Body).at())
 	minds.deed("robbery", Players.id_of(peer), (players.bodies[peer] as Body).at())
 	_customers(s, true)
+	Events.post(&"shop_robbed", [s.room.id, peer, 0])
 
 
 ## Somebody helps themselves to what stands in the shop, in front of everybody (src/crime/cases.gd): the clerk needs no gun
@@ -358,7 +359,9 @@ func _lay_bag(i: int) -> void:
 	var l: RefCounted = loads.make("sack", s.room.spot(s.room.row.bag), s.room.yaw + 0.4) if loads != null else null
 	if l != null:
 		l.rec.by = "store"
-		loads.bags.put_in(l, "cash", _emptied(i))
+		var sum := _emptied(i)
+		loads.bags.put_in(l, "cash", sum)
+		Events.post(&"shop_robbed", [s.room.id, s.by, sum])
 		if dye != null:
 			dye.till(l, i)
 	minds.say(s.clerk, minds.talk.line(s.clerk.one.slot, "till_done"))
@@ -491,7 +494,7 @@ func near(b: Body) -> int:
 		var s := stores[i]
 		if s.room.off(b.at()) > 30.0:
 			continue
-		if s.room.row.has("register") and not _staffed(s) and not s.empty and _off(s.room.spot(s.room.row.register), b) < REACH:
+		if s.room.row.has("register") and not _staffed(s) and not s.empty and not (vault != null and vault.owned(b, vault.all[i])) and _off(s.room.spot(s.room.row.register), b) < REACH:
 			return 1 + WHATS * i
 		var more: int = vault.near(b, vault.all[i]) if vault != null else 0
 		if more != 0:
@@ -551,6 +554,7 @@ func _pry(i: int) -> void:
 		if vault != null:
 			vault.leave(vault.all[i], "till")
 		Wallet.change(s.pry_by, sum, &"robbery")
+		Events.post(&"shop_robbed", [s.room.id, s.pry_by, sum])
 		Net.calls.send(&"store_note", ["paid", sum], s.pry_by)
 
 

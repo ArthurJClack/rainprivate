@@ -39,7 +39,7 @@ On the host `asked` checks everything that comes in. `say(peer, app, what, x)` a
   first job, people from the story, and residents who like you enough after a few chats. Friends warn you when they hear who the police look for.
 - **Cedar Federal**: an account, $350 to begin with. Cash goes in and out at a branch (offices called FEDERAL or TRUST) while it is
   open; money between accounts any time. What is in the bank is safe when you are arrested or robbed.
-- **Swapline**: residents sell clothes and cars, take less if asked nicely, and leave clothes at their door. Cars without papers
+- **Swapline**: shops one can buy (firms.md). Residents sell clothes and cars, take less if asked nicely, and leave clothes at their door. Cars without papers
   are cheaper and reported stolen. Your own clothes and car go on it too, for residents or other players.
 - **Puddle**: the feed. Witnesses write about what they saw, owners about their stolen cars, and in between it is weather, work and
   sandwiches. Posts about a place can be put on the map.
