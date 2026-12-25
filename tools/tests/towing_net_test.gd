@@ -56,6 +56,12 @@ func _host() -> void:
 	cars.towing._load(l, bed, sick)
 	l.t = 1.0
 	cars.towing.link(l)
+	# Two things out of the street in its bed.
+	var tied: Array = []
+	for i in play.props.spares:
+		if tied.size() < 2 and play.props.row_of(i).has("carry") and play.props.ties.tie(i, truck.id):
+			tied.append(i)
+	check(tied.size() == 2, "two things tied down")
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/towing_net_test.tscn", "--", "guest", str(truck.id), str(bed.id), str(sick.id)])
 	await _until(func() -> bool: return play.players.bodies.has(2), 20.0)
 	check(play.players.bodies.has(2), "the guest has a body here")
@@ -94,6 +100,8 @@ func _host() -> void:
 		check(float(d.gap) < 0.12, "on the guest's own machine it sits on the ball (%.3f m)" % float(d.gap))
 		check(String(d.said).begins_with("UNHITCH"), "what the guest can do at the drawbar (%s)" % String(d.said))
 		check(bool(d.off), "and the guest sees it come off")
+		check(int(d.tied) == 2 and float(d.along) < 0.01, "what is in the bed is in the bed for the guest too (%d, %.3f m)" % [int(d.tied), float(d.along)])
+		check(play.props.ties.on.size() == 1 and int(d.get("holds", 0)) in [tied[0] + 1, tied[1] + 1], "the guest took one of them out (%s, %d in there, holds %d)" % [String(d.took), play.props.ties.on.size(), int(d.get("holds", 0))])
 	check(bed.pulled == null and truck.tows == 0, "the trailer is off")
 	check(sick.pulled != null and bed.decked == sick.id, "with the car still on it")
 	check(not bed.far and not truck.far, "and all of it is the host's again")
@@ -119,6 +127,8 @@ func _guest() -> void:
 	await _until(func() -> bool: return me.at().distance_to(AT) < 4.0 and Streamer.running() and play.players._stands(me) and Net.clock.synced and cars.rows.has(ids[0]) and cars.rows.has(ids[1]) and cars.rows.has(ids[2]), 25.0)
 	await get_tree().create_timer(1.5).timeout
 	var out := {"knew": false, "far": 0.0, "top": 0.0, "gap": 9.0, "said": "", "off": false}
+	out.merge({"tied": 0, "along": 9.0, "took": ""})
+	var ties = play.props.ties
 	var truck: Cars.Row = cars.rows.get(ids[0])
 	var bed: Cars.Row = cars.rows.get(ids[1])
 	var sick: Cars.Row = cars.rows.get(ids[2])
@@ -144,6 +154,10 @@ func _guest() -> void:
 				break
 		out.gap = worst
 		out.far = truck.at.distance_to(from)
+		out.tied = ties.on.size()
+		out.along = 0.0
+		for i: int in ties.on:
+			out.along = maxf(out.along, play.props.place(i).origin.distance_to(truck.xf() * (ties.on[i][1] as Transform3D).origin))
 		await _press(Cmd.B.ENTER, 0.15)
 		await _until(func() -> bool: return me.mode != Body.Mode.RIDE, 6.0)
 		raw.brake = 0.0
@@ -170,6 +184,19 @@ func _guest() -> void:
 		await _press(Cmd.B.USE, 1.6)
 		await _until(func() -> bool: return bed.pulled == null, 4.0)
 		out.off = bed.pulled == null and truck.tows == 0
+		# A step away from the drawbar: what is in the bed.
+		var by := Time.get_ticks_msec() + 5000
+		var left := -truck.xf().basis.x
+		while Time.get_ticks_msec() < by and not me.prompt().begins_with("TAKE OUT"):
+			cmd.yaw = atan2(-left.x, -left.z)
+			cmd.move = Vector2(0, 0.3)
+			await get_tree().physics_frame
+		cmd.move = Vector2.ZERO
+		await get_tree().create_timer(0.4).timeout
+		out.took = me.prompt()
+		await _press(Cmd.B.USE, 0.15)
+		await _until(func() -> bool: return me.holds != 0 and ties.on.size() == 1, 4.0)
+		out.holds = me.holds
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()

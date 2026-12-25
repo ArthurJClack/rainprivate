@@ -81,11 +81,12 @@ A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/
 2.21 greet, taunt, calm, provoke (hold T), who started it, warning and wounding shots, guns that show, a trunk rack (docs/systems/talk.md; test `talk`; `social.judge`, `intent.how(id)`, `strays.nerve`). Phase 2 is done.
 Bus riders, dogs that bark and can be petted, all-night diners (docs/systems/residents.md; tests `traffic_rules` part bus, `minds`, `pop`; `residents.riders`; pictures `dogs.tscn`).
 The fire engine: comes when something burns, a hose, a water cannon on the roof (docs/systems/liquids.md; test `hoses`; `works.call_fire`).
+Riding the bus and yellow cabs: a cab one waves down drives to the map's mark, with a meter, and can be skipped (docs/systems/traffic.md; test `fares`; `Models.fare(id)`, `Cars.fare(r, seat)`, `town.ways().closest(at)`; pictures `rides.tscn`).
 Birds that scatter (docs/systems/weather.md; test `birds`; `birds.scare(at, reach)`) and bicycles in the traffic (docs/systems/traffic.md; test `traffic_rules` part `pedal`). `parked` checks that every car stays put when nobody is in it.
 The armored truck that fills the cash machines, and robbing it (docs/systems/rounds.md; test `rounds`; `works.call_cash`, `Row.life.seal`).
 Losing one's feet: reeling, tripping, over hoods and roofs, through the windshield, tackles, reflexes, dragging (docs/systems/tumble.md; test `tumble`; `Combat.stagger(id, push, s)`, `Body.drags`, `Hull.here`).
 Car physics on top (docs/systems/cars.md): automatics that think (`car/auto_box.gd`, data/vehicles/gearboxes.json; test `auto_box`), slipstream.
-Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.md; tests `towing`, `towing_net`; `tools/shots/towing.tscn`, `trailers.tscn`; `Models.trailer(id)`, `Row.tows/pulled/decked`, `cars.towing.train(r)`; `Models.bare(id)` = no cabin: a bike or a trailer).
+Towing: four trailers, straps, winches, by hand and online (docs/systems/towing.md; tests `towing`, `towing_net`; `tools/shots/towing.tscn`, `trailers.tscn`; `Models.trailer(id)`, `Row.tows/pulled/decked`, `cars.towing.train(r)`; things tied down in beds `props.ties`, test `ties`; `Models.bare(id)` = no cabin: a bike or a trailer).
 The gunsmith and guns in first person: 84 parts, sights that slide, real scopes (docs/systems/gunsmith.md; test `gunsmith`; `Kit` is 14 bytes, `Guns.row(gun, kit)`).
 Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `GunStore.set_of(id)`).
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).

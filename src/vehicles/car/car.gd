@@ -74,6 +74,7 @@ var stick := 0.0                    # what the thumb asks, before any shaping
 var grip := 1.0                     # x the tires'
 var steering := Steering.new()
 var box: AutoBox = null             # an automatic's brain, see fit_box; null: a manual, or Shitbox Rally's own rule
+var rig := Vector3.ZERO             # what a trailer needs to be backed up: m from the rear axle to the ball, m from there to its axle, rad folded. src/vehicles/towing/towing.gd
 var trailing := 0.0                 # kg hanging on the hitch
 var rolls := false                  # nobody in it, but it is being pulled: no brake on, out of gear
 var deck_kg := 0.0                  # another car stands on it, its weight and where: src/vehicles/towing/towing.gd
@@ -395,7 +396,7 @@ func step(dt: float) -> void:
 	var throttle := throttle_input
 	var brake := brake_input
 	var handbrake := handbrake_input
-	if driven and steer_help > 0.0:
+	if driven and (steer_help > 0.0 or rig.y > 0.0):
 		_help(dt)
 	if driven and not (drivetrain.running or not _power_steering):
 		# The pump stopped with the engine: slow going at the rim.

@@ -192,6 +192,9 @@ var interiors: Interiors = null    # the rooms behind the front doors
 var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
 var hoses: Node = null             # fire engines
+var fares: Node = null             # the bus, and cabs
+var _cab := 0                      # one we could wave down
+var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -383,6 +386,7 @@ func _ready() -> void:
 	guns.impacts.watch(liquids, weather)
 	things = Things.new()
 	things.world = world
+	tows.props = props
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
@@ -594,6 +598,7 @@ func _process(delta: float) -> void:
 		return
 	if minds != null:
 		_converse(me)
+	_ride_along(delta, me)
 	_tell_story(delta, me)
 	controls.use_loads = me.prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
@@ -1143,6 +1148,47 @@ func _choose(me: Body) -> void:
 		controls.wheel_at = Vector2.ZERO
 
 
+## On the bus or in a cab, and waving one down.
+func _ride_along(delta: float, me: Body) -> void:
+	_cab = 0
+	if fares == null:
+		return
+	var ground := me.mode == Body.Mode.GROUND and me.health > 0.0 and me.holds == 0
+	if ground and _near == 0 and _talk == 0 and _whom == 0 and me.choices().is_empty() and not me.arms.armed() and (police == null or int(police.me.heat) == 0):
+		_cab = fares.in_sight(me.at() + Vector3.UP * me.eye(), -cam.global_basis.z)
+	if _cab != 0 and Controls.hit("use"):
+		fares.wave(_cab)
+		controls.nod(1)
+	fares.head_for(lookout.goal())
+	fares.dark = maxf(float(fares.dark) - delta, 0.0)
+	_hold_on = _hold_on + delta if fares.can_skip() and Controls.held("use") else 0.0
+	if _hold_on > 0.8:
+		_hold_on = -9.0
+		fares.skip()
+	var meter: Array = fares.cab
+	hud.fare.tell(delta, int(meter[2]) if not meter.is_empty() and int(meter[1]) != fares.S.THERE else -1, float(meter[3]) if not meter.is_empty() else 0.0, float(fares.dark))
+
+
+func _fare_prompts(list: Array, me: Body) -> void:
+	var add := func(act: String, text: String, hold: bool = false, at: Vector2 = Vector2.INF) -> void: list.append({"act": act, "text": text, "hold": hold, "at": at})
+	if _cab != 0:
+		var at := fleet.drawn(_cab).origin + Vector3.UP * 1.3
+		if not cam.is_position_behind(at):
+			add.call("use", "WAVE THE CAB DOWN", false, cam.unproject_position(at))
+	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE and me.way_t >= 1.0 else null
+	if r == null or not Cars.fare(r, me.spot):
+		return
+	var meter: Array = fares.cab
+	if not meter.is_empty() and lookout.goal() == Vector3.INF and not hud.big.visible:
+		add.call("map", "WHERE TO")
+	if fares.can_skip() and (_seated < 14.0 or Controls.held("wheel") or _hold_on > 0.0):
+		list.append({"act": "use", "text": "SKIP THE RIDE", "hold": true, "fill": clampf(_hold_on / 0.8, 0.0, 1.0), "at": Vector2.INF})
+	if r.vel.length() > 0.9 and me.wire >= 0.0 and (_seated < 14.0 or Controls.held("wheel")):
+		add.call("enter", "PULL OVER" if not meter.is_empty() else "RING THE BELL")
+	elif r.vel.length() <= 0.9 and (_seated < 8.0 or not meter.is_empty() and int(meter[1]) == fares.S.THERE):
+		add.call("enter", "GET OUT")
+
+
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
 	var out := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.counter.visible
@@ -1482,6 +1528,9 @@ func _tell_car(delta: float, me: Body) -> void:
 		var bike := Cars.Models.bike(r.model)
 		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
+		var hook := cars.towing.seat_word(r)
+		if hook == "HITCH" or hook != "" and Controls.held("wheel"):
+			add.call("unhitch", hook)
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
@@ -1504,8 +1553,10 @@ func _tell_car(delta: float, me: Body) -> void:
 			add.call("wheel", "MORE", true)
 		if Life.trouble(r) != "" and not Controls.held("wheel"):
 			add.call("wheel", {"fuel": "NOTHING IN THE TANK. HELP", "battery": "THE BATTERY IS DEAD. HELP", "flat": "A FLAT AND NO SPARE. HELP"}[Life.trouble(r)], true)
-	elif controls.riding and _seated > 1.5 and _seated < 7.0:
+	elif controls.riding and _seated > 1.5 and _seated < 7.0 and not (cars.rows.has(me.ride) and Cars.fare(cars.rows[me.ride], me.spot)):
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
+	if fares != null:
+		_fare_prompts(list, me)
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
 	if more.is_empty() and rounds != null:

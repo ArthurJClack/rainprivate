@@ -441,6 +441,9 @@ static func trip_look(r: Row, a: float, bend: float, night: bool) -> PackedByteA
 	x[17] = r.windows
 	x[18] = NPC
 	x[19] = NPC if r.mate else 0
+	for s: int in r.riders:            # along for the ride: src/traffic/fares.gd
+		if s > 0 and s < 4:
+			x[18 + s] = int(r.riders[s])
 	x[22] = r.shape.number if r.shape != null else 0
 	return x
 
@@ -544,7 +547,7 @@ func _seats() -> void:
 				r.windows |= PRIED
 				tugged.emit(r)
 			continue
-		if r.npc:                      # out with them
+		if r.npc and not fare(r, b.spot):      # out with them
 			r.npc = false
 			r.mate = false
 			r.pilot = null
@@ -587,6 +590,7 @@ func settings() -> void:
 	var r := mine()
 	if r != null and r.car != null:
 		var sim := String(Settings.value("driving/handling")) == "sim"
+		towing.help_back = bool(Settings.value("driving/trailer"))
 		Handling.apply(r.car, "sim" if sim else "arcade", bool(Settings.value("driving/auto_clutch")), bool(Models.row(r.model).abs))
 
 
@@ -977,6 +981,7 @@ func act(what: String) -> void:
 			if Models.row(r.model).shape.get("police", false):
 				r.windows = r.windows & ~BEACON | int({0: 64, 64: 96}.get(r.windows & BEACON, 0))
 		"window": r.windows ^= 1
+		"unhitch": towing.from_seat(r)
 		"engine":
 			if c.drivetrain.running:
 				c.engine_off()
@@ -1147,7 +1152,9 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 			var d := Vector2(out.x - at.x, out.z - at.z).length() + (0.0 if i < 2 else behind)
 			if d < least and absf(out.y - at.y) < 1.4:
 				least = d
-				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
+				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
+				if fare(r, i):
+					best["fare"] = Models.fare(r.model)
 				if Models.bike(r.model):
 					best["bike"] = "PICK IT UP" if lies else "RIDE"
 	return best
@@ -1261,8 +1268,21 @@ func _break(r: Row, door: int) -> void:
 	bodywork.deal(r, Dents.shot(r.model, at, Vector3(-float(d.side), 0, 0), 2 + door))
 
 
+## Somebody drives it for a living, and this is a seat for those who pay.
+static func fare(r: Row, seat: int) -> bool:
+	return seat > 0 and r.npc and Models.fare(r.model) != ""
+
+
+## A place on a bus, or in the back of a cab. Next to its driver only once the back is full.
+func _free_fare(r: Row, seat: int) -> bool:
+	return fare(r, seat) and r.vel.length() < 0.6 and int(r.riders.get(seat, 0)) == 0 and seat < Models.seats(r.model).size() and Basis(r.q).y.y > 0.5 \
+		and not (seat == 1 and Models.fare(r.model) == "cab" and not (r.riders.has(2) and r.riders.has(3)))
+
+
 func vacant(id: int, seat: int) -> bool:
 	var r: Row = rows.get(id)
+	if r != null and fare(r, seat):
+		return _free_fare(r, seat)
 	return r != null and not Models.trailer(r.model) and (r.pulled == null or r.pulled.kind != Towing.DECK) and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null) and not (seat == 1 and r.mate)
 
 
@@ -1275,7 +1295,7 @@ func place(id: int, seat: int, w: float) -> Dictionary:
 	if Models.bike(r.model):
 		var on := astride(r.xf(), r.model, seat, w)
 		return {"at": on.at, "yaw": on.yaw, "vel": r.vel, "quick": 1.0}
-	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel,
+	return {"at": r.xf() * (p.at as Vector3), "yaw": Basis(r.q).get_euler().y + float(p.yaw), "vel": r.vel, "fare": fare(r, seat),
 		"quick": 1.45 if r.shape != null and r.shape.part(int(p.door)) == Dents.Hang.OFF else 1.0}      # no door to open
 
 
@@ -1296,6 +1316,10 @@ static func astride(xf: Transform3D, model: String, seat: int, w: float) -> Dict
 static func seated(model: String, seat: int, w: float) -> Dictionary:
 	var list := Models.seats(model)
 	var s: Dictionary = list[clampi(seat, 0, list.size() - 1)]
+	if s.has("walk"):
+		var k := clampf(w * 4.0, 0.0, 3.999)
+		var on: PackedVector3Array = s.walk
+		return {"at": on[int(k)].lerp(on[int(k) + 1], fposmod(k, 1.0)), "yaw": lerpf(PI * 0.5, PI, clampf(k, 0.0, 1.0)) if k < 1.0 else PI * (1.0 - smoothstep(3.0, 3.9, k)), "door": s.door}
 	return {"at": (s.out as Vector3).lerp(s.at, smoothstep(0.3, 0.95, w)), "yaw": float(s.side) * PI * 0.5 * (1.0 - smoothstep(0.2, 0.75, w)), "door": s.door}
 
 
@@ -1306,7 +1330,7 @@ func way_out(id: int, seat: int, room: Callable) -> Dictionary:
 		return {}
 	var list := Models.seats(r.model)
 	var other := seat + 1 if seat % 2 == 0 else seat - 1
-	for i: int in [seat, other]:
+	for i: int in ([seat, other] if not fare(r, seat) or int(list[seat].side) > 0 else [other, seat]):      # out of a cab on the curb's side
 		if i < 0 or i >= list.size():
 			continue
 		var p := (r.xf() if not Models.bike(r.model) else flat(r)) * (list[i].out as Vector3) + Vector3.UP * 0.12

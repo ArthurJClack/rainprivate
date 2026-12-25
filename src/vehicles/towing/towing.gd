@@ -16,7 +16,7 @@ const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Cost := preload("res://src/core/cost.gd")
 
 enum { BALL, STRAP, DECK }
-enum Do { HITCH = 40, UNHITCH, TIE, UNTIE, WINCH, LOWER }
+enum Do { HITCH = 40, UNHITCH, TIE, UNTIE, WINCH, LOWER, STOW }
 
 const REACH := 1.15                # m to the spot where hands do it
 const MOST := 4                    # links in a row
@@ -60,6 +60,8 @@ signal parted(link: Link, why: String)                     # everywhere. why: ""
 var cars                           # src/vehicles/cars.gd
 var links: Dictionary = {}         # what is pulled -> Link
 var last: Dictionary = {}          # player -> the car they last drove
+var help_back := true              # the stick steers the trailer when it goes backward: option driving/trailer
+var full := Callable()             # (car) -> is there something in its bed already: src/props/ties.gd, loads.gd
 var _asked: Dictionary = {}        # guest: what -> s since we said it came off
 var _springs: Dictionary = {}      # truck's body -> its rear springs and inertia as they were
 
@@ -69,6 +71,10 @@ func setup(p_cars: Node) -> void:
 	Net.calls.on(&"tow", func(_from: int, x: Array) -> void: _add(Link.of(x)))
 	Net.calls.on(&"tow_cut", func(_from: int, x: Array) -> void: _cut(int(x[0]), String(x[1])))
 	Net.calls.on(&"tow_off", _claimed, true)
+	Net.calls.on(&"tow_on", func(from: int, x: Array) -> void:
+		var r = cars.rows.get(x[0]) if Net.is_host() and x.size() == 1 and x[0] is int else null
+		if r != null and driver(r) == from and seat_word(r) == "HITCH":
+			_couple(r, _cup_near(r)), true)
 	Net.player_ready.connect(_welcome)
 	cars.hit.connect(func(r: Object, dv: float, _at: Vector3) -> void: _knocked(r, dv))
 	cars.vanished.connect(func(r: Object) -> void:
@@ -78,7 +84,7 @@ func setup(p_cars: Node) -> void:
 
 
 func close() -> void:
-	for m: StringName in [&"tow", &"tow_cut", &"tow_off"]:
+	for m: StringName in [&"tow", &"tow_cut", &"tow_off", &"tow_on"]:
 		Net.calls.off(m)
 	if Net.player_ready.is_connected(_welcome):
 		Net.player_ready.disconnect(_welcome)
@@ -170,6 +176,7 @@ func _let(l: Link) -> void:
 	var b = cars.rows.get(l.what)
 	if a != null and a.car != null:
 		a.car.trailing = 0.0
+		a.car.rig = Vector3.ZERO
 		if l.kind == DECK:
 			_burden(a.car, 0.0, Vector3.ZERO, Vector3.ZERO)
 	if b != null and b.car is Trailer:
@@ -212,7 +219,7 @@ func _claimed(from: int, x: Array) -> void:
 	if not Net.is_host() or x.size() != 2 or not x[0] is int or not x[1] is String or not links.has(x[0]):
 		return
 	var l: Link = links[x[0]]
-	if String(x[1]) in ["snap", "roll", "knock"] and (driver(cars.rows.get(l.by)) == from or driver(cars.rows.get(l.what)) == from):
+	if String(x[1]) in ["snap", "roll", "knock", "seat"] and (driver(cars.rows.get(l.by)) == from or driver(cars.rows.get(l.what)) == from):
 		cut(l.what, x[1])
 
 
@@ -336,6 +343,9 @@ func _on_ball(l: Link, a: Object, b: Object) -> void:
 	if t.asleep and not a.car.asleep and a.vel.length() > 0.05:
 		t.wake()
 	a.car.trailing = weight(a)
+	var axle: float = (a.car.wheels[2] as Node3D).position.z
+	var own: float = ((t.wheels[0] as Node3D).position.z + (t.wheels[2] as Node3D).position.z) * 0.5
+	a.car.rig = Vector3(hook.z - axle, own - t.cup().z, t.transform.basis.z.signed_angle_to(a.car.transform.basis.z, Vector3.UP)) if a.car.driven and help_back else Vector3.ZERO
 	if a.car.transform.basis.y.angle_to(t.transform.basis.y) > float(Pull.table().roll):
 		_off(l, "roll")
 
@@ -526,6 +536,10 @@ func offer(b: Body) -> Dictionary:
 		var tie := _tie_near(r, b)
 		if not tie.is_empty():
 			try.call(Do.TIE, r.id, tie.at, "STRAP IT TO THE " + _name(tie.by), float(work.strap))
+	if b.loose != null and b.loose.get(&"ties") != null:
+		var heavy: Array = b.loose.ties.heavy_near(at)
+		if not heavy.is_empty():
+			try.call(Do.STOW, int(heavy[1]), b.loose.middle(int(heavy[0]) + 1), "LOAD IT UP", float(work.stow))
 	return best[1]
 
 
@@ -550,7 +564,7 @@ func _deck_near(r: Object) -> Object:
 	var t: Dictionary = Pull.table().winch
 	for a in cars.near_:
 		var s: Dictionary = Models.row(a.model).shape
-		if a == r or not s.has("flat") or a.decked != 0 or not _still(a) or not a.pulled == null and a.pulled.kind != BALL or half * 2.0 > float(s.bed[1]) - float(s.bed[0]) + 1.4:
+		if a == r or not s.has("flat") or a.decked != 0 or not _still(a) or _full(a) or not a.pulled == null and a.pulled.kind != BALL or half * 2.0 > float(s.bed[1]) - float(s.bed[0]) + 1.4:
 			continue
 		var l: Vector3 = a.xf().affine_inverse() * r.at
 		var back := l.z - half - float(s.back)
@@ -567,7 +581,7 @@ func _bed_near(r: Object) -> Object:
 	var least := float(Pull.table().load.reach)
 	for a in cars.near_:
 		var s: Dictionary = Models.row(a.model).shape
-		if a == r or not s.has("bed") or a.decked != 0 or not _still(a) or a.pulled != null and a.pulled.kind != BALL:
+		if a == r or not s.has("bed") or a.decked != 0 or not _still(a) or _full(a) or a.pulled != null and a.pulled.kind != BALL:
 			continue
 		if long > float(s.back) - float(s.bed[0]) + float(Pull.table().load.over) or Basis(a.q).y.y < 0.9:
 			continue
@@ -576,6 +590,58 @@ func _bed_near(r: Object) -> Object:
 			least = d
 			best = a
 	return best
+
+
+func _full(a: Object) -> bool:
+	return full.is_valid() and bool(full.call(a.id))
+
+
+# ------------------------------------------------------------------------------------------------------- from the seat
+## What the one at the wheel can do about what hangs on the ball without getting out: "UNHITCH", "HITCH" or "".
+func seat_word(r: Object) -> String:
+	if r == null or r.car == null or r.vel.length() > 0.6 or Models.bare(r.model):
+		return ""
+	if r.tows != 0:
+		return "UNHITCH"
+	var t = _cup_near(r)
+	return "HITCH" if t != null else ""
+
+
+## The trailer whose cup sits right over that car's ball.
+func _cup_near(r: Object) -> Object:
+	var rated := Pull.rating(r.model, String(Models.row(r.model)["class"]))
+	if rated <= 0.0:
+		return null
+	var ball: Vector3 = r.xf() * Pull.hook(Models.row(r.model).shape, 1.0)
+	for t in cars.near_:
+		if Models.trailer(t.model) and t.pulled == null and _still(t) and t.car.mass <= rated:
+			var cup: Vector3 = t.xf() * Trailer.cup_of(Models.row(t.model))
+			if _flat(cup, ball) < float(Pull.table().seat) and _ball_near(t, cup) == r:
+				return t
+	return null
+
+
+## The driver's button. A guest asks the host.
+func from_seat(r: Object) -> void:
+	match seat_word(r):
+		"UNHITCH": _off(links[r.tows], "seat")
+		"HITCH":
+			if Net.is_host():
+				_couple(r, _cup_near(r))
+			else:
+				Net.calls.send(&"tow_on", [r.id])
+
+
+## Host: that trailer goes onto that ball.
+func _couple(a: Object, t: Object) -> void:
+	if a == null or t == null or links.has(t.id):
+		return
+	cars.put(t, a.xf() * Pull.hook(Models.row(a.model).shape, 1.0) - Basis(t.q) * Trailer.cup_of(Models.row(t.model)), t.q)
+	var l := Link.new()
+	l.what = t.id
+	l.kind = BALL
+	l.by = a.id
+	link(l)
 
 
 ## m above the road of the floor something stands on.
@@ -625,7 +691,7 @@ func at_work(b: Body, what: int, id: int) -> Dictionary:
 	var now := offer(b)
 	if now.is_empty() or int(now.do) != what or int(now.car) != id or float(now.s) <= 0.0:
 		return {}
-	now.text = {Do.HITCH: "HITCHING IT", Do.UNHITCH: "UNHITCHING IT", Do.TIE: "HOOKING IT UP", Do.UNTIE: "UNHOOKING IT", Do.WINCH: "HOOKING IT UP", Do.LOWER: "LETTING IT DOWN"}[what]
+	now.text = {Do.HITCH: "HITCHING IT", Do.UNHITCH: "UNHITCHING IT", Do.TIE: "HOOKING IT UP", Do.UNTIE: "UNHOOKING IT", Do.WINCH: "HOOKING IT UP", Do.LOWER: "LETTING IT DOWN", Do.STOW: "LOADING IT"}[what]
 	if what == Do.WINCH and Models.bike(r.model):
 		now.text = "LOADING IT"
 	return now
@@ -636,6 +702,11 @@ func done(b: Body, what: int, id: int) -> bool:
 	var r = cars.rows.get(id)
 	if r == null or r.car == null:
 		return false
+	if what == Do.STOW:
+		var heavy: Array = b.loose.ties.heavy_near(b.at())
+		if not heavy.is_empty():
+			b.loose.ties.tie(int(heavy[0]), int(heavy[1]))
+		return false
 	var l := Link.new()
 	l.what = id
 	match what:
@@ -645,11 +716,7 @@ func done(b: Body, what: int, id: int) -> bool:
 			var a = _ball_near(r, r.xf() * Trailer.cup_of(Models.row(r.model)))
 			if a == null or links.has(id):
 				return false
-			var to: Vector3 = a.xf() * Pull.hook(Models.row(a.model).shape, 1.0) - Basis(r.q) * Trailer.cup_of(Models.row(r.model))
-			cars.put(r, to, r.q)
-			l.kind = BALL
-			l.by = a.id
-			link(l)
+			_couple(a, r)
 		Do.TIE:
 			var tie := _tie_near(r, b)
 			if tie.is_empty() or links.has(id):
