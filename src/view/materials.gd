@@ -63,10 +63,11 @@ static func set_night(k: float) -> void:
 
 
 ## The street lamps wet ground shows (src/render/lamp_mirror.gdshaderinc). at: xyz as drawn, w = how bright.
-static func set_lamps(at: PackedVector4Array, colors: PackedVector3Array, n: int) -> void:
+## moving: cars and traffic lights, which have a list of their own.
+static func set_lamps(at: PackedVector4Array, colors: PackedVector3Array, n: int, moving: bool = false) -> void:
 	for m: String in MIRRORS:
 		var mat := _made[m] as ShaderMaterial
 		if n > 0:
-			mat.set_shader_parameter("lamps", at)
-			mat.set_shader_parameter("lamp_colors", colors)
-		mat.set_shader_parameter("lamps_lit", n)
+			mat.set_shader_parameter("movers" if moving else "lamps", at)
+			mat.set_shader_parameter("mover_colors" if moving else "lamp_colors", colors)
+		mat.set_shader_parameter("movers_lit" if moving else "lamps_lit", n)

@@ -14,6 +14,7 @@ const FULL := 26.0                 # m from the eye to a lamp: as bright as it g
 const FAR := 40.0                  #   nothing from here on, so none of them pops up
 const SHOWN := 12                  # lamps wet ground shows, as many as src/render/lamp_mirror.gdshaderinc has room for
 const SEEN := 95.0                 # m from which it does
+const MOVES := 75.0                # m, the same for cars and traffic lights
 const LOOK := 0.25                 # s between two looks for the nearest
 const ENERGY := 6.5
 
@@ -24,6 +25,7 @@ var _lights: Array[SpotLight3D] = []
 var _of := PackedInt32Array()      # which lamp each stands in for, -1: none, from -2 down: one of `fixed`
 var _due := 0.0
 var _mirrored := 0
+var _moving := 0
 
 
 static func touch(n: Node) -> void:
@@ -134,3 +136,26 @@ func _mirror(near: Array, c: Array) -> void:
 		at[i] = Vector4(p.x, p.y, p.z, Mats.night_now * (1.0 - smoothstep(SEEN * 0.6, SEEN, float(near[i][0]))))
 		colors[i] = Vector3(hue.r, hue.g, hue.b)
 	Mats.set_lamps(at, colors, n)
+
+
+## Is there anything for wet ground to show?
+static func shows() -> bool:
+	return Mats.night_now > 0.05 and maxf(Underfoot.wetness, Underfoot.pools) > 0.05
+
+
+## Every frame: cars and traffic lights in wet ground. lit: [m away, where (local), color, how bright].
+func movers(lit: Array) -> void:
+	if lit.is_empty() and _moving == 0:
+		return
+	lit.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_moving = mini(lit.size(), SHOWN)
+	var at := PackedVector4Array()
+	var colors := PackedVector3Array()
+	at.resize(SHOWN)
+	colors.resize(SHOWN)
+	for i in _moving:
+		var p: Vector3 = lit[i][1]
+		var hue: Color = lit[i][2]
+		at[i] = Vector4(p.x, p.y, p.z, float(lit[i][3]) * Mats.night_now * (1.0 - smoothstep(MOVES * 0.6, MOVES, float(lit[i][0]))))
+		colors[i] = Vector3(hue.r, hue.g, hue.b)
+	Mats.set_lamps(at, colors, _moving, true)

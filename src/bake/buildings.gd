@@ -11,6 +11,7 @@ extends RefCounted
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
 
 const Service := preload("res://src/bake/service.gd")
+const ChopShop := preload("res://src/bake/chop_shop.gd")
 const Garden := preload("res://src/bake/garden.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
@@ -100,6 +101,7 @@ func bake() -> void:
 		_text((g.at as Vector3) - _o, g.n, g.text, float(g.h), g.color, 1.6, C.ALWAYS)
 	if not full:
 		return
+	ChopShop.make(self)
 	for c: Dictionary in src.copies:
 		_furniture(c)
 	for t: Array in src.street_trees:

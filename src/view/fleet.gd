@@ -462,3 +462,26 @@ func _batch(model: String) -> Dictionary:
 	add_child(n)
 	_many[model] = {"mesh": m, "who": []}
 	return _many[model]
+
+
+## What wet ground shows of the lamps on cars (Lamplight.movers): the pair that looks at us.
+func lit(eye: Vector3, out: Array) -> void:
+	for r: Cars.Row in cars.about.values():
+		if r.look.size() < 17 or r.look[16] & (3 | Cars.F.BRAKE) == 0 or Models.trailer(r.model):
+			continue
+		var xf := drawn(r.id)
+		var to := eye - xf.origin
+		var d := to.length()
+		if d > Lamplight.MOVES or d < 3.0:
+			continue
+		var ahead := -xf.basis.z.dot(to) / d
+		var f := r.look[16]
+		var s: Dictionary = Models.row(r.model).shape
+		var front := ahead > 0.0
+		var k := (0.55 if f & 3 == 1 else 0.9) * smoothstep(0.0, 0.8, ahead) if front else (0.22 if f & 3 != 0 else 0.0) + (0.6 if f & Cars.F.BRAKE else 0.0)
+		if front and f & 3 == 0 or k < 0.02:
+			continue
+		var one := Models.bike(r.model)
+		var z := -absf(float(s.nose)) if front else absf(float(s.back))
+		for e: float in ([0.0] if one else [-0.62, 0.62]):
+			out.append([d, xf * Vector3(e, 0.2 if front else 0.35, z), Color(1.0, 0.93, 0.80) if front else Color(1.0, 0.05, 0.02), k])

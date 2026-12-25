@@ -64,4 +64,5 @@ roof. Gone at night and in heavy rain. Only looks: every machine has its own. Te
 
 Wet ground shows the street lamps at night: a long smear on wet tarmac, a clear spot in a puddle
 (`src/render/lamp_mirror.gdshaderinc`, the nearest 12 lamps from `src/view/lamplight.gd`, asked for only when it is wet and dark).
-Pictures: `weather.tscn -- road_wet lamp_rain`.
+The 12 nearest headlights, tail lights and traffic lights that look at us do the same: `fleet.lit()`, `signals.lit()`, `Lamplight.movers()`.
+Pictures: `weather.tscn -- road_wet lamp_rain road_cars`.

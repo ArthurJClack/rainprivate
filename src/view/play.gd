@@ -779,6 +779,12 @@ func _process(delta: float) -> void:
 	guns.update(delta)
 	things.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
+	var lit: Array = []
+	if Lamplight.shows():
+		fleet.lit(cam.position, lit)
+		if signals != null:
+			signals.lit(cam.position, Lamplight.MOVES, lit)
+	lamplight.movers(lit)
 	pieces.update(cam.position)
 	puddles.update(delta, cam.position)
 	if jets != null:

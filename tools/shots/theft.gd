@@ -9,7 +9,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const Gear := preload("res://src/vehicles/security/gear.gd")
-const SHOTS := ["theft_scan", "theft_cloner", "theft_sweeper", "theft_garage", "theft_map"]
+const SHOTS := ["theft_scan", "theft_cloner", "theft_sweeper", "theft_garage", "theft_shop", "theft_shop_night", "theft_map"]
 const QUAY := Vector3(-195, 3.85, 20)
 
 var play: Node
@@ -122,7 +122,22 @@ func _garage() -> void:
 	await _wait(1.0)
 
 
+func _shop() -> void:
+	play._talk = 0
+	me.put(play.garage.place() + Vector3(1.4, 0.1, 4.6))
+	_aim(-0.42)
+	await _load()
+	await _wait(1.0)
+
+
+func _shop_night() -> void:
+	play.weather.turn("clear", true)
+	play.weather.hold(23.0)
+	await _shop()
+
+
 func _map() -> void:
+	play.weather.hold(13.0)
 	var g: Node = play.garage
 	me.put(g.place() + Vector3(14.0, 0.2, 0.4))
 	var r := await _car("overlook", 2, g.place() + Vector3(5.5, 0.05, 3.0), 0.0)
