@@ -20,11 +20,14 @@ const YELLOW := 1
 const GREEN := 2
 const NONE := 3
 const STEP := 0.32                 # m between lamps
+const TURNS := 4                   # frames until every post has been looked at
 
 var world: Origin
 var props: Props
 var graph: Graph
 var posts: Array = []              # [prop, node, edge, light or -1]
+var _turn := 0
+var _all := true
 
 
 func _ready() -> void:
@@ -50,7 +53,8 @@ func _ready() -> void:
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
 		for p: Array in posts:
-			p[3] = -1)
+			p[3] = -1
+		_all = true)
 
 
 ## What a post shows: lamp | arrow << 2 | walk (0 nothing, 1 a hand, 2 somebody walking) << 3.
@@ -75,9 +79,12 @@ static func shows(g: Graph, n: int, edge: int, t: float) -> int:
 	return lamp | int(g.arrow(n, edge, t)) << 2 | walk << 3
 
 
+## Every frame, a quarter of the posts each time; all of them after the origin has moved.
 func update() -> void:
 	var t := Clock.tick_count * Clock.DT
-	for k in posts.size():
+	_turn = (_turn + 1) % TURNS
+	var by := 1 if _all else TURNS
+	for k in range(0 if _all else _turn, posts.size(), by):
 		var p: Array = posts[k]
 		var now := shows(graph, p[1], p[2], t)
 		if props.moved.has(p[0]) or Game.props.has(int(p[0]) + 1):
@@ -91,6 +98,7 @@ func update() -> void:
 			_lamp(k * EACH + h, home * Transform3D(Basis(), (HEADS[h] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp] if lamp != NONE else Color.BLACK, lamp != NONE)
 		_lamp(k * EACH + 2, home * Transform3D(Basis(), ARROW), GO, now & 4 != 0)
 		_lamp(k * EACH + 3, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), WALK), STAY if now >> 3 == 1 else WALKS, now >> 3 != 0)
+	_all = false
 
 
 func _lamp(i: int, at: Transform3D, color: Color, on: bool) -> void:

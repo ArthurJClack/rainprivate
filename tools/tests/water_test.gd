@@ -116,7 +116,7 @@ func _tide() -> void:
 ## Standing on the float while the tide runs out.
 func _dock() -> void:
 	var docks: Docks = play.docks
-	check(docks.list.size() == 1, "a floating dock")
+	check(docks.list.size() == 3, "floating docks")
 	var d := docks.list[0]
 	_to_tide(1.0)
 	await _put(Vector3(d.mid.x, 5.0, d.mid.z))

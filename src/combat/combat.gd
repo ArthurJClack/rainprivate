@@ -23,6 +23,7 @@ const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Tumble := preload("res://src/actors/tumble.gd")
 const Hull := preload("res://src/vehicles/hull.gd")
+const BAR_LANDS := 9                # steps from the shoulder to whoever it is meant for
 const REACTIONS := "res://data/anim/reactions.json"
 const DT := 1.0 / 60.0
 const DROWN := 11.0                # health a second under water without air
@@ -71,7 +72,7 @@ var ear := Vector3.INF             # where bullets are heard passing, world; the
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
 var _react: Dictionary = {}        # data/anim/reactions.json
-var _kicks: Array = []              # feet on their way: [steps left, by, who, dir, ours]
+var _kicks: Array = []              # feet and pry bars on their way: [steps left, by, who, dir, ours, and for a bar: its row, tick]
 var _rows: Dictionary = {}         # id -> [which blow of a row, tick]
 var _steady: Dictionary = {}       # host: id -> physics frame until which nothing makes them reel again
 
@@ -253,14 +254,30 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 
 
 func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
-	if not b.arms.armed() and b.arms.cur == 0:
+	var bar := b.arms.cur != Arms.Slot.FISTS      # a blow with something in the hand
+	if not bar:
 		var flat := (b.aim_dir() * Vector3(1, 0, 1)).normalized()
 		var who := _under(id, b.barrel(), flat, seen)
 		if who != 0:
 			_kick(id, who, flat, mine)
 			return
 	swung.emit(id, "" if g.is_empty() else b.arms.gun())
-	var hook := not b.arms.armed() and _in_a_row(id) % 3 == 2
+	if bar:                            # that takes a moment to come round
+		_kicks.append([BAR_LANDS, id, 0, Vector3.ZERO, mine, g, seen + BAR_LANDS * 0.5])
+		return
+	_connects(id, b, g, seen, mine)
+
+
+func _connects(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
+	var bar := b.arms.cur != Arms.Slot.FISTS
+	if bar and b.aim_dir().y > -0.5:         # with something in hand one bends down for whoever lies there
+		var low := _under(id, b.barrel(), (b.aim_dir() * Vector3(1, 0, 1)).normalized(), seen)
+		if low != 0:
+			var there := (targets.when(low, seen)[0] as Vector3) + Vector3.UP * 0.2
+			_land(id, low, Targets.Zone.CHEST, there, float(g.harm), Net.is_host(), mine)
+			struck.emit(there, Vector3.UP, "flesh", "blow", null)
+			return
+	var hook := not bar and _in_a_row(id) % 3 == 2
 	var from := b.barrel()
 	var dir := b.aim_dir()
 	var side := dir.cross(Vector3.UP).normalized()
@@ -270,7 +287,7 @@ func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
 		var t := targets.trace(from, to if wall.is_empty() else wall.at, seen, {id: true})
 		if not t.is_empty():
 			var harm := float(g.harm) * (1.8 if int(t.zone) == Targets.Zone.HEAD else 1.0)
-			if b.arms.armed():
+			if bar:
 				_land(id, int(t.id), int(t.zone), t.at, harm, Net.is_host(), mine)
 			else:
 				_punch(id, int(t.id), int(t.zone), t.at, harm, hook, dir, mine)
@@ -377,7 +394,12 @@ func _physics_process(_delta: float) -> void:
 		k[0] -= 1
 		if int(k[0]) <= 0:
 			_kicks.remove_at(i)
-			_lands(k[1], k[2], k[3], k[4])
+			if int(k[2]) != 0:
+				_lands(k[1], k[2], k[3], k[4])
+			else:
+				var b := _body(k[1])
+				if b != null and b.arms.cur == Arms.Slot.MELEE and b.mode in [Body.Mode.GROUND, Body.Mode.AIR]:
+					_connects(k[1], b, k[5], k[6], k[4])
 	if Net.is_host():
 		_care()
 	Cost.end(&"combat", t0)
@@ -403,7 +425,7 @@ func _remember(_dt: float) -> void:
 		var b: Body = people[id]
 		if not wounds.has(id):
 			wounds[id] = Wounds.new()
-		targets.put(id, Clock.tick_count, b.at(), b.yaw, Targets.shape_of(b.mode, b.stance))
+		targets.put(id, Clock.tick_count, b.at_tick(Clock.tick_count), b.yaw, Targets.shape_of(b.mode, b.stance))
 	if range_ != null:
 		for id: int in range_.dummies:
 			var d: Dictionary = range_.dummies[id]

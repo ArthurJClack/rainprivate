@@ -22,9 +22,19 @@ everybody works it out from the same clock and the same wind, so a crate floats 
 - **Cars:** `src/vehicles/flood.gd`. One floats for about half a minute while it fills, nose first, then it sinks. The engine
   dies when the water reaches it. Tow trucks take sunk ones away.
 - **Docks:** `src/world/docks.gd`, rows in `places.json`. The deck goes up and down, the gangway gets steeper.
-- **Boats:** `src/world/moored.gd`, rows in `data/water/moored.json`: at the piers and on the beach, drawn by `src/view/moored_view.gd`. Each rides on the
-  height of the water under its ends, a big one slower. One can climb aboard; they go nowhere yet. The same file says what stands on a floating dock and
+- **Moored boats:** `src/world/moored.gd`, rows in `data/water/moored.json`: at the piers and on the beach, drawn by `src/view/moored_view.gd`. Each rides on the
+  height of the water under its ends, a big one slower. One can climb aboard; these go nowhere. The same file says what stands on a floating dock and
   what the sea left on the beach.
+- **Water taxis:** `src/world/boats.gd`, numbers in `data/water/taxis.json`. Two boats call at three docks (z = -570, 70, 576), all day and night,
+  free. `Boats.pose(k, tick)` is where boat k is at any tick, so nothing is sent and nothing saved. They have two bows and never turn round.
+  All slots of the timetable are equally long: that is what keeps two boats from meeting at one dock.
+  - The deck is a static body put somewhere else every step, and `_carry` takes along whoever is on it: `Body.aboard`, `velocity` against
+    the deck, `Body.speed()` over the ground (that is what goes to `Game.people`). A snapshot of somebody on board holds their place on the
+    boat, else host and client would correct each other all the way. `constant_linear_velocity` takes loose things along.
+  - Others are seen a moment late, the boat isn't. `Boats.deck_at(p, tick)` finds where on the deck they stood; used to draw them
+    (`people.gd`) and to judge shots (`targets.gd`).
+  - View: `boats_view.gd`. Who steers and who sits in the locked cabin is only a picture; bullets stop at its walls. The foam behind comes
+    from the timetable too. The boards on the quay say when the next one comes, the map shows docks and boats.
 - **The cove** beside the ferry pier has a beach that is only there at low water, with stairs down.
 - Bullets stop at the water.
 
@@ -42,9 +52,9 @@ Water runs along curbs, downhill (`gutter` in `road.gdshader`), and drips from t
 (`rain.gd` `_run_off`, at most 48 places). Awnings stop the rain. The rest is in docs/systems/weather.md.
 
 ## Tests
-`water_test` (parts: sums tide dock swim floats car guest). All other tests run with `RAINSHADOW_STILL=1`: a flat sea at 0 m.
-Pictures: `res://tools/shots/water.tscn`; `Sea.hold` stops the tide for them.
+`water_test` (parts: sums tide dock swim floats car guest), `boats_test` (table board ride walk off guest). All other tests run with `RAINSHADOW_STILL=1`: a flat sea at 0 m.
+Pictures: `res://tools/shots/water.tscn`, `boats.tscn`; `Sea.hold` stops the tide for them.
 
 ## Not yet
-Boats (4.11), waves that break on a beach, wakes that trail behind. Not measured on a real graphics card: the plan allows 1.5 ms. Nobody has
+Boats one steers (4.11), cars on boats, waves that break on a beach, wakes behind anything but the taxis. Not measured on a real graphics card: the plan allows 1.5 ms. Nobody has
 listened to the sounds by ear.

@@ -2,6 +2,7 @@ extends RefCounted
 ## What our own maps show, gathered from what this machine knows. Police are on it only while we see them (or hear their
 ## siren close by) and for a moment after; nothing here asks the host where anybody is. docs/systems/hud.md
 
+const Boats := preload("res://src/world/boats.gd")
 const Theft := preload("res://src/vehicles/security/theft.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -93,6 +94,10 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 		var c: Cars.Row = cars.rows.get(int(cab[0]))
 		var c_at: Vector3 = c.at if c != null else cab[3]
 		marks.append({"kind": "cab", "at": Vector2(c_at.x, c_at.z), "color": Color(0.95, 0.73, 0.05)})
+	for z: float in Boats.row.stops if not Boats.fleet.is_empty() else []:
+		marks.append({"kind": "dock", "at": Vector2(-262.0, z), "color": Look.BLUE})
+	for b in Boats.fleet:
+		marks.append({"kind": "boat", "at": Vector2(b.xf.origin.x, b.xf.origin.z), "yaw": b.xf.basis.get_euler().y, "color": Look.INK})
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})

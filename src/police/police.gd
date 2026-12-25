@@ -1698,4 +1698,4 @@ func _tell(id: int, b: Body, said: Array) -> void:
 	said.resize(2)
 	said[0] = at
 	said[1] = x
-	Game.people.set_motion(id, at.x, at.y, at.z, b.velocity if b.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+	Game.people.set_motion(id, at.x, at.y, at.z, b.speed(), x, 10.0)

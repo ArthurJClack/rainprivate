@@ -167,7 +167,7 @@ func tell(a: Actor) -> void:
 	if Game.people.has(a.id) and a.said.size() == 2 and a.said[1] == x and (a.said[0] as Vector3).distance_to(at) < 0.03 and Game.people.velocity(a.id).length() < 0.05:
 		return
 	a.said = [at, x]
-	Game.people.set_motion(a.id, at.x, at.y, at.z, a.body.velocity if a.body.velocity.length() > 0.15 else Vector3.ZERO, x, 10.0)
+	Game.people.set_motion(a.id, at.x, at.y, at.z, a.body.speed(), x, 10.0)
 
 
 func share() -> void:
