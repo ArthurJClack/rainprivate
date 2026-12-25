@@ -182,6 +182,15 @@ func update(delta: float, eye: Vector3) -> void:
 	Cost.end(&"things", t0)
 
 
+## A lamp that is up and lit, and where anything is, local.
+func stands(i: int) -> bool:
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY) == 0
+
+
+func place_of(i: int) -> Transform3D:
+	return _local(props.place(i))
+
+
 func _local(t: Transform3D) -> Transform3D:
 	return Transform3D(t.basis, world.from_world(t.origin.x, t.origin.y, t.origin.z))
 

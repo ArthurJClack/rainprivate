@@ -2,6 +2,7 @@ extends Node3D
 ## On foot in a baked map: the world, everyone in it, a camera and the HUD. The rules are in src/actors/.
 ## Keys: data/controls.json. Esc goes back to the menu.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
@@ -179,6 +180,7 @@ var _way := PackedVector2Array()    # to the mark on the map
 var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
+var lamplight: Lamplight
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
 var speech: Speech
@@ -385,6 +387,10 @@ func _ready() -> void:
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
+	lamplight = Lamplight.new()
+	lamplight.world = world
+	lamplight.things = things
+	world.add_child(lamplight)
 	pieces = ScrapView.new()
 	pieces.world = world
 	pieces.players = players
@@ -671,6 +677,7 @@ func _process(delta: float) -> void:
 		_look(me)
 	guns.update(delta)
 	things.update(delta, cam.position)
+	lamplight.update(delta, cam.position)
 	pieces.update(cam.position)
 	puddles.update(delta, cam.position)
 	if jets != null:

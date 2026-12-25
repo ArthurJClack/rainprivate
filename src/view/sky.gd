@@ -183,7 +183,7 @@ func _paint(w: Weather) -> void:
 	_env.fog_sky_affect = smoothstep(0.3, 0.95, fog)
 	# The glow of the city keeps unlit walls readable at night.
 	_env.ambient_light_sky_contribution = day
-	_env.ambient_light_energy = lerpf(1.45, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
+	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
 	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.35 * closed, day) * float(Settings.value("video/brightness"))
 	Mats.set_night(1.0 - smoothstep(0.12, 0.8, day * (1.0 - 0.25 * closed) * (1.0 - 0.35 * fog)))
 	if _hills != null:

@@ -90,6 +90,8 @@ void fragment() {
 		}
 	} else if (coat) {
 		c = what > 9.5 && dot(stripe, vec3(1.0)) > 0.0 ? stripe : coat_;
+		float top = max(c.r, max(c.g, c.b));         // white paint gives back less than it seems, or the sun wipes out its shape
+		c *= top > 0.35 ? (0.35 + (top - 0.35) * 0.42) / top : 1.0;
 		float dust = vnoise(rest.xz * 1.9 + rest.y * 2.7) * 0.6 + vnoise(rest.zy * 7.0) * 0.4;
 		float low = smoothstep(0.35, -0.35, rest.y);
 		float dirt = clamp(extra.w * (0.25 + low * 1.1) * (0.4 + dust), 0.0, 0.85) * fade(d, 40.0, 140.0);
