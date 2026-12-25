@@ -707,6 +707,12 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
 
 
+## A row of data/props.json that belongs to a front, its own front to the street.
+func _hang(kind: String, at: Vector3, n: Vector3) -> void:
+	var q := (at + _o).snappedf(0.001)
+	src.places.props.append([kind, q.x, q.y, q.z, snappedf(atan2(-n.x, -n.z), 0.0001)])
+
+
 func _door(at: Vector3, n: Vector3, wide: float, tall: float, c: Color, glass: bool, p: Dictionary, rec: Dictionary, main: bool = true) -> void:
 	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
 	_paint(Vector3(wide + 0.24, tall + 0.12, 0.16), Transform3D(turn, at + Vector3.UP * (tall + 0.12) * 0.5 + n * 0.02), c * 0.6)
@@ -756,8 +762,7 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 		for k: float in [-0.6, 0.6]:
 			var t := at + right * clampf(door_at + k * w, -w + 1.0, w - 1.0) + n * 0.8
 			src.places.blocks.append([snappedf(t.x + _o.x, 0.01), snappedf(t.z + _o.z, 0.01), 0.5])
-			_paint(Vector3(0.7, 0.05, 0.7), Transform3D(turn, t + Vector3.UP * 0.74), IRON * 3.0)
-			_paint(Vector3(0.08, 0.72, 0.08), Transform3D(turn, t + Vector3.UP * 0.36), IRON * 3.0)
+			_hang("cafe_set", t, n)
 
 
 ## A front with a door that opens and windows that break. Returns the middles of those. What is behind them is made up as soon
@@ -989,9 +994,11 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 	_trim(Vector3(1.9, 0.51, 0.62), Transform3D(turn, top + n * 0.3 + Vector3.UP * 0.255), trim * 0.8, 3.0, C.BUILDINGS)
 	if rooms.is_empty():
 		_door(top + Vector3.UP * STEP_UP, n, 0.95, 2.1, [_lin("5b2a24"), _lin("23405a"), _lin("33513f"), _lin("6a5632")][color], false, p, rec)
-	_paint(Vector3(2.2, 0.12, 1.1), Transform3D(turn, top + n * 0.55 + Vector3.UP * 2.95), trim * 0.5)
+	_hang("porch_hood", top, n)
+	_m.block(Vector3(2.2, 0.12, 1.1), Transform3D(turn, top + n * 0.55 + Vector3.UP * 2.95))
 	for k: float in [-1.0, 1.0]:
-		_paint(Vector3(0.1, 2.4, 0.1), Transform3D(turn, top + right * k * 0.95 + n * 0.98 + Vector3.UP * 1.7), trim * 0.8)
+		_m.block(Vector3(0.1, 2.4, 0.1), Transform3D(turn, top + right * k * 0.95 + n * 0.98 + Vector3.UP * 1.7))
+		_m.block(Vector3(0.06, 0.88, 0.88), Transform3D(turn, top + right * k * 0.95 + n * 0.48 + Vector3.UP * 0.95))
 	_glow(Vector3(0.2, 0.2, 0.2), Transform3D(turn, top + right * 0.75 + n * 0.12 + Vector3.UP * 2.35), Color(1.0, 0.75, 0.45), 3.0)
 	_wash(Transform3D(turn, top + right * 0.5 + Vector3.UP * STEP_UP), 1.9, 1.5, Color(1.0, 0.75, 0.45))
 	# Windows at street level.
@@ -1014,12 +1021,11 @@ func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: in
 		var mid := at + right * x + n * 0.6 + Vector3.UP * (gh + f * fh + 0.05)
 		if mid.y < _ground(mid.x + _o.x, mid.z + _o.z) - _o.y + 2.4:
 			continue                   # the alley climbs higher than the street out front
-		_paint(Vector3(2.8, 0.06, 1.2), Transform3D(turn, mid), IRON)
+		_hang("fire_landing", mid + Vector3.UP * 0.02, n)
+		_m.block(Vector3(2.8, 0.06, 1.2), Transform3D(turn, mid))
 		for y: float in [0.5, 1.0]:
-			_paint(Vector3(2.8, 0.04, 0.04), Transform3D(turn, mid + n * 0.58 + Vector3.UP * y), IRON)
-			_paint(Vector3(0.04, 0.04, 1.2), Transform3D(turn, mid - right * 1.38 + Vector3.UP * y), IRON)
-		for k in 4:
-			_paint(Vector3(0.04, 1.0, 0.04), Transform3D(turn, mid + right * (k * 0.92 - 1.38) + n * 0.58 + Vector3.UP * 0.5), IRON)
+			_m.block(Vector3(2.8, 0.04, 0.04), Transform3D(turn, mid + n * 0.58 + Vector3.UP * y))
+			_m.block(Vector3(0.04, 0.04, 1.2), Transform3D(turn, mid - right * 1.38 + Vector3.UP * y))
 	var foot := at + right * (x + 1.8) + n * 0.2 + _o
 	# The alley may lie above or below the street out front.
 	foot.y = maxf(_ground(foot.x, foot.z), foot.y - 5.5)
