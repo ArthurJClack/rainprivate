@@ -93,5 +93,5 @@ Gun stores and armor plates that crack (docs/systems/armor.md; test `armor`; `Gu
 Hits and blood: holes by material, chips, spray, drips, prints, wounds that show (docs/systems/impacts.md; test `impacts`; numbers in data/blood.json; option BLOOD).
 The car radio: 7 stations, R (docs/systems/radio.md; test `radio`; `CarRadio.on(r)`, songs from tools/radio/compose.py).
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
-Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
+Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `humps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

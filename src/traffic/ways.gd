@@ -3,6 +3,7 @@ extends RefCounted
 ## per turn through a junction. Which turns cross each other and who gives way are known beforehand.
 
 const Graph := preload("res://src/roads/graph.gd")
+const Humps := preload("res://src/roads/humps.gd")
 const TABLE := "res://data/traffic.json"
 const STEP := 2.0                  # m between the points of a turn
 const SIDE := 2.2                  # m/s2 a driver takes bends at
@@ -34,6 +35,8 @@ class Piece:
 	var left: Piece = null             # the lanes beside it that go the same way
 	var right: Piece = null
 	var beside := 0.0                  # m to them
+	var humps := PackedFloat32Array()  # m along, speed humps
+	var slow := 5.0                    # m/s over them
 	# A turn:
 	var from: Piece = null
 	var to: Piece = null
@@ -247,6 +250,10 @@ func _lane(l: int) -> void:
 		p.pts.append(line[k] + Vector3(-d.z, 0, d.x) * off)
 	_measure(p)
 	p.speed = minf(float(e.speed), _bend(p.pts))
+	for s: float in e.get("humps", []):
+		p.humps.append(p.nearest(Humps.spot(e, s)[0]))
+		p.slow = float(Humps.rows()[e.cls].slow)
+	p.humps.sort()
 	p.id = lanes.size()
 	p.mouth = _arms(int(lane.from)).size() < 2
 	lanes.append(p)
