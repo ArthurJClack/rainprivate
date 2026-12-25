@@ -16,6 +16,7 @@ const Body := preload("res://src/actors/body.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Bank := preload("res://src/economy/bank.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Life := Residents.Life
 const Folk := preload("res://src/pop/folk.gd")
@@ -36,6 +37,8 @@ var vault: Vault
 var burglary: Node = null          # src/interiors/burglary.gd: what is in their pockets
 var pockets: Node = null           # src/crime/pockets.gd: keys
 var phone: Node = null
+var loads: Loads = null
+var police: Node = null
 var taken: Dictionary = {}         # shop's number -> name of whoever has it, on every machine
 var mine: Dictionary = {}          # our own: shop's number -> what the host says about it
 var signs: Dictionary = {}         # shop's number -> [what its owner had written over it, lettering, colors], on every machine
@@ -557,6 +560,131 @@ func took(peer: int, p: Vault.Place, sum: int) -> void:
 	_tell(peer)
 
 
+# ------------------------------------------------------------------------------------------------------------- under the counter
+## The shop of theirs at whose counter they stand while somebody works there, or null. Any machine.
+func counter(b: Body) -> Vault.Place:
+	for i: int in taken:
+		var p := vault.all[i]
+		if p.room.at.distance_squared_to(b.at()) < 900.0 and p.room.row.has("register") and p.room.row.has("clerk") and owns(b, p) \
+				and Holdup._off(p.room.spot(p.room.row.register), b) < Vault.DESK + 0.3 and vault.staffed(p):
+			return p
+	return null
+
+
+func till() -> Vector3:
+	var p := counter(vault.players.mine())
+	return p.room.spot(p.room.row.register) + Vector3.UP * 0.3 if p != null else Vector3.INF
+
+
+## Will it be gone from our hands? What a guest believes until the host has spoken.
+func takes(b: Body) -> bool:
+	var p := counter(b)
+	return p != null and bool((mine.get(p.i, {}) as Dictionary).get("takes", false))
+
+
+## Host: whoever works there would do that, and there is room.
+func _would(p: Vault.Place, r: Dictionary) -> bool:
+	var l: Life = vault.holdup.stores[p.i].clerk
+	return l != null and float(l.one.traits.honest) < float(table().under.honest) and (r.get("under", []) as Array).size() < int(table().under.most) and float(r.get("tip", 0.0)) == 0.0
+
+
+## Host: a case is handed over the counter.
+func leave(b: Body, l: Loads.Load) -> void:
+	var p := counter(b)
+	if p == null:
+		return
+	var r: Dictionary = _rows[p.id]
+	var who: Life = vault.holdup.stores[p.i].clerk
+	if not _would(p, r):
+		if who != null:
+			vault.minds.say(who, vault.minds.talk.line(who.one.slot, "counter_no" if float(who.one.traits.honest) >= float(table().under.honest) else "counter_full"))
+		return
+	var under: Array = r.get_or_add("under", [])
+	var used := under.map(func(x: Array) -> int: return int(x[2]))
+	var k := 0
+	while used.has(k):
+		k += 1
+	b.holds = 0
+	b.toss = 0.0
+	loads.props.take_away(l.n)
+	loads._hands[loads._peer_of(b)] = -1              # given, not dropped: nobody sweeps in there
+	l.rec.erase("till")
+	loads.props.lay(l.n, _slot(p, k), p.room.yaw_of(p.room.row.clerk))
+	under.append([l.id, roundf(float(Loads.row_of(l.goods).pay) * Loads.quality(l) * float(table().under.price)), k])
+	vault.minds.say(who, vault.minds.talk.line(who.one.slot, "counter_yes"))
+	_tell_all(p)
+
+
+## To the left and the right of their feet, then on top of those.
+static func _slot(p: Vault.Place, k: int) -> Vector3:
+	var c: Array = p.room.row.clerk.at
+	var t: Array = p.room.row.register
+	var away := Vector2(float(c[0]) - float(t[0]), float(c[-1]) - float(t[2])).normalized()
+	var side := Vector2(-away.y, away.x) * (0.8 if k % 2 == 0 else -0.8) - away * 0.12
+	return p.room.spot([float(c[0]) + side.x, float(c[-1]) + side.y]) + Vector3.UP * (0.02 + 0.46 * (k / 2))
+
+
+func _tell_all(p: Vault.Place) -> void:
+	for key: String in _keys(_rows[p.id]):
+		if _peer_of(key) != 0:
+			_tell(_peer_of(key))
+
+
+## h hours of selling: one case after the other, no more a day than the books can take. Now and then somebody talks.
+func _deal(p: Vault.Place, r: Dictionary, h: float, on: bool) -> void:
+	var under: Array = r.under
+	for k in range(under.size() - 1, -1, -1):      # somebody took it, or broke it
+		var l: Loads.Load = loads.all.get(int(under[k][0]))
+		if l == null or int(l.rec.car) != 0 or Loads.hidden(l) or loads._hands.values().has(l.n) or loads.props.place(l.n).origin.distance_to(p.room.spot((p.room.row.clerk as Dictionary).at)) > 3.0:
+			under.remove_at(k)
+	var u: Dictionary = table().under
+	if float(r.get("tip", 0.0)) > 0.0:
+		if Clock.game_s > float(r.tip):
+			_looked(p, r)
+		return
+	if under.is_empty() or not on or float(r.shut) > Clock.game_s:
+		return
+	var smell := 0.0
+	for x: Array in under:
+		var row: Dictionary = Loads.row_of((loads.all[int(x[0])] as Loads.Load).goods)
+		smell += float(row.smell) * float(u.smell) + float(row.level) * float(u.level)
+	var first: Array = under[0]
+	var full := float(Loads.row_of((loads.all[int(first[0])] as Loads.Load).goods).pay) * float(u.price)
+	var some := minf(minf(full * h / float(u.hours), float(first[1])), float(books(p) - int(r.dirty)))
+	if some > 0.0:
+		first[1] = float(first[1]) - some
+		r.loose = float(r.get("loose", 0.0)) + some * (1.0 - float(u.cut))
+		r.dirty = int(r.dirty) + int(r.loose)
+		r.loose = fposmod(float(r.loose), 1.0)
+	if float(first[1]) < 0.5:
+		under.pop_front()
+		loads.destroy(loads.all[int(first[0])], "sold")
+		if under.is_empty():
+			buzz_all(p, clerk_of(p), "All sold. Bring me more of that")
+	if _dice.randf() < smell * h:
+		r.tip = Clock.game_s + float(u.warned) * HOUR
+		buzz_all(p, clerk_of(p), "Somebody talked. Police are coming to look under the counter", true)
+		if police != null:
+			police.alarm("contraband", p.room.at)
+		_tell_all(p)
+
+
+## They go through everything behind the counter.
+func _looked(p: Vault.Place, r: Dictionary) -> void:
+	r.erase("tip")
+	var under: Array = r.under
+	if under.is_empty():
+		buzz_all(p, clerk_of(p), "They looked everywhere and found gum")
+	else:
+		for x: Array in under:
+			loads.destroy(loads.all[int(x[0])], "seized")
+		under.clear()
+		r.dirty = 0
+		r.shut = Clock.game_s + float(table().shut) * DAY
+		buzz_all(p, clerk_of(p), "They found it. We're shut until tomorrow")
+	_tell_all(p)
+
+
 # ------------------------------------------------------------------------------------------------------------------ a day there
 func _tick(_dt: float) -> void:
 	if Clock.tick_count % 30 != 17 or _rows.is_empty():
@@ -580,6 +708,8 @@ func _run(p: Vault.Place, r: Dictionary) -> void:
 	var on := vault.is_open(p)
 	if on and float(r.shut) <= Clock.game_s:
 		r.today = float(r.today) + rate(p, r) * h
+	if loads != null and r.has("under") and (not (r.under as Array).is_empty() or r.has("tip")) and p.room.row.has("clerk"):
+		_deal(p, r, h, on)
 	if not on and bool(r.open) or today != int(r.day) and not on:
 		_settle(p, r)
 	r.open = on
@@ -766,8 +896,10 @@ func _tell(peer: int) -> void:
 	for id: String in _rows:
 		if _of.has(id) and has(peer, _of[id]):
 			var r: Dictionary = (_rows[id] as Dictionary).duplicate(true)
-			for k: String in ["key", "was", "luck", "seen", "next"]:
+			for k: String in ["key", "was", "luck", "seen", "next", "loose"]:
 				r.erase(k)
+			r.takes = _would(_of[id], _rows[id])
+			r.under = (r.get("under", []) as Array).map(func(x: Array) -> Array: return [(loads.all[int(x[0])] as Loads.Load).goods if loads != null and loads.all.has(int(x[0])) else "", int(float(x[1]) / 10.0) * 10])
 			r.head = heads(peer, _of[id])
 			r.crew = (r.get("crew", []) as Array).map(func(c: Array) -> Array: return [c[1], String(c[0]) == Wallet.key_of(peer)])
 			r.today = maxi(int(float(r.today) / 5.0) * 5, 0)

@@ -57,6 +57,7 @@
 		["SHOUT AT THEM", "Shout"],
 		["BRIBE*", "Bribe"],
 		["OFFER A JOB", "Offer a job"],
+		["LEAVE IT UNDER THE COUNTER", "Under the counter"],
 		["TALK YOUR WAY OUT", "Talk"],
 		["HAND OVER YOUR PAPERS", "Hand Over Papers"],
 		["SLIP THEM*", "Bribe {n}"],

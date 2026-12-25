@@ -7,6 +7,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Bank := preload("res://src/economy/bank.gd")
 const Players := preload("res://src/actors/players.gd")
 const Folk := preload("res://src/pop/folk.gd")
+const Loads := preload("res://src/smuggling/loads.gd")
 const BILLS := "MARKED BILLS"
 
 var firms: Firms
@@ -30,7 +31,7 @@ func _parts() -> Array:
 		found.append("%s: %s" % [title, text])
 		note("phone: %s: %s" % [title, text]))
 	p = _offer()
-	return [["market", _market], ["buy", _buy], ["mine", _is_mine], ["day", _a_day], ["books", _books], ["ups", _ups], ["sign", _signs_], ["staff", _hiring], ["asks", _asks], ["robbed", _robbed], ["pulled", _pulled], ["pages", _pages], ["saved", _saved], ["sold", _sold], ["guest", _guest_sees]]
+	return [["market", _market], ["buy", _buy], ["mine", _is_mine], ["day", _a_day], ["books", _books], ["ups", _ups], ["sign", _signs_], ["staff", _hiring], ["under", _under], ["asks", _asks], ["robbed", _robbed], ["pulled", _pulled], ["pages", _pages], ["saved", _saved], ["sold", _sold], ["guest", _guest_sees]]
 
 
 func _offer() -> Vault.Place:
@@ -301,6 +302,79 @@ func _hiring() -> void:
 	check(Bank.has(1) - had == 500, "who is, doesn't")
 
 
+## A smuggled case under the counter: who takes it, who won't, what it brings, and the police who come to look.
+func _under() -> void:
+	var loads: Loads = play.loads
+	var r := await _owned()
+	await _inside(13.0)
+	await _until(func() -> bool: return loads.held(1) == null and firms._staff(p).size() > 0, 3.0)
+	var honest := func(v: float) -> void:
+		(vault.holdup.stores[p.i].clerk as Residents.Life).one.traits.honest = v
+	r.under = []
+	r.dirty = 0
+	await _desk()
+	var give := func(goods: String) -> Loads.Load:
+		var l := loads.make(goods, me.at() + Vector3.UP * 0.9, 0.0)
+		loads.props.lay(l.n, me.at() + me.forward() * 0.5 + Vector3.UP * 0.9, me.yaw, me)
+		await _wait(0.5)
+		return l
+	var l: Loads.Load = await give.call("smokes")
+	honest.call(0.95)
+	check(me.prompt() == "LEAVE IT UNDER THE COUNTER", "a case in the hands, at the register: %s" % me.prompt())
+	await _tap()
+	check(me.holds == l.n + 1 and (r.under as Array).is_empty(), "somebody honest won't have it")
+	honest.call(0.2)
+	await _wait(0.5)
+	await _tap()
+	await _wait(0.4)
+	check(me.holds == 0 and (r.under as Array).size() == 1, "somebody else puts it by their feet")
+	var spot := loads.props.place(l.n).origin
+	check(spot.distance_to(p.room.spot((p.room.row.clerk as Dictionary).at)) < 1.6 and absf(spot.y - p.room.spot([0.0, -1.0]).y) < 0.5, "and there it lies, %.1f m from them" % spot.distance_to(p.room.spot((p.room.row.clerk as Dictionary).at)))
+	check(str(play.phone.apps.swapline.page("shop", p.i).rows).contains("Under the counter"), "the phone shows it")
+	var worth_ := float(r.under[0][1])
+	firms._dice.seed = 7
+	r.erase("tip")
+	for k in 40:
+		if (r.under as Array).is_empty():
+			break
+		r.erase("tip")
+		firms._deal(p, r, 0.1, true)
+	check((r.under as Array).is_empty() and not loads.all.has(l.id), "it sells")
+	check(absf(float(r.dirty) - worth_ * 0.9) <= 2.0, "for $%d, of which $%d went into the books" % [int(worth_), int(r.dirty)])
+	var full := firms.books(p)
+	r.dirty = full
+	l = await give.call("smokes")
+	await _tap()
+	await _wait(0.4)
+	r.erase("tip")
+	var left := float(r.under[0][1])
+	firms._deal(p, r, 1.0, true)
+	r.erase("tip")
+	check((r.under as Array).size() == 1 and float(r.under[0][1]) == left and int(r.dirty) == full, "no more in a day than the books take")
+	r.dirty = 0
+	r.tip = Clock.game_s + 600.0
+	check(not firms._would(p, r), "nothing more while the police are coming")
+	check(not (r.under as Array).is_empty(), "the case is still there")
+	loads.props.lay(l.n, me.at() + me.forward() * 0.5 + Vector3.UP * 0.9, me.yaw, me)        # carried out in time
+	await _wait(0.3)
+	firms._deal(p, r, 0.01, true)
+	r.tip = Clock.game_s - 1.0
+	found.clear()
+	firms._deal(p, r, 0.01, true)
+	check(float(r.shut) <= Clock.game_s and not r.has("tip") and found.any(func(t: String) -> bool: return t.contains("found gum")), "carried out in time: they find nothing: %s" % [found])
+	await _wait(0.4)
+	await _tap()
+	await _wait(0.4)
+	check((r.under as Array).size() == 1, "and back under it goes")
+	r.dirty = 50
+	r.tip = Clock.game_s - 1.0
+	firms._deal(p, r, 0.01, true)
+	check((r.under as Array).is_empty() and not loads.all.has(l.id) and float(r.shut) > Clock.game_s and int(r.dirty) == 0, "left there: they find it, and the shop is shut for a day")
+	r.shut = 0.0
+	honest.call(1.0)
+	play.police.amnesty()
+
+
 func _asks() -> void:
 	var r := await _owned()
 	await _inside(13.0)
@@ -438,6 +512,15 @@ func _guest_sees() -> void:
 	check(Bank.has(1) - int(had[0]) == 200 and Bank.has(2) - int(had[1]) == 200, "$400: half of it each")
 	burg._swag(2).append([BILLS, 200])
 	burg._tell_swag(2)
+	await _until(func() -> bool: return int(firms._rows[p.id].dirty) > 0, 30.0)
+	for o in firms._staff(p):
+		o.traits.honest = 0.1
+	(vault.holdup.stores[p.i].clerk as Residents.Life).one.traits.honest = 0.1
+	firms._tell(2)
+	var case_: Loads.Load = play.loads.make("smokes", b.at() + Vector3.UP * 0.9, 0.0)
+	play.loads.props.lay(case_.n, b.at() + b.forward() * 0.5 + Vector3.UP * 0.9, b.yaw, b)
+	await _until(func() -> bool: return not (firms._rows[p.id].get("under", []) as Array).is_empty(), 20.0)
+	check(b.holds == 0 and not (firms._rows[p.id].get("under", []) as Array).is_empty(), "the guest leaves a case under the counter")
 	await _until(func() -> bool: return FileAccess.file_exists(OUT), 40.0)
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
 	OS.kill(pid)
@@ -449,6 +532,7 @@ func _guest_sees() -> void:
 	check(bool(x.key), "and has the keys")
 	check(bool(x.staff), "and sees who works there")
 	check(at.size() == 3, "it has a register")
+	check(x.get("leave") == "LEAVE IT UNDER THE COUNTER" and bool(x.get("gone")) and bool(x.get("under")), "and it is out of their hands at once, and on their phone")
 	check(bool(x.partner) and String(x.reads) == "FRIENDS", "they made us a partner and put up a sign: %s" % x.reads)
 
 
@@ -485,6 +569,14 @@ func _guest() -> void:
 	await _tap()
 	await _until(func() -> bool: return int((firms.mine.get(p.i, {}) as Dictionary).get("dirty", 0)) > 0, 5.0)
 	x.dirty = int((firms.mine.get(p.i, {}) as Dictionary).get("dirty", 0))
+	await _until(func() -> bool: return me.holds != 0 and bool(firms.mine[p.i].takes), 15.0)
+	await _face(p.room.spot(p.room.row.register))
+	await _wait(0.6)
+	x.leave = me.prompt()
+	await _tap()
+	x.gone = me.holds == 0
+	await _until(func() -> bool: return not (firms.mine[p.i].under as Array).is_empty(), 5.0)
+	x.under = str(play.phone.apps.swapline.page("shop", p.i).rows).contains("Under the counter")
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()
