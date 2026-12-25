@@ -113,6 +113,7 @@ class Row:
 		return Transform3D(Basis(q), at)
 
 var world: Origin
+var _level: Array[Row] = []        # put down flat, waiting for the ground under them
 var players: Players
 var rows: Dictionary = {}          # id -> Row
 var about: Dictionary = {}         # those of them that matter here and now: within WIDE of a player, or on their way
@@ -630,6 +631,10 @@ func _near(dt: float) -> void:
 			_keep(r)
 	if wanted:
 		_make_closest(eyes)
+	if not _level.is_empty():
+		var r: Row = _level.pop_front()
+		if r.car != null and not _lie(r):
+			_level.append(r)
 	for r: Row in near_:
 		r.fresh += dt
 	_drift(dt)
@@ -677,7 +682,42 @@ func _drift(dt: float) -> void:
 			r.moved = 0.0
 
 
+## Host: whoever was put down flat stands as the ground does, before anyone sees a wheel in it and another in the air.
+## One that has ever driven or settled is never this level. False: ask again later.
+func _lie(r: Row) -> bool:
+	if not Net.is_host() or r.npc or r.pilot != null or r.trip != null or Models.bare(r.model) or absf(r.q.x) + absf(r.q.z) > 1e-6:
+		return true
+	var s: Dictionary = Models.row(r.model).shape
+	var b := Basis(r.q)
+	var at := world.from_world(r.at.x, r.at.y, r.at.z)
+	var low := at.y - float(s.ride)
+	var space := world.get_world_3d().direct_space_state
+	var g := PackedVector3Array()
+	for k: Vector3 in [Vector3(0, 0, -1.3), Vector3(0, 0, 1.3), Vector3(-0.3, 0, 0), Vector3(0.3, 0, 0)]:
+		var p := at + b * Vector3(k.x * float(s.width), 0, k.z)
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, low + 0.9, p.z), Vector3(p.x, low - 0.9, p.z), 1))
+		if h.is_empty():
+			return false               # the street isn't there yet
+		if not h.collider is StaticBody3D:
+			return true
+		g.append(h.position)
+	var up := (g[1] - g[0]).cross(g[3] - g[2]).normalized()
+	if up.y < 0.95 or up.y > 0.999999 and absf((g[0].y + g[1].y) * 0.5 - low) < 0.01:
+		return true
+	r.q = (Quaternion(Vector3.UP, up) * r.q).normalized()
+	at.y = (g[0].y + g[1].y) * 0.5
+	at += up * float(s.ride)
+	r.at.y = at.y                      # the floating origin does not move up and down
+	if r.car != null:
+		r.car.put(Transform3D(Basis(r.q), at))
+		r.car.asleep = true
+	_keep(r)
+	return true
+
+
 func _make(r: Row) -> void:
+	if not _lie(r):
+		_level.append(r)
 	var c: Car
 	if Models.bike(r.model):
 		var b := Bike.new()
