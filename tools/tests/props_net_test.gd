@@ -19,7 +19,7 @@ func _ready() -> void:
 ## The crate, cone, pane and bin nearest to the market end of the map: the same numbers on both machines.
 static func picks(props: Props) -> Dictionary:
 	var out := {}
-	for want: String in ["cone", "crate", "pane", "chair"]:
+	for want: String in ["cone", "crate", "pane", "chair", "lamp"]:
 		var best := INF
 		for i in props.list.size():
 			var d := props.home[i].origin.distance_to(Vector3(50, 13, 60))
@@ -53,6 +53,10 @@ func _host() -> void:
 	await _until(func() -> bool: return props.live.has(n.pane), 20.0)
 	props.smash(n.pane, Vector3.ZERO)
 	check(props.broken(n.pane), "the host breaks a pane before anyone is there")
+	(play.players.mine() as Body).put(props.home[n.lamp].origin + Vector3(1.5, 0.2, 1.5))
+	await _until(func() -> bool: return props.live.has(n.lamp), 20.0)
+	props.shove(n.lamp, Vector3(1300, 0, 400))
+	check(props.lean(n.lamp) > 0.03, "and bends a lamp post (%.2f)" % props.lean(n.lamp))
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/props_net_test.tscn", "--", "guest"])
 	await _until(func() -> bool: return play.players.bodies.has(2), 20.0)
 	if not play.players.bodies.has(2):
@@ -81,6 +85,7 @@ func _host() -> void:
 	else:
 		note("guest: seen pane %s, held %s, corrections %d" % [d.pane, d.held, int(d.corrections)])
 		check(bool(d.pane), "who joins later finds it broken")
+		check(String(d.lamp) == props.bent(n.lamp).hex_encode() and props.bent(n.lamp).size() > 0, "and the lamp post bent the same way")
 		check(bool(d.at_once), "the guest's own kick doesn't wait for the host")
 		check(int(d.held) != 0, "the guest picked something up")
 		var worst := 0.0
@@ -144,6 +149,7 @@ func _guest() -> void:
 	cmd.hands = 0
 	await get_tree().create_timer(6.0).timeout
 	out.pane = props.broken(n.pane) or not Game.props.has(int(n.pane) + 1) and me.at().distance_to(props.home[n.pane].origin) > 350.0
+	out.lamp = props.bent(n.lamp).hex_encode()
 	out.corrections = play.players.corrections
 	for id: int in Game.props.ids():
 		var p := props.place(id - 1).origin

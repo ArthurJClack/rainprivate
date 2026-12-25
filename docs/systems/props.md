@@ -11,8 +11,18 @@ weak it breaks.
 - `src/view/things.gd`: drawing, one MultiMesh per kind and material; pieces, papers, coins, hydrant water. Pieces are only for show.
 - `Body.holds` / `toss`: what someone carries. USE picks up and puts down, FIRE throws.
 
-**Nothing is a wall for a car that is fast enough.** Just before a car reaches something, `_driven_into` works out its energy: a lamp post gives way
-at 32 kJ (about 25 km/h with a family car), glass and crates burst without slowing it. Under that it does stop the car.
+**Nothing is a wall for a car that is fast enough.** Just before a car reaches something, `_driven_into` works out its energy: a lamp post comes off
+its bolts at 75 kJ (about 35 km/h with a family car), glass and crates burst without slowing it. Under that it does stop the car.
+
+**Posts bend first** (`bend` in their row: lamps, traffic lights, stop signs, meters, bollards). `src/props/poles.gd` is the rule: near a standing post a
+car touches no body, only a spring at the height of its bumper. Pushed harder than `kn` it gives way for good, along the way the car goes, and
+holds the car with that force; the car gets its dent through `bodywork.pressed`. Thin ones (`flat`) lie down and are driven over, and a sign
+(`face`) turns until its plate lies flat. Over `hold` it comes off with a kink. What it would fall into (a wall) holds up its top.
+`src/props/bend.gd` is the shape, 8 bytes in `moved[i][4]`, on the network after the flags, and in the save. A thing on a post that
+may be bent is at `props.spot(i, p)`, never `place(i) * p`: lights, glow and signals use it. Past 35 degrees the light is out
+(`things.stands`, `signals`), and traffic treats the signal or sign as down. Any mesh works: `src/view/bent_mesh.gd` cuts its triangles in the lowest 1.44 m,
+the rest stays rigid. Shots, bats and bumps make it swing. Test: `poles`. Pictures: `tools/shots/poles.tscn`.
+
 **Nobody gets stuck**: standing still, a heavy thing is part of the street (layer 1); once it moves, people pass through it. Light things are kicked aside.
 
 **Online**: the host keeps `moved`, what is no longer as it was, and shares it through `Game.props`: moving things 15 times a second, resting ones once, so

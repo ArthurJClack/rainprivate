@@ -186,7 +186,7 @@ func _by_car() -> void:
 	check(props.broken(2) and float(left[2]) > 11.0, "a crate bursts and hardly slows it (%.1f)" % float(left[2]))
 	check(props.broken(3) and float(left[3]) > 11.0, "so does a pane of glass (%.1f)" % float(left[3]))
 	check(props.place(4).origin.distance_to(props.home[4].origin) > 2.0 and spilt.has(4), "a news box flies and spills its papers")
-	check(props.flags(5) & Props.F.LOOSE == 0 and props.place(5).basis.y.y > 0.99 and float(left[5]) < 3.0, "5 m/s doesn't: the post stands and throws the car back (%.1f)" % float(left[5]))
+	check(props.flags(5) & Props.F.LOOSE == 0 and props.place(5).basis.y.y > 0.99 and float(left[5]) < 3.0, "5 m/s doesn't: the post stays on its bolts and stops the car (%.1f, bent %.2f)" % [float(left[5]), props.lean(5)])
 	check(props.flags(6) != 0 and float(left[6]) > 7.0, "a bench gives way (%.1f)" % float(left[6]))
 
 
