@@ -125,8 +125,10 @@ func _open(p: Vault.Place) -> void:
 		node.add_child(m.node)
 		rings.set_instance_transform(all.size(), m.node.transform * Transform3D(up, Vector3(0, 0, 0.012)))
 		all.append(m)
-	var holes := rings.duplicate() as MultiMesh
+	var holes := MultiMesh.new()
+	holes.transform_format = MultiMesh.TRANSFORM_3D
 	holes.mesh = _hole
+	holes.instance_count = all.size()
 	for i in all.size():
 		holes.set_instance_transform(i, rings.get_instance_transform(i) * Transform3D(Basis(), Vector3(0, -0.008, 0)))
 	for x: MultiMesh in [rings, holes]:
