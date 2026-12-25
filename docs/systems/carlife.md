@@ -2,7 +2,7 @@
 
 `src/vehicles/life/`, `data/vehicles/car_life.json` (all numbers), `src/view/car_life_view.gd`. Test: `car_life`. Pictures: `carlife.tscn`.
 
-What a car carries along is `Cars.Row.life`, a small dictionary that is saved with the row and goes to everyone: `t` tint, `p` plate (none: its own; -1 taken off),
+What a car carries along is `Cars.Row.life`, a small dictionary that is saved with the row and goes to everyone: `t` tint, `p` plate (none: its own; -1 taken off), `h` plate turned away (cameras.md),
 `m` mud, `b` blood, `f` flat wheels as bits, `d` dead battery, `nospare`, `glove` / `visor` (cash, gun, plate), `by` who drove it last, `wrong`, `bill`, `held`, `paid`.
 Fuel is in the car's own state (`fuel_l`); nothing else asks how it got there.
 
