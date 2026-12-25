@@ -396,14 +396,16 @@ func _bar() -> void:
 	await _steps(30)
 	var health: float = combat.wounds[id].health
 	check(health < 70.0 and (seen.has(M.DOWN) or seen.has(M.REEL)), "and that is a blow (%.0f left, %s)" % [health, seen])
-	b.put(Vector3(-60, 0.05, 40.8))
+	b.put(Vector3(-50, 0.05, 40.8))
+	id = _someone(Vector3(-60, 0.05, 40.8))
+	await _steps(5)
 	combat.knock(id, Vector3(0, 0.1, 0.1), 1.0)
 	await _steps(30)
 	cmd.hands = Cmd.H.FIRE
 	await _steps(2)
 	cmd.hands = 0
 	await _steps(30)
-	check(combat.wounds[id].health < health - 15.0, "nor is the ground out of its reach (%.0f)" % combat.wounds[id].health)
+	check(combat.wounds[id].health < 85.0, "nor is the ground out of its reach (%.0f)" % combat.wounds[id].health)
 	cmd = Cmd.new()
 	await _steps(30)
 
