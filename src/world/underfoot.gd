@@ -12,6 +12,8 @@ const PATCH_CELL := 12.8           # m: at most one repair in each
 const COVER_CELL := 16.0           # m: at most one manhole cover in each
 const COVER_R := 0.36
 const COVER_LOW := 0.016           # m a cover lies under the road
+const SLAB := 4.8                  # m from joint to joint of a street poured in concrete; those streets run along x
+const SLAB_TILT := 0.011           # m one end of a slab can stand over its middle
 const BLOCK := 96.0                # m over which a street goes from good to bad
 const EDGE := 0.09                 # m a patch or a cover takes to go up or down
 const POOL_DEEP := 0.014
@@ -100,7 +102,7 @@ static func fine() -> FastNoiseLite:
 ## 0 smooth .. 1 falling apart: `age` in the shader. Plain "tarmac" (freeways) is flat.
 static func age(s: String) -> float:
 	match s:
-		"tarmac_bumpy": return 0.3
+		"tarmac_bumpy", "tarmac_slabs": return 0.3
 		"tarmac_washed": return 0.6
 		"tarmac_broken": return 1.0
 	return 0.0
@@ -131,9 +133,20 @@ static func relief(x: float, z: float, s: String) -> float:
 	if t[11] > 0.0 and worn < 0.9:
 		var r := sqrt((x - t[12]) * (x - t[12]) + (z - t[13]) * (z - t[13]))
 		h -= COVER_LOW * (1.0 - smoothstep(COVER_R - 0.02, COVER_R - 0.02 + EDGE, r))
+	if s == "tarmac_slabs":
+		return h + _slab(x)            # concrete breaks at its joints, not in the middle
 	if t[4] < hole_chance(worn, t[5]):
 		h -= _hole(x, z)
 	return h
+
+
+## Slabs rock: water gets in at a joint, washes out what lies under it, and one end sinks. What a car says about it is ka-thunk.
+static func _slab(x: float) -> float:
+	var i := floorf(x / SLAB)
+	var f := x - i * SLAB
+	var e := minf(f, SLAB - f)
+	var tilt := (_hash(fposmod(i, WRAP) + 81.0, 81.0) - 0.35) * 1.54 * SLAB_TILT
+	return (f / SLAB - 0.5) * 2.0 * tilt * smoothstep(0.0, 0.07, e) - 0.006 * (1.0 - smoothstep(0.0, 0.035, e))
 
 
 ## The share of HOLE_CELL squares with a pothole. bad: 0 .. 1, this block.

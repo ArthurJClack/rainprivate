@@ -677,6 +677,36 @@
 				0.17,
 				0.4
 			]
+		},
+		{
+			"id": "tarmac_slabs",
+			"name": "Concrete Slabs",
+			"grip": 0.96,
+			"peak_slip": 0.11,
+			"peak_angle": 0.14,
+			"slide": 0.8,
+			"rolling": 0.013,
+			"rough": 0.004,
+			"heave": 0.02,
+			"wet_factor": 0.64,
+			"sound": "hard",
+			"mark": 0.75,
+			"color": [
+				0.42,
+				0.41,
+				0.39
+			],
+			"base_color": [
+				0.34,
+				0.33,
+				0.31
+			],
+			"dust": [
+				0.75,
+				0.75,
+				0.73,
+				0.3
+			]
 		}
 	]
 }

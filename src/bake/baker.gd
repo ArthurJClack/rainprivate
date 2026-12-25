@@ -122,6 +122,8 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 		var roads := Roads.new(src.graph, table, func(x: float, z: float) -> bool: return String(src.district(x, z).id) in TOWN_IDS)
 		if not src.pads.is_empty():
 			roads.ground = grid.height
+		roads.fine = table == full
+		roads.plant(src.street_trees)
 		roads.bake()
 	stage = "PUTTING UP BUILDINGS"
 	progress = 0.45
@@ -304,7 +306,7 @@ static func _square(grid: Grid, coord: Vector2i, detail: int, full: Dictionary, 
 		if m != null:
 			var solid := PackedVector3Array()
 			var kinds := PackedByteArray()
-			for mat: StringName in [&"road", &"verge", &"ground", &"concrete", &"tarmac", &"facade", &"planks", &"inner", &"paint", &"glow"]:
+			for mat: StringName in [&"road", &"verge", &"ground", &"concrete", &"walk", &"tarmac", &"facade", &"planks", &"inner", &"paint", &"glow"]:
 				m.faces(mat, solid, kinds)
 			solid.append_array(m.blocks)
 			kinds.append_array(m.block_kinds)

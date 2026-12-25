@@ -350,7 +350,7 @@ func _grid(p: Dictionary) -> void:
 			stops.append([float(av[i + 1].x), at[Vector2i(i + 1, j)]])
 			for k in stops.size() - 1:
 				g.add_edge(stops[k][1], stops[k + 1][1], "street", _along(stops[k][0], stops[k + 1][0], z),
-					{"name": st[j].name, "width": float(d.street_width), "walk": walk, "juris": d.agency})
+					{"name": st[j].name, "width": float(d.street_width), "walk": walk, "juris": d.agency}.merged({"surface": st[j].surface} if st[j].has("surface") else {}))
 	for a: Vector2i in alleys:
 		var to := a + Vector2i(0, 1)
 		if alleys.has(to) and _has_alley(p, a.x, a.y):

@@ -6,7 +6,7 @@ Three layers over the bare city. All of it is made from data and each lot's seed
 and, with the same formulas, for the picture (`src/render/road.gdshader`). Swells, patches with a tar seam, sunken manhole covers, potholes.
 Some blocks are badly kept, most aren't. How much depends on the surface in `data/road_classes.json`: `tarmac` exactly 0 (freeways; recorded drives
 need that), `tarmac_bumpy` on city streets, more on washed out and broken ones. Always continuous: edges are ramps, never steps.
-Change a formula in both places. Traffic on rails doesn't bob yet.
+Change a formula in both places.
 
 **Signs** (`src/bake/sign_kit.gd`, `data/signs.json`): 24 styles (script neon, bulbs, blades, painted boards, arches, roof letters...), a picture from
 `icon_for`, one of 18 typefaces. A brand always gets the same style. The outlines in `data/sign_letters.json` come from open fonts through
@@ -23,6 +23,34 @@ lamps and washing across alleys, litter, weeds.
 **Inside** see docs/systems/interiors.md: `data/interiors/decor.json`.
 
 Tests: `bumps`, `clutter`. Pictures: `around.tscn -- around_alley around_fire around_curb`, `rooms.tscn` for one room of every kind.
+
+## Sidewalks and streets
+
+Read for this: the federal manual on pavement distress (cracks, wheel tracks, patches), Vancouver WA's list of sidewalk defects (heaves over 1/2 inch, cracks,
+spalling, ponding, slopes of 1 in 12) and Seattle's page on roadway pavement. Sizes of scoring, slabs, gutters and domes are common practice from memory,
+not measured off a city's standard plans. What each part of the picture stands for:
+
+| in the city | in the game |
+|---|---|
+| 10 cm slabs scored every 2 ft, joints right through every 6 ft, dragged with a broom | the grid of `src/render/walk.gdshader`: `SCORE`, `PANEL` |
+| slabs replaced one at a time | about one in eight is pale and new |
+| roots under the joints lift two slabs into a roof; the city grinds or patches over 1/2 inch | `_roots()` in `road_bake.gd`: real ground, up to 4.5 cm, beside 4 of 5 street trees |
+| ramps of 1 in 12 with a yellow pad of domes at every marked crossing | `RAMP`, `RAMP_DEEP`: real ground, flush with the gutter |
+| curb and gutter poured in one piece, storm drains in the gutter | `PAN` in `road.gdshader`, `drain()` in `street_marks.gdshaderinc` (both shaders use it, so grate and mouth meet) |
+| brick bands, prism glass over cellars, meter lids, vault plates | style 3 in the oldest streets, lids in every wide sidewalk |
+| cracks across the lane, some sealed with tar; a seam between two passes of the paver | by street and by how a block is kept (`bad_at`) |
+| fatigue in the wheel tracks: a net of cracks, then a pothole | `net()` |
+| trenches along the street and across to the houses, sprayed marks for what runs below | by street; colors as crews use them |
+| streets poured in concrete, 4.8 m slabs, joints full of tar | `"surface": "tarmac_slabs"` on a street in `data/districts/` |
+
+A street's name decides what it looks like (`_number`, `_walk_color` in `road_bake.gd`), so it looks the same for blocks. Numbers go to the shaders in the
+vertex color: on `road` r = 0 between curbs, g = 0 slabs, b = the street's number; on `walk` see the top of the shader. White means neither.
+
+Slab streets run along x, because `Underfoot.relief` puts the joints at every `SLAB` m of x, as the shader does. Water washes out what lies under a joint,
+one end sinks, and tires go ka-thunk over it. Sidewalk lines, stains and cracks are only drawn; ramps, corners and lifted slabs can be felt.
+Far cells (`fine` off) have neither ramps nor lifted slabs.
+
+Tests: `sidewalks` (shape), `bumps` (slabs). Pictures: `around.tscn -- around_walk around_corner around_ramp around_slabs around_drain around_roots around_lane`.
 
 ## Speed humps
 
