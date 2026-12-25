@@ -6,6 +6,7 @@ extends Node3D
 const Boats := preload("res://src/world/boats.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Mats := preload("res://src/view/materials.gd")
+const SoftBox := preload("res://src/view/soft_box.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Person := preload("res://src/view/person.gd")
 const Crowd := preload("res://src/view/crowd.gd")
@@ -27,6 +28,7 @@ class Look:
 	var boat: Boats.Boat
 	var hull: Node3D
 	var ramps: Array[Node3D] = []
+	var lamps: Array[Light3D] = []
 	var engine: AudioStreamPlayer3D
 	var horn: AudioStreamPlayer3D
 	var blew := false
@@ -58,6 +60,7 @@ func _ready() -> void:
 		l.boat = b
 		l.hull = _hull(b.k)
 		_name(l.hull, b.name)
+		l.lamps = _lamps(l.hull)
 		add_child(l.hull)
 		for i in 2:
 			var r := _ramp()
@@ -112,6 +115,34 @@ static func _box(m: Merge, mat: StringName, size: Vector3, at: Vector3, color: C
 	m.box(mat, 0, size, Transform3D(turn, at), color, info)
 
 
+static func _disc(m: Merge, at: Vector3, thick: float, r: float, c: Color) -> void:
+	m.add(&"paint", 0, SoftBox.arrays(Vector3(thick, r * 2.0, r * 2.0), c, 0.0, ["x", r]), Transform3D(Basis(), at))
+
+
+## The light in the cabin and the ones over both decks, once it gets dark.
+static func _lamps(hull: Node3D) -> Array[Light3D]:
+	var out: Array[Light3D] = []
+	for z: float in [-2.6, 2.6]:
+		var o := OmniLight3D.new()
+		o.position = Vector3(0, Boats.DECK + 2.1, z)
+		o.omni_range = 6.0
+		o.light_color = Color(1.0, 0.82, 0.55)
+		out.append(o)
+	for e: float in [-1.0, 1.0]:
+		var o := SpotLight3D.new()
+		o.position = Vector3(0, Boats.DECK + Boats.CABIN.y + 0.5, e * 5.0)
+		o.rotation = Vector3(-0.95, PI if e > 0.0 else 0.0, 0)
+		o.spot_range = 12.0
+		o.spot_angle = 58.0
+		o.light_color = Color(1.0, 0.9, 0.72)
+		out.append(o)
+	for o in out:
+		o.shadow_enabled = false
+		o.visible = false
+		hull.add_child(o)
+	return out
+
+
 static func _hull(k: int) -> Node3D:
 	var m := Merge.new()
 	var deck := Boats.DECK
@@ -144,7 +175,7 @@ static func _hull(k: int) -> Node3D:
 			var long := 8.0 - Boats.DOOR
 			_rail(m, Vector3(s * (x - 0.08), deck, e * Boats.DOOR), Vector3(s * (x - 0.08), deck, e * (Boats.DOOR + long)), 5)
 			_rail(m, Vector3(s * (x - 0.08), deck, e * 8.0), Vector3(s * 2.12, deck, e * 10.9), 2)
-			_box(m, &"glow", Vector3(0.12, 0.16, 0.2), Vector3(s * 1.36, deck + 3.9, e * 1.1), Color(0.1, 1.0, 0.3) if s * e > 0.0 else Color(1.0, 0.1, 0.08), Basis(), Vector2(4.0, 0.0))
+			_box(m, &"glow", Vector3(0.12, 0.16, 0.2), Vector3(s * 1.36, deck + 3.9, e * 1.1), Color(0.02, 1.0, 0.18) if s * e > 0.0 else Color(1.0, 0.03, 0.02), Basis(), Vector2(1.7, 0.0))
 		_rail(m, Vector3(-2.12, deck, e * 10.9), Vector3(2.12, deck, e * 10.9), 4)
 		_box(m, &"planks", Vector3(3.0, 0.07, 0.5), Vector3(0, deck + 0.44, e * 4.92), Color(1.2, 0.95, 0.65))      # a bench against the cabin
 		for s: float in [-1.2, 0.0, 1.2]:
@@ -198,8 +229,11 @@ static func _cabin(m: Merge) -> void:
 		_box(m, &"paint", Vector3(0.5, 0.08, c.z - 0.6), Vector3(s * 1.55, y + 0.44, 0), Color(0.05, 0.16, 0.2))
 		_box(m, &"paint", Vector3(0.4, 0.4, c.z - 0.7), Vector3(s * 1.6, y + 0.2, 0), WHITE * 0.6)
 		_box(m, &"glow", Vector3(0.16, 0.04, c.z - 1.6), Vector3(s * 0.9, y + 2.36, 0), Color(1.0, 0.86, 0.6), Basis(), Vector2(1.6, 0.0))
-		_box(m, &"paint", Vector3(0.09, 0.56, 0.56), Vector3(s * (c.x * 0.5 + 0.06), y + 0.42, s * 2.6), Color(0.62, 0.16, 0.05))      # a life ring, square enough
-		_box(m, &"paint", Vector3(0.1, 0.26, 0.26), Vector3(s * (c.x * 0.5 + 0.065), y + 0.42, s * 2.6), WHITE)
+		var ring := Vector3(s * (c.x * 0.5 + 0.06), y + 0.42, s * 2.6)
+		_disc(m, ring, 0.10, 0.32, Color(0.62, 0.16, 0.05))
+		_disc(m, ring + Vector3(s * 0.012, 0, 0), 0.09, 0.19, WHITE * 0.75)
+		for a: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+			_box(m, &"paint", Vector3(0.115, 0.1, 0.1), ring + a * 0.25, WHITE)
 	_box(m, &"paint", Vector3(c.x + 0.7, 0.14, c.z + 0.9), Vector3(0, y + c.y + 0.07, 0), WHITE * 0.85)
 	_box(m, &"concrete", Vector3(c.x - 0.2, 0.02, c.z - 0.2), Vector3(0, y + 0.02, 0), Color(0.4, 0.42, 0.45))
 
@@ -314,6 +348,9 @@ func _process(delta: float) -> void:
 		var v := b.vel.length()
 		l.hull.visible = away < FAR
 		l.hull.transform = xf
+		for i in l.lamps.size():
+			l.lamps[i].visible = away < 160.0 and Mats.night_now > 0.05
+			l.lamps[i].light_energy = (7.0 if i < 2 else 9.0) * Mats.night_now * (1.0 - smoothstep(110.0, 160.0, away))
 		for i in 2:
 			l.ramps[i].visible = away < 400.0
 			l.ramps[i].transform = b.ramps[i].get_global_transform_interpolated()
