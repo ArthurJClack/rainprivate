@@ -55,6 +55,7 @@ var kinds: Array[Kind] = []
 var by_id: Dictionary = {}
 var pieces: Array[Piece] = []
 var crooked: Dictionary = {}       # number -> Crooked
+var dark: Dictionary = {}          # lamps without power: src/view/power_view.gd
 var _piece_mm: MultiMesh
 var _next := 0
 var _turn := 0
@@ -219,7 +220,14 @@ func _news(i: int) -> void:
 
 ## A lamp that is up and lit, and where anything is, local.
 func stands(i: int) -> bool:
-	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY) == 0 and props.lean(i) < Poles.DARK
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY) == 0 and props.lean(i) < Poles.DARK and not dark.has(i)
+
+
+## These lamps have no power, and all others do.
+func unplug(lamps: Dictionary) -> void:
+	for i: int in lamps.keys() + dark.keys():
+		_news(i)
+	dark = lamps
 
 
 ## Where the point p of a thing is, bent or not. Local.
@@ -328,12 +336,12 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
 		_lay(k, n, xf, i if known else -1)
-		var hue := _hue(k, i) if known else Color.WHITE
+		var hue := _hue(k, i) if known or dark.has(i) else Color.WHITE
 		for mm: MultiMesh in k.many:
 			mm.set_instance_color(n, hue)
 		k.slot[i] = n
 		n += 1
-		if k.pools != null and (not known or stands(i)):
+		if k.pools != null and ((not known and not dark.has(i)) or stands(i)):
 			var p: Array = props.list[i]
 			var half := float(k.row.pool[1])
 			var mid := xf * Vector3(0, 0, float(k.row.pool[0]))

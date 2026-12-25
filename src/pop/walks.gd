@@ -8,7 +8,7 @@ const ALONG := 0.61                # how far across the sidewalk the line runs, 
 const DEEP := 0.55                 # m behind its front that a doorway swallows someone
 const FRONT := 1.9                 # m from the houses where there is no sidewalk
 const ELBOW := 0.42                # m past something, from its edge to the line
-const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbox": 0.32, "mailbox": 0.36, "table": 0.42, "chair": 0.3, "shelter": 0.62, "plant": 0.4, "signal": 0.2, "stop": 0.1,
+const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbox": 0.32, "mailbox": 0.36, "table": 0.42, "chair": 0.3, "shelter": 0.62, "plant": 0.4, "signal": 0.2, "powerpole": 0.24, "powerpole_can": 0.24, "stop": 0.1,
 	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7,
 	"payphone": 0.32, "vending": 0.45, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.15, "aboard": 0.32, "utility": 0.3, "bollard": 0.12, "drum": 0.3, "cart": 0.45, "mattress": 0.8,
 	"couch": 0.45, "oldtv": 0.36, "tires": 0.36, "milkcrate": 0.2, "bucket": 0.15, "cinder": 0.24, "cardbed": 0.6, "tent": 0.95, "firebarrel": 0.34, "wheelie_blue": 0.36, "wheelie_green": 0.36,
