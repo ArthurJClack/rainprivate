@@ -6,6 +6,8 @@ extends Control
 
 const Masks := preload("res://src/clothing/masks.gd")
 const VFont := preload("res://src/ui/vfont.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
+const Controls := preload("res://src/view/controls.gd")
 const Look := preload("res://src/ui/look.gd")
 const Outfit := preload("res://src/clothing/outfit.gd")
 const Clothes := preload("res://src/clothing/clothes.gd")
@@ -153,7 +155,7 @@ func _input(e: InputEvent) -> void:
 		_step_tab(-1)
 	elif e.is_action_pressed(&"ui_accept") or e.is_action_pressed(&"p_use"):
 		choose()
-	elif e.is_action_pressed(&"p_reload") and tab == SAVED and place == Clothes.Place.HOME:
+	elif (e.is_action_pressed(&"p_reload") or e is InputEventJoypadButton and e.is_action_pressed(&"p_enter")) and tab == SAVED and place == Clothes.Place.HOME:
 		clothes.ask("save", int(_rows[pick][1]))
 	elif e is InputEventMouseMotion:
 		var m := e as InputEventMouseMotion
@@ -232,11 +234,18 @@ func _draw() -> void:
 		VFont.draw(self, Vector2(LEFT * k, (190.0 + SHOWN * ROW) * k), "%d OF %d" % [pick + 1, _rows.size()], 9 * k, Color(Look.INK, 0.6), k)
 	if not _rows.is_empty():
 		_numbers(_rows[pick][4], k)
-	var keys := [["E", {"": "", "buy": "BUY IT", "put": "PUT IT ON", "strip": "TAKE IT OFF", "wear": "CHANGE INTO IT", "save": "KEEP IT"}[_rows[pick][0]]]] if not _rows.is_empty() and _rows[pick][0] != "" else []
+	var pad: bool = Controls.pad
+	var keys := [["X" if pad else "E", {"": "", "buy": "Buy", "put": "Put On", "strip": "Take Off", "wear": "Wear", "save": "Save"}[_rows[pick][0]]]] if not _rows.is_empty() and _rows[pick][0] != "" else []
 	if tab == SAVED and place == Clothes.Place.HOME and not _rows.is_empty() and _rows[pick][0] == "wear":
-		keys.append(["R", "KEEP WHAT YOU HAVE ON HERE"])
-	keys.append(["O", "DONE"])
-	VFont.draw(self, Vector2(LEFT * k, size.y - 34 * k), "     ".join(keys.map(func(x: Array) -> String: return "%s  %s" % x)), 10 * k, Color(Look.INK, 0.8), 1.2 * k)
+		keys.append(["Y" if pad else "R", "Replace"])
+	keys.append(["B" if pad else Prompts.cap("outer", false), "Done"])
+	var x := LEFT * k
+	for b: Array in keys:
+		var c := Prompts.shape(b[0]) if pad else String(b[0])
+		var w := Prompts.cap_wide(c, k)
+		Prompts.button(self, c, Rect2(x, size.y - 48 * k, w, Prompts.CAP * k), 1.0, k, false, 0.0)
+		Look.write(self, b[1], Vector2(x + w + 8 * k, size.y - 30 * k), 17 * k, Look.INK)
+		x += w + Look.wide(b[1], 17 * k) + 28 * k
 	Cost.end(&"wardrobe", t0)
 
 

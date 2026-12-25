@@ -166,7 +166,13 @@ func _input(e: InputEvent) -> void:
 				MOUSE_BUTTON_WHEEL_DOWN: _move(0, 1) if shell.app != "" else _move(1, 0)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed:
+		var writing := not shell.typing.is_empty()
 		match (e as InputEventJoypadButton).button_index:
+			JOY_BUTTON_DPAD_UP when writing: shell.roll(1)
+			JOY_BUTTON_DPAD_DOWN when writing: shell.roll(-1)
+			JOY_BUTTON_DPAD_RIGHT when writing: shell.letter("e" if String(shell.typing.text) != "" else "E")
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_X when writing: shell.rub_out()
+			JOY_BUTTON_Y when writing: shell.letter(" ")
 			JOY_BUTTON_DPAD_UP: _move(0, -1)
 			JOY_BUTTON_DPAD_DOWN: _move(0, 1)
 			JOY_BUTTON_DPAD_LEFT: _move(-1, 0)
