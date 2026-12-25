@@ -68,12 +68,14 @@ func look() -> void:
 	var idle := 0
 	var sunk: Array[int] = []
 	for r: Cars.Row in cars.rows.values():
+		if Cars.Models.trailer(r.model) and r.at.y > Sea.level - 3.0:
+			continue                   # it stands wherever it was left
 		if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
 			sunk.append(r.id)              # to the bottom of the bay
 		if not r.riders.is_empty() and r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
 			r.used = Clock.game_s
 		elif r.used >= 0.0:
-			if r.trip == null and not r.keep and not r.npc and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
+			if r.trip == null and not r.keep and not r.npc and r.pulled == null and r.tows == 0 and r.decked == 0 and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
 				left.append(r)
 		elif r.trip == null and not r.keep and r.pilot == null:
 			idle += 1

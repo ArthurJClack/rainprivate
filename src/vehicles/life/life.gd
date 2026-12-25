@@ -223,19 +223,19 @@ func _look_over(r: Cars.Row) -> void:
 	if r.kept.is_empty() and not bool(r.keep) and not Models.pedal(r.model):
 		var share: Array = Table.of("fuel").new
 		r.car.fuel_l = r.car.fuel_tank * lerpf(float(share[0]), float(share[1]), Table.chance(r.id, "fuel"))
-	if not Models.bike(r.model):
+	if not Models.bare(r.model):
 		if Table.chance(r.id, "spare") > float(Table.of("tires").spare):
 			r.life.nospare = 1
 		if r.trip == null and r.owner >= 0 and r.used < 0.0 and Table.chance(r.id, "battery") < float(Table.of("battery").old) and not Table.electric(r.model):
 			r.car.damage.battery = 0.02
-	if Table.chance(r.id, "tint") < 0.1 and not Models.bike(r.model) and not Models.row(r.model).shape.has("police"):
+	if Table.chance(r.id, "tint") < 0.1 and not Models.bare(r.model) and not Models.row(r.model).shape.has("police"):
 		r.life.t = 1 + int(Table.chance(r.id, "how dark") * 1.7)
 	tell(r)
 
 
 ## 0 .. 1 of what somebody sees of whoever sits in there.
 static func through(r: Cars.Row) -> float:
-	if r == null or Models.bike(r.model):
+	if r == null or Models.bare(r.model):
 		return 1.0
 	return float(Table.tint(int(r.life.get("t", 0))).light) if r.windows & 1 == 0 else 1.0
 
@@ -289,6 +289,8 @@ func _find(b: Body) -> Dictionary:
 		if r.at.distance_squared_to(at) > 22.0 or r.trip != null or r.npc or r.vel.length() > 0.4 or r.car == null:
 			continue
 		var bike := Models.bike(r.model)
+		if Models.trailer(r.model):
+			continue
 		if Basis(r.q).y.y < 0.6 and not bike:
 			continue
 		var xf := r.xf()
@@ -323,7 +325,7 @@ func _find(b: Body) -> Dictionary:
 			var away := int(r.life.get("h", 0)) != 0 and not bare
 			if mine != 0 or not bare:
 				try.call(Do.PLATE, Table.tail(r.model), "TURN THE PLATE BACK" if away else "PUT THE PLATE ON" if bare else ("SWAP THE PLATES" if mine != 0 else "TAKE THE PLATE"), float(Table.of("plates").s))
-	return best[1]
+	return best[1] if not (best[1] as Dictionary).is_empty() else cars.towing.offer(b)
 
 
 ## Down on their knees for it?
@@ -336,6 +338,8 @@ func at_work(b: Body, what: int, id: int) -> Dictionary:
 	var r: Cars.Row = cars.rows.get(id)
 	if r == null or r.car == null or r.vel.length() > 0.6:
 		return {}
+	if what >= Cars.Towing.Do.HITCH:
+		return cars.towing.at_work(b, what, id)
 	var p := Vector3.ZERO
 	var s := 0.0
 	var text := ""
@@ -345,7 +349,7 @@ func at_work(b: Body, what: int, id: int) -> Dictionary:
 				return {}
 			p = r.car.wheels[what].position
 			s = float(Table.of("tires").change)
-			text = "PATCHING IT" if Models.bike(r.model) else "CHANGING THE WHEEL"
+			text = "PATCHING IT" if Models.bare(r.model) else "CHANGING THE WHEEL"
 		Do.JUMP:
 			p = Table.nose(r.model)
 			s = float(Table.of("battery").jump)
@@ -438,7 +442,7 @@ func thirsty(p: Vector3) -> Cars.Row:
 
 func _stands(p: Vector3) -> Cars.Row:
 	for r: Cars.Row in cars.near_:
-		if r.trip == null and Vector2(r.at.x - p.x, r.at.z - p.z).length() < 2.0 and r.vel.length() < 0.4 and not Models.bike(r.model):
+		if r.trip == null and Vector2(r.at.x - p.x, r.at.z - p.z).length() < 2.0 and r.vel.length() < 0.4 and not Models.bare(r.model):
 			return r
 	return null
 
@@ -459,7 +463,7 @@ func plugged(site: int, post: int) -> int:
 ## Another car with its engine on, near enough for cables.
 func _helper(r: Cars.Row) -> Cars.Row:
 	for o: Cars.Row in cars.near_:
-		if o != r and o.trip == null and not Models.bike(o.model) and o.look.size() > 16 and o.look[16] & Cars.F.RUNNING and o.at.distance_to(r.at) < float(Table.of("battery").near) and o.vel.length() < 0.5:
+		if o != r and o.trip == null and not Models.bare(o.model) and o.look.size() > 16 and o.look[16] & Cars.F.RUNNING and o.at.distance_to(r.at) < float(Table.of("battery").near) and o.vel.length() < 0.5:
 			return o
 	return null
 
@@ -506,9 +510,13 @@ func done(b: Body, what: int, id: int) -> void:
 	var peer := _peer(b)
 	var who := Players.id_of(peer)
 	var others := peer != 0 and not _theirs(peer, r)
+	if what >= Cars.Towing.Do.HITCH:
+		if cars.towing.done(b, what, id) and others and (r.owner >= 0 or r.whose) and minds != null:
+			minds.deed("tampering", who, b.at())
+		return
 	match what:
 		Do.WHEEL, Do.WHEEL1, Do.WHEEL2, Do.WHEEL3:
-			if not Models.bike(r.model):
+			if not Models.bare(r.model):
 				if int(r.life.get("nospare", 0)) != 0:
 					return
 				r.life.nospare = 1
@@ -791,7 +799,7 @@ func _offers_to(peer: int) -> Dictionary:
 		var r: Cars.Row = cars.rows.get(b.ride)
 		if r == null:
 			return {}
-		if _open.has(peer) and b.spot < 2 and not Models.bike(r.model):
+		if _open.has(peer) and b.spot < 2 and not Models.bare(r.model):
 			return _inside(peer, r)
 		var s := bay_of(r)
 		return _wash_list(r) if not s.is_empty() and r.vel.length() < 1.5 and b.spot == 0 and not r.life.has("washing") else {}
@@ -826,7 +834,7 @@ func _parked_by(peer: int, s: Dictionary) -> Cars.Row:
 	var best: Cars.Row = null
 	var least := 40.0
 	for r: Cars.Row in cars.near_:
-		if r.used < 0.0 or r.trip != null or Models.bike(r.model) or r.at.x < float(s.x0) - 14.0 or r.at.x > float(s.x1) + 14.0 or r.at.z < float(s.z0) - 5.0 or r.at.z > float(s.z1) + 5.0:
+		if r.used < 0.0 or r.trip != null or Models.bare(r.model) or r.at.x < float(s.x0) - 14.0 or r.at.x > float(s.x1) + 14.0 or r.at.z < float(s.z0) - 5.0 or r.at.z > float(s.z1) + 5.0:
 			continue
 		var d := r.at.distance_to((players.bodies[peer] as Body).at())
 		if d < least:
@@ -845,7 +853,7 @@ func bay_of(r: Cars.Row) -> Dictionary:
 
 func _wash_list(r: Cars.Row) -> Dictionary:
 	var out: Array = [["wash", "WASH IT, $%d" % int(Table.of("wash").price)]]
-	if not Models.bike(r.model):
+	if not Models.bare(r.model):
 		for i in (Table.of("tint") as Array).size():
 			if i != int(r.life.get("t", 0)):
 				out.append(["tint%d" % i, "%s, $%d" % [Table.tint(i).name, int(Table.tint(i).price)]])
@@ -895,7 +903,7 @@ func _asked(peer: int, x: Variant) -> void:
 	var b: Body = players.bodies[peer]
 	var r: Cars.Row = cars.rows.get(b.ride) if b.mode == Body.Mode.RIDE else null
 	if what == "stash":
-		if r != null and b.spot < 2 and not Models.bike(r.model):
+		if r != null and b.spot < 2 and not Models.bare(r.model):
 			if _open.has(peer):
 				_open.erase(peer)
 			else:
@@ -1202,7 +1210,7 @@ func _mind(r: Cars.Row, dt: float) -> void:
 		if f != int(life.get("f", 0)):
 			life.f = f
 		var c := r.car
-		if not Table.electric(r.model) and not Models.bike(r.model):
+		if not Table.electric(r.model) and not Models.bare(r.model):
 			if not c.drivetrain.running and c.light_mode > 0:
 				c.damage.battery = maxf(c.damage.battery - float(Table.of("battery").drains) * dt * Clock._game_per_tick * Clock.TICK_HZ / 3600.0, 0.0)
 				if c.damage.battery < 0.03:
