@@ -16,7 +16,7 @@
 		"sorano160": {"years": [1974, 1978], "price": 31000},
 		"patrol": {"years": [2004, 2008], "price": 0},
 		"patrol_slick": {"years": [2004, 2008], "price": 0},
-		"lumen": {"years": [2016, 2023], "price": 21500}, "longliner": {"years": [2004, 2012], "price": 48000}, "hookline": {"years": [1999, 2010], "price": 26000}, "lifeline": {"years": [2006, 2016], "price": 19000}, "cityworks": {"years": [2001, 2011], "price": 8800}, "shrike6": {"years": [2005, 2019], "price": 6400},
+		"lumen": {"years": [2016, 2023], "price": 21500}, "longliner": {"years": [2004, 2012], "price": 48000}, "hookline": {"years": [1999, 2010], "price": 26000}, "lifeline": {"years": [2006, 2016], "price": 19000}, "bulwark": {"years": [2001, 2014], "price": 34000}, "cityworks": {"years": [2001, 2011], "price": 8800}, "shrike6": {"years": [2005, 2019], "price": 6400},
 		"stray7": {"years": [2003, 2021], "price": 4900},
 		"longshore": {"years": [1998, 2016], "price": 7900},
 		"trailhead": {"years": [2008, 2021], "price": 11800},
