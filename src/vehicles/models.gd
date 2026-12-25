@@ -1,7 +1,8 @@
 extends RefCounted
 ## Every car there is (data/cars.json) and its physics (data/car_specs/), everything on two wheels (data/bikes.json, whose
-## physics src/vehicles/bike/spec.gd makes), trailers (data/trailers.json, src/vehicles/towing/spec.gd), and where seats and doors are. The number of a model is its place in the file,
-## bikes count from 100, trailers from 180: it goes over the network, so rows are only ever appended.
+## physics src/vehicles/bike/spec.gd makes), trailers (data/trailers.json, src/vehicles/towing/spec.gd), boats (data/boats.json,
+## src/vehicles/boat/), and where seats and doors are. The number of a model is its place in the file, bikes count from 100,
+## trailers from 180, boats from 210: it goes over the network, so rows are only ever appended.
 ##
 ## Points are in the car's own space: x right, y up, minus z forward, zero in the middle of the wheelbase, `ride` above
 ## the road.
@@ -12,8 +13,11 @@ const BIKES := "res://data/bikes.json"
 const BikeSpec := preload("res://src/vehicles/bike/spec.gd")
 const TOWED := "res://data/trailers.json"
 const TrailerSpec := preload("res://src/vehicles/towing/spec.gd")
+const FLOATS := "res://data/boats.json"
+const BoatSpec := preload("res://src/vehicles/boat/spec.gd")
 const TWO := 100                    # the number of the first bike
 const BEHIND := 180                 # and of the first trailer
+const WET := 210                    # and of the first boat
 const HIP := 0.24                  # m from the floor to the hips of someone sitting
 const CLEAR := {"pickup": 0.42, "suv": 0.36, "van": 0.30}      # m under the sills
 
@@ -21,6 +25,7 @@ static var rows: Dictionary = {}
 static var _ids: PackedStringArray = []
 static var _bikes: PackedStringArray = []
 static var _trailers: PackedStringArray = []
+static var _boats: PackedStringArray = []
 static var _specs: Dictionary = {}
 static var _seats: Dictionary = {}
 
@@ -42,6 +47,10 @@ static func prepare() -> void:
 	towed.erase("_schema")
 	_trailers = PackedStringArray(towed.keys())
 	rows.merge(towed)
+	var wet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FLOATS))
+	wet.erase("_schema")
+	_boats = PackedStringArray(wet.keys())
+	rows.merge(wet)
 
 
 ## The cars.
@@ -68,14 +77,28 @@ static func trailer(id: String) -> bool:
 	return trailers().has(id)
 
 
-## Has none of a car's doors, glass, dents and lids: a bike or a trailer.
+static func boats() -> PackedStringArray:
+	prepare()
+	return _boats
+
+
+static func boat(id: String) -> bool:
+	return boats().has(id)
+
+
+## Has none of a car's doors, glass, dents and lids: a bike, a trailer or a boat.
 static func bare(id: String) -> bool:
-	return bike(id) or trailer(id)
+	return bike(id) or trailer(id) or boat(id)
+
+
+## Whoever sits there sits outside: nothing between them and the rain, or a bullet.
+static func open(id: String) -> bool:
+	return bike(id) or boat(id)
 
 
 ## One that is pedaled, or as good as: no key, no engine.
 static func pedal(id: String) -> bool:
-	return bike(id) and int(row(id).bike.get("plate", 1)) == 0
+	return bike(id) and int(row(id).bike.get("plate", 1)) == 0 or boat(id) and String(row(id).boat.push) == "oars"
 
 
 ## "bus" or "cab": one rides along in it while its driver drives. "": no such thing.
@@ -85,12 +108,16 @@ static func fare(id: String) -> String:
 
 
 static func number(id: String) -> int:
+	if boat(id):
+		return WET + _boats.find(id)
 	if trailer(id):
 		return BEHIND + _trailers.find(id)
 	return TWO + _bikes.find(id) if bike(id) else ids().find(id)
 
 
 static func id_of(n: int) -> String:
+	if n >= WET and n < WET + boats().size():
+		return _boats[n - WET]
 	if n >= BEHIND and n < BEHIND + trailers().size():
 		return _trailers[n - BEHIND]
 	if n >= TWO and n < TWO + bikes().size():
@@ -105,7 +132,7 @@ static func row(id: String) -> Dictionary:
 
 static func spec(id: String) -> Dictionary:
 	if not _specs.has(id):
-		_specs[id] = BikeSpec.build(row(id)) if bike(id) else TrailerSpec.build(row(id)) if trailer(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % String(row(id).get("spec", id))))
+		_specs[id] = BikeSpec.build(row(id)) if bike(id) else TrailerSpec.build(row(id)) if trailer(id) else BoatSpec.build(row(id)) if boat(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % String(row(id).get("spec", id))))
 	return _specs[id]
 
 
@@ -153,6 +180,9 @@ static func seats(id: String) -> Array:
 	if trailer(id):                    # nobody ever sits there: where one would stand to hitch it
 		_seats[id] = [{"at": Vector3.ZERO, "out": Vector3(-0.9, -float(s.ride), float(s.nose)), "door": 0, "side": -1}]
 		return _seats[id]
+	if boat(id):
+		_seats[id] = _thwarts(r)
+		return _seats[id]
 	var d: Array = s.doors
 	var y := floor_of(id) - float(s.ride)
 	var half := float(s.width) * 0.5
@@ -193,7 +223,21 @@ static func _saddle(r: Dictionary) -> Array:
 	return out
 
 
+## A boat's: over the side, from the dock or out of the water. perch: m the cushion is higher than a car's, so the legs hang.
+static func _thwarts(r: Dictionary) -> Array:
+	var s: Dictionary = r.shape
+	var out: Array = []
+	for p: Array in r.boat.seats:
+		var side := -1 if float(p[0]) < 0.0 or float(p[0]) == 0.0 and out.is_empty() else 1
+		var at := Vector3(float(p[0]), float(p[2]) - HIP - float(s.ride), float(p[1]))
+		out.append({"at": at, "out": Vector3(side * (float(s.width) * 0.5 + 0.5), 0.45, float(p[1])), "door": 0, "side": side, "perch": float(p[2]) - HIP - float(r.boat.floor)})
+	return out
+
+
 ## Where the driver's hands go: [center, tilt back from upright, radius].
 static func rim(id: String) -> Array:
+	if boat(id):
+		var h: Array = row(id).boat.helm
+		return [Vector3(float(h[0]), float(h[1]) - float(row(id).shape.ride), float(h[2])), float(h[4]), float(h[3])]
 	var at: Vector3 = (seats(id)[0] as Dictionary).at
 	return [at + Vector3(0, HIP + 0.36, -0.44), 0.42, 0.185]

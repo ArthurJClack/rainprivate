@@ -630,7 +630,7 @@ func offer(b: Body) -> Dictionary:
 				else:
 					try.call(Do.HITCH, r.id, cup, "HITCH IT TO THE " + _name(a), float(work.hitch))
 			continue
-		if not r.riders.is_empty():
+		if not r.riders.is_empty() or Models.boat(r.model):
 			continue
 		if Models.bike(r.model):
 			if _bed_near(r) != null:
@@ -691,7 +691,7 @@ func _bed_near(r: Object) -> Object:
 	var least := float(Pull.table().load.reach)
 	for a in cars.near_:
 		var s: Dictionary = Models.row(a.model).shape
-		if a == r or not s.has("bed") or a.decked != 0 or not _still(a) or _full(a) or a.pulled != null and a.pulled.kind != BALL:
+		if a == r or not s.has("bed") or Models.boat(a.model) or a.decked != 0 or not _still(a) or _full(a) or a.pulled != null and a.pulled.kind != BALL:
 			continue
 		if long > float(s.back) - float(s.bed[0]) + float(Pull.table().load.over) or Basis(a.q).y.y < 0.9:
 			continue

@@ -6,7 +6,7 @@ const Paint := preload("res://src/ui/dash/paint.gd")
 const Icons := preload("res://src/ui/dash/icons.gd")
 const PATH := "res://data/dashes.json"
 const LAMP := {"left": "3ddc5a", "right": "3ddc5a", "low": "3ddc5a", "high": "4b8dff", "handbrake": "ff3b2a", "engine": "ffae1f", "oil": "ff3b2a", "battery": "ff3b2a", "temp": "ff3b2a", "fuel": "ffae1f",
-	"charge": "ffae1f", "trunk": "ff3b2a", "flat": "ffae1f", "lock": "ff3b2a", "slip": "ffae1f", "siren": "ff3b2a", "beacon": "4b8dff", "cold": "9fd8ff", "gearbox": "ffae1f", "trailer": "3ddc5a"}
+	"charge": "ffae1f", "trunk": "ff3b2a", "flat": "ffae1f", "lock": "ff3b2a", "slip": "ffae1f", "siren": "ff3b2a", "beacon": "4b8dff", "cold": "9fd8ff", "gearbox": "ffae1f", "trailer": "3ddc5a", "bilge": "ff3b2a"}
 const ICON := {"fuel": "fuel", "temp": "temp", "oil": "oil", "volts": "battery", "charge": "charge"}
 const RED := Color(0.95, 0.12, 0.06)
 const DIM := 0.4                   # what is left of daylight on it at night

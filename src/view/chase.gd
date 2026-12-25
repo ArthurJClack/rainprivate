@@ -74,7 +74,7 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 	var s: Dictionary = Models.row(model).shape
 	var long := float(s.back) - float(s.nose)
 	var pivot := xf.origin + Vector3.UP * (float(s.height) - float(s.ride) - 0.02)
-	_y = pivot.y if absf(_y - pivot.y) > 2.0 else lerpf(_y, pivot.y, e.call(14.0))
+	_y = pivot.y if absf(_y - pivot.y) > 2.0 else lerpf(_y, pivot.y, e.call(14.0 if not Models.boat(model) else 4.5))      # not up and down with every wave
 	pivot.y = _y
 	_side = move_toward(_side, 1.0 if leaning else 0.0, delta * 4.0)
 	var out := smoothstep(0.0, 1.0, _side)
@@ -83,6 +83,8 @@ func follow(delta: float, cam: Eyes, controls: Controls, xf: Transform3D, vel: V
 		var by := xf * Vector3(signf(at.x) * (float(s.width) * 0.5 + 0.75), 0.0, at.z)
 		pivot = pivot.lerp(Vector3(by.x, pivot.y - 0.1, by.z), out)
 	cam.basis = Basis(Vector3.UP, controls.yaw + (PI if back else 0.0)) * Basis(Vector3.RIGHT, controls.pitch) * wobble
+	if Models.boat(model):             # high enough to see the wake
+		tail = 3.0 + long * 0.25
 	_tail = lerpf(_tail, tail, e.call(1.5))
 	pivot.y += _tail * 0.11
 	var want := lerpf(long * 0.62 + _tail * 1.3 + 2.7 + minf(speed * 0.028, 1.3), 1.9, out)

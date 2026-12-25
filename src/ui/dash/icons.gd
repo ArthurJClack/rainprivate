@@ -1,7 +1,7 @@
 extends RefCounted
 ## The symbols on a dash, each drawn into a square 2 x s wide around `at`: what a lamp or a small gauge is about.
 
-const NAMES := ["left", "right", "low", "high", "handbrake", "engine", "oil", "battery", "temp", "fuel", "charge", "trunk", "flat", "lock", "slip", "siren", "beacon", "cold", "home", "gas", "wrench", "cross", "flag", "gearbox", "trailer"]
+const NAMES := ["left", "right", "low", "high", "handbrake", "engine", "oil", "battery", "temp", "fuel", "charge", "trunk", "flat", "lock", "slip", "siren", "beacon", "cold", "home", "gas", "wrench", "cross", "flag", "gearbox", "trailer", "bilge"]
 
 
 static func draw(c: CanvasItem, what: String, at: Vector2, s: float, col: Color) -> void:
@@ -112,6 +112,10 @@ static func draw(c: CanvasItem, what: String, at: Vector2, s: float, col: Color)
 				c.draw_line(at + d * s * 0.6, at + d * s * 0.95, col, w * 1.4, true)
 			line.call([0.0, -0.3, 0.0, 0.08])
 			c.draw_circle(at + Vector2(0, 0.28) * s, w * 0.55, col)
+		"bilge":                       # a hull with water in it
+			line.call([-0.95, -0.15, -0.7, 0.65, 0.7, 0.65, 0.95, -0.15])
+			line.call([-0.7, 0.12, -0.35, -0.02, 0.0, 0.12, 0.35, -0.02, 0.7, 0.12])
+			line.call([0.0, -0.9, -0.2, -0.55, 0.0, -0.38, 0.2, -0.55, 0.0, -0.9])
 		"trailer":
 			line.call([-0.4, 0.3, -0.4, -0.55, 0.95, -0.55, 0.95, 0.3, -0.95, 0.3, -0.95, 0.05])
 			c.draw_circle(at + Vector2(0.28, 0.5) * s, s * 0.28, col)

@@ -109,8 +109,18 @@ static func _disc() -> ArrayMesh:
 
 ## Something moves through the water at a place in the world: a swimmer, a crate, a car.
 func stir(at: Vector3, wide: float, strong: float) -> void:
-	if _wakes.size() < 8:
+	if _wakes.size() < 12:
 		_wakes.append([at.x, at.z, wide, strong])
+
+
+## Hulls it stays out of: three rows a hull of the way into its own space (y from the keel), then half width, bow, stern and
+## waterline, then the rail at the bow and aft. src/view/skiffs_view.gd
+func hulls(n: int, rows: PackedVector4Array, sizes: PackedVector4Array, rails: PackedVector4Array) -> void:
+	_mat.set_shader_parameter("dry", n)
+	if n > 0:
+		_mat.set_shader_parameter("dry_in", rows)
+		_mat.set_shader_parameter("dry_size", sizes)
+		_mat.set_shader_parameter("dry_rail", rails)
 
 
 ## The docks, from what they are made of.
@@ -169,7 +179,7 @@ func show_sea(cam: Transform3D, offset_x: float, offset_z: float, daylight: floa
 		_mat.set_shader_parameter("bed_rect", Vector4(Sea.fx0 - offset_x - Sea.fcell * 0.5, Sea.fz0 - offset_z - Sea.fcell * 0.5, 1.0 / (Sea.fw * Sea.fcell), 1.0 / (Sea.fh * Sea.fcell)))
 	RenderingServer.global_shader_parameter_set(&"sea", Vector4(Sea.level, Sea.wet_line, Sea.rough, 0.0))
 	var w := PackedVector4Array()
-	w.resize(8)
+	w.resize(12)
 	for i in _wakes.size():
 		w[i] = Vector4(float(_wakes[i][0]) - offset_x, float(_wakes[i][1]) - offset_z, _wakes[i][2], _wakes[i][3])
 	_mat.set_shader_parameter("wakes", w)
