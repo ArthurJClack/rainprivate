@@ -588,7 +588,7 @@ func _process(delta: float) -> void:
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
 	else:
 		cam.step = own.phase()
-		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
+		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first, own.fallen())
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
 	sky.follow(cam.position)

@@ -25,6 +25,11 @@ var _fell := 0.0
 var _tilt := 0.0                   # rad, going sideways
 var fov_ := FOV
 var sway := 1.0
+var _down := 0.0                   # 0 on our feet .. 1 the camera is with whoever falls
+var _at := Vector3.ZERO            # where they are, softly
+var _was := Vector3.ZERO
+var _fast := Vector3.ZERO          # their speed, m/s, at once and
+var _slow := Vector3.ZERO          #   a moment ago: what is between the two is a blow
 var _probe := SphereShape3D.new()
 
 
@@ -36,8 +41,8 @@ func _init() -> void:
 	_probe.radius = 0.16
 
 
-## feet: where the body is drawn this frame.
-func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, first: bool) -> void:
+## feet: where the body is drawn this frame. lies: the middle of it while it falls, INF = it stands.
+func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, first: bool, lies: Vector3 = Vector3.INF) -> void:
 	var ease_in := func(rate: float) -> float: return 1.0 - exp(-rate * delta)
 	_live(delta, body, turn_side(body, yaw))
 	blend = move_toward(blend, 1.0 if first else 0.0, delta / 0.18)
@@ -52,7 +57,8 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	_height = lerpf(_height, tall, ease_in.call(12.0))
 	_dip = lerpf(_dip, 0.22 if body.stun > 0.0 else 0.0, ease_in.call(14.0))
 	var turn := Basis(Vector3.UP, yaw)
-	shake *= exp(-11.0 * delta)
+	shake *= exp(-(11.0 if _down <= 0.0 else 6.0) * delta)
+	_fall(delta, lies)
 	basis = turn * Basis(Vector3.RIGHT, pitch)
 	# Two dips to a double step, and once from side to side.
 	var close := smoothstep(0.0, 1.0, blend) * (1.0 - 0.75 * ads)
@@ -79,12 +85,40 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 	var aim := body.aiming
 	_side = lerpf(_side, SIDE * shoulder * (1.15 if aim else 1.0), ease_in.call(10.0))
 	fov = lerpf(fov, fov_ * minf(zoom, 0.86) - 4.0 if aim else fov_ + 7.0 * smoothstep(5.0, 7.0, speed), ease_in.call(8.0))
-	var pivot := eye + Vector3.UP * 0.06
-	var out := _clear(pivot, turn * Vector3(_side, 0, 0))
-	var back := basis * Vector3(0, 0, 1.5 if aim else BACK + 0.35 * smoothstep(4.0, 7.0, speed) * sway)
+	var with := smoothstep(0.0, 1.0, _down)
+	var pivot := (eye + Vector3.UP * 0.06).lerp(_at + Vector3.UP * 0.42, with)
+	var out := _clear(pivot, turn * Vector3(_side * (1.0 - 0.7 * with), 0, 0))
+	var away := (1.5 if aim else BACK + 0.35 * smoothstep(4.0, 7.0, speed) * sway) + with * (0.5 + 1.9 * smoothstep(3.0, 13.0, _slow.length()))
+	var back := basis * Vector3(0, 0, away)
 	var want := _clear(pivot + out, back).length()
 	_back = want if want < _back else lerpf(_back, want, ease_in.call(5.0))
 	position = (pivot + out + basis.z * _back).lerp(inside, smoothstep(0.0, 1.0, blend))
+	if with > 0.0:                     # a flight takes the horizon along a little, a landing shakes it
+		var across := basis.x.dot(_slow)
+		basis *= Basis(Vector3.BACK, clampf(-across * 0.012, -0.12, 0.12) * with * sway + sin(shake * 29.0) * shake * 0.03 * sway) * Basis(Vector3.RIGHT, sin(shake * 21.0) * shake * 0.022 * sway)
+
+
+## With whoever is thrown rather than with where their feet would be.
+func _fall(delta: float, lies: Vector3) -> void:
+	var falls := lies != Vector3.INF
+	if not falls or delta <= 0.0:
+		_down = move_toward(_down, 0.0, delta / 0.5)
+		_slow = _slow.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * delta))
+		return
+	if _down <= 0.0 or lies.distance_to(_at) > 8.0:
+		_at = lies
+		_was = lies
+		_fast = Vector3.ZERO
+		_slow = Vector3.ZERO
+	_down = move_toward(_down, 1.0, delta / 0.22)
+	var v := ((lies - _was) / delta).limit_length(30.0)
+	_was = lies
+	_fast = _fast.lerp(v, 1.0 - exp(-40.0 * delta))
+	_slow = _slow.lerp(v, 1.0 - exp(-9.0 * delta))
+	var blow := (_slow - _fast).length()
+	if _fast.length() < _slow.length() and blow > 3.0:
+		shake = maxf(shake, minf((blow - 2.0) * 0.22, 1.4))
+	_at = _at.lerp(lies, 1.0 - exp(-16.0 * delta))
 
 
 static func turn_side(body: Body, yaw: float) -> float:

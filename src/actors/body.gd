@@ -50,6 +50,7 @@ const TIRED := 22.0                # s of sprint in a full breath
 const REST_FOR := 6.0              # s to get it all back
 const OUT := 99.0                  # stun of someone who won't get up by themselves
 const RISE_FOR := 1.15             # s from the ground to the feet
+const HURTS := 2.1                 # times that for somebody close to dead
 const GET_IN := 1.15               # s from the street to the seat
 const GET_OUT := 0.95
 const TUG_FOR := 0.95              # s it takes to pull a driver out
@@ -411,7 +412,7 @@ func _lie() -> void:
 
 
 func _get_up() -> void:
-	way_t = minf(way_t + DT / RISE_FOR, 1.0)
+	way_t = minf(way_t + DT / (RISE_FOR * lerpf(HURTS, 1.0, smoothstep(15.0, 65.0, health)) * (1.0 if legs > 0.95 else 1.25)), 1.0)
 	velocity.x *= 0.8
 	velocity.z *= 0.8
 	velocity.y -= GRAVITY * DT
