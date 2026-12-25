@@ -36,6 +36,10 @@ What lies around a house on a lawn (paths, hedges, fences, beds, sheds, laundry)
 Tests: `city_bake` (every lane, sidewalk, door and ladder, everything connected, the same bake twice, a change that writes only its own cells,
 sizes) and `city_life` (a save that moves in, traffic, people and patrols all over town). Pictures: `shots.tscn -- city_west city_port ...`.
 
+## Lamplight
+Lamps have no real light: a square that only adds light, and only at night, lies under each (`_pool` in buildings.gd for posts, `_wash` for lamps on
+walls, which also run down the wall; `light_pool.gdshader`). People and cars get theirs from `src/view/lamplight.gd`.
+
 ## Trees and bushes
 Four trees in `src/bake/structure_bake.gd`: a fir, and by `CROWNS` a round maple, a tall narrow one and a birch. A street or a patch of wood has one kind
 (`kind_at`). Crowns are tufts out of `assets/effects/leaves.png` (painted by tools/textures/leaves.py) on a dark core, lit as one round thing;

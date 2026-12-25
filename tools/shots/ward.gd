@@ -87,7 +87,7 @@ func _go() -> void:
 		await _wait(0.3)
 		if s == "ward_desk":
 			play.combat.wounds[Players.id_of(1)].health = 55.0
-			await _wait(0.4)
+			await _wait(1.6)
 		await _take(s)
 	Game.close_world()
 	get_tree().quit()
