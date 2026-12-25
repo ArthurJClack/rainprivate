@@ -454,7 +454,7 @@ func _find(s: Stand, until: float) -> void:
 			s.life = l
 			s.step = step
 			return
-	s.rest = Clock.game_s + 900.0      # nobody has time
+	s.rest = Clock.game_s + 240.0      # nobody has time
 
 
 ## Those who walk by: one buys something, some stop to listen.

@@ -81,7 +81,9 @@ func _stand(kind: String) -> void:
 		play.stands.buy(s)
 		await _wait(1.0)
 	me.yaw = s.yaw
-	await _shot(kind, s.at + turn * Vector3(2.9, 1.7, 2.3), s.at + turn * Vector3(0.0, 0.95, 0.4))
+	play.things._all = true
+	await _wait(0.1)
+	await _shot(kind, s.at + turn * Vector3(2.9 * s.side, 1.7, 2.3), s.at + turn * Vector3(0.0, 0.95, 0.4))
 	if not s.row.has("prop"):
 		await _shot(kind + "_near", s.at + turn * Vector3(1.3, 1.3, 2.3), s.at + turn * Vector3(0, 0.75, 0.2))
 

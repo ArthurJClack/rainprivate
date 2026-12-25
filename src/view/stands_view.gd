@@ -132,6 +132,7 @@ func _cart(v: Set, s: Stands.Stand) -> void:
 	sign_.modulate = Color(String(s.row.canopy[0]))
 	sign_.position = Vector3(0, 0.68, 0.33)
 	sign_.shaded = true
+	sign_.double_sided = false
 	sign_.visibility_range_end = 40.0
 	v.node.add_child(sign_)
 	v.steam = CPUParticles3D.new()
