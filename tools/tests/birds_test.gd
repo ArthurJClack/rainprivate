@@ -80,7 +80,7 @@ func _noise() -> void:
 	await _wait(1.0)
 	var f := _flock("gull", AT + Vector3(25, 0, 0), 4)
 	await _wait(0.5)
-	play.combat.shot.emit(1, "fists", AT, PackedVector3Array([Vector3.UP]), false)
+	play.combat.shot.emit(1, "harbor_9", AT, PackedVector3Array([Vector3.UP]), false)
 	check(await _when(func() -> bool: return _up_there(f) == 4, 3.0), "a shot, and all are up")
 	var w: float = play.weather.values.rain
 	play.weather.values.rain = 0.9
