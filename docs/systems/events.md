@@ -21,5 +21,6 @@ the streamer emit directly.
 | `load_seized` | the case's id, agency (0 the bureau); host only | src/police/stops.gd, police.gd |
 | `heat_changed` | the player's peer number, agency (0 the bureau), heat 0 to 3; host only | src/police/police.gd |
 | `money_changed` | player, kind, amount, reason | src/economy/wallet.gd (kind `cash`) |
+| `bank_pulled` | whose account (person id), agency, how many visits to a machine it shows, reports the bank wrote; host only | src/economy/cash.gd |
 | `safe_open` | the shop's id, who opened it (person id), whether it was blown; host only | src/crime/store_security.gd |
 | `store_found` | the shop's id, what was found ([till, safe, shelf, wires, search]), whether it is on tape; host only | src/crime/store_security.gd |

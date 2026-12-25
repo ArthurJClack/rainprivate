@@ -25,6 +25,8 @@
 	"radio_cam_call": ["City camera has a {what}, {at}. Pictures are coming in.", "It's on camera: {what}, {at}."],
 	"radio_cam": ["Camera's got them. {at}.", "Somebody on a city camera fits: {desc}. {at}."],
 	"radio_plate": ["Plate reader hit, {at}.", "That plate just went by {at}. {desc}."],
+	"radio_bank": ["Bank sent the records over. Every cash machine they used, with pictures.", "We've got their account. The bank is watching the card."],
+	"radio_card": ["That card was just used, {at}.", "Bank calls: they're at a cash machine, {at}."],
 	"radio_tracker": ["Tracker puts that stolen car {at}, {dir}.", "Got a ping on the stolen {desc}, {at}."],
 	"radio_tape": ["Store camera has it. {desc}.", "Got the recording here. {desc}."],
 	"radio_off": ["Call it off. It's not worth somebody's life.", "Break it off, everyone. We'll find them another day."],

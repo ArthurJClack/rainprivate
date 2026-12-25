@@ -353,6 +353,8 @@ func _ticket() -> void:
 	check(u.stop != null and u.stop.phase == Stops.Phase.ASK, "someone comes to the window (%s)" % ["" if u.stop == null else Stops.Phase.keys()[u.stop.phase]])
 	police.stops.mood = 0.0
 	await _until(func() -> bool:
+		if u.stop != null and u.stop.win != null:
+			u.stop.win.mood = 0.0             # manners would get one off now and then
 		_answer("papers")
 		return u.stop == null, 15.0)
 	police.stops.mood = -1.0

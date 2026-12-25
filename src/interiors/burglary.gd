@@ -26,7 +26,8 @@ const EVERY := 6                   # ticks
 const DT := EVERY / 30.0
 const REACH := 1.35
 const PANEL := 500                 # what near() says for it
-const COUNTER := 600               # of a pawn shop
+const COUNTER := 600               # of a pawn shop, or of a fence
+const Cash := preload("res://src/economy/cash.gd")
 const COUNT := 24.0                # s the panel gives
 const COUNT_BACK := 40.0           #   and from the back door of a shop, which is a longer way
 const DISARM := 5.0
@@ -70,6 +71,7 @@ var props: Props
 var police: Node = null
 var vault: Node = null             # src/crime/store_security.gd: what shops have
 var me := {"doing": "", "part": 0.0}
+var cash: Node = null              # src/economy/cash.gd: who else buys
 var mine: Array = []               # what our own player has taken: [[name, worth], ...]
 var number: Dictionary = {}        # Room -> its number in inside.all
 var _states: Dictionary = {}       # number -> State
@@ -480,7 +482,7 @@ func near(b: Body) -> int:
 		return 0
 	if r.row.has("panel") and (s.alarm == A.COUNTS or s.alarm == A.RINGS or s.alarm == A.SILENT) and _off(_spot(r, PANEL), b) < REACH:
 		return 1 + 1000 * n + PANEL
-	if Rooms.kit(r).get("buys", false) and _clerk(r) and _off(_spot(r, COUNTER), b) < 1.7 and not swag_of(b).is_empty():
+	if (Rooms.kit(r).get("buys", false) or Cash.is_fence(r) and swag_of(b).any(func(t: Array) -> bool: return Cash.hot(String(t[0])))) and _clerk(r) and _off(_spot(r, COUNTER), b) < 1.7 and not swag_of(b).is_empty():
 		return 1 + 1000 * n + COUNTER
 	if inside.is_open(r):
 		return 0                       # not in front of everybody: shelves are store_security.gd's
@@ -529,10 +531,17 @@ func word(b: Body, x: int) -> String:
 			return "SWITCH THE ALARM OFF" if int(Rules.row(int(r.of.get("tier", 0))).code) == 0 else ("TYPE THE CODE" if (vault.notes.get(r.id, {}) as Dictionary).has("code") else "TRY A CODE")
 		return "SWITCH THE ALARM OFF"
 	if i == COUNTER:
+		var heat := int(police.heat_of(int(Net.my_peer()))) if police != null and players.mine() == b else 0
 		var sum := 0
+		var some: Array = []
 		for t: Array in swag_of(b):
-			sum += int(int(t[1]) * PAWN)
-		return "SELL %d THINGS FOR $%d" % [swag_of(b).size(), sum] if swag_of(b).size() > 1 else "SELL THE %s FOR $%d" % [swag_of(b)[0][0], sum]
+			var gives := offer(r, t, heat)
+			sum += gives
+			if gives > 0:
+				some.append(t)
+		if some.is_empty():
+			return "SHOW THEM THE %s" % swag_of(b)[0][0]
+		return "SELL %d THINGS FOR $%d" % [some.size(), sum] if some.size() > 1 else "SELL THE %s FOR $%d" % [some[0][0], sum]
 	return ("CRACK THE " if r.row.loot[i][3] == "safe" else "SEARCH THE ") + String(table[r.row.loot[i][3]].name)
 
 
@@ -548,7 +557,7 @@ func use(b: Body, x: int) -> void:
 		return
 	var i := (x - 1) % 1000
 	if i == COUNTER:
-		_sell(peer)
+		_sell(peer, inside.all[(x - 1) / 1000])
 		return
 	if i < PANEL and _swag(peer).size() >= _room_for(b):
 		_note(peer, "YOU CAN'T CARRY ANY MORE" if _room_for(b) == WITH_BAG else "POCKETS FULL. BRING A BAG")
@@ -649,15 +658,33 @@ func lose(peer: int) -> void:
 		_tell_swag(peer)
 
 
-func _sell(peer: int) -> void:
+## What that shop gives for it: 0 = they won't touch it. A thing with a number on it is for whoever has a fence in the back.
+static func offer(r: Rooms.Room, t: Array, heat: int) -> int:
+	if Cash.hot(String(t[0])):
+		return Cash.offer(String(t[0]), int(t[1]), heat) if Cash.is_fence(r) else 0
+	return int(int(t[1]) * PAWN)
+
+
+func _sell(peer: int, r: Rooms.Room) -> void:
+	var heat := int(police.heat_of(peer)) if police != null else 0
 	var sum := 0
+	var keeps: Array = []
+	var n := 0
 	for t: Array in _swag(peer):
-		sum += int(int(t[1]) * PAWN)
-	var n := _swag(peer).size()
-	_swag(peer).clear()
+		var gives := offer(r, t, heat)
+		sum += gives
+		n += int(gives > 0)
+		if gives == 0:
+			keeps.append(t)
+	_swag(peer).assign(keeps)
 	_tell_swag(peer)
-	Wallet.change(peer, sum, &"pawn")
-	_note(peer, "SOLD FOR $%d" % sum if n == 1 else "SOLD ALL %d FOR $%d" % [n, sum])
+	if n > 0:
+		Wallet.change(peer, sum, &"pawn")
+	var text := "" if n == 0 else ("SOLD FOR $%d" % sum if n == 1 else "SOLD %d FOR $%d" % [n, sum])
+	if not keeps.is_empty():
+		var other: Rooms.Room = cash.fence_near(r.at) if cash != null else null
+		text += ("" if n == 0 else ". ") + "THEY WON'T TOUCH THE %s" % keeps[0][0] + ("" if other == null else ". ASK AT %s, %s" % [other.of.name, cash.street(other.at)])
+	_note(peer, text)
 
 
 func _note(peer: int, t: String) -> void:

@@ -26,7 +26,7 @@ func _ready() -> void:
 
 func note(what: String, sum: int) -> void:
 	_note = String(WORDS.get(what, ""))
-	_sub = "THEY TOOK YOUR GUNS%s" % (" AND A $%d FINE" % sum if sum > 0 else "") if what == "arrested" else ({"ticket": "$%d TICKET", "paid": "$%d LIGHTER"}[what] % sum if what in ["ticket", "paid"] and sum > 0 else "")
+	_sub = "THEY TOOK YOUR GUNS%s" % (" AND YOUR $%d" % sum if sum > 0 else "") if what == "arrested" else ({"ticket": "$%d TICKET", "paid": "$%d LIGHTER"}[what] % sum if what in ["ticket", "paid"] and sum > 0 else "")
 	if SUBS.has(what):
 		_sub = SUBS[what]
 	elif what == "known" and police != null and sum < police.forces.size():
