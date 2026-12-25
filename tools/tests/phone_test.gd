@@ -142,6 +142,15 @@ func _hands() -> void:
 		await _key(k[0], k[1])
 	await _key(KEY_BACKSPACE)
 	from = me.at()
+	for b: int in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
+		for down: bool in [true, false]:
+			var e := InputEventJoypadButton.new()
+			e.button_index = b as JoyButton
+			e.pressed = down
+			Input.parse_input_event(e)
+			await get_tree().process_frame
+	check(shell.typing.text == "wpef", "a controller writes too, a letter at a time (%s)" % shell.typing.get("text", ""))
+	shell.rub_out()
 	check(shell.typing.text == "wpe" and hud.on(), "letters are letters while writing: %s" % shell.typing.get("text", ""))
 	await _key(KEY_ESCAPE)
 	check(not hud.writing() and hud.on() and not play.hud.pause.visible, "escape forgets it")

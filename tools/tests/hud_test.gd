@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## The HUD (docs/systems/hud.md): finding the way over the streets, every state of every panel at every text size, what the map
 ## may show and what not, what the police know in words, the radio, and a crew that sees each other's marks.
-## `-- only <part ...>` runs just those: streets symbols panels map police guest.
+## `-- only <part ...>` runs just those: streets symbols panels pad map police guest.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -49,7 +49,7 @@ func _go() -> void:
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	var parts := Array(OS.get_cmdline_user_args())
 	parts.erase("only")
-	for p: Array in [["streets", _streets], ["symbols", _symbols], ["panels", _panels], ["map", _map], ["police", _police], ["guest", _guest_sees]]:
+	for p: Array in [["streets", _streets], ["symbols", _symbols], ["panels", _panels], ["pad", _pad], ["map", _map], ["police", _police], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			if play == null and not p[0] in ["streets", "symbols", "panels"]:
 				await _enter()
@@ -316,6 +316,59 @@ class FakePolice extends Node:
 
 func _of(kind: String) -> Array:
 	return play.lookout.marks.filter(func(m: Dictionary) -> bool: return m.kind == kind)
+
+
+func _button(b: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b as JoyButton
+	e.pressed = down
+	Input.parse_input_event(e)
+	await _wait(0.12)
+
+
+func _tap(b: int) -> void:
+	await _button(b, true)
+	await _button(b, false)
+
+
+## A controller in the real game: what opens, what closes, and what doesn't.
+func _pad() -> void:
+	var h: Hud = play.hud
+	await _tap(1)
+	check(not h.pause.visible and play.controls.stance == 1, "B crouches, and that is all")
+	await _tap(1)
+	check(play.controls.stance == 0, "and gets up again")
+	await _tap(6)
+	check(h.big.visible and not h.pause.visible, "MENU is the map")
+	await _tap(1)
+	check(not h.big.visible and play.controls.stance == 0, "B shuts it, without crouching")
+	await _tap(6)
+	await _tap(6)
+	check(h.pause.visible and not h.big.visible, "MENU twice is the menu")
+	await _tap(1)
+	check(not h.pause.visible and play.controls.stance == 0, "B shuts that too (%s, %s, stance %d)" % [h.pause.visible, h.pause.page, play.controls.stance])
+	await _tap(6)
+	await _tap(6)
+	await _tap(6)
+	check(not h.pause.visible and not h.big.visible, "and so does MENU (%s %s)" % [h.pause.visible, h.big.visible])
+	me.put(HOME + Vector3(0, 0, 6.0))      # nothing within reach there
+	await _wait(0.5)
+	# LB held: the other half of the buttons, and what they are.
+	await _button(9, true)
+	await _wait(0.4)
+	var acts: Array = h.prompts.shown().map(func(s: Array) -> String: return s[0])
+	check(["social", "stash", "outer", "call_car", "hud"].all(func(a: String) -> bool: return acts.has(a)), "LB shows what else there is (%s)" % [h.prompts.shown()])
+	await _tap(0)
+	await _button(9, false)
+	check(not (play.pockets.board() as Dictionary).is_empty(), "LB and A are our pockets")
+	var slung: bool = play.controls.command().hands & Cmd.H.SLING != 0
+	await _button(12, true)
+	check(not slung and play.controls.command().hands & Cmd.H.SLING == 0, "the d-pad picks from them and slings nothing")
+	await _button(12, false)
+	await _button(9, true)
+	await _tap(0)
+	await _button(9, false)
+	Controls.pad = false
 
 
 func _map() -> void:
