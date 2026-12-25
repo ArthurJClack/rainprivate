@@ -10,6 +10,9 @@ const Materials := preload("res://src/view/materials.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const Marks := preload("res://src/view/marks.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Kit := preload("res://src/render/kit_models.gd")
+const NEAR := Vector2(2.6, 7.0)    # m, where a tray gets simpler
+const FAR := 30.0
 const VELVET := Color(0.012, 0.014, 0.03)
 const GLASS := Color(0.55, 0.68, 0.7)
 
@@ -18,6 +21,7 @@ var cases: Cases
 var guns: GunView
 var _on: Dictionary = {}           # Place -> {node, looks}
 var _pane: StandardMaterial3D
+var _trays: Dictionary = {}        # Place -> {node, all: {case: [node, what lies in it]}}
 
 
 func _ready() -> void:
@@ -32,12 +36,14 @@ func _ready() -> void:
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
 		for p: Vault.Place in _on:
-			_stand(p))
+			_stand(p, _on[p].node)
+		for p: Vault.Place in _trays:
+			_stand(p, _trays[p].node))
 	cases.broke.connect(_broke)
 
 
-func _stand(p: Vault.Place) -> void:
-	(_on[p].node as Node3D).transform = Transform3D(Basis(Vector3.UP, p.room.yaw), world.from_world(p.room.at.x, p.room.at.y, p.room.at.z))
+func _stand(p: Vault.Place, n: Node3D) -> void:
+	n.transform = Transform3D(Basis(Vector3.UP, p.room.yaw), world.from_world(p.room.at.x, p.room.at.y, p.room.at.z))
 
 
 func _process(_delta: float) -> void:
@@ -57,11 +63,17 @@ func _process(_delta: float) -> void:
 			var node := _made(p)
 			add_child(node)
 			_on[p] = {"node": node, "looks": looks}
-			_stand(p)
+			_stand(p, node)
 			break                      # one a frame
+		if _fill(p, n):
+			break
 	for p: Vault.Place in _on.keys():
 		if not here.has(p) and not cases.holdup.active.has(p.i):
 			_drop(p)
+	for p: Vault.Place in _trays.keys():
+		if not here.has(p) and not cases.holdup.active.has(p.i):
+			(_trays[p].node as Node).queue_free()
+			_trays.erase(p)
 	Cost.end(&"cases_view", t0)
 
 
@@ -69,6 +81,74 @@ func _drop(p: Vault.Place) -> void:
 	if _on.has(p):
 		(_on[p].node as Node).queue_free()
 		_on.erase(p)
+
+
+## The trays of one more case, where there are models of them (tools/blender/models/jewels.py). false: nothing was new.
+func _fill(p: Vault.Place, n: int) -> bool:
+	if Kit.count("items", "tray_empty") == 0:
+		return false
+	if not _trays.has(p):
+		var node := Node3D.new()
+		add_child(node)
+		_trays[p] = {"node": node, "all": {}}
+		_stand(p, node)
+	var all: Dictionary = _trays[p].all
+	for k in n:
+		var bits := cases.left(p, k)
+		var c: Array = Cases.of(p)[k]
+		var tall := float(c[5]) > 0.6
+		var want: Array = []
+		var there := true
+		var list := cases.goods(p, k)
+		for j in list.size():
+			var g: Array = list[j]
+			var bust: bool = tall and g[2] == "chain"
+			var of: Array = g[4] if bits & (1 << j) else []
+			var id := String(of[0]) if not of.is_empty() else "tray_empty"
+			var look := (int(of[1]) + (2 if bust else 0)) if not of.is_empty() else int(bust)
+			want.append([id, look])
+			there = Kit.has("items", id, look) and there
+		if not there or all.has(k) and all[k][1] == want:
+			continue
+		if all.has(k):
+			(all[k][0] as Node).queue_free()
+		all[k] = [_case(c, want), want]
+		(_trays[p].node as Node3D).add_child(all[k][0])
+		return true
+	return false
+
+
+## Up close each tray is its own, from further away all of a case are one mesh.
+func _case(c: Array, want: Array) -> Node3D:
+	var out := Node3D.new()
+	out.transform = Transform3D(Basis(Vector3.UP, float(c[3])), Vector3(c[0], float(c[1]) - float(c[5]) * 0.5, c[2]))
+	var whole := AABB(Vector3(float(c[4]) * -0.5, 0, float(c[6]) * -0.5), Vector3(c[4], c[5], c[6]))
+	for lod in 3:
+		var tools := {}                # role -> SurfaceTool
+		for j in want.size():
+			var at := Transform3D(Basis(), Vector3(((j + 0.5) / want.size() - 0.5) * (float(c[4]) - 0.06), 0, 0.02))
+			for s: Array in Kit.meshes("items", want[j][0], want[j][1])[lod]:
+				if lod == 0:
+					_hang(out, s[0], s[1], 0, at, at.affine_inverse() * whole)
+					continue
+				if not tools.has(s[1]):
+					tools[s[1]] = SurfaceTool.new()
+				(tools[s[1]] as SurfaceTool).append_from(s[0], 0, at)
+		for role: String in tools:
+			_hang(out, (tools[role] as SurfaceTool).commit(), role, lod, Transform3D.IDENTITY, whole)
+	return out
+
+
+func _hang(to: Node3D, mesh: Mesh, role: String, lod: int, at: Transform3D, whole: AABB) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.transform = at
+	m.custom_aabb = whole              # all levels are measured from the same middle
+	m.material_override = Kit.material(role)
+	m.visibility_range_begin = [0.0, NEAR.x, NEAR.y][lod]
+	m.visibility_range_end = [NEAR.x, NEAR.y, FAR][lod]
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(m)
 
 
 func _made(p: Vault.Place) -> Node3D:
@@ -83,7 +163,7 @@ func _made(p: Vault.Place) -> Node3D:
 		var size := Vector3(c[4], c[5], c[6])
 		var bits := cases.left(p, k)
 		var list := cases.goods(p, k)
-		for j in list.size():
+		for j in list.size() if Kit.count("items", "tray_empty") == 0 else 0:
 			var x := ((j + 0.5) / list.size() - 0.5) * (size.x - 0.06)
 			var g: Array = list[j]
 			_tray(m, foot * Transform3D(Basis(), Vector3(x, 0, 0.02)), String(g[2]), Color(g[3][0], g[3][1], g[3][2]), size.y, bits & (1 << j) != 0, hash([p.id, k, j]))

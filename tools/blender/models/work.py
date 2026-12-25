@@ -695,6 +695,42 @@ def washer(k, n):
         k.soft((.28, .07, .25), (0, 1.045, .10), FABRIC.of("2f5d62"), (0, 5, 0), puff=.2, round_=.3, rough=.01, n=6)
 
 
+@model("furniture", "washer_open", 4)
+def washer_open(k, n):
+    """The one in a laundry: what turns behind the glass is src/view/washers_view.gd's, .50 up and .336 out."""
+    m = [PAINT.of("dedcd4"), PAINT.of("b4b9bc"), PAINT.of("dedcd4", wear=.8), PAINT.of("8fa9a6")][n]
+    y0, r, z = .50, .165, .318
+    k.box((.65, .06, .58), (0, .03, -.01), DARK)
+    k.box((.69, .86, .44), (0, .49, -.11), m, bevel=.012)                 # behind, around, and the drum in between
+    k.box((.69, .86 - .60, .21), (0, .92 - .13, z - .105), m, bevel=.010)
+    k.box((.69, .24, .21), (0, .06 + .12, z - .105), m, bevel=.010)
+    for s in (-1, 1):
+        k.box((.15, .40, .21), (s * .27, .48, z - .105), m, bevel=.004)
+    k.lathe([(r, .002), (.30, .002)], (0, y0, z - .012), m, (90, 0, 0), 28, least=14)
+    k.lathe([(r + .001, .0), (r + .001, -.17), (0, -.19)], (0, y0, z), STEEL.of("8a8d90"), (90, 0, 0), 28, angle=60, least=12)
+    for q in range(3):                                                    # what lifts the wash
+        a = math.tau * q / 3 + .4
+        k.box((.03, .02, .15), (math.cos(a) * (r - .012), y0 + math.sin(a) * (r - .012), z - .085), STEEL, (0, 0, math.degrees(a) + 90), bevel=.006, fine=2)
+    for q in range(20):
+        a = math.tau * q / 20
+        for d in (-.05, -.10, -.15):
+            k.box((.007, .002, .007), (math.cos(a) * (r - .0005), y0 + math.sin(a) * (r - .0005), z + d), DARK, (0, 0, math.degrees(a) + 90), bevel=0, fine=1)
+    k.lathe([(.225, 0), (.226, .012), (.208, .030), (.182, .036), (.163, .030), (.160, .016), (.163, .0)], (0, y0, z), CHROME, (90, 0, 0), 40, least=14)
+    k.box((.05, .17, .014), (-.222, y0, z + .008), CHROME, bevel=.004, fine=2)
+    k.box((.042, .10, .030), (.222, y0, z + .036), PLASTIC.of("33363a"), bevel=.008)
+    k.box((.69, .10, .16), (0, .955, -.25), m, bevel=.010)
+    k.pane(.62, .085, (0, .957, -.1685), "washer_panel", shine=.35)
+    k.box((.64, .10, .010), (0, .845, z + .003), STEEL.of("c8ccce"), bevel=.003)
+    k.text(["HYDRA 20", "HYDRA 35", "HYDRA 20", "TIDEWELL"][n], .026, (-.10, .845, z + .009), DARK, depth=0, fine=1)
+    k.box((.13, .15, .05), (.26, .84, z + .024), STEEL, bevel=.006)       # coins
+    for i in range(3):
+        k.box((.003, .024, .002), (.235 + i * .025, .85, z + .050), BLACK, bevel=0, fine=2)
+    k.box((.09, .012, .004), (-.26, .20, z + .002), CHROME, bevel=.001, fine=1)
+    k.pane(.12, .06, (-.25, .12, z + .0015), "sticker_%d" % n, (0, 0, 3), fine=2)
+    if n == 0:
+        goods.jug(k, "bleach", (-.20, .92, .10), 20)
+
+
 @model("furniture", "oven", 3)
 def oven(k, n):
     m = STEEL
