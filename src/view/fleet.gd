@@ -25,6 +25,7 @@ const Under := preload("res://src/world/underfoot.gd")
 const ROCKS := 70.0                # m: so far traffic is seen to go up and down with the road
 const NEAR := 45.0
 const SLACK := 4.0
+const TINY := 150.0                # m from where a car is its simplest and casts no shadow
 const ROOM := 256                  # far cars of one model
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
@@ -39,8 +40,8 @@ var voices: Voices = null          # null: silent
 var sounds: Dictionary = {}        # car -> CarSound
 var _shut: Dictionary = {}         # car -> how far its doors were open
 var first := false                 # the camera is at our eyes
-var _many: Dictionary = {}         # model -> {mesh: MultiMesh, free: [slots]}
-var _slots: Dictionary = {}        # car -> [model, slot, where, look]
+var _many: Dictionary = {}         # model -> {mesh: MultiMesh, who: [cars, by slot]}; no holes, only as many are drawn as there are
+var _slots: Dictionary = {}        # car -> [model, slot, where, look, transform, custom data]
 var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
 var _lent := 0                      # the car that has the picture of its dash on
@@ -227,7 +228,7 @@ func update(delta: float, cam: Camera3D) -> void:
 		if v != null:
 			v.queue_free()
 			near.erase(r.id)
-		_far(r, xf)
+		_far(r, xf, d)
 	for id: int in near.keys():
 		if not cars.about.has(id):
 			(near[id] as Node).queue_free()
@@ -372,7 +373,7 @@ func _wreck(r: Cars.Row, xf: Transform3D, bits: int) -> void:
 		m.set_shader_parameter("more", Vector4(bits >> 6 & 1, 0.0, bits >> 7 & 1, 0.3))
 
 
-func _far(r: Cars.Row, xf: Transform3D) -> void:
+func _far(r: Cars.Row, xf: Transform3D, away: float) -> void:
 	if r.shape != null and r.shape.number > 0:
 		_wreck(r, xf, _bits(r))
 		return
@@ -380,23 +381,30 @@ func _far(r: Cars.Row, xf: Transform3D) -> void:
 	var s: Array = _slots.get(r.id, [])
 	var bits := _bits(r)
 	var kind := r.model + ("+" if Models.bike(r.model) and (r.npc or not r.riders.is_empty()) else "")
-	if not s.is_empty() and s[0] != kind:      # someone got on, or off
+	if away > (TINY if s.is_empty() or not String(s[0]).ends_with("~") else TINY - 12.0):
+		kind += "~"
+	if not s.is_empty() and s[0] != kind:      # someone got on, or off, or it is nearer now
 		_free(r.id)
 		s = []
 	if s.is_empty():
 		var m := _batch(kind)
-		if (m.free as Array).is_empty():
+		var who: Array = m.who
+		if who.size() >= ROOM:
 			return
-		s = [kind, (m.free as Array).pop_back(), Vector3.INF, -1]
+		s = [kind, who.size(), Vector3.INF, -1, xf, Color()]
+		who.append(r.id)
+		(m.mesh as MultiMesh).visible_instance_count = who.size()
 		_slots[r.id] = s
 	var mesh: MultiMesh = _many[s[0]].mesh
 	if (s[2] as Vector3).distance_squared_to(xf.origin) > 0.0001:
 		s[2] = xf.origin
+		s[4] = xf
 		mesh.set_instance_transform(s[1], xf)
 	if int(s[3]) != bits:
 		s[3] = bits
 		var c := Models.color(r.model, r.color)
-		mesh.set_instance_custom_data(s[1], Color(c.r, c.g, c.b, bits))
+		s[5] = Color(c.r, c.g, c.b, bits)
+		mesh.set_instance_custom_data(s[1], s[5])
 
 
 ## What src/render/car.gdshader reads back.
@@ -411,8 +419,16 @@ func _free(id: int) -> void:
 	var s: Array = _slots.get(id, [])
 	if s.is_empty():
 		return
-	(_many[s[0]].mesh as MultiMesh).set_instance_transform(s[1], Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-	(_many[s[0]].free as Array).append(s[1])
+	var mesh: MultiMesh = _many[s[0]].mesh
+	var who: Array = _many[s[0]].who
+	var last: int = who.pop_back()
+	if last != id:                     # the last one takes the place
+		var l: Array = _slots[last]
+		l[1] = s[1]
+		who[s[1]] = last
+		mesh.set_instance_transform(l[1], l[4])
+		mesh.set_instance_custom_data(l[1], l[5])
+	mesh.visible_instance_count = who.size()
 	_slots.erase(id)
 
 
@@ -423,16 +439,15 @@ func _batch(model: String) -> Dictionary:
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_custom_data = true
 	m.use_colors = true                # without them the mesh's own colors come out as 0
-	var ridden := model.ends_with("+")
-	var id := model.trim_suffix("+")
-	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.far_of(id)
+	var tiny := model.ends_with("~")
+	var ridden := model.trim_suffix("~").ends_with("+")
+	var id := model.trim_suffix("~").trim_suffix("+")
+	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else CarMesh.tiny_of(id) if tiny else CarMesh.far_of(id)
 	m.instance_count = ROOM
+	m.visible_instance_count = 0
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
-	var free: Array = []
 	for i in ROOM:
 		m.set_instance_color(i, Color.WHITE)
-		m.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-		free.append(ROOM - 1 - i)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = m
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -442,6 +457,8 @@ func _batch(model: String) -> Dictionary:
 		mat.set_shader_parameter("stripe", Vector3(0.62, 0.62, 0.60))
 	mat.set_shader_parameter("many", true)
 	n.material_override = mat
+	if tiny:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
-	_many[model] = {"mesh": m, "free": free}
+	_many[model] = {"mesh": m, "who": []}
 	return _many[model]

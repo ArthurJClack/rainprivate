@@ -35,6 +35,7 @@ const SIDE := [[0.0, 0.95], [0.1, 0.982], [0.45, 1.0], [0.7, 0.995], [0.88, 0.97
 
 static var _done: Dictionary = {}
 static var _far: Dictionary = {}
+static var _specks: Dictionary = {}
 
 var id := ""
 var s: Dictionary
@@ -47,6 +48,7 @@ var arches: Array = []             # [z, y, radius]
 var _t: SurfaceTool
 var _off := Vector3.ZERO
 var low := false                   # the one for cars further off
+var tiny := false                  # low, and simpler still: from about 150 m
 var across: Array = ACROSS_FULL
 var up_: Array = UP_FULL
 var _group := 0
@@ -285,10 +287,10 @@ func _sides(t: SurfaceTool, only: Array, body: bool) -> void:
 	var z := _nose()
 	while z < _back():
 		cuts.append(z)
-		z += 0.7 if low else 0.2
+		z += 1.8 if tiny else 0.7 if low else 0.2
 	cuts.append(_back())
 	for a: Array in arches:
-		var n := 6 if low else 14
+		var n := 3 if tiny else 6 if low else 14
 		for i in n + 1:
 			cuts.append(float(a[0]) - float(a[2]) * cos(PI * i / n) * 0.9995)
 	var d: Array = s.doors
@@ -355,7 +357,7 @@ func _tops(t: SurfaceTool) -> void:
 	var r0 := float(s.roof[0])
 	var r1 := float(s.roof[1])
 	_soft()
-	var n := 2 if low else 6
+	var n := 1 if tiny else 2 if low else 6
 	for i in n:
 		var a := lerpf(r0, r1, float(i) / n)
 		var b := lerpf(r0, r1, float(i + 1) / n)
@@ -383,7 +385,7 @@ func _lid(t: SurfaceTool, from: float, to: float, crown: float, dir: float) -> v
 
 func _sheet(t: SurfaceTool, from: float, to: float, crown: float, us: Array) -> void:
 	_soft()
-	var n := maxi(int((to - from) / (0.5 if low else 0.16)), 1 if to - from < 0.1 else 2)
+	var n := maxi(int((to - from) / (1.5 if tiny else 0.5 if low else 0.16)), 1 if to - from < 0.1 or tiny else 2)
 	for i in n:
 		var a := lerpf(from, to, float(i) / n)
 		var b := lerpf(from, to, float(i + 1) / n)
@@ -1102,7 +1104,7 @@ func _livery(t: SurfaceTool) -> void:
 func _wheel(r: float, w: float) -> ArrayMesh:
 	var t := _new_tool()
 	_off = Vector3(0.0, 0.0, 0.00001)
-	var N := 10 if low else 24
+	var N := 6 if tiny else 10 if low else 24
 	var rubber := Color(0.013, 0.013, 0.013)
 	var rim := r * (0.70 if clear < 0.3 else 0.62)
 	var h := w * 0.5
@@ -1111,7 +1113,7 @@ func _wheel(r: float, w: float) -> ArrayMesh:
 		_disc(t, Vector3(h * 0.7, 0, 0), rim, Vector3.RIGHT, CHROME * 0.35, METAL, 0.4)
 	var ring := [[-h * 0.86, rim], [-h, r * 0.86], [-h * 0.88, r * 0.965], [-h * 0.6, r], [h * 0.6, r], [h * 0.88, r * 0.965], [h, r * 0.86], [h * 0.86, rim]]
 	if low:
-		ring = [[-h, r * 0.8], [-h, r], [h, r], [h, rim]]
+		ring = [[-h, r], [h, r], [h, rim]] if tiny else [[-h, r * 0.8], [-h, r], [h, r], [h, rim]]
 	_soft()
 	for i in N:
 		var a := TAU * i / N
@@ -1180,6 +1182,18 @@ static func far_of(car: String) -> ArrayMesh:
 		b.up_ = [0.0, 0.1, 0.48, 0.82, 1.0]
 		_far[car] = b._build(car).whole
 	return _far[car]
+
+
+## And what is left of that from 150 m, where a car is a couple of dozen pixels long.
+static func tiny_of(car: String) -> ArrayMesh:
+	if not _specks.has(car):
+		var b := new()
+		b.low = true
+		b.tiny = true
+		b.across = [-1.0, 0.0, 1.0]
+		b.up_ = [0.0, 0.48, 1.0]
+		_specks[car] = b._build(car).whole
+	return _specks[car]
 
 
 func _all(out: Dictionary, spec: Dictionary) -> void:
