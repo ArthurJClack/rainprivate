@@ -460,7 +460,10 @@ func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -
 	if w.blow() >= float(_react.knock) or (leg and running and w.blow() >= float(_react.trip)):
 		w.spent()
 		knock(id, dir * 2.2 + Vector3.UP * 1.2 if not leg else Vector3.UP * 0.8, amount / 60.0)
-	elif w.blow() >= float(_react.reel.blow) or zone == Targets.Zone.HEAD and w.blow() >= float(_react.reel.head):
+		return
+	# Whoever is played keeps their feet longer: taking the controls away for every bullet is no fun.
+	var harder := 1.0 if Players.is_city(id) else float(_react.reel.played)
+	if dir != Vector3.ZERO and (w.blow() >= float(_react.reel.blow) * harder or zone == Targets.Zone.HEAD and w.blow() >= float(_react.reel.head) * harder):
 		stagger(id, dir * float(_react.reel.push), float(_react.reel.for))
 
 
