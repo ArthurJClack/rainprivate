@@ -71,7 +71,7 @@ func _heard(x: Array) -> void:
 	elif on.has(i):
 		_late[i] = LATE
 		var car := int(on[i][0])
-		(of[car] as Array).erase(i)
+		(of.get(car, []) as Array).erase(i)
 		changed.emit(car)
 
 
@@ -98,9 +98,10 @@ func _take(i: int) -> void:
 		return
 	var car := int(on[i][0])
 	on.erase(i)
-	(of[car] as Array).erase(i)
-	if (of[car] as Array).is_empty():
-		of.erase(car)
+	if of.has(car):                    # on a guest it was off the list before
+		(of[car] as Array).erase(i)
+		if (of[car] as Array).is_empty():
+			of.erase(car)
 	changed.emit(car)
 
 
