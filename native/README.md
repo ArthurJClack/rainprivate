@@ -25,6 +25,9 @@ doesn't load, its `abi()` isn't the scripts' (an old dll next to new scripts), t
 finds a difference bigger than rounding, `SBR_NATIVE=0` is set, or `Game.NATIVE_PHYSICS` is false.
 The boot log line `physics: ...` says which path a run is on and why.
 
+The macOS library is one layout behind (from before the automatic gearbox's fields), so a Mac runs on the scripts until
+`build_macos.sh` is run again.
+
 ## Changing the physics
 
 Change the GDScript and `core.cpp` together. If a field is added: the list in `gen_layout.py`, the
@@ -32,7 +35,7 @@ Change the GDScript and `core.cpp` together. If a field is added: the list in `g
 the scripts (the ABI hash changes, so a stale library is never used, it just falls back).
 Then:
 
-    godot --headless --path . res://src/tools/native_parity_test/test.tscn
+    godot --headless --path . res://tools/tests/car_drive_test.tscn
 
 (20,000 random cars both ways, every number compared; exit code 1 if any differs), and for a drive,
 `SBR_NATIVE_CHECK=1` on any scene: the scripts stay in charge and the core is checked beside them

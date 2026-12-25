@@ -57,6 +57,7 @@ const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const AtmView := preload("res://src/view/atm_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
@@ -73,6 +74,7 @@ const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Drive := preload("res://src/view/drive.gd")
+const Feel := preload("res://src/view/feel.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Voices := preload("res://src/view/voices.gd")
 const Chase := preload("res://src/view/chase.gd")
@@ -86,8 +88,9 @@ const Garage := preload("res://src/economy/garage.gd")
 const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
+const Feeds := preload("res://src/view/feeds.gd")
 const FAR := 600.0                 # m the crosshair reaches
-const Feel := preload("res://src/view/gun_feel.gd")
+const GunFeel := preload("res://src/view/gun_feel.gd")
 const GunStore := preload("res://src/crime/gun_store.gd")
 const Smith := preload("res://src/combat/smith.gd")
 const Kit := preload("res://src/combat/kit.gd")
@@ -102,7 +105,7 @@ var cam := Eyes.new()
 var hud := Hud.new()
 var combat: Combat
 var smith: Smith = null            # work on guns
-var feel := Feel.new()             # the gun in our own hands
+var grip := GunFeel.new()             # the gun in our own hands
 var _room := 9.0                   # m to the wall in front of us
 var _of_feel := ""
 var guns: GunView
@@ -112,6 +115,7 @@ var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
 var drive := Drive.new()
+var feel := Feel.new()
 var fleet: Fleet
 var props: Props
 var things: Things
@@ -133,6 +137,7 @@ var tempers: Node = null           # how angry they are: src/pop/tempers.gd
 var police: Police = null
 var cameras: Cameras = null         # who watches the streets
 var eyes: CamerasView = null
+var feeds: Feeds = null            # and what they see of us, small
 var identity: Identity = null
 var masks: Masks = null
 var clothes: Clothes = null        # who wears what
@@ -157,6 +162,8 @@ var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
+var cash: Node = null              # cash machines and money on the ground
+var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
 var cargo := CargoView.new()
@@ -265,6 +272,13 @@ func _ready() -> void:
 		burglary.noted.connect(hud.story.note)
 	if vault != null:
 		vault.noted.connect(hud.story.note)
+	if cash != null:
+		cash.noted.connect(hud.story.note)
+		atms = AtmView.new()
+		atms.world = world
+		atms.cash = cash
+		atms.left = left
+		world.add_child(atms)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -409,12 +423,24 @@ func _ready() -> void:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
 	if police != null:
 		police_hud.police = police
-		police_hud.cameras = cameras
 		police.noted.connect(police_hud.note)
 		police.noted.connect(func(what: String, _sum: int) -> void:
 			if what == "pull":
 				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
+	if cameras != null and DisplayServer.get_name() != "headless":
+		feeds = Feeds.new()
+		feeds.world = world
+		feeds.cameras = cameras
+		feeds.police = police
+		feeds.people = people
+		feeds.players = players
+		feeds.cars = cars
+		feeds.ride = phone.apps.get("ridealong") if phone != null else null
+		add_child(feeds)
+		Feeds.keep_out(cam)
+		hud.cams.setup(feeds)
+		combat.shot.connect(func(id: int, _gun: String, _from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void: feeds.knock(id, 1.0))
 	if runs != null:
 		job_hud.runs = runs
 		loads.bags.torn.connect(func(at: Vector3, sum: int) -> void:
@@ -486,6 +512,7 @@ func _process(delta: float) -> void:
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
 	controls.update(delta)
+	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
 		if cars.mine() != null:
 			drive.press(cars)
@@ -561,6 +588,8 @@ func _process(delta: float) -> void:
 	var p := me.at()
 	if shop_signs != null:
 		shop_signs.update(delta, p)
+	if atms != null:
+		atms.update(delta, p)
 	_tell_map(delta, me)
 	if phone != null:
 		_hold_phone(delta, me)
@@ -568,6 +597,7 @@ func _process(delta: float) -> void:
 	_tell_car(delta, me)
 	_tell_guns(delta, me, scoped, me.health <= 0.0)
 	_tell_where(delta)
+	_tell_cams(delta, me)
 
 
 ## The phone comes out where there is a hand for it, and goes away where there isn't one any more.
@@ -588,6 +618,30 @@ func _hold_phone(delta: float, me: Body) -> void:
 	p.aside = 250.0 if controls.riding and cars.mine() != null else 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
+
+
+## The cameras that have us and the crew's cams, and our plate.
+func _tell_cams(delta: float, me: Body) -> void:
+	var r := cars.mine()
+	if r != null and life != null and Controls.hit("plates") and me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r):
+		life.ask("flip")
+	if feeds == null:
+		return
+	var out := hud.pause.visible or hud.wardrobe.visible or hud.big.visible
+	if feeds.ride != null and not out:
+		if Controls.hit("feed"):
+			feeds.ride.next()
+		if Controls.hit("feed_big") and feeds.ride.watching != 0:
+			feeds.big = not feeds.big
+		hud.cams.watchers = feeds.ride.watchers.size()
+		hud.cams.mate = Phone.name_of(feeds.ride.watching)
+	feeds.on = hud.cams.visible and not out
+	feeds.night = weather.gloomy and weather.daylight < 0.35
+	feeds.wet = float(weather.values.rain)
+	feeds.update(delta, me, cam.position)
+	hud.cams.calm = police.me.heat == 0
+	hud.cams.aside = 0.0 if not hud.phone.on() else 330.0
+	hud.cams.tell(delta, r, cameras.ahead(r) if r != null else {})
 
 
 ## A tap of the mask button turns the mask or the visor, held it is a wheel of everything there is to pull over a head.
@@ -1010,6 +1064,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("bag", me.holds != 0 and me._grip(me.holds) == "back")
 	add.call("job", runs != null and not runs.job.is_empty())
 	add.call("gun", ground and me.arms.armed())
+	add.call("gun_eyes", ground and me.arms.armed() and me.arms.ads > 0.6 and bool(people.first.get("first", false)))
 	var s := holdup.at(me.at()) if holdup != null else null
 	add.call("rob", s != null and s.by == Net.my_peer() and s.phase in [Holdup.P.FROZEN, Holdup.P.FILL])
 	add.call("pulled", _pulled > 0.0)
@@ -1029,6 +1084,10 @@ func _doing(me: Body) -> Dictionary:
 		add.call("panel", theirs and burglary.state(in_) != null and int(burglary.state(in_).alarm) == Burglary.A.COUNTS)
 		add.call("burglar", theirs)
 		add.call("swag", not burglary.mine.is_empty() and not theirs)
+	if cash != null and ground:
+		var there: int = cash.near(me)
+		add.call("atm", there > 0 and there < cash.MONEY)
+		add.call("rich", phone != null and int(phone.money) > 2500)
 	if vault != null:
 		add.call("basket", not vault.basket.is_empty())
 		add.call("casing", vault.fresh > 0.0)
@@ -1036,6 +1095,8 @@ func _doing(me: Body) -> Dictionary:
 	add.call("map", hud.big.visible)
 	add.call("phone", not hud.phone.on() and not hud.phone.shell.fresh().is_empty())
 	add.call("phone_out", hud.phone.on())
+	add.call("flipper", r != null and me.gear & Theft.Gear.FLIPPER != 0)
+	add.call("rides", feeds != null and feeds.ride != null and not feeds.ride.can.is_empty())
 	add.call("home", home != null and ground and home.room.holds(me.at() + Vector3.UP * 0.5))
 	_hurt_car -= get_process_delta_time()
 	_pulled -= get_process_delta_time()
@@ -1081,7 +1142,9 @@ func _pick_from_board(me: Body) -> void:
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
-			if life.board.is_empty():
+			if cash != null and not cash.board.is_empty():
+				cash.ask(String(list[i][0]))
+			elif life.board.is_empty():
 				pockets.ask(String(list[i][0]))
 			else:
 				life.ask(String(list[i][0]))
@@ -1090,6 +1153,8 @@ func _pick_from_board(me: Body) -> void:
 
 ## What there is to pick from: a counter first, then what is in our own pockets.
 func _board() -> Dictionary:
+	if cash != null and not cash.board.is_empty():
+		return cash.board
 	if life != null and not life.board.is_empty():
 		return life.board
 	return pockets.board() if pockets != null else {}
@@ -1097,7 +1162,7 @@ func _board() -> Dictionary:
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.
 func _look(me: Body) -> void:
-	var dir := -(cam.basis * Basis(Vector3.UP, feel.off.x) * Basis(Vector3.RIGHT, feel.off.y)).z
+	var dir := -(cam.basis * Basis(Vector3.UP, grip.off.x) * Basis(Vector3.RIGHT, grip.off.y)).z
 	var barrel := me.barrel()
 	var eye := world.from_world(barrel.x, barrel.y, barrel.z)
 	var from := cam.position + dir * maxf((eye - cam.position).dot(dir), 0.05)
@@ -1130,19 +1195,19 @@ func _hands(delta: float, me: Body, own: People.Person, first: bool) -> void:
 	var a := me.arms
 	var g := a.row()
 	if not first or not a.armed() or own.rig == null:
-		feel.off = Vector2.ZERO
+		grip.off = Vector2.ZERO
 		_of_feel = ""
 		if own.rig != null:
 			own.rig.shine(Vector3.INF)
 		return
 	if _of_feel != a.gun():
 		_of_feel = a.gun()
-		feel.fresh()
+		grip.fresh()
 	var speed := Vector2(me.velocity.x, me.velocity.z).length()
 	var hold := Controls.held("sprint") and speed < 0.6
-	feel.update(delta, g, a.ads, Vector2(controls.yaw, controls.pitch), me.velocity if not controls.riding else Vector3.ZERO, me.stance, me.stamina, _room, hold, a.loaded(), a.busy,
+	grip.update(delta, g, a.ads, Vector2(controls.yaw, controls.pitch), me.velocity if not controls.riding else Vector3.ZERO, me.stance, me.stamina, _room, hold, a.loaded(), a.busy,
 		speed > 4.9 and a.raised <= 0.0 and not me.aiming)
-	own.in_eyes(cam.transform, feel.place, a)
+	own.in_eyes(cam.transform, grip.place, a)
 	var w := controls.target
 	own.rig.shine(people.to_global(world.from_world(w.x, w.y, w.z)) if a.lit and bool(g.get("laser", false)) and w != Vector3.INF and a.loading <= 0.0 else Vector3.INF)
 
@@ -1158,7 +1223,7 @@ func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 func _fired(peer: int, s: Arms.Shot, _seen: float) -> void:
 	if peer == Net.my_peer():
 		controls.kick(s.kick)
-		feel.kick(s.kick, float(s.row.get("weight", 2.0)))
+		grip.kick(s.kick, float(s.row.get("weight", 2.0)))
 		cam.shake = minf(cam.shake + s.kick.y * 0.35, 1.6)
 
 
@@ -1190,7 +1255,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
 	hud.show_gun(not controls.riding or me.aiming or me.spot > 0 and a.armed())
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
-		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "sights": bool(people.first.get("first", false)) and a.armed() and (a.ads > 0.4 or a.loading > 0.0 or feel.lowered()), "off": (feel.off * -360.0 / tan(deg_to_rad(cam.fov * 0.5))).snapped(Vector2.ONE), "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
+		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "sights": bool(people.first.get("first", false)) and a.armed() and (a.ads > 0.4 or a.loading > 0.0 or grip.lowered()), "off": (grip.off * -360.0 / tan(deg_to_rad(cam.fov * 0.5))).snapped(Vector2.ONE), "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
 	var p := me.barrel()
 	combat.ear = p
@@ -1261,7 +1326,7 @@ func _tell_car(delta: float, me: Body) -> void:
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
 				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")

@@ -399,13 +399,15 @@ func _pick() -> void:
 	# Sold.
 	burg._swag(1).append(["PEARLS", 200])
 	burg._tell_swag(1)
-	var owed := 0
-	for t: Array in burg.mine:
-		owed += int(int(t[1]) * Burglary.PAWN)
 	_hour(13.0)
 	var pawns := inside.all.filter(func(q: Rooms.Room) -> bool: return Plan.kind_of(q.of.use, q.of.name) == "pawn")
 	check(not pawns.is_empty(), "there is a pawn shop")
+	pawns.sort_custom(func(a: Rooms.Room, b: Rooms.Room) -> bool: return Burglary.Cash.is_fence(a) and not Burglary.Cash.is_fence(b))      # one that takes everything
 	var p: Rooms.Room = pawns[0]
+	check(Burglary.Cash.is_fence(p), "one of them has a fence in the back")
+	var owed := 0
+	for t: Array in burg.mine:
+		owed += Burglary.offer(p, t, 0)
 	await _to(p, float(p.of.door), -0.9)
 	_live(p, Days.Act.WORK)
 	var reg := p.spot([p.row.register[0], 0.0, p.row.register[2]])

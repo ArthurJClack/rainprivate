@@ -15,7 +15,8 @@ static func row() -> Dictionary:
 	return _row
 
 
-## {sum, log: [[game s, what, dollars], ...] newest first, day, cash: put in that day, sent: that day, flags: reports written}
+## {sum, log: [[game s, what, dollars], ...] newest first, day, cash: put in that day, sent: that day, flags: reports written,
+## and from src/economy/cash.gd: atm_in, atm_out: at machines that day, uses: [what each camera there saw, ...]}
 static func account(peer: int) -> Dictionary:
 	return of(Wallet.key_of(peer))
 
@@ -31,6 +32,8 @@ static func of(key: String) -> Dictionary:
 		a.day = today
 		a.cash = 0
 		a.sent = 0
+		a.atm_in = 0
+		a.atm_out = 0
 	return a
 
 
@@ -60,15 +63,15 @@ static func pay(peer: int, sum: int, what: String) -> bool:
 
 
 ## Cash over the counter. below 0: out. "" = done, or what they say.
-static func counter(peer: int, sum: int) -> String:
+static func counter(peer: int, sum: int, what: String = "Deposit") -> String:
 	var a := account(peer)
 	if sum > 0:
 		if not Wallet.pay(peer, sum, &"bank"):
 			return "You don't have that on you"
-		change(peer, sum, "Deposit")
+		change(peer, sum, what)
 		a.cash = int(a.cash) + sum
 		if int(a.cash) >= int(row().flag) and int(a.cash) - sum < int(row().flag):
-			a.flags = int(a.flags) + 1       # what comes of it: 2.20
+			a.flags = int(a.flags) + 1       # the police read them when they ask: cash.gd _pull
 			return "A lot of cash today. The bank has to write that down"
 	elif sum < 0:
 		if has(peer) < -sum:

@@ -89,6 +89,6 @@ func _go() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/eyes_%s.png" % s)
-		print("shot %s ads %.2f loaded %.2f mag %s off %s" % [s, me.arms.ads, me.arms.loaded(), me.arms.carried[slot].mag, play.feel.off])
+		print("shot %s ads %.2f loaded %.2f mag %s off %s" % [s, me.arms.ads, me.arms.loaded(), me.arms.carried[slot].mag, play.grip.off])
 	Game.close_world()
 	get_tree().quit()

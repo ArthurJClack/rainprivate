@@ -21,6 +21,8 @@ const Persist := preload("res://src/core/persist.gd")
 const Alley := preload("res://src/combat/range.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Tumble := preload("res://src/actors/tumble.gd")
+const Hull := preload("res://src/vehicles/hull.gd")
 const REACTIONS := "res://data/anim/reactions.json"
 const DT := 1.0 / 60.0
 const DROWN := 11.0                # health a second under water without air
@@ -67,6 +69,7 @@ var ear := Vector3.INF             # where bullets are heard passing, world; the
 var flying: Array[Flight] = []
 var _down: Dictionary = {}         # host: id -> s left
 var _react: Dictionary = {}        # data/anim/reactions.json
+var _steady: Dictionary = {}       # host: id -> physics frame until which nothing makes them reel again
 
 
 func setup(p_world: Origin, p_players: Players, map: String) -> void:
@@ -287,6 +290,7 @@ func _remember(_dt: float) -> void:
 				targets.drop(id)
 				wounds.erase(id)
 				_down.erase(id)
+				_steady.erase(id)
 	for id: int in people:
 		var b: Body = people[id]
 		if not wounds.has(id):
@@ -471,12 +475,39 @@ func _push(id: int, zone: int, amount: float, w: Wounds, at: Vector3, by: int) -
 	if w.blow() >= float(_react.knock) or (leg and running and w.blow() >= float(_react.trip)):
 		w.spent()
 		knock(id, dir * 2.2 + Vector3.UP * 1.2 if not leg else Vector3.UP * 0.8, amount / 60.0)
+		return
+	# Whoever is played keeps their feet longer: taking the controls away for every bullet is no fun.
+	var harder := 1.0 if Players.is_city(id) else float(_react.reel.played)
+	if dir != Vector3.ZERO and (w.blow() >= float(_react.reel.blow) * harder or zone == Targets.Zone.HEAD and w.blow() >= float(_react.reel.head) * harder):
+		stagger(id, dir * float(_react.reel.push), float(_react.reel.for))
 
 
-## Host: off their feet for a moment, alive. For anything that hits people: cars, doors, crowds. how: 0 .. 1.
+## Host: a few steps nobody meant to take, and whatever comes of those (src/actors/tumble.gd). Not again right away: nobody
+## is shoved about without getting a word in. False: they stand, or lie, as before.
+func stagger(id: int, push: Vector3, seconds: float) -> bool:
+	var b := _body(id)
+	if b == null or b.health <= 0.0 or Engine.get_physics_frames() < int(_steady.get(id, 0)):
+		return false
+	if not Tumble.stagger(b, push, seconds):
+		return false
+	_steady[id] = Engine.get_physics_frames() + roundi((seconds + float(_react.reel.rest)) * 60.0)
+	return true
+
+
+## Host: something that isn't a bullet hit them there. by: whose doing it was, 0 = nobody's.
+func strike(id: int, zone: int, at: Vector3, amount: float, by: int) -> void:
+	_land(by, id, zone, at, amount, true, false)
+
+
+## Host: off their feet for a moment, alive. For anything that hits people: cars, doors, crowds. how: 0 .. 1. Whoever lies
+## there already, dead or not, is thrown again.
 func knock(id: int, push: Vector3, how: float) -> void:
 	var b := _body(id)
-	if b != null and b.mode != Body.Mode.DOWN:
+	if b != null and b.mode == Body.Mode.DOWN:
+		if push.length() > 3.0:
+			b.velocity = (b.velocity + push).limit_length(Body.THROWN)
+			b.stun = maxf(b.stun, 0.8)
+	elif b != null:
 		b.fall(push, lerpf(float(_react.down[0]), float(_react.down[1]), clampf(how, 0.0, 1.0)))
 
 
@@ -492,12 +523,15 @@ func run_over(id: int, push: Vector3, by: int) -> void:
 	var v := push.length()
 	var amount := maxf(v - 3.0, 0.0) * float(_react.car)
 	w.hurt(Targets.Zone.LEG_L if v < 9.0 else Targets.Zone.CHEST, amount)
-	knock(id, push * 0.75 + Vector3.UP * minf(v * 0.22, 4.0), v / 14.0)
+	if v < float(_react.reel.car) and not w.down():
+		stagger(id, push * 0.85, 0.7)  # a bumper at walking speed: out of the way, and that hurt
+	else:
+		Tumble.hit_by_car(b, push, lerpf(float(_react.down[0]), float(_react.down[1]), clampf(v / 14.0, 0.0, 1.0)))
 	_report(id, Targets.Zone.BELLY, by if by != 0 else id, amount, w, b.at())
 
 
 ## Host: someone came off a bike at `vel`. A slide costs skin; what stops them costs more, and most of it the head,
-## unless there is a helmet on it.
+## unless there is a helmet on it. why "glass": through the windshield of a car, over its hood.
 func came_off(row: RefCounted, who: int, vel: Vector3, why: String) -> void:
 	var id := Players.id_of(who) if who != 0 else preload("res://src/pop/strays.gd").id_of(int(row.get("id")))
 	var b := _body(id)
@@ -506,6 +540,12 @@ func came_off(row: RefCounted, who: int, vel: Vector3, why: String) -> void:
 	if who != 0:
 		b.velocity = vel
 		b.fall(Vector3.ZERO, lerpf(float(_react.down[0]), float(_react.down[1]) + 0.8, clampf(vel.length() / 22.0, 0.0, 1.0)))
+	if why == "glass" and b.mode == Body.Mode.DOWN:
+		var car: Object = row
+		var s: Dictionary = Hull.Models.row(car.model).shape
+		var z := float(s.cowl[0]) - 0.25
+		b.put((car.xf() as Transform3D) * Vector3(-0.35, Hull.top(s, z) - float(s.ride) + 0.12, z))
+		b.velocity = vel
 	var w: Wounds = wounds.get(id)
 	if w == null and Players.is_city(id):
 		w = Wounds.new()

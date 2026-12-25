@@ -12,9 +12,10 @@ const Spots := preload("res://src/actors/spots.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Moves := preload("res://src/actors/moves.gd")
+const Tumble := preload("res://src/actors/tumble.gd")
 const DT := 1.0 / 60.0
 
-enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK }
+enum Mode { GROUND, AIR, CLIMB, LADDER, SWIM, REST, COVER, DOWN, RISE, RIDE, HANG, BREAK, REEL }
 enum Task { HANDLE, SLIM, SMASH, RELAY, PULL, CARE }
 enum Stance { STAND, CROUCH, PRONE }
 
@@ -58,6 +59,7 @@ const KICK_FOR := 0.6              # s, the foot lands KICK_AT before the end
 const KICK_AT := 0.3
 const SHOULDER := 5.0              # m/s from which running into a door is trying to break it
 const AIR_FOR := 45.0              # s under water
+const THROWN := 17.0               # m/s at most that anyone is thrown
 
 const PHONE := {5: 14, 6: 8}         # what Controls.READS and CALLS look like: src/view/person.gd
 var world: Origin
@@ -101,6 +103,8 @@ var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var ride := 0                      # the one we are in, `spot` is the seat. way_t: 0 beside it .. 1 seated; way_high: getting out
 var loose: Object = null           # what lies about: src/props/props.gd
 var holds := 0                     # what is carried, its number there + 1
+var drags := 0                     # somebody lying there whom we pull along by the arms, and
+var hauler: Object = null          #   what knows about that: src/actors/haul.gd
 var slung := 0                     # what hangs on the back, the same way
 var toss := 0.0                    # how hard the last thing was let go: 0 put down, 1 thrown
 var wants := Vector3.ZERO          # m/s this step meant to go, whatever was in the way
@@ -119,6 +123,7 @@ var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
 var laden := 0.0                   # kg of armor plates on them: src/crime/gun_store.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
+var purse: Object = null           # cash machines and money on the ground: src/economy/cash.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
 var strike := 0.0                  # s left of a kick
 var again := false                 # going over old commands after a correction: the world has had them already
@@ -242,9 +247,11 @@ func step(c: Cmd) -> void:
 	var wish := turn * Vector3(c.move.x, 0.0, -c.move.y)
 	var tried := false
 	wants = Vector3.ZERO
-	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR] and not (mode == Mode.BREAK and task == Task.CARE):
+	if holds != 0 and not mode in [Mode.GROUND, Mode.AIR, Mode.REEL] and not (mode == Mode.BREAK and task == Task.CARE):
 		holds = 0
 		toss = 0.0
+	if drags != 0 and (mode != Mode.GROUND or health <= 0.0):
+		drags = 0
 	if slung != 0 and health <= 0.0:
 		slung = 0
 		toss = 0.0
@@ -265,6 +272,8 @@ func step(c: Cmd) -> void:
 			_lie()
 		Mode.RISE:
 			_get_up()
+		Mode.REEL:
+			Tumble.reel(self, wish)
 		Mode.RIDE:
 			_riding(c, pressed)
 		Mode.BREAK:
@@ -294,6 +303,10 @@ func step(c: Cmd) -> void:
 	collision_mask = 1 | 16
 	if hands & Cmd.H.SLING and boots != null:
 		_sling()
+	if drags != 0:                     # no hand left for anything else
+		c.hands = 0
+		c.slot = 0
+		hands = 0
 	if holds != 0:
 		var grip := _grip(holds)
 		if hands & Cmd.H.DROP or hands & Cmd.H.FIRE and not aiming:
@@ -320,6 +333,13 @@ func _grip(id: int) -> String:
 ## Something in front of them that takes both arms?
 func arms_full() -> bool:
 	return holds != 0 and _grip(holds) != "one"
+
+
+## Somebody to drag within reach? Asked for the HUD too, which wants to know every frame.
+func _limp() -> int:
+	if hauler == null or holds != 0 or mode != Mode.GROUND or stun > 0.0 or aiming:
+		return 0
+	return int(hauler.call(&"near", self))
 
 
 ## From the hands to the back and the other way round.
@@ -349,7 +369,7 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	mode = Mode.DOWN
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
-	velocity = (velocity + push).limit_length(11.0)
+	velocity = (velocity + push).limit_length(THROWN)
 	_set_stance(Stance.PRONE)
 
 
@@ -368,11 +388,14 @@ func rise() -> void:
 ## Slides to a stop, wherever that is.
 func _lie() -> void:
 	var wet := position.y < FLOAT + water()
-	if is_on_floor() or wet:
-		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 7.5 * DT)
+	var on := Tumble.carried(self)
+	if (is_on_floor() or wet) and not on:
+		var flat := Vector3(velocity.x, 0.0, velocity.z)
+		flat = Tumble.slide(self, flat) if not wet else flat.move_toward(Vector3.ZERO, 7.5 * DT)
 		velocity.x = flat.x
 		velocity.z = flat.z
-	velocity.y = maxf(velocity.y - GRAVITY * FALLING * DT, -24.0) if not wet else 0.0
+	if not on:
+		velocity.y = maxf(velocity.y - GRAVITY * FALLING * DT, -24.0) if not wet else 0.0
 	floor_snap_length = 0.3 if velocity.y <= 0.0 else 0.0
 	var falling := -velocity.y
 	move_and_slide()
@@ -446,6 +469,12 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 # ----------------------------------------------------------------------------------------------------------- on foot
 ## Walking, running, jumping. Returns true while sprinting.
 func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
+	if drags != 0:
+		if hauler != null and bool(hauler.call(&"pull", self, c, wish, pressed)):
+			_backwards()
+			return false
+		drags = 0
+		pressed &= ~Cmd.B.USE          # that was the hands opening
 	var strong := wish.length()
 	var sprint := c.buttons & Cmd.B.SPRINT != 0 and strong > 0.5 and c.move.y > -0.2 and not winded and not ready_to_fire() and stun <= 0.0
 	# Sprinting stands you up out of a crouch only by choice: held crouch plus sprint is a crouch-run.
@@ -550,6 +579,26 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	elif c.move.y > 0.5 and spots != null and is_on_wall():
 		_grab_ladder(false)
 	return sprint and flat.length() > JOG
+
+
+## A step with somebody in tow.
+func _backwards() -> void:
+	_set_stance(Stance.STAND)
+	wants = Vector3(velocity.x, 0.0, velocity.z)
+	velocity.y -= GRAVITY * DT
+	_step_up(wants)
+	floor_snap_length = 0.3
+	move_and_slide()
+	_really_falls()
+	if is_on_floor():
+		_air = 0.0
+		velocity.y = 0.0
+	else:
+		_air = minf(_air + DT, 9.0)
+		if _air > 0.05:
+			mode = Mode.AIR
+	if position.y < FLOAT + 0.1 + water():
+		_into_water()
 
 
 ## Turns the body: with the camera in first person or while aiming, else toward where it goes.
@@ -754,6 +803,10 @@ func _use() -> bool:
 		holds = 0
 		toss = 0.0
 		return true
+	var note_ := int(purse.call(&"near", self)) if purse != null else 0
+	if note_ != 0:
+		purse.call(&"use", self, note_)
+		return true
 	var till := int(tills.call(&"near", self)) if tills != null else 0
 	if till != 0:
 		tills.call(&"use", self, till)
@@ -773,6 +826,10 @@ func _use() -> bool:
 	var o := _offer()
 	if not o.is_empty():
 		_pick(o)
+		return true
+	var one := _limp()
+	if one != 0:
+		drags = one
 		return true
 	var g := _gate()
 	if g >= 0:
@@ -858,6 +915,9 @@ func prompt() -> String:
 		return "LIGHT IT"
 	if holds != 0:
 		return "PUT DOWN"
+	var note_ := int(purse.call(&"near", self)) if purse != null else 0
+	if note_ != 0:
+		return String(purse.call(&"word", self, note_))
 	var till := int(tills.call(&"near", self)) if tills != null else 0
 	if till != 0:
 		return String(tills.call(&"word", self, till))
@@ -874,6 +934,8 @@ func prompt() -> String:
 	if not o.is_empty():
 		var name_ := String(Arms.Guns.row(o.gun).name)
 		return ("TAKE AMMO FOR " if arms.has(o.gun) > 0 and Arms.Guns.row(o.gun).has("mag") else "TAKE ") + name_
+	if drags != 0 or _limp() != 0:
+		return String(hauler.call(&"word", self))
 	var g := _gate()
 	if g >= 0:
 		return String(gates.call(&"word", g, at()))
@@ -902,6 +964,7 @@ func choices() -> Array:
 		var o_ := _care() if bug.is_empty() else {}
 		var car := int(boots.call(&"near", self)) if boots != null and bug.is_empty() and o_.is_empty() else 0
 		var nook := int(nooks.call(&"near", self)) if nooks != null and car == 0 and mode != Mode.REST else 0
+		var note_ := int(purse.call(&"near", self)) if purse != null and holds == 0 and car == 0 and nook == 0 else 0
 		var till := int(tills.call(&"near", self)) if tills != null and car == 0 and nook == 0 else 0
 		if not bug.is_empty():
 			where = bug.at
@@ -913,6 +976,8 @@ func choices() -> Array:
 			where = nooks.call(&"handle", nook)
 		elif say == "LIGHT IT":
 			where = fuel.call(&"handle", self)
+		elif note_ != 0:
+			where = purse.call(&"handle", note_)
 		elif till != 0:
 			where = tills.call(&"handle", till)
 		elif holds == 0 and home != null and int(home.call(&"near", self)) != 0:
@@ -925,8 +990,11 @@ func choices() -> Array:
 			var o := _offer()
 			var l := spots.ladder(at()) if spots != null else -1
 			var g := _gate()
+			var one := (drags if drags != 0 else _limp()) if o.is_empty() else 0
 			if not o.is_empty():
 				where = o.get("at", Vector3.INF)
+			elif one != 0:
+				where = (hauler.call(&"where", one) as Vector3) + Vector3.UP * 0.35
 			elif g >= 0:
 				where = gates.call(&"handle", g)
 			elif l >= 0:
@@ -1439,10 +1507,12 @@ func snapshot() -> PackedByteArray:
 		b.put_float(v.z)
 	for f: float in [yaw, stamina, breath, stun, _air, _jump, _rest, _push, strike]:
 		b.put_half(f)
-	b.put_u8(_hands & 15 | _walled << 5 | int(thin) << 7)
+	b.put_u8(_hands & 15 | int(drags != 0) << 4 | _walled << 5 | int(thin) << 7)
 	b.put_u8(roundi(legs * 100.0))
 	b.put_u16(holds)
 	b.put_u16(slung)
+	if drags != 0:
+		b.put_64(drags)
 	arms.write(b)
 	if mode == Mode.CLIMB:
 		b.put_float(way_t)
@@ -1483,7 +1553,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	var b := StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head := b.get_u8()
-	mode = mini(head & 15, Mode.BREAK) as Mode
+	mode = mini(head & 15, Mode.REEL) as Mode
 	stance = mini(head >> 4 & 3, 2) as Stance
 	winded = head >> 6 & 1 == 1
 	way_high = head >> 7 == 1
@@ -1503,10 +1573,12 @@ func restore(bytes: PackedByteArray) -> bool:
 	_hands = b.get_u8()
 	thin = _hands & 128 != 0
 	_walled = _hands >> 5 & 3
+	var pulls := _hands & 16 != 0
 	_hands &= 15
 	legs = b.get_u8() / 100.0
 	holds = b.get_u16()
 	slung = b.get_u16()
+	drags = b.get_64() if pulls else 0
 	arms.read(b)
 	if mode == Mode.CLIMB:
 		way_t = b.get_float()
