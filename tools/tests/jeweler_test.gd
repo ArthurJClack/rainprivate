@@ -21,6 +21,11 @@ func _title() -> String:
 	return "JEWELER"
 
 
+func _cheap() -> void:
+	var both := Cost.avg(&"cases") + Cost.avg(&"dye")
+	check(both < 0.1, "the glass and the packs cost %.3f ms a frame" % both)
+
+
 func _parts() -> Array:
 	cases = play.cases
 	dye = play.dye

@@ -32,6 +32,7 @@ const LOOT := 9                    # places worth a look, more or less
 const LEAF := 1.16                 # an opening for data/doors.json `staff_door`, `room_door`
 const PASS := 1.5                  # m wide, the hall to the back door
 const PASS_H := 2.6
+const CASES := 22                  # glass cases in one shop at most: src/crime/holdup.gd WHATS
 const RISE := 0.18                 # m, a step of its stairs at most,
 const RUN := 0.29                  #   and how deep they are
 const STAIRS_AT := 1.8             # m into it where they begin
@@ -428,6 +429,8 @@ static func _size(piece: String) -> Vector3:
 ## A piece with the middle of its foot at (u, z). faces: "f" the street, "b" the back, "r" and "l" along u.
 func _put(piece: String, u: float, z: float, faces: String) -> void:
 	var row: Dictionary = _pieces[piece]
+	if row.has("smash") and _out.kind != "home" and _out.cases.size() >= CASES:
+		return                         # rather room to walk than one with nothing in it
 	var turn: float = {"f": 0.0, "r": PI * 0.5, "b": PI, "l": -PI * 0.5}[faces]
 	var b := Basis(Vector3.UP, turn)
 	var goods: Array = _kits.goods[row.get("goods", "mixed")]
@@ -442,7 +445,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it
 		_out.solids.append([[s.z if swap else s.x, tall, s.x if swap else s.z], [snappedf(u * _m, 0.001), tall * 0.5, z]])
-	if row.has("smash") and _out.kind != "home" and _out.cases.size() < 12:      # its glass: how wide, tall, deep, and how high up
+	if row.has("smash") and _out.kind != "home":      # its glass: how wide, tall, deep, and how high up
 		var g: Array = row.smash
 		_out.cases.append([snappedf(u * _m, 0.01), float(g[3]), snappedf(z, 0.01), snappedf(turn * (_m if swap else 1.0), 0.001), float(g[0]), float(g[1]), float(g[2])])
 	elif _out.kind != "home" and (row.has("goods") or row.has("shelf")) and s.y > 0.8:

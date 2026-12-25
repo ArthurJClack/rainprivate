@@ -48,6 +48,7 @@ func _go() -> void:
 	Clock.game_s = 8.0 * Days.DAY + 12.0 * Days.H
 	await _until(func() -> bool: return _scene() == "Play", 8.0)
 	_find()
+	play.dye.luck = 0.0                # every dollar is counted here: jeweler_test.gd has the packs
 	rounds._wait = 1.0e9
 	play.town.set_busy(0.0)
 	Events.van_robbed.connect(func(car: int, by: int, blown: bool) -> void: robbed.append([car, by, blown]))

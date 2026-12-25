@@ -189,9 +189,7 @@ func opened(b: Body, peer: int, bag: RefCounted) -> bool:
 		if p.t < 0.0:
 			_forget(p)                 # it stays asleep where it was dropped
 		else:
-			var throw := b.forward() * 4.0
-			var wall := combat._wall(b.at() + Vector3.UP, b.at() + Vector3.UP + throw)
-			p.at = b.at() + (throw if wall.is_empty() else throw.normalized() * maxf(b.at().distance_to(wall.at) - 1.3, 0.3))
+			p.at = b.at() + _throw(b)
 			p.t = maxf(p.t, float(table().loose))
 			_say(p)
 		return true
@@ -203,6 +201,21 @@ func opened(b: Body, peer: int, bag: RefCounted) -> bool:
 		if p.t >= 0.0:
 			_say(p)
 	return false
+
+
+## Ahead, or wherever else there is the most room: nobody throws it at the wall in front of them.
+func _throw(b: Body) -> Vector3:
+	var from := b.at() + Vector3.UP
+	var best := Vector3.ZERO
+	for turn: float in [0.0, 0.7, -0.7, 1.5, -1.5, 2.4, -2.4, PI]:
+		var to := b.forward().rotated(Vector3.UP, turn)
+		var wall := combat._wall(from, from + to * 5.0)
+		var far := 4.0 if wall.is_empty() else clampf(from.distance_to(wall.at) - 0.6, 0.3, 4.0)
+		if far > best.length() + 0.1:
+			best = to * far
+		if far >= 4.0:
+			break
+	return best
 
 
 func _out(p: Pack) -> void:

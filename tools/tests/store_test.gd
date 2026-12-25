@@ -77,7 +77,7 @@ func _go() -> void:
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
 	note("vault %.3f ms a frame now, %.3f at most; cameras %.3f, %.3f" % [Cost.avg(&"vault"), Cost.peak(&"vault"), Cost.avg(&"cameras"), Cost.peak(&"cameras")])
-	check(Cost.avg(&"vault") < 0.15, "cheap enough")
+	_cheap()
 	Game.to_menu()
 	await get_tree().process_frame
 	done(_title())
@@ -85,6 +85,10 @@ func _go() -> void:
 
 func _title() -> String:
 	return "STORE"
+
+
+func _cheap() -> void:
+	check(Cost.avg(&"vault") < 0.15, "cheap enough")
 
 
 func _parts() -> Array:
