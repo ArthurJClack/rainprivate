@@ -15,6 +15,7 @@ const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
 const StandsView := preload("res://src/view/stands_view.gd")
 const Stands := preload("res://src/world/stands.gd")
+const Encounters := preload("res://src/encounters/encounters.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -219,6 +220,8 @@ var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
 var hoses: Node = null             # fire engines
 var fares: Node = null             # the bus, and cabs
+var encounters: Encounters = null  # small things that happen near us
+var _answers: Array = []           # what we can say to somebody in one: Encounters.offers()
 var _grabs := 0.0                  # s the button was held over a musician's case
 var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
@@ -473,6 +476,9 @@ func _ready() -> void:
 		jets.hoses = hoses
 		jets.fleet = fleet
 		world.add_child(jets)
+	if encounters != null:
+		encounters.noted.connect(hud.story.note)
+		encounters.sent.connect(func(at: Vector3) -> void: crew.put(at))
 	if stands != null:
 		open_air = StandsView.new()
 		open_air.world = world
@@ -1047,7 +1053,7 @@ func _converse(me: Body) -> void:
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 		for id: int in people.shown:
-			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id):
+			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id) or encounters != null and encounters.casts(id):
 				continue
 			var p := Game.people.position(id, tick)
 			var to := Vector3(p[0], p[1], p[2]) - at
@@ -1070,6 +1076,16 @@ func _converse(me: Body) -> void:
 				Net.calls.send(&"window_say", String(police.window[0][i]), 0 if not Net.is_host() else Net.my_peer())
 				police.window = []
 				break
+	_answers = encounters.offers(me, players.view_tick(), minds.money) if encounters != null and _talk == 0 and not Controls.phone and (police == null or police.window.is_empty()) and not Controls.held("social") else []
+	if not _answers.is_empty():        # somebody wants something from us
+		controls.talking = true
+		_near = 0
+		for i in _answers.size():
+			if Controls.hit("say_%d" % (i + 1)):
+				encounters.answer(_answers[i])
+				_answers = []
+				break
+		return
 	controls.offering = _talk != 0 and _may_hire()
 	if _near == 0:
 		return
@@ -1306,7 +1322,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and not (social != null and Controls.held("social")) and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and _answers.is_empty() and not (social != null and Controls.held("social")) and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
@@ -1413,6 +1429,13 @@ func _fare_prompts(list: Array, me: Body) -> void:
 		add.call("enter", "GET OUT")
 
 
+## Beside the head of somebody, on screen.
+func _over(id: int) -> Vector2:
+	var p := Game.people.position(id, players.view_tick())
+	var at := world.from_world(p[0], p[1] + 1.2, p[2])
+	return cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
+
+
 func _stand_prompts(list: Array) -> void:
 	var over := world.from_world(_stand.front().x, _stand.at.y + (1.15 if _stand.prop >= 0 else 0.5), _stand.front().z)
 	var at := cam.unproject_position(over) if not cam.is_position_behind(over) else Vector2.INF
@@ -1438,6 +1461,10 @@ func _tell_story(delta: float, me: Body) -> void:
 		people.mates.clear()
 		if int(story.me.get("car", 0)) != 0:
 			people.mates[int(story.me.car)] = int(story.me.ike)
+		if encounters != null:
+			for n: int in encounters.shows:
+				if int(encounters.shows[n].car) != 0:
+					people.mates[int(encounters.shows[n].car)] = int(encounters.shows[n].rider)
 		if g != Vector3.INF and not busy:
 			var p := world.from_world(g.x, g.y + 1.2, g.z)
 			if not cam.is_position_behind(p):
@@ -1801,6 +1828,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		_fare_prompts(list, me)
 	if _stand != null:
 		_stand_prompts(list)
+	for i in _answers.size():
+		list.append({"act": "say_%d" % (i + 1), "text": _answers[i][2], "hold": false, "at": _over(int(_answers[i][3])) if not controls.riding else Vector2.INF})
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
 	if more.is_empty() and rounds != null:
@@ -1861,6 +1890,7 @@ func _tell_map(delta: float, me: Body) -> void:
 	if phone != null:
 		lookout.cab = phone.apps.curbline.cab
 	lookout.firms = firms
+	lookout.encounters = encounters
 	if lookout.update(delta, me, _eye()):
 		var line := PackedVector2Array()
 		for p in lookout.way:

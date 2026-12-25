@@ -1,5 +1,5 @@
 {
-	"_schema": "All of Port Halloway and Greenvale round the waterfront (waterfront.json, which stays as it is), read by src/bake/city.gd. x grows east, z grows south, y up, meters. bounds = [x0, z0, x1, z1] of the ground. districts: the same avenues, streets and columns as waterfront.json, plus agency = who polices it, beat = its beat, dress = what stands on the sidewalks (busy, calm, bare), trees = along the streets, open = blocks without houses: block = [column, row from the north], as = park, lot, mall, stadium, stacks (containers) or clear. links = roads between districts: from / to = [district, avenue, street] counted from 0 (-1 = the last), via = [x, y, z] on the way, class, deck. water = what is dug out of the ground: rect = [x0, z0, x1, z1], floor = its depth, slope = m of beach. freeways: line = [x, y, z, on a deck?] points, gap = m between its two halves. exits = where a road crosses a freeway with ramps: at = z (x on Route 22), over = m the road's bridge lies at, west / east = the crossing it leads to, or the freeway that begins there; under = the avenue below instead, [district, avenue, row]. lots = what a certain lot is used for, whatever would have come of it: its number -> {use, brand}. landmarks = [kind, x, z, m tall, name]. port = the quay with the cranes: x of its edge, z from and to. farms = fields: rect, crop.",
+	"_schema": "All of Port Halloway and Greenvale round the waterfront (waterfront.json, which stays as it is), read by src/bake/city.gd. x grows east, z grows south, y up, meters. bounds = [x0, z0, x1, z1] of the ground. districts: the same avenues, streets and columns as waterfront.json, plus agency = who polices it, beat = its beat, dress = what stands on the sidewalks (busy, calm, bare), trees = along the streets, surface = what a street is made of if not asphalt (tarmac_slabs = poured concrete), open = blocks without houses: block = [column, row from the north], as = park, lot, mall, stadium, stacks (containers) or clear. links = roads between districts: from / to = [district, avenue, street] counted from 0 (-1 = the last), via = [x, y, z] on the way, class, deck. water = what is dug out of the ground: rect = [x0, z0, x1, z1], floor = its depth, slope = m of beach. freeways: line = [x, y, z, on a deck?] points, gap = m between its two halves. exits = where a road crosses a freeway with ramps: at = z (x on Route 22), over = m the road's bridge lies at, west / east = the crossing it leads to, or the freeway that begins there; under = the avenue below instead, [district, avenue, row]. lots = what a certain lot is used for, whatever would have come of it: its number -> {use, brand}. landmarks = [kind, x, z, m tall, name]. port = the quay with the cranes: x of its edge, z from and to. farms = fields: rect, crop.",
 	"viaduct_end": 1440.0,
 	"bounds": [-1024.0, -3584.0, 5120.0, 2560.0],
 	"districts": [
@@ -19,12 +19,12 @@
 				{"name": "5th Avenue", "x": 410.0, "y": 38.5, "class": "main", "width": 12.0}
 			],
 			"streets": [
-				{"name": "Hawthorn Street", "z": -1460.0},
+				{"name": "Hawthorn Street", "z": -1460.0, "surface": "tarmac_slabs"},
 				{"name": "Fir Street", "z": -1336.0},
 				{"name": "Maple Street", "z": -1212.0},
-				{"name": "Birch Street", "z": -1088.0},
+				{"name": "Birch Street", "z": -1088.0, "surface": "tarmac_slabs"},
 				{"name": "Dogwood Street", "z": -964.0},
-				{"name": "Aspen Street", "z": -840.0},
+				{"name": "Aspen Street", "z": -840.0, "surface": "tarmac_slabs"},
 				{"name": "Spruce Street", "z": -700.0, "join": ["waterfront", 0]}
 			],
 			"columns": [
@@ -74,7 +74,7 @@
 				{"name": "Compiler Way", "x": 50.0, "y": 10.0, "class": "main", "width": 12.0},
 				{"name": "Lantern Drive", "x": 410.0, "y": 24.0, "class": "main", "width": 12.0}
 			],
-			"streets": [{"name": "Quartz Street", "z": -2200.0}, {"name": "Beacon Street", "z": -2020.0}, {"name": "Harbor Loop", "z": -1840.0}, {"name": "Foundry Street", "z": -1660.0}],
+			"streets": [{"name": "Quartz Street", "z": -2200.0}, {"name": "Beacon Street", "z": -2020.0, "surface": "tarmac_slabs"}, {"name": "Harbor Loop", "z": -1840.0}, {"name": "Foundry Street", "z": -1660.0}],
 			"columns": [
 				{"alley": -80.0, "lot": [44, 70], "floors": [3, 8], "styles": {"glass": 6, "concrete_office": 2}, "uses": {"offices": 9, "cafe": 1, "parking": 1}, "x0": -156.0, "deep": 38.0, "back": 10.0},
 				{"alley": 230.0, "lot": [50, 80], "floors": [4, 10], "styles": {"glass": 7, "concrete_office": 1}, "uses": {"offices": 9, "cafe": 1, "parking": 2}, "deep": 60.0, "back": 10.0}
@@ -100,9 +100,9 @@
 			],
 			"streets": [
 				{"name": "North 9th Street", "z": -3160.0},
-				{"name": "North 8th Street", "z": -2980.0},
+				{"name": "North 8th Street", "z": -2980.0, "surface": "tarmac_slabs"},
 				{"name": "North 7th Street", "z": -2800.0},
-				{"name": "North 6th Street", "z": -2620.0},
+				{"name": "North 6th Street", "z": -2620.0, "surface": "tarmac_slabs"},
 				{"name": "North 5th Street", "z": -2440.0}
 			],
 			"columns": [
@@ -130,7 +130,7 @@
 				{"name": "Bleacher Street", "x": 230.0, "y": 7.0, "class": "main", "width": 12.0},
 				{"name": "Overtime Avenue", "x": 410.0, "y": 10.0, "class": "main", "width": 12.0}
 			],
-			"streets": [{"name": "Union Street", "z": 1000.0}, {"name": "Anchor Street", "z": 1140.0}, {"name": "Ropewalk Street", "z": 1280.0}, {"name": "Tillicum Street", "z": 1420.0}],
+			"streets": [{"name": "Union Street", "z": 1000.0}, {"name": "Anchor Street", "z": 1140.0}, {"name": "Ropewalk Street", "z": 1280.0}, {"name": "Tillicum Street", "z": 1420.0, "surface": "tarmac_slabs"}],
 			"columns": [
 				{"alley": -112.0, "lot": [20, 36], "floors": [1, 4], "styles": {"brick_warehouse": 6, "wood_shop": 2}, "uses": {"bar": 4, "shop": 2, "warehouse": 4, "parking": 2}, "x0": -156.0},
 				{"alley": -10.0, "lot": [18, 36], "floors": [2, 4], "styles": {"brick_old": 4, "brick_warehouse": 4}, "uses": {"bar": 5, "shop": 2, "cafe": 1, "parking": 2}},
@@ -169,7 +169,7 @@
 				{"name": "Crane Road", "x": 50.0, "y": 3.6, "class": "main", "width": 12.0},
 				{"name": "Spur Road", "x": 300.0, "y": 4.0, "class": "main", "width": 12.0}
 			],
-			"streets": [{"name": "Gate 1", "z": 1660.0}, {"name": "Gate 2", "z": 1870.0}, {"name": "Gate 3", "z": 2080.0}, {"name": "Gate 4", "z": 2290.0}],
+			"streets": [{"name": "Gate 1", "z": 1660.0, "surface": "tarmac_slabs"}, {"name": "Gate 2", "z": 1870.0, "surface": "tarmac_slabs"}, {"name": "Gate 3", "z": 2080.0, "surface": "tarmac_slabs"}, {"name": "Gate 4", "z": 2290.0, "surface": "tarmac_slabs"}],
 			"columns": [
 				{"alley": -80.0, "lot": [60, 100], "floors": [1, 1], "styles": {"brick_warehouse": 1}, "uses": {"warehouse": 1}},
 				{"alley": 175.0, "lot": [50, 90], "floors": [1, 2], "styles": {"brick_warehouse": 1}, "uses": {"warehouse": 5, "offices": 1}}
@@ -193,15 +193,15 @@
 			],
 			"streets": [
 				{"name": "East Spruce Street", "z": -640.0},
-				{"name": "East Tamarack Street", "z": -512.0},
+				{"name": "East Tamarack Street", "z": -512.0, "surface": "tarmac_slabs"},
 				{"name": "East Larch Street", "z": -384.0},
 				{"name": "East Yew Street", "z": -256.0},
-				{"name": "East Juniper Street", "z": -128.0},
+				{"name": "East Juniper Street", "z": -128.0, "surface": "tarmac_slabs"},
 				{"name": "East Hemlock Street", "z": 0.0},
 				{"name": "East Madrona Street", "z": 128.0},
-				{"name": "East Cedar Street", "z": 256.0},
+				{"name": "East Cedar Street", "z": 256.0, "surface": "tarmac_slabs"},
 				{"name": "East Alder Street", "z": 384.0},
-				{"name": "East Willow Street", "z": 512.0},
+				{"name": "East Willow Street", "z": 512.0, "surface": "tarmac_slabs"},
 				{"name": "East Cottonwood Street", "z": 640.0}
 			],
 			"columns": [
@@ -227,14 +227,14 @@
 			],
 			"streets": [
 				{"name": "East Spruce Street", "z": -640.0},
-				{"name": "East Tamarack Street", "z": -512.0},
+				{"name": "East Tamarack Street", "z": -512.0, "surface": "tarmac_slabs"},
 				{"name": "East Larch Street", "z": -384.0},
 				{"name": "East Yew Street", "z": -256.0},
-				{"name": "East Juniper Street", "z": -128.0},
+				{"name": "East Juniper Street", "z": -128.0, "surface": "tarmac_slabs"},
 				{"name": "East Madrona Street", "z": 128.0},
-				{"name": "East Cedar Street", "z": 256.0},
+				{"name": "East Cedar Street", "z": 256.0, "surface": "tarmac_slabs"},
 				{"name": "East Alder Street", "z": 384.0},
-				{"name": "East Willow Street", "z": 512.0},
+				{"name": "East Willow Street", "z": 512.0, "surface": "tarmac_slabs"},
 				{"name": "East Cottonwood Street", "z": 640.0}
 			],
 			"columns": [
@@ -264,10 +264,10 @@
 			"streets": [
 				{"name": "Valley 1st Street", "z": -780.0},
 				{"name": "Valley 2nd Street", "z": -560.0},
-				{"name": "Valley 3rd Street", "z": -340.0},
+				{"name": "Valley 3rd Street", "z": -340.0, "surface": "tarmac_slabs"},
 				{"name": "Valley 4th Street", "z": -120.0},
 				{"name": "Valley 5th Street", "z": 120.0},
-				{"name": "Valley 6th Street", "z": 340.0},
+				{"name": "Valley 6th Street", "z": 340.0, "surface": "tarmac_slabs"},
 				{"name": "Valley 7th Street", "z": 560.0},
 				{"name": "Valley 8th Street", "z": 780.0}
 			],

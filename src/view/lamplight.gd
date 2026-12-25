@@ -80,13 +80,10 @@ func _choose(k: Things.Kind, eye: Vector3) -> void:
 	var near: Array = []
 	var wet := maxf(Underfoot.wetness, Underfoot.pools) > 0.05
 	var reach := SEEN if wet else FAR
-	var head: Array = k.row.head
-	var lamp := Vector3(float(head[0]), float(head[1]), float(head[2]))
 	for i: int in k.slot:
 		if things.shines(i) < 0.02:
 			continue
-		var xf := things.place_of(i)
-		var at := xf * lamp
+		var at := things.spot_of(i, k.head)
 		var d := Vector2(at.x - eye.x, at.z - eye.z).length()
 		if d < reach:
 			near.append([d, i, at])

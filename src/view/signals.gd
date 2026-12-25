@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 
 const Graph := preload("res://src/roads/graph.gd")
 const Props := preload("res://src/props/props.gd")
+const Poles := preload("res://src/props/poles.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Signs := preload("res://src/traffic/control.gd")
 const HEADS := [Vector3(-4.2, 5.86, 0.212), Vector3(0, 3.35, 0.372)]
@@ -27,7 +28,8 @@ const TURNS := 4                   # frames until every post has been looked at
 var world: Origin
 var props: Props
 var graph: Graph
-var posts: Array = []              # [prop, node, edge, light or -1]
+var posts: Array = []              # [prop, node, edge, light or -1, the bend it was put down for]
+var _of: Dictionary = {}           # prop -> its place in posts
 var _turn := 0
 var _all := true
 
@@ -38,7 +40,8 @@ func _ready() -> void:
 		if String(props.list[i][0]) == "signal":
 			var p := Signs.arm_of(graph, props.home[i])
 			if not p.is_empty():
-				posts.append([i, p[0], p[1], -1])
+				_of[i] = posts.size()
+				posts.append([i, p[0], p[1], -1, PackedByteArray()])
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -94,24 +97,34 @@ func update() -> void:
 	var t := Clock.tick_count * Clock.DT
 	_turn = (_turn + 1) % TURNS
 	var by := 1 if _all else TURNS
-	for k in range(0 if _all else _turn, posts.size(), by):
+	var due: Array = range(0 if _all else _turn, posts.size(), by)
+	for i: int in props.stirring:      # a post that swings takes its lamps along
+		if _of.has(i):
+			due.append(_of[i])
+	for k: int in due:
 		var p: Array = posts[k]
 		var now := shows(graph, p[1], p[2], t)
-		if props.moved.has(p[0]) or Game.props.has(int(p[0]) + 1):
+		if (props.moved.has(p[0]) or Game.props.has(int(p[0]) + 1)) and not _works(p[0]):
 			now = NONE
-		if now == int(p[3]):
+		if now == int(p[3]) and not props.stirring.has(p[0]) and not props.poles.sways.has(p[0]) and props.bent(p[0]) == p[4]:
 			continue
 		p[3] = now
-		var home: Transform3D = props.home[p[0]]
+		p[4] = props.bent(p[0]) if not props.stirring.has(p[0]) else null
 		var lamp := now & 3
 		for h in 2:
-			_lamp(k * EACH + h, home * Transform3D(Basis(), (HEADS[h] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp] if lamp != NONE else Color.BLACK, lamp != NONE)
-		_lamp(k * EACH + 2, home * Transform3D(Basis(), ARROW), GO, now & 4 != 0)
-		_lamp(k * EACH + 3, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), WALK), STAY if now >> 3 & 3 == 1 else WALKS, now >> 3 & 3 != 0)
+			_lamp(k * EACH + h, props.spot(p[0], (HEADS[h] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp] if lamp != NONE else Color.BLACK, lamp != NONE)
+		_lamp(k * EACH + 2, props.spot(p[0], ARROW), GO, now & 4 != 0)
+		var side := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
+		_lamp(k * EACH + 3, props.spot(p[0], WALK) * side, STAY if now >> 3 & 3 == 1 else WALKS, now >> 3 & 3 != 0)
 		var n := k * EACH + 4
-		_lamp(n, home * Transform3D(Basis(Vector3.UP, -PI * 0.5), COUNT), STAY, now >> 5 != 0)
+		_lamp(n, props.spot(p[0], COUNT) * side, STAY, now >> 5 != 0)
 		multimesh.set_instance_custom_data(n, Color(float((now >> 5) + 1), 0, 0))
 	_all = false
+
+
+## Still on its bolts, and not bent so far that the wires are out.
+func _works(i: int) -> bool:
+	return props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN) == 0 and props.lean(i) < Poles.DARK
 
 
 func _lamp(i: int, at: Transform3D, color: Color, on: bool) -> void:
@@ -132,4 +145,5 @@ func lit(eye: Vector3, reach: float, out: Array) -> void:
 		var at := world.from_world(home.origin.x, home.origin.y, home.origin.z)
 		var d := at.distance_to(eye)
 		if d < reach and home.basis.z.dot(eye - at) > 0.0:
-			out.append([d, at + home.basis * ((HEADS[0] as Vector3) + Vector3.UP * STEP * (1 - lamp)), COLORS[lamp], 0.7])
+			var head := props.spot(p[0], (HEADS[0] as Vector3) + Vector3.UP * STEP * (1 - lamp)).origin
+			out.append([d, world.from_world(head.x, head.y, head.z), COLORS[lamp], 0.7])

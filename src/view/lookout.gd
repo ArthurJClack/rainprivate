@@ -37,6 +37,7 @@ var crew: Crew = null
 var story: Dictionary = {}         # src/story/intro.gd `me`
 var theft: Theft = null
 var cab: Array = []                # the one we ordered: src/phone/apps/curbline
+var encounters: Node = null        # src/encounters/encounters.gd
 var firms: Node = null             # src/economy/firms.gd: shops of our own
 var marks: Array = []
 var way := PackedVector3Array()
@@ -109,6 +110,9 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	elif story_at() != Vector3.INF:
 		var g := story_at()
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
+	if encounters != null:
+		for p: Vector3 in encounters.marks(me.at(), tick):
+			marks.append({"kind": "cop", "at": Vector2(p.x, p.z), "color": Look.LOW})
 	if crew != null:
 		for peer: int in crew.marks:
 			var m: Vector3 = crew.marks[peer]

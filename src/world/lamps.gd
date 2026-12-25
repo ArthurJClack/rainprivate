@@ -8,6 +8,7 @@ extends Node
 ## the light and the clock, the same on every machine. docs/systems/lamps.md
 
 const Props := preload("res://src/props/props.gd")
+const Poles := preload("res://src/props/poles.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Days := preload("res://src/pop/days.gd")
@@ -151,7 +152,7 @@ static func restless(l: Lamp) -> bool:
 
 ## 0 .. 1, now: also 0 for one that lies in the street or was shot out.
 func now(i: int) -> float:
-	if props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) != 0:
+	if props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) != 0 or props.lean(i) > Poles.DARK:
 		return 0.0
 	return level(all[i], weather.bright if weather != null else 1.0, morning(), seconds())
 
@@ -167,7 +168,7 @@ static func seconds() -> float:
 ## World: where its light comes from.
 func head(i: int) -> Vector3:
 	var h: Array = props.row_of(i).head
-	return props.place(i) * Vector3(float(h[0]), float(h[1]), float(h[2]))
+	return props.spot(i, Vector3(float(h[0]), float(h[1]), float(h[2]))).origin
 
 
 # ------------------------------------------------------------------------------------------------------------ shooting them

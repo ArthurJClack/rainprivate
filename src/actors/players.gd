@@ -313,7 +313,7 @@ static func doing(b: Body) -> int:
 		return DIP
 	if b.drags != 0 or snacks(b):
 		return 15
-	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
+	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture & 15
 
 
 ## At something from a food cart, with a hand free for it.
@@ -321,8 +321,10 @@ static func snacks(b: Body) -> bool:
 	return b.eats > Clock.tick_count and b.mode in [Body.Mode.GROUND, Body.Mode.AIR, Body.Mode.REST] and not b.arms.armed() and not b.arms_full() and b.gesture == 0
 
 
-## What goes with gesture 15: which one, 0 .. 255.
+## What goes with gesture 15: which one, 0 .. 255. Residents with a body have gestures like 15 | 5 << 4 (src/pop/residents.gd).
 static func which(b: Body) -> int:
+	if b.gesture > 15:
+		return b.gesture >> 4
 	return HAULS if b.drags != 0 else (MEAL + b.meal if snacks(b) else roundi(maxf(b.way_t, 0.0) * 255.0))
 
 

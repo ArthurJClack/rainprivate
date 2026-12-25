@@ -51,6 +51,8 @@ var residents: Residents
 var players: Players
 var police: Police
 var intent: Node = null            # src/combat/intent.gd
+var scene := Callable()            # (id, peer, way) -> somebody in the middle of something else answers: src/encounters/encounters.gd
+var heroes := Callable()           # (id, deadly) -> what hurting that one counts as, "" = nobody knows better
 var names: Array = []              # [[a part of town, x, z], ...]
 var row: Dictionary = {}
 var used: Dictionary = {}
@@ -138,6 +140,8 @@ func _said(peer: int, x: Variant) -> void:
 		_to_officer(id, peer, b, way)
 	elif Cast.is_one(id) or Runs.is_one(id):
 		_line(id, "cast")
+	elif scene.is_valid() and bool(scene.call(id, peer, way)):
+		answered.emit(id, peer, way, "scene")
 	elif residents.out.has(id):
 		var how := _to_resident(residents.out[id], peer, b, way, at.distance_to(b.at()))
 		answered.emit(id, peer, way, how)
@@ -410,6 +414,9 @@ func provoked(whom: int, by: int) -> bool:
 func judge(what: String, id: int, by: int, zone: int) -> String:
 	var b := minds.combat._body(by)
 	var gun := b != null and b.arms.armed()
+	var said: String = heroes.call(id, what == "killing" or gun) if heroes.is_valid() else ""
+	if said != "":
+		return said
 	var out := "wounding" if what == "assault" and gun and zone in LIMBS else what
 	if not Players.is_city(id) or started(id, by) != id and _s(int(_drew.get(id, -1000000))) > 20.0:
 		return out

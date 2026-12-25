@@ -3,15 +3,16 @@ extends RefCounted
 
 const Textures := preload("res://src/render/texture_sets.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
-const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads"}
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
-const MIRRORS := ["road", "stripe", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
+const MIRRORS := ["road", "stripe", "walk", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
 const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}
 
 const SHADERS := {
 	"ground": "res://src/render/ground.gdshader", "verge": "res://src/render/verge.gdshader", "road": "res://src/render/road.gdshader",
 	"facade": "res://src/render/facade.gdshader", "roof": "res://src/render/roof.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
-	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader"}
+	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader",
+	"walk": "res://src/render/walk.gdshader"}
 
 static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
 static var _made: Dictionary = {}
