@@ -225,6 +225,7 @@ func step(c: Cmd) -> void:
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
+	arms.eyes = first_person
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
 	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and (mode in [Mode.GROUND, Mode.AIR, Mode.COVER] or leans())
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
@@ -1022,7 +1023,7 @@ func _offer() -> Dictionary:
 func _pick(o: Dictionary) -> void:
 	if int(o.id) != 0 and not gives.is_valid():
 		return
-	var got := arms.take(o.gun, int(o.mag), int(o.spare))
+	var got := arms.take(o.gun, int(o.mag), int(o.spare), o.get("kit", PackedByteArray()))
 	if gives.is_valid():
 		gives.call(self, o, got[1])
 

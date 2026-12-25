@@ -355,7 +355,7 @@ func _out(peer: int, b: Body, k: int, had: Dictionary) -> void:
 			_note(peer, "TOOK THE " + String(Loads.row_of(l.goods).get("name", "BAG")).to_upper())
 	elif not (had.guns as Array).is_empty():
 		var g: Dictionary = (had.guns as Array).pop_back()
-		var old: Dictionary = b.arms.take(String(g.gun), int(g.get("mag", -1)), int(g.get("spare", -1)))[1]
+		var old: Dictionary = b.arms.take(String(g.gun), int(g.get("mag", -1)), int(g.get("spare", -1)), g.get("kit", PackedByteArray()))[1]
 		if not old.is_empty():
 			(had.guns as Array).push_front(old)
 		_note(peer, "TOOK THE " + String(Arms.Guns.row(String(g.gun)).name))

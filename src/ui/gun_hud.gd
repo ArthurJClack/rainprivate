@@ -73,8 +73,8 @@ func _draw() -> void:
 		_edges(1.0 - health / 100.0, k)
 	if _now.scoped:
 		_scope(mid, k)
-	elif g.has("caliber") and not _now.wheel and not _now.down:
-		_cross(mid, k)
+	elif g.has("caliber") and not _now.wheel and not _now.down and not bool(_now.get("sights", false)):
+		_cross(mid + (_now.get("off", Vector2.ZERO) as Vector2) * k, k)
 	if _mark > 0.0:
 		var c := (LOW if _mark_down else INK) * Color(1, 1, 1, minf(_mark * 8.0, 1.0))
 		var r := (9.0 if not _mark_down else 12.0) * k

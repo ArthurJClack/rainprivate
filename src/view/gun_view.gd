@@ -9,6 +9,7 @@ const People := preload("res://src/view/people.gd")
 const Person := preload("res://src/view/person.gd")
 const GunMesh := preload("res://src/view/gun_mesh.gd")
 const Sound := preload("res://src/view/gun_sound.gd")
+const Smith := preload("res://src/combat/smith.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const BITS := 420
@@ -116,14 +117,15 @@ func _shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: 
 			start = m - position
 	_from[id] = from
 	_offs[id] = start - _local(from)
-	sound.shot(gun, from, mine)
-	var g := Guns.row(gun)
-	var size := 0.10 + float(g.voice[3]) * 0.16
+	var g := Guns.row(gun, Smith.kit_of(id, gun) if p == null or p.gun != gun else p.gun_kit)
+	sound.shot(gun, from, mine, g)
+	var flash := float(g.get("flash", 1.0))
+	var size := (0.10 + float(g.voice[3]) * 0.16) * sqrt(flash)
 	_flashes.append([p, start, rays[0], size, FLASH])
 	var l := _lights[_l_next]
 	_l_next = (_l_next + 1) % LIGHTS
 	l.position = start + rays[0] * 0.3
-	l.light_energy = 2.5 + 3.0 * float(g.voice[3])
+	l.light_energy = (2.5 + 3.0 * float(g.voice[3])) * flash
 	l.visible = true
 	for i in 2 + int(float(g.voice[3]) * 4.0):
 		_bit(start + rays[0] * 0.1 * i, rays[0] * _dice.randf_range(0.6, 2.6) + _any() * 0.3, 0.07, 0.5, _dice.randf_range(0.3, 0.8), Color(0.35, 0.34, 0.33, 0.35), 0.0, -0.5)
@@ -314,13 +316,13 @@ func _ground_guns() -> void:
 	for n: int in drops:
 		if not _on_ground.has(n):
 			var d: Dictionary = drops[n]
-			_on_ground[n] = _lay(d.gun, d.at, float(d.yaw))
+			_on_ground[n] = _lay(d.gun, d.at, float(d.yaw), d.get("kit", PackedByteArray()))
 
 
 ## A gun on its side.
-func _lay(gun: String, at: Vector3, yaw: float) -> MeshInstance3D:
+func _lay(gun: String, at: Vector3, yaw: float, kit: PackedByteArray = PackedByteArray()) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = GunMesh.of(gun)
+	m.mesh = GunMesh.of(gun, kit)
 	m.position = _local(at + Vector3.UP * 0.03)
 	m.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI * 0.5)
 	m.visibility_range_end = 60.0

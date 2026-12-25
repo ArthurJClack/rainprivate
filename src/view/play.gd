@@ -87,7 +87,9 @@ const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const FAR := 600.0                 # m the crosshair reaches
-const SCOPED := 0.5                # a gun that narrows the view more than this has a scope
+const Feel := preload("res://src/view/gun_feel.gd")
+const Smith := preload("res://src/combat/smith.gd")
+const Kit := preload("res://src/combat/kit.gd")
 
 var world: Origin
 var sky: SkyView
@@ -98,6 +100,10 @@ var controls := Controls.new()
 var cam := Eyes.new()
 var hud := Hud.new()
 var combat: Combat
+var smith: Smith = null            # work on guns
+var feel := Feel.new()             # the gun in our own hands
+var _room := 9.0                   # m to the wall in front of us
+var _of_feel := ""
 var guns: GunView
 var gun_hud := hud.gun
 var crew := Crew.new()
@@ -481,13 +487,13 @@ func _process(delta: float) -> void:
 	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
-	var scope := me.arms.armed() and float(gun.zoom) < SCOPED and me.arms.ads > 0.0
+	var scope := me.arms.armed() and String((gun.get("sight", {}) as Dictionary).get("kind", "")) == "scope" and me.arms.ads > 0.0
 	var riding := controls.riding and cars.rows.has(me.ride) and me.way_t > 0.45
 	var first := (controls.first_person or scope) and not hud.wardrobe.visible and not down and (riding or not controls.riding)
-	var scoped := scope and me.arms.ads > 0.75
+	var scoped := false                # nothing is drawn over the view any more: the glass is on the gun
 	cam.zoom = float(gun.zoom)
 	cam.ads = me.arms.ads
-	people.first = {"first": first, "scoped": scoped}
+	people.first = {"first": first, "through": me.arms.ads if first else 0.0}
 	if first:
 		people.first.eye = cam.height()
 	fleet.night = weather.gloomy
@@ -528,6 +534,7 @@ func _process(delta: float) -> void:
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
 	_riding = riding
 	own.show_head(cam.blend < 0.6)
+	_hands(delta, me, own, first)
 	sky.follow(cam.position)
 	_stir()
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
@@ -874,6 +881,10 @@ func _choose(me: Body) -> void:
 	if Controls.hit("holster"):
 		controls.slot = 0
 	var by := int(Controls.hit("next")) - int(Controls.hit("last"))
+	var glass := people.own().rig if people.own() != null else null
+	if by != 0 and a.ads > 0.5 and glass != null and glass.turn(-by):
+		guns.sound.tick("dry", -16.0, 1.6)
+		by = 0
 	if by != 0:
 		for n in Arms.SLOTS:
 			controls.slot = posmod(controls.slot + by, Arms.SLOTS)
@@ -1046,7 +1057,7 @@ func _board() -> Dictionary:
 
 ## What the crosshair is on, past our own head, and help for a thumbstick.
 func _look(me: Body) -> void:
-	var dir := -cam.basis.z
+	var dir := -(cam.basis * Basis(Vector3.UP, feel.off.x) * Basis(Vector3.RIGHT, feel.off.y)).z
 	var barrel := me.barrel()
 	var eye := world.from_world(barrel.x, barrel.y, barrel.z)
 	var from := cam.position + dir * maxf((eye - cam.position).dot(dir), 0.05)
@@ -1054,8 +1065,10 @@ func _look(me: Body) -> void:
 	var a := Vector3(w[0], w[1], w[2])
 	var to := a + dir * FAR
 	var wall := combat._wall(a, to)
+	_room = 9.0
 	if not wall.is_empty():
 		to = wall.at
+		_room = a.distance_to(to)
 	var tick := players.view_tick()
 	var me_id := Players.id_of(Net.my_peer())
 	var t := combat.targets.trace(a, to, tick, {me_id: true})
@@ -1072,6 +1085,28 @@ func _look(me: Body) -> void:
 		controls.help = assist.update(get_process_delta_time(), cam.position, controls.yaw, controls.pitch, near, float(Settings.value("aim/slowdown")), float(Settings.value("aim/magnetism")))
 
 
+## The gun in front of our own eyes, after the camera has its place.
+func _hands(delta: float, me: Body, own: People.Person, first: bool) -> void:
+	var a := me.arms
+	var g := a.row()
+	if not first or not a.armed() or own.rig == null:
+		feel.off = Vector2.ZERO
+		_of_feel = ""
+		if own.rig != null:
+			own.rig.shine(Vector3.INF)
+		return
+	if _of_feel != a.gun():
+		_of_feel = a.gun()
+		feel.fresh()
+	var speed := Vector2(me.velocity.x, me.velocity.z).length()
+	var hold := Controls.held("sprint") and speed < 0.6
+	feel.update(delta, g, a.ads, Vector2(controls.yaw, controls.pitch), me.velocity if not controls.riding else Vector3.ZERO, me.stance, me.stamina, _room, hold, a.loaded(), a.busy,
+		speed > 4.9 and a.raised <= 0.0 and not me.aiming)
+	own.in_eyes(cam.transform, feel.place, a)
+	var w := controls.target
+	own.rig.shine(people.to_global(world.from_world(w.x, w.y, w.z)) if a.lit and bool(g.get("laser", false)) and w != Vector3.INF and a.loading <= 0.0 else Vector3.INF)
+
+
 ## Any car that ran into something.
 func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 	if r.id == players.mine().ride and dv > 1.0:
@@ -1083,6 +1118,7 @@ func _crash(r: Cars.Row, dv: float, _at: Vector3) -> void:
 func _fired(peer: int, s: Arms.Shot, _seen: float) -> void:
 	if peer == Net.my_peer():
 		controls.kick(s.kick)
+		feel.kick(s.kick, float(s.row.get("weight", 2.0)))
 		cam.shake = minf(cam.shake + s.kick.y * 0.35, 1.6)
 
 
@@ -1114,7 +1150,7 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 	var cone := tan(deg_to_rad(a.cone(speed, me.stance, me.mode == Body.Mode.AIR))) / tan(deg_to_rad(cam.fov * 0.5)) * 360.0
 	hud.show_gun(not controls.riding or me.aiming or me.spot > 0 and a.armed())
 	gun_hud.tell(delta, {"gun": a.gun(), "mag": mine.get("mag", 0), "spare": mine.get("spare", 0), "loading": snappedf(1.0 - a.loading / float(g.get("reload", 1.0)), 0.02) if a.loading > 0.0 else -1.0,
-		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
+		"cone": snappedf(cone, 0.5), "aiming": me.aiming, "scoped": scoped, "sights": bool(people.first.get("first", false)) and a.armed() and (a.ads > 0.4 or a.loading > 0.0 or feel.lowered()), "off": (feel.off * -360.0 / tan(deg_to_rad(cam.fov * 0.5))).snapped(Vector2.ONE), "health": roundf(me.health), "down": down, "on": _on, "wheel": controls.wheel, "pick": controls.wheel_slot(Arms.SLOTS) if controls.wheel else -1,
 		"carried": a.carried.duplicate(true) if controls.wheel else [], "cur": a.cur, "yaw": snappedf(controls.yaw, 0.02)})
 	var p := me.barrel()
 	combat.ear = p
@@ -1283,10 +1319,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).keycode in Tools.KEYS:
 		_tools().press((e as InputEventKey).keycode)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV)
+		controls.mouse((e as InputEventMouseMotion).relative, cam.fov / Eyes.FOV * _finer())
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()
 		else:
 			hud.pause.open()
 			get_viewport().set_input_as_handled()
+
+
+## How much slower the look turns behind a glass that magnifies.
+func _finer() -> float:
+	var own := people.own()
+	return 1.0 if own == null or own.rig == null or not own.rig.scope() else lerpf(1.0, 1.25 / pow(own.rig.times() + 0.25, 0.8), players.mine().arms.ads)

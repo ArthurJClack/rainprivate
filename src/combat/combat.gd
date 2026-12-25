@@ -12,6 +12,7 @@ const Sea := preload("res://src/world/sea.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Arms := preload("res://src/combat/arms.gd")
+const Smith := preload("res://src/combat/smith.gd")
 const Guns := preload("res://src/combat/guns.gd")
 const Ballistics := preload("res://src/combat/ballistics.gd")
 const Targets := preload("res://src/combat/targets.gd")
@@ -132,6 +133,8 @@ func near(at: Vector3) -> Dictionary:
 		if far < d:
 			d = far
 			best = {"gun": g.gun, "mag": g.mag, "spare": g.spare, "id": n}
+			if g.has("kit"):
+				best.kit = g.kit
 	if range_ != null and best.is_empty():
 		for g: Dictionary in range_.guns:
 			var far := Vector2(at.x - float(g.x), at.z - float(g.z)).length()
@@ -150,14 +153,17 @@ func _give(b: Body, taken: Dictionary, left_: Dictionary) -> void:
 		var hit_ := _wall(p + Vector3.UP * 0.9, p + Vector3.DOWN * 4.0)
 		if not hit_.is_empty():
 			p = hit_.at
-		left.put("gun", p, b.yaw, {"gun": left_.gun, "mag": left_.mag, "spare": left_.spare})
+		var what := {"gun": left_.gun, "mag": left_.mag, "spare": left_.spare}
+		if left_.has("kit"):
+			what.kit = left_.kit
+		left.put("gun", p, b.yaw, what)
 
 
 # ----------------------------------------------------------------------------------------------------------- shooting
 func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 	var b: Body = players.bodies[peer]
 	var id := Players.id_of(peer)
-	var g := Guns.row(s.gun)
+	var g := s.row
 	var from := b.barrel()
 	var seed_ := hash([peer, s.count, s.gun])
 	if s.melee:
@@ -165,7 +171,7 @@ func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 		if Net.is_host():
 			_tell(id, s.gun, from, b.aim_dir(), 0.0, 0, peer)
 		return
-	_loose(id, s.gun, from, b.aim_dir(), s.cone, seed_, seen, Net.is_host(), peer == Net.my_peer())
+	_loose(id, s.gun, g, from, b.aim_dir(), s.cone, seed_, seen, Net.is_host(), peer == Net.my_peer())
 	if Net.is_host():
 		_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, peer)
 		Events.post(&"shot_fired", [{"by": id, "gun": s.gun, "x": from.x, "y": from.y, "z": from.z, "loud": float(g.loud), "tick": Clock.tick_count}])
@@ -175,21 +181,21 @@ func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 func fire(id: int, b: Body, s: Arms.Shot) -> void:
 	var from := b.barrel()
 	if s.melee:
-		_swing(id, b, Guns.row(s.gun), Clock.tick_count + Clock.alpha(), false)
+		_swing(id, b, s.row, Clock.tick_count + Clock.alpha(), false)
 		_tell(id, s.gun, from, b.aim_dir(), 0.0, 0, 0)
 		return
 	var seed_ := hash([id, s.count, s.gun])
-	_loose(id, s.gun, from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
+	_loose(id, s.gun, s.row, from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
 	_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, 0)
 
 
-func _loose(id: int, gun: String, from: Vector3, dir: Vector3, cone: float, seed_: int, seen: float, real: bool, mine: bool) -> void:
-	var g := Guns.row(gun)
+func _loose(id: int, gun: String, g: Dictionary, from: Vector3, dir: Vector3, cone: float, seed_: int, seen: float, real: bool, mine: bool) -> void:
 	var rays := Guns.rays(g, dir, cone, seed_)
 	shot.emit(id, gun, from, rays, mine)
 	for i in rays.size():
 		var f := Flight.new()
-		f.b = Ballistics.bullet(Guns.calibers[g.caliber], from, rays[i], float(g.v0))
+		f.b = Ballistics.bullet(g.cal, from, rays[i], float(g.v0))
+		f.b.harm = float(g.get("harm", 1.0))
 		f.b.shooter = id
 		f.b.gun = gun
 		f.b.pellet = i
@@ -224,7 +230,7 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 		return
 	var id := b.decode_s64(0)
 	var gun := Guns.id_of(b.decode_u8(8))
-	var g := Guns.row(gun)
+	var g := Guns.row(gun, Smith.kit_of(id, gun))
 	if g.is_empty():
 		return
 	if not g.has("caliber"):
@@ -232,7 +238,7 @@ func _heard(_from: int, b: PackedByteArray) -> void:
 		return
 	var from := Vector3(b.decode_float(9), b.decode_float(13), b.decode_float(17))
 	var dir := Vector3(b.decode_half(21), b.decode_half(23), b.decode_half(25)).normalized()
-	_loose(id, gun, from, dir, b.decode_half(27), b.decode_s64(29), players.view_tick(), false, false)
+	_loose(id, gun, g, from, dir, b.decode_half(27), b.decode_s64(29), players.view_tick(), false, false)
 
 
 func _swing(id: int, b: Body, g: Dictionary, seen: float, mine: bool) -> void:
@@ -350,7 +356,7 @@ func _visit(b: Ballistics.Bullet, from: Vector3, to: Vector3, f: Flight) -> bool
 			return false
 		f.done[t.id] = true
 		b.at = t.at
-		_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()), f.real, f.mine)
+		_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()) * b.harm, f.real, f.mine)
 		struck.emit(t.at, -b.vel.normalized(), "flesh", "in", b)
 		var cost := Ballistics.through(Ballistics.materials.flesh, b.area)
 		var e := b.energy()

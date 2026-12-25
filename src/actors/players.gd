@@ -325,7 +325,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
-	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0))
+	x.encode_u8(10, maxi(Arms.Guns.number(b.arms.gun()), 0) | int(b.arms.lit and bool(b.arms.row().get("light", false))) << 7)
 	x.encode_u8(11, maxi(Arms.Guns.number(b.back), 0) if b.back != "" else 0)
 	return x
 
