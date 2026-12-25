@@ -135,7 +135,8 @@ func _compare(d: Dictionary, car: Cars.Row, b: Body) -> void:
 		var z: float = latest[m]
 		var where: String = ["on an open road", "beside other cars"][m]
 		note("%s: %.0f to %.0f ms late, %d looks" % [where, a * 1000.0, z * 1000.0, seen[m]])
-		check(z < [0.25, 0.12][m] and z - a < 0.1, "a steady moment later %s (%.0f to %.0f ms)" % [where, a * 1000.0, z * 1000.0])
+		# Bumps make a car surge a little: 100 ms were enough before the streets had any.
+		check(z < [0.25, 0.12][m] and z - a < 0.14, "a steady moment later %s (%.0f to %.0f ms)" % [where, a * 1000.0, z * 1000.0])
 	var last := Vector3(d.x, d.y, d.z)
 	check(car.at.distance_to(last) < 0.6, "where the car was left is where it stands (%.2f m)" % car.at.distance_to(last))
 	check(not car.far and int(car.riders.get(0, 0)) == 0, "and it's the host's again")

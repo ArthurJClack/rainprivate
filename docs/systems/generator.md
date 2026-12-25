@@ -30,7 +30,7 @@ Whoever has a dog takes it along on a walk from home and back: a bit in `Residen
 and lets it run when something happens to its person. src/view/dog_mesh.gd: six breeds, the police dog is one of them.
 
 ## Numbers
-8,000 people in under 3 s on worker threads (test). The city has 2,000 of them (data/pop/templates.json `most`): that is what
+8,000 people in under 3 s on worker threads (test). The city has 3,000 of them (data/pop/templates.json `most`): that is what
 the server's tick is budgeted for, and person numbers have room for 4,095 lives.
 
 ## Not in yet

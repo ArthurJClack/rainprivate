@@ -1,11 +1,19 @@
 extends RefCounted
 ## What a tire (or a shoe) stands on at one point: which row of data/surfaces.json, how rough it is there, and the
-## puddles and potholes. Puddles and potholes are the same formulas on the same world coordinates as in
-## src/render/road.gdshader, so a wheel drops into the hole you see and splashes in the water you see.
+## puddles and the shape of a worn road. Puddles, potholes, patches and manhole covers are the same formulas on the same world
+## coordinates as in src/render/road.gdshader, so a wheel drops into the hole you see and splashes in the water you see.
 
 const Surfaces := preload("res://src/world/surfaces.gd")
 const HOLE_CELL := 3.2             # m: at most one pothole in each square of this size
-const HOLE_DEEP := 0.045
+const HOLE_DEEP := 0.055
+const SWELL := 6.4                 # m between the points the long waves run through (every size here is a multiple of HOLE_CELL)
+const SWELL_HIGH := 0.052          # m from the lowest to the highest a wave can be
+const PATCH_CELL := 12.8           # m: at most one repair in each
+const COVER_CELL := 16.0           # m: at most one manhole cover in each
+const COVER_R := 0.36
+const COVER_LOW := 0.016           # m a cover lies under the road
+const BLOCK := 96.0                # m over which a street goes from good to bad
+const EDGE := 0.09                 # m a patch or a cover takes to go up or down
 const POOL_DEEP := 0.014
 const WRAP := 256.0                # lattice points before the noise repeats: keeps 32-bit shaders exact
 ## `faces` of data/materials.json -> surface. Asphalt and bare ground ask the 2 m grid of the cell.
@@ -19,6 +27,7 @@ static var slick: Dictionary = {}  # half-meter square of the world -> [share of
 static var _of: Dictionary = {}    # collider -> its one surface, or [kinds, place of the solid shape, grid]
 static var _names: PackedStringArray = []
 static var _fine: FastNoiseLite
+static var _tiles: Dictionary = {} # HOLE_CELL square of the world -> [4 corners of the wave, hash of its hole, how bad the road is, patch, cover]: _tile()
 
 
 static func name_of(row: int) -> String:
@@ -88,27 +97,107 @@ static func fine() -> FastNoiseLite:
 	return _fine
 
 
-## 0 smooth .. 1 falling apart: `age` in the shader.
+## 0 smooth .. 1 falling apart: `age` in the shader. Plain "tarmac" (freeways) is flat.
 static func age(s: String) -> float:
 	match s:
+		"tarmac_bumpy": return 0.3
 		"tarmac_washed": return 0.6
 		"tarmac_broken": return 1.0
 	return 0.0
 
 
-## m the road is lower here than the mesh says.
-static func hole(x: float, z: float, worn: float) -> float:
-	if worn < 0.55:
+## m the road stands above its mesh here (below: negative). p in local coordinates, s = its surface. Never jumps.
+static func relief(x: float, z: float, s: String) -> float:
+	var worn := age(s)
+	if worn <= 0.0:
 		return 0.0
 	x += offset.x
 	z += offset.y
+	var key := Vector2i(floori(x / HOLE_CELL), floori(z / HOLE_CELL))
+	var known: Variant = _tiles.get(key)
+	if known == null:
+		known = _tile(key)
+	var t: PackedFloat64Array = known
+	# The long waves.
+	var fx := fposmod(x / SWELL, 1.0)
+	var fz := fposmod(z / SWELL, 1.0)
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fz = fz * fz * (3.0 - 2.0 * fz)
+	var h := (lerpf(lerpf(t[0], t[1], fx), lerpf(t[2], t[3], fx), fz) - 0.5) * SWELL_HIGH * (0.6 + 0.6 * worn)
+	if t[14] > 0.0:                    # a patch: cx, cz, half wide, half long, height
+		var e := minf(t[8] - absf(x - t[6]), t[9] - absf(z - t[7]))
+		if e > 0.0:
+			h += t[10] * smoothstep(0.0, EDGE, e)
+	if t[11] > 0.0 and worn < 0.9:
+		var r := sqrt((x - t[12]) * (x - t[12]) + (z - t[13]) * (z - t[13]))
+		h -= COVER_LOW * (1.0 - smoothstep(COVER_R - 0.02, COVER_R - 0.02 + EDGE, r))
+	if t[4] < hole_chance(worn, t[5]):
+		h -= _hole(x, z)
+	return h
+
+
+## The share of HOLE_CELL squares with a pothole. bad: 0 .. 1, this block.
+static func hole_chance(worn: float, bad: float) -> float:
+	return worn * worn * 0.16 + bad * bad * 0.10
+
+
+## 0 good .. 1 bad: how a block is kept up. In world coordinates.
+static func bad_at(x: float, z: float) -> float:
+	return smoothstep(0.3, 0.8, noise(x / BLOCK + 5.0, z / BLOCK + 5.0))
+
+
+## Everything about one square that doesn't change within it.
+static func _tile(k: Vector2i) -> PackedFloat64Array:
+	if _tiles.size() > 6000:
+		_tiles.clear()
+	var t := PackedFloat64Array()
+	t.resize(15)
+	var sx := floori(k.x / 2.0)
+	var sz := floori(k.y / 2.0)
+	for i in 4:
+		t[i] = _hash(_wrap(sx + (i & 1)) + 51.0, _wrap(sz + (i >> 1)) + 51.0)
+	t[4] = _hash(_wrap(k.x) + 21.0, _wrap(k.y) + 21.0)
+	t[5] = bad_at((k.x + 0.5) * HOLE_CELL, (k.y + 0.5) * HOLE_CELL)
+	var px := floori(k.x / 4.0)
+	var pz := floori(k.y / 4.0)
+	var hx := _wrap(px)
+	var hz := _wrap(pz)
+	if _hash(hx + 61.0, hz + 61.0) < 0.22 + 0.5 * bad_at((px + 0.5) * PATCH_CELL, (pz + 0.5) * PATCH_CELL):
+		var long := 0.9 + 4.2 * _hash(hx + 62.0, hz + 62.0)
+		var wide := 0.45 + 0.9 * _hash(hx + 63.0, hz + 63.0)
+		var turned := _hash(hx + 64.0, hz + 64.0) < 0.5
+		t[8] = long if turned else wide
+		t[9] = wide if turned else long
+		t[6] = px * PATCH_CELL + lerpf(t[8], PATCH_CELL - t[8], _hash(hx + 65.0, hz + 65.0))
+		t[7] = pz * PATCH_CELL + lerpf(t[9], PATCH_CELL - t[9], _hash(hx + 66.0, hz + 66.0))
+		t[14] = 1.0
+		t[10] = lerpf(-0.024, 0.012, _hash(hx + 67.0, hz + 67.0))
+	var cx := floori(k.x / 5.0)
+	var cz := floori(k.y / 5.0)
+	hx = _wrap(cx)
+	hz = _wrap(cz)
+	if _hash(hx + 71.0, hz + 71.0) < 0.4:
+		t[11] = 1.0
+		t[12] = (cx + 0.1 + 0.8 * _hash(hx + 72.0, hz + 72.0)) * COVER_CELL
+		t[13] = (cz + 0.1 + 0.8 * _hash(hx + 73.0, hz + 73.0)) * COVER_CELL
+	_tiles[k] = t
+	return t
+
+
+static func _wrap(i: int) -> float:
+	return float(posmod(i, int(WRAP)))
+
+
+## m a pothole is deep here, if its square has one. World coordinates.
+static func _hole(x: float, z: float) -> float:
 	var cx := fposmod(floorf(x / HOLE_CELL), WRAP)
 	var cz := fposmod(floorf(z / HOLE_CELL), WRAP)
-	if _hash(cx + 21.0, cz + 21.0) > worn * 0.16:
-		return 0.0
 	var dx := fposmod(x / HOLE_CELL, 1.0) - 0.5 - (_hash(cx + 1.0, cz + 1.0) - 0.5) * 0.4
 	var dz := fposmod(z / HOLE_CELL, 1.0) - 0.5 - (_hash(cx + 2.0, cz + 2.0) - 0.5) * 0.4
-	return (1.0 - smoothstep(0.08, 0.17, sqrt(dx * dx + dz * dz) + (noise(x * 5.0, z * 5.0) - 0.5) * 0.07)) * HOLE_DEEP
+	var r := sqrt(dx * dx + dz * dz)
+	if r > 0.21:
+		return 0.0
+	return (1.0 - smoothstep(0.08, 0.17, r + (noise(x * 5.0, z * 5.0) - 0.5) * 0.07)) * HOLE_DEEP
 
 
 ## m of standing water on a road here.

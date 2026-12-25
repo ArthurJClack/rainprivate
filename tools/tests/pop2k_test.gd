@@ -1,5 +1,5 @@
 extends "res://tools/tests/pop_test.gd"
-## The whole city's 2,000: who they are, a week of their lives as fast as it goes with nobody stuck in it, and eight players
+## The whole city's 3,000: who they are, a week of their lives as fast as it goes with nobody stuck in it, and eight players
 ## all over town: what it costs the host, and what it sends each of them.
 
 const PLACES := [Vector3(-60, 5, 60), Vector3(180, 11, -600), Vector3(-60, 5, -1000), Vector3(902, 34, 60), Vector3(400, 5, 200), Vector3(180, 11, -2700), Vector3(60, 4, 1700), Vector3(250, 5, -200)]
@@ -20,7 +20,7 @@ func _ready() -> void:
 
 func _many() -> void:
 	var f := Folk.new(walks, 7)
-	check(f.locals == 2000, "%d people, and room for %d visitors" % [f.locals, f.all.size() - f.locals])
+	check(f.locals == 3000, "%d people, and room for %d visitors" % [f.locals, f.all.size() - f.locals])
 	var ids: Dictionary = {}
 	var over := 0
 	for o in f.all:
@@ -31,7 +31,7 @@ func _many() -> void:
 	var o := f.replace(1999)
 	check(Folk.slot_of(o.id) == 1999 and Folk.turn_of(o.id) == 1 and not ids.has(o.id), "the last one can be replaced too")
 	var guns := f.all.filter(func(x: Folk.One) -> bool: return x.gun != "").size()
-	check(guns > 80 and guns < 220, "%d of them carry" % guns)
+	check(guns > 120 and guns < 330, "%d of them carry" % guns)
 
 
 func _eight() -> void:
@@ -78,7 +78,7 @@ func _eight() -> void:
 		sum += c
 	note("%.2f ms a tick, p95 %.2f; %d in sight, %d close up; at most %.1f KB/s to one" % [sum / cost.size(), p95(cost), r.close.size(), r._real.size(), most])
 	check(r.close.size() > 120, "eight players have people round them (%d)" % r.close.size())
-	check(p95(cost) < 1.0 * (SLACK if DisplayServer.get_name() == "headless" else 1.0), "2,000 people and eight players in %.2f ms" % p95(cost))
+	check(p95(cost) < 1.0 * (SLACK if DisplayServer.get_name() == "headless" else 1.0), "3,000 people and eight players in %.2f ms" % p95(cost))
 	check(most > 0.3 and most < 12.0, "and %.1f KB/s for the busiest of them" % most)
 	for peer in range(2, PLACES.size() + 1):
 		Game.people.drop_viewer(peer)
@@ -129,6 +129,6 @@ func _long_week() -> void:
 	check(steps / 30.0 / s > 60.0, "a week goes by at %.0f times the speed" % (steps / 30.0 / s))
 	check(stuck.is_empty(), "nobody is stuck on their way (%d: %s)" % [stuck.size(), stuck.slice(0, 5)])
 	check(late < looks / 1000, "or in the past (%d of %d looks)" % [late, looks])
-	check(busiest > 350 and busiest < 1400, "the streets fill up by day (%d)" % busiest)
-	check(nights > 0 and asleep > nights * 2000 * 0.9, "and empty at night (%d of 2000 in bed)" % (asleep / maxi(nights, 1)))
+	check(busiest > 350 and busiest < 2200, "the streets fill up by day (%d)" % busiest)
+	check(nights > 0 and asleep > nights * 3000 * 0.9, "and empty at night (%d of 3000 in bed)" % (asleep / maxi(nights, 1)))
 	_done_with(r)

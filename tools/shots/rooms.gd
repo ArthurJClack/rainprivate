@@ -1,0 +1,49 @@
+extends Node3D
+## One room of every kind in data/interiors/kits.json, straight from the plan, without a city around it: build/shots/room_*.png.
+##   godot --path . res://tools/shots/rooms.tscn -- [kind ...]
+
+const Plan := preload("res://src/interiors/plan.gd")
+const View := preload("res://src/view/interior_view.gd")
+const Materials := preload("res://src/view/materials.gd")
+const Textures := preload("res://src/render/texture_sets.gd")
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	Materials.prepare()
+	Plan.prepare()
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.52, 0.55)
+	env.environment.ambient_light_energy = 0.35
+	add_child(env)
+	var cam := Camera3D.new()
+	cam.fov = 78.0
+	add_child(cam)
+	var want := OS.get_cmdline_user_args()
+	var kinds: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Plan.KITS)) as Dictionary).kinds
+	for kind: String in kinds if want.is_empty() else want:
+		var kit: Dictionary = kinds[kind]
+		var home := kind == "home"
+		var row := Plan.make({"seed": hash(kind), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
+		var room := Node3D.new()
+		room.add_child(View._mesh(View._surfaces(row.boxes)))
+		room.add_child(View._mesh(View._surfaces(row.lamps)))
+		for p: Array in row.lights:
+			var l := OmniLight3D.new()
+			l.position = Vector3(p[0], p[1], p[2])
+			l.omni_range = 9.0
+			l.light_energy = 1.5 if row.has("dim") else 2.4
+			l.light_color = Color(1.0, 0.8, 0.58) if row.has("dim") else Color(1.0, 0.94, 0.84)
+			room.add_child(l)
+		add_child(room)
+		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
+		for k in 8:
+			Textures.poll()
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/room_%s.png" % kind)
+		room.queue_free()
+	get_tree().quit()

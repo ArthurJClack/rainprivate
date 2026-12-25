@@ -9,8 +9,12 @@ const DEEP := 0.55                 # m behind its front that a doorway swallows 
 const FRONT := 1.9                 # m from the houses where there is no sidewalk
 const ELBOW := 0.42                # m past something, from its edge to the line
 const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbox": 0.32, "mailbox": 0.36, "table": 0.42, "chair": 0.3, "shelter": 0.62, "plant": 0.4, "signal": 0.2, "stop": 0.1,
-	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7}
-const LONG := {"bench": 0.6, "shelter": 1.25}
+	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7,
+	"payphone": 0.32, "vending": 0.45, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.15, "aboard": 0.32, "utility": 0.3, "bollard": 0.12, "drum": 0.3, "cart": 0.45, "mattress": 0.8,
+	"couch": 0.45, "oldtv": 0.36, "tires": 0.36, "milkcrate": 0.2, "bucket": 0.15, "cinder": 0.24, "cardbed": 0.6, "tent": 0.95, "firebarrel": 0.34, "wheelie_blue": 0.36, "wheelie_green": 0.36,
+	"toilet_box": 0.62, "foodcart": 0.45, "flowers": 0.42, "produce": 0.45, "umbrella": 0.25, "kiosk": 0.6, "genset": 0.45, "worklight": 0.28, "fencing": 0.15, "sandpile": 0.7, "ladder": 0.3,
+	"gumball": 0.18, "shoebox": 0.4, "stool_out": 0.2, "ashcan": 0.16, "mannequin": 0.2, "bag": 0.25, "box": 0.25}
+const LONG := {"bench": 0.6, "shelter": 1.25, "icebox_big": 0.45, "gascage": 0.4, "bikerack": 0.65, "couch": 0.55, "foodcart": 0.4, "flowers": 0.4, "produce": 0.4, "kiosk": 0.6, "fencing": 1.05}
 const BLOCK := 170.0
 const REACH := 32.0                # m from a sidewalk that a bench may be
 
@@ -67,6 +71,7 @@ func _init(g: Graph, p_doors: Array, p_seats: Array, blocks: Array = []) -> void
 			if from >= 0 and to >= 0 and from != to:
 				lines.append([from, to, _heights(e, from, to)])
 	_around(lines, blocks)
+	corners_by(Vector3.ZERO)           # sorted now: later several threads ask at once
 	door_at = _join(lines, doors, 14.0, true)
 	_rows(lines)
 	seat_at = _join(lines, seats, REACH, false)
@@ -269,6 +274,17 @@ func _heights(e: int, from: int, to: int) -> Array:
 			out.append([t, _add(p)])
 			last = t
 	return out
+
+
+## A street corner between `near` and `far` m from there, -1 = none came up.
+func corner_by(here: Vector3, near: float, far: float, r: RandomNumberGenerator) -> int:
+	var some := corners_by(here)
+	for tries in 12 if not some.is_empty() else 0:
+		var i := some[r.randi() % some.size()]
+		var m := at[i].distance_to(here)
+		if m > near and m < far:
+			return i
+	return -1
 
 
 ## What people walk round, from the baked map's list of props and blocks: [x, z, radius].
