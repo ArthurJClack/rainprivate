@@ -843,10 +843,11 @@ func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerator, p: Dictionary, rec: Dictionary, rooms: Dictionary) -> void:
 	var right := Vector3.UP.cross(n)
 	var turn := Basis(right, Vector3.UP, n)
+	var way_in := w - 1.3 if rooms.is_empty() else snappedf(minf(w - 1.3, float(rooms.w) * 0.5 - 0.8), 0.01)
 	if not rooms.is_empty():
-		_open(at, n, w, gh, rooms, snappedf(minf(w - 1.3, float(rooms.w) * 0.5 - 0.8), 0.01), 0.45, 0, _lin("4c5a52"), "steel_door", false, p, rec)
+		_open(at, n, w, gh, rooms, way_in, 0.45, 0, _lin("4c5a52"), "steel_door", false, p, rec)
 	else:
-		_door(at + right * (w - 1.3), n, 0.95, 2.15, _lin("4c5a52"), false, p, rec)
+		_door(at + right * way_in, n, 0.95, 2.15, _lin("4c5a52"), false, p, rec)
 	var room := w * 2.0 - 3.2
 	var doors := maxi(int(room / 5.0), 1)
 	var c := [_lin("5d6b66"), _lin("7a4a38"), _lin("8b8878")][r.randi() % 3] as Color
@@ -857,6 +858,8 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 			_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
 		_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
 		for e: float in [-1.0, 1.0]:
+			if absf((mid - at).dot(right) + e * (dw * 0.5 + 0.3) - way_in) < 1.3:
+				continue               # not in front of the small door
 			var post := _o + mid + right * e * (dw * 0.5 + 0.3) + n * 0.35       # keeps trucks off the frame, as long as it stands
 			src.places.props.append(["bollard", snappedf(post.x, 0.001), snappedf(post.y, 0.001), snappedf(post.z, 0.001), 0.0])
 		_glow(Vector3(0.5, 0.16, 0.3), Transform3D(turn, mid + Vector3.UP * minf(3.95, gh - 0.4) + n * 0.25), Color(1.0, 0.66, 0.32), 3.5)
