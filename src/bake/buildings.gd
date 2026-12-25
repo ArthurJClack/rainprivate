@@ -19,6 +19,8 @@ const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
+const Scenes := preload("res://src/bake/scenes.gd")
+const Grime := preload("res://src/bake/grime.gd")
 const C := Merge.Class
 const WALL := {"siding": 0.0, "brick": 1.0, "concrete": 2.0, "metal": 3.0, "logs": 4.0, "stucco": 5.0, "roof": 6.0}
 const PLAIN := 1.0                 # alpha of a facade without a layout
@@ -43,6 +45,7 @@ var src: MapSource
 var full: bool
 var _tone: Array = []             # [color, wall, seed] of the front being built
 var _passage: Array = []             # the one behind the rooms being built: [x, long]
+var _dressed: Array = []          # what scenes.gd needs to know about every building
 var _planned: Array = []          # rows of places.rooms whose inner doors are still to be hung
 var _cells: Dictionary
 var _m: Merge                      # the cell being written to, and its corner
@@ -104,6 +107,9 @@ func bake() -> void:
 	for l: Dictionary in src.ladders:
 		_ladder(l)
 	src.places.ladders = src.ladders
+	var scenes := Scenes.new(src)
+	scenes.run(_dressed)
+	Grime.new(self, scenes).run(_dressed)
 
 
 ## Everything from here on goes into the cell that holds this point.
@@ -451,6 +457,8 @@ func _lot(p: Dictionary) -> void:
 				(src.places.rooms[-1] as Dictionary).of.back = hall
 		if r.randf() < float(s.escape) and floors >= 3 and floors <= 8:
 			_escape(fmid - n * deep, -n, w, gh, fh, floors, h, r, -float(hall[0]) if not hall.is_empty() else INF)
+		_dressed.append({"p": p, "house": float(s.pitch) > 0.0, "front": fmid + _o, "n": n, "w": w, "deep": deep, "set_back": set_back, "yard": float(p.x1) - float(p.x0) - set_back - deep, "walk": float(p.get("walk", 3.6)), "gh": gh, "fh": fh, "h": h1,
+			"name": rec.name, "ground": _ground_of(p), "wall": String(s.wall), "seen": open_side, "tint": tint})
 	src.places.parcels.append(rec)
 
 

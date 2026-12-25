@@ -25,8 +25,8 @@ const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "nor
 const MAPS := {"skerrow": "res://assets/maps/skerrow/layout.json", "proving": "res://src/bake/test_road.gd", "waterfront": "res://src/bake/waterfront.gd",
 	"halloway": "res://src/bake/city.gd"}
 ## Data a map reads besides the shared tables
-const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://data/signs.json", "res://data/sign_letters.json", "res://src/bake/sign_kit.gd", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json"],
-	"halloway": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/districts/halloway.json", "res://data/building_styles.json", "res://data/brands.json", "res://data/signs.json", "res://data/sign_letters.json", "res://src/bake/sign_kit.gd", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json", "res://src/bake/waterfront.gd"]}
+const READS := {"waterfront": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/building_styles.json", "res://data/brands.json", "res://data/signs.json", "res://data/sign_letters.json", "res://src/bake/sign_kit.gd", "res://data/scenes.json", "res://src/bake/scenes.gd", "res://src/bake/grime.gd", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json"],
+	"halloway": ["res://data/interiors.json", "res://data/districts/waterfront.json", "res://data/districts/halloway.json", "res://data/building_styles.json", "res://data/brands.json", "res://data/signs.json", "res://data/sign_letters.json", "res://src/bake/sign_kit.gd", "res://data/scenes.json", "res://src/bake/scenes.gd", "res://src/bake/grime.gd", "res://src/bake/buildings.gd", "res://src/interiors/plan.gd", "res://data/interiors/kits.json", "res://data/interiors/pieces.json", "res://src/bake/waterfront.gd"]}
 
 var progress := 0.0
 var stage := ""

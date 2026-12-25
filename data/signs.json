@@ -50,7 +50,7 @@
 		"COFFEE": "cup", "BAKERY": "bread", "DELI": "bread", "DONUT": "donut", "NOODLE": "bowl", "PHOTO": "camera", "PHO": "bowl", "TERIYAKI": "bowl", "CHOWDER": "bowl", "DINER": "cup", "RECORDS": "record", "BOOKS": "book", "PAWN": "balls", "TACKLE": "hook", "PHARMACY": "cross",
 		"HARDWARE": "hammer", "TIMBER": "hammer", "SHOES": "shoe", "TAILOR": "needle", "SEWING": "needle", "OUTFITTERS": "shirt", "LIQUOR": "bottle", "GROCERY": "basket", "CORNER": "basket", "LAUNDRY": "washer", "SUDS": "washer", "NET LOFT": "anchor", "GULL": "gull", "CARD": "card",
 		"COLD": "flake", "SEAFOOD": "fish", "FREIGHT": "crate", "SUPPLY": "crate", "ROPE": "anchor", "LEGAL": "scales", "LAW": "scales", "INSURANCE": "umbrella", "MUTUAL": "umbrella", "ENGINEER": "compass", "MARITIME": "anchor", "MARINER": "anchor", "BARBER": "scissors", "SALON": "scissors", "TATTOO": "star",
-		"GYM": "dumbbell", "BOXING": "dumbbell", "ARCADE": "joystick", "DENTAL": "tooth", "CLINIC": "cross", "LOCKSMITH": "key", "FLORIST": "flower", "FLOWERS": "flower", "GUITAR": "guitar", "MUSIC": "guitar", "BOWL": "pin",
+		"GYM": "dumbbell", "BOXING": "dumbbell", "ARCADE": "joystick", "DENTAL": "tooth", "CLINIC": "cross", "LOCKSMITH": "key", "TOYS": "star", "RADIO": "record", "FURNITURE": "bed", "FISH MARKET": "fish", "PIZZA": "bread", "SUSHI": "fish", "ICE CREAM": "cup", "PETS": "gull", "GALLERY": "compass", "FLORIST": "flower", "FLOWERS": "flower", "GUITAR": "guitar", "MUSIC": "guitar", "BOWL": "pin",
 		"_use": {"shop": "basket", "cafe": "cup", "bar": "mug", "hotel": "bed", "offices": "temple", "warehouse": "crate"}
 	}
 }
