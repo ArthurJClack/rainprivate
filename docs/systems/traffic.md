@@ -63,3 +63,21 @@ Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.
 A row of `models` in `data/traffic.json` that is pedaled gets legs (`Trip.legs`, m/s at most) and rides by the parked cars (`Trip.hug`).
 They keep to streets, off the big roads, and nobody sets out in a downpour. A car behind one goes past it (`_pass`, `Trip.past`): out by
 `PAST`, which still is its own side of the street, unless the corner is near. Test: `traffic_rules`, part `pedal`.
+
+## Riding along: the bus and cabs
+`src/traffic/fares.gd` (host), numbers and lines in `data/traffic/fares.json`, the meter in `src/ui/fare_hud.gd`. Test `fares`,
+pictures `rides.tscn`.
+- A car whose row says `works` bus or cab takes passengers in every seat but the driver's while its driver is in it: `Cars.fare(r, seat)`.
+  `_seats()` leaves the driver alone then, `vacant()` says yes only while it stands. In a cab the back fills up first.
+- A bus has `benches` in its shape: places by row, everybody in by the front door on the right and down the aisle (`walk` of
+  `Models.seats`). $2, or what somebody has. It waits a few seconds for whoever is on their way to the door.
+- F while it rolls rings the bell (`Body.wire` = -1, `touch(.., "bell")`): it stops at the next curb and one is out as soon as it
+  stands. At the end of the map it stops and everybody has to leave.
+- Cabs (`fareway`) are traffic. E with one in the picture within 48 m waves it down (`cab_wave`): the host finds it a way with
+  `Ways.closest` and `Ways.way` and has it stop there with an errand of kind `cab`. `busy` tells everybody whose it is.
+- In the back it goes where our map points: `lookout.goal()`, sent as `cab_to` whenever it changes. The meter is a start price and
+  so much a kilometer, paid on arrival or on getting out. Holding E jumps to the last 45 m (`Traffic.leap`) in the dark, for the
+  price of the whole way.
+- A gun held up in the back empties the driver's seat and counts as a carjacking. With the police after somebody in it, a cab
+  pulls over and won't go on, and none stops for them.
+- Hit by something, it is a car like any other until its driver is back on the road. Then it looks for the way again.

@@ -1,0 +1,17 @@
+{
+	"_schema": "Riding along for money (src/traffic/fares.gd). bus = $ to get on; waits = s it stands for somebody on their way to its door, reach = m they may be from it. cab: hail = m one can be waved down from, base = $ on the meter at the start, km = $ for each, comes = m of driving it is worth to a free one, waits = s it stands for whoever waved, hurry = times the limit, skip = m left from which holding the button takes one there, side = m left of the lane's line where it stops (minus is toward the curb). lines: what the driver says: ask = no place on the map yet, go = off we go, there = we are there, out = asked to stop, heat = the police want somebody in the back, gun = one of them is waved about, short = not enough money.",
+	"bus": 2,
+	"bus_waits": 9.0,
+	"bus_reach": 11.0,
+	"cab": {"hail": 48.0, "base": 4, "km": 6, "comes": 700.0, "waits": 30.0, "hurry": 1.18, "skip": 260.0, "side": -0.55},
+	"lines": {
+		"ask": ["Where to?", "Okay. Where are we going?", "Give me a street."],
+		"go": ["You got it.", "Yep, I know it.", "Buckle up, please.", "Sure. Traffic's not bad.", "Fifteen years I drive this street."],
+		"there": ["Here we are.", "This is you.", "That's the one, right?", "Watch the bikes when you open that."],
+		"out": ["Here? Okay.", "Sure, I'll pull over.", "Whatever you say."],
+		"heat": ["Is that for you? Out, please.", "No no no. Not with cops behind me.", "I got a license to lose. Out."],
+		"gun": ["Take it! Take the car!", "Okay! Okay, I'm gone!"],
+		"short": ["That's not enough. Forget it. Go.", "Come on, man. Really?"],
+		"bus": ["Hold on back there.", "Move on down, please.", "Morning."]
+	}
+}

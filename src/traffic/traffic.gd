@@ -266,7 +266,7 @@ func _start(p: Ways.Piece, s: float, away: float, model: String = "", color: int
 
 
 func _driver(model: String) -> Habits:
-	if model == BUS or bool((Models.row(model).shape as Dictionary).get("police", false)):
+	if Models.fare(model) != "" or bool((Models.row(model).shape as Dictionary).get("police", false)):
 		var h: Habits = Habits.of("normal" if model != BUS else "cautious", rng)
 		h.knows_all = true
 		return h
@@ -412,6 +412,48 @@ func send(t: Trip, duty: int, path: PackedInt32Array, goal: float = -1.0) -> voi
 		on_call.erase(t)
 	if not t.cleared and not t.piece.turn:
 		_choose(t)
+
+
+## m of lanes still before it, to s on the last one of its way.
+func still(t: Trip, s: float) -> float:
+	var lane: int = t.piece.lane if not t.piece.turn else t.piece.to.lane
+	var k := t.path.find(lane)
+	if k < 0:
+		return 0.0
+	var out := s - (t.s if not t.piece.turn else 0.0)
+	for i in range(k, t.path.size() - 1):
+		out += (ways.by_lane[t.path[i]] as Ways.Piece).length if ways.by_lane.has(t.path[i]) else 0.0
+	return maxf(out, 0.0)
+
+
+## At once somewhere further on, for whoever would rather not sit through it. False = somebody is there.
+func leap(t: Trip, p: Ways.Piece, s: float) -> bool:
+	var list: Array[Trip] = _on[p]
+	for o in list:
+		if o != t and absf(o.s - s) < 9.0 + (o.length + t.length) * 0.5:
+			return false
+	(_on[t.piece] as Array[Trip]).erase(t)
+	for h in t.holds:
+		_held[h] -= 1
+	t.holds.clear()
+	trouble.erase(t)
+	_round.erase(t)
+	t.wild = -1.0
+	t.side = 0.0
+	t.aside = 0.0
+	t.past = 0.0
+	t.pulled = 0.0
+	t.piece = p
+	t.s = s
+	t.v = p.speed * 0.5
+	t.told = []
+	var i := 0
+	while i < list.size() and list[i].s > s:
+		i += 1
+	list.insert(i, t)
+	_choose(t)
+	_place(t, 0.0)
+	return true
 
 
 ## Out of the traffic: it was hit, stolen or has left the map.
@@ -1045,7 +1087,7 @@ func _place(t: Trip, dt: float) -> void:
 	var w := t.piece.way if t.piece.turn else (t.turn.way if t.turn != null and t.piece.length - t.s < 38.0 else 0)
 	t.signals = w if t.side == 0.0 and t.aside == 0.0 else (-1 if t.aside != 0.0 else 1)
 	if not t.errand.is_empty() and (t.rest > 0.0 or t.aside == float(t.errand.side)):
-		t.signals = 1 if t.errand.kind in ["bus", "park"] else 2
+		t.signals = 1 if t.errand.kind in ["bus", "park", "cab"] else 2
 	elif t.blink != 0:
 		t.signals = t.blink
 

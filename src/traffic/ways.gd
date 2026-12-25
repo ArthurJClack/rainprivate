@@ -47,6 +47,18 @@ class Piece:
 		var dir := (pts[i + 1] - pts[i]) / d
 		return [pts[i] + dir * (s - cum[i]), dir]
 
+	## m along it where it comes closest to a spot.
+	func nearest(to_: Vector3) -> float:
+		var least := INF
+		var s := 0.0
+		for k in pts.size() - 1:
+			var on := Geometry3D.get_closest_point_to_segment(to_, pts[k], pts[k + 1])
+			var d := on.distance_squared_to(to_)
+			if d < least:
+				least = d
+				s = cum[k] + on.distance_to(pts[k])
+		return s
+
 var graph: Graph
 var lanes: Array[Piece] = []
 var turns: Array[Piece] = []
@@ -103,6 +115,44 @@ func near(at: Vector3, r: float) -> bool:
 				if absf(q.y - at.y) < 2.5 and Vector2(q.x - at.x, q.z - at.z).length_squared() < r * r:
 					return true
 	return false
+
+
+## [lane, m along it] of the one closest to a spot, not on a bridge above it. most: m/s, no faster road than that.
+func closest(at: Vector3, but: Piece = null, most: float = INF) -> Array:
+	var best: Array = []
+	var least := INF
+	for p in lanes:
+		if p == but or p.ends or p.speed > most or p.pts[0].distance_to(at) > p.length + 90.0:
+			continue
+		var s := clampf(p.nearest(at), minf(6.0, p.length * 0.4), maxf(p.length - 9.0, p.length * 0.6))
+		var on: Vector3 = p.at(s)[0]
+		var d := on.distance_to(at) + absf(on.y - at.y) * 4.0
+		if d < least:
+			least = d
+			best = [p, s]
+	return best
+
+
+## The lanes from the end of one to the end of another, both included. The map's own way may begin by turning round on the
+## spot, which nothing on the rails can do: then it is round some block.
+func way(from: Piece, to: int, deep: int = 0) -> PackedInt32Array:
+	var on := graph.route(from.lane, to)
+	if on.size() < 2 or not by_lane.has(on[1]) or by_lane[on[1]].edge != from.edge:
+		return on
+	var best := PackedInt32Array()
+	var least := INF
+	if deep < 3:
+		for t: Piece in from.next:
+			if t.to == null or t.to.edge == from.edge:
+				continue
+			var then := way(t.to, to, deep + 1)
+			var s := 0.0
+			for l in then:
+				s += (by_lane[l].length / by_lane[l].speed + 2.0) if by_lane.has(l) else 0.0
+			if not then.is_empty() and s < least:
+				least = s
+				best = PackedInt32Array([from.lane]) + then
+	return best
 
 
 ## Pieces point at each other, so they have to be let go by hand.
