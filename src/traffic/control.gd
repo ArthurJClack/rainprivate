@@ -6,6 +6,7 @@ extends RefCounted
 const Graph := preload("res://src/roads/graph.gd")
 const Ways := preload("res://src/traffic/ways.gd")
 const Props := preload("res://src/props/props.gd")
+const Poles := preload("res://src/props/poles.gd")
 const Habits := preload("res://src/traffic/habits.gd")
 const FAR := 13.0                  # m from its stop line a sign may stand
 const FLAT := 0.80                 # leaning more than that, nobody can read it
@@ -89,7 +90,7 @@ func down(i: int) -> bool:
 	if props.broken(i):
 		return true
 	var at := props.place(i)
-	return at.basis.y.y < FLAT or at.origin.distance_to(props.home[i].origin) > 1.2
+	return props.lean(i) > Poles.DARK or at.basis.y.y < FLAT or at.origin.distance_to(props.home[i].origin) > 1.2
 
 
 ## Does the sign at the end of this lane stand? Lanes that never had one count as marked on the road.

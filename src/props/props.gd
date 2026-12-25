@@ -18,6 +18,8 @@ const Models := preload("res://src/vehicles/models.gd")
 const Afloat := preload("res://src/world/afloat.gd")
 const Ties := preload("res://src/props/ties.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Bend := preload("res://src/props/bend.gd")
+const Poles := preload("res://src/props/poles.gd")
 const TABLE := "res://data/props.json"
 const LAYER := 32
 const NEAR := 34.0                 # m around a player where things have bodies
@@ -25,7 +27,7 @@ const FAR := 52.0                  # past this they lose them again
 const CELL := 16.0
 const AWAKE := 180                 # more than this and the first ones to move are told to lie still
 const A_STEP := 14                 # bodies made in one step
-const EXTRA := 7                   # bytes others get: turn, flags
+const EXTRA := 7                   # bytes others get: turn, flags. A bent post has Bend.SIZE more
 const OWN := 0.7                   # s after our own touch before the host's version takes over
 const GUESS := 1.2                 # s a client believes something broke without hearing so
 const PUT_BACK := 1200.0           # s until something is put back where it belongs, once nobody is close
@@ -55,6 +57,10 @@ class Live:
 	var woke := 0                  # step
 	var still := true
 	var lift := 0.35               # over 1: it floats
+	var bent := PackedByteArray()  # posts: src/props/bend.gd
+	var thick := 0.1               # m, half a post
+	var tall := 1.0                # m
+	var apart: Dictionary = {}     # cars it holds up without touching them: src/props/poles.gd
 
 static var rows: Dictionary = {}
 static var kinds: Array = []
@@ -64,7 +70,7 @@ var players: Players
 var cars: Cars
 var list: Array = []               # what places.json says: [kind, x, y, z, yaw, ...]
 var home: Array[Transform3D] = []  # world
-var moved: Dictionary = {}         # number -> [at, turn, flags, s since]
+var moved: Dictionary = {}         # number -> [at, turn, flags, s since], and its bend if it has one
 var live: Dictionary = {}          # number -> Live
 var stirring: Dictionary = {}      # numbers of what is on the move
 var spares := 0                    # numbers from here on don't stand anywhere by themselves: src/smuggling/loads.gd
@@ -77,6 +83,7 @@ var lob := Callable()              # (number, body, m/s) -> how to throw it so t
 var let_by: Dictionary = {}        # number -> [who threw or dropped it last, step]
 var _held: Dictionary = {}         # number -> who carried it last step
 var ties := Ties.new()             # what is strapped down on a car: no body, and it is where that car is
+var poles := Poles.new()           # what bends before it breaks
 var _step := 0
 var _age := 0.0
 
@@ -125,6 +132,7 @@ func _ready() -> void:
 	for b: Body in players.bodies.values():
 		b.loose = self
 	ties.setup(self)
+	poles.setup(self)
 	Clock.tick.connect(_share)
 	if Net.is_host():
 		if Game.state != null:
@@ -259,6 +267,61 @@ static func _turned(x: PackedByteArray) -> Quaternion:
 	return Quaternion(v.x, v.y, v.z, sqrt(maxf(1.0 - v.length_squared(), 0.0))).normalized()
 
 
+## The bend of a post, empty while it is straight.
+func bent(i: int) -> PackedByteArray:
+	return (live[i] as Live).bent if live.has(i) else _word_bent(i)
+
+
+func _word_bent(i: int) -> PackedByteArray:
+	if Net.is_host():
+		return moved[i][4] if moved.has(i) and (moved[i] as Array).size() > 4 else PackedByteArray()
+	if not Game.props.has(i + 1):
+		return PackedByteArray()
+	var x := Game.props.extra(i + 1)
+	return x.slice(EXTRA) if x.size() == EXTRA + Bend.SIZE else PackedByteArray()
+
+
+## rad that what is up on a post leans from the bend alone. Lying about is another matter: flags() has LOOSE.
+func lean(i: int) -> float:
+	return Bend.lean(bent(i))
+
+
+## World: where the point p of a thing (its own space, as its row has it) is now, and how it is turned there: on a bent or
+## swinging post too. Standing straight this is place(i) moved to p.
+func spot(i: int, p: Vector3) -> Transform3D:
+	var at := place(i)
+	var l := poles.line(i) if rows[list[i][0]].has("bend") else null
+	return at * (Transform3D(Basis(), p) if l == null else Bend.spot(l, p))
+
+
+## A post gets this shape. Whoever stands near sees it at once; the host's word counts in the end.
+func bend_to(l: Live, b: PackedByteArray) -> void:
+	l.bent = b
+	l.own = OWN
+	if Net.is_host():
+		var at := _word(l.i)
+		var had: Array = moved.get(l.i, [at.origin, at.basis.get_rotation_quaternion(), 0, 0.0])
+		had.resize(5)
+		had[3] = 0.0
+		had[4] = b
+		moved[l.i] = had
+
+
+## And that is how it stays.
+func settled(l: Live) -> void:
+	_reshape(l)
+	if Net.is_host():
+		_tell(l.i, Vector3.ZERO)
+	changed.emit(l.i)
+
+
+func _reshape(l: Live) -> void:
+	for c: Node in l.body.get_children():
+		l.body.remove_child(c)
+		c.free()
+	_shapes(l)
+
+
 ## Client: the host put it back, or it is too far away to matter.
 func _forget(id: int) -> void:
 	var i := id - 1
@@ -286,6 +349,7 @@ func _physics_process(dt: float) -> void:
 			_driven_into(r, dt)
 	stirring.clear()
 	ties.step(dt)
+	poles.step(dt)
 	var up := 0
 	for i: int in live.keys():
 		var l: Live = live[i]
@@ -359,20 +423,20 @@ func _make(i: int) -> Live:
 	b.physics_material_override = _stuff()
 	b.angular_damp = 0.5
 	b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	l.bent = _word_bent(i)
+	_shapes(l)
 	for key: String in ["box", "box2", "box3"]:
 		if l.row.has(key):
-			var box := BoxShape3D.new()
-			box.size = _vec(l.row[key][0])
-			_shape(b, box, _vec(l.row[key][1]))
-			l.half = maxf(l.half if key != "box" else 0.0, minf(maxf(box.size.x, box.size.z) * 0.5, 0.9))
+			var size := _vec(l.row[key][0])
+			l.half = maxf(l.half if key != "box" else 0.0, minf(maxf(size.x, size.z) * 0.5, 0.9))
 			l.mid = _vec(l.row[key][1]).y if key == "box" else l.mid
 	if l.row.has("round"):
-		var c := CylinderShape3D.new()
-		c.radius = float(l.row.round[0])
-		c.height = float(l.row.round[1])
-		_shape(b, c, Vector3(0, c.height * 0.5, 0))
-		l.half = c.radius
-		l.mid = c.height * 0.5
+		l.half = float(l.row.round[0])
+		l.mid = float(l.row.round[1]) * 0.5
+	l.tall = l.mid * 2.0
+	l.thick = l.half
+	if l.row.has("box"):
+		l.thick = minf(float(l.row.box[0][0]), float(l.row.box[0][2])) * 0.5
 	var at := _word(i)
 	b.transform = Transform3D(at.basis, world.from_world(at.origin.x, at.origin.y, at.origin.z))
 	b.freeze = _bolted(l) or not Net.is_host()
@@ -386,6 +450,27 @@ func _make(i: int) -> Live:
 	return l
 
 
+## What of it can be bumped into. The main box of a bent post is a few pieces along it.
+func _shapes(l: Live) -> void:
+	for key: String in ["box", "box2", "box3"]:
+		if not l.row.has(key):
+			continue
+		var size := _vec(l.row[key][0])
+		var mid := _vec(l.row[key][1])
+		var parts: Array = [[size, Transform3D(Basis(), mid)]]
+		if key == "box" and l.bent.size() == Bend.SIZE:
+			parts = Bend.boxes(Bend.line(l.bent), size, mid)
+		for p: Array in parts:
+			var box := BoxShape3D.new()
+			box.size = p[0]
+			_shape(l.body, box, p[1])
+	if l.row.has("round"):
+		var c := CylinderShape3D.new()
+		c.radius = float(l.row.round[0])
+		c.height = float(l.row.round[1])
+		_shape(l.body, c, Transform3D(Basis(), Vector3(0, c.height * 0.5, 0)))
+
+
 static var _mat: PhysicsMaterial
 
 static func _stuff() -> PhysicsMaterial:
@@ -396,10 +481,10 @@ static func _stuff() -> PhysicsMaterial:
 	return _mat
 
 
-static func _shape(b: RigidBody3D, s: Shape3D, at: Vector3) -> void:
+static func _shape(b: RigidBody3D, s: Shape3D, at: Transform3D) -> void:
 	var c := CollisionShape3D.new()
 	c.shape = s
-	c.position = at
+	c.transform = at
 	b.add_child(c)
 
 
@@ -410,6 +495,7 @@ static func _vec(a: Array) -> Vector3:
 func _drop(i: int) -> void:
 	(live[i] as Live).body.queue_free()
 	live.erase(i)
+	poles.forget(i)
 
 
 ## Held by its bolts?
@@ -510,11 +596,18 @@ func _mark(i: int, flag: int, at: Transform3D, _vel: Vector3) -> void:
 	changed.emit(i)
 
 
-## Torn off its bolts.
-func loosen(i: int) -> void:
+## Torn off its bolts. v: how fast by what, world: a post gets a kink from it.
+func loosen(i: int, v: Vector3 = Vector3.ZERO) -> void:
 	var l: Live = live.get(i)
 	if l == null or not _bolted(l):
 		return
+	if Poles.can(l.row):
+		if Bend.foot(l.bent) < 0.25:
+			var kink := poles.kinked(l, v)
+			if kink != l.bent:
+				bend_to(l, kink)
+				_reshape(l)
+		poles.touches.erase(i)
 	_mark(i, F.LOOSE | (F.JET if l.row.has("jet") else 0), place(i), Vector3.ZERO)
 	_touch(l)
 	knocked.emit(i, 6.0, place(i) * Vector3(0, l.mid, 0))
@@ -585,7 +678,7 @@ func walked_into(b: Body) -> void:
 ## Cars. Everything is decided just before they touch: what gives way must have given way by then, or it is a wall.
 func _driven_into(r: Cars.Row, dt: float) -> void:
 	var v := r.vel.length()
-	if v < 1.2 or r.car == null:
+	if v < 0.05 or r.car == null:
 		return
 	var s: Dictionary = Models.row(r.model).shape
 	var ahead := r.vel * dt * 2.5
@@ -595,7 +688,15 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 		var l: Live = live.get(i)
 		if l == null:
 			continue
+		var post := Poles.can(l.row) and _bolted(l)
+		if v < 1.2 and not post:
+			continue
 		var p := back * (place(i) * Vector3(0, minf(l.mid, 0.6), 0))
+		if post and (0.5 * r.car.mass * v * v < float(l.row.hold) * 1000.0 or poles.touches.has(i) or Bend.foot(l.bent) > Poles.DARK):
+			var lies := 1.2 + sin(Bend.lean(l.bent)) * minf(l.tall, 3.0)      # some of it is here before its foot is
+			if absf(p.x) < float(s.width) * 0.5 + lies and p.z > float(s.nose) - lies and p.z < float(s.back) + lies:
+				poles.lean_on(l, r, dt)
+			continue
 		var w := l.half
 		if absf(p.x) > float(s.width) * 0.5 + w + 0.05 + absf(go.x) or p.z < float(s.nose) - w - 0.05 + minf(go.z, 0.0) or p.z > float(s.back) + w + 0.05 + maxf(go.z, 0.0) or absf(p.y) > 1.6:
 			continue
@@ -609,7 +710,11 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 		if _bolted(l):
 			if energy < float(row.hold) * 1000.0:
 				continue
-			loosen(i)
+			if l.apart.erase(r.id):
+				l.body.remove_collision_exception_with(r.car)
+			if post:
+				poles.snap(l, r)
+			loosen(i, r.vel)
 		_touch(l)
 		if l.soft <= 0.0:
 			l.soft = 0.5
@@ -633,6 +738,8 @@ func blow(at: Vector3, push: Vector3, energy: float) -> void:
 			_touch(l)
 			l.quiet = 2
 			l.body.apply_impulse(push, l.body.basis * p)
+		elif Poles.can(l.row):
+			poles.nudge(l, push, false)
 		elif l.row.has("fixed"):
 			knocked.emit(i, 1.5, at)
 		return
@@ -644,7 +751,10 @@ func shove(i: int, push: Vector3) -> void:
 	if l == null or l.holder != 0:
 		return
 	if _bolted(l):
-		loosen(i)
+		if Poles.can(l.row) and push.length_squared() / (2.0 * float(l.row.mass)) < float(l.row.hold) * 150.0:
+			poles.nudge(l, push, true)
+		else:
+			loosen(i, push / float(l.row.mass))
 		return
 	_touch(l)
 	l.quiet = 2
@@ -654,7 +764,7 @@ func shove(i: int, push: Vector3) -> void:
 static func _inside(l: Live, p: Vector3, more: float) -> bool:
 	for c: Node in l.body.get_children():
 		var s := (c as CollisionShape3D).shape
-		var q := (p - (c as CollisionShape3D).position).abs()
+		var q := ((c as CollisionShape3D).transform.affine_inverse() * p).abs()
 		var h := (s as BoxShape3D).size * 0.5 if s is BoxShape3D else Vector3((s as CylinderShape3D).radius, (s as CylinderShape3D).height * 0.5, (s as CylinderShape3D).radius)
 		if q.x < h.x + more and q.y < h.y + more and q.z < h.z + more:
 			return true
@@ -831,6 +941,8 @@ func _tell(i: int, vel: Vector3) -> void:
 	for k in 3:
 		x.encode_s16(k * 2, roundi(clampf([q.x, q.y, q.z][k], -1.0, 1.0) * 32767.0))
 	x[6] = int(m[2])
+	if m.size() > 4 and (m[4] as PackedByteArray).size() == Bend.SIZE:
+		x.append_array(m[4])
 	Game.props.set_motion(i + 1, at.x, at.y, at.z, vel if vel.length() > 0.05 else Vector3.ZERO, x, 3.0 + minf(float(row_of(i).mass) * 0.05, 5.0))
 
 
@@ -846,6 +958,11 @@ func _follow(l: Live, dt: float) -> void:
 		return
 	if not l.body.freeze:
 		l.body.freeze = true
+	var shape := _word_bent(l.i)
+	if shape != l.bent:
+		l.bent = shape
+		_reshape(l)
+		changed.emit(l.i)
 	var to := _word(l.i)
 	var local := world.from_world(to.origin.x, to.origin.y, to.origin.z)
 	var off := l.body.position.distance_to(local)

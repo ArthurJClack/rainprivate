@@ -105,6 +105,16 @@ func felt(r, l: Vector3) -> void:
 	c.weight += l.length()
 
 
+## A post that gave way (src/props/poles.gd) held it at `at` and took `l` off its speed, both in the car's own space.
+func pressed(r, l: Vector3, at: Vector3) -> void:
+	if r.car == null or not cars.ours(r) or Models.bare(r.model):
+		return
+	var c := Crash.new()
+	c.dv = l
+	c.points.append(at)
+	_finish(r, c)
+
+
 ## The same for a hit another machine worked out: nothing touches here.
 func told_of(r, l: Vector3) -> void:
 	if Models.bare(r.model):
