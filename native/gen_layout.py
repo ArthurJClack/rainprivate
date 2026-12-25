@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the buffer layouts the C++ core and the GDScript side share:
   native/src/layout.gen.h          (C++ enums)
-  src/car/native/layout.gd         (GDScript consts)
+  src/vehicles/car/native/layout.gd         (GDScript consts)
 Run it after changing a list below, rebuild the library, and commit all three. ABI is a hash of the
 lists: GDScript only uses a library whose abi() matches, anything else falls back to the scripts.
 """
@@ -20,7 +20,7 @@ CAR = """n_sub h dt throttle clutch_pedal auto_clutch allow_stall
 s_mu_brake s_berm_tan s_berm_cap s_slide_mu_drop s_slide_lat s_slide_v0 s_slide_heat s_loose_linear
 s_manifold_on s_torsion_on
 torque_scale idle_rpm rev_limit engine_inertia health air iat off_floor lc_rpm als flat_shift road_v
-shift_rpm final_drive reverse_ratio efficiency tc_k tc_tr gear pending_gear shift_timer since_shift
+shift_rpm final_drive reverse_ratio efficiency tc_k tc_tr tc_lock box_ratio box_share freewheel gear pending_gear shift_timer since_shift
 clutch_capacity clutch_assist pedal_hands lash_deg torsion shaft_k shaft_zeta
 has_turbo t_spool0 t_spool1 t_lag t_gain t_soak starter_k no_start seized split lay dead_f dead_r
 dp0 dp1 dp2 dp3 dp4 dp5 dp6 dp7 dp8 dp9 dp10 dp11 dp12 dp13 dp14 dty0 dty1 dty2
@@ -67,6 +67,6 @@ g.append("const BUF_SIZE := EV_AT + 2 * EV_MAX")
 g.append("const EV_STALLED := 1")
 g.append("const EV_STARTED := 2")
 g.append("const EV_CLUNK := 3")
-os.makedirs(os.path.join(here, "..", "src", "car", "native"), exist_ok=True)
-open(os.path.join(here, "..", "src", "car", "native", "layout.gd"), "w").write("\n".join(g) + "\n")
+os.makedirs(os.path.join(here, "..", "src", "vehicles", "car", "native"), exist_ok=True)
+open(os.path.join(here, "..", "src", "vehicles", "car", "native", "layout.gd"), "w").write("\n".join(g) + "\n")
 print("abi", abi, "car", len(CAR), "wheel", len(WHEEL), "susp", len(SUSP))

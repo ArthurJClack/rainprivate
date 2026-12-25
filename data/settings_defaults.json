@@ -11,6 +11,7 @@
 	"aim/magnetism": 0.5,
 	"driving/handling": "arcade",
 	"driving/auto_clutch": true,
+	"driving/rumble": true,
 	"hud/show": "full",
 	"hud/size": 1.0,
 	"hud/north_up": false,

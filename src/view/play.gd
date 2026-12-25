@@ -73,6 +73,7 @@ const Signals := preload("res://src/view/signals.gd")
 const Assist := preload("res://src/view/assist.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Drive := preload("res://src/view/drive.gd")
+const Feel := preload("res://src/view/feel.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Voices := preload("res://src/view/voices.gd")
 const Chase := preload("res://src/view/chase.gd")
@@ -106,6 +107,7 @@ var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
 var drive := Drive.new()
+var feel := Feel.new()
 var fleet: Fleet
 var props: Props
 var things: Things
@@ -484,6 +486,7 @@ func _process(delta: float) -> void:
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
 	controls.update(delta)
+	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
 		if cars.mine() != null:
 			drive.press(cars)
