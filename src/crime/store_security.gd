@@ -491,7 +491,8 @@ func handle(p: Place, w: int) -> Vector3:
 	match w:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
-		What.PAY, What.BOOKS, What.JAIL: return p.room.spot(p.room.row.register)
+		What.JAIL: return jail.where(players.mine())
+		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":

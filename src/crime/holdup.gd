@@ -494,7 +494,7 @@ func near(b: Body) -> int:
 		var s := stores[i]
 		if s.room.off(b.at()) > 30.0:
 			continue
-		if s.room.row.has("register") and not _staffed(s) and not s.empty and not (vault != null and vault.owned(b, vault.all[i])) and _off(s.room.spot(s.room.row.register), b) < REACH:
+		if s.room.row.has("register") and not _staffed(s) and not s.empty and not (vault != null and (vault.owned(b, vault.all[i]) or vault.jail != null and vault.jail.hooks(b, vault.all[i]))) and _off(s.room.spot(s.room.row.register), b) < REACH:
 			return 1 + WHATS * i
 		var more: int = vault.near(b, vault.all[i]) if vault != null else 0
 		if more != 0:

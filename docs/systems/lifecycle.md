@@ -39,6 +39,10 @@ behind the city police's door (`3_3_e_0`), one on each map: a kit like any shop'
 - Talking to them (E, or T): first what they did, then what bail is. Whoever one talked to last is the one the desk lets out (`What.JAIL`, by way of
   store_security.gd), cash first, then the account. There is no bail for a killing.
 - They come out in front of the bars, walk off and remember it (deed `bailed`). The honest ones (`owes`) pay it back with a bit on top within two days.
+- The keys hang behind the desk: with the clerk gone or their hands up (holdup.gd) one can take them, once, and open cells with them until one is `out.far` away,
+  down or arrested. Whoever comes out runs (`residents._flee`) and is wanted for what they did (`lifecycle.offences`), the police hear of a `breakout` and look for whoever
+  was seen doing it. Those without bail always pay (`out.pays`), the rest if they are honest.
+- Residents who like a player (`writes`) send one text from their cell.
 - `police.searched(id, guns, level)`: the guns an arrest takes wait at the desk for `things.keeps` days, for a fee, unless the case was `things.level` or worse.
   What there is no free slot for stays there. Players come out at that door anyway.
 - A face the police look for is placed after `known` seconds in view of the desk: radio word `visitor`.
@@ -69,4 +73,4 @@ behind the city police's door (`3_3_e_0`), one on each map: a kit like any shop'
 - Nobody appears within 130 m of a player: they start at home, behind a door (`residents._appear`).
 
 ## Not in yet
-Nobody visits anybody in the hospital or the jail, there is no breaking anybody out, and a visitor who stayed doesn't look for a job.
+Nobody visits anybody in the hospital or the jail, and a visitor who stayed doesn't look for a job.

@@ -6,6 +6,10 @@ extends Node
 ## It is also where players come out after an arrest: the police take what guns they had on them, and the desk has them for some
 ## days, unless the case was so bad that they are evidence.
 ##
+## Or one takes the keys: they hang behind the desk, for whoever got the clerk's hands up or away from there. With them any cell
+## opens. Whoever comes out runs, the police look for the two of them, and those nobody could bail pay for it. Residents who like a
+## player and get locked up write to them.
+##
 ## The host decides. A player's machine knows what the desk would do for them (`me`).
 
 const Residents := preload("res://src/pop/residents.gd")
@@ -17,6 +21,7 @@ const Police := preload("res://src/police/police.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const Players := preload("res://src/actors/players.gd")
+const Memory := preload("res://src/pop/memory.gd")
 const Body := preload("res://src/actors/body.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Guns := preload("res://src/combat/guns.gd")
@@ -43,12 +48,15 @@ var vault: Vault
 var phone: Node = null
 var place: Vault.Place = null      # null: this map has none
 var cells: Dictionary = {}         # Life -> which cell, those who are to be seen
-var me: Dictionary = {}            # our own: {name, bail, things}
-var count := {"bailed": 0, "back": 0, "known": 0, "repaid": 0}      # for tests
+var me: Dictionary = {}            # our own: {name, bail, things, hook, keys, full}
+var count := {"bailed": 0, "back": 0, "known": 0, "repaid": 0, "out": 0, "wrote": 0}      # for tests
 var _save: Dictionary = {}         # in: slot -> what for; things: key -> {guns, cost, until}; owed: [[key, slot, name, $, when], ...]
 var _pick: Dictionary = {}         # peer -> the Life they talked to last
 var _seen: Dictionary = {}         # peer -> s somebody at the desk has been looking at them
 var _said: Dictionary = {}         # peer -> what they were told last
+var _keys := 0                      # peer who has them, 0 = they are where they belong
+var _runs: Dictionary = {}         # Life -> what they were in for: out of their cell, not on their way yet
+var _alarm := -1.0                 # s until somebody has raised it
 var _dice: RandomNumberGenerator
 
 
@@ -73,6 +81,7 @@ func _ready() -> void:
 	for k: String in ["in", "things"]:
 		_save.get_or_add(k, {})
 	_save.get_or_add("owed", [])
+	_save.get_or_add("wrote", {})
 	_dice = Game.state.rng.stream("jail")
 	lifecycle.locked.connect(func(l: Life, what: String) -> void: _save.in[l.one.slot] = what)
 	residents.returned.connect(func(l: Life, _why: String) -> void: _forget(l))
@@ -103,6 +112,7 @@ func note(peer: int, text: String) -> void:
 # ---------------------------------------------------------------------------------------------------------------- who sits there
 func _forget(l: Life) -> void:
 	_save.in.erase(l.one.slot)
+	_save.wrote.erase(l.one.slot)
 	_out_of(l)
 
 
@@ -172,8 +182,14 @@ func _tick(_dt: float) -> void:
 		if Clock.tick_count % (EVERY * 6) == 7:
 			_fill()
 		_look(EVERY * Clock.DT)
+		for peer: int in players.bodies:
+			if place.room.holds((players.bodies[peer] as Body).at()):
+				_tell(peer)
+	_run(EVERY * Clock.DT)
 	if Clock.tick_count % (EVERY * 18) == 7:
 		_repay()
+	if Clock.tick_count % (EVERY * 30) == 17:
+		_write()
 	Cost.end(&"jail", t0)
 
 
@@ -202,6 +218,96 @@ func _clerk() -> Life:
 	return vault.holdup.stores[place.i].clerk
 
 
+# ------------------------------------------------------------------------------------------------------------------ breaking out
+func _run(dt: float) -> void:
+	if _keys != 0:
+		var b: Body = players.bodies.get(_keys)
+		if b == null or b.health <= 0.0 or b.at().distance_to(place.room.at) > float(table().out.far):
+			_hang()
+	if _alarm > 0.0:
+		_alarm -= dt
+		if _alarm <= 0.0:
+			police.alarm("breakout", place.room.at)
+	for l: Life in _runs.keys():
+		if l.away != "" and l.mode != M.BODY:
+			continue
+		if l.mode == M.WALK:
+			var o := Lifecycle.Offence.new()
+			o.l = l
+			o.at = Clock.game_s
+			o.what = "swing" if _runs[l] == "petty" else String(_runs[l])
+			lifecycle.offences[l] = o
+			l.fright = place.room.spot([float(place.room.of.door), float(place.room.row.back_at)])
+			l.scared = 1.0                 # no time to cower
+			residents._flee(l)
+		elif l.mode == M.OUT:
+			continue
+		_runs.erase(l)
+
+
+func _hang() -> void:
+	var peer := _keys
+	_keys = 0
+	if players.bodies.has(peer):
+		_tell(peer)
+
+
+## With them in hand: the cell in front of us, -1 = none with anybody in it.
+func _cell(b: Body) -> int:
+	var x := _of(b)
+	if not x.has("keys") or not place.room.holds(b.at()):
+		return -1
+	var beds: Array = place.room.row.get("beds", [])
+	var best := -1
+	var least := float(table().out.reach)
+	for k: int in x.full:
+		var d := Holdup._off(place.room.spot(beds[k].up), b) if k < beds.size() else INF
+		if d < least:
+			least = d
+			best = k
+	return best
+
+
+func _open(peer: int, b: Body, k: int) -> void:
+	var l: Life = cells.find_key(k)
+	if l == null:
+		return
+	var why := String(_save.in.get(l.one.slot, "petty"))
+	count.out += 1
+	minds.deed("breakout", Players.id_of(peer), b.at())
+	if _alarm <= 0.0:
+		_alarm = float(table().out.alarm[0 if _clerk() != null else 1])
+	minds.deed_seen("bailed", l, peer, 1.0)
+	minds.say(l, minds.talk.line(l.one.slot, "cell_out"))
+	var sum := reward(why)
+	if bail(why) == 0 or float(l.one.traits.honest) > float(table().owes):
+		_save.owed.append([Wallet.key_of(peer), l.one.slot, l.one.name, sum, Clock.game_s + _between(table().after) * Days.H, "out"])
+	_runs[l] = why
+	_step_out(l)
+
+
+## What somebody pays who got out like that.
+static func reward(what: String) -> int:
+	return int(table().out.pays.get(what, 0))
+
+
+## Those who like somebody and have nobody else.
+func _write() -> void:
+	for slot: int in _save.in:
+		var l := residents.lives[slot]
+		if _save.wrote.has(slot) or l.away != "jail" or cells.has(l):
+			continue
+		var why := String(_save.in[slot])
+		for peer: int in players.bodies:
+			if minds.memory.opinion(slot, Minds.who(Players.id_of(peer)), Clock.game_s) < float(table().writes):
+				continue
+			_save.wrote[slot] = true
+			count.wrote += 1
+			var text := minds.talk.line(slot, "cell_letter" if bail(why) > 0 else "cell_letter_long")
+			phone.apps.burnr.call(&"say_to", peer, "r:%d" % l.one.id, l.one.name, text % (bail(why) if bail(why) > 0 else reward(why)))
+			break
+
+
 # --------------------------------------------------------------------------------------------------------------- through the bars
 static func bail(what: String) -> int:
 	return int(table().bail.get(what, 0))
@@ -216,8 +322,8 @@ func _said_to(peer: int, l: Life, what: String) -> void:
 		minds.say(l, minds.talk.line(l.one.slot, "cell_threat"))
 		return
 	# First what happened, then what it would take.
-	if _pick.get(peer) == l and sum > 0:
-		minds.say(l, minds.talk.line(l.one.slot, "cell_bail") % sum)
+	if _pick.get(peer) == l:
+		minds.say(l, minds.talk.line(l.one.slot, "cell_bail" if sum > 0 else "cell_deal") % (sum if sum > 0 else reward(why)))
 	else:
 		minds.say(l, minds.talk.line(l.one.slot, "cell_" + why))
 	_pick[peer] = l
@@ -226,9 +332,16 @@ func _said_to(peer: int, l: Life, what: String) -> void:
 
 # -------------------------------------------------------------------------------------------------------------------- the desk
 func near(b: Body, p: Vault.Place) -> bool:
-	if p != place or b.health <= 0.0 or not p.room.row.has("register") or _of(b).is_empty():
+	if p != place or b.health <= 0.0 or not p.room.row.has("register"):
 		return false
-	return Holdup._off(p.room.spot(p.room.row.register), b) < float(table().reach) and vault.staffed(p)
+	var x := _of(b)
+	if x.is_empty():
+		return false
+	if _cell(b) >= 0:
+		return true
+	if not (x.has("hook") or x.has("things") or x.has("bail")) or Holdup._off(p.room.spot(p.room.row.register), b) >= float(table().reach):
+		return false
+	return x.has("hook") or vault.staffed(p)
 
 
 ## What the desk would do for them.
@@ -241,6 +354,12 @@ func _of(b: Body) -> Dictionary:
 
 func _offer(peer: int) -> Dictionary:
 	var out := {}
+	if _keys == peer:
+		out.keys = true
+		out.full = cells.values()
+		out.full.sort()
+	elif _keys == 0 and _free_hook():
+		out.hook = true
 	var t: Dictionary = _save.things.get(Wallet.key_of(peer), {})
 	if not t.is_empty() and float(t.until) > Clock.game_s:
 		out.things = int(t.cost)
@@ -253,8 +372,31 @@ func _offer(peer: int) -> Dictionary:
 	return out
 
 
+## Nobody there to say no.
+func _free_hook() -> bool:
+	if place == null or cells.is_empty():
+		return false
+	var s := vault.holdup.stores[place.i]
+	return s.clerk == null or not s.phase in [Holdup.P.QUIET, Holdup.P.REFUSE]
+
+
+## The keys before the till.
+func hooks(b: Body, p: Vault.Place) -> bool:
+	return p == place and _of(b).has("hook")
+
+
+## Where the hand goes: for the screen.
+func where(b: Body) -> Vector3:
+	var k := _cell(b)
+	return place.room.spot(place.room.row.beds[k].up) + Vector3.UP * 1.1 if k >= 0 else place.room.spot(place.room.row.register)
+
+
 func word(b: Body) -> String:
 	var x := _of(b)
+	if _cell(b) >= 0:
+		return "OPEN THE CELL"
+	if x.has("hook"):
+		return "TAKE THE KEYS TO THE CELLS"
 	return "GET YOUR THINGS BACK, $%d" % int(x.things) if x.has("things") else "BAIL %s, $%d" % [String(x.get("name", "")).to_upper(), int(x.get("bail", 0))]
 
 
@@ -263,6 +405,17 @@ func use(peer: int, b: Body, p: Vault.Place) -> void:
 	if not near(b, p):
 		return
 	var x := _offer(peer)
+	var k := _cell(b)
+	if k >= 0:
+		_open(peer, b, k)
+		_tell(peer)
+		return
+	if x.has("hook"):
+		_keys = peer
+		minds.deed("tampering", Players.id_of(peer), b.at())
+		note(peer, "KEYS TO THE CELLS")
+		_tell(peer)
+		return
 	var sum := int(x.get("things", x.get("bail", 0)))
 	if Wallet.has(peer) >= sum:
 		Wallet.pay(peer, sum, &"jail")
@@ -284,19 +437,24 @@ func _clerk_says(what: String) -> void:
 
 func _let_go(peer: int, sum: int) -> void:
 	var l: Life = _pick[peer]
-	var cell: Dictionary = place.room.row.beds[int(cells[l])]
 	count.bailed += 1
 	_clerk_says("jail_bail")
 	note(peer, "%s IS OUT, $%d" % [l.one.name.to_upper(), sum])
 	minds.deed_seen("bailed", l, peer, 1.0)
 	minds.say(l, minds.talk.line(l.one.slot, "cell_free"))
 	if float(l.one.traits.honest) > float(table().owes):
-		_save.owed.append([Wallet.key_of(peer), l.one.slot, l.one.name, roundi(sum * _between(table().back) / 5.0) * 5, Clock.game_s + _between(table().after) * Days.H])
-	# The door is open: in front of it, and from there on their own.
+		_save.owed.append([Wallet.key_of(peer), l.one.slot, l.one.name, roundi(sum * _between(table().back) / 5.0) * 5, Clock.game_s + _between(table().after) * Days.H, "bail"])
+	_step_out(l)
+
+
+## The door is open: in front of it, and from there on their own.
+func _step_out(l: Life) -> void:
+	var cell: Dictionary = place.room.row.beds[int(cells[l])]
 	var out := Basis(Vector3.UP, place.room.yaw_of(cell)) * Vector3(0, 0, -1.0)
 	l.at = Vector3(l.at.x, place.room.at.y, l.at.z) + out * (1.0 if l.pose == 0 else 1.9)
 	l.pose = 0
 	l.back = Clock.game_s
+	_out_of(l)
 
 
 func _between(x: Array) -> float:
@@ -321,7 +479,7 @@ func _repay() -> void:
 			Bank.book(String(o[0]), int(o[3]), "From %s" % o[2])
 		else:
 			Bank.change(peer, int(o[3]), "From %s" % o[2])
-			phone.apps.burnr.call(&"say_to", peer, "r:%d" % residents.lives[int(o[1])].one.id, String(o[2]), "That's $%d for the bail. I said I was good for it." % int(o[3]))
+			phone.apps.burnr.call(&"say_to", peer, "r:%d" % residents.lives[int(o[1])].one.id, String(o[2]), ("That's $%d for the bail. I said I was good for it." if o.size() < 6 or o[5] == "bail" else "$%d, like I said. We never met.") % int(o[3]))
 
 
 # ------------------------------------------------------------------------------------------------------------- what they had on them
@@ -329,6 +487,8 @@ func _searched(id: int, guns: Array, level: int) -> void:
 	var peer := Players.peer_of(id)
 	if peer <= 0 or place == null:
 		return
+	if _keys == peer:
+		_hang()
 	var key := Wallet.key_of(peer)
 	_save.things.erase(key)
 	if guns.is_empty() or level >= int(table().things.level):
@@ -375,6 +535,8 @@ func _welcome(peer: int) -> void:
 
 
 func _left(peer: int) -> void:
+	if _keys == peer:
+		_keys = 0
 	_pick.erase(peer)
 	_seen.erase(peer)
 	_said.erase(peer)

@@ -80,7 +80,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/systems/dash.md; test `dash`).
 Jewelers with glass cases to smash, and dye packs in stolen money (docs/systems/jewelers.md; test `jeweler`; `Cases.of(p)`, `clothes.paint(id, how)`, `play.dye.luck = 0.0` where a test counts money).
 A hospital one can walk into: who we hurt lies in it, the desk patches us up, one wakes up outside it (docs/systems/lifecycle.md; test `ward`; `residents.lay(l, door, k)`, `combat.wakes`, `Residents.SLEEP`).
-A jail one can walk into: people in its cells, bail, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
+A jail one can walk into: people in its cells, bail, keys to break them out, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
 Laundries: machines for red bills and bloody jackets, books for marked ones (docs/systems/cash.md; test `washers`; `Washers.of(p)`, `Washers.keeps_books(room)`).
 Shops one can buy and run: takings, books for marked bills, questions from the staff (docs/systems/firms.md; test `firms`; `firms.for_sale(p)`, `vault.owned(b, p)`, event `shop_robbed`).
 2.20 cash: pockets that fill up, cash machines, what is lost when busted or dead, hot goods and fences, a crew account, stakes (docs/systems/cash.md; test `cash`; `Cash.hot(name)`, `Wallet.room(peer)`).
