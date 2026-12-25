@@ -809,10 +809,15 @@ func _yard(lot: Dictionary, built: bool) -> void:
 		return
 	var from := float(lot.get("back", 4.0)) + float(lot.get("deep", 13.0)) + 3.0
 	var room := absf(front - back) - from - 1.5
+	for a in ceili(room / 3.0):        # a ramp goes over the back of some: nothing there
+		for z: float in [float(lot.z0), (float(lot.z0) + float(lot.z1)) * 0.5, float(lot.z1)]:
+			if _road_at(front - out * (from + a * 3.0), z) == 1:
+				lot.through = true
+				return
 	if room > 2.0:
 		for k in int(room * broad / 150.0 + r.randf()):
 			var x := front - out * (from + r.randf() * room)
-			s.street_trees.append([x, street_y(x) + LIFT, r.randf_range(float(lot.z0) + 1.5, float(lot.z1) - 1.5), r.randf_range(0.5, 1.0)])
+			s.street_trees.append([x, street_y(x) + LIFT, r.randf_range(float(lot.z0) + 1.5, float(lot.z1) - 1.5), r.randf_range(0.5, 1.0), true])
 
 
 func _beat(x: float, z: float) -> String:
@@ -922,7 +927,7 @@ func _park(r: Rect2, id: String) -> void:
 		var q := Vector2(x, z) - mid
 		var on_path := absf(absf(q.y / r.size.y) - absf(q.x / r.size.x)) * minf(r.size.x, r.size.y) < 3.5
 		if q.length() > 13.0 and not on_path:
-			s.street_trees.append([x, street_y(x) + LIFT, z, dice.randf_range(0.6, 1.05)])
+			s.street_trees.append([x, street_y(x) + LIFT, z, dice.randf_range(0.6, 1.05), true])
 
 
 ## Rows of places with room to drive between them, and lamps.
@@ -1288,7 +1293,7 @@ func _wires(p: Dictionary) -> void:
 		var z := float(d.streets[0].z) + 19.0
 		while z < float(d.streets[-1].z) - 12.0:
 			var at := Vector3(x, y, z)
-			while _to_street(at.z) < 9.0 or not _free(at.x, at.z, 1.0):
+			while _to_street(at.z) < 9.0 or not _free(at.x, at.z, 1.0) or _by_ramp(at.x, at.z):
 				at.z += 1.5
 			z = at.z + 36.0
 			if at.z > float(d.streets[-1].z) - 9.0:
@@ -1308,6 +1313,20 @@ func _wires(p: Dictionary) -> void:
 						_box("glow", Vector3(0.022, 0.022, was.distance_to(to)), (was + to) * 0.5, WIRE, Basis.looking_at(to - was), Merge.Class.BUILDINGS)
 						was = to
 			before = at
+
+
+## Where a ramp of the freeway comes down onto the street, or leaves it.
+func _by_ramp(x: float, z: float) -> bool:
+	var at := Vector2(x, z)
+	for e in s.graph.edges:
+		if not (String(e.name).ends_with(" exit") or String(e.name).ends_with("ramp")):
+			continue
+		var p: PackedVector3Array = e.points
+		for k in p.size() - 1:
+			var on := Geometry2D.get_closest_point_to_segment(at, Vector2(p[k].x, p[k].z), Vector2(p[k + 1].x, p[k + 1].z))
+			if on.distance_to(at) < float(e.width) * 0.5 + 1.2:
+				return true
+	return false
 
 
 func _lit(p: Dictionary, i: int, j: int) -> bool:

@@ -76,7 +76,7 @@ func _make(p: Dictionary, w: float, door: float) -> void:
 	_beds(w, door, drive)
 	_mailbox(door + (1.35 if door < 0.0 else -1.35), -(street - 0.5))
 	var house := float(p.get("deep", 13.0))
-	if deep - house > 5.0:
+	if deep - house > 5.0 and not p.get("through", false):
 		_back(lo, hi, house, deep, tint)
 
 
@@ -160,7 +160,7 @@ func _beds(w: float, door: float, drive: float) -> void:
 		if long < 1.0:
 			continue
 		var at := _at((float(q[0]) + float(q[1])) * 0.5, -0.62)
-		b._m.box(&"foliage", C.PROPS, Vector3(long, 0.1, 1.0), Transform3D(turn, at + Vector3.UP * 0.02), Color(0.050, 0.034, 0.024))
+		b._m.box(&"foliage", C.PROPS, Vector3(long, 0.1, 1.0), Transform3D(turn, at + Vector3.UP * 0.02), Color(0.20, 0.125, 0.08))
 		var u := float(q[0]) + r.randf_range(0.35, 0.8)
 		while u < float(q[1]) - 0.3:
 			var k := r.randf_range(0.55, 1.15)
