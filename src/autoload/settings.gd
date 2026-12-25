@@ -14,6 +14,12 @@ var _persist := true
 
 
 func _ready() -> void:
+	for a: Array in [[&"ui_accept", JOY_BUTTON_A], [&"ui_cancel", JOY_BUTTON_B]]:      # Godot leaves both off the pad: no menu could be used with one
+		var e := InputEventJoypadButton.new()
+		e.device = -1
+		e.button_index = a[1]
+		if not InputMap.action_has_event(a[0], e):
+			InputMap.action_add_event(a[0], e)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DEFAULTS_PATH))
 	if parsed is Dictionary:

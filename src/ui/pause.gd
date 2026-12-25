@@ -107,6 +107,8 @@ func _input(e: InputEvent) -> void:
 			_asks = ""
 	elif e.is_action_pressed(&"ui_cancel"):
 		back()
+	elif e is InputEventJoypadButton and e.is_pressed() and (e as InputEventJoypadButton).button_index == JOY_BUTTON_START:
+		shut()
 	elif e.is_action_pressed(&"ui_right", true):
 		Options.change(String(rows()[pick][0]), 1)
 	elif e.is_action_pressed(&"ui_left", true):
