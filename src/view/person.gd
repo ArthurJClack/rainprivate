@@ -25,6 +25,7 @@ const FIST := Vector3(1.0, 0.62, 1.05)
 const STRAIGHT := ["bw_wood", "bw_birdhead", "tl_walnut"]      # stocks without a grip of their own
 const SWITCH := 0.16               # s to blend from one kind of movement to the next
 const TUG := 5                     # Players.TUG
+const ASLEEP := 13                 # that of MORE: flat on their back in a bed, src/pop/residents.gd SLEEP
 const MORE := 15                    # and `way` says which: src/pop/residents.gd FILM and on
 const READS := 14                  # the phone in the hand
 const HAULS := 7                     # `way` again: src/actors/haul.gd
@@ -342,7 +343,8 @@ func pose(delta: float, look: Dictionary) -> void:
 	_weight(delta, yaw, look.vel, mode)
 	hauls = int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == HAULS and mode == Body.Mode.GROUND
 	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else (0.55 if hauls else 0.0), 1.0 - exp(-11.0 * delta))
-	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else 0)
+	var asleep := mode == Body.Mode.DOWN and int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == ASLEEP
+	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else (2 if asleep else 0))
 	if mode == Body.Mode.COVER:
 		kind = Body.Mode.GROUND * 3
 	_push_s -= delta
@@ -350,7 +352,7 @@ func pose(delta: float, look: Dictionary) -> void:
 	if _sore_s <= 0.0:
 		_sore = 0
 	if kind != _kind:
-		if mode == Body.Mode.DOWN:
+		if mode == Body.Mode.DOWN and not asleep:
 			_let_go(look)
 		_kind = kind
 		_blend = 0.0
@@ -360,7 +362,7 @@ func pose(delta: float, look: Dictionary) -> void:
 			_lay_there(yaw)
 		_still_to = _turn * (1.0 - smoothstep(0.15, 0.95, _rose)) if mode == Body.Mode.GROUND and _rose > 0.0 else 0.0
 		_rose = 0.0
-		if mode != Body.Mode.DOWN:
+		if mode != Body.Mode.DOWN or asleep:
 			doll = null
 			_at_rest = false
 	if cold > 0.0:
@@ -411,7 +413,9 @@ func pose(delta: float, look: Dictionary) -> void:
 						var s := -1.0 if side == 0 else 1.0
 						_arm(side, Vector3(s * 0.07 + 0.02 * sin(_time * 7.0 + side), 0.52 + 0.015 * sin(_time * 11.0 + side * 2.0), -0.46), Vector3(s, -0.8, 0.2))
 		_:
-			if stance == Body.Stance.PRONE:
+			if asleep:
+				_supine()
+			elif stance == Body.Stance.PRONE:
 				_prone(delta)
 			elif int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == 5 and _v.length() < 0.4:
 				_kneel()
@@ -588,7 +592,7 @@ func _head(yaw: float, pitch: float) -> void:
 	if absf(yaw) > 2.4:
 		y = 0.0                        # looking behind: doesn't try
 	var h := Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, clampf(pitch, -0.8, 0.8))
-	_g[B.HEAD] = h if _g[B.CHEST].y.y > 0.5 else _g[B.CHEST] * Basis(Vector3.RIGHT, 0.9)
+	_g[B.HEAD] = _g[B.CHEST] * Basis(Vector3.RIGHT, -0.3) if _g[B.CHEST].z.y < -0.5 else h if _g[B.CHEST].y.y > 0.5 else _g[B.CHEST] * Basis(Vector3.RIGHT, 0.9)
 	_g[B.NECK] = _g[B.CHEST].slerp(_g[B.HEAD], 0.4)
 
 
@@ -1162,6 +1166,17 @@ func _prone(delta: float) -> void:
 		var c := cos((_phase + side * 0.5) * TAU) * 0.16 * moving
 		_arm(side, Vector3(s * 0.2, 0.05, -0.42 + c), Vector3(s, 0.0, 0.3))
 		_leg(side, Vector3(s * (0.16 + 0.1 * maxf(-c, 0.0)), 0.08, 1.12 + c), -1.3, Vector3(s, -0.2, 0))
+
+
+## On their back in a bed, the head on a pillow behind them.
+func _supine() -> void:
+	var b := Basis(Vector3.RIGHT, PI * 0.5 - 0.02)
+	var breath := sin(_time * 1.3) * 0.012
+	_torso(Vector3(0, 0.12, 0.10), b, b * Basis(Vector3.RIGHT, -0.05), b * Basis(Vector3.RIGHT, -0.14 + breath))
+	for side in 2:
+		var s := -1.0 if side == 0 else 1.0
+		_arm(side, Vector3(s * 0.21, 0.13 + breath, 0.06), Vector3(s, -0.1, 0.0))
+		_leg(side, Vector3(s * 0.11, 0.09, -0.74), 1.2, Vector3(s * 0.2, 1, 0))
 
 
 ## Over and over, arms in, as far sideways as it turns them.

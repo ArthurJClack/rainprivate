@@ -387,6 +387,10 @@
 		{"rect": [4400, -800, 5100, 800], "n": 350}
 	],
 	"lots": {
+		"old_mill_3_3_e_0": {"use": "shop", "brand": "mercy_point"},
+		"northgate_3_3_w_1": {"use": "shop", "brand": "mercy_point"},
+		"stadiums_1_0_w_1": {"use": "shop", "brand": "mercy_point"},
+		"greenvale_1_1_e_0": {"use": "shop", "brand": "mercy_point"},
 		"old_mill_3_0_e_2": {"use": "shop", "brand": "gunworks"},
 		"northgate_1_2_w_0": {"use": "shop", "brand": "northline_arms"},
 		"northgate_1_2_e_3": {"use": "shop", "brand": "low_sun"},

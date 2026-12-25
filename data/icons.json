@@ -1,5 +1,6 @@
 {
 	"_schema": "name -> what it is drawn from, in a box from -10 to 10, y down (src/ui/icons.gd). f = filled shape, l = line, d = disc [x, y, r], o = ring, a = arc [x, y, r, from, to in degrees, clockwise from the right]; the same with an n in front (n for a shape) is cut out of what came before it.",
+	"hospital": [["f", -3, -9, 3, -9, 3, 9, -3, 9], ["f", -9, -3, 9, -3, 9, 3, -9, 3]],
 	"heart": [["d", -4, -3, 4.6], ["d", 4, -3, 4.6], ["f", -8.3, -1, 8.3, -1, 0, 9]],
 	"bolt": [["f", 2, -10, -7, 2, -1, 2, -3, 10, 7, -3, 1, -3]],
 	"lungs": [["l", 0, -9, 0, -1], ["l", 0, -2, -3, 1], ["l", 0, -2, 3, 1], ["f", -3, -6, -6, -3, -8.5, 3, -8.5, 8, -5, 8.5, -2.2, 6, -2.2, 0], ["f", 3, -6, 6, -3, 8.5, 3, 8.5, 8, 5, 8.5, 2.2, 6, 2.2, 0]],

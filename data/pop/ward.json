@@ -1,0 +1,8 @@
+{
+	"_schema": "The hospitals one can walk into (src/pop/ward.gd). ill = how many lie in one at least, besides those who were hurt; stay = [least, most] days somebody ill is there. care: base = $ for being looked at, each = $ for each point of health that is missing, least = points missing before the desk offers it, reach = m from the desk. tells: gun = s after which somebody who came in with a bullet in them is reported, wanted = the same for somebody the police look for and whose face shows, keeps = s a bullet wound is remembered. bill: share = of what is in the account when one wakes up outside, least and most = $. knows: near = m at which somebody in bed sees who put them there, call = s until they press the button, sure = how well they have to see them.",
+	"ill": 5, "stay": [1, 3],
+	"care": {"base": 25, "each": 2, "least": 3, "reach": 1.7},
+	"tells": {"gun": 14, "wanted": 9, "keeps": 900},
+	"bill": {"share": 0.06, "least": 45, "most": 900},
+	"knows": {"near": 5.5, "call": 5, "sure": 0.2}
+}

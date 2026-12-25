@@ -39,6 +39,7 @@
 		"0_3_e_1": {"use": "shop", "brand": "tideline_arms"},
 		"4_2_e_4": {"use": "shop", "brand": "gunworks"},
 		"2_3_w_3": {"use": "shop", "brand": "ternstone"},
+		"3_1_w_0": {"use": "shop", "brand": "mercy_point"},
 		"0_4_e_4": {"use": "impound", "brand": "evergreen_tow"}
 	},
 	"cove": {"z": -211.0, "half": 36.0, "top": 2.1, "slope": 11.0, "long": 60.0, "stairs": -186.0},

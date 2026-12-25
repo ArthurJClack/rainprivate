@@ -45,6 +45,7 @@ const FISTS := 15 | 4 << 4
 const HURT := 15 | 5 << 4          # down on a knee, holding where it hurts
 const MOURN := 15 | 6 << 4         # hands folded, eyes down
 const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
+const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const BEDS := 100                  # places in a room from here on are beds
 
@@ -615,10 +616,48 @@ func let_in(door: int, room: Object) -> void:
 				l.over.resize(l.pts.size() - 1)
 
 
+## Somebody who is away lies in there meanwhile, in bed k of that room (src/pop/ward.gd). They stay `away`.
+func lay(l: Life, door: int, k: int) -> void:
+	if l.mode != M.GONE or l.away == "" or not rooms.has(door):
+		return
+	l.nook = [door, BEDS + k]
+	var place := _nook_of(l)
+	l.mode = M.OUT
+	l.pose = 2
+	l.at = rooms[door].spot(place.at) + Vector3.UP * 0.62
+	l.yaw = rooms[door].yaw_of(place)
+	l.look = l.yaw
+	l.vel = Vector3.ZERO
+	l.gesture = 0
+	out[l.one.id] = l
+	l.told = []
+	_rank(l)
+
+
+## They are here after all: on their feet, and whatever their day holds is what they go on with.
+func _up(l: Life) -> void:
+	if l.away == "":
+		return
+	l.away = ""
+	(Game.state.people.get_or_add("away", {}) as Dictionary).erase(l.one.slot)
+	(Game.state.people.get_or_add("gone", {}) as Dictionary).erase(l.one.slot)
+	l.pose = 0
+	l.day = Clock.day()
+	l.plan = days.plan(l.one, l.day)
+	l.tomorrow = []
+	l.off_k = -1
+	l.k = 0
+	while l.k < l.plan.size() - 1 and l.plan[l.k].until <= Clock.game_s + 600.0:
+		l.k += 1
+
+
 ## Nobody is near any more: they are somewhere behind that door again.
 func shut_out(door: int) -> void:
 	for l in lives:
 		if l.nook.is_empty() or int(l.nook[0]) != door:
+			continue
+		if l.away != "":
+			_off_the_street(l)
 			continue
 		l.nook = []
 		l.pose = 0
@@ -916,6 +955,14 @@ func _check(l: Life) -> void:
 				l.last = Clock.tick_count
 				_advance(l, s * l.one.pace * l.fit * hurry())
 			return
+	if l.mode == M.OUT and l.away != "":
+		_rank(l)
+		if now >= l.back:              # well enough to walk out of there
+			var why := l.away
+			_up(l)
+			_set_out(l)
+			returned.emit(l, why)
+		return
 	if l.mode == M.OUT:
 		_rank(l)
 		if l.held > 0.0:
@@ -1202,6 +1249,7 @@ func _catch() -> void:
 
 func _flee(l: Life, wave: int = 0) -> void:
 	l.nerve = -1.0
+	_up(l)
 	if not panic.is_empty() and dice != null:
 		var c: Dictionary = panic.cower
 		if l.scared <= 0.0 and l.gesture != COWER and l.mode != M.IN and l.seat < 0 and l.pose == 0 and float(l.one.traits.brave) < float(c.brave) and float(l.one.traits.calm) < float(c.calm) \
@@ -1299,6 +1347,7 @@ func flesh(id: int, from: Vector3 = Vector3.INF) -> Body:
 		return null
 	if l.mode == M.BODY:
 		return players.strays.get(id)
+	_up(l)
 	_work(l, -1)
 	_leave_seat(l)
 	l.pose = 0
@@ -1402,7 +1451,8 @@ func _share(l: Life) -> void:
 		return
 	var loose := 0.07 if l.tier == Tier.REAL else 0.3
 	var mode := Body.Mode.REST if (l.seat >= 0 or l.pose == 1) and l.mode == M.OUT else (Body.Mode.DOWN if l.pose == 2 else Body.Mode.GROUND)
-	var key := mode | l.gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 12
+	var gesture := SLEEP if l.pose == 2 else l.gesture
+	var key := mode | gesture << 4 | (l.seat + 1 if l.mode == M.OUT else 0) << 12
 	if not l.told.is_empty():
 		var ago := (Clock.tick_count - int(l.told[0])) * Clock.DT
 		if int(l.told[4]) == key and ((l.told[1] as Vector3) + (l.told[2] as Vector3) * ago).distance_squared_to(l.at) < loose * loose \
@@ -1410,7 +1460,7 @@ func _share(l: Life) -> void:
 				and (l.told[2] as Vector3).distance_squared_to(l.vel) < (0.16 if l.vel != Vector3.ZERO else 0.0001):
 			return
 	l.told = [Clock.tick_count, l.at, l.vel, l.yaw, key, l.look]
-	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, l.gesture, l.seat, with_dog(l)), 3.0 if l.tier == Tier.REAL else 1.0)
+	Game.people.set_motion(l.one.id, l.at.x, l.at.y, l.at.z, l.vel, looks(l.yaw, l.look, mode, gesture, l.seat, with_dog(l)), 3.0 if l.tier == Tier.REAL else 1.0)
 
 
 ## From home out for a walk and back, the dog comes along. Not when something is up.

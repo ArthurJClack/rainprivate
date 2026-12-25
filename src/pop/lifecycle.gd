@@ -49,6 +49,7 @@ class Offence:
 	var at := 0.0                  # game time
 	var hold := -1.0               # s since an officer has them
 
+signal taken(l: Life, by: int)          # host: to the hospital, and whose doing that was (0 = nobody we know of)
 signal changed                         # any machine: marks or signs
 
 var residents: Residents
@@ -258,6 +259,7 @@ func hospital(l: Life) -> void:
 	count.hospital += 1
 	residents.send_away(l, "hospital", until)
 	offences.erase(l)
+	taken.emit(l, int(_by.get(l.one.id, 0)))
 
 
 func _returned(l: Life, why: String) -> void:

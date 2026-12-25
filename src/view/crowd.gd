@@ -188,7 +188,7 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 
 static func clip_of(look: Dictionary, speed: float, on_back: bool) -> String:
 	match int(look.mode):
-		Body.Mode.DOWN: return "back" if on_back else "front"
+		Body.Mode.DOWN: return "back" if on_back or int(look.get("gesture", 0)) == Person.MORE else "front"
 		Body.Mode.REST: return "lean" if bool(look.get("lean", false)) else "sit"
 		Body.Mode.SWIM: return "swim"
 		Body.Mode.HANG: return "hang"

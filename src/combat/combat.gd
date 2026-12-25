@@ -37,6 +37,7 @@ const WAIT := 1.0                  # s a bullet hangs where the host still has t
 signal shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: bool)     # someone fired; world
 signal swung(id: int, gun: String)
 signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow, plate (armor somebody wears)
+var wakes := Callable()             # (id, where they went down) -> where they get up again, as in places.json `spawns`: src/pop/ward.gd
 signal hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool)     # sure: the host's word, not our guess
 signal out_cold(id: int, by: int)    # host: knocked out by a fist
 signal heaved(id: int)             # somebody threw somebody
@@ -769,7 +770,9 @@ func _care() -> void:
 		(wounds[id] as Wounds).mend()
 		var b := _body(id)
 		if b != null:
-			var s: Dictionary = players.spawns[0]
+			var s: Dictionary = wakes.call(id, b.at()) if wakes.is_valid() else {}
+			if s.is_empty():
+				s = players.spawns[0]
 			b.rise()
 			b.velocity = Vector3.ZERO
 			b.put(Vector3(float(s.x), float(s.y) + 0.1, float(s.z)))

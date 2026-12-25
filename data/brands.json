@@ -1,5 +1,5 @@
 {
-	"_schema": "Businesses that put up signs. All made up for Cascara. use = the kinds of lot they rent, text = the sign, color = its light (sRGB), look = board (painted, lit from above) or neon, open = [hour, hour]. Shops with once = true show up a single time, ones without a use only where a map puts them.",
+	"_schema": "Businesses that put up signs. All made up for Cascara. use = the kinds of lot they rent, text = the sign, color = its light (sRGB), look = board (painted, lit from above) or neon, open = [hour, hour]. Shops with once = true show up a single time, ones without a use only where a map puts them. titles = what those who work there are, instead of what data/pop/templates.json says.",
 	"_made_up": {
 		"_schema": "When the businesses above have each opened three times, the rest get a name from here: a word and a kind that fits the lot. No two alike.",
 		"words": ["ALDERBROOK", "TIDEWATER", "HARLAN", "MOSSY", "CASCARA", "BELLWETHER", "OSPREY", "PEARL", "DRIFTWOOD", "GRANITE", "HOLLOW HILL", "KESTREL", "ANCHOR", "NORTHWAY", "SALAL", "COPPER", "TAMSIN", "ROWAN", "FERN", "LANTERN", "HALYARD", "MARLOWE", "GREYLAG", "SOUTHWIND", "CEDAR", "PILOT", "VESPER", "WICKER", "ORLOV", "NAKATA", "DELACRUZ", "BRANDVOLD", "PHAM", "OKAFOR", "LINDQUIST", "ABERNATHY"],
@@ -35,6 +35,7 @@
 	"gunworks": {"use": [], "text": "GRANITE GUNWORKS", "color": "d8d2c0", "look": "board", "open": [8, 20]},
 	"northline_arms": {"use": [], "text": "NORTHLINE ARMS", "color": "8ec7ff", "look": "neon", "open": [9, 21]},
 	"valley_gunworks": {"use": [], "text": "VALLEY GUNWORKS", "color": "d9c08a", "look": "board", "open": [7, 19]},
+	"mercy_point": {"use": [], "text": "MERCY POINT HOSPITAL", "color": "dff4ff", "look": "neon", "open": [0, 24], "titles": ["nurse", "doctor", "orderly"]},
 	"ternstone": {"use": [], "text": "TERNSTONE JEWELERS", "color": "ffe2a8", "look": "neon", "open": [10, 19]},
 	"pell_wick": {"use": [], "text": "PELL & WICK JEWELERS", "color": "f2ead2", "look": "board", "open": [10, 18]},
 	"low_sun": {"use": [], "text": "LOW SUN JEWELERS", "color": "ffc27a", "look": "neon", "open": [11, 20]},

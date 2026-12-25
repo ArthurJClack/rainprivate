@@ -380,7 +380,7 @@ func _customers(s: Store, first: bool) -> void:
 	if b == null:
 		return
 	for l: Life in residents.out.values():
-		if l == s.clerk or l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT:
+		if l == s.clerk or l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT or l.pose == 2:
 			continue
 		if Residents.guards(l):
 			if s.gone < CALM and _guard(s, l, b, first):

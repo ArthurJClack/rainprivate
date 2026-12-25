@@ -97,6 +97,7 @@ var loads: Node = null
 var tempers: Node = null
 var dye: Node = null               # src/economy/dye.gd
 var cases: Node = null             # src/crime/cases.gd: glass cases
+var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var minds: Minds
 var residents: Residents
@@ -233,6 +234,11 @@ func _keep(p: Place) -> void:
 # --------------------------------------------------------------------------------------------------------------- hours, money
 func is_open(p: Place) -> bool:
 	return residents.open.has(p.room.door)
+
+
+## Somebody stands behind its counter and nobody is being robbed. Any machine.
+func staffed(p: Place) -> bool:
+	return holdup._staffed(holdup.stores[p.i])
 
 
 ## [from, to] it is open on that day of the week, [] = not at all.
@@ -451,6 +457,9 @@ func near(b: Body, p: Place) -> int:
 	var case: int = cases.near(b, p) if cases != null else 0
 	if case != 0:
 		return case
+	var desk: int = ward.near(b, p) if ward != null else 0
+	if desk != 0:
+		return desk
 	var drum: int = washers.near(b, p) if washers != null else 0
 	if drum != 0:
 		return drum
@@ -471,6 +480,8 @@ func handle(p: Place, w: int) -> Vector3:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
 		What.PAY: return p.room.spot(p.room.row.register)
+	if ward != null and w == ward.DESK and p.kind == ward.KIND:
+		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		return washers.where(p, w - int(washers.FIRST)) if w - int(washers.FIRST) < (washers.of(p) as Array).size() else p.room.at
 	if cases != null and w >= cases.FIRST:
@@ -479,6 +490,8 @@ func handle(p: Place, w: int) -> Vector3:
 
 
 func word(b: Body, p: Place, w: int) -> String:
+	if ward != null and w == ward.DESK and p.kind == ward.KIND:
+		return ward.word(b, p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		return washers.word(b, p, w - int(washers.FIRST))
 	if cases != null and w >= cases.FIRST:
@@ -550,6 +563,9 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	var peer := int(found)
 	if _work.has(peer) or _dials.has(peer):
+		return
+	if ward != null and w == ward.DESK and p.kind == ward.KIND:
+		ward.use(peer, b, p)
 		return
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		washers.use(peer, b, p, w - int(washers.FIRST))
@@ -1189,6 +1205,8 @@ func _place_near(at: Vector3) -> Place:
 
 func _hours_text(p: Place) -> String:
 	var h := hours(p, Clock.day() % 7)
+	if not h.is_empty() and float(h[1]) - float(h[0]) >= 23.9:
+		return "OPEN DAY AND NIGHT"
 	return "CLOSED TODAY" if h.is_empty() else "OPEN %s TO %s" % [Pockets._hour(h[0]), Pockets._hour(h[1])]
 
 

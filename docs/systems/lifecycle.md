@@ -16,6 +16,20 @@ plaster) and the doors with a sign up (`&"lives"`). Who a newcomer is follows fr
   they remember. They come home with a limp, a cast or a bandage by where they were hit (`Mark`), for `hurt.marks` days.
 - The dead are fetched the same way after somebody has come across them (`left.found`).
 
+## The hospital
+src/pop/ward.gd, numbers in data/pop/ward.json, test `ward`, pictures `res://tools/shots/ward.tscn`. MERCY POINT HOSPITAL (brand `mercy_point`) stands on
+lots a map names; its room is a kit like any shop's (`hospital`, piece `ward_bed`), and it never closes (`all_night.always` in data/pop/templates.json).
+- Whoever was sent to the hospital lies in a bed of the closest one while a player is near enough for its room to be there (`residents.lay`): still
+  `away`, mode OUT, on their back (`SLEEP`). Nobody near: they are GONE again. At `back` they get up and walk out of the door (`residents._up`). Shot at,
+  frightened or dragged out they are here again at once, and whoever dies there is dead for good.
+- `ward.ill` more people lie there who are only ill, picked when somebody first looks.
+- `lifecycle.taken(l, by)` says whose doing it was, saved in `people.ward`. That player within 5.5 m with their face showing is known again: they say
+  so, and press the button 5 s later (a report of an assault, with what they see). Money (bribe) or a threat stops that; a mask means they never know.
+- The desk (`ward.DESK`, by way of store_security.gd) heals for $25 and $2 a point, cash first, then the account. A bullet in the last 15
+  minutes, or a wanted face, and they call the police (`bullet`).
+- Players who go down get up outside the closest hospital (`combat.wakes`) with a bill of 6% of what is in the bank. A map without one: at its first spawn, as ever.
+- src/view/ward_view.gd lays blankets over whoever lies in the beds, and the nearest monitor beeps. It looks for itself, nothing is sent.
+
 ## Arrested
 - Whoever starts a fight (`tempers.rung`), draws a gun or kills somebody is wanted. An officer on foot near them has them
   put their hands up and takes them away; nobody near, there may be a knock on the door hours later (`jail.caught`).
@@ -42,5 +56,4 @@ plaster) and the doors with a sign up (`&"lives"`). Who a newcomer is follows fr
 - Nobody appears within 130 m of a player: they start at home, behind a door (`residents._appear`).
 
 ## Not in yet
-Nobody visits anybody in the hospital, the hospital and the jail are not places one can go to, and a visitor who stayed
-doesn't look for a job.
+Nobody visits anybody in the hospital, the jail is not a place one can go to, and a visitor who stayed doesn't look for a job.

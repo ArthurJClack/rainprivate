@@ -447,7 +447,9 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	var s := _size(piece)
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it
-		_out.solids.append([[s.z if swap else s.x, tall, s.x if swap else s.z], [snappedf(u * _m, 0.001), tall * 0.5, z]])
+		var only: Array = row.get("solid", [s.x, 0.0])         # how wide it is, where it isn't all of it
+		var mid := b * Vector3(float(only[1]), 0.0, 0.0)
+		_out.solids.append([[s.z if swap else float(only[0]), tall, float(only[0]) if swap else s.z], [snappedf((u + mid.x) * _m, 0.001), tall * 0.5, z + mid.z]])
 	if row.has("drum") and _out.kind == "laundry":      # the door of a machine: src/economy/washers.gd
 		var d := b * Vector3(0.0, float(row.drum[0]), float(row.drum[1]))
 		_out.drums.append([snappedf((u + d.x) * _m, 0.01), snappedf(d.y, 0.01), snappedf(z + d.z, 0.01), snappedf(turn * (_m if swap else 1.0), 0.001)])
@@ -462,7 +464,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	for l: Array in row.get("loot", []):
 		var at := b * Vector3(l[0], l[1], l[2])
 		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]] + ([snappedf(turn * (_m if swap else 1.0), 0.001)] if l[3] == "safe" else []))
-	for k: String in ["sit", "sleep"] if _out.kind == "home" else []:
+	for k: String in ["sit", "sleep"] if _out.kind == "home" else (["sleep"] if _out.kind == "hospital" else []):
 		if row.has(k):
 			var at := b * Vector3(row[k][0], 0.0, row[k][1])
 			var way: Array = []
@@ -629,7 +631,7 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 	var cols: Array = []
 	var deep := 0.0
 	while cols.size() < int(_kit.get("cols", 99)):
-		var p := _pick(list)
+		var p := String(_kit.lead) if cols.is_empty() and _kit.has("lead") else _pick(list)
 		var s := _size(p)
 		if u + s.z > u1:
 			p = ""
