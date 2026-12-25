@@ -130,7 +130,8 @@ void fragment() {
 				metal = lid;
 			}
 		}
-		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools, wnoise(spot * 0.31 + 31.0) + (wnoise(spot * 1.9 + 7.0) - 0.5) * 0.16));
+		low = max(low, smoothstep(0.82 - 0.2 * pools, 0.96 - 0.2 * pools,
+				wnoise(spot * 0.31 + 31.0) + (wnoise(spot * 1.3 + 7.0) - 0.5) * 0.34 + (wnoise(spot * 5.1) - 0.5) * 0.10));      // no two alike, ragged at the edge
 	}
 	
 	// Rain runs off along the curb, downhill, and takes a while to stop.

@@ -206,9 +206,9 @@ static func pool(x: float, z: float) -> float:
 	if full <= 0.0:
 		return 0.0
 	var edge := 0.82 - 0.2 * pools
-	x += offset.x
-	z += offset.y
-	return smoothstep(edge, edge + 0.14, noise(x * 0.31 + 31.0, z * 0.31 + 31.0) + (noise(x * 1.9 + 7.0, z * 1.9 + 7.0) - 0.5) * 0.16) * full * POOL_DEEP
+	var u := x + offset.x
+	var v := z + offset.y
+	return smoothstep(edge, edge + 0.14, noise(u * 0.31 + 31.0, v * 0.31 + 31.0) + (noise(u * 1.3 + 7.0, v * 1.3 + 7.0) - 0.5) * 0.34 + (noise(u * 5.1, v * 5.1) - 0.5) * 0.10) * full * POOL_DEEP
 
 
 ## wnoise in src/render/noise.gdshaderinc.

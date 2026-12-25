@@ -91,6 +91,11 @@ func sit(look: Dictionary, id: int, seat: int, w: float) -> void:
 	look.yaw = yaw + float(p.yaw)
 	look.tilt = Basis().slerp(xf.basis.orthonormalized() * Basis(Vector3.UP, -yaw), smoothstep(0.3, 0.9, w))
 	look.vel = Vector3.ZERO
+	look.goes = r.vel
+	look.click = Cars.CLICK
+	look.left = (p.at as Vector3).x < 0.0
+	if r.npc or r.mate and seat > 0:
+		look.belt = Cars.careful(r.id, seat)
 	look.room = float(Models.row(r.model).shape.height) - Models.floor_of(r.model) - 0.05
 	if seat > 0 and bool(look.aiming) and w >= 1.0:
 		look.side = signf((Models.seats(r.model)[seat] as Dictionary).at.x)

@@ -79,6 +79,7 @@ var sprays := false                # at the wheel with FIRE held: the cannon of 
 var gesture := 0                   # 1 to 4 as asked for, or what the phone in our hand makes of it
 var first_person := false
 var aiming := false
+var sat := 0.0                      # s they have sat still in a car: the belt goes on by itself (cars.gd belted)
 var spot := -1                     # the ladder or seat in use
 var stun := 0.0                    # s of recovering from a hard landing
 var task := Task.HANDLE            # Mode.BREAK: what we do to the car `ride`; way_t is how far that is
@@ -184,6 +185,11 @@ func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
+## Empty fists held up in front of the face: aiming with nothing in hand.
+func guards() -> bool:
+	return aiming and mode == Mode.GROUND and stun <= 0.0 and not arms.armed()
+
+
 ## Gun held up, down the sights or just after a shot: faces the camera and doesn't sprint.
 func ready_to_fire() -> bool:
 	return aiming or arms.raised > 0.0
@@ -241,6 +247,7 @@ func step(c: Cmd) -> void:
 	arms.eyes = first_person
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
 	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and (mode in [Mode.GROUND, Mode.AIR, Mode.COVER] or leans())
+	sat = minf(sat + DT, 9.0) if mode == Mode.RIDE and way_t >= 1.0 and not aiming else 0.0
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
 	if c.gesture in PHONE and (gesture != 0 or mode in [Mode.RIDE, Mode.AIR]):
 		gesture = PHONE[c.gesture]

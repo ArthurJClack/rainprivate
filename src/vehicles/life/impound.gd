@@ -55,6 +55,7 @@ func _tick(_dt: float) -> void:
 	if Clock.tick_count % 30 != 9:
 		return
 	var t0 := Cost.begin()
+	_turn += 1                         # once a round: counted by the car, some would never have their turn
 	for r: Cars.Row in cars.rows.values():
 		if r.life.has("bill"):
 			_watch(r)
@@ -75,7 +76,6 @@ func look(r: Cars.Row) -> void:
 		return
 	var p: Dictionary = Table.of("parking")
 	if not r.life.has("wrong"):
-		_turn += 1
 		if (_turn + r.id) % 3 != 0:
 			return
 		var why := wrong(r)

@@ -18,8 +18,17 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
   until whoever it is comes off, and then they get away from there.
 - Whoever comes down on a car leaves a dent there (`Jostle._lands`), and the glass suffers.
 - Under 4.4 m/s a bumper only makes people stagger.
-- A crash that stops the car by more than 17 m/s or so throws people out through the glass (`cars.crashed`, why `"glass"`). They start on the hood with the car's speed.
+- A crash that stops the car by more than 14 m/s throws whoever has no belt on out through the glass (`cars.crashed`, why `"loose"`), from 31 m/s on everybody
+  (`"glass"`). They start on the hood with the car's speed.
+- **Belts** go on by themselves after 4 s in the seat (`Body.sat`, `cars.belted(r, seat)`); leaning out with a gun takes them off again. 86 of 100 of the
+  city's drivers wear one, and every screen knows which (`Cars.careful`). `person.gd _hangs`: people lean out of bends and hang forward when it brakes.
 - `Hull.here` is this step's cars, set by cars.gd. Bodies read it, nobody else should need to.
+
+**Fists** (`Combat._punch`, numbers in `fists`)
+- Every third blow of a row is a hook: 1.6 times as hard, and the only one that makes anybody reel. Each screen counts them for itself, the same way.
+- Aiming with empty hands is a guard (`Body.guards()`): a quarter of a blow from the front gets through. The calmer of the city's people do that too.
+- A fist that would leave somebody less than 20 health knocks them out for 6 s instead (`out_cold`). After that they crawl. Those on the ground can be killed.
+- The head turns the way the fist came (`person.from_the_side()`), and whoever is out goes down like a sack.
 
 **People and things** (`src/actors/jostle.gd`, host only)
 - Sprinting into someone makes them stumble, from behind they go down, a jump is a tackle and takes both.

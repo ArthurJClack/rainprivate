@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -113,6 +113,72 @@ func _shove() -> void:
 	await _steps(30)
 	play.combat.stagger(id, Vector3(0, 0, 3.6), 0.6)
 	await _sheet("shove", [2, 7, 12, 18, 24, 32, 42, 60])
+
+
+func _pair() -> Array:
+	var id := _someone(AT, PI)
+	var by := _someone(AT + Vector3(0, 0, 0.85), 0.0)
+	who = play.players.strays[id]
+	eye = Vector3(3.9, 1.5, 0.5)
+	await _steps(30)
+	return [id, by]
+
+
+## The hook, and what it does to somebody who has had enough.
+func _fists() -> void:
+	var p: Array = await _pair()
+	var row: Dictionary = play.combat.Guns.row("fists")
+	for i in 2:
+		play.combat._swing(p[1], play.players.strays[p[1]], row, Clock.tick_count, false)
+		await _steps(26)
+	(play.players.strays[p[0]] as Body).put(AT)
+	await _steps(4)
+	play.combat.wounds[p[0]].health = 30.0
+	play.combat._swing(p[1], play.players.strays[p[1]], row, Clock.tick_count, false)
+	await _sheet("fists", [2, 7, 12, 18, 26, 36, 60, 140])
+
+
+func _guard() -> void:
+	var p: Array = await _pair()
+	play.strays.lead(p[0], func(b: Body) -> Cmd:
+		var c := Cmd.new()
+		c.yaw = b.yaw
+		c.buttons = Cmd.B.AIM
+		return c, Callable())
+	await _steps(20)
+	play.combat._swing(p[1], play.players.strays[p[1]], play.combat.Guns.row("fists"), Clock.tick_count, false)
+	await _sheet("guard", [0, 4, 8, 12, 16, 22, 30, 50])
+
+
+## Into the back of a truck with the belt on.
+func _belt() -> void:
+	var r: Cars.Row = play.cars.add("plover", 2, AT + Vector3(0, 0.45, 9), 0.0)
+	r.keep = true
+	var wall: Cars.Row = play.cars.add("packmule", 1, AT + Vector3(0, 0.6, -4), PI * 0.5)
+	wall.keep = true
+	await _steps(30)
+	me.put(r.at + Vector3(-1.6, 0.0, 0.0))
+	await _steps(5)
+	me._get_in(r.id, 0, 1.0)
+	await _steps(20)
+	for q: Object in play.people.shown.values():
+		q.set(&"_sat", 9.0)
+	who = me
+	eye = Vector3(-1.5, 0.75, -1.3)
+	(play.fleet.near[r.id] as Node3D).visible = false        # nobody could see it through the glass
+	play.hud.visible = false
+	r.car.wake()
+	r.car.linear_velocity = Vector3(0, 0, -12.0)
+	for i in 120:
+		await _steps(1)
+		var was := r.vel
+		await _steps(1)
+		if (r.vel - was).length() > 1.5 and i > 5:
+			break
+	await _sheet("belt", [0, 3, 6, 9, 14, 20, 30, 60])
+	play.hud.visible = true
+	play.cars.remove(r.id)
+	play.cars.remove(wall.id)
 
 
 func _tackle() -> void:

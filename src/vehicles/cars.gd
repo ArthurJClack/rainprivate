@@ -46,7 +46,10 @@ const BOOT := 16                   # and another: the trunk stands open
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
 const Hull := preload("res://src/vehicles/hull.gd")
-const EJECT := 17.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const EJECT := 14.0                # m/s lost at once, head on, that no steering wheel holds anyone back from
+const BELT := 31.0                 # and that no belt does
+const CLICK := 4.0                 # s after sitting down until it is on. Leaning out with a gun takes it off
+const CAREFUL := 86                # of a hundred of the city's drivers wear one
 const OFF := 9.0                    # m/s more than the bike had that somebody who comes off it can have
 const OFTEN := 3                   # ticks between shares
 
@@ -113,6 +116,7 @@ class Row:
 		return Transform3D(Basis(q), at)
 
 var world: Origin
+var _level: Array[Row] = []        # put down flat, waiting for the ground under them
 var players: Players
 var rows: Dictionary = {}          # id -> Row
 var about: Dictionary = {}         # those of them that matter here and now: within WIDE of a player, or on their way
@@ -634,6 +638,10 @@ func _near(dt: float) -> void:
 			_keep(r)
 	if wanted:
 		_make_closest(eyes)
+	if not _level.is_empty():
+		var r: Row = _level.pop_front()
+		if r.car != null and not _lie(r):
+			_level.append(r)
 	for r: Row in near_:
 		r.fresh += dt
 	_drift(dt)
@@ -681,7 +689,42 @@ func _drift(dt: float) -> void:
 			r.moved = 0.0
 
 
+## Host: whoever was put down flat stands as the ground does, before anyone sees a wheel in it and another in the air.
+## One that has ever driven or settled is never this level. False: ask again later.
+func _lie(r: Row) -> bool:
+	if not Net.is_host() or r.npc or r.pilot != null or r.trip != null or Models.bare(r.model) or absf(r.q.x) + absf(r.q.z) > 1e-6:
+		return true
+	var s: Dictionary = Models.row(r.model).shape
+	var b := Basis(r.q)
+	var at := world.from_world(r.at.x, r.at.y, r.at.z)
+	var low := at.y - float(s.ride)
+	var space := world.get_world_3d().direct_space_state
+	var g := PackedVector3Array()
+	for k: Vector3 in [Vector3(0, 0, -1.3), Vector3(0, 0, 1.3), Vector3(-0.3, 0, 0), Vector3(0.3, 0, 0)]:
+		var p := at + b * Vector3(k.x * float(s.width), 0, k.z)
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, low + 0.9, p.z), Vector3(p.x, low - 0.9, p.z), 1))
+		if h.is_empty():
+			return false               # the street isn't there yet
+		if not h.collider is StaticBody3D:
+			return true
+		g.append(h.position)
+	var up := (g[1] - g[0]).cross(g[3] - g[2]).normalized()
+	if up.y < 0.95 or up.y > 0.999999 and absf((g[0].y + g[1].y) * 0.5 - low) < 0.01:
+		return true
+	r.q = (Quaternion(Vector3.UP, up) * r.q).normalized()
+	at.y = (g[0].y + g[1].y) * 0.5
+	at += up * float(s.ride)
+	r.at.y = at.y                      # the floating origin does not move up and down
+	if r.car != null:
+		r.car.put(Transform3D(Basis(r.q), at))
+		r.car.asleep = true
+	_keep(r)
+	return true
+
+
 func _make(r: Row) -> void:
+	if not _lie(r):
+		_level.append(r)
 	var c: Car
 	if Models.bike(r.model):
 		var b := Bike.new()
@@ -1315,7 +1358,19 @@ func crashed(r: Row, l: Vector3) -> void:
 	if dv < EJECT or l.z < dv * 0.75 or r.pilot != null or r.riders.is_empty() and not r.npc:
 		return
 	var before := r.vel - Basis(r.q) * l
-	_threw(r, "glass", before * 0.6 + Vector3.UP * 2.2)
+	_threw(r, "glass" if dv >= BELT else "loose", before * 0.6 + Vector3.UP * 2.2)
+
+
+## Host: is there a belt on whoever sits there? Of the city's own drivers every screen knows.
+func belted(r: Row, seat: int) -> bool:
+	if Models.bike(r.model):
+		return false
+	var b: Body = players.bodies.get(int(r.riders.get(seat, 0)))
+	return b.sat >= CLICK if b != null else careful(r.id, seat)
+
+
+static func careful(id: int, seat: int) -> bool:
+	return posmod(hash([id, seat]), 100) < CAREFUL
 
 
 func _claims_off(from: int, d: Array) -> void:
@@ -1323,7 +1378,7 @@ func _claims_off(from: int, d: Array) -> void:
 		return
 	var r: Row = rows.get(d[0])
 	var vel: Vector3 = d[2]
-	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and String(d[1]) != "glass" or not vel.is_finite() or vel.length() > r.fastest + OFF:
+	if r == null or int(r.riders.get(0, 0)) != from or not Models.bike(r.model) and not String(d[1]) in ["glass", "loose"] or not vel.is_finite() or vel.length() > r.fastest + OFF:
 		refused += 1
 		return
 	if r.car is Bike:
@@ -1331,11 +1386,16 @@ func _claims_off(from: int, d: Array) -> void:
 	_off_with(r, String(d[1]), vel)
 
 
-## Host: everyone who was on it.
+## Host: everyone who was on it. why "loose": through the glass, but only those without a belt.
 func _off_with(r: Row, why: String, vel: Vector3) -> void:
+	var held := why == "loose"
+	if held:
+		why = "glass"
 	for seat: int in r.riders.keys():
+		if held and belted(r, seat):
+			continue
 		came_off.emit(r, int(r.riders[seat]), vel, why)
-	if r.npc:
+	if r.npc and not (held and belted(r, 0)):
 		var was := r.vel
 		r.vel = vel
 		bail(r)
