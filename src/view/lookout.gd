@@ -13,6 +13,7 @@ const Runs := preload("res://src/smuggling/runs.gd")
 const Crew := preload("res://src/crew/crew.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Streets := preload("res://src/roads/streets.gd")
+const Guide := preload("res://src/roads/guide.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Chart := preload("res://src/ui/chart.gd")
 const Look := preload("res://src/ui/look.gd")
@@ -38,6 +39,8 @@ var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
 var turns: Array = []              # src/roads/streets.gd turns()
+var guide := Guide.new()           # says the turns
+var limit := 0.0                   # m/s allowed on the road under us
 var cameras: Cameras = null
 var life: Node = null              # src/vehicles/life/life.gd: where to get gas, when it runs low
 var _style := "fast"
@@ -60,6 +63,7 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	if _slow <= 0.0:
 		_slow = 0.5
 		street = Streets.street(town.graph, me.at()) if town != null else ""
+		limit = Guide.limit(town.graph, me.at()) if town != null and me.mode == Body.Mode.RIDE else 0.0
 	_look(eye)
 	marks.clear()
 	if police != null and int(police.me.heat) > 0 and float(police.me.r) > 0.0:
@@ -139,6 +143,7 @@ func _find_way(delta: float, me: Body) -> bool:
 		way = PackedVector3Array()
 		turns = []
 		_goal = Vector3.INF
+		guide.start(town.graph if town != null else null, way, Vector3.ZERO, false)
 		return true
 	if crew != null and to == crew.own() and Vector2(at.x - to.x, at.z - to.z).length() < 12.0:
 		crew.put(Vector3.INF)          # there
@@ -150,11 +155,15 @@ func _find_way(delta: float, me: Body) -> bool:
 	if to.distance_to(_goal) < 5.0 and p.x < OFF and _style == String(Settings.value("map/route")):
 		return false
 	_wait = 1.0
+	var again := to.distance_to(_goal) < 5.0
 	_goal = to
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
 	var style := String(Settings.value("map/route"))
 	way = Streets.way(town.graph, at, to, -Basis(r.q).z if r != null else Vector3.ZERO, &"car" if style == "fast" else StringName("map_" + style), _profile(style))
 	turns = Streets.turns(town.graph, way)
+	var going := (r.vel if r.vel.length() > 1.5 else -Basis(r.q).z) * Vector3(1, 0, 1) if r != null else Vector3.ZERO
+	guide.aim(to)
+	guide.start(town.graph, way, going, again)
 	_style = style
 	left = Streets.progress(way, at).y if way.size() > 1 else at.distance_to(to)
 	return true
