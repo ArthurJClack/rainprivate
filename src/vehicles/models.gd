@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every car there is (data/cars.json) and its physics (data/car_specs/), everything on two wheels (data/bikes.json, whose
-## physics src/vehicles/bike/spec.gd makes), and where seats and doors are. The number of a model is its place in the file,
-## bikes count from 100: it goes over the network, so rows are only ever appended.
+## physics src/vehicles/bike/spec.gd makes), trailers (data/trailers.json, src/vehicles/towing/spec.gd), and where seats and doors are. The number of a model is its place in the file,
+## bikes count from 100, trailers from 180: it goes over the network, so rows are only ever appended.
 ##
 ## Points are in the car's own space: x right, y up, minus z forward, zero in the middle of the wheelbase, `ride` above
 ## the road.
@@ -10,13 +10,17 @@ const BURNT := 255                 # the color of a car that was on fire
 const PATH := "res://data/cars.json"
 const BIKES := "res://data/bikes.json"
 const BikeSpec := preload("res://src/vehicles/bike/spec.gd")
+const TOWED := "res://data/trailers.json"
+const TrailerSpec := preload("res://src/vehicles/towing/spec.gd")
 const TWO := 100                    # the number of the first bike
+const BEHIND := 180                 # and of the first trailer
 const HIP := 0.24                  # m from the floor to the hips of someone sitting
 const CLEAR := {"pickup": 0.42, "suv": 0.36, "van": 0.30}      # m under the sills
 
 static var rows: Dictionary = {}
 static var _ids: PackedStringArray = []
 static var _bikes: PackedStringArray = []
+static var _trailers: PackedStringArray = []
 static var _specs: Dictionary = {}
 static var _seats: Dictionary = {}
 
@@ -34,6 +38,10 @@ static func prepare() -> void:
 		var s: Dictionary = two[id].shape
 		s.merge({"doors": [], "cowl": [float(s.bars[0]), s.belt], "deck": [float(s.seat[0]), s.belt], "roof": [float(s.bars[0]), float(s.seat[0])]})
 	rows.merge(two)
+	var towed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TOWED))
+	towed.erase("_schema")
+	_trailers = PackedStringArray(towed.keys())
+	rows.merge(towed)
 
 
 ## The cars.
@@ -51,16 +59,34 @@ static func bike(id: String) -> bool:
 	return bikes().has(id)
 
 
+static func trailers() -> PackedStringArray:
+	prepare()
+	return _trailers
+
+
+static func trailer(id: String) -> bool:
+	return trailers().has(id)
+
+
+## Has none of a car's doors, glass, dents and lids: a bike or a trailer.
+static func bare(id: String) -> bool:
+	return bike(id) or trailer(id)
+
+
 ## One that is pedaled, or as good as: no key, no engine.
 static func pedal(id: String) -> bool:
 	return bike(id) and int(row(id).bike.get("plate", 1)) == 0
 
 
 static func number(id: String) -> int:
+	if trailer(id):
+		return BEHIND + _trailers.find(id)
 	return TWO + _bikes.find(id) if bike(id) else ids().find(id)
 
 
 static func id_of(n: int) -> String:
+	if n >= BEHIND and n < BEHIND + trailers().size():
+		return _trailers[n - BEHIND]
 	if n >= TWO and n < TWO + bikes().size():
 		return _bikes[n - TWO]
 	return _ids[n] if n >= 0 and n < ids().size() else _ids[0]
@@ -73,7 +99,7 @@ static func row(id: String) -> Dictionary:
 
 static func spec(id: String) -> Dictionary:
 	if not _specs.has(id):
-		_specs[id] = BikeSpec.build(row(id)) if bike(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
+		_specs[id] = BikeSpec.build(row(id)) if bike(id) else TrailerSpec.build(row(id)) if trailer(id) else JSON.parse_string(FileAccess.get_file_as_string("res://data/car_specs/%s.json" % id))
 	return _specs[id]
 
 
@@ -117,6 +143,9 @@ static func seats(id: String) -> Array:
 	var s: Dictionary = r.shape
 	if bike(id):
 		_seats[id] = _saddle(r)
+		return _seats[id]
+	if trailer(id):                    # nobody ever sits there: where one would stand to hitch it
+		_seats[id] = [{"at": Vector3.ZERO, "out": Vector3(-0.9, -float(s.ride), float(s.nose)), "door": 0, "side": -1}]
 		return _seats[id]
 	var d: Array = s.doors
 	var y := floor_of(id) - float(s.ride)

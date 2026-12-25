@@ -22,6 +22,8 @@ const Handling := preload("res://src/vehicles/handling.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cells := preload("res://src/world/cells.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Trailer := preload("res://src/vehicles/towing/trailer.gd")
+const Towing := preload("res://src/vehicles/towing/towing.gd")
 const Bumps := preload("res://src/vehicles/bumps.gd")
 const Bodywork := preload("res://src/vehicles/bodywork.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
@@ -98,6 +100,10 @@ class Row:
 	var facts: Dictionary = {}     # what everybody may know of that: {app, jam (Clock.play_s), found: [[hide, pulls left], ...]}
 	var life: Dictionary = {}      # tint, plate, dirt, what is in the glovebox: src/vehicles/life/life.gd. Guests: what can be seen of it
 	var close := 0.0               # 0 shown a moment in the past .. 1 where it is now
+	var tows := 0                  # the car or trailer behind it, on a ball or a strap: src/vehicles/towing/towing.gd
+	var decked := 0                # and the one that stands on it
+	var ramp := false              # its ramps are down: something is on its way up or off it
+	var pulled: RefCounted = null  # Towing.Link: what it hangs on itself, or null
 	var firm := 1.0                # how tightly it follows; 0 just after it was loose
 
 	func xf() -> Transform3D:
@@ -113,6 +119,7 @@ var near_: Array = []              # rows with a car
 var refused := 0                   # host: packets nobody believed
 var bumps := Bumps.new()
 var bodywork := Bodywork.new()
+var towing := Towing.new()
 var flood: RefCounted = load("res://src/vehicles/flood.gd").new()      # in the water
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _all: Array = []                # rows still to be looked at in this round of _near()
@@ -135,6 +142,7 @@ func _ready() -> void:
 	Net.calls.on(&"came_off", _claims_off, true)
 	bumps.setup(self)
 	bodywork.setup(self)
+	towing.setup(self)
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Body).rides = self)
 	for b: Body in players.bodies.values():
 		b.rides = self
@@ -160,6 +168,7 @@ func _exit_tree() -> void:
 			_keep(rows[id])
 			(rows[id] as Row).pilot = null
 			Game.cars.drop(id)
+	towing.close()
 
 
 # ------------------------------------------------------------------------------------------------------------ the list
@@ -167,6 +176,7 @@ func _exit_tree() -> void:
 func _open() -> void:
 	var st := Game.state
 	var have: Array = st.entities.of_kind(Ids.Kind.CAR)
+	var tied: Dictionary = {}
 	for id: int in have:
 		var s: Dictionary = st.entities.section(id, &"car")
 		if not Models.rows.has(String(s.get("model", ""))):
@@ -193,13 +203,19 @@ func _open() -> void:
 			r.shape = Dents.new(r.model)
 			if not r.shape.restore(s.dents):
 				r.shape = null
+		if s.get("tow") is Array and not (s.tow as Array).is_empty():
+			tied[id] = s.tow
 		_add(r)
+	towing.open(tied)
 	if have.is_empty() or bool(st.props.get("park", false)):
 		st.props.erase("park")
 		_park()
 	if not bool(st.props.get("bikes", false)):
 		st.props["bikes"] = true
 		_park_bikes()
+	if not bool(st.props.get("trailers", false)):
+		st.props["trailers"] = true
+		_park_trailers()
 
 
 func _park() -> void:
@@ -253,6 +269,31 @@ func _park_bikes() -> void:
 		r.whose = true
 		_keep(r)
 		parked.emit(r)
+
+
+## Trailers somebody left at a curb, with what pulls them long gone. A world from before there were any gets them too.
+func _park_trailers() -> void:
+	var rng := Game.state.rng.stream("trailers")
+	var spots: Array = players.spots.data.get("parking", []).duplicate()
+	var taken := PackedVector2Array()
+	for r: Row in rows.values():
+		taken.append(Vector2(r.at.x, r.at.z))
+	for id: String in Models.trailers():
+		for n in mini(int(Models.row(id).trailer.stands), ceili(spots.size() / 60.0)):
+			for k in 12:
+				if spots.is_empty():
+					return
+				var p: Dictionary = spots.pop_at(rng.randi() % spots.size())
+				var here := Vector2(float(p.x), float(p.z))
+				var full := false
+				for t in taken:
+					full = full or t.distance_squared_to(here) < 64.0
+				if full:
+					continue
+				taken.append(here)
+				var side := 1.0 if absf(float(p.yaw)) < 1.0 else -1.0
+				add(id, rng.randi() % 16, Vector3(here.x + side * (1.0 - float(Models.row(id).shape.width) * 0.5), float(p.y), here.y), float(p.yaw))
+				break
 
 
 ## Host: a new car standing on the road at `at`.
@@ -338,7 +379,7 @@ func _keep(r: Row) -> void:
 	if Game.state == null or not Game.state.entities.has(r.id):
 		return
 	var s := Game.state.entities.section(r.id, &"car")
-	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "theft": r.theft, "life": r.life, "state": r.kept, "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
+	s.merge({"model": r.model, "color": r.color, "x": r.at.x, "y": r.at.y, "z": r.at.z, "q": r.q, "used": r.used, "sec": r.sec, "owner": r.owner, "whose": r.whose, "theft": r.theft, "life": r.life, "state": r.kept, "tow": towing.save_of(r.id), "dents": r.shape.bytes() if r.shape != null else PackedByteArray()}, true)
 	Game.state.entities.move(r.id, Cells.at(r.at.x, r.at.z))
 
 
@@ -465,12 +506,15 @@ func _physics_process(dt: float) -> void:
 	bumps.step(dt)
 	bodywork.step(dt)
 	for r: Row in near_:
+		if r.pulled != null and r.pulled.kind == Towing.DECK:
+			continue                   # it goes where the truck goes
 		_run(r, dt)
 		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
 			r.car.draft = _wake(r)
 		r.fastest = maxf(r.vel.length(), r.fastest - dt * 12.0)
 		if r.at.y < 7.0:
 			flood.call(&"step", r, world.offset_x, world.offset_z, dt, players.bodies)
+	towing.step(dt)
 	if _mine != 0:
 		_drive(dt)
 	if Net.is_host():
@@ -504,7 +548,7 @@ func _seats() -> void:
 		if r.windows & PRIED and not pulled.has(r.id):
 			r.windows &= ~PRIED
 	for r: Row in near_:
-		if r.far and int(r.riders.get(0, 0)) in [0, Net.my_peer()]:
+		if r.far and towing.driver(r) in [0, Net.my_peer()]:
 			r.far = false              # they got out: ours again, from where they left it
 			if r.id != _mine:
 				r.car.driven = false
@@ -635,6 +679,10 @@ func _make(r: Row) -> void:
 		b.setup_row(Models.row(r.model), Ids.number_of(r.id))
 		b.threw.connect(func(why: String, vel: Vector3) -> void: _threw(r, why, vel))
 		c = b
+	elif Models.trailer(r.model):
+		var t := Trailer.new()
+		t.setup_row(Models.row(r.model), Ids.number_of(r.id))
+		c = t
 	elif Models.row(r.model).has("electric"):
 		var e := Electric.new()
 		e.setup_row(Models.row(r.model), Models.spec(r.model), Ids.number_of(r.id))
@@ -642,7 +690,7 @@ func _make(r: Row) -> void:
 	else:
 		c = Car.new()
 		c.setup(Models.spec(r.model), Ids.number_of(r.id))
-	if not Models.bike(r.model):
+	if not Models.bare(r.model):
 		c.fit_box(r.model)
 	c.name = "Car%d" % Ids.number_of(r.id)
 	c.manual_mode = bool(Models.row(r.model).get("manual_mode", false))
@@ -681,6 +729,12 @@ func _drop_car(r: Row) -> void:
 
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
+	if r.pulled != null and r.id != _mine:
+		if r.pulled.kind == Towing.DECK:
+			return false
+		var h: Row = towing.head(r)    # whoever drives the one in front has all of it
+		if h != r:
+			return h.id == _mine or Net.is_host() and not r.far and r.trip == null and h.trip == null
 	return r.id == _mine or (Net.is_host() and not r.far and r.trip == null)
 
 
@@ -850,6 +904,10 @@ func _drive(dt: float) -> void:
 	r.look = look(r)
 	if not Net.is_host() and _step % 2 == 0:
 		Net.quick.send(&"drive", pack(r))
+		for b: Row in towing.train(r):
+			if b.car != null and not b.car.freeze:
+				b.look = look(b)
+				Net.quick.send(&"drive", pack(b))
 
 
 ## A press at the wheel: gear_up, gear_down, lights, left, right, hazards, engine, window.
@@ -896,7 +954,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if b.size() != PACKET or not Net.is_host():
 		return
 	var r: Row = rows.get(b.decode_s64(0))
-	if r == null or int(r.riders.get(0, 0)) != from:
+	if r == null or towing.driver(r) != from or r.pulled != null and r.pulled.kind == Towing.DECK:
 		return
 	var at := Vector3(b.decode_float(8), b.decode_float(12), b.decode_float(16))
 	var vel := Vector3(b.decode_half(20), b.decode_half(22), b.decode_half(24))
@@ -939,6 +997,8 @@ func _share(_dt: float) -> void:
 	for r: Row in near_:
 		if r.trip != null or not Game.cars.has(r.id):
 			continue
+		if r.pulled != null and r.pulled.kind == Towing.DECK and Clock.tick_count % (OFTEN * 10) != 0:
+			continue                   # who sees it up close knows what it stands on
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
 			x[18 + s] = int(r.riders.get(s, NPC if r.npc and s == 0 or r.mate and s == 1 else 0))
@@ -1003,7 +1063,7 @@ func put(r: Row, at: Vector3, q: Quaternion) -> void:
 	r.vel = Vector3.ZERO
 	r.fresh = 0.0                      # what they still say from the old place isn't believed
 	if r.far:
-		Net.calls.send(&"car_back", [r.id, at, q], int(r.riders.get(0, 0)))
+		Net.calls.send(&"car_back", [r.id, at, q], towing.driver(r))
 	elif r.car != null:
 		r.car.put(Transform3D(Basis(q), world.from_world(at.x, at.y, at.z)))
 
@@ -1011,7 +1071,7 @@ func put(r: Row, at: Vector3, q: Quaternion) -> void:
 ## The host says our car is somewhere else.
 func _put_back(_from: int, d: Array) -> void:
 	var r: Row = rows.get(d[0])
-	if r == null or r.id != _mine or r.car == null:
+	if r == null or not ours(r) or r.car == null:
 		return
 	var at: Vector3 = d[1]
 	r.car.put(Transform3D(Basis(d[2] as Quaternion), world.from_world(at.x, at.y, at.z)))
@@ -1023,6 +1083,8 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 	var best := {}
 	var least := REACH
 	for r: Row in near_:
+		if Models.trailer(r.model) or r.pulled != null and r.pulled.kind == Towing.DECK:
+			continue
 		if r.at.distance_squared_to(at) > 30.0 or r.vel.length() > 3.0 or Basis(r.q).y.y < 0.5 and not Models.bike(r.model):
 			continue
 		var list := Models.seats(r.model)
@@ -1153,7 +1215,7 @@ func _break(r: Row, door: int) -> void:
 
 func vacant(id: int, seat: int) -> bool:
 	var r: Row = rows.get(id)
-	return r != null and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null) and not (seat == 1 and r.mate)
+	return r != null and not Models.trailer(r.model) and (r.pulled == null or r.pulled.kind != Towing.DECK) and seat < Models.seats(r.model).size() and int(r.riders.get(seat, 0)) == 0 and not r.npc and (seat != 0 or r.pilot == null) and not (seat == 1 and r.mate)
 
 
 ## Someone on their way in or out: w 0 beside the door .. 1 seated. World.

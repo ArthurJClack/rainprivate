@@ -220,7 +220,8 @@ func _guest() -> void:
 		raw.throttle = 0.0
 		raw.handbrake = 1.0            # the brake would back it up again
 		var far := r.at.distance_to(from)
-		await _wait(3.0)
+		await _until(func() -> bool: return r.vel.length() < 0.05, 14.0)      # rolling on, the host's moment is another one
+		await _wait(1.0)
 		if far < 5.0:
 			out.fail += "slow (%.1f m, gear %s) " % [far, r.look]
 		out.drove = r.at.distance_to(from)

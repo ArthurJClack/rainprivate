@@ -233,7 +233,7 @@ func _touched(r: Cars.Row, what: String, b: Body) -> void:
 			minds.deed("car_break_in", w.by, b.at(), float(table.smash_loud))
 			_sound(w)
 			_bite(r, b)
-		"immobilizer": _sound(w)
+		"immobilizer", "tow": _sound(w)     # it feels being tilted too
 		"start":
 			if b.keys.has(r.id):
 				w.alarm = minf(w.alarm, 0.0)

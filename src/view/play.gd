@@ -75,6 +75,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Drive := preload("res://src/view/drive.gd")
 const Feel := preload("res://src/view/feel.gd")
 const Fleet := preload("res://src/view/fleet.gd")
+const TowView := preload("res://src/view/tow_view.gd")
 const Voices := preload("res://src/view/voices.gd")
 const Chase := preload("res://src/view/chase.gd")
 const Replay := preload("res://src/core/replay.gd")
@@ -108,6 +109,7 @@ var cars: Cars
 var drive := Drive.new()
 var feel := Feel.new()
 var fleet: Fleet
+var tows: TowView
 var props: Props
 var things: Things
 var scrap: Scrap                   # what came off cars
@@ -217,6 +219,11 @@ func _ready() -> void:
 		fleet.voices = Voices.new()
 		add_child(fleet.voices)
 	world.add_child(fleet)
+	tows = TowView.new()
+	tows.world = world
+	tows.cars = cars
+	tows.fleet = fleet
+	world.add_child(tows)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -498,6 +505,7 @@ func _process(delta: float) -> void:
 		signals.update()
 	fleet.first = riding and first
 	fleet.update(delta, cam)
+	tows.update(delta, cam.global_position)
 	if security != null:
 		locks.update(delta)
 	beacons.update(delta, cam.position)
@@ -526,7 +534,7 @@ func _process(delta: float) -> void:
 		if not _riding:
 			chase.start(controls, xf.basis.get_euler().y)
 		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
-		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"))
+		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"), cars.towing.tail(r))
 	else:
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first)
 	_riding = riding

@@ -107,7 +107,7 @@ static func spots(model: String) -> Array:
 	if _where.has(model):
 		return _where[model]
 	var out: Array = []
-	if Models.bike(model):
+	if Models.bare(model):
 		out.append(Transform3D(Basis(Vector3.RIGHT, -0.35), Table.tail(model)))
 	else:
 		for p: Vector3 in CarMesh.plates(model):
@@ -127,7 +127,7 @@ func update(eye: Vector3, night: bool) -> void:
 		if d > FAR:
 			continue
 		_dress(r)
-		if Models.pedal(r.model) or Dossier.bare.has(r.id) or Models.bike(r.model):
+		if Models.pedal(r.model) or Dossier.bare.has(r.id) or Models.bare(r.model):
 			continue
 		var xf := fleet.drawn(r.id)
 		var list := spots(r.model)
