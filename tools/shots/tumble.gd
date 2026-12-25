@@ -3,7 +3,7 @@ extends "res://tools/shots/chases.gd"
 ## eight moments, build/shots/tumble_<name>.png.
 
 const Jostle := preload("res://src/actors/jostle.gd")
-const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard"]
+const SETS := ["hood", "roof", "shove", "tackle", "crate", "shot", "drop", "glass", "drag", "limp", "trunk", "view", "up", "cling", "splat", "crawl", "fists", "guard", "belt"]
 const HALF := Vector2i(640, 360)
 
 var cam := Camera3D.new()
@@ -148,6 +148,37 @@ func _guard() -> void:
 	await _steps(20)
 	play.combat._swing(p[1], play.players.strays[p[1]], play.combat.Guns.row("fists"), Clock.tick_count, false)
 	await _sheet("guard", [0, 4, 8, 12, 16, 22, 30, 50])
+
+
+## Into the back of a truck with the belt on.
+func _belt() -> void:
+	var r: Cars.Row = play.cars.add("plover", 2, AT + Vector3(0, 0.45, 9), 0.0)
+	r.keep = true
+	var wall: Cars.Row = play.cars.add("packmule", 1, AT + Vector3(0, 0.6, -4), PI * 0.5)
+	wall.keep = true
+	await _steps(30)
+	me.put(r.at + Vector3(-1.6, 0.0, 0.0))
+	await _steps(5)
+	me._get_in(r.id, 0, 1.0)
+	await _steps(20)
+	for q: Object in play.people.shown.values():
+		q.set(&"_sat", 9.0)
+	who = me
+	eye = Vector3(-1.5, 0.75, -1.3)
+	(play.fleet.near[r.id] as Node3D).visible = false        # nobody could see it through the glass
+	play.hud.visible = false
+	r.car.wake()
+	r.car.linear_velocity = Vector3(0, 0, -12.0)
+	for i in 120:
+		await _steps(1)
+		var was := r.vel
+		await _steps(1)
+		if (r.vel - was).length() > 1.5 and i > 5:
+			break
+	await _sheet("belt", [0, 3, 6, 9, 14, 20, 30, 60])
+	play.hud.visible = true
+	play.cars.remove(r.id)
+	play.cars.remove(wall.id)
 
 
 func _tackle() -> void:

@@ -352,7 +352,7 @@ func _fists() -> void:
 
 func _through_glass() -> void:
 	var me := players.mine()
-	for t: Array in [[21.0, true], [11.0, false]]:
+	for t: Array in [[21.0, true, 20], [11.0, false, 20], [21.0, false, 260]]:       # m/s, thrown out, steps they sat there: 4 s and the belt is on
 		me.put(Vector3(116, 0.05, 20))
 		me.velocity = Vector3.ZERO
 		_box(Vector3(120, 1.5, -20.0), Vector3(8, 3, 2))
@@ -360,7 +360,8 @@ func _through_glass() -> void:
 		await _steps(14)
 		combat.nurse(Players.id_of(Net.my_peer()))
 		me._get_in(r.id, 0, 0.99)
-		await _steps(20)
+		await _steps(int(t[2]))
+		check(cars.belted(r, 0) == (int(t[2]) > 240), "the belt is on after a while")
 		check(me.mode == M.RIDE and int(r.riders.get(0, 0)) == Net.my_peer(), "at the wheel")
 		_look_at(me)
 		r.car.drivetrain.gear = 0
@@ -371,7 +372,7 @@ func _through_glass() -> void:
 			if me.mode == M.DOWN:
 				most = maxf(most, me.velocity.length())
 		note("a wall at %.0f m/s: %s, thrown at %.1f m/s, health %.0f" % [t[0], seen.map(func(m: int) -> String: return M.keys()[m]), most, combat.wounds[Players.id_of(Net.my_peer())].health])
-		check(seen.has(M.DOWN) == bool(t[1]), "a wall at %.0f m/s %s" % [t[0], "throws the driver out" if t[1] else "doesn't"])
+		check(seen.has(M.DOWN) == bool(t[1]), "a wall at %.0f m/s %s, belt %s" % [t[0], "throws the driver out" if t[1] else "doesn't", "on" if int(t[2]) > 240 else "off"])
 		if bool(t[1]):
 			check(me.at().z > -19.5 and me.mode != M.RIDE, "and not through the wall (%s)" % me.at())
 		if me.mode == M.RIDE:
