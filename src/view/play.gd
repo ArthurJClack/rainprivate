@@ -57,6 +57,7 @@ const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const AtmView := preload("res://src/view/atm_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
@@ -149,6 +150,8 @@ var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
+var cash: Node = null              # cash machines and money on the ground
+var atms: AtmView = null
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
 var cargo := CargoView.new()
@@ -257,6 +260,13 @@ func _ready() -> void:
 		burglary.noted.connect(hud.story.note)
 	if vault != null:
 		vault.noted.connect(hud.story.note)
+	if cash != null:
+		cash.noted.connect(hud.story.note)
+		atms = AtmView.new()
+		atms.world = world
+		atms.cash = cash
+		atms.left = left
+		world.add_child(atms)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -544,6 +554,8 @@ func _process(delta: float) -> void:
 	var p := me.at()
 	if shop_signs != null:
 		shop_signs.update(delta, p)
+	if atms != null:
+		atms.update(delta, p)
 	_tell_map(delta, me)
 	if phone != null:
 		_hold_phone(delta, me)
@@ -978,6 +990,10 @@ func _doing(me: Body) -> Dictionary:
 		add.call("panel", theirs and burglary.state(in_) != null and int(burglary.state(in_).alarm) == Burglary.A.COUNTS)
 		add.call("burglar", theirs)
 		add.call("swag", not burglary.mine.is_empty() and not theirs)
+	if cash != null and ground:
+		var there: int = cash.near(me)
+		add.call("atm", there > 0 and there < cash.MONEY)
+		add.call("rich", phone != null and int(phone.money) > 2500)
 	if vault != null:
 		add.call("basket", not vault.basket.is_empty())
 		add.call("casing", vault.fresh > 0.0)
@@ -1030,7 +1046,9 @@ func _pick_from_board(me: Body) -> void:
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
-			if life.board.is_empty():
+			if cash != null and not cash.board.is_empty():
+				cash.ask(String(list[i][0]))
+			elif life.board.is_empty():
 				pockets.ask(String(list[i][0]))
 			else:
 				life.ask(String(list[i][0]))
@@ -1039,6 +1057,8 @@ func _pick_from_board(me: Body) -> void:
 
 ## What there is to pick from: a counter first, then what is in our own pockets.
 func _board() -> Dictionary:
+	if cash != null and not cash.board.is_empty():
+		return cash.board
 	if life != null and not life.board.is_empty():
 		return life.board
 	return pockets.board() if pockets != null else {}

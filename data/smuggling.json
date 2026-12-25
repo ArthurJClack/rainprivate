@@ -25,6 +25,7 @@
 		"off": ["Smells dead. I'm not paying full for that.", "That's been warm too long."],
 		"paid": ["That's all of it. Here.", "Pleasure. You were never here.", "Count it later. Go."],
 		"short": ["That's not all of it. I pay for what's here.", "You're short. Tell the skipper why."],
+		"broke": ["Money down first. That's how I know you come back.", "No stake, no cases. Come back when you have it on you."],
 		"heat": ["You brought cops?! Lose them first!", "Not with them on you. Get out of here!"]
 	}
 }
