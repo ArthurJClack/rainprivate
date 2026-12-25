@@ -40,5 +40,4 @@ get the whole puddle too. What fire does to health, cars and things is the host'
 ## Costs
 At most 28 puddles of 420 squares. 20 spills together stay under 0.5 ms a tick (test). Puddles nobody is within 260 m of are dropped.
 
-Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything, rain
-doesn't put fires out.
+Test: `liquids`. Pictures: `tools/shots/liquids.tscn`. Not yet: rooms burn no furniture, the smell of gas tells nobody anything.
