@@ -405,6 +405,7 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 
 # --------------------------------------------------------------------------------------------------------- joining
 func _connected(link: int) -> void:
+	_patience(link)
 	if _hosting:
 		if Replay.now != null:
 			Replay.now.wire(Replay.K.LINK, link)
@@ -456,6 +457,19 @@ func _on_hello(link: int, body: PackedByteArray) -> void:
 	hello.merge({"you": n, "clock": Clock.snapshot(), "x": float(at.x), "y": float(at.y), "z": float(at.z), "yaw": float(at.get("yaw", 0.0))})
 	_send(link, Op.WELCOME, var_to_bytes(hello), true, "join")
 	_share_roster()
+
+
+## How long the other end may be silent before it counts as gone. Someone who comes in loads a city first and answers nothing
+## for as long as that takes, so in the first minute it is a lot.
+func _patience(link: int) -> void:
+	_wait_up_to(link, 40.0, 60.0)
+	get_tree().create_timer(60.0, true, false, true).timeout.connect(func() -> void: _wait_up_to(link, 8.0, 30.0))
+
+
+func _wait_up_to(link: int, least: float, most: float) -> void:
+	var p := multiplayer.multiplayer_peer
+	if active and p is ENetMultiplayerPeer and link in multiplayer.get_peers():
+		(p as ENetMultiplayerPeer).get_peer(link).set_timeout(32, int(least * 1000.0), int(most * 1000.0))
 
 
 func _refuse(link: int, why: String) -> void:
