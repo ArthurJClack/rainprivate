@@ -878,7 +878,7 @@ func _behind(t: Trip, v: float) -> float:
 			var on: Array[Trip] = _on[n]
 			if not on.is_empty():
 				var o := on[on.size() - 1]
-				if n == t.turn or o.s < o.length + o.trail + 2.0:
+				if n == t.turn or o.s - o.trail - o.length * 0.5 < 11.0:      # as long as it is in front once we are on ours
 					worst = minf(worst, _keep(t, v, o.v, way + o.s - o.trail - (o.length + t.length) * 0.5))
 	var to: Ways.Piece = p.to if p.turn else (t.turn.to if t.turn != null else null)
 	if to != null:
@@ -1208,6 +1208,8 @@ func _go_round(t: Trip, near: Array[Thing]) -> void:
 		return
 	for to: float in ([p.across * 0.85, -1.3] if t.duty != 2 else [p.across * 0.85, -1.3, 0.0001]):
 		if to == 0.0 or not _first(t, near, to, 16.0).is_empty():
+			continue
+		if to > t.side and _passed_by(t):      # somebody is going round us right now
 			continue
 		if to > 0.0 and p.other != null:
 			var from := p.other.length - t.s
