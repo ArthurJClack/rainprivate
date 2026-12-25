@@ -188,6 +188,13 @@ func _given() -> void:
 	clean.tell(fx.row)
 	clean.unpack(b, at, false)
 	check(clean.used[Ring.BLOOD] == 0 and clean.used[Ring.HOLES] > 0, "no blood for whoever turned it off")
+	fx.marks.clear_blood()
+	play.scars.came = 0
+	play.scars._on_scars(7, [1, b])
+	check(play.scars.came == 0, "nobody can send what we didn't ask for")
+	play.scars._asked[Vector2i(7, 1)] = AT
+	play.scars._on_scars(7, [1, b])
+	check(play.scars.came > 0, "what we asked for comes in: %d" % play.scars.came)
 	b.fill(255)
 	check(clean.unpack(b, at, true) == 0, "nonsense leaves no marks")
 	other.free()
