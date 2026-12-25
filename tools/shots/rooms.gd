@@ -4,6 +4,7 @@ extends Node3D
 
 const Plan := preload("res://src/interiors/plan.gd")
 const View := preload("res://src/view/interior_view.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Materials := preload("res://src/view/materials.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 
@@ -29,8 +30,15 @@ func _ready() -> void:
 		var home := kind == "home"
 		var row := Plan.make({"seed": hash(kind), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
 		var room := Node3D.new()
-		room.add_child(View._mesh(View._surfaces(row.boxes)))
+		room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
 		room.add_child(View._mesh(View._surfaces(row.lamps)))
+		var colors := {}
+		for c: String in row.colors:
+			colors[c] = Color(row.colors[c][0], row.colors[c][1], row.colors[c][2])
+		for m: Array in row.models:
+			var piece := Kit.node(m[4], m[0], int(m[1]), colors)
+			piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])).scaled(Vector3.ONE * float(m[5])), Vector3(m[2][0], m[2][1], m[2][2]))
+			room.add_child(piece)
 		for p: Array in row.lights:
 			var l := OmniLight3D.new()
 			l.position = Vector3(p[0], p[1], p[2])
@@ -40,7 +48,7 @@ func _ready() -> void:
 			room.add_child(l)
 		add_child(room)
 		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
-		for k in 8:
+		for k in 90:
 			Textures.poll()
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

@@ -11,7 +11,7 @@ extends RefCounted
 ##   panel   [x, y, z, face] of the alarm
 ##   look    a number that tells two layouts apart
 ##   back    [x, from z, to z] of the hall from the back room to the back door, for places that have one
-##   models  [[piece, which one of them, foot, turn], ...] drawn instead of the boxes with a sixth entry; colors: what a, b,
+##   models  [[id, which one of them, foot, turn, folder, scale], ...] drawn instead of the boxes with a sixth entry; colors: what a, b,
 ##           cloth and wood are in here (assets/furniture/, docs/systems/models.md)
 ##   shelves [[x, y, z], ...] where customers reach for things, camera, guard: src/crime/store_security.gd
 ##
@@ -443,11 +443,11 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		if swap:
 			size = Vector3(size.z, size.y, size.x)
 		_box(x[0], size, Vector3(u + at.x, at.y, z + at.z), _color(x[3], goods), float(x[4]) if x.size() > 4 else 0.0)
-	var looks := Kit.count("furniture", piece)
-	if looks > 0:                      # drawn as a model, and its boxes (they have a sixth entry) only where there are none
+	var model := Kit.piece(piece, row, hash([_look, piece, snappedf(u, 0.1), snappedf(z, 0.1)]), Vector3(u * _m, 0.0, z), turn * (_m if swap else 1.0))
+	if not model.is_empty():           # drawn as a model, and its boxes (they have a sixth entry) only where there are none
 		for k in range(first, (_out.boxes as Array).size()):
 			(_out.boxes[k] as Array).append(true)
-		_out.models.append([piece, absi(hash([_look, piece, snappedf(u, 0.1), snappedf(z, 0.1)])) % looks, [snappedf(u * _m, 0.001), 0.0, z], snappedf(turn * (_m if swap else 1.0), 0.001)])
+		_out.models.append(model)
 	var s := _size(piece)
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it

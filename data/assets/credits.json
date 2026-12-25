@@ -5,6 +5,7 @@
 	"assets/furniture": {"author": "project", "source": "tools/blender/models/", "license": "own"},
 	"assets/items": {"author": "project", "source": "tools/blender/models/", "license": "own"},
 	"assets/signs": {"author": "project", "source": "tools/blender/models/signs.py", "license": "own"},
+	"assets/boats": {"author": "project", "source": "tools/blender/models/boats.py", "license": "own"},
 	"assets/cabins": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
 	"assets/rims": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
 	"assets/guns": {"author": "project", "source": "tools/blender/models/guns.py", "license": "own"},

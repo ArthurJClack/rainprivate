@@ -24,9 +24,11 @@ shines, color = tint, its alpha = light that gets there. Material names say what
 
 | folder | front | who draws it |
 |---|---|---|
-| props | -z, `signal` +z | `src/view/things.gd`, by the id in data/props.json. Its boxes there still are what one bumps into |
-| furniture | +z | `src/view/interior_view.gd`, by the id in data/interiors/pieces.json, same there |
+| props | -z, `signal` +z | `src/view/things.gd`, by the id in data/props.json, or the row's `"model": [folder, id, degrees]`. Its boxes there still are what one bumps into |
+| furniture | +z | `src/view/interior_view.gd`, by the id in data/interiors/pieces.json, or the row's `"model": {of, looks, scale, at, turn}` (`Kit.piece()`), same there |
+| what hangs, lies and stands about in rooms | +z, the wall at z = 0; on a counter the row says turn 90 | furniture too, by the id in data/interiors/decor.json, same `model` key. `tools/blender/models/decor.py` |
 | items | +z, lying or standing at the origin | nobody yet: books, records, food, cups, products, money, phones |
+| boats | -z, y = 0 is the water (the kayak and the wreck: the ground) | nobody yet; a prop row with `"model": ["boats", id, 0]` can lay one on a beach or a trailer |
 | cabins | -z, the car's own zero | `src/view/car_view.gd`, by the car's id. The dials are drawn by `src/view/car_mesh.gd` in the opening left for them |
 | rims | faces the driver, hub at the origin | same, the steering wheel |
 | signs | +z, middle of the back at the origin | nobody yet: `<brand>` goes over the shop front, `<brand>_2` hangs out from the wall and is read from both sides |

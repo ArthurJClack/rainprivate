@@ -51,6 +51,22 @@ static func prop(id: String, row: Dictionary) -> Array:
 	return [String(m[0]), String(m[1]), float(m[2])]
 
 
+## The model a piece of data/interiors/pieces.json or a row of decor.json is drawn with, standing at `at` and turned by `turn`:
+## [id, which one of them, [x, y, z], turn, folder, scale], or [] if there is none. The one in furniture with its own name,
+## unless the row says "model": {of: "folder/id", looks: only these, scale, at: [x, y, z] off its middle, turn: degrees}.
+static func piece(id: String, row: Dictionary, dice: int, at: Vector3, turn: float) -> Array:
+	var m: Dictionary = row.get("model", {})
+	var of := String(m.get("of", "furniture/" + id)).split("/")
+	var n := count(of[0], of[1])
+	if n == 0:
+		return []
+	var looks: Array = m.get("looks", [])
+	var look := absi(dice) % n if looks.is_empty() else int(looks[absi(dice) % looks.size()])
+	var off: Array = m.get("at", [0, 0, 0])
+	var p := at + Basis(Vector3.UP, turn) * Vector3(off[0], off[1], off[2])
+	return [of[1], look, [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)], snappedf(turn + deg_to_rad(float(m.get("turn", 0))), 0.001), of[0], float(m.get("scale", 1))]
+
+
 ## [lowest corner, highest corner]
 static func box(folder: String, id: String, n: int) -> AABB:
 	var r: Array = table()[folder][id][n]

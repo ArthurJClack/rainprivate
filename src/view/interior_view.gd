@@ -78,7 +78,7 @@ func _came(r: Rooms.Room) -> void:
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))
 		for m: Array in row.get("models", []):
-			Kit.read_("furniture", m[0], int(m[1]))
+			Kit.read_(m[4], m[0], int(m[1]))
 		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
 
 
@@ -135,8 +135,8 @@ func _process(delta: float) -> void:
 				var c: Array = r.row.colors[k]
 				colors[k] = Color(c[0], c[1], c[2])
 			for m: Array in r.row.get("models", []):
-				var piece := Kit.node("furniture", m[0], int(m[1]), colors)
-				piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])), Vector3(m[2][0], m[2][1], m[2][2]))
+				var piece := Kit.node(m[4], m[0], int(m[1]), colors)
+				piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])).scaled(Vector3.ONE * float(m[5])), Vector3(m[2][0], m[2][1], m[2][2]))
 				n.add_child(piece)
 			add_child(n)
 			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": []}

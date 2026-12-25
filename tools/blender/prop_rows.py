@@ -9,6 +9,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 CLOTH, WOOD, METAL, STONE = "drywall", "wood", "sheet_metal", "concrete"      # rows of data/materials.json
 # id: name, kg, made of, kJ that tear it off, J that break it, blocks people, color, how much of its box one bumps into, more
 NEW = {
+    "dock_box": ("DOCK BOX", 38, CLOTH, 0, 0, True, (.6, .6, .56), .95, {"floats": 1.4}),
+    "shore_power": ("SHORE POWER", 30, METAL, 9, 0, True, (.6, .6, .58), .9, {}),
+    "fuel_dock": ("FUEL DOCK", 210, METAL, 40, 0, True, (.55, .55, .55), .95, {}),
+    "boat_stand": ("BOAT STANDS", 26, METAL, 0, 0, True, (.5, .35, .02), .8, {}),
+    "piling": ("PILING", 420, WOOD, 900, 0, True, (.11, .08, .06), .95, {}),
+    "life_ring": ("LIFE RING", 40, WOOD, 6, 900, True, (.5, .1, .02), .9, {"pieces": 8}),
+    "winch_drum": ("NET DRUM", 640, METAL, 0, 0, True, (.03, .15, .1), .9, {}),
     "tent": ("TENT", 9, CLOTH, 0.4, 900, True, (.04, .16, .24), .85, {"pieces": 12, "floats": 1.4}),
     "tent__lean": ("LEAN-TO", 14, CLOTH, 0.4, 900, True, (.03, .09, .3), .8, {"pieces": 12, "floats": 1.4}),
     "tent__down": ("TENT", 9, CLOTH, 0, 0, False, (.04, .18, .07), .7, {"floats": 1.4}),

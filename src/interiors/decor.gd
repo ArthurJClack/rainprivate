@@ -4,6 +4,7 @@ extends RefCounted
 ## Its own dice, from the address: the furniture doesn't move when a row is added. Pure numbers, safe on any thread.
 
 const Rng := preload("res://src/core/rng.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const TABLE := "res://data/interiors/decor.json"
 const WALL := 0.12
 const EYE := 1.6
@@ -20,7 +21,11 @@ var _hung: Array = []              # [x, y, z, half] of what is already up
 
 static func prepare() -> void:
 	if _d.is_empty():
-		_d = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+		for g: String in d.many:
+			for k: String in d[g]:
+				d[g][k]["id"] = k
+		_d = d
 
 
 static func add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
@@ -70,6 +75,10 @@ func _pick(group: String) -> Dictionary:
 func _put(row: Dictionary, at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
 	var swap := absf(sin(turn)) > 0.7
+	var model := Kit.piece(row.id, row, hash([row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]), at, turn)
+	if not model.is_empty():
+		_out.models.append(model)
+		return
 	for x: Array in row.boxes:
 		var size := Vector3(x[1][0], x[1][1], x[1][2])
 		if swap:

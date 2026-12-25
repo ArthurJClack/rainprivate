@@ -227,6 +227,9 @@ def bunch(k, x, y, z, c, kind, many=8):
     if k.lod == 2:
         k.lathe([(.05, -.02), (.13, .10), (.09, .20), (0, .22)], (x, y, z), PAPER.of(c).shade(.8), sides=8, least=5)
         return
+    if k.lod == 1:                                                 # from over there: green, with color on top
+        k.lathe([(.05, -.02), (.12, .08), (.10, .12)], (x, y, z), PAINT.of(GREENS[1]), sides=9)
+        k.lathe([(.10, .12), (.115, .15), (.07, .20), (0, .21)], (x, y, z), PAPER.of(c).shade(.85), sides=9)
     for i in range(many if k.lod == 0 else 4):
         a = i * 2.4 * (1 if k.lod == 0 else 1.6)
         r = .018 + .088 * math.sqrt(i / many)
