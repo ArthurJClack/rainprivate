@@ -25,5 +25,7 @@ Down means five seconds on the ground and back at the start, until hospitals exi
 
 Tests: `guns` (rules: penetration table, drop at 100 and 300 m, rewinding, hands) and `shootout` (on the range, then two processes at 150 ms and 2% loss).
 
-Not here yet: armor, treating wounds, explosives, attachments, breaking glass, bullets into rooms (buildings are hollow only on paper), vehicles as targets (1.5), and
+What is put on a gun, and how it looks through the eyes: gunsmith.md.
+
+Not here yet: treating wounds, breaking glass, bullets into rooms (buildings are hollow only on paper), vehicles as targets (1.5), and
 who hears a shot (1.8).

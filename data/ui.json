@@ -31,6 +31,8 @@
 		["GO AHEAD, LOOK", "Allow"],
 		["CHANGE CLOTHES", "Change Clothes"],
 		["TRY SOMETHING ON", "Browse"],
+		["GUNS AND ARMOR", "Browse"],
+		["GUNSMITH", "Gunsmith"],
 		["WHEEL CLAMP*", "", "lock"],
 		["SOMETHING CUT THE ENGINE", "", "tracker"],
 		["STEERING LOCK", "", "lock"],

@@ -129,7 +129,7 @@ func struck(at: Vector3, normal: Vector3, material: String, what: String, bullet
 		guns._bit(at + normal * 0.03, Vector3.ZERO, 0.10 + 0.08 * hot, 0.0, 0.035, Color(3.0, 2.0, 1.0, 1.0), 1.0, 0.0)
 	for i in int(hot * 7.0 * few):
 		guns._bit(at + normal * 0.02, normal * _r(1.0, 5.0) + guns._any() * 3.0, 0.018, 0.0, _r(0.12, 0.45), Color(4.0, 2.0, 0.6, 1.0), 1.0, 1.0, floor_)
-	if what != "blow":
+	if what != "blow" and what != "plate":
 		hole(at, normal, m, dust, what == "out", bullet)
 		if material == "glass" and floor_ > -INF:
 			_splinters(Vector3(at.x, floor_, at.z) + normal * _r(0.1, 0.5), 0.5)

@@ -334,6 +334,9 @@ func _guest() -> void:
 			if o.riders.get(0, 0) == 1:
 				r = o
 	for n in 4:
+		var off := r.xf().affine_inverse() * me.at()
+		if off.x < 1.4:                # round the corner of the car, not into it
+			await _walk(r.xf() * Vector3(1.7, 0, maxf(off.z, 3.2)), 0.4, 6.0)
 		await _walk(r.xf() * Vector3(1.5, 0, 0.1), 0.3, 8.0)
 		await _face(r.at)
 		await _press(Cmd.B.ENTER)
