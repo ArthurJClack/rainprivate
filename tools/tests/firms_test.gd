@@ -229,7 +229,7 @@ func _signs_() -> void:
 ## Somebody on the street who has that title, in front of us.
 func _meet(title: String) -> Residents.Life:
 	for l in folk.lives:
-		if l.one.title == title and l.one.slot < folk.folk.locals and l.mode in [M.IN, M.OUT] and l.one.age < 60 or l.one.title == title and title == "retired" and l.mode == M.IN:
+		if l.one.title == title and l.one.slot < folk.folk.locals and l.mode in [M.IN, M.OUT, M.WALK] and not play.minds.busy.has(l):
 			var s := Days.Step.new()
 			s.act = Days.Act.VIGIL
 			s.place = folk.walks.nearest(p.room.at)
