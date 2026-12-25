@@ -317,10 +317,11 @@ func _park_trailers() -> void:
 
 ## Boats at the floating docks. A world from before there were any gets them too.
 func _moor_boats() -> void:
-	var free := Berths.all(players.spots.data.get("docks", []))
+	var lie: Array = rows.values().filter(func(r: Row) -> bool: return Models.boat(r.model))      # never two in one berth
+	var free := Berths.all(players.spots.data.get("docks", [])).filter(func(b: Dictionary) -> bool: return not lie.any(func(r: Row) -> bool: return Vector2(r.at.x - float(b.x), r.at.z - float(b.z)).length() < 7.0))
 	var rng := Game.state.rng.stream("boats")
 	for id: String in Models.boats():
-		for n in int(Models.row(id).boat.stands):
+		for n in int(Models.row(id).boat.stands) - lie.filter(func(r: Row) -> bool: return r.model == id).size():
 			if not free.is_empty():
 				moor(id, free.pop_at(rng.randi() % free.size()), rng)
 
