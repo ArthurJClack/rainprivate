@@ -570,7 +570,7 @@ func _spot(r: Rooms.Room, i: int) -> Vector3:
 static func _off(at: Vector3, b: Body) -> float:
 	var to := at - b.at()
 	var flat := Vector2(to.x, to.z)
-	if absf(to.y) > 2.0:
+	if to.y > 2.0 or to.y < -0.4:      # not through the floor
 		return INF
 	return flat.length() if flat.length() < 0.35 or flat.normalized().dot(Vector2(-sin(b.look_yaw), -cos(b.look_yaw))) > 0.35 else INF
 

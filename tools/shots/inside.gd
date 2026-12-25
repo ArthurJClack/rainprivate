@@ -14,7 +14,8 @@ const SHOTS := {
 	"inside_books": ["books", 0, 14.0, [0.0, -1.2], 0.6], "inside_grocer": ["grocer", 1, 14.0, [0.0, -1.2], -0.5], "inside_pawn": ["pawn", 0, 14.0, [0.0, -1.2], 0.6],
 	"inside_bar": ["bar", 0, 21.0, [0.0, -1.2], 0.6], "inside_diner": ["diner", 0, 14.0, [0.0, -1.2], 0.6], "inside_laundry": ["laundry", 0, 14.0, [0.0, -1.2], -0.6],
 	"inside_hotel": ["hotel", 0, 21.0, [0.0, -1.2], 0.6], "inside_office": ["offices", 0, 14.0, [0.0, -1.2], 0.6], "inside_warehouse": ["warehouse", 0, 14.0, [0.0, -1.2], 0.6],
-	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0], "inside_looks": ["home", 3, 2.0, "looks", 0.0]}
+	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0], "inside_looks": ["home", 3, 2.0, "looks", 0.0],
+	"inside_stairs": ["tall", 0, 20.0, 2, 0.0], "inside_landing": ["tall", 0, 20.0, 7, 0.0], "inside_upstairs": ["tall", 0, 20.0, 12, 0.35], "inside_up_bed": ["tall", 0, 20.0, -1, 0.5], "inside_up_hall": ["tall", 1, 20.0, 11, 0.0]}
 
 var play: Node
 
@@ -43,7 +44,7 @@ func _go() -> void:
 		if not want.is_empty() and not want.has(s):
 			continue
 		var x: Array = SHOTS[s]
-		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.kind_of(r.of.use, r.of.name) == x[0])
+		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.climb(r.of) > 0.0 if x[0] == "tall" else Plan.kind_of(r.of.use, r.of.name) == x[0])
 		if of_kind.is_empty():
 			print("none: ", x[0])
 			continue
@@ -74,6 +75,14 @@ func _go() -> void:
 			spot = r.spot([(float(way[0][0]) + float(way[1][0])) * 0.5, 0.1, (float(way[0][1]) + float(way[1][1])) * 0.5 - 0.4])
 			var to: Vector3 = l.at - spot
 			turn = atan2(-to.x, -to.z) - r.yaw
+		elif x[3] is int:              # a home's stairs: at that point of the way to a bed up there, looking on along it
+			_put(r, Days.Act.HOME)
+			var way: Array = (r.row.beds as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way
+			var k := int(x[3]) if int(x[3]) >= 0 else way.size() - 1
+			var w: Array = way[k] if k != 12 else [way[1][0], r.row.climb, float(way[1][1]) - 0.3]
+			spot = r.spot(w) + Vector3.UP * 0.1
+			var to := r.spot([way[1][0], r.row.climb, -1.0] if k == 12 else (way[k + 1] if k + 1 < way.size() else (r.row.beds as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].at)) - spot
+			turn = atan2(-to.x, -to.z) - r.yaw + turn
 		elif x[3] is String:
 			_put(r, Days.Act.HOME)
 			var bed: Dictionary = r.row.beds[int(play.residents.lives[5].nook[1]) - 100]

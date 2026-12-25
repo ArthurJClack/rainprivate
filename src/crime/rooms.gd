@@ -42,7 +42,7 @@ class Room:
 		if not back.is_empty() and l.z <= float(back[1]) and l.z > float(back[2]) and absf(l.x - float(back[0])) < Plan.PASS * 0.5 + 0.1:
 			var y := l.y - floor_at(l.z)
 			return y > -1.0 and y < Plan.PASS_H
-		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 and l.y < float(row.size[1])
+		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 and l.y < float(row.get("top", row.size[1]))
 
 	## m from its front door or its back door, whichever is closer.
 	func off(p: Vector3) -> float:
@@ -123,7 +123,11 @@ static func _behind(r: Room, p: Dictionary) -> void:
 
 ## What is known of a room before anybody has looked into it.
 static func blank(r: Room) -> Dictionary:
-	return {"size": [float(r.of.w), float(r.of.h), float(r.of.deep)], "browse": []}
+	var out := {"size": [float(r.of.w), float(r.of.h), float(r.of.deep)], "browse": []}
+	var up := Plan.climb(r.of)
+	if up > 0.0:
+		out.top = up + Plan.UP_H
+	return out
 
 
 static func kit(r: Room) -> Dictionary:

@@ -626,6 +626,7 @@ func _start_work(l: Life) -> void:
 
 func _vanish(l: Life) -> void:
 	close.erase(l.one.id)
+	l.prowl = 0
 	if out.erase(l.one.id):
 		_real.erase(l)
 		Game.people.drop(l.one.id)
@@ -648,7 +649,7 @@ func hurry() -> float:
 ## is seen: they are in the back, as behind every other door.
 func _find_nook(l: Life, s: Days.Step) -> void:
 	l.nook = []
-	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit != 0 or not rooms[s.place].row.has("beds")):
+	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
 		return                         # upstairs
 	var row: Dictionary = rooms[s.place].row
 	if s.act == Days.Act.WORK and not row.has("clerk"):
@@ -660,6 +661,8 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 		free = [-2]
 	if s.act == Days.Act.HOME and sleeps(l):
 		free = range(BEDS, BEDS + (row.beds as Array).size())
+	if s.act == Days.Act.HOME and row.has("climb"):       # everybody on their own floor
+		free = free.filter(func(k: int) -> bool: return int((row.beds[k - BEDS] if k >= BEDS else row.browse[k]).get("floor", 0)) == l.one.unit)
 	for o in lives:
 		if not o.nook.is_empty() and int(o.nook[0]) == s.place:
 			free.erase(int(o.nook[1]))

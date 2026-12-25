@@ -428,6 +428,8 @@ func _lot(p: Dictionary) -> void:
 	var hall := _hall_of(src, p, body, rooms) if full else []
 	if not rooms.is_empty():
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
+		if p.use == "apartments" and floors > 1:
+			rooms.top = snappedf(h1 - float(rooms.up), 0.01)
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
@@ -705,6 +707,8 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	var mid: Vector3 = out.call(Vector3.ZERO)
 	var room := {"id": p.id, "kind": "plan", "door": id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw, "leaf": (src.places.gates as Array).size(), "inner": 0, "panes": f.panes, "sill": sill,
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
+	if rooms.has("top"):               # there may be a floor upstairs
+		room.of.top = rooms.top
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
@@ -752,7 +756,7 @@ func _inner_doors() -> void:
 		room.first = (src.places.gates as Array).size()
 		room.inner = (made[i] as Array).size()
 		for d: Array in made[i]:
-			var q := (xf * Vector3(d[1], 0.0, d[2])).snappedf(0.001)
+			var q := (xf * Vector3(d[1], float(d[4]) if d.size() > 4 else 0.0, d[2])).snappedf(0.001)
 			src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(float(room.yaw) + float(d[3]), 0.0001), "locked": false})
 
 

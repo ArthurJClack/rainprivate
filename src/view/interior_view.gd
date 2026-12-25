@@ -76,6 +76,7 @@ func _came(r: Rooms.Room) -> void:
 	var row := r.row
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces(row.boxes)
+		box.upper = _surfaces(row.get("upper", []))
 		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
 
 
@@ -124,6 +125,8 @@ func _process(delta: float) -> void:
 			_jobs.erase(r)
 			var n := Node3D.new()
 			n.add_child(_mesh(box.room))
+			if not (box.upper as Array).is_empty():      # apart: a mesh takes only so many lamps
+				n.add_child(_mesh(box.upper))
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
