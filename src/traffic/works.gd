@@ -716,7 +716,7 @@ func _stop_at(j: Job) -> Array:
 		if j.kind == "tow":                # the wreck behind it, with room to pull
 			if along > -10.5 or along < -26.0:
 				continue
-			bad = aside * 1.6 + absf(along + 13.0)
+			bad = aside * 1.6 + absf(along + 17.0)
 		else:
 			bad = aside + absf(along)
 		if bad < least:

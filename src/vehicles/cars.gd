@@ -733,6 +733,8 @@ func _drop_car(r: Row) -> void:
 
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
+	if r == null:                      # driven or towed off since
+		return false
 	if r.pulled != null and r.id != _mine:
 		if r.pulled.kind == Towing.DECK:
 			return false

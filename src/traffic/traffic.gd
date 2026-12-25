@@ -322,11 +322,11 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 			t.errand = {}              # missed it
 		return PULL
 	var left_: float = float(e.s) - t.s
-	if left_ < -2.0 or t.side > 0.6 and (left_ < 5.0 or not e.kind in ["tow", "fix", "cop"]):
+	if left_ < -2.0 or t.side > 0.6 and (left_ < 2.5 or not e.kind in ["tow", "fix", "cop"]):
 		t.errand = {}
 		t.aside = 0.0
 		return PULL
-	if left_ < 13.0:
+	if left_ < 13.0 and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
 		t.aside = float(e.side)
 	if v < 0.25 and left_ < 1.2:
 		t.rest = float(e["for"])
@@ -930,7 +930,10 @@ func _place(t: Trip, dt: float) -> void:
 	t.at = here[0]
 	if t.side != t.aside:
 		var was := t.side
-		t.side = move_toward(t.side, t.aside, minf(maxf(t.v * 0.75, 0.5 if t.aside < t.side else 0.0), 2.2) * dt)
+		var steep := 0.75
+		if t.length > 6.0 and t.aside > maxf(t.side, 0.0):      # its tail swings the other way, over whoever is parked there
+			steep = minf(steep, (maxf(t.side, 0.0) + 0.6) / (t.length * 0.5))
+		t.side = move_toward(t.side, t.aside, minf(maxf(t.v * steep, 0.5 if t.aside < t.side else 0.0), 2.2) * dt)
 		if t.v > 0.2 and dt > 0.0:
 			dir = (dir + Vector3(dir.z, 0, -dir.x) * (t.side - was) / (t.v * dt)).normalized()
 	elif t.side == 0.0 and not _round.is_empty():
@@ -1047,7 +1050,7 @@ func _lane_free(t: Trip) -> bool:
 func _beside(t: Trip, near: Array[Thing]) -> bool:
 	for o in near:
 		var off := o.at - t.at
-		if absf(off.dot(t.dir)) < t.length * 0.5 + o.r + 1.5:
+		if absf(off.dot(t.dir)) < t.length * 0.5 + o.r + 1.5 and absf(off.x * t.dir.z - off.z * t.dir.x) < 6.0 and absf(off.y) < 2.5:
 			return true
 	return false
 
