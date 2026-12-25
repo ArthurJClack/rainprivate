@@ -215,9 +215,20 @@ func _tick(_dt: float) -> void:
 	Cost.end(&"burglary", t0)
 
 
+## The shop is theirs, or whoever it belongs to is in there with them.
+func _asked_in(peer: int, r: Rooms.Room) -> bool:
+	if not is_store(r) or vault == null or not vault.of_room.has(r):
+		return false
+	for other: int in players.bodies:
+		var b: Body = players.bodies[other]
+		if vault.owned(b, vault.of_room[r]) and (other == peer or r.holds(b.at())):
+			return true
+	return false
+
+
 ## Nobody has asked them in, or that was a while ago.
 func trespasses(peer: int, r: Rooms.Room) -> bool:
-	if inside.is_open(r):
+	if inside.is_open(r) or _asked_in(peer, r):
 		return false
 	var g: Array = _guests.get(peer, [-1, 0])
 	return int(g[0]) != int(number[r]) or Clock.tick_count - int(g[1]) > 45 * Clock.TICK_HZ
@@ -498,6 +509,8 @@ func near(b: Body) -> int:
 		return 1 + 1000 * n + COUNTER
 	if inside.is_open(r):
 		return 0                       # not in front of everybody: shelves are store_security.gd's
+	if vault != null and vault.of_room.has(r) and vault.owned(b, vault.of_room[r]):
+		return 0
 	var best := 0
 	var least := REACH
 	for i in (r.row.loot as Array).size():

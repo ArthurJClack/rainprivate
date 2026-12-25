@@ -55,6 +55,7 @@ var tempers: Tempers
 var security: Security
 var burglary: Burglary = null
 var vault: Node = null             # src/crime/store_security.gd: the keys of a shop
+var firms: Node = null             # src/economy/firms.gd: and of one's own
 var police: Node = null
 var weather: Node = null
 var tries: Dictionary = {}         # host: peer -> Try
@@ -484,6 +485,8 @@ func _tell(peer: int) -> void:
 	for i: Dictionary in loot(peer):
 		if i.k == "keys":
 			homes.append_array(([i.leaf] if int(i.get("leaf", -1)) >= 0 else []) + (i.get("leaves", []) as Array))
+	if firms != null:
+		homes.append_array(firms.leaves(peer))
 	if players.bodies.has(peer):
 		_hand(players.bodies[peer], homes)
 	if peer == Net.my_peer() or Net.is_ready(peer):

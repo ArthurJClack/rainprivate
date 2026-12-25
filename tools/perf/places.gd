@@ -1,6 +1,7 @@
 extends Node
 ## Frame rate where the models are: indoors and on a shop street, uncapped, once round on the spot at each.
 ##   godot --path . res://tools/perf/places.tscn         writes build/perf/places.json
+##   ... -- halloway                                     among the houses and trees of the whole city instead
 
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -10,6 +11,7 @@ const Rooms := preload("res://src/crime/rooms.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 ## [name, kind of place, which one, from the front door along x and z; positive z = out on the street]
 const PLACES := [["street", "grocer", 1, 0.0, 6.0], ["street2", "books", 0, 0.0, 7.0], ["grocer", "grocer", 1, 0.0, -1.2], ["books", "books", 0, 0.0, -1.2], ["bar", "bar", 0, 0.0, -1.2], ["home", "home", 3, 0.0, -1.2]]
+const OUTSIDE := {"houses": Vector3(909, 34.3, 60), "northgate": Vector3(182, 11.4, -2700), "woods": Vector3(416.6, 39.2, 100), "mill": Vector3(-57, 5.4, -1010)}
 const TURN := 6.0                  # s for once around
 
 
@@ -22,7 +24,8 @@ func _go() -> void:
 	DirAccess.make_dir_recursive_absolute("res://build/perf")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	Game.to_play("waterfront")
+	var city := OS.get_cmdline_user_args().has("halloway")
+	Game.to_play("halloway" if city else "waterfront")
 	Game.state.police.clear()
 	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
 	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
@@ -35,7 +38,10 @@ func _go() -> void:
 	var cmd := Cmd.new()
 	play.players.read_input = func() -> Cmd: return cmd
 	var out := {}
-	for p: Array in PLACES:
+	for name_: String in OUTSIDE if city else {}:
+		me.put(OUTSIDE[name_])
+		await _measure(play, cmd, 0.0, name_, out)
+	for p: Array in [] if city else PLACES:
 		var kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.kind_of(r.of.use, r.of.name) == p[1])
 		if kind.is_empty():
 			print("no %s among %d rooms" % [p[1], play.interiors.all.size()])
@@ -48,36 +54,40 @@ func _go() -> void:
 			if r.ready and i > 20:
 				break
 		me.put(r.spot([float(r.of.door) + float(p[3]), 0.1, p[4]]))
-		await get_tree().create_timer(1.0).timeout
-		var t0 := Time.get_ticks_msec()
-		while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 60_000:
-			await get_tree().process_frame
-		await get_tree().create_timer(1.0).timeout
-		var ms := PackedFloat32Array()
-		var draws := 0.0
-		var tris := 0.0
-		var start := Time.get_ticks_usec()
-		var last := start
-		while last - start < TURN * 1e6:
-			cmd.yaw = r.yaw + TAU * (last - start) / (TURN * 1e6)
-			play.controls.yaw = cmd.yaw
-			cmd.aim_yaw = cmd.yaw
-			await get_tree().process_frame
-			var now := Time.get_ticks_usec()
-			ms.append((now - last) / 1000.0)
-			last = now
-			draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-			tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-		var n := ms.size()
-		ms.sort()
-		out[p[0]] = {"fps": snappedf(n / TURN, 0.1), "median_ms": snappedf(ms[n / 2], 0.01), "p99_ms": snappedf(ms[mini(n * 99 / 100, n - 1)], 0.01), "draws": roundi(draws / n), "tris": roundi(tris / n), "vram_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)}
-		print("%s %s" % [p[0], JSON.stringify(out[p[0]])])
-		print("    " + _heavy(play.things))
+		await _measure(play, cmd, r.yaw, p[0], out)
 	var f := FileAccess.open("res://build/perf/places.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "\t"))
 	f.close()
 	Game.close_world()
 	get_tree().quit()
+
+
+func _measure(play: Node, cmd: Cmd, yaw: float, name_: String, out: Dictionary) -> void:
+	await get_tree().create_timer(1.0).timeout
+	var t0 := Time.get_ticks_msec()
+	while (not Streamer.idle() or not Textures.poll()) and Time.get_ticks_msec() - t0 < 60_000:
+		await get_tree().process_frame
+	await get_tree().create_timer(1.0).timeout
+	var ms := PackedFloat32Array()
+	var draws := 0.0
+	var tris := 0.0
+	var start := Time.get_ticks_usec()
+	var last := start
+	while last - start < TURN * 1e6:
+		cmd.yaw = yaw + TAU * (last - start) / (TURN * 1e6)
+		play.controls.yaw = cmd.yaw
+		cmd.aim_yaw = cmd.yaw
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - last) / 1000.0)
+		last = now
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	var n := ms.size()
+	ms.sort()
+	out[name_] = {"fps": snappedf(n / TURN, 0.1), "median_ms": snappedf(ms[n / 2], 0.01), "p99_ms": snappedf(ms[mini(n * 99 / 100, n - 1)], 0.01), "draws": roundi(draws / n), "tris": roundi(tris / n), "vram_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)}
+	print("%s %s" % [name_, JSON.stringify(out[name_])])
+	print("    " + _heavy(play.things))
 
 
 ## The street things with the most triangles on the picture right now, without their shadows.

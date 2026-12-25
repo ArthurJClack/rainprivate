@@ -277,6 +277,7 @@ func _guest() -> void:
 			var extra := Game.people.extra(id)
 			x.lying = int(x.lying) + int(extra.size() == Players.LOOKS and extra[3] & 15 == Body.Mode.DOWN)
 		return int(x.lying) >= 3, 12.0)
+	await _until(func() -> bool: return me.at().distance_to(ward.where(ward.places[0])) < 1.9, 8.0)
 	await _face(ward.where(ward.places[0]))
 	await _until(func() -> bool: return me.prompt() != "", 6.0)
 	x.asked = me.prompt()

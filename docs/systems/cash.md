@@ -33,4 +33,4 @@
 
 `bank_pulled` is posted when the police read an account.
 
-Not in yet: skimming or ripping out a machine, businesses of one's own to launder with (3.5). The truck that fills them: rounds.md.
+Shops of one's own to launder with: firms.md. Not in yet: skimming or ripping out a machine. The truck that fills them: rounds.md.

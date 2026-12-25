@@ -30,6 +30,19 @@ lots a map names; its room is a kit like any shop's (`hospital`, piece `ward_bed
 - Players who go down get up outside the closest hospital (`combat.wakes`) with a bill of 6% of what is in the bank. A map without one: at its first spawn, as ever.
 - src/view/ward_view.gd lays blankets over whoever lies in the beds, and the nearest monitor beeps. It looks for itself, nothing is sent.
 
+## The jail
+src/pop/jail.gd, numbers in data/pop/jail.json, test `jail`, pictures `res://tools/shots/jail.tscn`. HALLOWAY CITY JAIL (brand `city_jail`) is the lot
+behind the city police's door (`3_3_e_0`), one on each map: a kit like any shop's (`jail`, piece `cell`), open day and night, tier high.
+- A piece with `stand` is a cell: one block to bump into, `sleep` is its bunk, `stand` where its prisoner is on their feet (`beds[k].up`).
+- `lifecycle.locked(l, what)` says what somebody was arrested for (`swing`, `weapon`, `killing`), saved in `people.jail.in`. Up to `held` more sit there for less (`petty`).
+  `residents.lay(l, door, k, up)` puts them there while somebody is near; more prisoners than cells just aren't seen.
+- Talking to them (E, or T): first what they did, then what bail is. Whoever one talked to last is the one the desk lets out (`What.JAIL`, by way of
+  store_security.gd), cash first, then the account. There is no bail for a killing.
+- They come out in front of the bars, walk off and remember it (deed `bailed`). The honest ones (`owes`) pay it back with a bit on top within two days.
+- `police.searched(id, guns, level)`: the guns an arrest takes wait at the desk for `things.keeps` days, for a fee, unless the case was `things.level` or worse.
+  What there is no free slot for stays there. Players come out at that door anyway.
+- A face the police look for is placed after `known` seconds in view of the desk: radio word `visitor`.
+
 ## Arrested
 - Whoever starts a fight (`tempers.rung`), draws a gun or kills somebody is wanted. An officer on foot near them has them
   put their hands up and takes them away; nobody near, there may be a knock on the door hours later (`jail.caught`).
@@ -56,4 +69,4 @@ lots a map names; its room is a kit like any shop's (`hospital`, piece `ward_bed
 - Nobody appears within 130 m of a player: they start at home, behind a door (`residents._appear`).
 
 ## Not in yet
-Nobody visits anybody in the hospital, the jail is not a place one can go to, and a visitor who stayed doesn't look for a job.
+Nobody visits anybody in the hospital or the jail, there is no breaking anybody out, and a visitor who stayed doesn't look for a job.

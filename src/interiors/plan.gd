@@ -462,7 +462,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		_out.models.append(model)
 	var s := _size(piece)
 	if s.y > 0.3:
-		var tall := 0.56 if row.has("sleep") else s.y          # what one lies on, not the board behind it
+		var tall := 0.56 if row.has("sleep") and not row.has("stand") else s.y          # what one lies on, not the board behind it
 		var only: Array = row.get("solid", [s.x, 0.0])         # how wide it is, where it isn't all of it
 		var mid := b * Vector3(float(only[1]), 0.0, 0.0)
 		_out.solids.append([[s.z if swap else float(only[0]), tall, float(only[0]) if swap else s.z], [snappedf((u + mid.x) * _m, 0.001), tall * 0.5, z + mid.z]])
@@ -480,13 +480,16 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	for l: Array in row.get("loot", []):
 		var at := b * Vector3(l[0], l[1], l[2])
 		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]] + ([snappedf(turn * (_m if swap else 1.0), 0.001)] if l[3] == "safe" else []))
-	for k: String in ["sit", "sleep"] if _out.kind == "home" else (["sleep"] if _out.kind == "hospital" else []):
+	for k: String in ["sit", "sleep"] if _out.kind == "home" else (["sleep"] if _out.kind in ["hospital", "jail"] else []):
 		if row.has(k):
 			var at := b * Vector3(row[k][0], 0.0, row[k][1])
 			var way: Array = []
 			for p: Array in _way:
 				way.append([snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[1]), 0.01)])
 			_out["browse" if k == "sit" else "beds"].append({"at": [snappedf((u + at.x) * _m, 0.01), snappedf(z + at.z, 0.01)], "face": _face(faces), "way": way})
+			if row.has("stand"):
+				var up := b * Vector3(row.stand[0], 0.0, row.stand[1])
+				_out.beds[-1].up = [snappedf((u + up.x) * _m, 0.01), snappedf(z + up.z, 0.01)]
 	_look = hash([_look, piece, snappedf(u, 0.1), snappedf(z, 0.1)])
 
 

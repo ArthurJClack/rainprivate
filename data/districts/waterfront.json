@@ -39,6 +39,7 @@
 		"0_3_e_1": {"use": "shop", "brand": "tideline_arms"},
 		"4_2_e_4": {"use": "shop", "brand": "gunworks"},
 		"2_3_w_3": {"use": "shop", "brand": "ternstone"},
+		"3_3_e_0": {"use": "shop", "brand": "city_jail"},
 		"3_1_w_0": {"use": "shop", "brand": "mercy_point"},
 		"0_4_e_4": {"use": "impound", "brand": "evergreen_tow"}
 	},

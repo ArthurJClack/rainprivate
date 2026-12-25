@@ -220,7 +220,9 @@ var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
+var jail: Node = null
 var washers: Node = null           # the machines in a laundry
+var firms: Node = null             # shops players own
 var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
@@ -520,12 +522,16 @@ func _ready() -> void:
 		linen.name = "WardView"
 		world.add_child(linen)
 		ward.noted.connect(hud.story.note)
+	if jail != null:
+		jail.noted.connect(hud.story.note)
 	if washers != null:
 		var suds := WashersView.new()
 		suds.world = world
 		suds.washers = washers
 		world.add_child(suds)
 		washers.noted.connect(hud.story.note)
+	if firms != null:
+		firms.noted.connect(hud.story.note)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -537,6 +543,7 @@ func _ready() -> void:
 		shop_signs.world = world
 		shop_signs.residents = residents
 		shop_signs.hiring = lifecycle.hiring
+		shop_signs.firms = firms
 		world.add_child(shop_signs)
 		players.spots.taken = _taken
 		speech = Speech.new()
@@ -1798,6 +1805,7 @@ func _tell_map(delta: float, me: Body) -> void:
 	controls.mapping = hud.big.visible
 	if phone != null:
 		lookout.cab = phone.apps.curbline.cab
+	lookout.firms = firms
 	if lookout.update(delta, me, _eye()):
 		var line := PackedVector2Array()
 		for p in lookout.way:

@@ -616,15 +616,16 @@ func let_in(door: int, room: Object) -> void:
 				l.over.resize(l.pts.size() - 1)
 
 
-## Somebody who is away lies in there meanwhile, in bed k of that room (src/pop/ward.gd). They stay `away`.
-func lay(l: Life, door: int, k: int) -> void:
+## Somebody who is away lies in there meanwhile, in bed k of that room (src/pop/ward.gd), or stands beside it (jail.gd). They
+## stay `away`.
+func lay(l: Life, door: int, k: int, up: bool = false) -> void:
 	if l.mode != M.GONE or l.away == "" or not rooms.has(door):
 		return
 	l.nook = [door, BEDS + k]
 	var place := _nook_of(l)
 	l.mode = M.OUT
-	l.pose = 2
-	l.at = rooms[door].spot(place.at) + Vector3.UP * 0.62
+	l.pose = 0 if up else 2
+	l.at = rooms[door].spot(place.up) if up else rooms[door].spot(place.at) + Vector3.UP * 0.62
 	l.yaw = rooms[door].yaw_of(place)
 	l.look = l.yaw
 	l.vel = Vector3.ZERO

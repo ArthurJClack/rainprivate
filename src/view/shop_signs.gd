@@ -11,6 +11,7 @@ const USES := ["cafe", "shop", "bar", "hotel"]
 var world: Origin
 var residents: Residents
 var hiring: Dictionary = {}        # door -> true: somebody who worked there is dead. src/pop/lifecycle.gd
+var firms: Node = null             # src/economy/firms.gd: which are for sale, and which just were
 var _doors := PackedInt32Array()
 var _signs: Array[Node3D] = []
 var _of := PackedInt32Array()      # which door each hangs in, -1: none
@@ -90,7 +91,9 @@ func update(delta: float, eye: Vector3) -> void:
 		var at := residents.walks.before(_of[k], 0.165) + Vector3.UP * 1.55
 		n.position = world.from_world(at.x, at.y, at.z)
 		n.rotation.y = float(residents.walks.doors[_of[k]].yaw)
-		(n.get_child(1) as Node3D).visible = hiring.has(_of[k])
+		var note: String = "HELP\nWANTED" if hiring.has(_of[k]) else (firms.paper(_of[k]) if firms != null else "")
+		(n.get_child(1) as Node3D).visible = note != ""
+		(n.get_child(1).get_child(0) as Label3D).text = note
 		var on := residents.open.has(_of[k])
 		var l: Label3D = n.get_child(0)
 		l.text = "OPEN" if on else "CLOSED"
@@ -100,7 +103,13 @@ func update(delta: float, eye: Vector3) -> void:
 ## Is the other one up as well?
 func wants(door: int) -> bool:
 	var k := _of.find(door)
-	return k >= 0 and (_signs[k].get_child(1) as Node3D).visible
+	return paper(door).begins_with("HELP") if k >= 0 else false
+
+
+## What is taped under it.
+func paper(door: int) -> String:
+	var k := _of.find(door)
+	return (_signs[k].get_child(1).get_child(0) as Label3D).text if k >= 0 else ""
 
 
 ## What the sign in a door says, "" if it is too far away to have one.

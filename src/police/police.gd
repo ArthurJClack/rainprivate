@@ -48,6 +48,7 @@ enum S { BEAT, RESPOND, CHASE, STOP, OUT, BACK, LOST, PULL, POST, HOLD }
 signal told()                      # any machine: `me` changed
 signal heard(who: String, text: String)      # any machine: over the radio, for our own ears
 signal lost_one(id: int, at: Vector3, force: Force)      # host: an officer is dead
+signal searched(id: int, guns: Array, level: int)      # host: what was on somebody they have just arrested
 signal freed(id: int)              # host: out of the station
 signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
 
@@ -656,6 +657,7 @@ func _arrest(id: int, b: Body, f: Force) -> void:
 		Wallet.change(peer, -sum, &"fine")
 	if cash != null:                       # the rest is evidence
 		sum += int(cash.busted(peer))
+	searched.emit(id, b.arms.carried.slice(1).filter(func(g: Dictionary) -> bool: return not g.is_empty()).duplicate(true), c.level if c != null else 0)
 	for i in range(1, b.arms.carried.size()):
 		b.arms.carried[i] = {}
 	b.arms.cur = 0

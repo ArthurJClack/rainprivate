@@ -28,6 +28,7 @@ signal safe_open(shop: String, by: int, blown: bool)
 signal van_robbed(car: int, by: int, blown: bool)
 signal case_smashed(shop: String, glass: int, by: int)
 signal dye_popped(by: int, car: int)
+signal shop_robbed(shop: String, by: int, sum: int)        # by a peer. sum 0: it has only begun
 signal store_found(shop: String, traces: Array, on_tape: bool)
 signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)

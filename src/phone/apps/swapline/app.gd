@@ -16,19 +16,27 @@ const Models := preload("res://src/vehicles/models.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Radio := preload("res://src/police/radio.gd")
 const Garage := preload("res://src/economy/garage.gd")
+const Shops := preload("res://src/phone/apps/swapline/shops.gd")
 
 var ads: Array = []                # what our phone has, newest first
 var mine: Dictionary = {}          # our own rec
+var shops := Shops.new()           # whole shops
 var _dice: RandomNumberGenerator
 var _was := 0.0                    # host: game s of the last look
 
 
 func start() -> void:
 	Outfit.prepare()
+	shops.phone = phone
+	shops.id = id
 	if Net.is_host() and Game.state != null and phone.residents != null:
 		_dice = Game.state.rng.stream("swapline")
 		_was = Clock.game_s
 		_fill()
+
+
+func stop() -> void:
+	shops.phone = null
 
 
 func _list() -> Array:
@@ -120,6 +128,9 @@ func _gone(a: Dictionary) -> void:
 # -------------------------------------------------------------------------------------------------------------------- asked
 func asked(peer: int, does: String, arg: Variant) -> void:
 	if _dice == null:
+		return
+	if does.begins_with("shop_"):
+		shops.asked(peer, does, arg)
 		return
 	match does:
 		"offer":
@@ -330,7 +341,7 @@ func got(does: String, x: Variant) -> void:
 
 
 func badge() -> int:
-	return (mine.get("picks", []) as Array).size()
+	return (mine.get("picks", []) as Array).size() + shops.badge()
 
 
 func _ours(a: Dictionary) -> bool:
@@ -344,8 +355,14 @@ func _rows_of(list: Array) -> Array:
 
 
 func page(name: String, arg: Variant) -> Dictionary:
-	var tabs := [["home", "Clothes"], ["cars", "Cars"], ["selling", "Mine"]]
+	var tabs := [["home", "Clothes"], ["cars", "Cars"], ["shops", "Shops"], ["selling", "Mine"]]
 	match name:
+		"shops", "shop":
+			var out := shops.page(name, arg)
+			if name == "shops" and not out.is_empty():
+				out.tabs = tabs
+			return out
+		"shop_sell": return shops.sure(arg)
 		"home", "cars":
 			return {"title": "Swapline", "tabs": tabs, "empty": "Nothing right now.", "rows": _rows_of(ads.filter(func(a: Dictionary) -> bool: return a.kind == ("car" if name == "cars" else "clothes") and not _ours(a)))}
 		"ad":
@@ -409,4 +426,5 @@ func pages() -> Array:
 			out.append(["ad", int(list[0].n)])
 	if not (phone.clothes.mine.closet as Array).is_empty():
 		out.append(["price", 0])
+	out.append_array(shops.pages())
 	return out
