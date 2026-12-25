@@ -138,6 +138,7 @@ func _go() -> void:
 	await _fists()
 	await _throwing()
 	await _kicking()
+	await _bar()
 	await _doors()
 	await _stairs()
 	await _landing()
@@ -371,6 +372,40 @@ func _kicking() -> void:
 	combat.swung.disconnect(see)
 	check(blows.size() == 2 and blows[0] != "kick" and blows[1] == "kick", "a fist, and then a foot (%s)" % [blows])
 	check(health - combat.wounds[id].health > 8.0 and b.at().z > z + 0.05 and b.mode == M.DOWN, "which hurts and shoves (%.0f, %.2f m)" % [health - combat.wounds[id].health, b.at().z - z])
+
+
+## The pry bar comes round from the shoulder, and then it counts. On the ground too.
+func _bar() -> void:
+	var me := players.mine()
+	me.put(Vector3(-60, 0.05, 40))
+	me.arms.take("pry_bar")
+	cmd = Cmd.new()
+	cmd.yaw = PI
+	cmd.aim_yaw = PI
+	cmd.slot = 5
+	await _steps(60)
+	check(me.arms.gun() == "pry_bar" and me.prompt() != "THROW THEM", "a pry bar in hand")
+	var id := _someone(Vector3(-60, 0.05, 40.9))
+	var b: Body = players.strays[id]
+	await _steps(5)
+	_look_at(b)
+	cmd.hands = Cmd.H.FIRE
+	await _steps(4)
+	cmd.hands = 0
+	check(not combat.wounds.has(id) or combat.wounds[id].health > 99.0, "it is still in the air")
+	await _steps(30)
+	var health: float = combat.wounds[id].health
+	check(health < 70.0 and (seen.has(M.DOWN) or seen.has(M.REEL)), "and that is a blow (%.0f left, %s)" % [health, seen])
+	b.put(Vector3(-60, 0.05, 40.8))
+	combat.knock(id, Vector3(0, 0.1, 0.1), 1.0)
+	await _steps(30)
+	cmd.hands = Cmd.H.FIRE
+	await _steps(2)
+	cmd.hands = 0
+	await _steps(30)
+	check(combat.wounds[id].health < health - 15.0, "nor is the ground out of its reach (%.0f)" % combat.wounds[id].health)
+	cmd = Cmd.new()
+	await _steps(30)
 
 
 ## Out of a car, with somebody right beside it.

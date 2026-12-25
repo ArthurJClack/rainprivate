@@ -40,6 +40,9 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
   `Combat.heave`, numbers in reactions.json `heave`). Those who fight in the city do it now and then too, to anybody whose guard is down.
 - Fists don't reach the ground: with somebody lying at one's feet the fire button is a kick (`Combat._kick/_under`, reactions.json `kick`). The foot
   lands 14 steps after it set off, and only then does it hurt. In a fight the hot-headed ones do it once to three times (`tempers._on_them`), never to the death.
+- The pry bar comes round from the shoulder and counts 9 steps later (`BAR_LANDS`), where they are by then. It reaches whoever lies there as well.
+- Clothes on fire (`liquids.alight`): people run about for a moment, each as long as their nerves last, then lie down and roll (`Strays._on_fire`), which
+  puts it out four times as fast. Anybody played does that by lying down (hint `ablaze`). `person.gd _beats/_rolls`; the flames sit on the bones.
 - Whoever flies into a wall is hurt by it (`slam`).
 - Getting out of a car swings its door into whoever stands beside it, and a bicycle or bike of the traffic on its way past goes down (`_door`).
 - Whoever falls at the top of a flight of stairs ends at the bottom (`Tumble._stairs`: two steps down in a row, one is a curb).

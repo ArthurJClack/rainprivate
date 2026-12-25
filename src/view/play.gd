@@ -1307,6 +1307,7 @@ func _doing(me: Body) -> Dictionary:
 	add.call("walk", ground and Vector2(me.velocity.x, me.velocity.z).length() > 1.0)
 	add.call("hang", me.mode == Body.Mode.HANG)
 	add.call("cover", me.mode == Body.Mode.COVER)
+	add.call("ablaze", ground and liquids != null and (liquids.torches as Array).has(steps.me) and me.stance != Body.Stance.PRONE)
 	add.call("swim", me.mode == Body.Mode.SWIM)
 	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
 	add.call("story", story != null and bool(story.me.get("talk", false)))

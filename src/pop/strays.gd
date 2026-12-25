@@ -41,6 +41,7 @@ class Stray:
 	var lead := Callable()         # body -> Cmd: somebody else thinks for them
 	var fires := Callable()
 	var n := 0                     # their number in persist.gd, once dead
+	var hot := 0.0                 # s their clothes have been on fire
 	var cool := false              # not afraid: they walk off, and are back in their day at once
 	var pose := 0                  # a gesture nobody can ask for, while somebody else thinks for them
 
@@ -49,6 +50,7 @@ var players: Players
 var cars: Cars
 var list: Array[Stray] = []
 var left: Persist = null
+var ablaze := Callable()            # (id, where) -> 0, 1 their clothes burn, 2 and so does the ground: src/world/liquids.gd
 var nerve := Callable()             # (Stray, Cmd) -> Cmd or null: what being shot at leaves of a plan, src/combat/intent.gd
 
 
@@ -227,6 +229,13 @@ func _physics_process(_delta: float) -> void:
 			if own == null and s.lead != plan and s.lead.is_valid():      # it has other plans now
 				own = Cmd.new()
 				own.yaw = s.body.look_yaw
+		var fire := int(ablaze.call(s.id, at)) if ablaze.is_valid() and not dead else 0
+		if fire > 0:
+			var c := _on_fire(s, at, fire == 2)
+			s.body.step(c)
+			s.pose = 0
+			continue
+		s.hot = 0.0
 		if own == null and s.lead.is_valid() and s.body.mode == Body.Mode.GROUND:
 			s.lead = Callable()        # done with that: from here on like anyone
 		s.body.step(own if own != null else _mind(s, at))
@@ -333,6 +342,23 @@ func lead(id: int, mind: Callable, fires: Callable) -> bool:
 
 func _weak(s: Stray) -> bool:
 	return s.lent and s.body.health > 0.0 and s.body.health < WEAK and s.crawled <= CRAWLS
+
+
+## Some run about first, some know at once: down, and over and over until it is out.
+func _on_fire(s: Stray, at: Vector3, here: bool) -> Cmd:
+	s.hot += DT
+	var c := _mind(s, at)
+	if s.body.mode != Body.Mode.GROUND or _weak(s):
+		return c
+	if here or s.hot < 0.4 + (s.id % 5) * 0.5:
+		c.yaw += sin(s.age * 5.0 + s.id) * 0.8
+		c.buttons = Cmd.B.SPRINT
+		c.stance = 0
+		return c
+	c.stance = Body.Stance.PRONE
+	c.move = Vector2.ZERO
+	c.buttons = 0
+	return c
 
 
 ## Away from whoever did it, along whatever is open.

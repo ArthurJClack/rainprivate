@@ -6,6 +6,7 @@
 		"phone_out": {"text": "THE WHEEL OR THE ARROWS MOVE, LEFT CLICK PRESSES, RIGHT CLICK GOES BACK. YOU CAN WALK WITH IT", "show": [["fire", "Select"], ["aim", "Back"]], "most": 2, "page": "phone", "done": []},
 		"hang": {"text": "{jump} PULLS YOU UP, {crouch} LETS GO", "show": [], "most": 2, "page": "foot", "done": ["jump", "crouch"]},
 		"cover": {"text": "MOVE ALONG THE WALL, {aim} LEANS OUT, {cover} STEPS AWAY", "show": [["aim", "Lean Out"], ["cover", "Leave Cover"]], "most": 2, "page": "guns", "done": ["aim"]},
+		"ablaze": {"text": "{prone} DROPS YOU TO THE GROUND, WHERE YOU ROLL UNTIL THE FIRE IS OUT. WATER IS FASTER", "show": [["prone", "Roll"]], "most": 4, "page": "foot", "done": ["prone"]},
 		"swim": {"text": "{crouch} DIVES, {jump} COMES UP. HEAVY THINGS PULL YOU DOWN", "show": [["crouch", "Dive"], ["jump", "Surface"]], "most": 2, "page": "water", "done": ["crouch"]},
 		"talk": {"text": "{say_1} TO {say_5} PICK WHAT YOU SAY. PEOPLE REMEMBER IT", "show": [], "most": 2, "page": "people", "done": ["say_1", "say_2", "say_3", "say_4"]},
 		"story": {"text": "{use} GOES ON WHEN YOU HAVE HEARD ENOUGH", "show": [], "most": 1, "page": "people", "done": ["use"]},

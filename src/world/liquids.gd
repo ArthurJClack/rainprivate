@@ -29,7 +29,7 @@ const REACH := 1.25                # m to light one
 const LIGHT := 1 << 27             # what near() says for it
 const POUR := 150                  # ml a step out of a can
 const SEARS := 5.0                 # health a step in the flames
-const ALIGHT := 14                 # steps clothes burn on
+const ALIGHT := 20                 # steps clothes burn on
 const COOKS := 34                  # steps a car stands in the fire before its tank goes
 const HOT := 14                    # and wood until it falls apart
 const JET := 1400                  # ml a step out of a hydrant that is gone
@@ -263,6 +263,11 @@ func under(at: Vector3, least: int = 60) -> Array:
 		if i >= 0 and p.ml[i] >= least and absf(p.high[i] / 1000.0 - at.y) < 0.6 and (out.is_empty() or p.ml[i] > int(out[1])):
 			out = [p.kind, p.ml[i]]
 	return out
+
+
+## 0: not on fire, 1: their clothes are, 2: and the ground they are on.
+func ablaze(id: int, at: Vector3) -> int:
+	return 0 if not alight.has(id) else (2 if burning(at) else 1)
 
 
 func burning(at: Vector3, r: float = 0.4) -> bool:
