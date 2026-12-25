@@ -205,7 +205,7 @@ const WALLS := [Kind.SIDING, Kind.BRICK, Kind.CONCRETE, Kind.SHEET_METAL, Kind.W
 
 static func _kind(material: StringName, info: Vector2) -> int:
 	match material:
-		&"road": return Kind.ASPHALT
+		&"road", &"tarmac": return Kind.ASPHALT
 		&"verge", &"ground": return Kind.DIRT
 		&"planks": return Kind.WOOD
 		&"facade": return WALLS[clampi(floori(info.x), 0, WALLS.size() - 1)]

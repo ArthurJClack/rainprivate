@@ -33,6 +33,8 @@ const MemorialView := preload("res://src/view/memorial_view.gd")
 const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Drawbridge := preload("res://src/world/drawbridge.gd")
+const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Gates := preload("res://src/view/gates.gd")
 const Strays := preload("res://src/pop/strays.gd")
@@ -197,6 +199,7 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
@@ -243,6 +246,12 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	if not bridges.spans.is_empty():
+		var spans := DrawbridgeView.new()
+		spans.world = world
+		spans.bridges = bridges
+		spans.cars = cars
+		world.add_child(spans)
 	Settings.changed.connect(func(_key: String) -> void: cars.settings())
 	fleet = Fleet.new()
 	fleet.world = world

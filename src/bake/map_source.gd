@@ -30,7 +30,7 @@ var boxes: Array = []              # {mat, size, xf (world), color, cls, info}
 var copies: Array = []             # {key, at, yaw}: street furniture
 var ladders: Array = []            # {x, y, z, top, yaw}: the way you face climbing it
 var signs: Array = []              # {text, at, n: the way it faces, h, color}: big letters on something
-var street_trees: Array = []       # [x, y, z, scale]
+var street_trees: Array = []       # [x, y, z, scale, true: in the grass, without a plate round it]
 var holes: Array = []              # where rooms go below the paving: [[Rect2 in x and z, floor y], ...]
 var places := {"doors": [], "ladders": [], "seats": [], "parcels": [], "spawns": [], "parking": [], "props": [], "gates": [], "blocks": [], "rooms": [], "land": []}    # what the game needs to find again
 
