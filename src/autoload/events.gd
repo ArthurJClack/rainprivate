@@ -24,6 +24,8 @@ signal tracker_pulled(car: int, kind: String)
 signal car_sold(car: int, player: int, sum: int)
 signal plate_changed(car: int, by: int)
 signal pocket_picked(by: int, from: int, what: String)
+signal safe_open(shop: String, by: int, blown: bool)
+signal store_found(shop: String, traces: Array, on_tape: bool)
 signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)
 signal passed_away(news: Dictionary)       # {name, title, kind, x, z}: somebody is dead, there is a vigil, a place is open again

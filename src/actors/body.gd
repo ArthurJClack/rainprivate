@@ -114,6 +114,7 @@ var spoils: Object = null          # drawers, safes, alarm panels: src/interiors
 var latch: Dictionary = {}         # front doors whose key we have, and
 var dip := false                   #   a hand in somebody's pocket: src/crime/pockets.gd
 var pick := 0.0                    # 0 .. 1 of a front door's lock
+var pins := -1                     # or the one whose pins we work on: src/crime/store_security.gd
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
@@ -697,6 +698,9 @@ func _at_lock(c: Cmd) -> void:
 			strike = KICK_FOR
 		_held_door = -1
 		pick = 0.0
+		pins = -1
+	elif (gates.get(&"tough") as Dictionary).has(g):
+		pins = g if _held_for > 0.3 and velocity.length() < 0.5 else -1
 	elif _held_for > 0.3 and velocity.length() < 0.5:
 		pick = minf(pick + DT / PICK_FOR, 1.0)
 		if pick >= 1.0:
@@ -932,7 +936,8 @@ func choices() -> Array:
 		out.append({"act": "use" if o_.is_empty() or float(o_.s) > 0.0 or String(o_.get("key", "")) != "" else "", "text": say, "hold": not o_.is_empty() and float(o_.s) > 0.0, "at": where})
 		var g := _gate()
 		if g >= 0 and say == "KICK IN" and gates.call(&"pickable", g):
-			out[-1].text = "UNLOCK IT" if latch.has(g) else "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
+			var pinned := (gates.get(&"tough") as Dictionary).has(g)
+			out[-1].text = "UNLOCK IT" if latch.has(g) else ("LET GO ON THE GREEN" if pins == g else "KICK IN, OR HOLD FOR THE PINS") if pinned else "KICK IN, OR HOLD TO PICK THE LOCK" if pick <= 0.0 else "PICKING IT %d%%" % roundi(pick * 100.0)
 	if mode == Mode.HANG:
 		out.append({"act": "jump", "text": "CLIMB UP", "hold": false, "at": Vector3.INF})
 		out.append({"act": "crouch", "text": "LET GO", "hold": false, "at": Vector3.INF})

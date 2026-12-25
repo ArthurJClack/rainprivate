@@ -30,6 +30,7 @@ const COVER := 2.6                 # s after which someone who isn't aimed at an
 const FILLING := 6.5               # s it takes them to empty the till
 const PRYING := 3.2                # s it takes us
 const REACH := 1.5                 # m to the register
+const WHATS := 64                  # things to touch in one store: near()
 const CALM := 7.0                  # s without a robber until they lower their hands
 
 enum P { QUIET, SHOCK, FROZEN, FILL, BAG, REFUSE }
@@ -51,6 +52,8 @@ class Store:
 	var button := false
 	var how := How.COMPLY
 	var fights := false            # has the gun out
+	var guard := 0.0               # s nobody has pointed at the one in uniform,
+	var tame := false              #   who has their hands up
 	var pry := 0.0
 	var pry_by := 0
 	var said: Array = []
@@ -68,6 +71,7 @@ var stores: Array[Store] = []       # the same numbers on every machine
 var active: Array[int] = []        # those whose rooms are there
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}
+var vault: Node = null             # src/crime/store_security.gd: safes, wires, shelves, guards
 var loads: Node = null             # src/smuggling/loads.gd: the money leaves in a bag like any other
 
 
@@ -361,7 +365,10 @@ func _customers(s: Store, first: bool) -> void:
 	for l: Life in residents.out.values():
 		if l == s.clerk or l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT:
 			continue
-		if first:
+		if Residents.guards(l):
+			if s.gone < CALM and _guard(s, l, b, first):
+				continue
+		elif first:
 			minds.busy[l] = true
 			var runs := float(l.one.traits.brave) * 0.6 + float(l.one.traits.calm) * 0.4 < 0.42
 			minds.say(l, minds.talk.line(l.one.slot, "hands" if not runs else "gun"))
@@ -370,9 +377,28 @@ func _customers(s: Store, first: bool) -> void:
 				continue
 		if minds.busy.has(l) and s.gone < CALM:
 			residents.halt(l, 1.0, b.at())
-			l.gesture = Residents.HANDS
+			l.gesture = Residents.HANDS if not Residents.guards(l) or s.tame else 0
 		else:
 			minds.busy.erase(l)
+
+
+## Whoever stands there in a uniform goes for the gun as soon as nobody points one at them. true: they are on it.
+func _guard(s: Store, l: Life, b: Body, first: bool) -> bool:
+	if first:
+		s.tame = false
+		s.guard = 0.0
+		minds.busy[l] = true
+	if _points_at(b, l.at):
+		if not s.tame:
+			minds.say(l, minds.talk.line(l.one.slot, "hands"))
+		s.tame = true
+		s.guard = 0.0
+		return false
+	s.guard += DT
+	if s.guard < (2.6 if s.tame else 0.5 + 0.9 * float(l.one.traits.calm)):
+		return false
+	minds.say(l, minds.talk.line(l.one.slot, "drop_it"))
+	return fight(l, s.by, "harbor_9")
 
 
 ## Someone says something hard to them, or shoots into the ceiling.
@@ -440,18 +466,19 @@ func fight(l: Life, by: int, gun: String) -> bool:
 
 
 # --------------------------------------------------------------------------------------------------- by hand: Body asks here
-## 1 + 4 * store + what: 0 the register, 1 the safe. 0 = nothing near.
+## 1 + WHATS * store + what: 0 the register, the rest is store_security.gd's `What`. 0 = nothing near.
 func near(b: Body) -> int:
 	if b.mode != Body.Mode.GROUND or b.holds != 0 or b.stun > 0.0:
 		return 0
 	for i in active:
 		var s := stores[i]
-		if s.room.at.distance_squared_to(b.at()) > 900.0:
+		if s.room.off(b.at()) > 30.0:
 			continue
-		if not _staffed(s) and not s.empty and _off(s.room.spot(s.room.row.register), b) < REACH:
-			return 1 + 4 * i
-		if s.room.row.has("safe") and _off(s.room.spot(s.room.row.safe), b) < 1.2:
-			return 2 + 4 * i
+		if s.room.row.has("register") and not _staffed(s) and not s.empty and _off(s.room.spot(s.room.row.register), b) < REACH:
+			return 1 + WHATS * i
+		var more: int = vault.near(b, vault.all[i]) if vault != null else 0
+		if more != 0:
+			return 1 + WHATS * i + more
 	return 0
 
 
@@ -464,20 +491,25 @@ func _staffed(s: Store) -> bool:
 	return s.clerk != null if Net.is_host() else s.staffed
 
 
-func word(_b: Body, n: int) -> String:
-	if (n - 1) % 4 == 1:
-		return "SAFE (LOCKED)"
-	return "EMPTY THE REGISTER" if stores[(n - 1) / 4].pry <= 0.0 else "EMPTYING IT"
+func word(b: Body, n: int) -> String:
+	if (n - 1) % WHATS != 0:
+		return vault.word(b, vault.all[(n - 1) / WHATS], (n - 1) % WHATS)
+	return "EMPTY THE REGISTER" if stores[(n - 1) / WHATS].pry <= 0.0 else "EMPTYING IT"
 
 
 func handle(n: int) -> Vector3:
-	var s := stores[(n - 1) / 4]
-	return s.room.spot(s.room.row.register if (n - 1) % 4 == 0 else s.room.row.safe)
+	if (n - 1) % WHATS != 0:
+		return vault.handle(vault.all[(n - 1) / WHATS], (n - 1) % WHATS)
+	var s := stores[(n - 1) / WHATS]
+	return s.room.spot(s.room.row.register)
 
 
 func use(b: Body, n: int) -> void:
-	var s := stores[(n - 1) / 4]
-	if not Net.is_host() or b.again or (n - 1) % 4 != 0 or s.pry > 0.0:
+	if (n - 1) % WHATS != 0:
+		vault.use(b, vault.all[(n - 1) / WHATS], (n - 1) % WHATS)
+		return
+	var s := stores[(n - 1) / WHATS]
+	if not Net.is_host() or b.again or s.pry > 0.0:
 		return
 	s.pry = 0.01
 	s.pry_by = int(players.bodies.find_key(b)) if players.bodies.values().has(b) else 0
@@ -499,6 +531,8 @@ func _pry(i: int) -> void:
 		var sum := till(i)
 		_state[s.room.id] = {"sum": 0.0, "at": Clock.game_s}
 		s.empty = true
+		if vault != null:
+			vault.leave(vault.all[i], "till")
 		Wallet.change(s.pry_by, sum, &"robbery")
 		Net.calls.send(&"store_note", ["paid", sum], s.pry_by)
 

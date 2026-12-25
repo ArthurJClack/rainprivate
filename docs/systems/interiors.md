@@ -26,4 +26,6 @@ live upstairs are upstairs.
 
 **Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes guest`). Pictures: `res://tools/shots/inside.tscn`.
 
-**Not yet**: upper floors, buying in shops, shoplifting while they are open (2.19), people who get up and come looking.
+**Shops** have more to break into: docs/systems/store_security.md.
+
+**Not yet**: upper floors, people who get up and come looking.

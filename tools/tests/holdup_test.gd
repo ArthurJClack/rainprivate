@@ -85,6 +85,8 @@ func play_has_store() -> bool:
 # ------------------------------------------------------------------------------------------------------------------ help
 ## Puts someone into the store as if their day had brought them there.
 func _put(slot: int, act: int, traits: Dictionary) -> Residents.Life:
+	while slot != 5 and Residents.guards(folk.lives[slot]):      # not somebody who does that for a living
+		slot += 3
 	var l := folk.lives[slot]
 	folk._vanish(l)
 	folk._leave_seat(l)
@@ -178,7 +180,7 @@ func _said() -> String:
 # ------------------------------------------------------------------------------------------------------------------ parts
 func _room() -> void:
 	var r := store.room
-	check(r.door >= 0 and r.doors.size() == 2, "a front door and one for staff (%d)" % r.doors.size())
+	check(r.door >= 0 and r.doors.size() == 3, "a front door, one for staff and one out the back (%d)" % r.doors.size())
 	var staff: Array = folk.folk.staff.get(r.door, [])
 	check(not staff.is_empty(), "%d people work there" % staff.size())
 	# In through the door on foot, to the counter, round it and into the back.
@@ -197,7 +199,7 @@ func _room() -> void:
 	check(r.holds(me.at()) and me.at().y > r.at.y - 0.1, "on its floor")
 	cmd.yaw = r.yaw
 	await _wait(0.3)
-	check(me.prompt() == "SAFE (LOCKED)", "the safe is locked ('%s')" % me.prompt())
+	check(me.prompt().contains("DIAL"), "the safe is locked ('%s')" % me.prompt())
 	# Somebody on their way to work ends up behind the counter, on foot.
 	await _clear()
 	me.put(r.spot([2.0, 0.1, 6.0]))
@@ -276,6 +278,7 @@ func _gives() -> void:
 	var l := _put(5, Days.Act.WORK, {"brave": 0.2, "calm": 0.95, "greedy": 0.3, "honest": 0.7})
 	var c := _put(6, Days.Act.SHOP, {"brave": 0.8, "calm": 0.8, "honest": 0.3})
 	var d := _put(7, Days.Act.SHOP, {"brave": 0.1, "calm": 0.2, "honest": 0.9})
+	c.one.gun = ""                     # some would draw their own instead
 	check(c.nook != d.nook and store.room.holds(c.at) and store.room.holds(d.at), "two customers at the shelves")
 	await _wait(0.6)
 	var sum := holdup.till(0)
@@ -292,7 +295,7 @@ func _gives() -> void:
 		note(_state_of(l))
 	await _wait(1.0)
 	check(l.gesture == Residents.BAGGING and store.filled > 0.0, "they fill a bag")
-	check(c.gesture == Residents.HANDS, "one customer has their hands up")
+	check(c.gesture == Residents.HANDS, "one customer has their hands up (%d, %s, %s)" % [c.gesture, M.keys()[c.mode], c.fled])
 	check(d.fled or d.mode == M.WALK or d.gesture == Residents.COWER, "the other one runs, or cowers first")
 	_aim(false)
 	await _wait(3.2)

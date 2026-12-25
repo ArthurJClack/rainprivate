@@ -57,6 +57,7 @@ const Runs := preload("res://src/smuggling/runs.gd")
 const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
+const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const RoomView := preload("res://src/view/rooms.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
@@ -148,6 +149,7 @@ var runs: Runs = null
 var holdup: Holdup = null          # stores and who robs them
 var rooms := RoomView.new()
 var interiors: Interiors = null    # the rooms behind the front doors
+var vault: Node = null             # safes, wires and shelves in shops
 var burglary: Node = null          # going in there uninvited
 var cargo := CargoView.new()
 var job_hud := hud.job
@@ -253,6 +255,8 @@ func _ready() -> void:
 		world.add_child(locks)
 	if burglary != null:
 		burglary.noted.connect(hud.story.note)
+	if vault != null:
+		vault.noted.connect(hud.story.note)
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
@@ -322,6 +326,12 @@ func _ready() -> void:
 		view.inside = interiors
 		view.burglary = burglary
 		world.add_child(view)
+	if vault != null:
+		var safes := VaultView.new()
+		safes.world = world
+		safes.vault = vault
+		safes.guns = guns
+		world.add_child(safes)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -732,6 +742,15 @@ func _fingers(me: Body) -> void:
 	_tapped = false
 	if pockets == null:
 		return
+	if vault != null and not vault.mine.is_empty():       # a dial or a lock instead
+		var g: Vector3 = doors.handle(int(vault.mine.leaf)) if vault.mine.what == "door" else vault.safe_at(vault.all[int(vault.mine.i)])
+		var s := world.from_world(g.x, g.y, g.z)
+		hud.dip.tell(vault.mine, cam.unproject_position(s) if not cam.is_position_behind(s) else get_viewport().get_visible_rect().size * 0.5)
+		if not Controls.held("use"):
+			vault.finish()
+			hud.dip.tell({}, Vector2.INF)
+		_press = 9.0
+		return
 	var busy := not pockets.mine.is_empty()
 	var was := _dip
 	_dip = {}
@@ -850,7 +869,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and _board().is_empty() and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster"):
 		controls.slot = 0
@@ -959,6 +978,10 @@ func _doing(me: Body) -> Dictionary:
 		add.call("panel", theirs and burglary.state(in_) != null and int(burglary.state(in_).alarm) == Burglary.A.COUNTS)
 		add.call("burglar", theirs)
 		add.call("swag", not burglary.mine.is_empty() and not theirs)
+	if vault != null:
+		add.call("basket", not vault.basket.is_empty())
+		add.call("casing", vault.fresh > 0.0)
+		add.call("dial", ground and me.prompt().contains("DIAL"))
 	add.call("map", hud.big.visible)
 	add.call("phone", not hud.phone.on() and not hud.phone.shell.fresh().is_empty())
 	add.call("phone_out", hud.phone.on())
@@ -999,6 +1022,11 @@ func _pick_from_board(me: Body) -> void:
 		return
 	if _talk != 0 or police != null and not police.window.is_empty():
 		return
+	var more: Array = vault.more() if vault != null else []
+	for i in more.size():
+		if Controls.hit("say_%d" % (i + 1)):
+			vault.ask(String(more[i][0]))
+			return
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
@@ -1171,6 +1199,9 @@ func _tell_car(delta: float, me: Body) -> void:
 	elif controls.riding and _seated > 1.5 and _seated < 7.0:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	_holdup_prompts(list)
+	var more: Array = vault.more() if vault != null else []
+	for i in more.size():
+		list.append({"act": "say_%d" % (i + 1), "text": more[i][1], "hold": false, "at": Vector2.INF})
 	prompts.tell(delta, list)
 	if runs != null:
 		var mark := Vector2.INF

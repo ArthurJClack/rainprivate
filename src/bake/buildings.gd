@@ -15,6 +15,7 @@ const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
+const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const C := Merge.Class
@@ -26,6 +27,7 @@ const IRON := Color(0.035, 0.04, 0.042)
 const POOLS := {"lamp_low": [0.0, 6.0, Color(1.0, 0.72, 0.42)]}
 const GLASS := Color(0.05, 0.06, 0.065)
 const USES := ["shop", "cafe", "bar", "hotel", "offices", "warehouse", "apartments"]
+const DOOR_WALL := 1.3             # m to either side of a back door that _rear makes
 const STEP_UP := 0.51              # m, the floor of a home
 const DOOR := 1.16                 # m wide, every front door
 
@@ -39,6 +41,7 @@ static var _kit: Dictionary = {}   # furniture key -> {parts, blocks: [[size, mi
 var src: MapSource
 var full: bool
 var _tone: Array = []             # [color, wall, seed] of the front being built
+var _passage: Array = []             # the one behind the rooms being built: [x, long]
 var _planned: Array = []          # rows of places.rooms whose inner doors are still to be hung
 var _cells: Dictionary
 var _m: Merge                      # the cell being written to, and its corner
@@ -223,11 +226,13 @@ static func _cut(xs: Array, ys: Array) -> Array:
 # ------------------------------------------------------------------------------------------------------------ walls
 ## A wall `w` m to each side of `mid` (street level, on the wall), facing n. With a layout the windows are fitted so a
 ## whole number of them fills it, and rows start at `row0`.
-func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color, wall: String, seed_v: float, layout: String = "", row0: float = 0.0, cls: int = C.ALWAYS) -> void:
-	if y1 - y0 < 0.02 or w < 0.05:
+func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color, wall: String, seed_v: float, layout: String = "", row0: float = 0.0, cls: int = C.ALWAYS, from: float = -INF, to: float = INF) -> void:
+	if y1 - y0 < 0.02 or w < 0.05 or to - from < 0.02:
 		return
+	var u0 := maxf(from, -w)
+	var u1 := minf(to, w)
 	var right := Vector3.UP.cross(n)
-	var p: Array[Vector3] = [mid - right * w + Vector3.UP * y0, mid - right * w + Vector3.UP * y1, mid + right * w + Vector3.UP * y1, mid + right * w + Vector3.UP * y0]
+	var p: Array[Vector3] = [mid + right * u0 + Vector3.UP * y0, mid + right * u0 + Vector3.UP * y1, mid + right * u1 + Vector3.UP * y1, mid + right * u1 + Vector3.UP * y0]
 	var info := Vector2(float(WALL[wall]), seed_v)
 	var c := tint
 	c.a = PLAIN
@@ -243,8 +248,21 @@ func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color
 		vy += float(l[1])              # row 0 would get doors
 		info.x += 0.5
 		c.a = (_layouts.keys().find(layout) + 1) / 32.0
-	var uv: Array[Vector2] = [Vector2(shift - ux, y0 + vy), Vector2(shift - ux, y1 + vy), Vector2(shift + ux, y1 + vy), Vector2(shift + ux, y0 + vy)]
+	var uv: Array[Vector2] = [Vector2(shift + ux * u0 / w, y0 + vy), Vector2(shift + ux * u0 / w, y1 + vy), Vector2(shift + ux * u1 / w, y1 + vy), Vector2(shift + ux * u1 / w, y0 + vy)]
 	_m.quad(&"facade", cls, p, uv, c, info)
+
+
+## A back wall in bands [from, to, layout, row0, tint] around the piece of it that _rear makes: x, y, where its door stands.
+func _wall_with_door(mid: Vector3, n: Vector3, w: float, bands: Array, wall: String, seed_v: float, x: float, y: float) -> void:
+	var from := maxf(x - DOOR_WALL, -w)
+	var to := minf(x + DOOR_WALL, w)
+	for b: Array in bands:
+		var y0 := float(b[0])
+		var y1 := float(b[1])
+		var a := clampf(y - 0.42, y0, y1)
+		var c := clampf(y + 2.75, y0, y1)
+		for q: Array in [[-w, w, y0, a], [-w, from, a, c], [to, w, a, c], [-w, w, c, y1]]:
+			_wall(mid, n, w, q[2], q[3], b[4], wall, seed_v, b[2], b[3], C.ALWAYS, q[0], q[1])
 
 
 ## A box in facade material: ledges, pilasters, chimneys. `at` is its middle.
@@ -292,7 +310,40 @@ static func _behind(p: Dictionary, body: Dictionary) -> Dictionary:
 		return {}
 	var out := {"w": snappedf(minf(float(body.w) * 2.0 - 0.3, Plan.WIDE), 0.01), "deep": snappedf(minf(float(body.deep) - 0.35, Plan.DEEP), 0.01), "up": STEP_UP if _ground_of(p) not in ["shop", "dock", "lobby"] else 0.0}
 	out.h = snappedf(minf(float(_styles[p.style].ground_h) - float(out.up) - 0.15, 4.2 if p.use == "warehouse" else 3.4), 0.01)
-	return out if float(out.w) >= 4.6 and float(out.deep) >= 4.8 else {}
+	if float(out.w) < 4.6 or float(out.deep) < 4.8:
+		return {}
+	if p.use != "apartments" and float(out.up) == 0.0 and float(out.deep) >= 8.5 and float(body.deep) - float(out.deep) > 2.0:
+		var side := 1.0 if (int(p.seed) >> 3) % 2 == 0 else -1.0
+		out.back = [snappedf(side * (float(out.w) * 0.5 - 1.35), 0.01), snappedf(float(body.deep) - 0.2 - float(out.deep), 0.01)]
+	return out
+
+
+## The same for the rooms made by hand: `back` in data/interiors.json is where in the back wall the door is.
+static func _hand_back(p: Dictionary, body: Dictionary) -> Array:
+	var room: Dictionary = _rooms.get(String(p.get("inside", "")), {})
+	return [float(room.back), snappedf(float(body.deep) - 0.2 - float(room.size[2]), 0.01)] if room.has("back") else []
+
+
+## The hall to the back door: [x, how long, how far up the door is]. In the hills the alley lies higher or lower than the street,
+## so the door goes where the alley is. Empty: there is none, or stairs that long don't fit, or the roof lies lower than that.
+static func _hall_of(source: MapSource, p: Dictionary, body: Dictionary, rooms: Dictionary) -> Array:
+	var out: Array = (rooms.get("back", _hand_back(p, body)) as Array).duplicate()
+	if out.is_empty():
+		return out
+	var s: Dictionary = _styles[p.style]
+	var side := float((p.face as Vector2).x)
+	var x := (float(p.x0) if side < 0.0 else float(p.x1)) - side * (float(body.back) + float(body.deep) + 0.7)
+	var z := (float(p.z0) + float(p.z1)) * 0.5 + float(p.get("shift", 0.0)) - side * float(out[0])
+	var y := _paved(source, x, z)
+	var lift := 0.0 if is_nan(y) else snappedf(y - float(p.y), 0.01)
+	if absf(lift) < 0.05:
+		lift = 0.0
+	var floors := mini(maxi(int(p.floors), 1), int(s.get("max_floors", 99)))
+	var tall := float(s.ground_h) + (floors - 1) * float((_layouts[s.windows] as Array)[1])
+	if int(Plan.stairs(float(out[1]), lift)[0]) < 0 or lift + 3.0 > tall or lift < -5.0:
+		return []
+	out.append(lift)
+	return out
 
 
 ## Where the paving and the ground have to make way for them: [[Rect2 in x and z, floor y], ...]. Before the ground is shaped.
@@ -306,12 +357,21 @@ static func holes(source: MapSource) -> Array:
 		r.seed = int(p.seed)
 		var body := _body(p, r)
 		var b := _behind(p, body)
-		if b.is_empty():
-			continue
+		var hall := _hall_of(source, p, body, b)
 		var side := float((p.face as Vector2).x)
 		var front := (float(p.x0) if side < 0.0 else float(p.x1)) - side * float(body.back)
 		var z := (float(p.z0) + float(p.z1)) * 0.5 + float(p.get("shift", 0.0))
-		out.append([Rect2(front if side < 0.0 else front - float(b.deep), z - float(b.w) * 0.5, float(b.deep), float(b.w)), float(p.y) + float(b.up)])
+		if not b.is_empty():
+			out.append([Rect2(front if side < 0.0 else front - float(b.deep), z - float(b.w) * 0.5, float(b.deep), float(b.w)), float(p.y) + float(b.up)])
+		if not hall.is_empty():
+			var from := float(b.deep) if not b.is_empty() else float(_rooms[p.inside].size[2])
+			var wide := Plan.PASS + Plan.WALL * 2.0
+			# x to the right seen from the street: that is -z where the front looks east.
+			var zh := z - side * float(hall[0]) - wide * 0.5
+			var turn := minf(Plan.STAIRS_AT, float(hall[1]))
+			for c: Array in [[from, turn, minf(float(hall[2]), 0.0) * 0.5], [from + turn, float(hall[1]) - turn, minf(float(hall[2]), 0.0)]]:
+				if float(c[1]) > 0.01:
+					out.append([Rect2(front + float(c[0]) if side < 0.0 else front - float(c[0]) - float(c[1]), zh, float(c[1]), wide), float(p.y) + float(c[2])])
 	return out
 
 
@@ -353,9 +413,10 @@ func _lot(p: Dictionary) -> void:
 	var open_side := [side_gap > 0.4 or int(p.corner) == 1, side_gap > 0.4 or int(p.corner) == -1]     # north, south
 	var inside: Dictionary = _rooms[p.inside] if full and String(p.get("inside", "")) != "" else {}
 	var rooms := _behind(p, body) if full else {}
+	var hall := _hall_of(src, p, body, rooms) if full else []
 	if not rooms.is_empty():
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
-	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty())
+	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
 		_volume(mid + Vector3.UP * h1, n, w - inset, deep * 0.5 - inset, h - h1, 0.0, 0.0, tint, s, seed_v + 1.0, [true, true])
@@ -378,13 +439,20 @@ func _lot(p: Dictionary) -> void:
 	rec.brand = brand
 	rec.name = String(_sign_of(brand).get("text", ""))
 	if not p.coarse:
+		_passage = hall
 		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec, inside, rooms)
+		if not hall.is_empty():
+			_rear(p, s, fmid - n * deep, -n, w, tint, seed_v, -float(hall[0]), float(hall[2]))
+			(src.places.rooms[-1] as Dictionary).back = hall
+			(src.places.rooms[-1] as Dictionary).rear = (src.places.gates as Array).size() - 1
+			if not rooms.is_empty():
+				(src.places.rooms[-1] as Dictionary).of.back = hall
 		if r.randf() < float(s.escape) and floors >= 3 and floors <= 8:
-			_escape(fmid - n * deep, -n, w, gh, fh, floors, h, r)
+			_escape(fmid - n * deep, -n, w, gh, fh, floors, h, r, -float(hall[0]) if not hall.is_empty() else INF)
 	src.places.parcels.append(rec)
 
 
-func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: float, base: float, tint: Color, s: Dictionary, seed_v: float, open_side: Array, hollow: bool = false) -> void:
+func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: float, base: float, tint: Color, s: Dictionary, seed_v: float, open_side: Array, hollow: bool = false, gap: Array = []) -> void:
 	var right := Vector3.UP.cross(n)
 	var layout := String(s.windows)
 	var wall := String(s.wall)
@@ -396,6 +464,9 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 		var windows := k % 2 == 0
 		if k % 2 == 1:
 			windows = open_side[0 if d.z < 0.0 else 1]
+		if k == 2 and not gap.is_empty():
+			_wall_with_door(at, d, along, [[base, gh, "", 0.0, tint], [gh, h, layout if windows else "", gh, tint if windows else tint.darkened(0.08)]], wall, seed_v, float(gap[0]), float(gap[1]))
+			continue
 		if gh > 0.0:
 			_wall(at, d, along, base, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
 		if windows:
@@ -629,14 +700,34 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	var h: Vector3 = out.call(Vector3(door_at - DOOR * 0.5 + 0.01, 0.0, -0.1))
 	var id := "%s_door" % p.id
 	var o: Vector3 = out.call(Vector3(door_at, 0.0, 0.0))
-	src.places.doors.append({"id": id, "x": o.x, "y": o.y, "z": o.z, "yaw": yaw, "use": p.use, "brand": rec.brand, "name": rec.get("name", "")})
+	src.places.doors.append({"id": id, "x": o.x, "y": o.y, "z": o.z, "yaw": yaw, "use": p.use, "brand": rec.brand, "name": rec.get("name", ""), "guard": StoreRules.guarded(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat)})
 	var mid: Vector3 = out.call(Vector3.ZERO)
 	var room := {"id": p.id, "kind": "plan", "door": id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw, "leaf": (src.places.gates as Array).size(), "inner": 0, "panes": f.panes, "sill": sill,
-		"of": {"seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "door": door_at}}
+		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "door": door_at}}
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
 	return f.panes
+
+
+## The back door: the piece of wall around it, a lamp over it and a step before it. x: where, seen from behind; y: how far
+## over the street in front.
+func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint: Color, seed_v: float, x: float, y: float) -> void:
+	var xf := Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), at + Vector3.UP * y)
+	_tone = [tint, String(s.wall), seed_v]
+	var x0 := maxf(x - DOOR_WALL, -w)
+	var x1 := minf(x + DOOR_WALL, w)
+	for q: Array in [[x0, x - DOOR * 0.5, -0.42, 2.75], [x + DOOR * 0.5, x1, -0.42, 2.75], [x - DOOR * 0.5, x + DOOR * 0.5, 2.12, 2.75], [x - DOOR * 0.5, x + DOOR * 0.5, -0.42, 0.0]]:
+		_trim(Vector3(float(q[1]) - float(q[0]), float(q[3]) - float(q[2]), 0.2), xf.translated_local(Vector3((float(q[0]) + float(q[1])) * 0.5, (float(q[2]) + float(q[3])) * 0.5, -0.1)), tint, seed_v, C.ALWAYS, String(s.wall))
+	var frame := Color(0.045, 0.05, 0.05)
+	_paint(Vector3(DOOR + 0.2, 0.1, 0.12), xf.translated_local(Vector3(x, 2.17, 0.02)), frame)
+	for k: float in [-1.0, 1.0]:
+		_paint(Vector3(0.1, 2.12, 0.12), xf.translated_local(Vector3(x + k * (DOOR * 0.5 + 0.05), 1.06, 0.02)), frame)
+	_m.box(&"concrete", C.ALWAYS, Vector3(1.7, 0.4, 1.0), xf.translated_local(Vector3(x, -0.21, 0.5)), Color(0.72, 0.71, 0.68))
+	_paint(Vector3(0.22, 0.12, 0.2), xf.translated_local(Vector3(x, 2.52, 0.1)), IRON * 2.0)
+	_glow(Vector3(0.16, 0.05, 0.14), xf.translated_local(Vector3(x, 2.44, 0.12)), Color(1.0, 0.72, 0.42), 3.0)
+	var h: Vector3 = (xf * Vector3(x - DOOR * 0.5 + 0.01, 0.0, -0.1) + _o).snappedf(0.001)
+	src.places.gates.append({"kind": "back_door", "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(atan2(n.x, n.z), 0.0001), "locked": true})
 
 
 ## The doors between the rooms: the plans are worked out on every core, then hung in the order of the lots.
@@ -644,11 +735,17 @@ func _inner_doors() -> void:
 	Plan.prepare()
 	var made: Array = []
 	made.resize(_planned.size())
+	var looks: Array = made.duplicate()
 	var todo := _planned
-	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = Plan.make(todo[i].of).doors, todo.size(), -1, true, "plans")
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		var row := Plan.make(todo[i].of)
+		made[i] = row.doors
+		looks[i] = {"camera": row.camera} if row.has("camera") else {}, todo.size(), -1, true, "plans")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for i in todo.size():
 		var room: Dictionary = todo[i]
+		if (looks[i] as Dictionary).has("camera"):
+			room.camera = looks[i].camera
 		var xf := Transform3D(Basis(Vector3.UP, float(room.yaw)), Vector3(room.x, room.y, room.z))
 		room.first = (src.places.gates as Array).size()
 		room.inner = (made[i] as Array).size()
@@ -693,7 +790,11 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 		solid.call(float(g[0]), float(g[1]), float(g[3]), gh)
 		x = float(g[1])
 	solid.call(x, w, 0.0, gh)
-	for b: Array in room.boxes:
+	var boxes: Array = room.boxes
+	if not _passage.is_empty():
+		var more := Plan.passage(float(_passage[0]), -float(room.size[2]), float(_passage[1]), int(p.seed), float(_passage[2]))
+		boxes = boxes + (more.boxes as Array) + (more.lamps as Array)
+	for b: Array in boxes:
 		var c: Array = b[3]
 		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
 	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
@@ -799,10 +900,12 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 
 
 ## Iron landings at every floor and a ladder beside them, from the ground to the roof. It can be climbed.
-func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: int, h: float, r: RandomNumberGenerator) -> void:
+func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: int, h: float, r: RandomNumberGenerator, door: float) -> void:
 	var right := Vector3.UP.cross(n)
 	var turn := Basis(right, Vector3.UP, n)
 	var x := r.randf_range(-0.5, 0.5) * maxf(w - 3.0, 0.0)
+	if absf(x + 1.8 - door) < 1.7:     # not in front of the back door
+		x = door - 1.8 + (-1.7 if door > 0.0 else 1.7)
 	for f in range(0, floors - 1):
 		var mid := at + right * x + n * 0.6 + Vector3.UP * (gh + f * fh + 0.05)
 		if mid.y < _ground(mid.x + _o.x, mid.z + _o.z) - _o.y + 2.4:
@@ -821,14 +924,19 @@ func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: in
 
 ## The paving under a spot.
 func _ground(x: float, z: float) -> float:
-	for p: Dictionary in src.pads:
+	var y := _paved(src, x, z)
+	return 0.0 if is_nan(y) else y
+
+
+static func _paved(source: MapSource, x: float, z: float) -> float:
+	for p: Dictionary in source.pads:
 		if z < float(p.z0) or z > float(p.z1):
 			continue
 		var xs: Array = p.xs
 		for i in xs.size() - 1:
 			if x >= float(xs[i]) and x <= float(xs[i + 1]):
 				return lerpf(p.ys[i], p.ys[i + 1], (x - float(xs[i])) / (float(xs[i + 1]) - float(xs[i])))
-	return 0.0
+	return NAN
 
 
 ## Drawn for every ladder in the map: {x, y, z, top, yaw}, the climber facing yaw.

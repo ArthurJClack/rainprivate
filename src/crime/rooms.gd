@@ -20,18 +20,38 @@ class Room:
 	var at := Vector3.ZERO         # the middle of its front, at the floor
 	var yaw := 0.0                 # the street is that way
 	var door := -1                 # its number in places.json `doors`
+	var rear := -1                 # the back door,
+	var back: Array = []           #   and the hall to it: [x, from z, to z, how far up its door is]
+	var beat := ""
+	var camera: Dictionary = {}    # of a shop that has one: plan.gd
 	var doors: Array[int] = []     # the leaves, their numbers in src/doors/doors.gd
 
-	## From the room's own meters to the world.
+	## From the room's own meters to the world: [x, y, z], or [x, z] for a spot on the floor.
 	func spot(p: Array) -> Vector3:
-		return at + Basis(Vector3.UP, yaw) * (Vector3(p[0], p[1], p[2]) if p.size() > 2 else Vector3(p[0], 0.0, p[1]))
+		return at + Basis(Vector3.UP, yaw) * (Vector3(p[0], p[1], p[2]) if p.size() > 2 else Vector3(p[0], floor_at(float(p[1])), p[1]))
+
+	## The hall to the back door may have stairs in it.
+	func floor_at(z: float) -> float:
+		return 0.0 if back.is_empty() or z > float(back[1]) else Plan.level(float(back[1]) - float(back[2]), float(back[3]), float(back[1]) - z)
 
 	func yaw_of(place: Dictionary) -> float:
 		return yaw + float(place.face)
 
 	func holds(p: Vector3) -> bool:
 		var l := Basis(Vector3.UP, -yaw) * (p - at)
+		if not back.is_empty() and l.z <= float(back[1]) and l.z > float(back[2]) and absf(l.x - float(back[0])) < Plan.PASS * 0.5 + 0.1:
+			var y := l.y - floor_at(l.z)
+			return y > -1.0 and y < Plan.PASS_H
 		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 and l.y < float(row.size[1])
+
+	## m from its front door or its back door, whichever is closer.
+	func off(p: Vector3) -> float:
+		var d := at.distance_to(p)
+		return d if back.is_empty() else minf(d, spot([float(back[0]), float(back[2])]).distance_to(p))
+
+	## The back room of a shop, or the hall behind it: no place for customers.
+	func behind(p: Vector3) -> bool:
+		return holds(p) and (Basis(Vector3.UP, -yaw) * (p - at)).z < float(row.get("back_at", -99.0)) - 0.25
 
 static var rows: Dictionary = {}
 
@@ -57,10 +77,13 @@ static func of(places: Dictionary, leaves: Doors) -> Array[Room]:
 		var r := Room.new()
 		r.id = p.id
 		r.kind = p.kind
-		r.row = rows[p.kind]
+		r.row = (rows[p.kind] as Dictionary).duplicate()
 		r.at = Vector3(float(p.x), float(p.y), float(p.z))
 		r.yaw = float(p.yaw)
 		r.door = int(ids.get(String(p.door), -1))
+		_behind(r, p)
+		if not r.back.is_empty():
+			r.row.lights = (r.row.lights as Array) + (Plan.passage(r.back[0], r.back[1], float(r.back[1]) - float(r.back[2]), 0, float(r.back[3])).lights as Array)
 		if leaves != null:
 			for i in leaves.list.size():
 				if leaves.list[i].at.distance_to(r.at) < 20.0 and r.holds(leaves.list[i].at + Basis(Vector3.UP, r.yaw).z * -0.1):
@@ -84,8 +107,18 @@ static func _planned(p: Dictionary, ids: Dictionary) -> Room:
 	r.doors = [r.leaf]
 	for k in int(p.inner):
 		r.doors.append(int(p.first) + k)
+	_behind(r, p)
+	r.beat = String(r.of.get("beat", ""))
+	r.camera = p.get("camera", {})
 	r.row = blank(r)
 	return r
+
+
+static func _behind(r: Room, p: Dictionary) -> void:
+	if p.has("back"):
+		var d := float(r.of.deep) if not r.of.is_empty() else float(r.row.size[2])
+		r.back = [float(p.back[0]), -d, -d - float(p.back[1]), float(p.back[2])]
+		r.rear = int(p.rear)
 
 
 ## What is known of a room before anybody has looked into it.

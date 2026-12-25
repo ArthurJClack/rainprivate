@@ -4,6 +4,7 @@ extends "res://tools/tests/test_base.gd"
 
 const Baker := preload("res://src/bake/baker.gd")
 const Save := preload("res://src/core/save.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const Masks := preload("res://src/clothing/masks.gd")
 const Minds := preload("res://src/pop/minds.gd")
@@ -138,11 +139,11 @@ func _stand(kind: K, d: float) -> Array:
 func _places() -> void:
 	var n := [0, 0, 0]
 	for c in cameras.list:
-		n[c.kind] += 1
+		n[c.kind] += int(c.room == null)
 	note("%d over doors, %d domes, %d plate readers" % n)
 	check(n[0] > 150 and n[0] < 500 and n[1] >= 20 and n[2] >= 12, "there are some of each")
 	var again := Cameras.new()
-	again.setup(police, play.players.spots.data, play.rooms.rooms)
+	again.setup(police, play.players.spots.data, Rooms.of(play.players.spots.data, play.doors))
 	var same := again.list.size() == cameras.list.size()
 	for i in mini(again.list.size(), cameras.list.size()):
 		same = same and again.list[i].id == cameras.list[i].id and again.list[i].at == cameras.list[i].at and again.list[i].yaw == cameras.list[i].yaw
@@ -313,7 +314,7 @@ func _reader() -> void:
 
 
 func _inside() -> void:
-	var list := cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.id.ends_with("_in"))
+	var list := cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.id.ends_with("_in") and c.room.of.is_empty())
 	check(list.size() == 1, "one in the corner store")
 	if list.is_empty():
 		return

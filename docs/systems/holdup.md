@@ -11,7 +11,7 @@ CORNER STOP, 1st Avenue south of Cedar, is the first room one can walk into. Cle
   They fill the bag only while someone keeps a gun on them (`COVER` s of grace). A frozen one comes round by themselves, or sooner if shouted at
   or when a shot goes off. One who resists presses the silent button at once, and the brave ones reach under the counter. Look away
   for long and the others may press it too. The bag lands on the counter: whoever picks it up has the money. With nobody at the counter
-  the register can be emptied by hand. The till fills up again by the game hour. The safe in the back is locked, for now for good.
+  the register can be emptied by hand. The till fills up again by the game hour.
 - Who saw it, remembers it and calls is `minds.gd` like for anything else; the clerk always calls once the robber is gone. The button
   goes straight to `police.alarm`.
 
@@ -20,4 +20,4 @@ prop like any other, so the first one to grab it has it.
 
 **Test**: `python tools/run_tests.py holdup` (parts: `-- only room hundred gives freezes fights alone guest`). Pictures: `res://tools/shots/store.tscn`.
 
-**Not yet**: buying things there, the safe (2.x), cameras and guards (2.19), other rooms are docs/systems/interiors.md.
+**Not yet**: an alarm in this one store. The safe, the back door, cameras and guards are docs/systems/store_security.md, other rooms docs/systems/interiors.md.

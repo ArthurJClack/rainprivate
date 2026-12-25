@@ -441,6 +441,8 @@ func _notice(l: Life) -> void:
 		var how := Senses.detail(l.at, b.at(), _light(b.at()), Senses.air) * Senses.in_view(l.at, l.look, b.at())
 		if how < 0.3:
 			continue
+		if Residents.guards(l) and int((l.nook + [-1])[0]) >= 0:
+			continue                   # on duty: src/crime/store_security.gd
 		if (gun or b.back != "" and not _at_the_range(b.at())) and _may(l, "gun", 25.0):
 			if sees(l, b) > 0.0:
 				deed_seen("gun_out", l, peer, how)

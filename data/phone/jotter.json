@@ -1,0 +1,16 @@
+{
+	"_schema": "Jotter (src/phone/apps/jotter/app.gd): what one has noticed about shops (src/crime/store_security.gd). what = the kinds of notes in the order they stand there, and what each is about. none = the line for what one hasn't seen yet.",
+	"what": {
+		"hours": "Hours",
+		"till": "Money",
+		"safe": "Safe",
+		"back": "Back door",
+		"wires": "Wires",
+		"alarm": "Alarm",
+		"code": "Alarm code",
+		"camera": "Camera",
+		"recorder": "Recorder",
+		"guard": "Guard"
+	},
+	"none": "Haven't seen"
+}
