@@ -9,8 +9,8 @@ const DEEP := 0.55                 # m behind its front that a doorway swallows 
 const FRONT := 1.9                 # m from the houses where there is no sidewalk
 const ELBOW := 0.42                # m past something, from its edge to the line
 const ROUND := {"lamp": 0.2, "bench": 0.35, "hydrant": 0.2, "bin": 0.32, "newsbox": 0.32, "mailbox": 0.36, "table": 0.42, "chair": 0.3, "shelter": 0.62, "plant": 0.4, "signal": 0.2, "stop": 0.1,
-	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7}
-const LONG := {"bench": 0.6, "shelter": 1.25}
+	"meter": 0.08, "dumpster": 0.8, "barrel": 0.4, "crate": 0.45, "pallet": 0.7, "cart_dog": 0.4, "cart_coffee": 0.4, "cart_taco": 0.4}
+const LONG := {"bench": 0.6, "shelter": 1.25, "cart_dog": 0.6, "cart_coffee": 0.6, "cart_taco": 0.6}
 const BLOCK := 170.0
 const REACH := 32.0                # m from a sidewalk that a bench may be
 

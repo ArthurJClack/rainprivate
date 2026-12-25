@@ -408,6 +408,9 @@ func pose(delta: float, look: Dictionary) -> void:
 		_boot(1.0 - float(look.kick))
 	if int(look.gesture) == 0:
 		_doing = 0
+	for what: String in _tools:
+		(_tools[what] as Node3D).visible = _used.has(what)
+	_used.clear()
 	if _cig != null:
 		_cig.visible = int(look.gesture) == 7 and free
 	if _phone != null:
@@ -1450,6 +1453,61 @@ func _blow(delta: float, yaw: float, pitch: float) -> Transform3D:
 
 
 ## at: its middle. turn: its glass faces +z of it.
+const TOOLS := {                   # what a gesture has in its hands: [size, middle, color] boxes, a 1 behind that: a round one
+	"guitar": [[Vector3(0.38, 0.38, 0.10), Vector3(0.13, 0, 0), Color(0.42, 0.22, 0.08), 1], [Vector3(0.28, 0.28, 0.10), Vector3(-0.11, 0, 0), Color(0.42, 0.22, 0.08), 1], [Vector3(0.355, 0.355, 0.004), Vector3(0.13, 0, -0.052), Color(0.72, 0.48, 0.22), 1],
+		[Vector3(0.258, 0.258, 0.004), Vector3(-0.11, 0, -0.052), Color(0.72, 0.48, 0.22), 1], [Vector3(0.10, 0.10, 0.004), Vector3(-0.05, 0, -0.055), Color(0.03, 0.02, 0.02), 1], [Vector3(0.03, 0.14, 0.012), Vector3(0.18, 0, -0.056), Color(0.08, 0.05, 0.03)],
+		[Vector3(0.46, 0.05, 0.028), Vector3(-0.44, 0, -0.045), Color(0.10, 0.06, 0.04)], [Vector3(0.15, 0.072, 0.02), Vector3(-0.73, 0, -0.038), Color(0.30, 0.15, 0.06)], [Vector3(0.84, 0.022, 0.003), Vector3(-0.25, 0, -0.062), Color(0.62, 0.60, 0.52)]],
+	"stick0": [[Vector3(0.016, 0.016, 0.40), Vector3(0, 0, -0.16), Color(0.62, 0.45, 0.25)]],
+	"stick1": [[Vector3(0.016, 0.016, 0.40), Vector3(0, 0, -0.16), Color(0.62, 0.45, 0.25)]],
+	"bite": [[Vector3(0.06, 0.055, 0.16), Vector3(0, 0.01, 0), Color(0.66, 0.42, 0.18)], [Vector3(0.032, 0.035, 0.18), Vector3(0, 0.034, 0), Color(0.45, 0.12, 0.06)], [Vector3(0.068, 0.05, 0.09), Vector3(0, -0.004, 0.04), Color(0.85, 0.84, 0.80)]],
+	"cup": [[Vector3(0.07, 0.115, 0.07), Vector3(0, 0.03, 0), Color(0.86, 0.85, 0.80)], [Vector3(0.076, 0.045, 0.076), Vector3(0, 0.025, 0), Color(0.33, 0.20, 0.10)], [Vector3(0.076, 0.014, 0.076), Vector3(0, 0.093, 0), Color(0.05, 0.05, 0.05)]]}
+static var _shapes: Dictionary = {}
+var _tools: Dictionary = {}        # name -> MeshInstance3D
+var _used: Dictionary = {}         # those of them in use in this frame
+
+
+## One of TOOLS there, for as long as it is asked for.
+func _tool(what: String, at: Vector3, turn: Basis) -> void:
+	if not _tools.has(what):
+		if not _shapes.has(what):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for b: Array in TOOLS[what]:
+				var box: PrimitiveMesh = BoxMesh.new() if b.size() < 4 else CylinderMesh.new()
+				var lies := Basis()
+				if box is BoxMesh:
+					(box as BoxMesh).size = b[0]
+				else:                      # a disc that faces forward
+					var c := box as CylinderMesh
+					c.top_radius = (b[0] as Vector3).x * 0.5
+					c.bottom_radius = c.top_radius
+					c.height = (b[0] as Vector3).z
+					c.radial_segments = 14
+					c.rings = 0
+					lies = Basis(Vector3.RIGHT, PI * 0.5)
+				var a := box.get_mesh_arrays()
+				var tint := PackedColorArray()
+				tint.resize((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+				tint.fill(b[2])
+				a[Mesh.ARRAY_COLOR] = tint
+				var part := ArrayMesh.new()
+				part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				st.append_from(part, 0, Transform3D(lies, b[1]))
+			var mat := StandardMaterial3D.new()
+			mat.vertex_color_use_as_albedo = true
+			mat.vertex_color_is_srgb = true
+			mat.roughness = 0.6
+			var made := st.commit()
+			made.surface_set_material(0, mat)
+			_shapes[what] = made
+		var m := MeshInstance3D.new()
+		m.mesh = _shapes[what]
+		skel.add_child(m)
+		_tools[what] = m
+	(_tools[what] as MeshInstance3D).transform = Transform3D(turn, at)
+	_used[what] = true
+
+
 func _show_phone(at: Vector3, turn: Basis) -> void:
 	if _phone == null:
 		_phone = Node3D.new()
@@ -1562,6 +1620,26 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 				_arm(side, _at[B.HIPS] + Vector3(s * 0.025, 0.02, -0.19), Vector3(s, -0.8, 0.2))
 		MORE + 8:                      # stroking a dog
 			_arm(1, _at[B.HIPS] + Vector3(0.05 + 0.02 * sin(_time * 5.0), 0.02, -0.46 + 0.09 * sin(_time * 5.0)), Vector3(0.8, -0.6, 0.3))
+		MORE + 9:                      # playing the guitar
+			var at := _at[B.HIPS] + _g[B.CHEST] * Vector3(0.05, 0.21, -0.20)
+			var turn := _g[B.CHEST] * Basis(Vector3.UP, -0.12) * Basis(Vector3.BACK, -0.30)
+			_tool("guitar", at, turn)
+			_arm(1, at + turn * Vector3(0.05, 0.035 * sin(_time * 10.9), -0.09), Vector3(0.9, -0.5, 0.2))
+			_arm(0, at + turn * Vector3(-0.47 + 0.07 * roundf(1.4 * sin(_time * 0.85)), -0.015, -0.02), Vector3(-0.6, -1, 0.1))
+		MORE + 10:                     # sticks on buckets, 118 to the minute in eighths
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				var t := _time * 118.0 / 60.0 * 2.0 + side * 0.5 + 0.12 * sin(_time * 0.7)
+				var up := absf(sin(t * PI * 0.5))
+				var to := _at[B.HIPS] + Vector3(s * (0.15 + 0.11 * sin(floorf(t * 0.5) * 2.1)), 0.02 + 0.22 * up, -0.44)
+				_arm(side, to, Vector3(s, -0.6, 0.4))
+				_tool("stick%d" % side, to, Basis(Vector3.UP, s * 0.35) * Basis(Vector3.RIGHT, -0.75 + 0.85 * up))
+		MORE + 11, MORE + 12:          # something to eat in the hand, or to drink
+			var k := fposmod(_time * 0.42, 1.0)
+			var up := smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.45, 0.62, k))
+			var to := (_at[B.ARM_R] + Vector3(0.0, -0.27, -0.30)).lerp(_at[B.HEAD] + _g[B.HEAD] * Vector3(0.06, -0.07, -0.19), up)
+			_arm(1, to, Vector3(0.8, -1, 0.1))
+			_tool("bite" if g == MORE + 11 else "cup", _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.10, -0.045), Basis(Vector3.RIGHT, 0.5 * up if g == MORE + 12 else 0.0))
 		MORE + HAULS:                  # somebody under the arms
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

@@ -38,6 +38,7 @@ const TUG := 5                     # a gesture nobody chooses: pulling a driver 
 const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
 const DIP := 5                     # in somebody's pocket
+const MEAL := 10                   # and 11 eats, 12 drinks
 const HAULS := 7                    # gesture 15, this in the byte for the climb: dragging somebody
 const WIRES := 13                  # under the dash
 const WITH_DOG := 128              # in byte 4 of looks(): a dog is along
@@ -310,9 +311,19 @@ static func doing(b: Body) -> int:
 		return JIMMY
 	if b.dip:
 		return DIP
-	if b.drags != 0:
+	if b.drags != 0 or snacks(b):
 		return 15
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture
+
+
+## At something from a food cart, with a hand free for it.
+static func snacks(b: Body) -> bool:
+	return b.eats > Clock.tick_count and b.mode in [Body.Mode.GROUND, Body.Mode.AIR, Body.Mode.REST] and not b.arms.armed() and not b.arms_full() and b.gesture == 0
+
+
+## What goes with gesture 15: which one, 0 .. 255.
+static func which(b: Body) -> int:
+	return HAULS if b.drags != 0 else (MEAL + b.meal if snacks(b) else roundi(maxf(b.way_t, 0.0) * 255.0))
 
 
 static func _no(gun: String) -> int:
@@ -335,7 +346,7 @@ static func looks(b: Body) -> PackedByteArray:
 	x.encode_u8(3, b.mode | b.stance << 4)
 	x.encode_u8(4, int(b.aiming) | int(b.arms.lit and bool(b.arms.row().get("light", false))) << 1 | int(b.way_high) << 2 | int(b.stun > 0.0) << 3 | int(b.arms.raised > 0.0) << 4 | int(b.arms.loading > 0.0) << 5 | int(b.arms_full()) << 6)
 	x.encode_u8(5, doing(b) | roundi(b.strike / Body.KICK_FOR * 15.0) << 4)
-	x.encode_u8(6, roundi(maxf(b.way_t, 0.0) * 255.0) if b.drags == 0 else HAULS)
+	x.encode_u8(6, which(b))
 	x.encode_s16(7, b.spot)
 	x.encode_u8(9, roundi(fposmod(atan2(-b.wall.x, -b.wall.z), TAU) / TAU * 256.0) & 255 if b.mode == Body.Mode.COVER else 0)
 	# Five bits each for the gun in hand and the two on the back, one for a grip that shows at the belt.
