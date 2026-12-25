@@ -418,7 +418,7 @@ func _lever(p: Dictionary, _dice: RandomNumberGenerator) -> void:
 		var q := at + step * i
 		if not moves:
 			Paint.text(self, letters[i], q, h, Color(ink(c), 0.6), h * 0.12)
-		elif now.begins_with(letters[i]):
+		elif now.begins_with(letters[i]) or now.begins_with("M") and i == letters.size() - 1:      # by hand: past the last one
 			var hot := tint(p, "hot", "ff8a2a")
 			match String(p.get("mark", "pointer")):
 				"box":
