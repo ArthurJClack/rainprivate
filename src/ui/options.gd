@@ -9,7 +9,7 @@ const PAGES := [["picture", "PICTURE"], ["sound", "SOUND"], ["controls", "MOUSE 
 const ROWS := {
 	"picture": [["video/fullscreen", "FULLSCREEN"], ["video/resolution", "RESOLUTION"], ["video/edges", "SMOOTH EDGES"], ["video/textures", "TEXTURES"], ["video/brightness", "BRIGHTNESS"], ["video/fov", "FIELD OF VIEW"],
 		["video/sway", "CAMERA MOVEMENT"], ["video/vsync", "VSYNC"], ["video/ps2_filter", "PS2 LOOK"]],
-	"sound": [["audio/master", "EVERYTHING"], ["audio/sfx", "EFFECTS"], ["audio/city", "THE CITY AROUND YOU"], ["audio/steps", "FOOTSTEPS"]],
+	"sound": [["audio/master", "EVERYTHING"], ["audio/sfx", "EFFECTS"], ["audio/music", "CAR RADIO"], ["audio/city", "THE CITY AROUND YOU"], ["audio/steps", "FOOTSTEPS"]],
 	"controls": [["aim/mouse", "MOUSE SPEED"], ["aim/scoped", "MOUSE SPEED AIMING"], ["aim/invert", "MOUSE UPSIDE DOWN"], ["aim/pad", "STICK SPEED"], ["aim/pad_invert", "STICK UPSIDE DOWN"], ["aim/slowdown", "STICK SLOWS ON PEOPLE"], ["aim/magnetism", "STICK FOLLOWS PEOPLE"]],
 	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["map/voice", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["hud/radio_words", "RADIO IN WORDS"], ["cams/share", "CREW SEES YOUR CAMERA"], ["game/blood", "BLOOD"]]}
 const HINTS := {
@@ -39,7 +39,7 @@ const CHOICES := {"video/textures": ["low", "high"], "driving/handling": ["arcad
 const KEYS := [["forward", "WALK FORWARD"], ["back", "WALK BACK"], ["left", "WALK LEFT"], ["right", "WALK RIGHT"], ["sprint", "RUN"], ["walk", "WALK SLOWLY"], ["jump", "JUMP, CLIMB"], ["crouch", "CROUCH"], ["prone", "LIE DOWN"], ["cover", "COVER"], ["use", "USE, TALK"],
 	["enter", "GET IN, GET OUT"], ["fire", "SHOOT, HIT"], ["aim", "AIM"], ["reload", "RELOAD"], ["drop", "DROP, PUT DOWN"], ["holster", "GUN AWAY"], ["wheel", "GUN WHEEL"], ["shoulder", "OTHER SHOULDER"], ["view", "FIRST PERSON"], ["sling", "BAG ON THE BACK"], ["mask", "MASK"], ["outer", "JACKET, WARDROBE"],
 	["focus", "FOCUS"], ["phone", "PHONE"], ["map", "MAP"], ["hud", "HUD"], ["throttle", "GAS"], ["brake", "BRAKE"], ["steer_left", "STEER LEFT"], ["steer_right", "STEER RIGHT"], ["handbrake", "HANDBRAKE"], ["gear_up", "GEAR UP"], ["gear_down", "GEAR DOWN"], ["clutch", "CLUTCH"], ["horn", "HORN"],
-	["lights", "LIGHTS"], ["signal_left", "SIGNAL LEFT"], ["signal_right", "SIGNAL RIGHT"], ["hazards", "HAZARDS"], ["window", "WINDOW"], ["engine", "ENGINE"], ["siren", "SIREN"], ["look_back", "LOOK BACK"]]
+	["lights", "LIGHTS"], ["signal_left", "SIGNAL LEFT"], ["signal_right", "SIGNAL RIGHT"], ["hazards", "HAZARDS"], ["window", "WINDOW"], ["radio", "RADIO"], ["engine", "ENGINE"], ["siren", "SIREN"], ["look_back", "LOOK BACK"]]
 
 
 static func has(page: String) -> bool:

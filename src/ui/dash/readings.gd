@@ -77,7 +77,7 @@ func read(delta: float, r: Cars.Row, cold_out: bool = false) -> void:
 			["handbrake", c.handbrake_input > 0.3 or not c.manual() and c.selector == Car.Sel.PARK and not bike], ["fuel", share < LOW_FUEL and not pedal], ["charge", share < LOW_FUEL],
 			["engine", sick], ["oil", not electric and (f.oil_pressure < 0.5 or f.oil < 1.2 or not runs)], ["battery", not electric and (not runs or c.damage != null and c.damage.volts < 11.8)],
 			["temp", f.coolant_temp > 112.0], ["trunk", r.windows & Cars.BOOT != 0], ["flat", flats], ["lock", r.sec & Lock.LOCKED != 0], ["slip", c.tcs_cut > 0.05 or c.esc_active > 0.05],
-			["siren", r.windows & 32 != 0], ["beacon", r.windows & 64 != 0], ["cold", cold_out], ["gearbox", box != null and float(box.get(&"oil_c")) > OILY], ["trailer", int(r.get(&"tows") if r.get(&"tows") != null else 0) != 0]]:
+			["siren", r.windows & 32 != 0], ["beacon", r.windows & 64 != 0], ["cold", cold_out], ["gearbox", box != null and float(box.get(&"oil_c")) > OILY], ["trailer", r.tows != 0 or r.decked != 0]]:
 		if bool(l[1]) or _bulbs > 0.0 and runs and l[0] in ["engine", "oil", "battery", "temp", "handbrake"]:
 			lamps[l[0]] = true
 	if pedal:
