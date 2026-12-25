@@ -180,8 +180,22 @@ static func _conifer() -> Array:
 		var a := TAU * i / 3.0
 		_card(near, Vector3.UP * 10.9, Vector3.UP * 13.4, Vector3(cos(a), 0, sin(a)) * 0.55, 1, Color(0.12, 0.21, 0.09))
 	var far := Merge.new()
-	_cone(far, 1.0, 12.8, 2.3, 0.0, 4, Color(0.045, 0.09, 0.045))
-	return [_parts(near, 3.0), _parts(far)]
+	_cone(far, 0.0, 2.6, 0.24, 0.2, 3, Color(0.10, 0.075, 0.05))
+	for skirt: Array in [[0.9, 6.0, 3.0], [4.0, 9.4, 2.15], [7.6, 13.2, 1.3]]:
+		_skirt(far, skirt[0], skirt[1], skirt[2], Color(0.068, 0.13, 0.063) * (0.85 + 0.03 * float(skirt[0])))
+	return [_parts(near, 3.0), _weld(_parts(far, 3.0, true))]
+
+
+## Fir branches from far away: a cone whose rim is a star, its points hanging.
+static func _skirt(m: Merge, y0: float, y1: float, r: float, c: Color) -> void:
+	const POINTS := 4
+	var rim: Array[Vector3] = []
+	for k in POINTS * 2:
+		var a := PI * k / POINTS + y0
+		var out := r * ((0.88 + 0.24 * fposmod(k * 0.618 + y0, 1.0)) if k % 2 == 0 else 0.6)
+		rim.append(Vector3(cos(a) * out, y0 if k % 2 == 0 else lerpf(y0, y1, 0.2), sin(a) * out))
+	for k in rim.size():
+		m.tri(&"foliage", Merge.Class.ALWAYS, [rim[(k + 1) % rim.size()], Vector3.UP * y1, rim[k]] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], c * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)))
 
 
 ## Broad-leaved ones: 0 a round maple, 1 a tall narrow one, 2 a birch one can see through.
@@ -228,14 +242,32 @@ static func _broadleaf(which: int) -> Array:
 			var c := (look.leaf as Color) * lerpf(0.62, 1.12, (up + 1.0) * 0.5) * dice.randf_range(0.88, 1.12)
 			_card(near, p - v * size, p + v * size, u * size, 0, c, 1.0)
 	var far := Merge.new()
-	var leaf := (look.leaf as Color) * 0.72
-	if which == 0:
-		_cone(far, 2.0, 5.4, 0.4, 3.0, 4, leaf * 0.85, 0.0, 1.0)
-		_cone(far, 5.4, 9.0, 3.0, 0.0, 4, leaf, 0.0, 1.0)
-	else:
-		_cone(far, 2.0, 5.4, 0.3, 1.75, 4, leaf * 0.85, 0.0, 1.0)
-		_cone(far, 5.4, 9.8, 1.75, 0.0, 4, leaf, 0.0, 1.0)
-	return [_parts(near, float(look.mid)), _parts(far)]
+	var leaf := (look.leaf as Color) * 1.05
+	_cone(far, 0.0, 4.4, 0.24 * thin, 0.2 * thin, 3, bark)
+	_crown(far, Vector3(0.0, 6.1, 0.0) if which == 0 else Vector3(0.0, 6.3, 0.0), Vector3(3.0, 2.7, 2.9) if which == 0 else Vector3(1.85, 3.3, 1.75), leaf, which)
+	return [_parts(near, float(look.mid)), _weld(_parts(far, float(look.mid), true))]
+
+
+## Leaves from far away: one lump, wider and narrower by turns, darker underneath.
+static func _crown(m: Merge, at: Vector3, half: Vector3, c: Color, salt: int) -> void:
+	const SIDES := 5
+	const RINGS := 4
+	var point := func(i: int, j: int) -> Vector3:
+		var up := PI * j / RINGS - PI * 0.5
+		var a := TAU * (i + 0.5 * (j % 2)) / SIDES
+		var lump := 0.82 + 0.34 * fposmod(sin((i % SIDES) * 12.9 + j * 78.2 + salt * 31.0) * 43.7, 1.0)
+		return at + Vector3(cos(a) * cos(up), sin(up), sin(a) * cos(up)) * half * (lump if j > 0 and j < RINGS else 0.95)
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	for j in RINGS:
+		for i in SIDES:
+			var shade := c * (0.6 + 0.5 * (j + 0.5) / RINGS) * (0.9 + 0.2 * fposmod((i + j * 2) * 0.618, 1.0))
+			var o := (j + 1) % 2           # which of the two rings stands half a step ahead
+			var low: Array = [point.call(i, j), point.call(i + 1, j)]
+			var high: Array = [point.call(i, j + 1), point.call(i + 1, j + 1)]
+			if j > 0:
+				m.tri(&"foliage", Merge.Class.ALWAYS, [low[1], high[1 - o] if o == 1 else high[1], low[0]] as Array[Vector3], none, shade, Vector2(1.0, 0.0))
+			if j < RINGS - 1:
+				m.tri(&"foliage", Merge.Class.ALWAYS, [high[1], high[0], low[1] if o == 1 else low[0]] as Array[Vector3], none, shade, Vector2(1.0, 0.0))
 
 
 ## A picture from the sheet of leaves between two points. cell: 0 a tuft, 1 a spray of fir with its stem at `from`.
@@ -248,7 +280,8 @@ static func _card(m: Merge, from: Vector3, to: Vector3, half: Vector3, cell: int
 
 
 ## mid: how high the middle of the crown is. The tufts are lit as parts of it, not as the flat things they are.
-static func _parts(m: Merge, mid := 0.0) -> Array:
+## all: so is everything else but the trunk, for the far ones.
+static func _parts(m: Merge, mid := 0.0, all := false) -> Array:
 	var out: Array = m.commit()[0].surfaces
 	if mid > 0.0:
 		var a: Array = out[0][1]
@@ -256,10 +289,52 @@ static func _parts(m: Merge, mid := 0.0) -> Array:
 		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 		for i in v.size():
-			if uv[i].x >= 1.0:
+			if uv[i].x >= 1.0 or all and Vector2(v[i].x, v[i].z).length() > 0.3:
 				n[i] = ((v[i] - Vector3.UP * mid) * Vector3(1.0, 0.7, 1.0) + Vector3.UP * 1.2).normalized()
 		a[Mesh.ARRAY_NORMAL] = n
 	return out
+
+
+## Corners that stand in one place become one, with the color between theirs. Every cell keeps its own far trees, so they
+## have to be small, and the light runs round them more softly.
+static func _weld(parts: Array) -> Array:
+	for part: Array in parts:
+		var a: Array = part[1]
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var w: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var known: Dictionary = {}
+		var to := PackedInt32Array()
+		var many := PackedInt32Array()
+		var out := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array()]
+		for i in v.size():
+			var at := Vector3i((v[i] * 100.0).round())
+			if not known.has(at):
+				known[at] = many.size()
+				many.append(0)
+				out[0].append(v[i])
+				out[1].append(n[i])
+				out[2].append(Color(0, 0, 0, 0))
+				out[3].append(u[i])
+				out[4].append(w[i])
+			var k: int = known[at]
+			to.append(k)
+			many[k] += 1
+			out[2][k] += c[i]
+		for k in many.size():
+			out[2][k] /= many[k]
+		for i in idx.size():
+			idx[i] = to[idx[i]]
+		a[Mesh.ARRAY_VERTEX] = out[0]
+		a[Mesh.ARRAY_NORMAL] = out[1]
+		a[Mesh.ARRAY_COLOR] = out[2]
+		a[Mesh.ARRAY_TEX_UV] = out[3]
+		a[Mesh.ARRAY_TEX_UV2] = out[4]
+		a[Mesh.ARRAY_INDEX] = idx
+	return parts
 
 
 ## A squashed low-poly ball of leaves, darker underneath.
