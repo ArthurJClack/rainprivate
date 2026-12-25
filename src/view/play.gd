@@ -386,6 +386,7 @@ func _ready() -> void:
 	guns.impacts.watch(liquids, weather)
 	things = Things.new()
 	things.world = world
+	tows.props = props
 	things.props = props
 	things.guns = guns
 	world.add_child(things)
@@ -1527,6 +1528,9 @@ func _tell_car(delta: float, me: Body) -> void:
 		var bike := Cars.Models.bike(r.model)
 		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
+		var hook := cars.towing.seat_word(r)
+		if hook == "HITCH" or hook != "" and Controls.held("wheel"):
+			add.call("unhitch", hook)
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has

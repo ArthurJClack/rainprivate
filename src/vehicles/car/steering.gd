@@ -19,6 +19,8 @@ const LOOSE_LOCK := 0.12
 const GRIP_KNEE_LO := 0.55      # stick: up to here the ask climbs fast,
 const GRIP_KNEE_LO_ASK := 0.85  # to this share of the grip;
 const GRIP_KNEE_HI := 0.78      # here is the limit, and past it the overdrive zone
+const FOLD := 0.62              # rad between car and trailer a full stick asks for, backing up
+const FOLD_KP := 1.1            # rad per m of the way, for every rad it is off
 const OVER_ASK := 0.5
 const OVER := 0.3
 
@@ -45,6 +47,19 @@ static func over_band(s: float) -> float:
 	return 1.0 + OVER * smoothstep(GRIP_KNEE_HI, 1.0, minf(absf(s), 1.0))
 
 
+## Backing up with a trailer the stick is for the trailer: its tail goes where the stick points, and in the middle it comes
+## in line again. The car does the steering the wrong way round that this takes. (Hitch kinematics: how fast the fold closes
+## is the car's turn, the ball swinging out behind its axle, and the trailer following the ball.)
+func _back_up(dt: float, c: Node3D, fwd: float) -> void:
+	var rig: Vector3 = c.rig
+	var v := minf(fwd, -0.6)
+	var want := FOLD_KP * absf(v) * (-float(c.stick) * FOLD - rig.z)
+	var turn := (want + v * sin(rig.z) / rig.y) / (1.0 + rig.x * cos(rig.z) / rig.y)
+	var lock := maxf(float(c._steer_lock), 0.1)
+	_out = lerpf(_out, clampf(-atan(float(c.wheelbase) * turn / v) / lock, -1.0, 1.0), 1.0 - exp(-dt / 0.1))
+	c.steer_input = _out
+
+
 ## Every tick, before the wheels turn. Changes only c.steer_input.
 func help(dt: float, c: Node3D) -> void:
 	var a: float = c.steer_help
@@ -56,6 +71,11 @@ func help(dt: float, c: Node3D) -> void:
 	var xf: Transform3D = c.global_transform
 	var v := xf.basis.inverse() * (c.linear_velocity as Vector3)
 	var fwd := -v.z
+	if c.rig.y > 0.0 and c.gear_now() < 0 and fwd < 0.5:
+		_front = 0.0
+		_wound = 0.0
+		_back_up(dt, c, fwd)
+		return
 	var on := smoothstep(ASSIST_V0, ASSIST_V1, fwd)
 	if on <= 0.0 or not (wheels[0].contact or wheels[1].contact):
 		_out = c.steer_input

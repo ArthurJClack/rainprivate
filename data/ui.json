@@ -4,6 +4,8 @@
 		["LOAD IT UP", "Load"],
 		["LOADING IT", "", "tow"],
 		["UNHITCH IT", "Unhitch"],
+		["UNHITCH", "Unhitch"],
+		["HITCH", "Hitch"],
 		["TAKE THE STRAP OFF", "Unhook"],
 		["LET IT DOWN", "Lower"],
 		["NO ROOM BEHIND IT", "", "tow"],
