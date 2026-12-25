@@ -31,3 +31,6 @@ They are never tidied up by age. Smuggled cases are these (docs/systems/smugglin
 A part of a prop is a box unless its row ends in `round` (src/view/soft_box.gd): a number takes that many m off every edge (cushions, trash
 bags), `["y", 0.28]` only off the edges along y (barrels, bottles, a duffel along x). What comes, goes or breaks is drawn anew the next
 frame (`Props.changed`, `Things._news`); everything else gets a look in turn, one kind a frame.
+
+A third number in `["y", r, share]` narrows it toward its far end: cones, buckets, umbrellas. Small parts get fewer sides, so a
+planter of 32 balls stays near 1,500 triangles.
