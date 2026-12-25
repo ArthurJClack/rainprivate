@@ -107,7 +107,7 @@ func _shot(me: Body) -> void:
 	play.combat._land(Players.id_of(1), id, 1, l.at + Vector3.UP * 1.6, 900.0, true, false)
 	await get_tree().create_timer(2.0).timeout
 	var b: Body = play.players.strays.get(id)
-	check(b != null and b.mode == Body.Mode.DOWN, "and stays down")
+	check(b != null and b.mode == Body.Mode.DOWN, "and stays down (%s, %s, wounds %s, at %s)" % [b, Body.Mode.keys()[b.mode] if b != null else "", play.combat.wounds.get(id), l.at])
 	# Everyone gone, the body is cleared, and the flat gets someone new.
 	for i in range(play.strays.list.size() - 1, -1, -1):
 		play.strays._drop(i)

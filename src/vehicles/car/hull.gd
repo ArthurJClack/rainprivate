@@ -10,7 +10,7 @@ const SHELL_BEVEL := 0.05
 const CABIN_TAPER_X := 0.9
 const CABIN_TAPER_Z := 0.78
 const CABIN_BEVEL := 0.12
-const GUARD := 0.68                 # x the tire's radius: the highest step it gets up
+const GUARD := 0.82                 # x the tire's radius: the highest step it gets up
 
 
 static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
@@ -36,7 +36,9 @@ static func build(car: Node3D, boxes: Array, wheelbase: float) -> void:
 static func guards(car: Node3D, spec: Dictionary) -> void:
 	var made: Array = car.get_meta(&"shapes")
 	var low := INF
+	var wide := INF
 	for c: Dictionary in spec.boxes:
+		wide = float(c.size[0]) if float(c.offset[1]) - float(c.size[1]) * 0.5 < low else wide
 		low = minf(low, float(c.offset[1]) - float(c.size[1]) * 0.5)
 	for s: Dictionary in [spec.front, spec.rear]:
 		var r := float(s.radius)
@@ -47,12 +49,21 @@ static func guards(car: Node3D, spec: Dictionary) -> void:
 			continue
 		var way := signf(float(s.position[2]))
 		var box := BoxShape3D.new()
-		box.size = Vector3((absf(float(s.position[0])) * 2.0 + float(s.width)) * 0.97, top - bottom, r * 0.3)
+		box.size = Vector3(minf(absf(float(s.position[0])) * 2.0 + float(s.width), wide) * 0.92, top - bottom, r * 0.3)
 		var cs := CollisionShape3D.new()
 		cs.shape = box
 		cs.position = Vector3(0, (top + bottom) * 0.5, float(s.position[2]) + way * r * 0.85)
 		car.add_child(cs)
 		made.append("sheet_metal")
+		if not car.has_meta(&"guards"):
+			car.set_meta(&"guards", [])
+		(car.get_meta(&"guards") as Array).append(cs)
+
+
+## A copy of somebody else's car goes where its driver says it is, whatever stands there: the bars would only hold it back.
+static func guard(car: Node3D, on: bool) -> void:
+	for cs: CollisionShape3D in car.get_meta(&"guards", []):
+		cs.disabled = not on
 
 
 ## The hulls as a crash left them. moved(point) -> how far it was pushed; none: as new.
