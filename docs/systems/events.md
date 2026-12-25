@@ -23,5 +23,6 @@ the streamer emit directly.
 | `money_changed` | player, kind, amount, reason | src/economy/wallet.gd (kind `cash`) |
 | `bank_pulled` | whose account (person id), agency, how many visits to a machine it shows, reports the bank wrote; host only | src/economy/cash.gd |
 | `safe_open` | the shop's id, who opened it (person id), whether it was blown; host only | src/crime/store_security.gd |
+| `van_robbed` | the armored truck, who opened its back (person id), whether it was blown; host only | src/economy/rounds.gd |
 | `store_found` | the shop's id, what was found ([till, safe, shelf, wires, search]), whether it is on tape; host only | src/crime/store_security.gd |
 | `police_checked` | the player's peer number, agency, what for (long_gun, disorder, brawl, fight, self_defense, gun_out), fine in $; host only | src/pop/social.gd |

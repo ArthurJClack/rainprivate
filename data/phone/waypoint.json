@@ -9,6 +9,7 @@
 		"grocer": {"label": "GROCERIES", "uses": ["shop"], "words": ["GROCERY", "CORNER", "LIQUOR"]},
 		"pharmacy": {"label": "PHARMACIES", "uses": ["shop"], "words": ["PHARMACY"]},
 		"pawn": {"label": "PAWN SHOPS", "uses": ["shop"], "words": ["PAWN"]},
+		"guns": {"label": "GUN STORES", "uses": ["shop"], "words": ["ARMS", "GUNWORKS"]},
 		"bank": {"label": "BANKS", "uses": ["offices"], "words": ["FEDERAL", "TRUST"]},
 		"tools": {"label": "TOOLS AND TACKLE", "uses": ["shop"], "words": ["HARDWARE", "TACKLE", "SUPPLY"]},
 		"books": {"label": "BOOKS AND RECORDS", "uses": ["shop"], "words": ["BOOKS", "RECORDS"]},

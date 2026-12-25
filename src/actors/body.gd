@@ -125,6 +125,7 @@ var pick := 0.0                    # 0 .. 1 of a front door's lock
 var pins := -1                     # or the one whose pins we work on: src/crime/store_security.gd
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
+var laden := 0.0                   # kg of armor plates on them: src/crime/gun_store.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var purse: Object = null           # cash machines and money on the ground: src/economy/cash.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
@@ -234,6 +235,7 @@ func step(c: Cmd) -> void:
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
+	arms.eyes = first_person
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
 	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and (mode in [Mode.GROUND, Mode.AIR, Mode.COVER] or leans())
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
@@ -502,6 +504,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		top *= float(boots.call(&"slow", self))
 	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
+	top *= 1.0 - minf(laden, 20.0) * 0.009
 	var want := wish * top
 	wants = want
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -1111,7 +1114,7 @@ func _offer() -> Dictionary:
 func _pick(o: Dictionary) -> void:
 	if int(o.id) != 0 and not gives.is_valid():
 		return
-	var got := arms.take(o.gun, int(o.mag), int(o.spare))
+	var got := arms.take(o.gun, int(o.mag), int(o.spare), o.get("kit", PackedByteArray()))
 	if gives.is_valid():
 		gives.call(self, o, got[1])
 

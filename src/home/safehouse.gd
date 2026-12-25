@@ -133,7 +133,7 @@ func use(b: Body, n: int) -> void:
 					guns.append(b.arms.let_go())
 			elif not guns.is_empty():
 				var g: Dictionary = guns.pop_back()
-				var old: Dictionary = b.arms.take(String(g.gun), int(g.get("mag", -1)), int(g.get("spare", -1)))[1]
+				var old: Dictionary = b.arms.take(String(g.gun), int(g.get("mag", -1)), int(g.get("spare", -1)), g.get("kit", PackedByteArray()))[1]
 				if not old.is_empty():
 					guns.push_front(old)       # swapped for what was in its place
 			_tell(peer)

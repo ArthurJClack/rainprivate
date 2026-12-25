@@ -1,0 +1,15 @@
+{
+	"_schema": "The armored truck that fills the cash machines (src/economy/rounds.gd). hours = game hours in which it goes round; every = real s between two rounds, least and most; near / far = m from a player to the machine it goes to; rest = game hours without one after it was robbed. sacks = how many lie in the back, each = $ in one, least and most, carries = $ the guard has in hand on the way to the machine. work = s at the rear and at the machine. guard: gun, spare = rounds, gives = share of them who put their hands up when somebody points a gun at them from close by, two = how much that grows with a second gun, close = m for that, warn = s between the first word and the first shot, aim = degrees they are off, burst = shots at a time, pause = s between bursts, far = m at which they let it be, hurt = health below which they have had enough, stays = s with their hands up. drill = s, jams = s until it sticks, least and most, loud = m it is heard. fuse = s, blast = power, burns = share of the money that a charge leaves. lock = s the time lock takes with the guard's keys. trace = real s the police know where the truck is, step = s between two looks. reach = m.",
+	"hours": [8, 18],
+	"every": [170, 300],
+	"near": 50, "far": 150,
+	"rest": 24,
+	"sacks": 3, "each": [2600, 5400], "carries": 3800,
+	"work": [3.0, 9.0],
+	"guard": {"gun": "harbor_9", "spare": 48, "gives": 0.3, "two": 0.35, "close": 6.0, "warn": 1.5, "aim": [6.0, 2.2], "burst": [2, 3], "pause": [0.7, 1.5], "far": 48, "hurt": 38, "stays": 40},
+	"drill": 32, "jams": [8, 15], "loud": 34,
+	"fuse": 7, "blast": 0.55, "burns": [0.35, 0.65],
+	"lock": 40,
+	"trace": 240, "step": 9,
+	"reach": 1.25
+}
