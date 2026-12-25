@@ -333,6 +333,8 @@ func _mind(s: Stray, at: Vector3) -> Cmd:
 	var c := Cmd.new()
 	c.yaw = s.way
 	if s.body.mode == Body.Mode.DOWN or s.body.mode == Body.Mode.RISE:
+		if s.id % 3 != 0:              # on a car: not everybody has the presence of mind to hang on
+			c.buttons = Cmd.B.USE
 		return c
 	for b: Body in players.bodies.values():
 		if b.at().distance_to(at) < s.from.distance_to(at) and b.mode != Body.Mode.RIDE:

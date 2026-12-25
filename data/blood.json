@@ -1,0 +1,8 @@
+{
+	"_schema": "What blood does once it is out of somebody (src/view/impacts.gd, marks.gd). color: as it lands, dry and thinned by rain, sRGB. dries: s [starts to darken, brown], shines: s until it is dull, stays: s until it is gone, rain: s of a downpour that wash it out, runs: s a run down a wall takes, spreads: s a pool takes. drops: how many fly from a bullet, a blow, a fall or a car. reach: m behind somebody that spray still gets to a wall. bleeds: health a hit has to take before they drip, for: s they do, every: m between drips on the move, still: s between them standing. steps: how many prints a shoe leaves after stepping in something. smears: how many of 100 who drop beside a wall slide down it, hands: and leave a hand print.",
+	"color": [0.52, 0.03, 0.025], "dry": [0.23, 0.07, 0.045], "washed": [0.42, 0.20, 0.17],
+	"dries": [30, 420], "shines": 240, "stays": 900, "rain": 240, "runs": 9, "spreads": 26,
+	"drops": {"bullet": 8, "blow": 3, "crash": 12}, "reach": 2.6,
+	"bleeds": 10, "for": 14, "every": 0.85, "still": 1.6,
+	"steps": 10, "smears": 90, "hands": 45
+}

@@ -12,6 +12,7 @@ const PARENT := [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15]
 const REST: Array[Vector3] = [Vector3(0, 0.95, 0), Vector3(0, 1.07, 0), Vector3(0, 1.26, 0), Vector3(0, 1.49, 0.01), Vector3(0, 1.57, 0),
 	Vector3(-0.185, 1.42, 0), Vector3(-0.2, 1.14, 0), Vector3(-0.205, 0.88, 0), Vector3(0.185, 1.42, 0), Vector3(0.2, 1.14, 0), Vector3(0.205, 0.88, 0),
 	Vector3(-0.095, 0.91, 0), Vector3(-0.1, 0.49, 0), Vector3(-0.1, 0.08, 0), Vector3(0.095, 0.91, 0), Vector3(0.1, 0.49, 0), Vector3(0.1, 0.08, 0)]
+const ZONE := [2, 2, 1, 0, 0, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6]      # bone -> src/combat/targets.gd Zone, for wounds
 const SIDES := 12
 ## How a garment sits: pad = m over the body, sleeve = 0 none, 1 short, 2 long, hem = how low the front ends, and what else it has.
 const CUTS := {
@@ -33,7 +34,7 @@ var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
 var _u := PackedVector2Array()
-var _p := PackedVector2Array()     # pattern
+var _p := PackedVector2Array()     # pattern, zone * 2 + m up
 var _pat := 0
 var _b := PackedInt32Array()
 var _w := PackedFloat32Array()
@@ -121,7 +122,7 @@ func _vertex(at: Vector3, n: Vector3, c: Color, uv: Vector2, bone: int, other: i
 	_n.append(n)
 	_c.append(c)
 	_u.append(uv)
-	_p.append(Vector2(_pat, 0.0))
+	_p.append(Vector2(_pat, ZONE[bone] * 2.0 + clampf(at.y, 0.0, 1.95)))
 	_b.append_array([bone, other, 0, 0])
 	_w.append_array([1.0 - share, share, 0.0, 0.0])
 

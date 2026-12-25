@@ -93,7 +93,7 @@ func _last(id: int) -> String:
 
 ## One of those lines, in whatever way they put it.
 func _is(said: String, what: String) -> bool:
-	return (minds.talk._table[what] as Array).any(func(l: String) -> bool: return l.similarity(said) > 0.6)
+	return (minds.talk._table[what] as Array).any(func(l: String) -> bool: return maxf(l.similarity(said), l.similarity(said.left(l.length()))) > 0.6)    # some add a few words of their own
 
 
 func _go() -> void:
