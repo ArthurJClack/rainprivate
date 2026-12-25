@@ -44,6 +44,7 @@ func _go() -> void:
 		list.append(play.loads.make(k, AT + Vector3(-1.9 + (list.size() % 5) * 0.95, 0.1, -2.6 + list.size() / 5 * 0.9), 0.3))
 	await _wait(1.0)
 	await _snap("row", 0.0, -0.32)
+	await _things()
 	for x: Array in [["duffel", 0], ["backpack", 1], ["guitar", 8], ["briefcase", 4], ["gymbag", 2], ["icebox", 5]]:
 		var l: Object = play.loads.make(x[0], AT + Vector3(0, 1, 0), 0.0)
 		me.put(AT + Vector3(0, 0, 12))
@@ -54,15 +55,37 @@ func _go() -> void:
 			me.holds = 0
 		await _wait(0.6)
 		await _snap(x[0], 0.0, -0.05)
+		var back: Object = play.players.mine()
+		print("  %s: number %d, hands %d, back %d" % [x[0], l.n + 1, back.holds, back.slung])
 		play.loads.destroy(l, "tidied")
+		await _wait(0.3)
+		print("    after: hands %d, back %d, there %s" % [back.holds, back.slung, play.props.live.has(l.n)])
 	get_tree().quit()
+
+
+## What else has round edges, from above.
+func _things() -> void:
+	var at := AT + Vector3(0, 0, 30)
+	var n := 0
+	for id: String in ["couch", "mattress", "barrel", "drum", "firebarrel", "bag", "garbage", "cashbag", "jerrycan"]:
+		for p: Array in play.things.pieces_of(play.props.rows[id]):
+			var m := MeshInstance3D.new()
+			m.mesh = p[0]
+			m.material_override = play.things._material(p[1])
+			var w := at + Vector3(-3.2 + n * 0.9 + (0.9 if n > 0 else 0.0), -0.16, -3.2 if n % 2 else -4.4)
+			m.position = play.world.from_world(w.x, w.y, w.z)
+			play.world.add_child(m)
+		n += 1
+	play.players.mine().put(at)
+	await _wait(1.0)
+	await _snap("things", 0.0, -0.2)
 
 
 func _snap(name_: String, yaw: float, pitch: float) -> void:
 	get_viewport().disable_3d = false
 	var end := Time.get_ticks_msec() + 1300
 	while Time.get_ticks_msec() < end:
-		play.controls.yaw = yaw + (0.6 if name_ != "row" else 0.0)
+		play.controls.yaw = yaw + (0.6 if not name_ in ["row", "things"] else 0.0)
 		play.players.mine().yaw = 0.0
 		play.controls.pitch = pitch
 		cmd.yaw = yaw

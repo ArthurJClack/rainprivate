@@ -1,0 +1,85 @@
+extends RefCounted
+## Boxes with their edges taken off, as arrays for a mesh: what bags, cushions, barrels and wheels in data/props.json are made of.
+
+const ALONG := {"x": Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), "y": Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK), "z": Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)}
+const FACES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+
+
+## how: m the edges are rounded, all of them; or [axis, m]: just the ones along "x", "y" or "z", half its width makes it round.
+static func arrays(size: Vector3, color: Color, shine: float, how: Variant) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	if how is Array:
+		_rolled(size, String(how[0]), float(how[1]), v, n, idx)
+	else:
+		_pillow(size * 0.5, float(how), v, n, idx)
+	var c := PackedColorArray()
+	c.resize(v.size())
+	c.fill(color)
+	var w := PackedVector2Array()
+	w.resize(v.size())
+	w.fill(Vector2(shine, 0.0))
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV2] = w
+	a[Mesh.ARRAY_INDEX] = idx
+	return a
+
+
+static func _pillow(h: Vector3, r_: float, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
+	var r := minf(r_, minf(h.x, minf(h.y, h.z)))
+	var core := h - Vector3.ONE * r
+	for f: Vector3 in FACES:
+		var up := Vector3.UP if f.y == 0.0 else Vector3.BACK
+		var side := up.cross(f)
+		var hu := absf(h.dot(up))
+		var hs := absf(h.dot(side))
+		var at := v.size()
+		var us := [-hu, -hu + r * 0.42, -hu + r, hu - r, hu - r * 0.42, hu]
+		var ss := [-hs, -hs + r * 0.42, -hs + r, hs - r, hs - r * 0.42, hs]
+		for u: float in us:
+			for s: float in ss:
+				var p := f * absf(h.dot(f)) + up * u + side * s
+				var q := p.clamp(-core, core)
+				var out := (p - q).normalized()
+				v.append(q + out * r)
+				n.append(out)
+		for i in 5:
+			for j in 5:
+				var k := at + i * 6 + j
+				idx.append_array([k, k + 6, k + 1, k + 1, k + 6, k + 7])
+
+
+static func _rolled(size: Vector3, axis: String, r_: float, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
+	var turn: Basis = ALONG[axis]      # its y runs along the axis
+	var h := Vector3(absf(size.dot(turn.x)), absf(size.dot(turn.y)), absf(size.dot(turn.z))) * 0.5
+	var r := minf(r_, minf(h.x, h.z))
+	var steps := 4
+	var rim: Array[Vector3] = []
+	var out: Array[Vector3] = []
+	for corner in 4:
+		var mid := Vector3([1, -1, -1, 1][corner] * (h.x - r), 0, [1, 1, -1, -1][corner] * (h.z - r))
+		for k in steps + 1:
+			var a := (corner + float(k) / steps) * PI * 0.5
+			var d := Vector3(cos(a), 0, sin(a))
+			out.append(d)
+			rim.append(mid + d * r)
+	var m := rim.size()
+	for y: float in [-h.y, h.y]:
+		for k in m:
+			v.append(turn * (rim[k] + Vector3(0, y, 0)))
+			n.append(turn * out[k])
+	for k in m:
+		var l := (k + 1) % m
+		idx.append_array([k, l, m + k, m + k, l, m + l])
+	for y: float in [-h.y, h.y]:
+		var at := v.size()
+		for k in m:
+			v.append(turn * (rim[k] + Vector3(0, y, 0)))
+			n.append(turn * Vector3(0, signf(y), 0))
+		for k in range(1, m - 1):
+			idx.append_array([at, at + k, at + k + 1] if y > 0.0 else [at, at + k + 1, at + k])
