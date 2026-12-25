@@ -456,7 +456,7 @@ func _hanging_on() -> void:
 			check(not Tumble.hangs_on(me, r.vel) and me.winded, "until the arms give out (%.3f, %s, %s, %s)" % [me.stamina, me.winded, M.keys()[me.mode], me.at() - r.at])
 		cars.remove(r.id)
 		await _steps(90)
-	check(int(lasted[true]) > 200 and int(lasted[false]) < int(lasted[true]), "without that it shakes us off (%s steps)" % [lasted])
+	check(int(lasted[true]) > 150 and int(lasted[false]) < int(lasted[true]) - 40, "without that it shakes us off (%s steps)" % [lasted])
 	cmd = Cmd.new()
 	me.rise()
 
