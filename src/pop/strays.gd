@@ -253,22 +253,53 @@ func _lay_out() -> void:
 		for n in left.near(b.at(), BACK, "body"):
 			var t: Dictionary = left.things[n]
 			var id := int(t.id)
-			if players.strays.has(id) or list.size() >= MOST or players.solids != null and not players.solids.ready_at((t.at as Vector3).x, (t.at as Vector3).z):
+			if t.has("trunk") or players.strays.has(id) or list.size() >= MOST or players.solids != null and not players.solids.ready_at((t.at as Vector3).x, (t.at as Vector3).z):
 				continue
-			var s := Stray.new()
-			s.id = id
-			s.n = n
-			s.from = t.at
-			s.body = Body.new()
-			s.body.world = world
-			s.body.spots = players.spots
-			world.add_child(s.body)
-			s.body.put((t.at as Vector3) + Vector3.UP * 0.05)
-			s.body.yaw = float(t.yaw)
-			s.body.fall()
-			list.append(s)
-			players.strays[id] = s.body
-			_tell(s)
+			_lay(n)
+
+
+func _lay(n: int) -> Body:
+	var t: Dictionary = left.things[n]
+	var s := Stray.new()
+	s.id = int(t.id)
+	s.n = n
+	s.from = t.at
+	s.body = Body.new()
+	s.body.world = world
+	s.body.spots = players.spots
+	world.add_child(s.body)
+	s.body.put((t.at as Vector3) + Vector3.UP * 0.05)
+	s.body.yaw = float(t.yaw)
+	s.body.fall()
+	list.append(s)
+	players.strays[s.id] = s.body
+	_tell(s)
+	return s.body
+
+
+## Somebody dead goes into a trunk: only a row from now on, which it answers with. 0: that isn't somebody dead.
+func pack(id: int, car: int) -> int:
+	for i in list.size():
+		var s := list[i]
+		if s.id != id or s.body.stun < Body.OUT or left == null:
+			continue
+		_rest(s, s.body.at())
+		var n := s.n
+		if n != 0:
+			left.change(n, {"trunk": car})
+			s.n = 0                    # the row stays, the body goes
+			_drop(i)
+		return n
+	return 0
+
+
+## And out again.
+func unpack(n: int, at: Vector3, yaw: float) -> Body:
+	while list.size() >= MOST:
+		_drop(0)
+	(left.things[n] as Dictionary).erase("trunk")
+	left.move(n, at, yaw)
+	return _lay(n)
 
 
 ## Somebody took care of them.

@@ -32,13 +32,16 @@ What happens between a hit and lying still. Numbers are in `data/anim/reactions.
 - The use button in front of anybody who lies there takes them by the arms (`Body.drags`, part of the state). Backwards at 1.45 m/s, SPRINT hurries,
   up a curb and round corners. The button again, a jump, aiming or 2.3 m between the two lets go. No hand is left for a gun.
 - The dead stay where they were dragged to: `strays.gd` moves their row. Whoever sees it takes it for what it is (deed `body_moved`).
+- Behind a car whose lid isn't locked the same button puts the dead into the trunk and gets them out again. From then on they are only their row in
+  `persist.gd` with a `trunk`: nobody finds them, no ambulance comes, and the city doesn't clear them away. They take 250 liters and weigh 76 kg
+  (`Loads.bodies`, known on every machine). At a traffic stop they smell a little, and whoever looks in has a killing (`stops.seize`).
 
 **What still hurts** (`person.gd`, `_sore`): a hit that takes 18 health is felt for up to a minute: a limp, an arm held still, a hand on the belly. Each screen
 does that for itself. The limp and the plaster of docs/systems/lifecycle.md are the same poses, and stay for days.
 
 **Cost**: `Jostle` under 0.1 ms, 0.12 ms per falling body per step, 24 at a time.
 
-**Not here**: ragdolls don't push loose things; the dead don't go into a trunk yet.
+**Not here**: ragdolls don't push loose things (the body under them does); nobody buries the dead yet.
 
-Tests: `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, that a replay agrees), `ragdoll`.
+Tests: `persist` (part trunk), `tumble` (reeling, tripping, hoods and roofs, slopes, tackles, things, glass, dragging, that a replay agrees), `ragdoll`.
 Pictures: `tools/shots/tumble.tscn` on the small map, build/shots/tumble_*.png.

@@ -160,6 +160,20 @@ func _run() -> void:
 		var head: Vector3 = p._at[Person.B.HEAD]
 		if head.y < 1.45 or absf(p.rotation.y - wrapf(yaw, -PI, PI)) > 0.02 and absf(absf(p.rotation.y - wrapf(yaw, -PI, PI)) - TAU) > 0.02:
 			odd[n] = "stands up to %.2f, turned %.2f" % [head.y, p.rotation.y - yaw]
+		if n % 20 == 0:                        # it lies there, and the street under it comes later
+			var late: Person = Person.new()
+			ground.add_child(late)
+			late.dress(Person.outfit(n))
+			for i in 420:
+				late.pose(DT, _look(Vector3(0, -40.0, 60), 0.0, Vector3.ZERO, Body.Mode.DOWN, 2))
+				if i == 60:
+					for j in Ragdoll.COUNT:
+						late.doll.p[j].y -= 5.0
+						late.doll._was[j].y -= 5.0
+					late.doll.asleep = n % 40 == 0
+			if absf(late.doll.p[0].y + 40.0) > 1.3:
+				odd[n] = "lies %.1f m under the street" % (-40.0 - late.doll.p[0].y)
+			late.queue_free()
 		for k in 2:
 			(two[k] as Person).queue_free()
 	note("%d us per body per frame, longest until still %.1f s, fastest point %.1f m/s" % [spent / maxi(steps, 1), longest, fastest])
