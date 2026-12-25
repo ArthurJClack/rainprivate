@@ -12,6 +12,7 @@ const SHADERS := {
 	"facade": "res://src/render/facade.gdshader", "foliage": "res://src/render/foliage.gdshader", "water": "res://src/render/water.gdshader",
 	"pool": "res://src/render/light_pool.gdshader", "paint": "res://src/render/painted.gdshader", "inner": "res://src/render/inner.gdshader", "backdrop": "res://src/render/backdrop.gdshader", "stripe": "res://src/render/road.gdshader"}
 
+static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
 static var _made: Dictionary = {}
 
 
@@ -55,5 +56,6 @@ static func named(n: String) -> Material:
 
 ## 0 = day, 1 = night: lit windows, signs and lamps.
 static func set_night(k: float) -> void:
+	night_now = k
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)

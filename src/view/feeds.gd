@@ -12,6 +12,7 @@ extends Node
 ##
 ## Nothing in here is known to the rules, and there is nothing of it without a screen.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const Police := preload("res://src/police/police.gd")
 const Origin := preload("res://src/world/origin.gd")
@@ -570,7 +571,7 @@ func _stand_in(live: bool) -> void:
 				_double.queue_free()
 			_double = null
 			_double_of = null
-			p._mesh.layers = 1
+			p._mesh.layers = 1 | Lamplight.LAYER
 			for s in slots:
 				s.cam.cull_mask = 0xFFFFF
 		if not need:
