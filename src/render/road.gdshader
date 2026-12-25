@@ -6,6 +6,7 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
+#include "res://src/render/lamp_mirror.gdshaderinc"
 
 global uniform float wetness;
 global uniform float pools;
@@ -165,5 +166,6 @@ void fragment() {
 	ROUGHNESS = mix(rough, 0.07 + 0.16 * air.w, puddle);          // rain breaks the mirror
 	SPECULAR = mix(mix(0.35, 0.5, wet), 0.27, puddle);          // more, and an overcast sky turns every puddle white
 	AO = m.ao;
+	EMISSION = lamp_mirror((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, m.bump * 0.05 * (1.0 - puddle), air.w);
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);
 }

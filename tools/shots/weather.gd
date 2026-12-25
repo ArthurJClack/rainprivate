@@ -15,11 +15,13 @@ const SHOTS := {
 	"fog": ["fog", 9.0, STREET, 0.3, 0.02], "windstorm": ["windstorm", 14.0, STREET, 0.3, 0.05],
 	"dawn": ["clear", 7.0, STREET, -1.4, 0.05], "dusk": ["clear", 18.9, Vector3(-226, 3.9, 96), 1.45, 0.05],
 	"night": ["clear", 23.0, STREET, 0.3, 0.10], "night_rain": ["downpour", 23.0, STREET, 0.3, -0.05],
-	"night_fog": ["fog", 23.0, STREET, 0.3, 0.02], "in_car": ["downpour", 13.0, Vector3(-67.0, 5.05, 96.0), 0.0, 0.0, true],
+	"night_fog": ["fog", 23.0, STREET, 0.3, 0.02], 
 	"lamp": ["clear", 23.0, Vector3.ZERO, 0.6, -0.05], "lamp_rain": ["downpour", 23.0, Vector3.ZERO, 0.6, -0.05],
+	"road_rain": ["downpour", 23.0, Vector3(-67.0, 5.3, 150.0), 0.0, -0.08], "road_wet": ["overcast", 23.0, Vector3(-67.0, 5.3, 150.0), 0.0, -0.08],
 	"snow": ["snow", 12.0, STREET, 0.3, 0.02],
 	"sky_clear": ["clear", 15.0, PIER, 1.7, 0.45], "sky_gray": ["overcast", 15.0, PIER, 1.7, 0.45], "sky_dusk": ["clear", 18.6, PIER, 1.5, 0.35],
-	"sky_dawn": ["overcast", 7.1, PIER, -2.6, 0.35], "sky_storm": ["windstorm", 15.0, PIER, 1.7, 0.45], "sky_night": ["clear", 23.0, PIER, 2.4, 0.45]}
+	"sky_dawn": ["overcast", 7.1, PIER, -2.6, 0.35], "sky_storm": ["windstorm", 15.0, PIER, 1.7, 0.45], "sky_night": ["clear", 23.0, PIER, 2.4, 0.45],
+	"in_car": ["downpour", 13.0, Vector3(-67.0, 5.05, 96.0), 0.0, 0.0, true]}          # last: nobody gets out again
 
 var play: Node
 var me: Body

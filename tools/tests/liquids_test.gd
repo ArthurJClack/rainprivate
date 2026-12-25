@@ -358,7 +358,8 @@ func _rain() -> void:
 	for rain: float in [0.0, 1.0]:
 		await _wait(0.4)
 		var at := AT + Vector3(0, 0, -5.0)
-		liquids.spill("embers", at + Vector3.UP * 0.1, 2200)
+		for k in 6:                    # one alone outlives five seconds of rain every fifth time
+			liquids.spill("embers", at + Vector3((k - 2.5) * 1.6, 0.1, 0), 2200)
 		await _wait(0.8)
 		w.values.rain = rain
 		for p: Spill in liquids.pools.values():
@@ -539,10 +540,11 @@ func _scene() -> String:
 
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
+	for n in maxi(ceili(s * Engine.physics_ticks_per_second), 1):      # the game's seconds: a busy machine has shorter ones
+		await get_tree().physics_frame
 
 
 func _until(ok: Callable, s: float) -> void:
-	var t0 := Time.get_ticks_msec()
-	while not bool(ok.call()) and Time.get_ticks_msec() - t0 < s * 1000.0:
+	var t0 := Engine.get_physics_frames()
+	while not bool(ok.call()) and Engine.get_physics_frames() - t0 < s * Engine.physics_ticks_per_second:
 		await get_tree().process_frame

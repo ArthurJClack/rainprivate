@@ -4,9 +4,11 @@ shader_type spatial;
 #include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
 #include "res://src/render/tide.gdshaderinc"
+#include "res://src/render/lamp_mirror.gdshaderinc"
 
 uniform float layer = 3.0;
 global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 uniform float wet_response = 0.5;
 
 varying vec3 wp;
@@ -25,7 +27,10 @@ void fragment() {
 	if (wp.y < sea.y + 0.8) {
 		ALBEDO = tidal(ALBEDO, wp.y, big, soaked);
 	}
-	ALBEDO = mix(ALBEDO, SNOW, snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float white = snowed(wp, up);
+	ALBEDO = mix(ALBEDO, SNOW, white);
+	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * 1.6 * step(0.9, up) * (1.0 - white) * (0.4 + 0.9 * m.height), 0.0, m.bump * 0.05, air.w);
 	ROUGHNESS = mix(m.rough, 0.4 + 0.25 * soaked, max(wet, soaked));
 	SPECULAR = 0.3;
 	AO = m.ao;
