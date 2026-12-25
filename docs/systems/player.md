@@ -31,3 +31,15 @@ would have eyes, brows and a mouth. Blocks are 8 px at 720p and never finer than
 `Person.cover_face(zones)`: 1 eyes, 2 mouth and jaw, 3 nothing left to blur, so no mosaic. Every new person model needs the card. Pictures: `tools/shots/people.tscn`.
 
 Ledges, gaps, gates and other people's cars: docs/systems/moves.md.
+
+## How it moves and sounds
+Everything a body does comes out of rules in src/view/person.gd, no clips. `_weight()` keeps what carries over from one frame to the next: how fast
+they turn, what pulls at them, the knees after a landing. `_shuffle()` lets the feet of someone who turns on the spot stand until it gets
+uncomfortable, then steps one after the other round. Standing people shift their weight. `trod` and `fell` say when a foot came down.
+src/view/steps.gd makes that audible: a kind of sound for each surface (`KINDS`), a splash in a puddle, quieter when crouched, louder at a run.
+The camera (src/view/eyes.gd) dips on a landing, moves with the stride and leans a touch into a sidestep; `video/sway` turns that down to nothing.
+Look at it with `tools/shots/gait.tscn` (sheets on an empty floor, 15 s) or `python tools/film.py walk` (a film with sound and a sheet of it).
+
+## Options
+src/ui/options.gd is every page of options, for the main menu and the pause menu alike: a new one is a row in data/settings_defaults.json and a row
+there. Keys the player moved are in the section "keys" of settings.cfg (`Settings.key(action)`), and prompts show the new one.

@@ -160,7 +160,7 @@ void fragment() {
 		c = mix(c, vec3(0.36), step(h, ring) * step(what, 2.5));
 		c = mix(c, vec3(0.0), step(h, 0.0065));
 	}
-	ALBEDO = c;
+	ALBEDO = min(c, vec3(0.62));            // the whitest paint there is: more burns out in the sun
 	ROUGHNESS = rough;
 	if (shine > 0.0) {
 		EMISSION = COLOR.rgb * shine;

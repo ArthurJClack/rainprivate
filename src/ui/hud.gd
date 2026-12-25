@@ -25,6 +25,9 @@ const Look := preload("res://src/ui/look.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Pause := preload("res://src/ui/pause.gd")
 const Wardrobe := preload("res://src/ui/wardrobe.gd")
+const Smithy := preload("res://src/ui/smithy.gd")
+const GunCounter := preload("res://src/ui/gun_counter.gd")
+const PlateMarks := preload("res://src/ui/plate_marks.gd")
 const SHOW := ["full", "less", "none"]
 
 var status := Status.new()
@@ -45,6 +48,9 @@ var theft := TheftHud.new()
 var cams := CamHud.new()
 var hints := Hints.new()
 var wardrobe := Wardrobe.new()
+var smithy := Smithy.new()
+var counter := GunCounter.new()
+var plates := PlateMarks.new()
 var phone := PhoneHud.new()
 var pause := Pause.new()
 var _bare := false
@@ -56,11 +62,11 @@ func _ready() -> void:
 	pause.story = story
 	for c: Object in [gun, foot, cargo, radio]:
 		c.set(&"status", status)
-	for c: Object in [police, job, story]:
+	for c: Object in [plates, police, job, story]:
 		c.set(&"notices", notices)
 	hints.symbol.connect(notices.icon)
 	add_child(hints)
-	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, big, phone, wardrobe, pause]:
+	for c: Control in [gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, big, phone, wardrobe, smithy, counter, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -72,7 +78,7 @@ func apply() -> void:
 	var s := String(Settings.value("hud/show"))
 	for c: Control in [small, cargo, radio]:
 		c.visible = s == "full"
-	for c: Control in [police, job, foot, car, prompts, dip, theft, cams, story, status, notices, phone]:
+	for c: Control in [plates, police, job, foot, car, prompts, dip, theft, cams, story, status, notices, phone]:
 		c.visible = s != "none"
 	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, phone]:
 		c.queue_redraw()
@@ -80,7 +86,7 @@ func apply() -> void:
 
 func _process(_delta: float) -> void:
 	var peek := InputMap.has_action(&"p_wheel") and Controls.held("wheel")
-	for c: Object in [status, police, gun, job, story]:
+	for c: Object in [plates, status, police, gun, job, story]:
 		c.set(&"peek", peek)
 	gun.top = police.below()
 	prompts.help = hints.rows()
@@ -102,7 +108,7 @@ func bare(on: bool) -> void:
 	_bare = on
 	apply()
 	if on:
-		for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, phone]:
+		for c: Control in [gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, cams, story, status, notices, phone]:
 			c.visible = false
 
 

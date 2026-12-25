@@ -43,6 +43,9 @@ var _dash := Vector4(-1, 0, 0, 0)
 var _cluster: Texture2D = null
 var _cluster_wide := 0.0
 var _more := Vector4(-1, 0, 0, 0)
+var rain := 0.0                    # what comes down, 0 .. 1: src/view/fleet.gd
+var wiping := -1.0                 # the wipers, 0 .. TAU for once up and down; -1 parked
+var _pause := 0.0                  # s until they go again
 
 
 func setup(p_row: Cars.Row) -> void:
@@ -209,6 +212,7 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 		_paint.set_shader_parameter("more", more)
 	_bend()
 	_beam(on)
+	_wipe(delta, flags & F.RUNNING != 0)
 	for i in 4:
 		var w := car.wheels[i]
 		var side := -1.0 if i % 2 == 0 else 1.0
@@ -227,6 +231,21 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 		if (dash - _dash).length() > 0.002:
 			_dash = dash
 			_paint.set_shader_parameter("dials", dash)
+
+
+## Wipers go when it rains and the engine runs, in a drizzle only now and then. They finish what they began.
+func _wipe(delta: float, on: bool) -> void:
+	if wiping < 0.0:
+		_pause -= delta
+		if not on or rain < 0.05 or _pause > 0.0:
+			return
+		wiping = 0.0
+	var round_ := lerpf(1.5, 0.95, rain)
+	wiping += TAU * delta / round_
+	if wiping >= TAU:
+		_pause = 0.0 if rain > 0.45 else lerpf(3.5, 0.6, rain / 0.45)
+		wiping = wiping - TAU if on and rain > 0.45 else -1.0
+	(_hung[1][0] as ShaderMaterial).set_shader_parameter("wipe", Vector2(wiping, round_))
 
 
 ## The picture for the panel with the dials, null: the plain ones.

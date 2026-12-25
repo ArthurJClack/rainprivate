@@ -125,6 +125,7 @@ var pick := 0.0                    # 0 .. 1 of a front door's lock
 var pins := -1                     # or the one whose pins we work on: src/crime/store_security.gd
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
+var laden := 0.0                   # kg of armor plates on them: src/crime/gun_store.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var purse: Object = null           # cash machines and money on the ground: src/economy/cash.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
@@ -234,6 +235,7 @@ func step(c: Cmd) -> void:
 	look_yaw = c.yaw
 	look_pitch = c.pitch
 	first_person = c.buttons & Cmd.B.FIRST != 0
+	arms.eyes = first_person
 	var one := holds != 0 and _grip(holds) == "one" and arms.one_handed(c.slot)      # a bag at the side leaves a hand for a pistol
 	aiming = c.buttons & Cmd.B.AIM != 0 and (holds == 0 or one) and (mode in [Mode.GROUND, Mode.AIR, Mode.COVER] or leans())
 	gesture = c.gesture if mode in [Mode.GROUND, Mode.REST, Mode.COVER] and arms.raised <= 0.0 else 0
@@ -303,6 +305,7 @@ func step(c: Cmd) -> void:
 	if mode == Mode.DOWN or mode == Mode.RISE or mode == Mode.RIDE:
 		return
 	collision_mask = 1 | 16
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
 	if hands & Cmd.H.SLING and boots != null:
 		_sling()
 	if drags != 0:                     # no hand left for anything else
@@ -369,6 +372,7 @@ func fall(push: Vector3 = Vector3.ZERO, seconds: float = OUT) -> void:
 	elif mode == Mode.BREAK:
 		_let_be()
 	mode = Mode.DOWN
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING      # what it did to their speed is in there already
 	collision_mask = 1                 # a car rolls on over whoever lies there; it would take them for a wall
 	stun = seconds
 	velocity = (velocity + push).limit_length(THROWN)
@@ -500,6 +504,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		top *= float(boots.call(&"slow", self))
 	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
+	top *= 1.0 - minf(laden, 20.0) * 0.009
 	var want := wish * top
 	wants = want
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -569,6 +574,8 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		mode = Mode.GROUND
 		_air = 0.0
 		velocity.y = 0.0
+		if Tumble.aboard(self):
+			return false
 	else:
 		_air = minf(_air + DT, 9.0)
 		if mode == Mode.GROUND and stance == Stance.CROUCH and not sprint and holds == 0 and Moves.lower(self, before, going):
@@ -904,6 +911,8 @@ func _in_reach() -> int:
 func prompt() -> String:
 	if mode == Mode.REST:
 		return "GET UP"
+	if mode == Mode.DOWN:
+		return "HOLD ON" if Tumble.could_hang(self) else ""
 	var bug := _tracker()
 	if not bug.is_empty():
 		return "PULL THE TRACKER %s" % bug.name
@@ -965,6 +974,8 @@ func prompt() -> String:
 func choices() -> Array:
 	var out: Array = []
 	var say := prompt()
+	if mode == Mode.DOWN:
+		return [{"act": "use", "text": say, "hold": true, "at": Vector3.INF}] if say != "" else []
 	if say != "":
 		var where := Vector3.INF
 		var thing := _in_reach()
@@ -1103,7 +1114,7 @@ func _offer() -> Dictionary:
 func _pick(o: Dictionary) -> void:
 	if int(o.id) != 0 and not gives.is_valid():
 		return
-	var got := arms.take(o.gun, int(o.mag), int(o.spare))
+	var got := arms.take(o.gun, int(o.mag), int(o.spare), o.get("kit", PackedByteArray()))
 	if gives.is_valid():
 		gives.call(self, o, got[1])
 

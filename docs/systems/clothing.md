@@ -28,7 +28,7 @@ A new piece is a row. A new shape is an entry in `person_mesh.gd` CUTS.
   back up to half as fast. A roof dries. Swimming soaks everything and washes.
 - **Dirt, blood, tears.** From lying in the wet, being hit, or hitting somebody from close up. On the outer layer it comes off
   with the layer. Changing at home, a rest in the bed, or the sea clean it.
-- **Armor** takes its share of hits to chest and belly, a hard hat of those to the head.
+- **Armor**: a soft vest takes its share of hits to chest and belly, a carrier is as good as the plates in it (armor.md), a hard hat of those to the head.
 - **Shoes** decide how loud steps are for sleepers (src/interiors/burglary.gd) and how fast one starts and stops.
 
 ## Where one changes

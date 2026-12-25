@@ -55,7 +55,7 @@ func _go() -> void:
 			continue
 		me.put(x[1])
 		await _load()
-		var r: Cars.Row = play.cars.add("patrol", int(f.row.color), (x[1] as Vector3) + (x[3] as Vector3), float(x[4]))
+		var r: Cars.Row = play.cars.add(String(f.row.car), int(f.row.color), (x[1] as Vector3) + (x[3] as Vector3), float(x[4]))
 		await _aim(cmd, float(x[2]))
 		var u: Police.Unit = police.units.filter(func(o: Police.Unit) -> bool: return o.force == f)[0]
 		police._lose(u)

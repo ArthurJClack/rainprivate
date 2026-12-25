@@ -39,7 +39,7 @@ func start() -> void:
 
 
 func stop() -> void:
-	_later.clear()                   # each of them holds on to this app
+	_later.clear()                 # what is in there holds on to us
 	if Events.crime_seen.is_connected(_crime):
 		Events.crime_seen.disconnect(_crime)
 		Events.crime_filmed.disconnect(_video)

@@ -1024,7 +1024,7 @@ func _stash(peer: int, b: Body, r: Cars.Row, what: String) -> void:
 		"gun_out":
 			var g: Dictionary = in_.gun
 			in_.erase("gun")
-			var got: Array = b.arms.take(String(g.gun), int(g.mag), int(g.spare))
+			var got: Array = b.arms.take(String(g.gun), int(g.mag), int(g.spare), g.get("kit", PackedByteArray()))
 			if not (got[1] as Dictionary).is_empty():
 				in_.gun = got[1]
 		"gun_in":

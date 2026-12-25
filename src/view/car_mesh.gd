@@ -778,9 +778,7 @@ func _house(t: SurfaceTool, g: SurfaceTool, door: int) -> void:
 				_quad(t, p[0], p[1], p[2], p[3], Vector3(0, 0.4, dir), Color.WHITE, PAINT)
 			else:
 				_pane(g, p[0], p[1], p[2], p[3], Vector3(0, 0.4, dir), 0 if dir < 0.0 else 1, Vector2(across[k] * 0.5 + 0.5, 0), Vector2(across[k + 1] * 0.5 + 0.5, 1))
-	# Wipers, and the lamp in the rear window.
-	for k: float in [-0.42, 0.12]:
-		_box(t, Vector3(0.5, 0.012, 0.012), Vector3(k * half + 0.18, belt + 0.075, float(cowl[0]) + 0.02), BLACK, PLAIN, 0.8, Basis(Vector3.BACK, 0.05))
+	# The lamp in the rear window. The wipers are in src/render/car_glass.gdshader.
 	_box(t, Vector3(0.22, 0.03, 0.03), Vector3(0, _edge() - 0.03 if kind in ["wagon", "suv", "van", "hatch", "pickup"] else belt + 0.05, float(s.roof[1]) - 0.02 if kind in ["wagon", "suv", "van", "hatch", "pickup"] else float(deck[0]) - 0.14), RED, THIRD, 0.3)
 
 
@@ -894,7 +892,14 @@ func _under(t: SurfaceTool) -> void:
 
 
 func _extras(t: SurfaceTool) -> void:
-	if s.has("police"):
+	if s.has("slick"):
+		# Nothing on the roof: two lamps behind the windshield and two in the grille.
+		for k: float in [-1.0, 1.0]:
+			var tone := Color(0.30, 0.008, 0.006) if k < 0.0 else Color(0.008, 0.02, 0.34)
+			_box(t, Vector3(0.26, 0.05, 0.06), Vector3(k * 0.24, _edge() - 0.035, float(s.roof[0]) - 0.04), tone, PLAIN, 0.12)
+			_box(t, Vector3(0.13, 0.05, 0.03), Vector3(k * 0.30, clear + 0.40, _nose() - 0.015), tone, PLAIN, 0.12)
+		_box(t, Vector3(0.10, 0.12, 0.14), Vector3(-half * 0.93, float(s.belt) + 0.10, float(s.cowl[0]) + 0.16), CHROME, METAL, 0.3)
+	elif s.has("police"):
 		# The bar on the roof: red left, blue right. What shines is src/view/beacons.gd's.
 		var z := (float(s.roof[0]) + float(s.roof[1])) * 0.5 - 0.1
 		var y := float(s.height) + 0.075

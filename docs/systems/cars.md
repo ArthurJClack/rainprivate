@@ -57,3 +57,14 @@ Close to a car of ours (32 m) others are shown where they are now, not 0.1 s ago
 A driver the host doesn't believe ten times in a row is put back (`car_back`).
 A moving car costs each viewer about 3 kbit/s: a new course only when the last one is 5 cm or 1 degree off, needles 4 times a second.
 Tests: `car_net`, and `car_ram` (guest into a parked car, guest and host both ways, guest into guest; 150 ms, 2% loss).
+
+## What they leave behind
+src/view/tire_fx.gd draws rubber on the road, tracks in loose ground, tire smoke, dust, spray, breath from the exhaust, steam from a boiling radiator
+and sparks, for the cars within 45 m. It only reads the wheels. Everything floats in one MultiMesh and lies in another: 420 puffs, 900 strips.
+Wipers are in src/render/car_glass.gdshader: they go when it rains and the engine runs, and what they passed over stays clear for a moment.
+
+## Steps, blocks and walls
+The wheels are rays. A ray that finds something steeper than `Wheel.STEEP` is no ground, so nothing drives up a wall. In front of the front tires and
+behind the rear ones the body has a bar (`Hull.guards`) that reaches down to 0.68 of a tire's radius: curbs go under it, a knee-high block doesn't.
+Without it an SUV that rolled into a 45 cm block was thrown 3 m up and onto its roof. Test: `car -- only steps`.
+A model may drive by another one's file: `spec` in data/cars.json.
