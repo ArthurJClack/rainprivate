@@ -65,6 +65,7 @@ func _go() -> void:
 			near += int(d < Traffic.ROUND_US)
 			far += int(d > Traffic.ROUND_US + 400.0 and x.duty == 0)
 		_lying(name, me)
+		_drawn(name)
 		var astray := 0                # drawn in the shifted space, so whatever holds them has to stay in the middle of it
 		for n: Node3D in [play.fleet, play.people, play.things, play.rain, play.beacons]:
 			astray += int(n.position != Vector3.ZERO)
@@ -102,6 +103,23 @@ func _lying(name: String, me: Body) -> void:
 		off += int(gap > 0.10)
 		worst = maxf(worst, gap)
 	check(off <= n / 20, "%s: %d parked cars stand on the ground (%d not, worst %.2f m)" % [name, n, off, worst])
+
+
+## A MultiMesh pays for every instance it may draw, there or not: as many as there are, and everyone at their own place.
+func _drawn(name: String) -> void:
+	var lost := 0
+	var spare := 0
+	var n := 0
+	for m: Dictionary in play.fleet._many.values():
+		spare += (m.mesh as MultiMesh).visible_instance_count - (m.who as Array).size()
+		for i in (m.who as Array).size():
+			n += 1
+			lost += int(int(play.fleet._slots[m.who[i]][1]) != i)
+	var crowd: Node3D = play.people.crowd
+	spare += (crowd._many as MultiMesh).visible_instance_count - crowd._there.size()
+	for i: int in crowd._there.size():
+		lost += int(int(crowd._there[i].place) != i or int(crowd._there[i].slot) < 0)
+	check(n > 20 and lost == 0 and spare == 0, "%s: %d cars and %d people drawn far off (%d misplaced, %d for nothing)" % [name, n, crowd._there.size(), lost, spare])
 
 
 func _clear(map: String) -> void:
