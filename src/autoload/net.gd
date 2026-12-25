@@ -24,6 +24,7 @@ const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
 const PROTOCOL := 6                # raise it when messages change shape
+const AWAKE := 15                  # words from the world after which somebody has it loaded
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
 const HELLO_FOR := 12.0            # s after joining in which it is twice that: the whole city at once
@@ -69,7 +70,7 @@ var _waiting: Dictionary = {}      # link -> time it connected
 var _credit: Dictionary = {}       # number -> bytes it may still be sent
 var _tick := 0
 var _view := Vector3.ZERO
-var _awake := false                # client: in the world, and the line may be short with us
+var _awake := 0                    # client: how often it has told where it looks from, in this world
 var _has_view := false
 var _late_in: Array = []           # [due, link, bytes]
 var _late_out: Array = []          # [due, link, bytes, reliable]
@@ -291,7 +292,7 @@ func leave() -> void:
 	_hosting = true
 	_me = 1
 	_joined = false
-	_awake = false
+	_awake = 0
 	players.clear()
 	info = {}
 	_by_link.clear()
@@ -488,6 +489,7 @@ func _on_welcome(body: PackedByteArray) -> void:
 ## Client: the world is up, send me everything.
 func ready_up() -> void:
 	if active and not _hosting:
+		_has_view = false
 		_send(1, Op.READY, PackedByteArray(), true, null)
 
 
@@ -666,9 +668,10 @@ func _client_out() -> void:
 		return
 	_tick = Clock.tick_count
 	var b := StreamPeerBuffer.new()
-	if _has_view and not _awake:
-		_awake = true
-		_wait_up_to(1, 5.0, 30.0)
+	if _has_view:
+		_awake += 1
+		if _awake == AWAKE:
+			_wait_up_to(1, 5.0, 30.0)
 	b.put_u8(1 if _has_view else 0)
 	b.put_float(_view.x)
 	b.put_float(_view.y)
@@ -688,8 +691,8 @@ func _on_report(n: int, body: PackedByteArray) -> void:
 	var z := body.decode_float(9)
 	var here := body[0] == 1 and is_finite(x) and is_finite(y) and is_finite(z)
 	if here:
-		if not p.has("awake"):
-			p["awake"] = true
+		p["seen"] = int(p.get("seen", 0)) + 1
+		if int(p.seen) == AWAKE:
 			_wait_up_to(int(p.link), 5.0, 30.0)
 		p.x = x
 		p.y = y
