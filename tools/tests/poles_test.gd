@@ -12,7 +12,18 @@ const Props := preload("res://src/props/props.gd")
 const Bend := preload("res://src/props/bend.gd")
 const BentMesh := preload("res://src/view/bent_mesh.gd")
 const Things := preload("res://src/view/things.gd")
+const GunView := preload("res://src/view/gun_view.gd")
+const PowerView := preload("res://src/view/power_view.gd")
 const Under := preload("res://src/world/underfoot.gd")
+
+## Sparks and sounds, without anybody shooting.
+class Quiet extends GunView:
+	func _ready() -> void:
+		sound = Sound.new()
+		sound.world = world
+		add_child(sound)
+		for n in BITS:
+			_b.append({})
 
 var world: Origin
 var players: Players
@@ -79,6 +90,7 @@ func _go() -> void:
 	await _sides()
 	await _wall()
 	await _kept()
+	await _wires()
 	Game.close_world()
 	done("POLES")
 
@@ -276,3 +288,47 @@ func _kept() -> void:
 	check(props.bent(0).is_empty() and props.spot(0, Vector3(0, 7, 0)).origin.distance_to(Vector3(0, 7, 0)) < 0.001, "put back, it is straight")
 	await _clear()
 	Game.state.props.clear()
+
+
+## Wooden poles, and what hangs between them.
+func _wires() -> void:
+	await _set_up([["powerpole", 0, 0, 0, 0.0, 0], ["powerpole_can", 0, 0, 36, 0.0, 1], ["powerpole", 0, 0, 72, 0.0, 1], ["powerpole", 0, 0, 200, 0.0, 0],
+		["lamp", 1.0, 0, 48, 0.0, 0.0, 0.0], ["lamp", 1.0, 0, 190, 0.0, 0.0, 0.0]])
+	var guns := Quiet.new()
+	guns.world = world
+	world.add_child(guns)
+	var things := Things.new()
+	things.world = world
+	things.props = props
+	things.guns = guns
+	world.add_child(things)
+	var power := PowerView.new()
+	power.world = world
+	power.props = props
+	power.things = things
+	power.guns = guns
+	world.add_child(power)
+	power.update(0.1, Vector3(0, 2, 30))
+	check(power.spans.size() == 2 and power.multimesh.visible_instance_count == 2 * PowerView.EACH, "two spans between three poles, none to the one far off")
+	check(absf(power.spans[0].low - 5.65) < 0.1, "they hang (%.2f m up)" % power.spans[0].low)
+	check(things.stands(4) and power.spans[0].parted == 0, "and there is power")
+	var out := await _ram(1, Vector3(-6, 0, 0), Vector3(7, 0, 0))
+	for n in 4:
+		power.update(0.1, Vector3(0, 2, 30))
+	check(props.flags(1) & Props.F.LOOSE == 0 and props.lean(1) > 0.02, "a slow car only pushes it askew (%.2f rad, %s)" % [props.lean(1), out])
+	check(power.spans[0].parted == 0 and things.stands(4), "the wires hold")
+	await _ram(1, Vector3(-9, 0, 0), Vector3(26, 0, 0), "overlook", 260)
+	for n in 4:
+		power.update(0.1, Vector3(0, 2, 30))
+	check(props.flags(1) & Props.F.LOOSE != 0, "a fast one breaks it off")
+	check(props.place(1).basis.y.y < 0.5, "it falls (%.2f)" % props.place(1).basis.y.y)
+	check(absf(props.place(1).origin.y) < 0.4 and (props.place(1) * Vector3(0, 9, 0)).y > -0.1, "onto the street, not into it (%.2f and %.2f)" % [props.place(1).origin.y, (props.place(1) * Vector3(0, 9, 0)).y])
+	check(power.spans[0].parted != 0 and power.spans[0].sparks > 0.0 and power._stumps.visible_instance_count == 1, "the wires part and spark, a stump stays")
+	var low := power.spans[0].low
+	check(low > -0.05 and low < 0.2, "and lie on the ground (%.2f)" % low)
+	check(not things.stands(4) and things.stands(5), "the lamp beside it is out, the one far off isn't")
+	props.put_back(1)
+	for n in 4:
+		power.update(0.1, Vector3(0, 2, 30))
+	check(power.spans[0].parted == 0 and things.stands(4), "put up again, everything is as it was")
+	await _clear()

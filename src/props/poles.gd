@@ -14,6 +14,7 @@ const GIVES := 0.03                # m it springs back
 const FLAT := 1.2                  # rad: cars go over it
 const DARK := 0.6                  # rad: the wires are out
 const LET_GO := 0.12               # s without a car: that was it
+const PASS := 1.0                  # s after which a car can hit the wooden pole it broke
 const SNAP := 1.4                  # m of holding on, that is what coming off costs the car
 const GATHER := 0.12               # s of holding a car that make one blow, as in src/vehicles/bodywork.gd
 const SHOULDER := 0.25             # m over the bumper the kink ends
@@ -212,6 +213,44 @@ func kinked(l: Props.Live, v: Vector3) -> PackedByteArray:
 		return props.bent(l.i)
 	var hard := clampf(Vector2(own.x, own.z).length() / 30.0, 0.0, 1.0)
 	return Bend.pack(atan2(own.z, own.x), 0.0, -lerpf(0.25, 0.95, hard), 0.5, 0.0)
+
+
+## Wood doesn't kink, it breaks: straight again, but from where it was pushed to.
+func broken_off(l: Props.Live) -> void:
+	var b := l.bent
+	if b.size() != Bend.SIZE:
+		return
+	var way := l.body.basis * Bend.way(b)
+	var xf := l.body.transform
+	xf.origin += way * Bend.push_of(Bend.foot(b), Bend.high(b))
+	xf.basis = Basis(Vector3.UP.cross(way).normalized(), Bend.lean(b)) * xf.basis
+	l.body.transform = xf
+	props.bend_to(l, PackedByteArray())
+	props._reshape(l)
+
+
+## The foot goes with the car, the wires hold the top back for a moment: it comes down toward where the car came from. v: world.
+func fell(l: Props.Live, v: Vector3) -> void:
+	var dir := Vector3(v.x, 0, v.z)
+	if dir.length() < 0.2:
+		dir = l.body.basis.x
+	var fast := clampf(dir.length() * 0.3, 1.8, 5.0)
+	dir = dir.normalized()
+	l.body.linear_velocity = dir * fast * 0.5
+	l.body.angular_velocity = dir.cross(Vector3.UP) * fast / l.tall
+	l.quiet = 3
+	l.was = l.body.linear_velocity
+	l.body.continuous_cd = true         # its top comes down fast
+	var body := l.body                 # the cars it let through can bump into it again
+	var cars: Array = l.apart.keys()
+	props.get_tree().create_timer(PASS, false, true).timeout.connect(func() -> void:
+		if not is_instance_valid(body):
+			return
+		for id: int in cars:
+			var r: Cars.Row = props.cars.rows.get(id)
+			if r != null and r.car != null:
+				body.remove_collision_exception_with(r.car)
+				l.apart.erase(id))
 
 
 ## A push that doesn't come from a car, N s: air, a bat, a bullet. bends: enough of it does more than shake it.

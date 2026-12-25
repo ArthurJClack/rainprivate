@@ -428,6 +428,8 @@ func _make(i: int) -> Live:
 	for key: String in ["box", "box2", "box3"]:
 		if l.row.has(key):
 			var size := _vec(l.row[key][0])
+			if key != "box" and _vec(l.row[key][1]).y > 3.0:
+				continue               # over everybody's head
 			l.half = maxf(l.half if key != "box" else 0.0, minf(maxf(size.x, size.z) * 0.5, 0.9))
 			l.mid = _vec(l.row[key][1]).y if key == "box" else l.mid
 	if l.row.has("round"):
@@ -601,15 +603,20 @@ func loosen(i: int, v: Vector3 = Vector3.ZERO) -> void:
 	var l: Live = live.get(i)
 	if l == null or not _bolted(l):
 		return
-	if Poles.can(l.row):
+	var snaps: bool = Poles.can(l.row) and l.row.bend.has("snaps")
+	if snaps:
+		poles.broken_off(l)
+	elif Poles.can(l.row):
 		if Bend.foot(l.bent) < 0.25:
 			var kink := poles.kinked(l, v)
 			if kink != l.bent:
 				bend_to(l, kink)
 				_reshape(l)
-		poles.touches.erase(i)
+	poles.touches.erase(i)
 	_mark(i, F.LOOSE | (F.JET if l.row.has("jet") else 0), place(i), Vector3.ZERO)
 	_touch(l)
+	if snaps:
+		poles.fell(l, v)
 	knocked.emit(i, 6.0, place(i) * Vector3(0, l.mid, 0))
 
 
@@ -710,7 +717,11 @@ func _driven_into(r: Cars.Row, dt: float) -> void:
 		if _bolted(l):
 			if energy < float(row.hold) * 1000.0:
 				continue
-			if l.apart.erase(r.id):
+			if post and l.row.bend.has("snaps"):      # it falls over the car, not in front of it
+				if not l.apart.has(r.id):
+					l.apart[r.id] = true
+					l.body.add_collision_exception_with(r.car)
+			elif l.apart.erase(r.id):
 				l.body.remove_collision_exception_with(r.car)
 			if post:
 				poles.snap(l, r)
