@@ -29,6 +29,14 @@ diesel, oil, coolant, water, beer, blood, paint, and `embers` for what is left o
 - Wooden things burn down in 3 seconds and are fire themselves for a moment.
 - Deeds: `arson` and `explosion`. Whoever lit the last fire is to blame for what it does.
 
+## The fire engine
+`src/world/hoses.gd`, numbers in `data/world/fire.json`, drawn by `src/view/hose_view.gd`; test `hoses`; pictures `rules.tscn -- fire cannon`.
+What has burned for `sees` s near a player gets somebody to call. An engine (`hosewright`) comes with lights on, stops 11 to 24 m short of it, one
+of the crew takes the hose there and puts out the nearest flames until nothing burns, and off it goes. Works like any other job of
+`src/traffic/works.gd`: stolen or wrecked on the way, they send another.
+Whoever sits at its wheel has the cannon on the roof with FIRE, looking where it should go: it puts out fires, pushes people over, and
+runs dry after `tank` s. It fills by itself, `plug` times as fast beside a hydrant. Jets go to everybody as `Net.quick "jet"`.
+
 ## On oil
 Tires ask `Underfoot.grease()` and get `grip` of what they had. People who run over oil (`slip`, m/s) fall.
 

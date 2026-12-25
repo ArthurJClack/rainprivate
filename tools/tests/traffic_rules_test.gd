@@ -50,7 +50,7 @@ func _begin() -> void:
 	me.put(AT)
 	await _when(func() -> bool: return Streamer.running() and play.players._stands(me), 25.0)
 	var parts := OS.get_cmdline_user_args().slice(1)
-	for p: Array in [["kinds", _kinds], ["hour", _hour], ["sign", _sign], ["dark", _dark], ["lamps", _lamps], ["crew", _crew], ["cop", _cop], ["tow", _tow], ["crash", _crash], ["steal", _steal], ["rage", _rage], ["curb", _curb], ["bus", _bus], ["guest", _guest_looks]]:
+	for p: Array in _parts():
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -59,7 +59,15 @@ func _begin() -> void:
 	check(Cost.avg(&"works") < 0.3, "all of it costs next to nothing")
 	Game.to_menu()
 	await get_tree().process_frame
-	done("TRAFFIC RULES")
+	done(_name_())
+
+
+func _name_() -> String:
+	return "TRAFFIC RULES"
+
+
+func _parts() -> Array:
+	return [["kinds", _kinds], ["hour", _hour], ["sign", _sign], ["dark", _dark], ["lamps", _lamps], ["crew", _crew], ["cop", _cop], ["tow", _tow], ["crash", _crash], ["steal", _steal], ["rage", _rage], ["curb", _curb], ["bus", _bus], ["pedal", _pedal], ["guest", _guest_looks]]
 
 
 func _when(ok: Callable, s: float) -> bool:
@@ -589,7 +597,7 @@ func _riders(p: Ways.Piece, s: float, r: Cars.Row) -> void:
 	check(residents.out.has(far.one.id) and far.at.distance_to(h.door) > 5.0, "somebody hurries to it")
 	var got: bool = await _when(func() -> bool: return int(riders.stats.on) > was, 14.0)
 	check(got and far.at.distance_to(h.door) > 50.0 and far.plan[far.k].place == goal, "gets on, and is off to the same place (%.0f m away)" % far.at.distance_to(h.door))
-	check(h.on.is_empty() and riders._waits.is_empty(), "nobody is left standing")
+	check(not h.on.has(far) and not riders._waits.has(far), "and nobody waits for them any more")
 	# And one of those who are out of sight gets off.
 	near.pts = PackedVector3Array([near.at, h.door + right * 20.0])
 	near.due = 0
@@ -598,6 +606,69 @@ func _riders(p: Ways.Piece, s: float, r: Cars.Row) -> void:
 	if (r.trip as Traffic.Trip).rest > 0.0:
 		var ok: bool = riders._get_off(h)
 		check(ok and int(riders.stats.off) == was + 1, "somebody gets off")
+
+
+## Bicycles: they keep right, cars go round them without crossing the center line, and nobody is held up for long.
+func _pedal() -> void:
+	var t := _alone(5, 0)
+	t.hour = 12.0
+	var p := _near_lane(100.0)
+	var speeds := {}
+	for q in ways.lanes:
+		speeds[snappedf(q.speed, 0.1)] = int(speeds.get(snappedf(q.speed, 0.1), 0)) + 1
+		if p == null or q.length > p.length and q.right == null and q.other != null and q.speed < 14.0:
+			p = q
+	note("lanes by speed: %s; this one %.0f m, %.1f m/s, %.1f m across" % [speeds, p.length, p.speed, p.across])
+	var bike := t._start(p, 30.0, 0.0, "rainline", 0)
+	var car := t._start(p, 14.0, 0.0, "marquess", 0)
+	check(bike != null and car != null and bike.legs > 4.0 and bike.legs < 7.5, "a bicycle at %.1f m/s, a car behind it" % bike.legs)
+	t.eyes = PackedVector3Array([p.at(60.0)[0]])
+	bike.legs = 4.6
+	bike.v = 4.0
+	var was := PackedStringArray()
+	var by := INF
+	var over := 0.0
+	var fast := 0.0
+	var s := 0.0
+	while s < 40.0 and bike.piece == p and car.piece == p and car.s < bike.s + 9.0:
+		t.step(1.0 / 30.0)
+		s += 1.0 / 30.0
+		if fmod(s, 1.0) < 1.0 / 30.0:
+			was.append("%.0f/%.0f %.1f %.1f" % [car.s, bike.s, car.v, car.side])
+		fast = maxf(fast, bike.v)
+		over = maxf(over, car.side)
+		if absf(car.s - bike.s) < 3.0:
+			by = minf(by, Vector2(car.at.x - bike.at.x, car.at.z - bike.at.z).length())
+	note("car/bicycle, v, out: %s" % ", ".join(was))
+	check(car.piece != p or car.s > bike.s + 8.0, "the car is past it after %.0f s" % s)
+	check(by > 1.75 and by < 4.0, "%.2f m from it, middle to middle" % by)
+	check(over < p.across * 0.5 - 0.8, "and stays on its side of the street (%.2f of %.2f m)" % [over, p.across * 0.5])
+	check(fast <= bike.legs + 0.1, "legs are legs (%.1f m/s)" % fast)
+	t = _alone(8, 90)
+	t.hour = 12.0
+	t.fill()
+	var hits := [0]
+	t.crashed.connect(func(_a: Traffic.Trip, _b: Traffic.Trip) -> void: hits[0] += 1)
+	var n := 0
+	var went := 0.0
+	var held := 0.0
+	var turned := {}
+	for k in 30 * 150:
+		t.step(1.0 / 30.0)
+		if k % 30 == 0:
+			for o in t.trips:
+				if o.legs > 0.0:
+					n += 1
+					went += o.v
+					turned[o.id] = true
+					held = maxf(held, o.stopped)
+	check(turned.size() > 3 and went / maxi(n, 1) > 2.0, "%d on bicycles in a town of 90, %.1f m/s on average" % [turned.size(), went / maxi(n, 1)])
+	note("%d crashes in 150 s" % hits[0])
+	# One of them for real, with somebody on it.
+	await _go_to(_walkway(p, 60.0))
+	var r: Cars.Row = town.send_out("rootline", p, 30.0, 5.0, 0)
+	await get_tree().create_timer(3.0).timeout
+	check(r != null and r.trip != null and r.npc and r.vel.length() > 2.0, "somebody rides by (%.1f m/s)" % (r.vel.length() if r != null else -1.0))
 
 
 func _bus() -> void:

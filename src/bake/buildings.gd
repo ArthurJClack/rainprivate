@@ -1207,7 +1207,8 @@ func _street_tree(t: Array) -> void:
 	var at := Vector3(t[0], t[1], t[2])
 	_at(at)
 	var k := float(t[3])
-	_m.copy(&"broadleaf", C.ALWAYS, Structures.tree_parts(1), Transform3D(Basis(Vector3.UP, at.z).scaled(Vector3(k, k * 1.15, k)), at - _o))
+	var kind := 1 + Structures.kind_at(at.x, at.z)
+	_m.copy(Structures.KEYS[kind], C.ALWAYS, Structures.tree_parts(kind), Transform3D(Basis(Vector3.UP, at.z).scaled(Vector3(k, k * 1.15, k)), at - _o))
 	if t.size() < 5:
 		_m.box(&"paint", C.PROPS, Vector3(1.1, 0.06, 1.1), Transform3D(Basis(), at - _o + Vector3.UP * 0.02), IRON * 1.5)
 	_m.block(Vector3(0.3, 3.0, 0.3), Transform3D(Basis(), at - _o + Vector3.UP * 1.5), Merge.Kind.WOOD)

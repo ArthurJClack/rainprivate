@@ -60,9 +60,9 @@ static func index(id: String) -> int:
 	return OFF
 
 
-## Bikes have none, and in a patrol car it is the other kind.
+## Bikes and trailers have none, and in a patrol car it is the other kind.
 static func has(model: String) -> bool:
-	return not Models.bike(model) and not Models.row(model).shape.get("police", false)
+	return not Models.bare(model) and not Models.row(model).shape.get("police", false)
 
 
 ## The station a car is on: what somebody picked, or what its owner likes.

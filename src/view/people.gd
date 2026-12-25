@@ -168,6 +168,12 @@ func _someone(id: int) -> Dictionary:
 		return Outfit.look(n, white)
 	if r != null and String(Cars.Models.row(r.model).get("works", "")) == "guard":
 		return Outfit.look(n, Outfit.dressed(n, "guard"))
+	if r != null and String(Cars.Models.row(r.model).get("works", "")) == "fire":
+		var coat := Outfit.dressed(n, "dock").duplicate()
+		Outfit.put(coat, "hi_vis_coat", "hi-vis yellow")
+		Outfit.put(coat, "rain_pants")
+		Outfit.put(coat, "hard_hat", "yellow")
+		return Outfit.look(n, coat)
 	if r != null and Cars.Models.row(r.model).has("works") and String(Cars.Models.row(r.model).works) != "bus":
 		var vest := Outfit.dressed(n, "dock").duplicate()
 		Outfit.put(vest, "hi_vis")

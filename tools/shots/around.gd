@@ -40,7 +40,7 @@ func _go() -> void:
 	play.players.read_input = func() -> Cmd: return Cmd.new()
 	var cam := Camera3D.new()
 	cam.fov = 60
-	cam.far = 7000.0
+	cam.far = 12000.0
 	play.world.add_child(cam)
 	var want := OS.get_cmdline_user_args()
 	for s: String in SHOTS:

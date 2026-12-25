@@ -1,0 +1,8 @@
+{
+	"_schema": "Fire engines (src/world/hoses.gd). sees = s something burns before anybody calls, wait = s until they drive off, least and most, keeps = s they go on coming although it has burnt out, near = m from a player to a fire they bother with. hose / cannon: v = m/s the water leaves with, reach = m around where it lands that gets wet, out = share of what burns there that goes out in a tick of 0.1 s, push = m/s a second it takes along whoever stands in it, wet = ml it leaves on the ground a tick. stand = m from the fire, least and most, rest = s of water on what still smokes, long = s at most. tank = s of water on the roof, fill = s until it is full again, a hydrant within hydrant m fills it plug times as fast.",
+	"sees": 5.0, "wait": [6.0, 14.0], "keeps": 75.0, "near": 170.0,
+	"hose": {"v": 15.0, "reach": 1.1, "out": 0.16, "push": 9.0, "wet": 130},
+	"cannon": {"v": 24.0, "reach": 1.7, "out": 0.24, "push": 26.0, "wet": 260},
+	"stand": [5.0, 8.0], "rest": 5.0, "long": 80.0,
+	"tank": 45.0, "fill": 60.0, "hydrant": 8.0, "plug": 5.0
+}

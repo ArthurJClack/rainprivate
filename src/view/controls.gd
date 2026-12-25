@@ -31,6 +31,7 @@ var _nod_t := 0.0                  # s of it left
 var talking := false                # to someone: 1 to 5 and the d-pad are what to say
 static var away := false           # a menu is open: nothing we press means anything out there
 var calling := false               # the phone is at our ear
+var cannon := false                # at the wheel of a fire engine: FIRE is the one on its roof
 var passenger := false             # not at the wheel: a hand free for a gun
 var riding := false                # in a car: only looking around, and getting out
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
@@ -287,6 +288,8 @@ func command() -> Cmd:
 			c.buttons |= Cmd.B.AIM if held("aim") else 0
 			c.hands |= (Cmd.H.FIRE if held("fire") else 0) | (Cmd.H.RELOAD if held("reload") else 0)
 			_point(c)
+		elif cannon and not phone and not wheel and not mapping and held("fire"):
+			c.hands |= Cmd.H.FIRE
 		c.gesture = _with_phone()
 		return c
 	for a: Array in [["sprint", Cmd.B.SPRINT], ["jump", Cmd.B.JUMP], ["use", Cmd.B.USE], ["cover", Cmd.B.COVER], ["aim", Cmd.B.AIM], ["enter", Cmd.B.ENTER], ["walk", Cmd.B.WALK]]:
