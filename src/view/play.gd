@@ -65,6 +65,9 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const Face := preload("res://src/ui/dash/face.gd")
+const DashSounds := preload("res://src/view/dash_sounds.gd")
+const GpsVoice := preload("res://src/view/gps_voice.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
 const Cast := preload("res://src/story/cast.gd")
@@ -104,6 +107,8 @@ var combat: Combat
 var guns: GunView
 var gun_hud := hud.gun
 var crew := Crew.new()
+var dash_sounds := DashSounds.new()
+var gps_voice := GpsVoice.new()
 var lookout := Lookout.new()
 var assist := Assist.new()
 var cars: Cars
@@ -370,6 +375,8 @@ func _ready() -> void:
 	add_child(hud)
 	crew.players = players
 	add_child(crew)
+	add_child(gps_voice)
+	add_child(dash_sounds)
 	lookout.players = players
 	lookout.cars = cars
 	lookout.combat = combat
@@ -598,7 +605,7 @@ func _hold_phone(delta: float, me: Body) -> void:
 		else:
 			p.take()
 	controls.calling = p.calling()
-	p.aside = 250.0 if controls.riding and cars.mine() != null else 0.0
+	p.aside = 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
 
@@ -925,7 +932,7 @@ func _choose(me: Body) -> void:
 	for i in range(1, Arms.SLOTS):
 		if _talk == 0 and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
-	if Controls.hit("holster"):
+	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
 	var by := int(Controls.hit("next")) - int(Controls.hit("last"))
 	if by != 0:
@@ -1241,7 +1248,7 @@ func _tell_car(delta: float, me: Body) -> void:
 		if weather.gloomy and c.light_mode == 0:
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
-			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
+			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
 				if bike and a[0] == "window" or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
@@ -1276,7 +1283,10 @@ func _tell_car(delta: float, me: Body) -> void:
 				mark = cam.unproject_position(p)
 				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
 		job_hud.tell(delta, me.at(), mark)
-	car_hud.tell(r)
+	car_hud.beside = hud.small.rect().end.x
+	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
+	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
+	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
 	hud.radio.beside = hud.cargo.right()
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
@@ -1286,7 +1296,10 @@ func _tell_map(delta: float, me: Body) -> void:
 	if Controls.hit("hud"):
 		hud.next()
 	var at := me.at()
-	if Controls.hit("map"):
+	var quick := controls.riding and cars.mine() != null and not hud.big.visible and (Controls.hit("gps") or Controls.pad and Controls.held("wheel") and Controls.hit("map"))
+	if quick:
+		_quick(at)
+	elif Controls.hit("map"):
 		if hud.big.visible:
 			hud.big.shut()
 		else:
@@ -1302,10 +1315,8 @@ func _tell_map(delta: float, me: Body) -> void:
 			s.queue_redraw()
 	hud.small.marks = lookout.marks
 	hud.big.marks = lookout.marks
-	hud.small.head = Chart.clock(Clock.game_s) + "  " + weather.word(at.y)
-	hud.small.street = lookout.street
-	hud.small.turn = lookout.next_turn() if controls.riding and bool(Settings.value("map/turns")) else []
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
+	_guide(r, me)
 	if hud.small.visible:
 		hud.small.tell(delta, Vector2(at.x, at.z), cam.global_rotation.y, r.vel.length() if r != null else -1.0)
 	if hud.big.visible:
@@ -1323,6 +1334,52 @@ func _tell_map(delta: float, me: Body) -> void:
 		elif Controls.hit("aim"):
 			crew.put(Vector3.INF)
 		hud.big.tell(town.graph if town != null else null)
+
+
+## The GPS of the car we sit in: what comes next on it, and its voice.
+func _guide(r: Cars.Row, me: Body) -> void:
+	var small := hud.small
+	var gps := String((Face.rows().get(r.model, {}) as Dictionary).get("gps", "none")) if r != null else ""
+	small.device = gps if gps != "none" else ""
+	small.night = weather.gloomy
+	small.left = lookout.left if lookout.way.size() > 1 else 0.0
+	small.takes = lookout.guide.takes(lookout.left) if small.left > 0.0 else 0.0
+	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) else 0.0
+	small.next = lookout.guide.next(lookout.left) if r != null and small.left > 0.0 and bool(Settings.value("map/turns")) else {}
+	small.needed = small.left > 0.0 or police != null and int(police.me.get("heat", 0)) > 0 or hud.big.visible
+	if small.device == "" or small.left <= 0.0:
+		return
+	var ahead := -Basis(r.q).z if r.vel.length() < 1.5 else r.vel
+	var line := lookout.guide.update(lookout.left, me.at(), ahead * Vector3(1, 0, 1), r.vel.length())
+	if bool(Settings.value("map/turns")) and small.visible:
+		gps_voice.say(line, small.device)
+
+
+## The GPS button goes through the places everybody needs, and takes us there at once.
+func _quick(at: Vector3) -> void:
+	var list: Array = hud.small.Guide.table().quick
+	var i := hud.small.picked if hud.small.picking() else -1
+	for n in list.size():
+		i = (i + 1) % list.size()
+		var to := _quick_at(String(list[i][1]), at)
+		if to == Vector3.INF and list[i][1] != "off":
+			continue                   # not on this map
+		hud.small.pick(i)
+		crew.put(to)
+		return
+
+
+func _quick_at(what: String, at: Vector3) -> Vector3:
+	match what:
+		"home":
+			return home.room.at if home != null and home.room != null else Vector3.INF
+		"garage":
+			return garage.place() if garage != null else Vector3.INF
+		"gas":
+			var r := cars.mine()
+			var s: Dictionary = life.nearest("charge" if r != null and not (Cars.Models.row(r.model).get("electric", []) as Array).is_empty() else "gas", at) if life != null else {}
+			return Vector3((float(s.x0) + float(s.x1)) * 0.5, at.y, (float(s.z0) + float(s.z1)) * 0.5) if not s.is_empty() else Vector3.INF
+	return Vector3.INF
 
 
 ## The camera, world.

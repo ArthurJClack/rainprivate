@@ -5,12 +5,13 @@ the stroke font (`vfont.gd`), all sizes go through `look.gd`: `k()` = the pictur
 
 | Panel | Shows |
 |---|---|
-| `minimap.gd` | bottom left: streets, houses, piers, marks; day, time, weather and street over it. The way we look is up, or north. |
+| `minimap.gd` | bottom left: streets, houses, piers, marks, no words. The way we look is up, or north. On foot only while it is needed, at the wheel the car's GPS (dash.md). |
 | `big_map.gd` | M: the whole map with names; fire sets our mark, aim takes it away, wheel zooms. The world and our feet go on. |
 | `police_hud.gd` | shields (heat), in sight or not, how long they keep looking, cuffs, and what each agency knows about us |
 | `radio_hud.gd` | what comes over the police radio |
 | `cargo_hud.gd` | goods in the car we sit in, how full it is, whether they lie in the open |
-| `job_hud.gd`, `car_hud.gd`, `gun_hud.gd`, `foot_hud.gd`, `prompts.gd` | the job, speed and gear, ammo and health, stamina, buttons |
+| `car_hud.gd` | the dash of the car we drive (dash.md) |
+| `job_hud.gd`, `gun_hud.gd`, `foot_hud.gd`, `prompts.gd` | the job, ammo and health, stamina, buttons |
 
 Settings (menu, OPTIONS): `hud/show` full, less (no map, clock, cargo or radio), none; U goes round. `hud/size` 0.8 to 1.6. `hud/north_up`.
 
@@ -34,4 +35,4 @@ however far). For now everyone in the world is one crew; crews come with the onl
 
 Test: `python tools/run_tests.py hud` (parts: `-- only streets panels map police guest`). Pictures: `res://tools/shots/hud.tscn`.
 
-Not yet: weather over the map (1.15 sets `hud.small.head`), a different map per floor or tunnel, more agencies.
+Not yet: a different map per floor or tunnel, more agencies.
