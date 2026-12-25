@@ -228,7 +228,7 @@ func _deputy() -> void:
 	check(police.knows.is_empty() or String(police.knows[0][4]) != "", "and what would help: %s" % [police.knows[0][4] if not police.knows.is_empty() else ""])
 	await _until(func() -> bool: return me.at().distance_to(county.door) < 5.0, 60.0)
 	check(me.at().distance_to(county.door) < 5.0, "caught, and out of the sheriff's door (%.0f m)" % me.at().distance_to(county.door))
-	check(Wallet.has(1) == 350, "$150, their price ($%d left)" % Wallet.has(1))
+	check(Wallet.has(1) == 0, "their price, and the rest of what we had on us as evidence ($%d left)" % Wallet.has(1))
 	check(int(county.book.file_of(says, {}).get("priors", 0)) == 1 and county.book.on_file(says, {}).is_empty(), "the county is done with us and remembers it")
 	check(not police.book.on_file(says, {}).is_empty(), "the city isn't: its warrant is still open")
 	check(police.heat_of(1) == 0, "nobody is after us right now")

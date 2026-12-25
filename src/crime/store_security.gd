@@ -23,6 +23,7 @@ const Senses := preload("res://src/pop/senses.gd")
 const Police := preload("res://src/police/police.gd")
 const Cameras := preload("res://src/police/cameras.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
+const Cash := preload("res://src/economy/cash.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Life := Residents.Life
 const M := Residents.M
@@ -659,7 +660,9 @@ func _empty(peer: int, p: Place, b: Body) -> void:
 	var l: RefCounted = loads.make("sack", b.at() + b.forward() * 0.45 + Vector3.UP * 0.5, b.yaw) if loads != null else null
 	if l != null:
 		l.rec.by = "store"
-		loads.bags.put_in(l, "cash", money)
+		var bad := int(money * float(Cash.table().marked)) if String(Rules.row(p.tier).safe) == "timed" else 0
+		loads.bags.put_in(l, "marked", bad)
+		loads.bags.put_in(l, "cash", money - bad)
 	else:
 		Wallet.change(peer, money, &"burglary")
 	note(peer, "$%d%s" % [money, ", SOME OF IT BURNED" if p.safe == S.BLOWN else ""])

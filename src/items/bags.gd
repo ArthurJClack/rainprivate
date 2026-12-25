@@ -21,6 +21,8 @@ const AIDED := 0.24                # rad off that a throw may be aimed and still
 const FLIGHT := 180                # steps after it left a hand that it still counts as thrown
 
 signal pocketed(peer: int, sum: int, by: String)       # host: cash out of a bag into a pocket. by: the bag's `by`
+signal marked(peer: int, sum: int)                     # host: the same, bills somebody has the numbers of
+signal full(peer: int)                                 # host: no more goes into their pockets
 signal caught(n: int, peer: int)                       # host
 signal torn(at: Vector3, sum: int)                     # everywhere: that much money fell out
 
@@ -256,7 +258,7 @@ func inside(id: int) -> String:
 		return "POUR, %.0f LITERS LEFT" % (int(s[1]) * 0.25) if fuel == null or not fuel.call(&"tips", id) else "STOP POURING"
 	if goods.has(s[0]):
 		return "TAKE OUT " + String(Props.rows[goods[s[0]].case].name)
-	return ("POCKET " if s[0] == "cash" else "TIP OUT ") + String(items[s[0]].text).replace("#", str(int(s[1])))
+	return ("POCKET " if s[0] in ["cash", "marked"] else "TIP OUT ") + String(items[s[0]].text).replace("#", str(int(s[1])))
 
 
 ## The last thing that went in comes out: money into the pocket, a case into the arms, and the bag to the ground for that.
@@ -269,13 +271,23 @@ func take_out(b: Body) -> void:
 	if fuel != null and String(bag.rec.stacks[-1][0]) == "gas":
 		fuel.call(&"pour", int(players.bodies.find_key(b)), bag)
 		return
+	var peer := int(players.bodies.find_key(b))
 	var s: Array = (bag.rec.stacks as Array).pop_back()
+	if s[0] == "cash":                     # as much of it as pockets hold
+		var n := mini(int(s[1]), Wallet.room(peer))
+		if n < int(s[1]):
+			(bag.rec.stacks as Array).append(["cash", int(s[1]) - n, 0])
+		s[1] = n
 	weigh(bag)
-	if s[0] == "cash":
-		var peer := int(players.bodies.find_key(b))
-		Wallet.change(peer, int(s[1]), &"bag")
-		pocketed.emit(peer, int(s[1]), String(bag.rec.by))
-		if bag.goods == "sack":            # nobody keeps the paper it came in
+	if s[0] == "marked":
+		marked.emit(peer, int(s[1]))
+	elif s[0] == "cash":
+		if int(s[1]) > 0:
+			Wallet.change(peer, int(s[1]), &"bag")
+			pocketed.emit(peer, int(s[1]), String(bag.rec.by))
+		else:
+			full.emit(peer)
+		if bag.goods == "sack" and (bag.rec.stacks as Array).is_empty():      # nobody keeps the paper it came in
 			b.holds = 0
 			loads.destroy(bag, "empty")
 	elif int(s[2]) != 0 and loads.all.has(int(s[2])):

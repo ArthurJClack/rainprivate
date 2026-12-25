@@ -50,7 +50,7 @@ func _go() -> void:
 	play.players.read_input = func() -> Cmd: return cmd
 	me = play.players.mine()
 	police.heard.connect(func(_who: String, text: String) -> void: heard.append(text))
-	for p: Array in [["places", _places], ["cloud", _cloud], ["file", _file], ["shop", _shop], ["loop", _loop], ["reader", _reader], ["inside", _inside]]:
+	for p: Array in [["places", _places], ["cloud", _cloud], ["file", _file], ["shop", _shop], ["loop", _loop], ["reader", _reader], ["fast", _fast], ["blank", _blank], ["post", _post], ["inside", _inside]]:
 		if parts.is_empty() or parts.has(p[0]):
 			await _calm()
 			await (p[1] as Callable).call()
@@ -81,6 +81,8 @@ func _wait(s: float) -> void:
 func _calm() -> void:
 	cmd = Cmd.new()
 	Masks.on = {}
+	play.minds._calls.clear()          # whoever saw the part before this one may still be on the phone about it
+	play.minds._glances.clear()
 	police.amnesty()
 	cameras._recent.clear()
 	cameras._due.clear()
@@ -95,8 +97,9 @@ func _calm() -> void:
 		u.ask = 1.0
 
 
+## The big ones of a kind: no small ones on walls or thin posts.
 func _of(kind: K) -> Array:
-	return cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.kind == kind)
+	return cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.kind == kind and not c.wall and not c.solar)
 
 
 ## Where somebody can stand `d` m from it in plain view, or INF.
@@ -140,8 +143,9 @@ func _places() -> void:
 	var n := [0, 0, 0]
 	for c in cameras.list:
 		n[c.kind] += int(c.room == null)
-	note("%d over doors, %d domes, %d plate readers" % n)
-	check(n[0] > 150 and n[0] < 500 and n[1] >= 20 and n[2] >= 12, "there are some of each")
+	var small := [cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.wall).size(), cameras.list.filter(func(c: Cameras.Cam) -> bool: return c.solar).size()]
+	note("%d over doors, %d of the city's (%d on walls), %d plate readers (%d on thin posts)" % [n[0], n[1], small[0], n[2], small[1]])
+	check(n[0] > 150 and n[0] < 500 and n[1] - small[0] >= 20 and small[0] >= 30 and n[2] - small[1] >= 12 and small[1] >= 10, "there are some of each")
 	var again := Cameras.new()
 	again.setup(police, play.players.spots.data, Rooms.of(play.players.spots.data, play.doors))
 	var same := again.list.size() == cameras.list.size()
@@ -154,7 +158,7 @@ func _places() -> void:
 		ids[c.id] = true
 	check(ids.size() == cameras.list.size(), "each with a name of its own")
 	var over := 0
-	for c: Cameras.Cam in _of(K.READER):
+	for c: Cameras.Cam in cameras.list.filter(func(q: Cameras.Cam) -> bool: return q.kind == K.READER):
 		var on: Dictionary = preload("res://src/roads/streets.gd").nearest(police.town.graph, c.foot)
 		over += int((on.at as Vector3).distance_to(c.foot) < float(police.town.graph.edges[int(on.edge)].width) * 0.5)
 	check(over == 0, "no reader's post stands in the road (%d)" % over)
@@ -194,9 +198,13 @@ func _cloud() -> void:
 		cameras._again.clear()
 		check(await _until(func() -> bool: return x.last.distance_to(b.at()) < 40.0, 24.0), "it moves the search to where we are")
 		check(x.state != Book.State.CHASE or not x.units.is_empty(), "without anyone having eyes on us")
-	var before := c.state
+	me.put(s[1])
+	check(await _until(func() -> bool: return cameras.on_me.has(c.n), 2.0), "and we know which one it is: %s" % cameras.on_me)
+	var n: int = police.cases().size()
 	play.combat.shot.emit(id, "harbor_9", b.at() + Vector3.UP * 1.5, PackedVector3Array([(c.at - b.at() - Vector3.UP * 1.5).normalized()]), true)
-	check(c.state == before, "a bullet does nothing to a dome")
+	check(c.state == St.BROKEN, "a bullet breaks a dome")
+	check(cameras._recent.any(func(q: Dictionary) -> bool: return q.what == "tampering"), "whoever did it is the last thing it sent (%d cases before)" % n)
+	check(await _until(func() -> bool: return not cameras.on_me.has(c.n), 1.0), "and it sees us no more")
 
 
 ## Days later: the face is on file.
@@ -311,6 +319,117 @@ func _reader() -> void:
 	x.last = road + Vector3(400, 0, 0)
 	check(await _until(func() -> bool: return x.last.distance_to(road) < 40.0, 16.0), "and tells them about one they do look for")
 	check(heard.any(func(t: String) -> bool: return t.contains("late")), "over the radio: %s" % [heard.slice(-3)])
+
+
+## One with nobody from the police around.
+func _quiet(solar: bool) -> Cameras.Cam:
+	var best: Cameras.Cam = null
+	for o in cameras.list:
+		if o.kind == K.READER and o.solar == solar and (best == null or o.at.distance_to(me.at()) < best.at.distance_to(me.at())) and not police.units.any(func(u: Object) -> bool: return u.row != null and u.row.at.distance_to(o.at) < 150.0):
+			best = o
+	return best
+
+
+## Us in a car on the road by it, turned the way the road goes: [the car, that way].
+func _by(c: Cameras.Cam, back: float, side: float) -> Array:
+	if me.mode == Body.Mode.RIDE:
+		me.fall(Vector3.ZERO, 0.1)
+		await _until(func() -> bool: return me.mode == Body.Mode.GROUND, 6.0)
+	var dir := -Basis(Vector3.UP, c.turn).z
+	var left := dir.cross(Vector3.UP) * -1.0 if c.solar else -Basis(Vector3.UP, c.turn).x
+	var road := c.foot + left * side - dir * back
+	me.put(road + Vector3.UP * 0.5)
+	await _until(func() -> bool: return not play.combat._wall(road + Vector3.UP * 3.0, road + Vector3.DOWN * 3.0).is_empty(), 6.0)
+	await _wait(1.0)
+	return [await _sit("plover", road, c.turn), dir]
+
+
+func _shoot_by(r: Cars.Row, dir: Vector3, v: float, back: Vector3) -> int:
+	r.car.global_position += back - r.at
+	r.car.linear_velocity = dir * v
+	var got := [0]
+	await _until(func() -> bool:
+		if r.car != null:
+			r.car.linear_velocity = dir * v + Vector3.UP * minf(r.car.linear_velocity.y, 0.0)
+		got[0] = maxi(got[0], cameras.read) if cameras.read != Cameras.Read.NONE else got[0]
+		return false, 1.3)
+	r.car.linear_velocity = Vector3.ZERO
+	await _until(func() -> bool: return cameras.read == Cameras.Read.NONE, 4.0)
+	return got[0]
+
+
+func _fast() -> void:
+	var c := _quiet(false)
+	check(c != null, "a reader")
+	if c == null:
+		return
+	var x := await _by(c, 26.0, 3.5)
+	var r: Cars.Row = x[0]
+	var dir: Vector3 = x[1]
+	var from := r.at
+	await _until(func() -> bool: return cameras.read == Cameras.Read.NONE, 4.0)
+	var next := cameras.ahead(r)
+	check(next.is_empty(), "standing still nothing is ahead")
+	var q := cameras.quick(c)
+	var got: int = await _shoot_by(r, dir, q + 6.0, from)
+	check(got == Cameras.Read.FAST, "at %.0f m/s it gets a smear (%d)" % [q + 6.0, got])
+	got = await _shoot_by(r, dir, q * 0.5, from + dir * 8.0)
+	check(got == Cameras.Read.YES, "at half of that it reads us (%d)" % got)
+	r.car.global_position += from - r.at
+	r.car.linear_velocity = dir * 15.0
+	await _wait(0.1)
+	next = cameras.ahead(r)
+	check(not next.is_empty() and next.cam == c and is_equal_approx(float(next.quick), q), "we see it coming: %s" % [next.get("d", "nothing")])
+
+
+func _blank() -> void:
+	var c := _quiet(false)
+	if c == null:
+		check(false, "a reader")
+		return
+	var x := await _by(c, 0.0, 3.5)
+	var r: Cars.Row = x[0]
+	check(await _until(func() -> bool: return cameras.read == Cameras.Read.YES, 2.0), "it reads us")
+	play.life.ask("flip")
+	await _wait(0.3)
+	check(int(r.life.get("h", 0)) == 0, "without the thing on the bumper nothing turns")
+	me.gear |= play.Theft.Gear.FLIPPER
+	play.life.ask("flip")
+	check(await _until(func() -> bool: return int(r.life.get("h", 0)) == 1 and police.plate_of(me) == "", 1.0), "with it the plate is gone")
+	cameras._reads.clear()             # it had one clear look at us already
+	check(await _until(func() -> bool: return cameras.read == Cameras.Read.BLANK, 2.0), "nothing to read")
+	check(police.stops.flagged(r.id), "but patrols keep an eye out for a car without one")
+	var f: Police.Force = police.agencies.whose(c.at)
+	var k: Book.Case = f.book.report({"what": "robbery", "x": r.at.x + 400.0, "y": r.at.y, "z": r.at.z, "desc": {}, "car": {"model": r.model, "color": r.color}, "plates": []}, Police.now())
+	k.last = r.at + Vector3(400, 0, 0)
+	check(await _until(func() -> bool: return k.last.distance_to(r.at) < 40.0, 16.0), "and one like it that they are after right now is enough")
+	await _wait(0.8)
+	play.life.ask("flip")
+	check(await _until(func() -> bool: return int(r.life.get("h", 0)) == 0 and police.plate_of(me) != "", 1.0), "and back again")
+
+
+func _post() -> void:
+	var c := _quiet(true)
+	check(c != null, "a thin post")
+	if c == null:
+		return
+	var x := await _by(c, 14.0, 0.0)
+	var r: Cars.Row = x[0]
+	var dir: Vector3 = x[1]
+	r.car.global_position += Vector3.UP * 0.25
+	r.car.linear_velocity = dir * 15.0
+	var least := [99.0]
+	await _until(func() -> bool:
+		if c.state != St.DOWN:
+			r.car.linear_velocity = dir * 15.0 + Vector3.UP * minf(r.car.linear_velocity.y, 0.0)
+		least[0] = minf(least[0], Vector2(r.car.linear_velocity.x, r.car.linear_velocity.z).length())
+		return c.state == St.DOWN, 3.0)
+	check(c.state == St.DOWN, "a car takes the post down (%.1f m from it)" % r.at.distance_to(c.foot))
+	await _wait(0.3)
+	check(r.vel.length() > 8.0, "and goes on: %.1f m/s" % r.vel.length())
+	check(cameras.sees(c, me) == 0.0, "it reads nothing down there")
+	Clock.game_s += 11.0 * 3600.0
+	check(await _until(func() -> bool: return c.state == St.ON, 3.0), "the next day it stands again")
 
 
 func _inside() -> void:

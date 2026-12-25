@@ -255,6 +255,9 @@ func _quiet() -> void:
 		var p := _shop(tier)
 		note("%s, tier %d, %s" % [p.room.of.name, tier, p.id])
 		_hour(3.0)
+		for l: Residents.Life in folk.lives:         # nobody on their way home past the back door
+			if l.at.distance_to(p.room.at) < 120.0:
+				folk.send_away(l, "hospital", Clock.game_s + 3.0 * 3600.0)
 		await _behind(p)
 		check(play.doors.locked(p.room.rear) and me.choices().any(func(c: Dictionary) -> bool: return String(c.text).contains("PINS")), "%s: the back door is locked (%s)" % [p.safe_row.name, me.choices().map(func(c: Dictionary) -> String: return c.text)])
 		if tier == 2:
@@ -308,7 +311,8 @@ func _quiet() -> void:
 		check(much > 0, "with $%d in it" % much)
 		await _tap()
 		await _wait(0.5)
-		check(not p.full and _sacks() == much, "which is now in a sack ($%d)" % _sacks())
+		var marked := _sacks("marked")
+		check(not p.full and _sacks() + marked == much and (marked > 0) == (tier == 2), "which is now in a sack ($%d), $%d of it marked" % [_sacks(), marked])
 		_clean()
 		await _put(p.room.spot([p.room.back[0], p.room.back[2] - 1.5]))
 		check(_known().is_empty(), "nobody has called anybody %s" % [_known()])
@@ -412,12 +416,12 @@ func _loud() -> void:
 
 
 ## $ in all the sacks from shops that lie about.
-func _sacks() -> int:
+func _sacks(what := "cash") -> int:
 	var sum := 0
 	for l: RefCounted in play.loads.all.values():
 		if String(l.rec.by) == "store":
 			for x: Array in l.rec.stacks:
-				sum += int(x[1]) if String(x[0]) == "cash" else 0
+				sum += int(x[1]) if String(x[0]) == what else 0
 	return sum
 
 
