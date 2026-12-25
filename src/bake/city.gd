@@ -625,6 +625,7 @@ func _stretch(f: Dictionary, h: Half, from: Array, to: Array) -> void:
 		node = next
 
 
+var _slips: Dictionary = {}        # squares of RASTER m under one, on the ground
 var _mouths: Dictionary = {}       # squares of HASH m a ramp goes through close to the ground
 var _splits: Dictionary = {}       # node -> true: a ramp leaves here, false: one comes in
 
@@ -733,6 +734,7 @@ func _mark_roads() -> void:
 			continue
 		var half := float(e.width) * 0.5 + maxf(float(e.get("walk", 0.0)), 1.6) + 0.8
 		var up: bool = e.deck != ""
+		var ramp := not up and (String(e.name).ends_with(" exit") or String(e.name).ends_with("ramp"))
 		var p: PackedVector3Array = e.points
 		for k in p.size() - 1:
 			var n := maxi(ceili(p[k].distance_to(p[k + 1]) / 3.0), 1)
@@ -741,6 +743,8 @@ func _mark_roads() -> void:
 				for dx in range(floori((q.x - half) / RASTER), floori((q.x + half) / RASTER) + 1):
 					for dz in range(floori((q.z - half) / RASTER), floori((q.z + half) / RASTER) + 1):
 						var key := Vector2i(dx, dz)
+						if ramp:
+							_slips[key] = true
 						if not up:
 							_road[key] = 1
 						elif not _road.has(key):
@@ -811,7 +815,7 @@ func _yard(lot: Dictionary, built: bool) -> void:
 	var room := absf(front - back) - from - 1.5
 	for a in ceili(room / 3.0):        # a ramp goes over the back of some: nothing there
 		for z: float in [float(lot.z0), (float(lot.z0) + float(lot.z1)) * 0.5, float(lot.z1)]:
-			if _road_at(front - out * (from + a * 3.0), z) == 1:
+			if _slips.has(Vector2i(floori((front - out * (from + a * 3.0)) / RASTER), floori(z / RASTER))):
 				lot.through = true
 				return
 	if room > 2.0:

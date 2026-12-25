@@ -182,6 +182,16 @@ func _pulls(tower: String, id: String) -> void:
 	check(c.speed < 0.3 and v * v / 2.0 / maxf(from - c.position.z, 0.1) > 4.0, "%s stops (%.0f m from %.0f m/s)" % [name_, from - c.position.z, v])
 	check(float(worst[0]) < 0.06, "%s stays on the ball (%.3f m at worst)" % [name_, worst[0]])
 	check(t.position.y > 0.3 and t.basis.y.y > 0.99, "%s is on its wheels" % name_)
+	# Waiting at a light: nothing shakes.
+	await _steps([c, t], 1.5, func(_n: int) -> void: t.brake_input = Pull.pedal(c))
+	var was := PackedFloat32Array([t.wheels[2].compression, t.wheels[3].compression])
+	var shake := [0.0]
+	await _steps([c, t], 1.5, func(_n: int) -> void:
+		t.brake_input = Pull.pedal(c)
+		for i in 2:
+			shake[0] = maxf(shake[0], absf(t.wheels[2 + i].compression - was[i]) / DT)
+			was[i] = t.wheels[2 + i].compression)
+	check(float(shake[0]) < 0.01, "%s stands still (springs at %.3f m/s)" % [name_, shake[0]])
 
 
 ## Backward with the wheel turned it folds, and stops folding when they touch.
@@ -437,5 +447,45 @@ func _by_hand() -> void:
 	await _wait(1.0)
 	check(why[0] == "snap" and sick.pulled == null, "a jerk like that snaps it (%s)" % why[0])
 	await _off()
+	# Bikes: into the back of the pickup and onto the open trailer.
+	for id: int in cars.rows.keys():
+		if id != truck.id:
+			cars.remove(id)
+	await _bikes(truck, truck, "sidewinder")
+	var small := cars.add("landing", 0, truck.xf() * Vector3(7.0, float(Models.row("landing").shape.ride) - float(Models.row("timberline").shape.ride), 0), Basis(truck.q).get_euler().y)
+	await _wait(1.0)
+	await _bikes(truck, small, "scree")
 	await _shut()
 	Game.close_world()
+
+
+func _bikes(truck: Cars.Row, into: Cars.Row, id: String) -> void:
+	var me := players.mine()
+	var name_ := into.model + ": "
+	var shape: Dictionary = Models.row(into.model).shape
+	var high := float(Models.row(id).shape.ride) - float(shape.ride)
+	var bike := cars.add(id, 0, into.xf() * Vector3(0.7, high, float(shape.back) + 1.2), Basis(into.q).get_euler().y + 1.2)
+	await _wait(1.0)
+	var empty := into.car.mass
+	var said := await _work(bike.at + Basis(into.q).x * 1.0, bike.at, 1.8)
+	check(said == "LOAD IT UP" and bike.pulled != null and into.decked == bike.id, name_ + "a bike goes in (%s)" % said)
+	await _wait(5.0)
+	var on := into.xf().affine_inverse() * bike.at
+	var kg := float(Models.row(id).bike.mass)
+	check(absf(on.x) < 0.05 and absf(on.y - high - Towing.floor_of(shape)) < 0.05 and Basis(bike.q).y.y > 0.97, name_ + "upright on the floor of it (%s)" % on)
+	check(into.car.mass > empty + kg * 0.8, name_ + "it weighs something (%.0f kg more)" % (into.car.mass - empty))
+	check(not cars.vacant(bike.id, 0), name_ + "nobody rides it up there")
+	if into == truck:
+		check(await _aboard(truck), "off with it")
+		raw.throttle = 0.6
+		await _wait(3.0)
+		raw.steer = 0.3
+		await _wait(2.0)
+		on = into.xf().affine_inverse() * bike.at
+		check(truck.vel.length() > 5.0 and absf(on.x) < 0.1 and on.y > high + 0.5, "it stays in there (%s)" % on)
+		await _off()
+	await _work(into.xf() * Vector3(0, 0, float(shape.back) + 0.4), into.at, 1.1)
+	me.put(into.at + Basis(into.q).x * -4.0)
+	await _wait(6.0)
+	check(bike.pulled == null and into.decked == 0 and cars.vacant(bike.id, 0) and absf((into.xf().affine_inverse() * bike.at).y - high) < 0.25, name_ + "and out again")
+	cars.remove(bike.id)

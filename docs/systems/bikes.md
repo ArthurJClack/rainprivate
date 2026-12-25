@@ -26,4 +26,4 @@ suspension, BMX, cargo e-bike, fixie and an e-scooter. They are cars to everythi
 
 **Test**: `python tools/run_tests.py bike` (parts: `-- only rows lean front high stop wheelie anyone pedal parked ride hit traffic guest`). Pictures: `bikes.tscn`, `riding.tscn`.
 
-**Not yet**: bicycles in the traffic, riders filtering through queues, dents on bikes, loads strapped on top, quads and snowmobiles (4.12).
+**Not yet**: riders filtering through queues, dents on bikes, loads strapped on top, quads and snowmobiles (4.12).

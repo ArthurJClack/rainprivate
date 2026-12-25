@@ -9,6 +9,7 @@ enum Class { PROPS, BUILDINGS, ALWAYS }
 const REACH := [170.0, 480.0, 0.0]     # m; how far each class is drawn, 0 = as long as its cell is
 const MARGIN := [20.0, 40.0, 0.0]
 const REPEAT_MIN := 6                  # fewer copies than this are merged instead
+const PLANTS_MIN := 3                  # the same for plants: their leaves are too many points to write down twice
 
 var _slots: Dictionary = {}            # class -> material -> arrays
 var _copies: Dictionary = {}           # class -> key -> {parts, xforms}
@@ -94,10 +95,12 @@ func commit() -> Array:
 		for key: StringName in _copies[cls]:
 			var c: Dictionary = _copies[cls][key]
 			var xforms: Array = c.xforms
-			if xforms.size() < REPEAT_MIN:
+			if xforms.size() < (PLANTS_MIN if c.parts[0][0] == &"foliage" else REPEAT_MIN):
 				for xf: Transform3D in xforms:
 					for part: Array in c.parts:
 						add(part[0], cls, part[1], xf)
+						if part[0] == &"foliage":
+							_own_seed(cls, (part[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), xf.origin)
 				continue
 			var buf := PackedFloat32Array()
 			for xf: Transform3D in xforms:
@@ -112,6 +115,15 @@ func commit() -> Array:
 		if not surfaces.is_empty():
 			out.append({"surfaces": surfaces, "reach": REACH[cls], "margin": MARGIN[cls], "multi": PackedFloat32Array()})
 	return out
+
+
+## A plant that is merged loses the place it stands at, and with it what makes it unlike the next one: UV2.y keeps it.
+func _own_seed(cls: int, n: int, at: Vector3) -> void:
+	var w: PackedVector2Array = _slots[cls][&"foliage"].w
+	var salt := 0.01 + 0.98 * fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 437.585, 1.0)
+	for i in range(w.size() - n, w.size()):
+		w[i].y = salt
+	_slots[cls][&"foliage"].w = w
 
 
 ## Everything collected so far, into a checksum. A repeated thing counts by its name: its shape is code (Baker.VERSION).

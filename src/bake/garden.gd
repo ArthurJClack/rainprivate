@@ -5,6 +5,7 @@ extends RefCounted
 ## lot, d away from the street, h over the ground there.
 
 const Merge := preload("res://src/bake/cell_merge.gd")
+const Structures := preload("res://src/bake/structure_bake.gd")
 const C := Merge.Class
 const LEAF := Color(0.115, 0.190, 0.065)
 const DEEP := Color(0.070, 0.130, 0.055)
@@ -250,22 +251,38 @@ static func _kit(which: String) -> Array:
 		_parts["hedge"] = _leaves(func(m: Merge) -> void: _long_ball(m, DEEP * 1.15))
 		_parts["bush"] = _leaves(func(m: Merge) -> void:
 			_ball(m, Vector3(0, 0.32, 0), 0.46, LEAF, 1.0)
-			_ball(m, Vector3(0.22, 0.24, 0.14), 0.32, DEEP, 7.0))
+			_ball(m, Vector3(0.22, 0.24, 0.14), 0.32, DEEP, 7.0)
+			_tufts(m, Vector3(0, 0.32, 0), 0.5, LEAF, 11)
+			_tufts(m, Vector3(0.22, 0.24, 0.14), 0.36, LEAF, 7))
 		for k in BLOOM.size():
 			_parts["bloom%d" % k] = _leaves(func(m: Merge) -> void:
 				_ball(m, Vector3(0, 0.34, 0), 0.47, DEEP, 3.0)
+				_tufts(m, Vector3(0, 0.32, 0), 0.46, LEAF, 11)
 				for i in 9:                # the flowers sit on it
 					var a := i * 2.4
 					var up := 0.25 + 0.6 * fposmod(i * 0.618, 1.0)
 					var out := Vector3(cos(a) * cos(up), sin(up) * 0.9, sin(a) * cos(up))
-					_petal(m, Vector3(0, 0.34, 0) + out * 0.45, out, BLOOM[k]))
+					_petal(m, Vector3(0, 0.34, 0) + out * 0.53, out, BLOOM[k]))
 	return _parts[which]
 
 
 static func _leaves(fill: Callable) -> Array:
 	var m := Merge.new()
 	fill.call(m)
-	return m.commit()[0].surfaces
+	return Structures._parts(m, 0.2)
+
+
+## Tufts of leaves that stick out of a ball, all round but not below.
+static func _tufts(m: Merge, at: Vector3, size: float, c: Color, n: int) -> void:
+	for i in n:
+		var up := 1.0 - 1.25 * (i + 0.5) / n
+		var a := i * 2.39996 + at.x * 9.0
+		var d := Vector3(cos(a) * sqrt(1.0 - up * up), up * 0.9, sin(a) * sqrt(1.0 - up * up))
+		var face := (d + Vector3(sin(i * 5.1), sin(i * 3.7), cos(i * 4.3)) * 0.4).normalized()
+		var u := face.cross(Vector3(0.1, 1.0, 0.05)).normalized().rotated(face, i * 1.7)
+		var v := face.cross(u)
+		var p := at + d * size * 0.78
+		Structures._card(m, p - v * size * 0.62, p + v * size * 0.62, u * size * 0.62, 0, c * lerpf(0.75, 1.25, (up + 0.25) / 1.25))
 
 
 static func _ball(m: Merge, at: Vector3, size: float, c: Color, salt: float) -> void:
@@ -302,5 +319,13 @@ static func _long_ball(m: Merge, c: Color) -> void:
 		var z := ring[i + 1]
 		var shade := c * lerpf(0.55, 1.3, clampf((a.y + z.y) * 0.5, 0.0, 1.0))
 		m.quad(&"foliage", C.ALWAYS, [Vector3(-0.5, a.y, a.x), Vector3(0.5, a.y, a.x), Vector3(0.5, z.y, z.x), Vector3(-0.5, z.y, z.x)] as Array[Vector3], none, shade)
+	for i in 26:                           # clipped, but still leaves
+		var side := [-1.0, 1.0, 0.0][i % 3] as float
+		var x := -0.42 + 0.84 * fposmod(i * 0.618, 1.0)
+		var at := Vector3(x, 0.98, 0.16 * sin(i * 2.1)) if side == 0.0 else Vector3(x, 0.25 + 0.6 * fposmod(i * 0.41, 1.0), 0.29 * side)
+		var out := Vector3(0.25 * sin(i * 3.0), 1.0, 0.2 * cos(i * 5.0)).normalized() if side == 0.0 else Vector3(0.25 * sin(i * 3.0), 0.25, side).normalized()
+		var u := out.cross(Vector3(0.3, 0.2, 1.0) if side == 0.0 else Vector3.UP).normalized()
+		var v := out.cross(u)
+		Structures._card(m, at - v * 0.25, at + v * 0.25, u * 0.27, 0, c * lerpf(0.8, 1.3, at.y))
 	for e: float in [-0.5, 0.5]:
 		m.quad(&"foliage", C.ALWAYS, [Vector3(e, 0.0, 0.24), Vector3(e, 0.86, 0.27), Vector3(e, 0.86, -0.27), Vector3(e, 0.0, -0.24)] as Array[Vector3], none, c * 0.8)

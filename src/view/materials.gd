@@ -33,9 +33,20 @@ static func prepare() -> void:
 		made[n] = m
 	for n: String in WEARS:
 		Textures.wear(made[n], String(WEARS[n]))
+	(made["foliage"] as ShaderMaterial).set_shader_parameter("leaves", _with_mipmaps("res://assets/effects/leaves.png"))
 	made["glow"] = made["paint"]       # drawn the same; only the baker cares that nothing bumps into it
 	Textures.start()
 	_made = made
+
+
+## Pictures come in without them.
+static func _with_mipmaps(path: String) -> Texture2D:
+	var img := (load(path) as Texture2D).get_image()
+	if img == null:
+		return null                    # without a screen there is none
+	img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func named(n: String) -> Material:

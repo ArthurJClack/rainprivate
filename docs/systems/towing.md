@@ -11,6 +11,10 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
 - **Strap**: a spring that only pulls. It snaps at `holds`. The car behind steers after it and brakes by itself, with a dead engine and no booster.
 - **Deck**: the car on it isn't simulated any more, its weight and inertia go to the trailer (`_burden`: springs, tires and the box feel it). Winch up from `reach` behind, lower it the same way.
   The hookline is a flatbed itself.
+- **Bikes** go into any `bed`: pickups, the open trailer, flatbeds (E beside the bike, `load.reach` from the tailgate). They are pushed, not winched, hop over a tailgate, and stand strapped down by four
+  straps. Same link as a car on a deck, so saved and online by itself. `floor_of(shape)` is how high the bed is.
+- **Sounds** (`src/view/tow_sound.gd`): rattling comes from how fast its springs move, more when it is empty; a clunk when the slack in the hitch changes sides; the winch; a strap letting go.
+  `python tools/film.py tow` and `winch` film them.
 - **Hitch ratings** by class and model: 0 is no ball. Over it nothing stops anyone, but the truck squats, the brakes fade and the box hunts and gets hot.
 - **By hand**: on foot at the coupler, at a bumper with another car's bumper near, or beside the deck. `offer / at_work / done` are called from `life.gd` for everything from `Do.HITCH` on. Tying up a car
   that isn't yours sets its alarm off and is tampering, unless the truck is a tow truck (`works`).
@@ -18,4 +22,4 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
 - **Online**: the host owns the links (`tow`, `tow_cut`, `tow_off`). Whoever drives simulates the whole train and sends every piece of it; for everyone else a hitched trailer is set onto the ball.
 - **Save**: section `cars`, key `tow` of a row.
 
-**Not yet**: bikes and barrels tied down on the utility trailer, trailer lights that need a plug, scales, boats.
+**Not yet**: barrels and crates tied down on the utility trailer, trailer lights that need a plug, scales, boats.

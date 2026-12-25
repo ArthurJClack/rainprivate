@@ -278,6 +278,24 @@ func burning(at: Vector3, r: float = 0.4) -> bool:
 	return false
 
 
+## Host: water from a hose on what burns round there. share: of it that goes out. How many squares did.
+func douse(at: Vector3, r: float, share: float) -> int:
+	var out := 0
+	for c: Vector2i in flames.keys():
+		var f: Array = flames[c]
+		var p: Spill = f[0]
+		var i := int(f[1])
+		if Vector2((c.x + 0.5) * Spill.SIDE - at.x, (c.y + 0.5) * Spill.SIDE - at.z).length_squared() > r * r or absf(p.high[i] / 1000.0 - at.y) > 2.5:
+			continue
+		if p.fire[i] != 0 and _dice.randf() < share:
+			_do(p, ["o", PackedInt32Array([i])])
+			out += 1
+	for key: String in _heat.keys():       # what was about to go cools down again
+		if _dice.randf() < share:
+			_heat[key] = maxi(int(_heat[key]) - 6, 0)
+	return out
+
+
 # ------------------------------------------------------------------------------------------- asked by a body, on every machine
 func near(b: Body) -> int:
 	return LIGHT if b.mode == Body.Mode.GROUND and b.stance == Body.Stance.CROUCH and b.holds == 0 and b.arms.cur == Arms.Slot.FISTS and not _fuel_by(b).is_empty() else 0
