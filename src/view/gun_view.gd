@@ -173,7 +173,7 @@ func _struck(at: Vector3, normal: Vector3, material: String, what: String, bulle
 		_bit(p + normal * 0.03, normal * _dice.randf_range(0.4, 2.2) + _any() * 0.8, 0.05, 0.5, _dice.randf_range(0.3, 0.9), dust, 0.0, 0.25)
 	for i in int(float(row.spark) * 5.0):
 		_bit(p + normal * 0.02, normal * _dice.randf_range(1.0, 5.0) + _any() * 3.0, 0.02, 0.0, _dice.randf_range(0.12, 0.3), Color(4.0, 2.0, 0.6, 1.0), 1.0, 1.0)
-	if what != "blow":
+	if what != "blow" and what != "plate":
 		_hole(p, normal, dust, 0.05 if bullet == null or bullet.area < 0.6 else 0.065)
 
 

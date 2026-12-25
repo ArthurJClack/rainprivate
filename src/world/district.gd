@@ -8,6 +8,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const Spots := preload("res://src/actors/spots.gd")
 const Players := preload("res://src/actors/players.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const GunStore := preload("res://src/crime/gun_store.gd")
 const Smith := preload("res://src/combat/smith.gd")
 const Liquids := preload("res://src/world/liquids.gd")
 const Moving := preload("res://src/world/moving.gd")
@@ -50,7 +51,7 @@ const Impound := preload("res://src/vehicles/life/impound.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
+const PARTS := ["players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow"]
 
 var world: Origin
 var weather: Weather
@@ -60,6 +61,7 @@ var players: Players = null
 var left: Persist = null           # what lies about
 var combat: Combat = null
 var smith: Smith = null            # what is on the guns
+var gun_store: GunStore = null     # where they are sold, and armor plates
 var cars: Cars = null
 var props: Props = null
 var liquids: Liquids = null        # what is spilled, and what burns
@@ -270,6 +272,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if home != null:
 		home.rested.connect(clothes.rested)
 	to.add_child(clothes)
+	gun_store = GunStore.new()
+	gun_store.setup(combat, clothes, interiors, smith)
+	to.add_child(gun_store)
 	identity = Identity.new()
 	for part: String in ["cars", "players", "masks", "clothes", "police", "minds", "residents", "interiors", "theft", "weather"]:
 		identity.set(part, get(part))

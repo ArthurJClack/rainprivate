@@ -117,6 +117,7 @@ var pick := 0.0                    # 0 .. 1 of a front door's lock
 var pins := -1                     # or the one whose pins we work on: src/crime/store_security.gd
 var _held_door := -1               # the use button is down on this one
 var _held_for := 0.0
+var laden := 0.0                   # kg of armor plates on them: src/crime/gun_store.gd
 var tills: Object = null           # registers and safes: src/crime/holdup.gd
 var wires: Object = null           # the boxes of cameras: src/police/cameras.gd
 var strike := 0.0                  # s left of a kick
@@ -468,6 +469,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		top *= float(boots.call(&"slow", self))
 	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
+	top *= 1.0 - minf(laden, 20.0) * 0.009
 	var want := wish * top
 	wants = want
 	var flat := Vector3(velocity.x, 0.0, velocity.z)

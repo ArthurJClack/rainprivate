@@ -12,6 +12,8 @@
 		"sheet_metal": {"resist": 2600, "thick": 0.12, "skip": 12, "keep": 0.45, "sound": "metal", "dust": [0.5, 0.5, 0.5], "spark": 1},
 		"car_door": {"resist": 2600, "thick": 0.2, "skip": 10, "keep": 0.45, "sound": "metal", "dust": [0.5, 0.5, 0.5], "spark": 0.8},
 		"steel_plate": {"resist": 6500, "thick": 1.2, "skip": 25, "keep": 0.5, "sound": "gong", "dust": [0.5, 0.5, 0.5], "spark": 1},
+		"ceramic": {"resist": 9000, "thick": 1.0, "skip": 0, "keep": 0, "sound": "stone", "dust": [0.78, 0.74, 0.68], "spark": 0.15},
+		"polymer": {"resist": 3000, "thick": 2.0, "skip": 0, "keep": 0, "sound": "wood", "dust": [0.75, 0.75, 0.7], "spark": 0},
 		"engine_block": {"resist": 5000, "thick": 20, "skip": 15, "keep": 0.4, "sound": "metal", "dust": [0.3, 0.3, 0.3], "spark": 1},
 		"water": {"resist": 10, "thick": 0, "skip": 6, "keep": 0.4, "sound": "water", "dust": [0.75, 0.8, 0.82], "spark": 0},
 		"flesh": {"resist": 38, "thick": 20, "skip": 0, "keep": 0, "sound": "flesh", "dust": [0.35, 0.05, 0.04], "spark": 0}

@@ -1,6 +1,6 @@
 # Gunsmith and guns in first person
 
-T with a gun in hand opens it: at a bench (the table on Pier 42, the safehouse) every part can be changed, anywhere else
+T with a gun in hand opens it: at a bench (the table on Pier 42, the safehouse, a gun store) every part can be changed, anywhere else
 only what slides and the distance the sights are set for. V is first person.
 
 - `data/gunsmith.json`: every part, where it goes on each gun, the ready-made builds. Its `_schema` explains the rows. A new part is a row; never reuse an `n`.

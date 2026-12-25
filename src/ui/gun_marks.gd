@@ -99,6 +99,32 @@ static func draw(c: CanvasItem, what: String, r: Rect2, ink: Color) -> void:
 			line.call([5, 14, 24, 14])
 			line.call([18, 8, 25, 14, 18, 20])
 			line.call([2, 19, 13, 19])
+		"gun":
+			line.call([3, 9, 25, 9])
+			line.call([3, 12, 20, 12, 20, 9])
+			line.call([7, 12, 5, 21, 10, 21, 12, 12])
+			line.call([12, 17, 16, 17, 16, 12])
+		"vest":
+			line.call([6, 4, 10, 4, 11, 9, 17, 9, 18, 4, 22, 4, 22, 12, 24, 15, 24, 25, 4, 25, 4, 15, 6, 12, 6, 4])
+			line.call([4, 18, 24, 18])
+		"plate_front", "plate_back":
+			line.call([9, 3, 19, 3, 24, 9, 24, 25, 4, 25, 4, 9, 9, 3])
+			if what == "plate_front":
+				spot.call(14, 15, 3.0)
+			else:
+				line.call([14, 9, 14, 21])
+				line.call([11, 12, 17, 12])
+				line.call([11, 17, 17, 17])
+		"plate_side":
+			line.call([4, 7, 11, 7, 11, 21, 4, 21, 4, 7])
+			line.call([17, 7, 24, 7, 24, 21, 17, 21, 17, 7])
+		"check":
+			line.call([4, 15, 11, 22, 24, 6])
+		"shield":
+			line.call([14, 3, 24, 7, 23, 16, 14, 25, 5, 16, 4, 7, 14, 3])
+		"last":
+			line.call([5, 4, 23, 4, 23, 24, 5, 24, 5, 4])
+			line.call([12, 4, 15, 11, 11, 16, 16, 24])
 		"weight":
 			ring.call(14, 7, 3.5)
 			c.draw_colored_polygon(PackedVector2Array([o + Vector2(8, 11) * u, o + Vector2(20, 11) * u, o + Vector2(24, 25) * u, o + Vector2(4, 25) * u]), ink)

@@ -88,6 +88,7 @@ const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const FAR := 600.0                 # m the crosshair reaches
 const Feel := preload("res://src/view/gun_feel.gd")
+const GunStore := preload("res://src/crime/gun_store.gd")
 const Smith := preload("res://src/combat/smith.gd")
 const Kit := preload("res://src/combat/kit.gd")
 
@@ -135,6 +136,7 @@ var eyes: CamerasView = null
 var identity: Identity = null
 var masks: Masks = null
 var clothes: Clothes = null        # who wears what
+var gun_store: GunStore = null     # guns and armor plates over the counter
 var police_hud := hud.police
 var theft_hud := hud.theft
 var life: Life = null              # fuel, plates, tint: src/vehicles/life/life.gd
@@ -275,7 +277,13 @@ func _ready() -> void:
 		people.marks = lifecycle.marks
 	hud.wardrobe.clothes = clothes
 	hud.smithy.wanted.connect(smith.ask)
-	hud.smithy.clicked.connect(func(what: String) -> void: guns.sound.tick("dry" if what == "tick" else what, -14.0 if what == "tick" else -8.0, 1.7 if what == "tick" else 1.0))
+	hud.smithy.clicked.connect(_click)
+	hud.counter.wanted.connect(gun_store.ask)
+	hud.counter.clicked.connect(_click)
+	gun_store.sold.connect(hud.counter.done)
+	gun_store.refused.connect(hud.counter.no)
+	gun_store.changed.connect(hud.plates.tell)
+	hud.plates.tell(Players.id_of(Net.my_peer()))
 	hud.wardrobe.tried.connect(people.try_on)
 	clothes.noted.connect(hud.story.note)
 	clothes.changed.connect(func(id: int) -> void:
@@ -566,7 +574,7 @@ func _process(delta: float) -> void:
 func _hold_phone(delta: float, me: Body) -> void:
 	var p := hud.phone
 	var can := me.mode in [Body.Mode.GROUND, Body.Mode.REST, Body.Mode.COVER, Body.Mode.RIDE, Body.Mode.AIR] and me.health > 0.0 and me.wire <= 0.0
-	var busy := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.big.visible
+	var busy := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.counter.visible or hud.big.visible
 	phone.money = minds.money if minds != null else 0
 	if p.on():
 		if not can or busy or me.arms_full() or Controls.hit("phone"):
@@ -600,12 +608,13 @@ func _cover() -> void:
 func _dress(me: Body) -> void:
 	var w := hud.wardrobe
 	_work_on_guns(me)
-	hud.bare(w.visible or hud.smithy.visible)
+	_shop(me)
+	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible)
 	if w.visible:
 		w.money = minds.money if minds != null else 0
 		if clothes.place(me) != w.place or hud.pause.visible:
 			w.shut()
-	elif Controls.hit("outer") and Engine.get_process_frames() - w.shut_at > 2 and not controls.riding and not controls.mapping:
+	elif Controls.hit("outer") and not hud.counter.visible and Engine.get_process_frames() - maxi(w.shut_at, hud.counter.shut_at) > 2 and not controls.riding and not controls.mapping:
 		var p := clothes.place(me)
 		if p == Clothes.Place.NONE:
 			clothes.ask("outer")
@@ -614,6 +623,23 @@ func _dress(me: Body) -> void:
 		w.money = minds.money if minds != null else 0
 		w.turn = cam.best_mirror(me, people.own().position)
 		w.open(p, String(r.of.name) if r != null else ("WARDROBE" if p == Clothes.Place.HOME else "IN THE TRUNK"), Clothes.stock(r) if r != null else [])
+
+
+func _click(what: String) -> void:
+	guns.sound.tick("dry" if what == "tick" else what, -14.0 if what == "tick" else -8.0, 1.7 if what == "tick" else 1.0)
+
+
+## Over the counter of a gun store.
+func _shop(me: Body) -> void:
+	var c := hud.counter
+	var r := gun_store.store(me.at())
+	if c.visible:
+		c.money = minds.money if minds != null else 0
+		c.arms = me.arms
+		if r == null or hud.pause.visible or me.health <= 0.0 or controls.riding:
+			c.shut()
+	elif r != null and Controls.hit("outer") and Engine.get_process_frames() - c.shut_at > 2 and not controls.riding and not controls.mapping and me.health > 0.0 and me.mode == Body.Mode.GROUND:
+		c.open(me.arms)
 
 
 ## The gun in hand on the table, or between the hands where there is none.
@@ -916,7 +942,7 @@ func _choose(me: Body) -> void:
 
 ## The first hour on screen, and help with what is being done for the first time.
 func _tell_story(delta: float, me: Body) -> void:
-	var out := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible
+	var out := hud.pause.visible or hud.wardrobe.visible or hud.smithy.visible or hud.counter.visible
 	Controls.away = out or hud.phone.writing()
 	if DisplayServer.get_name() != "headless":
 		var want := Input.MOUSE_MODE_VISIBLE if out else Input.MOUSE_MODE_CAPTURED
@@ -1018,7 +1044,7 @@ func _doing(me: Body) -> Dictionary:
 
 ## Whatever a bullet or a fist lands on feels it.
 func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet: Combat.Ballistics.Bullet) -> void:
-	if material == "flesh" or material == "water" or what == "out":
+	if material == "flesh" or material == "water" or what in ["out", "plate"]:
 		return
 	if bullet == null:
 		props.blow(at, -normal * 32.0, Props.BLOW)
@@ -1191,6 +1217,12 @@ func _tell_car(delta: float, me: Body) -> void:
 	elif not controls.riding:
 		if me.arms.armed() and Kit.has(me.arms.gun()) and smith.bench(me):
 			list.append({"act": "smith", "text": "GUNSMITH", "hold": false, "at": Vector2.INF})
+		var store := gun_store.store(me.at())
+		if store != null and store.row.has("register"):
+			var g := store.spot(store.row.register) + Vector3.UP * 0.4
+			var p := world.from_world(g.x, g.y, g.z)
+			var ahead := not cam.is_position_behind(p) and me.at().distance_to(g) < 5.0
+			list.append({"act": "outer", "text": "GUNS AND ARMOR", "hold": false, "at": cam.unproject_position(p) if ahead else Vector2.INF})
 		var where := clothes.place(me)
 		if where != Clothes.Place.NONE:
 			var g := clothes.handle(where, me)

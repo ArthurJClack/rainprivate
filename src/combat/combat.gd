@@ -33,7 +33,7 @@ const WAIT := 1.0                  # s a bullet hangs where the host still has t
 
 signal shot(id: int, gun: String, from: Vector3, rays: PackedVector3Array, mine: bool)     # someone fired; world
 signal swung(id: int, gun: String)
-signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow
+signal struck(at: Vector3, normal: Vector3, material: String, what: String, bullet: Ballistics.Bullet)     # what: in, out, skip, blow, plate (armor somebody wears)
 signal hit(id: int, zone: int, at: Vector3, by: int, took: float, health: float, sure: bool)     # sure: the host's word, not our guess
 signal back(id: int)               # on their feet again
 signal passed(at: Vector3, speed: float)       # a bullet went by close to the camera
@@ -46,6 +46,7 @@ class Flight:
 	var waited := 0.0
 	var done: Dictionary = {}      # ids it already went through, and the shooter
 
+var plates := Callable()            # (person, zone, flying where in their own space, bullet, for real) -> what a plate made of it, {} without one: src/crime/gun_store.gd
 var armor := Callable()             # host: (person, zone) -> the share of a hit that stays outside: src/clothing/clothes.gd
 var helmet := Callable()            # (person) -> share of a fall that what is on their head takes
 var softer: Dictionary = {}         # host: person -> how much of their guns' harm players take, for fights that last
@@ -163,7 +164,7 @@ func _give(b: Body, taken: Dictionary, left_: Dictionary) -> void:
 func _fired(peer: int, s: Arms.Shot, seen: float) -> void:
 	var b: Body = players.bodies[peer]
 	var id := Players.id_of(peer)
-	var g := s.row
+	var g := s.row if not s.row.is_empty() else Guns.row(s.gun)
 	var from := b.barrel()
 	var seed_ := hash([peer, s.count, s.gun])
 	if s.melee:
@@ -185,7 +186,7 @@ func fire(id: int, b: Body, s: Arms.Shot) -> void:
 		_tell(id, s.gun, from, b.aim_dir(), 0.0, 0, 0)
 		return
 	var seed_ := hash([id, s.count, s.gun])
-	_loose(id, s.gun, s.row, from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
+	_loose(id, s.gun, s.row if not s.row.is_empty() else Guns.row(s.gun), from, b.aim_dir(), s.cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
 	_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, 0)
 
 
@@ -356,7 +357,15 @@ func _visit(b: Ballistics.Bullet, from: Vector3, to: Vector3, f: Flight) -> bool
 			return false
 		f.done[t.id] = true
 		b.at = t.at
-		_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()) * b.harm, f.real, f.mine)
+		var plate: Dictionary = plates.call(int(t.id), int(t.zone), Basis(Vector3.UP, -float(targets.when(int(t.id), f.seen + b.age * Clock.TICK_HZ)[1])) * b.vel, b, f.real) if plates.is_valid() else {}
+		if not plate.is_empty():
+			struck.emit(t.at, -b.vel.normalized(), plate.material, "plate", b)
+			_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()) * b.harm * float(plate.harm), f.real, f.mine)
+			if float(plate.left) <= 0.0:
+				return true
+			b.vel *= sqrt(float(plate.left))
+		else:
+			_land(b.shooter, int(t.id), int(t.zone), t.at, Wounds.harm(int(t.zone), b.energy()) * b.harm, f.real, f.mine)
 		struck.emit(t.at, -b.vel.normalized(), "flesh", "in", b)
 		var cost := Ballistics.through(Ballistics.materials.flesh, b.area)
 		var e := b.energy()

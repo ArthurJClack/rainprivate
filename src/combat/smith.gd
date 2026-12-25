@@ -34,7 +34,7 @@ func setup(p_players: Players, p_range: Alley, p_den: Rooms.Room) -> void:
 
 func _ready() -> void:
 	worn = {}
-	Net.calls.on(&"smith", _asked)
+	Net.calls.on(&"smith", _asked, true)
 	Net.calls.on(&"smithed", func(_from: int, x: Array) -> void: _hear(int(x[0]), x[1]))
 	if Net.is_host():
 		Net.player_ready.connect(_welcome)
@@ -63,8 +63,8 @@ func ask(slot: int, gun: String, kit: PackedByteArray) -> void:
 	Net.calls.send(&"smith", [slot, gun, kit], 1)
 
 
-func _asked(from: int, x: Array) -> void:
-	if not Net.is_host() or x.size() != 3 or not x[2] is PackedByteArray:
+func _asked(from: int, x: Variant) -> void:
+	if not Net.is_host() or not x is Array or (x as Array).size() != 3 or not x[0] is int or not x[1] is String or not x[2] is PackedByteArray:
 		return
 	var b: Body = players.bodies.get(from)
 	var slot := int(x[0])
