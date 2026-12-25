@@ -174,6 +174,8 @@ func run(go: Array, from: String) -> void:
 			phone.ask(from, String(go[1]), go[2] if go.size() > 2 else null)
 		"do":
 			_did(from, String(go[1]), go[2] if go.size() > 2 else null)
+		"back":
+			back()
 		"type":
 			typing = {"what": String(go[1]), "hint": String(go[2]), "arg": go[3] if go.size() > 3 else null, "text": "", "app": from}
 			moved.emit()
