@@ -24,6 +24,7 @@ var people: People
 var sound: Sound
 var impacts: Impacts
 var _bits := MultiMesh.new()
+var _clouds: MultiMesh              # those of them that grow: dust and smoke, blended
 var _b: Array = []                 # {p, v, size, grow, life, age, color, glow, fall, seed, floor, blood}; a ring
 var _b_next := 0
 var _streaks := ImmediateMesh.new()
@@ -48,6 +49,7 @@ func _ready() -> void:
 	sound.world = world
 	add_child(sound)
 	_bits = _many(BITS, "res://src/render/bits.gdshader", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_clouds = _many(BITS, "res://src/render/cloud.gdshader", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for i in BITS:
 		_b.append({})
 	var s := MeshInstance3D.new()
@@ -92,8 +94,7 @@ func _many(n: int, shader: String, shadow: int) -> MultiMesh:
 	mm.use_custom_data = true
 	mm.mesh = q
 	mm.instance_count = n
-	for i in n:
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.DOWN * 1000.0))
+	mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = shadow as GeometryInstance3D.ShadowCastingSetting
@@ -216,9 +217,9 @@ func _any() -> Vector3:
 
 
 ## fall: share of gravity. Things that start above zero size and grow are dust; the rest are hard bits. floor_: how high the ground
-## is, where a bit bounces and stays; blood: 1 a drop that leaves a mark there, 2 under the open sky.
-func _bit(p: Vector3, v: Vector3, size: float, grow: float, life: float, c: Color, glow: float, fall: float, floor_: float = -INF, blood: int = 0) -> void:
-	_b[_b_next] = {"p": p, "v": v, "size": size, "grow": grow, "life": life, "age": 0.0, "c": c, "glow": glow, "fall": fall, "seed": _dice.randf(), "floor": floor_, "blood": blood}
+## is, where a bit bounces and stays; blood: 1 a drop that leaves a mark there, 2 under the open sky. wait: s until it is there.
+func _bit(p: Vector3, v: Vector3, size: float, grow: float, life: float, c: Color, glow: float, fall: float, floor_: float = -INF, blood: int = 0, wait: float = 0.0) -> void:
+	_b[_b_next] = {"p": p, "v": v, "size": size, "grow": grow, "life": life, "age": -wait, "c": c, "glow": glow, "fall": fall, "seed": _dice.randf(), "floor": floor_, "blood": blood}
 	_b_next = (_b_next + 1) % BITS
 
 
@@ -231,6 +232,9 @@ func update(delta: float) -> void:
 	_streaks.clear_surfaces()
 	_draw_light(delta, cam)
 	var face := cam.global_basis
+	var eye := cam.global_position - global_position
+	var hard := 0
+	var soft: Array = []               # [how far off, transform, color, what the shader is told]
 	for i in BITS:
 		var b: Dictionary = _b[i]
 		if b.is_empty():
@@ -238,7 +242,8 @@ func update(delta: float) -> void:
 		b.age = float(b.age) + delta
 		if float(b.age) >= float(b.life):
 			_b[i] = {}
-			_bits.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.DOWN * 1000.0))
+			continue
+		if float(b.age) < 0.0:
 			continue
 		var v: Vector3 = b.v
 		v.y -= 9.8 * float(b.fall) * delta
@@ -258,11 +263,25 @@ func update(delta: float) -> void:
 				b.fall = 0.0
 		var k := float(b.age) / float(b.life)
 		var size := float(b.size) + float(b.grow) * sqrt(k)
-		_bits.set_instance_transform(i, Transform3D(face.scaled(Vector3.ONE * size), b.p))
+		var xf := Transform3D(face.scaled(Vector3.ONE * size), b.p)
 		var c: Color = b.c
-		c.a *= 1.0 - k * k if float(b.grow) == 0.0 else (1.0 - k)
-		_bits.set_instance_color(i, c)
-		_bits.set_instance_custom_data(i, Color(float(b.glow), float(b.seed), 0, 0))
+		var told := Color(float(b.glow), float(b.seed), k, 0)
+		if float(b.grow) > 0.0:
+			c.a *= (1.0 - k) * minf(0.35 + k * 9.0, 1.0)
+			soft.append([eye.distance_squared_to(b.p), xf, c, told])
+			continue
+		c.a *= 1.0 - k * k
+		_bits.set_instance_transform(hard, xf)
+		_bits.set_instance_color(hard, c)
+		_bits.set_instance_custom_data(hard, told)
+		hard += 1
+	_bits.visible_instance_count = hard
+	soft.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for i in soft.size():
+		_clouds.set_instance_transform(i, soft[i][1])
+		_clouds.set_instance_color(i, soft[i][2])
+		_clouds.set_instance_custom_data(i, soft[i][3])
+	_clouds.visible_instance_count = soft.size()
 	for l in _lights:
 		if l.visible:
 			l.light_energy *= exp(-delta * 38.0)

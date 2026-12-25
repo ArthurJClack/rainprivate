@@ -69,7 +69,7 @@ func step(dt: float) -> void:
 		t.struck += dt
 		var here: Vector3 = t.car.position
 		var v: Vector3 = t.vel
-		for list: Array in ([awake] if t.trip != null and t.loose <= 0.0 else [awake, still]):
+		for list: Array in ([awake] if (t.trip != null or cars.towing.railed(t)) and t.loose <= 0.0 else [awake, still]):
 			for o in list:
 				if o == t:
 					continue
@@ -133,8 +133,11 @@ func _judge(t, _dt: float) -> void:
 		t.loose = HOLD
 		if not cars.ours(o):
 			continue
-		if t.trip != null and Net.is_host():
-			cars.hurt.emit(t)              # no longer on its rails: ours from the next step on
+		if Net.is_host():
+			if t.trip != null:
+				cars.hurt.emit(t)          # no longer on its rails: ours from the next step on
+			else:
+				cars.towing.struck(t)
 		_count(t, id)
 		_count(o, t.id)
 	for key: Array in _knocks:
@@ -191,6 +194,8 @@ func _told(from: int, d: Array) -> void:
 			return
 	if r.trip != null:
 		cars.hurt.emit(r)
+	elif Net.is_host():
+		cars.towing.struck(r)
 	if cars.ours(r):
 		_take(r, int(d[1]), dv, spin)
 

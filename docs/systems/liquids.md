@@ -7,7 +7,7 @@ diesel, oil, coolant, water, beer, blood, paint, and `embers` for what is left o
   keeps a film (`film`, mm) and lets the rest run to lower neighbors, so it goes downhill, pools and finds its level. Every 5 s it dries
   (`dry`) and soaks into soft ground (`soak`). No nodes, no randomness: the same words at the same steps give the same puddle.
 - `src/world/liquids.gd`: all puddles, the ground under them (rays), where things leak, the network, and what fire does.
-- `src/view/liquid_view.gd`: puddles, soot, flames, smoke, the bang.
+- `src/view/liquid_view.gd`: puddles, soot, flames, smoke, the bang. Smoke, dust and fireballs are the growing bits of `src/view/gun_view.gd`, blended and sorted (`src/render/cloud.gdshader`); sparks and chips stay hard.
 
 ## Where it comes from
 - **Barrels** (`barrel` props): what is in one follows from its number (`Liquids.drum_of(i)`, shares in `barrels`). A bullet lets out

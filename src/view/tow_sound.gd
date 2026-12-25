@@ -108,7 +108,7 @@ func _rattle(h: Heard, r: Cars.Row, delta: float) -> void:
 		h.hits.trigger(Hit.PANEL if c.row.shape.has("cargo") else Hit.CLUNK, k, randf_range(0.65, 0.85))
 		if randf() < 0.6:
 			h.hits.trigger(Hit.PING, k * 0.4, randf_range(0.6, 1.1))
-	if r.pulled == null or r.pulled.kind != Towing.BALL:
+	if r.pulled == null or r.pulled.kind != Towing.BALL and r.pulled.kind != Towing.RAIL:
 		return
 	# The play in the coupler, taken up one way and then the other.
 	var pull := (c.speed - h.vel) / maxf(delta, 0.001)

@@ -45,6 +45,7 @@ var dice: RandomNumberGenerator
 var _state: Dictionary = {}        # part of the save: {wants: [{who, model, color, pay, until}]}
 var _sent: Dictionary = {}
 var _quiet := 0.0
+var _down: Array[Cars.Row] = []     # sold, and still on its way off a deck
 
 
 static func id() -> int:
@@ -130,19 +131,36 @@ func _fill() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------ the car out front
-## The one somebody brought: the closest that a player was in last.
+## The one somebody brought: what hangs on a strap or stands on a deck behind the car they came in, or else the closest that
+## a player was in last.
 func brought(peer: int) -> Cars.Row:
 	var best: Cars.Row = null
 	var least := float(table.place.reach)
 	var at := place()
 	for r: Cars.Row in cars.near_:
-		if r.trip != null or r.npc or r.used < 0.0 or r.vel.length() > 0.8 or r.theft.get("mine", Wallet.key_of(peer)) != Wallet.key_of(peer) or Models.row(r.model).shape.has("police") or loads.closed.has(r.id):
+		if r.trip != null or r.npc or Models.trailer(r.model) or not _came_with(r) or r.vel.length() > 0.8 or r.theft.get("mine", Wallet.key_of(peer)) != Wallet.key_of(peer) or Models.row(r.model).shape.has("police") or loads.closed.has(r.id) or _down.has(r):
 			continue
 		var d := r.at.distance_to(at)
+		if _towed(r) and d < float(table.place.reach):
+			d -= float(table.place.reach)      # that is what they are here for
 		if d < least:
 			least = d
 			best = r
 	return best
+
+
+## On a strap or up on something.
+static func _towed(r: Cars.Row) -> bool:
+	return r.pulled != null
+
+
+## Did a player drive it here, or whatever it hangs on?
+func _came_with(r: Cars.Row) -> bool:
+	for n in Cars.Towing.MOST + 1:
+		if r == null or r.used >= 0.0:
+			return r != null
+		r = cars.rows.get(r.pulled.by) if r.pulled != null else null
+	return false
 
 
 ## 0 a wreck .. 1 as new.
@@ -356,6 +374,22 @@ func _work(peer: int, what: String) -> void:
 ## Somebody of Birdie's drives it off.
 func _take_away(r: Cars.Row) -> void:
 	theft.calling.erase(r.id)
+	if r.tows != 0:                    # what it pulled stays here
+		cars.towing.cut(r.tows)
+	if r.decked != 0:
+		cars.towing.cut(r.decked)
+	if r.pulled != null:
+		if r.pulled.kind == Cars.Towing.DECK and not Models.bike(r.model) and cars.towing.clear_behind(r):
+			cars.towing.lower(r.id)    # down the ramp first
+			r.theft.erase("mine")
+			r.used = -1.0
+			r.keep = true
+			_down.append(r)
+			return
+		cars.towing.cut(r.pulled.what)
+		if Models.bare(r.model) or r.car == null:
+			cars.remove(r.id)
+			return
 	r.theft.erase("mine")
 	r.sec = 0
 	if r.shape != null and (r.shape.lost_wheels() > 0 or shape(r) < 0.35) or r.car == null:
@@ -385,6 +419,12 @@ func _tick(_dt: float) -> void:
 		for peer: int in players.bodies:
 			if (players.bodies[peer] as Body).at().distance_to(place()) < TOLD:
 				_inform(peer)
+	for r: Cars.Row in _down.duplicate():
+		if not cars.rows.has(r.id):
+			_down.erase(r)
+		elif r.pulled == null:
+			_down.erase(r)
+			_take_away(r)
 	if Clock.tick_count % 900 == 13:
 		_fill()
 	Cost.end(&"garage", t0)

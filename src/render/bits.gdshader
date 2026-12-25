@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
-// Dust, sparks, smoke, casings: one square each, all in one draw call. COLOR = linear color and how much is left of it,
-// INSTANCE_CUSTOM.x = 0 lit like dust .. 1 glows, .y = seed.
+// Sparks, chips, drops, casings: one square each, all in one draw call. COLOR = linear color and how much is left of it,
+// INSTANCE_CUSTOM.x = 0 lit .. 1 glows, .y = seed.
 varying flat vec4 info;
 
 void vertex() {

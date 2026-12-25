@@ -23,7 +23,7 @@ A shot within 45 m makes them hurry off.
 junction is empty, while the others pull over. It is what the police drive on (docs/systems/police.md).
 
 **Online**: a new course only when the last one is 10 cm (near) or 25 cm (far) off. About 25 kbit/s for the 50 cars one player has round them.
-Traffic isn't saved.
+Traffic isn't saved, until a player drives it (`cars.adopt`).
 
 Tests: `traffic` (an hour of it: no collisions, no gridlock), `town` (real streets, a crash, two games). Pictures: `tools/shots/traffic.tscn`.
 
@@ -57,6 +57,8 @@ A person who left their car is a stray (`strays.step_out`) with a list of steps,
 
 Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash steal rage curb bus guest`). Pictures: `tools/shots/rules.tscn`.
 
+Trailers and loads: towing.md, "Traffic".
+
 Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.
 
 ## Bicycles
@@ -78,6 +80,8 @@ pictures `rides.tscn`.
 - In the back it goes where our map points: `lookout.goal()`, sent as `cab_to` whenever it changes. The meter is a start price and
   so much a kilometer, paid on arrival or on getting out. Holding E jumps to the last 45 m (`Traffic.leap`) in the dark, for the
   price of the whole way.
+- Ordered by phone (`order(peer)`, app Curbline): the nearest free cab within 420 m, or one that turns up some streets away. It waits
+  80 s instead of 30 and drives after whoever walks on. Not with police after them. Numbers: `phone` in data/traffic/fares.json.
 - A gun held up in the back empties the driver's seat and counts as a carjacking. With the police after somebody in it, a cab
   pulls over and won't go on, and none stops for them.
 - Hit by something, it is a car like any other until its driver is back on the road. Then it looks for the way again.

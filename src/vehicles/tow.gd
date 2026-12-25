@@ -74,6 +74,8 @@ func look() -> void:
 			sunk.append(r.id)              # to the bottom of the bay
 		if not r.riders.is_empty() and r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
 			r.used = Clock.game_s
+			if r.riders.has(0) and not r.npc:
+				cars.adopt(r)
 		elif r.used >= 0.0:
 			if r.trip == null and not r.keep and not r.npc and r.pulled == null and r.tows == 0 and r.decked == 0 and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
 				left.append(r)

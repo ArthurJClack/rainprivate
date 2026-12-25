@@ -175,7 +175,11 @@ func _street() -> void:
 	a.car.linear_velocity = Vector3(0, 0, -13)
 	await _physics(120)
 	check(a.shape != null and a.shape.moved(Vector3(0, 0.1, -2.1)).z > 0.1, "the one that rammed is dented in front")
-	check(b.shape != null and b.shape.moved(Vector3(0.84, 0.1, 0)).length() + b.shape.moved(Vector3(-0.84, 0.1, 0)).length() > 0.08, "the one that was hit in its side")
+	var side_dent := 0.0               # the bumps in the street decide where along the side it lands, and how high
+	for i in 15:
+		for x: float in [-0.84, 0.84]:
+			side_dent = maxf(side_dent, maxf(b.shape.moved(Vector3(x, 0.1, i * 0.2 - 1.4)).length(), b.shape.moved(Vector3(x, 0.3, i * 0.2 - 1.4)).length()) if b.shape != null else 0.0)
+	check(side_dent > 0.08, "the one that was hit in its side (%.2f m)" % side_dent)
 	# Bullets.
 	var before: int = a.shape.number
 	cars.bodywork.shot(a.xf() * Vector3(-0.85, 0.7, 0.4), a.car.basis * Vector3(400, 0, 0))
@@ -189,6 +193,8 @@ func _street() -> void:
 	for i in 5:
 		cars.bodywork.punched(b.xf() * Vector3(0, 0.75, -1.0), b.car.basis * Vector3(0, -0.5, 5))
 	check(b.shape.pane(Dents.WIND) != Dents.Pane.GONE, "a windshield doesn't care")
+	a.car.global_position += Vector3(0, 0, 4)      # out of the way: the two can end up nose to wheel
+	await _physics(3)
 	cars.bodywork.shot(b.xf() * Vector3(-0.84, float(b.car.wheels[0].radius) - 0.4, b.car.wheels[0].position.z), b.car.basis * Vector3(400, 0, 0))
 	await _physics(200)
 	check(b.car.wheels[0].flat, "and a tire (%.0f psi)" % b.car.wheels[0].psi_cold)

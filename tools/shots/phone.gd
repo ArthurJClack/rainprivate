@@ -45,13 +45,16 @@ func _go() -> void:
 	hud.take()
 	await _wait(0.8)
 	await _grab("phone_home")
-	for x: Array in [["waypoint", "home", null], ["puddle", "home", null], ["swapline", "home", null], ["swapline", "cars", null], ["cedar", "home", null], ["burnr", "thread", "s:wren"], ["burnr", "home", null], ["scancat", "home", null], ["waypoint", "ways", null]]:
+	for x: Array in [["waypoint", "home", null], ["puddle", "home", null], ["swapline", "home", null], ["swapline", "cars", null], ["cedar", "home", null], ["burnr", "thread", "s:wren"], ["burnr", "home", null], ["scancat", "home", null], ["waypoint", "ways", null], ["curbline", "home", null]]:
 		if not only.is_empty() and not only.has(x[0]):
 			continue
 		if x[1] == "home" and x[0] == "waypoint":
 			var doors: Array = phone.residents.walks.doors
 			phone.crew.call(&"put", phone.residents.walks.door(doors.size() / 2))
 			await _wait(1.0)
+		if x[0] == "curbline":
+			phone.ask("curbline", "order")
+			await _wait(4.0)
 		shell.open(x[0], x[1], x[2])
 		await _wait(0.6)
 		await _grab("phone_%s_%s" % [x[0], x[1]])

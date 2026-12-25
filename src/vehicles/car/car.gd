@@ -545,6 +545,8 @@ func _rest(dt: float, v: Vector3) -> void:
 	if driven or bare or drivetrain.running or v.length() > 0.12 or angular_velocity.length() > 0.12 or airborne:
 		_still = 0.0
 		return
+	if wheels.any(func(w: Wheel) -> bool: return w.leak > 0.5):      # still sinking onto a rim
+		return
 	_still += dt
 	if _still > 1.0:
 		asleep = true

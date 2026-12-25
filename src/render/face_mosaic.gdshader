@@ -96,7 +96,8 @@ void fragment() {
 	// The cells shimmer a little, six times a second, like a censored broadcast.
 	float beat = floor(TIME * 6.0 + seed);
 	float grain = hash(cell + seed * 7.0) * 0.7 + hash(cell + beat * 1.7) * 0.3;
-	vec3 c = sum.rgb / sum.a * (1.15 + 0.55 * grain);
+	vec3 c = sum.rgb / sum.a * (0.92 + 0.42 * grain);
+	c *= 1.0 / (1.0 + 0.35 * max(max(c.r, c.g), c.b));      // pale skin in the sun is not a sheet of paper
 	c = sqrt(c);                       // steps the eye sees as even
 	c = floor(c * 14.0 + 0.5) / 14.0;
 	ALBEDO = c * c;

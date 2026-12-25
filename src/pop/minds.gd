@@ -465,7 +465,9 @@ func _notice(l: Life) -> void:
 					carried.emit(l, peer, kind, how)
 				l.gaze = b.at()
 				l.gaze_t = 3.0
-				if float(l.one.traits.brave) < 0.3 and d < 9.0:
+				if float(l.one.traits.brave) < 0.3 and d < 9.0 and int((l.nook + [0, 0])[1]) == -1:
+					say(l, talk.line(l.one.slot, "gun"))        # behind a counter there is nowhere to run: src/crime/holdup.gd goes on from here
+				elif float(l.one.traits.brave) < 0.3 and d < 9.0:
 					say(l, talk.line(l.one.slot, "gun"))
 					l.fright = b.at()
 					residents._flee(l)

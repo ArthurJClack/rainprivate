@@ -141,9 +141,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	masks.players = players
 	to.add_child(masks)
 	var spares: Array = Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else []
+	var cargo: Array = Town.Hauls.pool() if players.spots.data.has("roads") else []
 	if Net.is_host() and Game.state != null:
 		Props.prepare()
-		Moving.settle(Game.state, Game.map, (players.spots.data.get("props", []) as Array).filter(func(p: Array) -> bool: return Props.rows.has(p[0])).size(), spares.size())
+		Moving.settle(Game.state, Game.map, (players.spots.data.get("props", []) as Array).filter(func(p: Array) -> bool: return Props.rows.has(p[0])).size(), spares.size() + cargo.size())
 	left = Persist.new()
 	left.setup(players)
 	to.add_child(left)
@@ -159,7 +160,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	cars.read_drive = read_drive
 	to.add_child(cars)
 	props = Props.new()
-	props.setup(world, players, cars, players.spots.data.get("props", []), spares)
+	props.setup(world, players, cars, players.spots.data.get("props", []), spares, cargo)
 	players.spots.gone = func(i: int) -> bool: return props.flags(i) != 0 or props.moved.has(i) or Game.props.has(i + 1)
 	to.add_child(props)
 	if not (players.spots.data.get("gates", []) as Array).is_empty():
@@ -373,6 +374,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		for part: String in ["players", "cars", "town", "police", "minds"]:
 			fares.set(part, get(part))
 		to.add_child(fares)
+		if phone != null:
+			phone.fares = fares
 	tow.setup(cars, players)
 	tow.loads = loads
 	tow.home = den.at if den != null else Vector3.INF

@@ -98,9 +98,10 @@ func _boom() -> void:
 	get_viewport().disable_3d = false
 	while not r.theft.has("burnt"):
 		await get_tree().process_frame
-	await _wait(0.12)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://build/shots/spill_boom.png")
+	for k: Array in [["boom", 0.12], ["boom_soot", 0.6], ["boom_smoke", 2.6]]:
+		await _wait(k[1])
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/spill_%s.png" % k[0])
 	await _wait(14.0)
 	me.put(AT + Vector3(-1.0, 0, -2.5))
 	await _snap("burnt", 0.0, -0.1)
