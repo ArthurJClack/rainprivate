@@ -167,7 +167,7 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 
 
 ## A closed box, `size` across, centered on the transform's origin.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO) -> void:
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, on: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
 	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
@@ -177,6 +177,9 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
+		if on != Vector2.ZERO and n.y == 0.0:
+			for i in 4:
+				uv[i] += Vector2(on.x if n.z > 0.0 else 0.0, on.y)
 		quad(material, cls, p, uv, color, uv2)
 
 
