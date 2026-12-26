@@ -1,6 +1,6 @@
 extends RefCounted
 ## What is around a house on its own lawn: a path to the door, a hedge or a fence along the sidewalk, bushes under the windows,
-## a mailbox, and something in the back yard. Only for lots with `lawn` in the parts of the city with houses, and only from what
+## a mailbox, and things in the back yard (rows of data/props.json, models of tools/blender/models/yards.py). Only for lots with `lawn` in the parts of the city with houses, and only from what
 ## the lot's own seed says, so nothing else in the bake moves. Service.gd's way of measuring: u to the right as seen from the
 ## lot, d away from the street, h over the ground there.
 
@@ -14,6 +14,8 @@ const GRAYED := Color(0.18, 0.165, 0.145)
 const PICKET := Color(0.56, 0.55, 0.51)
 const STONE := Color(0.26, 0.25, 0.235)
 const BLOOM := [Color(0.42, 0.07, 0.20), Color(0.55, 0.50, 0.50), Color(0.30, 0.13, 0.42), Color(0.52, 0.20, 0.07)]
+## What else stands behind a house: a row of data/props.json, half the room it takes in m.
+const MORE := [["fire_pit", 1.75], ["trampoline", 1.65], ["kiddie_pool", 1.1], ["lawn_chair", 1.0], ["birdbath", 0.4], ["compost", 0.9], ["lawn_mower", 0.7], ["grill", 0.8], ["garden_gnome", 0.3], ["dog_house", 0.8], ["wheelbarrow", 0.8]]
 const PATH := 0.62                 # half of it, m
 
 static var _parts: Dictionary = {}
@@ -61,7 +63,8 @@ func _make(p: Dictionary, w: float, door: float) -> void:
 	if p.has("drive"):
 		drive = (float(p.drive) - (front.z + o.z)) * right.z
 	_path(door, street)
-	var gaps: Array = [[door - 1.0, door + 1.0]]
+	var box := door + (1.25 if door < 0.0 else -1.25)       # the mailbox stands in the gap too
+	var gaps: Array = [[minf(door - 1.0, box - 0.45), maxf(door + 1.0, box + 0.45)]]
 	if drive != INF:
 		gaps.append([drive - 1.9, drive + 1.9])
 	var kind := r.randf()
@@ -75,7 +78,7 @@ func _make(p: Dictionary, w: float, door: float) -> void:
 	elif kind < 0.72:
 		_rail(lo, hi, -(street - 0.4), gaps, tint)
 	_beds(w, door, drive)
-	_mailbox(door + (1.35 if door < 0.0 else -1.35), -(street - 0.5))
+	_mailbox(box, -(street - 0.5))
 	var house := float(p.get("deep", 13.0))
 	if deep - house > 5.0 and not p.get("through", false):
 		_back(lo, hi, house, deep, tint)
@@ -167,6 +170,8 @@ func _beds(w: float, door: float, drive: float) -> void:
 			var k := r.randf_range(0.55, 1.15)
 			var which := "bush" if bloom > 3 or r.randf() < 0.45 else "bloom%d" % bloom
 			_bush(which, u, -0.62 + r.randf_range(-0.12, 0.12), k)
+			if r.randf() < 0.035:
+				b._hang("garden_gnome", _at(u + k * 0.45, -1.02), n)
 			u += k * r.randf_range(0.85, 1.5)
 
 
@@ -175,11 +180,7 @@ func _bush(which: String, u: float, d: float, k: float) -> void:
 
 
 func _mailbox(u: float, d: float) -> void:
-	var c: Color = [Color(0.30, 0.31, 0.31), Color(0.03, 0.035, 0.04), Color(0.32, 0.05, 0.04), Color(0.05, 0.10, 0.16)][r.randi() % 4]
-	var at := _at(u, d)
-	b._paint(Vector3(0.09, 1.05, 0.09), Transform3D(turn, at + Vector3.UP * 0.5), CEDAR)
-	b._paint(Vector3(0.17, 0.2, 0.46), Transform3D(turn, at + Vector3.UP * 1.12), c)
-	b._paint(Vector3(0.02, 0.13, 0.04), Transform3D(turn, at + right * 0.1 + n * 0.08 + Vector3.UP * 1.24), Color(0.5, 0.05, 0.03))
+	b._hang("home_mailbox", _at(u, d), n)
 
 
 ## Boards round the back, open beside the house, and one thing in there.
@@ -202,47 +203,75 @@ func _back(lo: float, hi: float, house: float, deep: float, tint: Color) -> void
 	var room := end - house
 	var at_d := house + room * 0.6
 	var at_u := lerpf(lo, hi, r.randf_range(0.25, 0.75))
+	b._hang("hose_reel" if r.randf() < 0.6 else "rain_barrel", _at(lerpf(lo, hi, 0.5) + r.randf_range(-3.0, 3.0), house + 0.55), -n)
 	if room < 6.0:
 		return
+	var taken: Array = _trees(lo, hi, house, end)      # [right, away from the street, half as wide as it is] of what stands there
+	for i in 8:                        # not round a trunk
+		if not taken.any(func(t: Array) -> bool: return absf(float(t[0]) - at_u) < 2.9 and absf(float(t[1]) - at_d) < 1.7):
+			break
+		at_u = lerpf(lo, hi, r.randf_range(0.25, 0.75))
+		at_d = house + room * r.randf_range(0.4, 0.75)
 	match r.randi() % 5:
-		0:                             # a shed
-			var at := _at(at_u, end - 2.0)
-			var c := tint * 1.1
-			b._trim(Vector3(2.6, 2.3, 2.0), Transform3D(turn, at + Vector3.UP * 1.05), Color(c.r, c.g, c.b) * 1.4, 2.0, C.BUILDINGS, "siding")
-			for e: float in [-1.0, 1.0]:
-				b._trim(Vector3(2.9, 0.07, 1.35), Transform3D(turn * Basis(Vector3.RIGHT, e * 0.5), at + n * e * 0.56 + Vector3.UP * 2.48), Color(0.08, 0.08, 0.085), 2.0, C.BUILDINGS, "roof")
-			b._paint(Vector3(0.9, 1.85, 0.05), Transform3D(turn, at + n * 1.02 + Vector3.UP * 0.95), tint * 0.6)
+		0:
+			at_u = clampf(at_u, lo + 1.9, hi - 1.9)
+			at_d = end - 1.5
+			b._hang("garden_shed", _at(at_u, at_d), n)
+			taken.append([at_u, at_d, 1.7])
 		1:                             # vegetables in boxes
 			for k in 3:
-				var at := _at(at_u - 1.7 + k * 1.7, at_d)
-				b._paint(Vector3(1.1, 0.34, 2.6), Transform3D(turn, at + Vector3.UP * 0.15), CEDAR * 1.2)
-				b._m.box(&"foliage", C.PROPS, Vector3(0.98, 0.04, 2.48), Transform3D(turn, at + Vector3.UP * 0.32), Color(0.045, 0.031, 0.022))
-				for i in 5:
-					b._m.copy(&"bush", C.BUILDINGS, _kit("bush"), Transform3D(Basis.from_scale(Vector3.ONE * r.randf_range(0.26, 0.42)), at + n * (i - 2) * 0.48 + Vector3.UP * 0.3))
-		2:                             # wash on the line
-			for e: float in [-1.0, 1.0]:
-				var post := _at(at_u + e * 2.2, at_d)
-				b._paint(Vector3(0.08, 2.0, 0.08), Transform3D(turn, post + Vector3.UP * 0.95), GRAYED)
-				b._paint(Vector3(0.06, 0.06, 1.0), Transform3D(turn, post + Vector3.UP * 1.9), GRAYED)
-			var line := _at(at_u, at_d, 1.9)
-			for e: float in [-0.42, 0.42]:
-				b._m.box(&"glow", C.PROPS, Vector3(4.4, 0.015, 0.015), Transform3D(turn, line + n * e), Color(0.5, 0.5, 0.48))
-			for i in r.randi_range(2, 5):
-				var c := Color.from_hsv(r.randf(), r.randf_range(0.0, 0.5), r.randf_range(0.25, 0.6))
-				var tall := r.randf_range(0.5, 0.95)
-				b._m.box(&"glow", C.PROPS, Vector3(r.randf_range(0.4, 0.8), tall, 0.02), Transform3D(turn, line + right * (-1.7 + i * 0.85) + n * 0.42 + Vector3.DOWN * tall * 0.5), c)
-		3:                             # a table with benches
-			var at := _at(at_u, at_d)
-			b._paint(Vector3(1.8, 0.06, 0.8), Transform3D(turn, at + Vector3.UP * 0.74), CEDAR * 1.3)
-			for e: float in [-1.0, 1.0]:
-				b._paint(Vector3(1.8, 0.05, 0.28), Transform3D(turn, at + n * e * 0.75 + Vector3.UP * 0.44), CEDAR * 1.3)
-				b._paint(Vector3(0.08, 0.74, 1.4), Transform3D(turn, at + right * e * 0.62 + Vector3.UP * 0.36), CEDAR)
-		4:                             # firewood under a lean-to
-			var at := _at(at_u, end - 0.7)
-			b._trim(Vector3(2.6, 1.1, 0.7), Transform3D(turn, at + Vector3.UP * 0.6), Color(0.30, 0.21, 0.13), 4.0, C.BUILDINGS, "logs")
-			b._paint(Vector3(3.0, 0.06, 1.2), Transform3D(turn * Basis(Vector3.RIGHT, 0.16), at + Vector3.UP * 1.5), Color(0.10, 0.12, 0.11), C.BUILDINGS)
-			for e: float in [-1.4, 1.4]:
-				b._paint(Vector3(0.09, 1.5, 0.09), Transform3D(turn, at + right * e + n * 0.4 + Vector3.UP * 0.72), GRAYED)
+				b._hang("veg_bed", _at(at_u - 1.7 + k * 1.7, at_d), n)
+				taken.append([at_u - 1.7 + k * 1.7, at_d, 1.35])
+		2:
+			b._hang("wash_line", _at(at_u, at_d), n)
+			for e: float in [-1.4, 0.0, 1.4]:
+				taken.append([at_u + e, at_d, 1.1])
+		3:                             # a table, and what is cooked for it
+			b._hang("picnic_table", _at(at_u, at_d), n)
+			b._hang("grill", _at(at_u + 2.0, at_d + 0.5), n)
+			taken.append([at_u + 0.5, at_d, 2.2])
+		4:
+			at_u = clampf(at_u, lo + 1.9, hi - 1.9)
+			at_d = end - 0.7
+			b._hang("wood_rack", _at(at_u, at_d), n)
+			taken.append([at_u, at_d, 1.6])
+	for k in r.randi_range(1, 3):
+		var x: Array = MORE[r.randi() % MORE.size()]
+		var half: float = x[1]
+		for i in 6:                    # somewhere on the grass where nothing is yet
+			var u := r.randf_range(lo + half + 0.3, hi - half - 0.3)
+			var d := r.randf_range(house + half + 1.0, end - half - 0.3)
+			if d < house + half + 0.5 or u < lo + half or u > hi - half:
+				break
+			if taken.any(func(t: Array) -> bool: return Vector2(float(t[0]) - u, float(t[1]) - d).length() < float(t[2]) + half + 0.3):
+				continue
+			taken.append([u, d, half])
+			b._hang(x[0], _at(u, d), n.rotated(Vector3.UP, r.randf_range(-0.7, 0.7)))
+			if x[0] == "lawn_chair":   # they come in twos
+				b._hang(x[0], _at(u + 0.9, d), n.rotated(Vector3.UP, r.randf_range(-0.5, 0.1)))
+			break
+
+
+## The trunks in this back yard.
+func _trees(lo: float, hi: float, house: float, end: float) -> Array:
+	var out: Array = []
+	if not b.has_meta("trunks"):       # by squares of 16 m
+		var by := {}
+		for t: Array in b.src.street_trees:
+			var k := Vector2i(floori(float(t[0]) / 16.0), floori(float(t[2]) / 16.0))
+			if not by.has(k):
+				by[k] = []
+			(by[k] as Array).append(Vector2(t[0], t[2]))
+		b.set_meta("trunks", by)
+	var trunks: Dictionary = b.get_meta("trunks")
+	var mid := _at((lo + hi) * 0.5, (house + end) * 0.5) + (b._o as Vector3)
+	var c := Vector2i(floori(mid.x / 16.0), floori(mid.z / 16.0))
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			for t: Vector2 in trunks.get(c + Vector2i(i, j), []):
+				var q := Vector3(t.x, 0.0, t.y) - (b._o as Vector3) - front
+				out.append([q.dot(right), -q.dot(n), 0.5])
+	return out
 
 
 ## The same few plants everywhere, so the renderer draws them in one go.

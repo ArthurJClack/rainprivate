@@ -139,7 +139,7 @@ static func meshes(folder: String, id: String, n: int) -> Array:
 		var list: Array = []
 		for s: Array in level:
 			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1])
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1], [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)      # half the memory
 			list.append([m, s[0]])
 		out.append(list)
 	_lock.lock()

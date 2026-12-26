@@ -1,5 +1,5 @@
 extends Node3D
-## The kinds of trees and bushes, near and far, side by side: build/shots/trees.png. Needs no world.
+## The kinds of trees and bushes, near and far, side by side: build/shots/trees.png, and their bark up close (bark_*.png). Needs no world.
 ##   godot --path . res://tools/shots/trees.tscn
 
 const Structures := preload("res://src/bake/structure_bake.gd")
@@ -43,6 +43,13 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	get_viewport().get_texture().get_image().save_png("res://build/shots/trees.png")
+	for shot: Array in [["bark_maple", Vector3(-13, 1.5, 0)], ["bark_birch", Vector3(5, 1.5, 0)], ["bark_fir", Vector3(-22, 1.5, 0)]]:
+		var at: Vector3 = shot[1]
+		cam.look_at_from_position(at + Vector3(1.5, 0.2, 2.2), at)
+		for i in 10:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % shot[0])
 	get_tree().quit()
 
 

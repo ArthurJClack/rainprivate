@@ -64,6 +64,40 @@ void fragment() {
 		shade = t.r * 1.75;
 	}
 	ALBEDO = own * shade * mix(1.0, 0.55 + 0.95 * tuft, card ? 0.0 : green) * mix(vec3(0.75, 0.85, 0.8), vec3(1.35, 1.15, 0.85), seed);
+	// Bark, up close: ridges that run up a brown trunk, fine marks across a pale one.
+	float high = max(own.r, max(own.g, own.b));
+	float dist = length(VERTEX);
+	if (!card && green < 0.5 && dist < 26.0 && high > 0.05 && high - min(own.r, own.b) < high * 0.5) {
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 side = (INV_VIEW_MATRIX * vec4(normalize(cross(dx, dy)), 0.0)).xyz;
+		float round_ = dot(leaf_at.xz, normalize(vec2(-side.z, side.x) + vec2(1e-4)));
+		round_ += floor(atan(side.z, side.x) * 3.0 + 0.5) * 3.7;      // no two faces of a trunk alike
+		float up = leaf_at.y;
+		float bump;
+		float tone;
+		if (high > 0.4) {
+			float ring = vnoise(vec2(round_ * 7.0 + seed * 40.0, up * 46.0));
+			float peel = vnoise(vec2(round_ * 11.0, up * 5.0 + seed * 9.0));
+			tone = mix(1.04, 0.42, smoothstep(0.70, 0.84, ring)) * mix(0.86, 1.08, peel);
+			bump = -0.004 * smoothstep(0.66, 0.86, ring) + 0.004 * smoothstep(0.55, 0.62, peel);
+		} else {
+			float bend = vnoise(vec2(round_ * 5.0, up * 2.3 + seed * 17.0)) * 1.6;
+			float plate = vnoise(vec2(round_ * 36.0 + bend, up * 3.4)) * 0.7 + vnoise(vec2(round_ * 71.0 + bend, up * 8.0)) * 0.3;
+			float cross_ = vnoise(vec2(round_ * 17.0, up * 21.0));
+			float ridge = smoothstep(0.30, 0.56, plate + (cross_ - 0.5) * 0.22) * (0.72 + 0.28 * cross_);
+			tone = mix(0.40, 1.35, ridge) * mix(0.85, 1.15, vnoise(vec2(round_ * 90.0, up * 34.0)));
+			bump = 0.017 * ridge;
+			float moss = smoothstep(0.55, 0.8, vnoise(vec2(round_ * 4.0 + 7.0, up * 1.7 + seed * 5.0)) - up * 0.10 + 0.12);
+			ALBEDO = mix(ALBEDO, vec3(0.075, 0.115, 0.035), moss * 0.65);
+		}
+		float close = 1.0 - smoothstep(12.0, 26.0, dist);
+		ALBEDO *= mix(1.0, tone, close);
+		vec3 a = cross(dy, NORMAL);
+		vec3 b = cross(NORMAL, dx);
+		float det = dot(dx, a);
+		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(bump) * a + dFdy(bump) * b) * close * (1.0 - smoothstep(5.0, 14.0, dist)));
+	}
 	ALBEDO = mix(ALBEDO, SNOW, snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;

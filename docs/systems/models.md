@@ -45,3 +45,5 @@ A gun model is one surface, `kit`: `gun_mesh.gd` sews all of a gun's parts into 
 bench, the second for everybody else's. It has to fill the boxes of its row, or hands, bores and glass end up beside it.
 
 What the models cost: `godot --path . res://tools/perf/places.tscn` walks through a street, two shops, a bar and a home without a frame limit.
+
+Meshes are stored with `ARRAY_FLAG_COMPRESS_ATTRIBUTES` (half the memory), so UV2 comes back up to 0.0012 off: `kit.gdshaderinc` rounds the layer with room for that.

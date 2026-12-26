@@ -1,5 +1,5 @@
 extends Node
-## What hangs on and stands before the fronts of buildings: build/shots/front_*.png. Names after -- take just those.
+## What hangs on and stands before the fronts of buildings and in the yards of houses: build/shots/front_*.png. Names after -- take just those.
 ##   godot --path . res://tools/shots/fronts.tscn -- [porch_hood ...]
 
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -7,7 +7,10 @@ const Body := preload("res://src/actors/body.gd")
 const Days := preload("res://src/pop/days.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 # row of data/props.json: m to its side, before it, how one looks
-const SHOTS := {"porch_hood": [1.6, -3.6, 0.08], "fire_landing": [3.0, -4.0, 0.35], "cafe_set": [1.0, -2.2, -0.25], "dock_door": [2.0, -6.0, 0.05], "dock_door_small": [-1.5, -5.0, 0.05], "lobby_canopy": [2.0, -6.5, 0.18], "back_step": [0.6, -3.0, -0.05], "shop_step": [0.8, -3.2, -0.1]}
+const SHOTS := {"porch_hood": [1.6, -3.6, 0.08], "fire_landing": [3.0, -4.0, 0.35], "cafe_set": [1.0, -2.2, -0.25], "dock_door": [2.0, -6.0, 0.05], "dock_door_small": [-1.5, -5.0, 0.05], "lobby_canopy": [2.0, -6.5, 0.18], "back_step": [0.6, -3.0, -0.05], "shop_step": [0.8, -3.2, -0.1],
+	"home_mailbox": [0.7, -1.9, -0.25], "garden_shed": [1.8, -4.2, 0.0], "veg_bed": [1.5, -2.6, -0.3], "wash_line": [1.6, -3.8, 0.0], "wood_rack": [1.2, -3.2, -0.12], "grill": [0.8, -2.2, -0.3], "fire_pit": [1.5, -3.0, -0.3],
+	"trampoline": [1.6, -4.0, -0.05], "kiddie_pool": [0.9, -2.2, -0.45], "lawn_chair": [0.9, -2.2, -0.35], "garden_gnome": [0.3, -1.3, -0.7], "birdbath": [0.5, -1.7, -0.35], "compost": [0.8, -2.4, -0.3],
+	"hose_reel": [0.5, -1.8, -0.4], "lawn_mower": [0.8, -1.9, -0.45], "rain_barrel": [0.6, -2.0, -0.3]}
 const COUNT := 4
 
 var play: Node

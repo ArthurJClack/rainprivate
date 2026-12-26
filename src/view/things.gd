@@ -205,10 +205,11 @@ func _build(k: Kind) -> void:
 		k.step = minf(STEP, k.near.x * 0.4)
 	for look in k.looks:
 		var levels := Kit.meshes(model[0], model[1], look)
+		var tall := Kit.box(model[0], model[1], look).get_longest_axis_size()
 		for lod in levels.size():
 			var level: Array = levels[lod]
 			var list: Array[MultiMesh] = []
-			var shadow := lod < 2      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
+			var shadow := lod < (2 if tall > 1.3 else 1)      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
 			for s: Array in level:
 				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
 			k.many.append(list)

@@ -48,7 +48,7 @@ void fragment() {
 	bool off = COLOR.a < 0.13;
 	float light = off ? COLOR.a * 10.0 : COLOR.a;
 	float shine = off ? 0.0 : info.y;
-	float layer = floor(info.x + 0.001);
+	float layer = floor(info.x + 0.004);
 	float more = (info.x - layer) / 0.49;
 	float metal = 0.0;
 	vec3 c;
