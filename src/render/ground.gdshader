@@ -77,11 +77,11 @@ void fragment() {
 	if (puddle > 0.05 && air.w > 0.02 && d < 18.0) {
 		rings = rain_rings(p, TIME, air.w * open) * fade(d, 8.0, 18.0) * puddle;
 	}
-	ALBEDO = mix(c * (1.0 - mix(0.25, 0.42, bare) * max(wet, soaked)) * (1.0 - 0.4 * puddle), SNOW * (0.8 + 0.2 * m.height), white);
+	ALBEDO = mix(c * (1.0 - mix(0.25, 0.42, bare) * max(wet, soaked)) * (1.0 - 0.4 * puddle), snow_at(wp, d) * (0.85 + 0.15 * m.height), white);
 	ROUGHNESS = mix(mix(mix(mix(m.rough, 0.6, max(soaked, wet * bare)), 0.32, glint), 0.06, puddle), 0.85, white);
 	SPECULAR = mix(0.2, 0.32, max(glint, puddle) * (1.0 - white));
-	m.bump *= 1.0 - puddle;
+	m.bump *= 1.0 - puddle * (1.0 - white);
 	AO = m.ao;
-	NORMAL = bumped(NORMAL, vec2(m.bump.x, -m.bump.y), VERTEX, vec2(wp.x, -wp.z), 1.0);
+	NORMAL = bumped(NORMAL, mix(vec2(m.bump.x, -m.bump.y), snow_slope(wp, d), white * 0.8), VERTEX, vec2(wp.x, -wp.z), 1.0);
 	NORMAL = bumped(NORMAL, rings * 0.2 * (1.0 - white), VERTEX, wp.xz, 1.0);
 }

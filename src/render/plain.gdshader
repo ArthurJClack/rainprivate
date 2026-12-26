@@ -35,11 +35,11 @@ void fragment() {
 		ALBEDO = tidal(ALBEDO, wp.y, big, soaked);
 	}
 	float white = snowed(wp, up);
-	ALBEDO = mix(ALBEDO, SNOW, white);
+	ALBEDO = mix(ALBEDO, snow_at(wp, d), white);
 	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * 1.6 * step(0.9, up) * (1.0 - white) * (0.4 + 0.9 * m.height), film * 0.35, mix(m.bump, rings, film) * 0.05, falling);
 	ROUGHNESS = mix(mix(m.rough, 0.45 + 0.2 * soaked, max(wet, soaked)), 0.24, film * (1.0 - white));
 	SPECULAR = 0.3;
 	AO = m.ao;
-	NORMAL = bumped(NORMAL, m.bump * (1.0 - 0.7 * film), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, mix(m.bump * (1.0 - 0.7 * film), snow_slope(wp, d), white), VERTEX, UV, 1.0);
 	NORMAL = bumped(NORMAL, rings * 0.10 * film * film * (1.0 - white), VERTEX, wp.xz, 1.0);
 }

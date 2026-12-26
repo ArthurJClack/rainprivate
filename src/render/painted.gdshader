@@ -8,7 +8,8 @@ shader_type spatial;
 #include "res://src/render/rain_glass.gdshaderinc"
 
 // UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
-// -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it.
+// -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it,
+// -8 the iron round a street tree.
 uniform float night = 0.0;
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
@@ -88,6 +89,23 @@ void fragment() {
 			ALBEDO = c * (0.35 + 0.8 * abs(fract(a * 3.183) - 0.5) * 2.0);
 			ROUGHNESS = 0.35;
 			SPECULAR = 0.6;
+		} else if (what == 8) {           // two halves of cast iron with slots, and earth in the middle
+			float r = length(UV);
+			float square = max(abs(UV.x), abs(UV.y));
+			float a = atan(UV.y, UV.x);
+			float slot = smoothstep(0.30, 0.42, abs(fract(square / 0.075) - 0.5) * 1.0) * step(0.18, abs(fract(a * 1.2732 + 0.5) - 0.5) * 2.0);
+			slot *= step(0.30, r) * step(square, 0.57);
+			float split = 1.0 - smoothstep(0.006, 0.006 + px, abs(UV.x));
+			float rust = vnoise(at.xz * 6.0) * 0.6 + vnoise(at.xz * 23.0) * 0.4;
+			c = mix(c, vec3(0.105, 0.045, 0.018), smoothstep(0.45, 0.8, rust) * 0.75) * (0.75 + 0.5 * rust);
+			c *= 1.0 + 0.5 * (1.0 - smoothstep(0.012, 0.012 + px, abs(square - 0.62)));
+			vec3 earth = vec3(0.045, 0.031, 0.020) * (0.6 + 0.9 * vnoise(at.xz * 31.0));
+			earth = mix(earth, vec3(0.16, 0.085, 0.022), smoothstep(0.72, 0.8, vnoise(at.xz * 17.0 + 9.0)));      // last year's leaves
+			c = mix(c, vec3(0.010), max(slot, split) * gone);
+			c = mix(c, earth, 1.0 - smoothstep(0.24, 0.24 + px, r));
+			ALBEDO = abs(out_of_wall.y) > 0.5 ? c : COLOR.rgb * 0.8;
+			ROUGHNESS = mix(0.95, 0.5, wetness);
+			SPECULAR = mix(0.06, 0.3, wetness);
 		} else {                          // milky with age, bright from below while somebody is in there
 			ALBEDO = vec3(0.42, 0.44, 0.43) * (0.75 + 0.4 * vnoise(at.xz * 3.0));
 			ROUGHNESS = 0.2;

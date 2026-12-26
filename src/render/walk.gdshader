@@ -281,7 +281,12 @@ void fragment() {
 	}
 	c *= 1.0 - 0.35 * puddle;
 	float white = snowed(wp, up);
-	c = mix(c, SNOW, white);
+	if (white > 0.0) {
+		// Everybody walks in the same line, and there it goes gray and flat.
+		float trodden = face || ramp || corner ? 0.0 : smoothstep(0.35, 0.65, exp(-pow((u - wide * 0.5) / 0.5, 2.0)) * 0.7 + (vnoise(wp.xz * 3.1) - 0.5) * 0.6);
+		c = mix(c, snow_at(wp, d) * mix(1.0, 0.62, trodden), white * mix(1.0, 0.75, trodden));
+		bump = mix(bump, snow_slope(wp, d) * mix(1.0, 1.6, trodden), white);
+	}
 	puddle *= 1.0 - white;
 	film *= 1.0 - white;
 	ALBEDO = c;

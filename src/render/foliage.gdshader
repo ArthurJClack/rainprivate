@@ -37,6 +37,23 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// Furrows up and down, moss on them; or, on a pale trunk, dark lips that run round it and curls of paper.
+vec3 bark(vec3 c, vec3 n) {
+	vec2 across = normalize(vec2(-n.z, n.x) + vec2(1e-5, 0.0));
+	vec2 p = vec2(dot(leaf_at.xz, across), leaf_at.y);
+	if (c.r > 0.35) {
+		float lips = smoothstep(0.66, 0.74, vnoise(vec2(p.x * 7.0, p.y * 34.0) + n.xz * 3.0));
+		float scars = smoothstep(0.78, 0.88, vnoise(p * vec2(6.0, 4.5) + n.xz * 7.0 + 20.0) + (vnoise(p * 40.0) - 0.5) * 0.12);
+		vec3 paper = mix(vec3(0.42, 0.41, 0.385), vec3(0.34, 0.27, 0.20), smoothstep(0.55, 0.85, vnoise(p * vec2(3.0, 9.0))) * 0.6);
+		return mix(paper, vec3(0.045, 0.040, 0.036), max(lips * 0.8, scars));
+	}
+	float wander = (vnoise(p * vec2(5.0, 1.6)) - 0.5) * 0.5;
+	float ridge = vnoise(vec2((p.x + wander * 0.12) * 26.0, p.y * 2.6)) * 0.65 + vnoise(vec2(p.x * 60.0, p.y * 9.0)) * 0.35;
+	c *= 0.45 + 1.15 * smoothstep(0.25, 0.75, ridge);
+	float moss = smoothstep(0.55, 0.8, vnoise(p * vec2(2.4, 1.1) + 11.0) * 0.7 + 0.3 * n.x + 0.12);
+	return mix(c, vec3(0.055, 0.075, 0.022), moss * 0.6);
+}
+
 void fragment() {
 	// What is green is leaves: ragged where one looks along it, and light and dark in tufts. Bark stays whole.
 	bool card = UV.x > 0.5;            // a pixel on the very edge may read a little less than 1
@@ -69,6 +86,9 @@ void fragment() {
 			discard;
 		}
 		shade = t.r * 1.75;
+	}
+	if (!card && green < 0.5 && near > 0.0 && indoors > -0.5 && own.r > own.b * 1.1 && own.r < own.g * 1.6) {
+		own = mix(own, bark(own, normalize(cross(dFdx(leaf_at), dFdy(leaf_at)))), near);
 	}
 	ALBEDO = own * shade * mix(1.0, 0.55 + 0.95 * tuft, card ? 0.0 : green) * mix(vec3(0.75, 0.85, 0.8), vec3(1.35, 1.15, 0.85), seed);
 	ALBEDO = mix(ALBEDO, SNOW, step(-0.5, indoors) * snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);

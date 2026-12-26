@@ -327,7 +327,7 @@ void fragment() {
 	// Snow: two lanes of it driven flat and gray.
 	float white = snowed(vec3(spot.x, high, spot.y), 1.0);
 	float tracks = exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.28, 2.0));
-	c = mix(c, SNOW * mix(0.92, 0.42, tracks) * (0.85 + 0.15 * grain), white * mix(1.0, 0.8, tracks));
+	c = mix(c, snow_at(vec3(spot.x, high, spot.y), d) * mix(0.95, 0.48, tracks), white * mix(1.0, 0.8, tracks));
 	puddle *= 1.0 - white;
 	rings *= 1.0 - white;
 	rough = mix(rough, 0.8, white);

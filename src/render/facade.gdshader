@@ -2,6 +2,7 @@ shader_type spatial;
 // Every building shell in one material. UV = (m along the wall, m up), UV2 = (style, +0.5 with windows; seed).
 // Styles: 0 siding, 1 brick, 2 concrete, 3 sheet metal, 4 logs, 5 shop front, 6 roof. COLOR = linear tint.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
 #include "res://src/render/drops.gdshaderinc"
 #include "res://src/render/rain_glass.gdshaderinc"
@@ -70,6 +71,19 @@ void fragment() {
 	if (style < 5.5) {
 		c *= 0.80 + 0.28 * grime;
 		c *= mix(0.62, 1.0, smoothstep(-0.2, 1.1, UV.y + grime * 0.5));
+		// A wall without windows shows what has been done to it: stretches laid anew, others painted over, soot from the top down.
+		if (!windows && code < 0.9) {
+			vec2 q = p + vec2(vnoise(p * 0.9), vnoise(p * 0.9 + 9.0)) * 0.5;
+			vec2 bay = floor(q / vec2(6.5, 3.4));
+			vec2 in_bay = abs(fract(q / vec2(6.5, 3.4)) - 0.5) * 2.0;
+			float mended = step(h21(bay + info.y), 0.16) * step(in_bay.x, 0.75) * step(in_bay.y, 0.7);
+			c = mix(c, c * mix(vec3(1.45, 1.35, 1.25), vec3(0.72, 0.76, 0.80), step(0.5, h21(bay + 3.0))), mended * 0.8);
+			c *= 0.82 + 0.36 * vnoise(p * vec2(0.13, 0.09) + 7.0);
+		}
+		// The picture's curve swallows anything darker than this, and a dark wall would be a hole in the night.
+		float much = dot(c, vec3(0.3, 0.6, 0.1));
+		float least = 0.055 * (0.55 + 0.45 * smoothstep(0.0, 0.10, much));
+		c = mix(c, vec3(much), 0.35 * (1.0 - smoothstep(0.03, 0.12, much))) * max(1.0, mix(1.0, least / max(much, 0.004), 0.75));
 	}
 
 	float pane_ = 0.0;                    // how much of this is glass
@@ -194,10 +208,14 @@ void fragment() {
 		c = mix(c, c * 0.6 + vec3(0.012), o.z * pane_);
 		emit *= 1.0 + (0.7 * o.y - 0.35 * dot(o.xy, o.xy)) * o.z + swim * 0.30 * wetness;
 	}
+	float white = snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * (1.0 - step(0.001, emit.r));
+	c = mix(c, snow_at(wp, d), white);
 	ALBEDO = c;
-	ROUGHNESS = rough;
+	ROUGHNESS = mix(rough, 0.85, white);
 	SPECULAR = spec;
 	AO = mix(m.ao, 1.0, flat_glass);
-	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass) + run_slope, VERTEX, UV, 1.0);
-	EMISSION = emit;
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass) + run_slope * (1.0 - white), VERTEX, UV, 1.0);
+	// At night the whole city shines back from the clouds, warm and from everywhere: red brick has nothing blue to show the sky.
+	float gray = dot(c, vec3(0.3, 0.6, 0.1));
+	EMISSION = emit + (mix(c, vec3(gray), 0.35) + 0.012) * vec3(0.52, 0.42, 0.36) * night * (1.0 - flat_glass) * (0.75 + 0.25 * exp(-max(UV.y, 0.0) * 0.12));
 }
