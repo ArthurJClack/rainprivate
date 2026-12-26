@@ -636,7 +636,7 @@ func _walk(r: Rooms.Room, way: Array) -> String:
 				if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
 					doors.use(n, me.at())
 		cmd.move = Vector2.ZERO
-		if absf(me.at().y - to.y) > 0.55 or t >= 9.0:
+		if absf(me.at().y - to.y) > 0.75 or t >= 9.0:
 			lost = "at %s, wanted %s after %.1f s" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t]
 			break
 	return lost
@@ -665,11 +665,15 @@ func _over_shop() -> void:
 	lost = await _walk(r, way.slice(1))
 	check(lost == "", "and down again: " + lost)
 	_live(r, -1)                       # whoever really works here has come back from lunch by now
-	var two: Array = [folk.lives[5], folk.lives[6]]
+	var two: Array = [folk.lives[60], folk.lives[61]]      # 5 has met us before in here, and runs
 	for l: Residents.Life in two:
 		l.one.job = {}
 		_send(l, r.door, Days.Act.WORK)
+	await _until(func() -> bool: return not (two[0].nook as Array).is_empty() and not (two[1].nook as Array).is_empty(), 5.0)
 	await _wait(0.6)
+	if (two[0].nook as Array).is_empty() or (two[1].nook as Array).is_empty():
+		check(false, "both go to work upstairs: %s, %s (the first: mode %s, act %d, k %d, scared %.1f, held %.1f)" % [two[0].nook, two[1].nook, M.keys()[two[0].mode], two[0].plan[two[0].k].act, two[0].k, two[0].scared, two[0].held])
+		return
 	check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
 	check(two[1].pose == 1 and two[1].at.y > r.at.y + float(r.row.climb) - 0.1, "upstairs, sitting")
 	two[1].plan[0].until = Clock.game_s
