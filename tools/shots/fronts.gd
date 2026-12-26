@@ -7,7 +7,7 @@ const Body := preload("res://src/actors/body.gd")
 const Days := preload("res://src/pop/days.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 # row of data/props.json: m to its side, before it, how one looks
-const SHOTS := {"porch_hood": [1.6, -3.6, 0.08], "fire_landing": [3.0, -4.0, 0.35], "cafe_set": [1.0, -2.2, -0.25]}
+const SHOTS := {"porch_hood": [1.6, -3.6, 0.08], "fire_landing": [3.0, -4.0, 0.35], "cafe_set": [1.0, -2.2, -0.25], "dock_door": [2.0, -6.0, 0.05], "dock_door_small": [-1.5, -5.0, 0.05], "lobby_canopy": [2.0, -6.5, 0.18], "back_step": [0.6, -3.0, -0.05], "shop_step": [0.8, -3.2, -0.1]}
 const COUNT := 4
 
 var play: Node
@@ -45,7 +45,7 @@ func _go() -> void:
 				at.y = foot.y + 0.1
 				at = foot + b * Vector3(0.9, 0.1, 0.1) if n % 2 == 1 else at + Vector3.DOWN * 3.5
 			else:
-				at.y += 0.2
+				at.y += 0.2 if kind != "lobby_canopy" else -2.8
 			me.put(at)
 			play.weather.hold(13.0)
 			play.controls.first_person = true

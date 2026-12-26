@@ -694,7 +694,8 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 	if float(s.bays) > 0.0:
 		var bays := maxi(roundi(w * 2.0 / float(s.bays)), 1)
 		for k in bays + 1:
-			_trim(Vector3(0.6, h - 0.7, 0.24), Transform3D(turn, at + right * (w - 0.3) * (2.0 * k / bays - 1.0) + n * 0.12 + Vector3.UP * (h - 0.7) * 0.5), tint.lerp(trim, 0.25), seed_v, C.BUILDINGS, s.wall)
+			var low := gh if ground == "dock" and k > 0 and k < bays else 0.0      # not in front of a loading door
+			_trim(Vector3(0.6, h - 0.7 - low, 0.24), Transform3D(turn, at + right * (w - 0.3) * (2.0 * k / bays - 1.0) + n * 0.12 + Vector3.UP * (h - 0.7 + low) * 0.5), tint.lerp(trim, 0.25), seed_v, C.BUILDINGS, s.wall)
 	var color := _lin(String(_sign_of(brand).get("color", "d8d0b8")))
 	match "inside" if not inside.is_empty() else ground:
 		"inside": _room(at, n, w, gh, p, tint, String(s.wall), seed_v, color, rec, inside)
@@ -806,6 +807,8 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	if rooms.has("top"):               # there may be a floor upstairs
 		room.of.top = rooms.top
+	if leaf == "glass_door" and p.use != "office":
+		_hang("shop_step", xf * Vector3(door_at, 0.0, 0.0), xf.basis.z)
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
@@ -826,6 +829,7 @@ func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint
 	for k: float in [-1.0, 1.0]:
 		_paint(Vector3(0.1, 2.12, 0.12), xf.translated_local(Vector3(x + k * (DOOR * 0.5 + 0.05), 1.06, 0.02)), frame)
 	_m.box(&"concrete", C.ALWAYS, Vector3(1.7, 0.4, 1.0), xf.translated_local(Vector3(x, -0.21, 0.5)), Color(0.72, 0.71, 0.68))
+	_hang("back_step", xf * Vector3(x, 0.0, 0.0), n)
 	_paint(Vector3(0.22, 0.12, 0.2), xf.translated_local(Vector3(x, 2.52, 0.1)), IRON * 2.0)
 	_glow(Vector3(0.16, 0.05, 0.14), xf.translated_local(Vector3(x, 2.44, 0.12)), Color(1.0, 0.72, 0.42), 3.0)
 	_wash(xf.translated_local(Vector3(x, 0.0, 0.02)), 2.44, 1.5, Color(1.0, 0.72, 0.42))
@@ -925,18 +929,28 @@ func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 	# Something to stop the rain, and what falls from above.
 	var slope := (n * 1.27 + Vector3.DOWN * 0.55).normalized()
 	_m.block(Vector3(w * 2.0, 0.06, 1.38), Transform3D(Basis(right, slope.cross(right), slope), at + n * 0.715 + Vector3.DOWN * 0.31))
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
+	var both := func(p: Array[Vector3], col: Color) -> void:
+		_m.quad(&"glow", C.PROPS, p, none, col)
+		_m.quad(&"glow", C.PROPS, [p[3], p[2], p[1], p[0]] as Array[Vector3], none, col * 0.5)
+	var top := at + n * 0.08
+	var low := at + n * 1.35 + Vector3.DOWN * 0.55
+	var drop := Vector3.DOWN * 0.15
 	for k in bands:
 		var a := right * (-w + 2.0 * w * k / bands)
 		var b := right * (-w + 2.0 * w * (k + 1) / bands)
 		var col := c if k % 2 == 0 else c.lerp(Color(0.6, 0.58, 0.52), 0.75)
-		var top := at + n * 0.08
-		var low := at + n * 1.35 + Vector3.DOWN * 0.55
-		var drop := Vector3.DOWN * 0.24
-		var none: Array[Vector2] = [Vector2.ZERO, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
-		_m.quad(&"glow", C.PROPS, [low + a, top + a, top + b, low + b] as Array[Vector3], none, col)
-		_m.quad(&"glow", C.PROPS, [low + b, top + b, top + a, low + a] as Array[Vector3], none, col * 0.5)
-		_m.quad(&"glow", C.PROPS, [low + drop + a, low + a, low + b, low + drop + b] as Array[Vector3], none, col)
-		_m.quad(&"glow", C.PROPS, [low + drop + b, low + b, low + a, low + drop + a] as Array[Vector3], none, col * 0.5)
+		both.call([low + a, top + a, top + b, low + b] as Array[Vector3], col)
+		both.call([low + drop + a, low + a, low + b, low + drop + b] as Array[Vector3], col)
+		both.call([low + drop * 1.75 + a.lerp(b, 0.24), low + drop + a, low + drop + b, low + drop * 1.75 + a.lerp(b, 0.76)] as Array[Vector3], col)      # its hem
+	for k: float in [-1.0, 1.0]:       # closed at the ends
+		var e := right * w * k
+		both.call([low + drop + e, low + e, top + e, top + Vector3.DOWN * 0.7 + e] as Array[Vector3], c)
+	# The frame it is stretched over.
+	var turn := Basis(right, Vector3.UP, n)
+	_paint(Vector3(w * 2.0, 0.03, 0.03), Transform3D(turn, low + Vector3.DOWN * 0.03 - n * 0.03), IRON * 2.0)
+	for k in maxi(roundi(w * 2.0 / 2.4), 1) + 1:
+		_paint(Vector3(0.025, 0.025, 1.36), Transform3D(Basis(right, slope.cross(right), slope), at + right * lerpf(-w + 0.05, w - 0.05, k / float(maxi(roundi(w * 2.0 / 2.4), 1))) + n * 0.70 + Vector3.DOWN * 0.31), IRON * 2.0)
 
 
 ## Loading doors, a post on either side of each, and a small door for people.
@@ -954,9 +968,15 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 	for k in doors:
 		var mid := at + right * (-w + 0.6 + room * (k + 0.5) / doors)
 		var dw := minf(room / doors - 0.9, 3.8)
-		for y in 7:
-			_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
-		_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
+		if absf((mid - at).dot(right) - way_in) < dw * 0.5 + 0.85:
+			continue                   # the small door is there
+		if dw >= 2.5:
+			dw = 3.6 if dw >= 3.6 and k % 3 != 1 else 2.5
+			_hang("dock_door" if dw > 3.0 else "dock_door_small", mid, n)
+		else:
+			for y in 7:
+				_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
+			_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
 		for e: float in [-1.0, 1.0]:
 			if absf((mid - at).dot(right) + e * (dw * 0.5 + 0.3) - way_in) < 1.3:
 				continue               # not in front of the small door
@@ -980,7 +1000,8 @@ func _lobby(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, rec: Di
 		_paint(Vector3(0.14, gh - 0.9, 0.2), Transform3D(turn, mid + right * pw * 0.5 + Vector3.UP * (gh - 0.9) * 0.5 + n * 0.1), IRON * 4.0)
 	for k: float in [-0.62, 0.62] if panes > 0 else []:
 		_door(at + right * k + n * 0.08, n, 1.1, 2.4, IRON * 4.0, true, p, rec, k < 0.0)
-	_paint(Vector3(5.0, 0.22, 1.9), Transform3D(turn, at + Vector3.UP * 3.1 + n * 0.95), IRON * 3.0)
+	_hang("lobby_canopy", at + Vector3.UP * 3.02, n)
+	_m.block(Vector3(5.0, 0.22, 1.9), Transform3D(turn, at + Vector3.UP * 3.1 + n * 0.95))
 	_glow(Vector3(4.4, 0.04, 1.4), Transform3D(turn, at + Vector3.UP * 2.98 + n * 0.95), Color(1.0, 0.85, 0.65), 2.5)
 
 
