@@ -228,9 +228,12 @@ func _wasted() -> void:
 	_give(1700)
 	play.burglary._swag(1).append(["PEARLS", 240])
 	var at := me.at()
+	await _wait(0.2)
 	play.combat._land(0, Players.id_of(1), 0, at + Vector3.UP, 500.0, true, false)
 	await _wait(0.6)
 	var lying: Array = play.left.near(at, 6.0, "money")
+	var screen: Object = play.hud.busted
+	check(screen.on() and screen._kind == "died" and screen._sum == 1700, "LIGHTS OUT, and what it cost ($%d)" % screen._sum)
 	check(Wallet.has(1) == 0 and lying.size() == 1 and int(play.left.things[lying[0]].sum) == 1700, "wasted: $1700 lie where we fell %s" % [lying])
 	if lying.is_empty():
 		return
@@ -238,6 +241,8 @@ func _wasted() -> void:
 	check(not play.left.open_part(t).has("_goods"), "nobody is told what else")
 	check(absf((float(t.till) - Clock.game_s) / 30.0 - 300.0) < 25.0, "for five minutes (%.0f s)" % ((float(t.till) - Clock.game_s) / 30.0))
 	await _until(func() -> bool: return me.health > 50.0 and me.stun <= 0.0 and me.mode == Body.Mode.GROUND and me.at().distance_to(at) > 8.0, 30.0)
+	await _until(func() -> bool: return not screen.visible, 9.0)
+	check(not screen.visible, "and light again where we wake up")
 	me.put((t.at as Vector3) + Vector3(0.6, 0.2, 0))
 	await _until(func() -> bool: return play.players._stands(me), 14.0)
 	await _wait(0.4)

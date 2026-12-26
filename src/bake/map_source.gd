@@ -29,6 +29,7 @@ var halls: Array = []              # {id, x0, x1, z0, z1, y, h, wall, sign, mark
 var boxes: Array = []              # {mat, size, xf (world), color, cls, info}
 var copies: Array = []             # {key, at, yaw}: street furniture
 var ladders: Array = []            # {x, y, z, top, yaw}: the way you face climbing it
+var highway: RefCounted = null      # src/bake/highway.gd: what stands along the freeways
 var signs: Array = []              # {text, at, n: the way it faces, h, color}: big letters on something
 var street_trees: Array = []       # [x, y, z, scale, true: in the grass, without a plate round it]
 var holes: Array = []              # where rooms go below the paving: [[Rect2 in x and z, floor y], ...]

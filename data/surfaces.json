@@ -707,6 +707,30 @@
 				0.73,
 				0.3
 			]
+		},
+		{
+			"id": "tarmac_rumble",
+			"name": "Rumble Strip",
+			"grip": 0.95,
+			"peak_slip": 0.11,
+			"peak_angle": 0.14,
+			"slide": 0.8,
+			"rolling": 0.018,
+			"rough": 0.004,
+			"wet_factor": 0.68,
+			"sound": "hard",
+			"mark": 0.8,
+			"color": [
+				0.2,
+				0.2,
+				0.22
+			],
+			"dust": [
+				0.75,
+				0.75,
+				0.78,
+				0.35
+			]
 		}
 	]
 }

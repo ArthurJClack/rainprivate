@@ -1,0 +1,43 @@
+{
+	"_schema": "What stands along the freeways (src/bake/highway.gd, docs/systems/highways.md). exits: a row for each name in `exits` of the map: number, lines on its signs. through: by freeway, where it goes, for the + half (the way its line runs) and the - half: [shield, direction, city]. zero: x or z where a freeway's miles begin, first: the number there, way: 1 = they grow along the line. signs: boards on posts of their own: freeway, half (1 or -1), at = m along the line, style of `styles`, lines [text, m high]. styles: [plate, print, border] as #rrggbb. lamps: [freeway, from, to] in x or z, where lamp posts stand; billboards: [freeway, half, m along the line, row of props.json]. shut: a shoulder closed for work: freeway, half, at = m along the line, long.",
+	"styles": {"guide": ["#0b8a57", "#f4f4ee", true], "services": ["#1763c4", "#f4f4ee", true], "sights": ["#7d4a22", "#f4f4ee", true], "warn": ["#f2b705", "#15120a", true], "rule": ["#f0efe8", "#111111", true], "work": ["#ef7a13", "#15120a", true]},
+	"through": {
+		"i7": [["7", "SOUTH", "Harlan"], ["7", "NORTH", "Larkspur Bay"]],
+		"r22": [["22", "EAST", "Snowgate"], ["22", "WEST", "Port Halloway"]]
+	},
+	"miles": {"i7": {"zero": 2540, "first": 160, "way": -1}, "r22": {"zero": 1500, "first": 0, "way": 1}},
+	"exits": {
+		"Northgate Way": {"number": "163", "lines": ["Northgate Way"]},
+		"Fir Street Expressway": {"number": "162B", "lines": ["Fir St Expwy", "Old Mill"]},
+		"East Spruce Street": {"number": "162A", "lines": ["E Spruce St", "Lakeshore"]},
+		"East Hemlock Street": {"number": "161B", "lines": ["22 EAST", "Greenvale"]},
+		"East Cottonwood Street": {"number": "161A", "lines": ["E Cottonwood St"]},
+		"Stadium Way": {"number": "160B", "lines": ["Stadium Way"]},
+		"Port Access Road": {"number": "160A", "lines": ["Port Access Rd", "Ferries"]},
+		"Tulip Avenue": {"number": "2", "lines": ["Tulip Ave", "Greenvale"]}
+	},
+	"lamps": [["i7", -940, 1500], ["i7", -3080, -2520], ["i7", 1820, 2340], ["r22", 1560, 4400]],
+	"signs": [
+		{"freeway": "i7", "half": 1, "at": 90, "style": "guide", "lines": [["Entering", 0.24], ["Port Halloway", 0.42], ["ELEV 72 FT", 0.2]]},
+		{"freeway": "i7", "half": 1, "at": 1000, "style": "guide", "lines": [["Fir St Expwy      1", 0.32], ["Greenvale      3", 0.32], ["Harlan    41", 0.32]]},
+		{"freeway": "i7", "half": -1, "at": 1700, "style": "guide", "lines": [["Northgate      1", 0.32], ["Larkspur Bay    18", 0.32]]},
+		{"freeway": "i7", "half": -1, "at": 6010, "style": "guide", "lines": [["Entering", 0.24], ["Port Halloway", 0.42], ["ELEV 30 FT", 0.2]]},
+		{"freeway": "i7", "half": -1, "at": 5880, "style": "services", "lines": [["GAS  FOOD", 0.3], ["LODGING", 0.3], ["NEXT 4 EXITS", 0.22]]},
+		{"freeway": "i7", "half": 1, "at": 1300, "style": "sights", "lines": [["The Lantern", 0.3], ["Waterfront", 0.3], ["USE EXIT 161B", 0.2]]},
+		{"freeway": "i7", "half": 1, "at": 1560, "style": "rule", "lines": [["SPEED", 0.2], ["LIMIT", 0.2], ["60", 0.52]]},
+		{"freeway": "i7", "half": -1, "at": 2100, "style": "rule", "lines": [["SPEED", 0.2], ["LIMIT", 0.2], ["60", 0.52]]},
+		{"freeway": "i7", "half": 1, "at": 420, "style": "rule", "lines": [["SPEED", 0.2], ["LIMIT", 0.2], ["60", 0.52]]},
+		{"freeway": "i7", "half": -1, "at": 5760, "style": "rule", "lines": [["SPEED", 0.2], ["LIMIT", 0.2], ["60", 0.52]]},
+		{"freeway": "i7", "half": -1, "at": 1500, "style": "rule", "lines": [["KEEP RIGHT", 0.22], ["EXCEPT", 0.22], ["TO PASS", 0.22]]},
+		{"freeway": "i7", "half": 1, "at": 1800, "style": "rule", "lines": [["LITTER", 0.24], ["AND IT WILL HURT", 0.17], ["$1,025 FINE", 0.24]]},
+		{"freeway": "i7", "half": -1, "at": 1250, "style": "warn", "lines": [["WATCH FOR", 0.24], ["ELK", 0.44]]},
+		{"freeway": "r22", "half": 1, "at": 3150, "style": "guide", "lines": [["Leaving", 0.24], ["Greenvale", 0.4]]},
+		{"freeway": "r22", "half": -1, "at": 3480, "style": "guide", "lines": [["Entering", 0.24], ["Greenvale", 0.42], ["POP 9,140", 0.2]]},
+		{"freeway": "r22", "half": 1, "at": 3290, "style": "guide", "lines": [["Snowgate     22", 0.32], ["Winnow     31", 0.32]]},
+		{"freeway": "r22", "half": -1, "at": 3330, "style": "sights", "lines": [["Tulip Fields", 0.34], ["NEXT RIGHT", 0.22]]},
+		{"freeway": "r22", "half": -1, "at": 3180, "style": "warn", "lines": [["FLOATING BRIDGE", 0.24], ["CROSSWINDS", 0.3], ["2 MILES", 0.2]]},
+		{"freeway": "r22", "half": 1, "at": 3400, "style": "rule", "lines": [["CHAINS REQUIRED", 0.2], ["WHEN LIT", 0.2]]}
+	],
+	"billboards": [["i7", 1, 760, "billboard"], ["i7", -1, 1980, "billboard__peeled"], ["i7", 1, 2050, "billboard"], ["i7", -1, 5560, "billboard"], ["i7", 1, 5000, "billboard"], ["r22", -1, 3440, "billboard__small"], ["r22", 1, 3230, "billboard"]],
+	"shut": [{"freeway": "i7", "half": 1, "at": 1180, "long": 70}]
+}
