@@ -182,22 +182,30 @@ func _call(x: Round) -> void:
 	var n := _by_now(x.r)
 	if n < 0 or not vault.of_room.has(x.r) or not vault.is_open(vault.of_room[x.r]):
 		return
-	var unseen := true
-	for b: Body in vault.players.bodies.values():
-		unseen = unseen and not x.r.holds(b.at())
-	var all: Array = []
-	for l: Life in vault.residents.lives:
-		if l.one.work < 0 and l.one.age >= 18 and l.one.age < 66 and l.mode in [Residents.M.IN, Residents.M.WALK] and l.away == "" and l.booked.is_empty() and l.one.home != x.r.door and not l.plan.is_empty() and l.plan[l.k].act != Days.Act.VIGIL and (not unseen or vault.residents.unwatched(l)):
-			all.append([hash([l.one.slot, x.r.door, x.day]), l])
-	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var unseen := nobody_in(x.r)
+	var all := hands(x.r, x.day, unseen)
 	var till := x.day * Inn.DAY + (float(numbers().from) + float(numbers().each) * (Inn.rooms(x.r).size() + 1)) * Inn.HOUR
 	x.n = n
 	x.p = P.DOOR
 	for k in mini(all.size(), 8):
-		x.l = all[k][1]
+		x.l = all[k]
 		if vault.residents.clean(x.l, x.r.door, till, unseen):
 			return
 	x.l = null
+
+
+func nobody_in(r: Rooms.Room) -> bool:
+	return not vault.players.bodies.values().any(func(b: Body) -> bool: return r.holds(b.at()))
+
+
+## Whoever has the time to work in that house today, the same ones all day.
+func hands(r: Rooms.Room, day: int, unseen: bool) -> Array:
+	var all: Array = []
+	for l: Life in vault.residents.lives:
+		if l.one.work < 0 and l.one.age >= 18 and l.one.age < 66 and l.mode in [Residents.M.IN, Residents.M.WALK] and l.away == "" and l.booked.is_empty() and l.one.home != r.door and not l.plan.is_empty() and l.plan[l.k].act != Days.Act.VIGIL and (not unseen or vault.residents.unwatched(l)):
+			all.append([hash([l.one.slot, r.door, day]), l])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return all.map(func(a: Array) -> Life: return a[1])
 
 
 func _work(x: Round) -> void:

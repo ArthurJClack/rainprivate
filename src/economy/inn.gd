@@ -19,7 +19,7 @@ const Life := Residents.Life
 const TABLE := "res://data/economy/inn.json"
 const KIND := "hotel"
 const FIRST := 110                 # what near() says: behind everything else in store_security.gd
-enum W { DESK = FIRST, BED, BATH, CARD, FOOD }
+enum W { DESK = FIRST, BED, BATH, CARD, FOOD, KNOCK, ORDER, DINE }
 const EVERY := 15
 const LEAF := 1.16                 # m, a door with its frame
 const DAY := 86400.0
@@ -35,6 +35,7 @@ var clothes: Node = null
 var combat: Node = null
 var maids: Node = null             # src/economy/maids.gd
 var breakfast: Node = null         # src/economy/breakfast.gd
+var supper: Node = null            # src/economy/supper.gd
 var full: Dictionary = {}          # door of a hotel -> [bits of rooms somebody stays in, {room: name of the player's character who has it}, bits with those too, the room the maid's cart stands at or -1]
 var _sent: Dictionary = {}         # host: door -> the same, as last told
 var _state: Dictionary = {}        # Game.state.stores.inn: {rent: {place id: {room: [key, until]}}, cards: {key: [place id, until]}}
@@ -161,7 +162,7 @@ func own(peer: int, r: Rooms.Room) -> int:
 func intrudes(peer: int, r: Rooms.Room) -> bool:
 	var b: Body = vault.players.bodies.get(peer)
 	var k := room_at(r, b.at()) if b != null else -1
-	return k >= 0 and taken(r, k)
+	return k >= 0 and taken(r, k) and not (supper != null and supper.lets(peer, r, k))
 
 
 ## Something to take in there? Only where somebody has unpacked.
@@ -174,7 +175,7 @@ func has_bags(r: Rooms.Room, at: Vector3) -> bool:
 func hears(l: Life, r: Rooms.Room, peers: Array) -> bool:
 	var k := room_at(r, l.at)
 	var there := peers.map(func(p: int) -> int: return room_at(r, (vault.players.bodies[p] as Body).at()))
-	if k < 0 and maids != null and maids.of(l) != null:      # out in the corridor: only where a door stands open
+	if k < 0 and (maids != null and maids.of(l) != null or supper != null and supper.of(l) != null):      # out in the corridor: only where a door stands open
 		return there.any(func(o: int) -> bool: return o < 0 or absf(vault.holdup.doors.list[leaf(r, o)].goal) > 0.3 and vault.holdup.doors.handle(leaf(r, o)).distance_to(l.at) < 5.0)
 	if k < 0:                          # nor do they hear through a floor
 		return peers.any(func(p: int) -> bool: return absf((vault.players.bodies[p] as Body).at().y - l.at.y) < 1.8)
@@ -243,7 +244,10 @@ func near(b: Body, p: Vault.Place) -> int:
 			return W.DESK if Holdup._off(r.spot(r.row.register), b) < Vault.DESK and vacant(r, 1 << 30) >= 0 and not _behind(b, r) else 0
 		return W.CARD if _behind(b, r) and Holdup._off(where(p, W.CARD), b) < 1.3 else 0
 	if room_at(r, b.at()) != k:
-		return 0
+		var at_desk: bool = supper != null and supper.served() and vault.holdup._staffed(vault.holdup.stores[p.i]) and Holdup._off(r.spot(r.row.register), b) < Vault.DESK
+		return W.ORDER if at_desk and not _behind(b, r) else 0
+	if supper != null and b.eats <= Clock.tick_count and supper.dish(b, r, k) >= 0:
+		return W.DINE
 	for w: int in [W.BED, W.BATH]:
 		if Holdup._off(where(p, w, k), b) < float(table().reach):
 			return w
@@ -262,6 +266,7 @@ func where(p: Vault.Place, w: int, k: int = -1) -> Vector3:
 		k = own(int(Net.my_peer()), r)
 	match w:
 		W.FOOD: return r.spot(r.row.buffet.top)
+		W.KNOCK, W.DINE: return supper.where(r, w == W.KNOCK, k)
 		W.CARD: return r.spot([float(r.row.clerk.at[0]) + signf(float(r.row.register[0])) * 0.55, 1.2, r.row.clerk.at[1]])
 		W.BED when k >= 0:
 			var at: Array = r.row.beds[int(rooms(r)[k].bed)].at
@@ -277,6 +282,9 @@ func word(p: Vault.Place, w: int) -> String:
 		W.BED: return "REST AND SAVE"
 		W.BATH: return "WASH UP"
 		W.CARD: return "TAKE THE KEY CARD"
+		W.KNOCK: return "KNOCK"
+		W.DINE: return "HAVE DINNER"
+		W.ORDER: return "DINNER TO THE ROOM FOR $%d" % supper.price(p.room)
 		W.FOOD:
 			var due: int = breakfast.price(int(Net.my_peer()), p.room)
 			return "BREAKFAST FOR $%d" % due if due > 0 else "HAVE BREAKFAST"
@@ -315,6 +323,12 @@ func use(peer: int, b: Body, p: Vault.Place, w: int) -> void:
 			vault.note(peer, "RESTED")
 		W.FOOD:
 			breakfast.serve(peer, r)
+		W.KNOCK:
+			supper.knock(peer, r, supper.door_by(b, r))
+		W.ORDER:
+			supper.order(peer, r)
+		W.DINE:
+			supper.dine(peer, r)
 		W.BATH:
 			if clothes != null:
 				clothes.scrub(peer)

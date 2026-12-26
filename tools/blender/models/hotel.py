@@ -2,7 +2,7 @@
 import math
 
 from kit import CHROME, CRUST, FABRIC, LEAF, PAPER, PLASTIC, STEEL, WOOD, Mat
-from . import food, things
+from . import food, model, things
 from .clinic import caster
 from .rough import WHITE
 from .shops import BLACK, f_
@@ -87,7 +87,8 @@ def buffet(k, n):
     k.lathe([(0, 0), (.034, 0), (.040, .006), (.040, .052), (.036, .054), (.034, .044), (0, .042)], (x - .005, y, .180), Mat("ceramic", "e0a020"), sides=18)
     k.soft((.085, .030, .050), (x + .10, y + .015, .180), Mat("foam", "f2dc8a"), puff=.1, round_=.2, n=4)
     # Eggs and bacon over a flame, the lid leaning open.
-    x = .36
+    x = .36                                             # in front of it there is room for a tray: src/economy/supper.gd
+    k.push((0, 0, -.03))
     for s in (-1, 1):
         for t in (-1, 1):
             rod(k, (x + s * .19, y, t * .12 - .05), (x + s * .19, y + .10, t * .12 - .05), .006, CHROME, 7)
@@ -103,7 +104,8 @@ def buffet(k, n):
     k.loft([[(sx * .22 * q, h, sz * .15 * q + .15) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for q, h in ((1, 0), (.98, .05), (.80, .085), (.60, .092))], CHROME, angle=30)
     k.tube([(-.05, .092, .15), (-.05, .118, .15), (.05, .118, .15), (.05, .092, .15)], .006, BLACK, 7, fine=1)
     k.pop()
-    k.tube([(x - .10, y + .160, .02), (x - .11, y + .170, .10), (x - .12, y + .150, .19)], .006, CHROME, 6, fine=1)      # a spoon in it
+    k.tube([(x - .10, y + .160, -.02), (x - .15, y + .176, -.01), (x - .22, y + .200, .0)], .006, CHROME, 6, fine=1)      # a spoon in it
+    k.pop()
     # Fruit.
     x = .73
     k.lathe([(0, 0), (.060, 0), (.062, .008), (.100, .036), (.132, .080), (.128, .082), (.096, .042), (0, .014)], (x, y, -.13), CERAMIC, sides=28)
@@ -230,3 +232,56 @@ def breakfast_table(k, n):
     k.lathe([(0, 0), (.030, 0), (.034, .008), (.034, .036), (.031, .038), (.029, .030), (0, .030)], (.085, y, .0), Mat("ceramic", ("8a1c26", "e0a020")[n % 2]), sides=16, fine=1)
     if n in (0, 3):
         k.pane(.20, .26, (-.255, y + .0012, -.02), "news_2", (-90, 0, 8), crop=(0, .5, 1, 1))
+
+
+def tray(k, m):
+    """0.42 wide, 0.29 deep, with a rim and two grips."""
+    k.box((.42, .008, .29), (0, .006, 0), m, bevel=.003)
+    for z in (-1, 1):
+        k.box((.42, .018, .007), (0, .013, z * .1415), m, bevel=.003)
+    for x in (-1, 1):
+        k.box((.007, .018, .29), (x * .2065, .013, 0), m, bevel=.003)
+        k.tube([(x * .208, .018, -.055), (x * .222, .034, -.040), (x * .222, .034, .040), (x * .208, .018, .055)], .005, STEEL, 7, fine=1)
+    k.box((.37, .002, .25), (0, .0108, 0), LINEN, bevel=0)
+
+
+def glass(k, at, full):
+    m = Mat("ceramic", "dfe8e8")
+    k.lathe([(0, 0), (.026, 0), (.031, .090), (.029, .090), (.025, .006), (0, .006)], at, m, sides=16)
+    if full:
+        k.lathe([(0, .078), (.0285, .078)][::-1], at, Mat("ceramic", full), sides=16)
+
+
+@model("items", "dinner_tray", 3)
+def dinner_tray(k, n):
+    """What comes up from the kitchen: a plate under a dome, a glass, a fork and a knife in a napkin, a flower."""
+    tray(k, (WOOD.of("4a2a18"), STEEL, Mat("plastic", "1c1d20"))[n])
+    y = .012
+    k.push((-.055, y, .0)); things.plate(k, 0); k.pop()
+    d = (CHROME, CHROME, STEEL.shade(1.1))[n]
+    k.lathe([(.118, .018), (.120, .022), (.117, .030), (.112, .060), (.095, .092), (.062, .115), (.020, .124), (0, .125)], (-.055, y, 0), d, sides=34, angle=60)
+    k.lathe([(0, .124), (.007, .126), (.006, .134), (.014, .142), (.013, .152), (0, .156)], (-.055, y, 0), BLACK if n else CHROME, sides=14)
+    glass(k, (.145, y, -.085), ("7a1420", "d8a030", "3a2010")[n])
+    k.soft((.055, .014, .150), (.105, y + .008, .045), WHITE, (0, 4, 0), puff=.2, round_=.25, n=5)
+    for j in (0, 1):
+        k.push((.096 + j * .020, y + .017, .045), (0, 94, 0)); things.cutlery(k, j); k.pop()
+    k.lathe([(0, 0), (.016, 0), (.019, .020), (.010, .055), (.012, .064), (.009, .064), (0, .05)], (.168, y, .100), CERAMIC, sides=14)
+    k.tube([(.168, y + .05, .100), (.166, y + .09, .097), (.160, y + .115, .092)], .0018, LEAF.of("4d7a35"), 5, fine=1)
+    k.ball(.015, (.160, y + .120, .092), Mat("flesh", ("c02838", "f0ece4", "e8a040")[n]), 10, squash=(1, .7, 1))
+
+
+@model("items", "dinner_tray_used", 3)
+def dinner_tray_used(k, n):
+    """The same an hour later, on the carpet outside the door."""
+    r = k.r
+    tray(k, (WOOD.of("4a2a18"), STEEL, Mat("plastic", "1c1d20"))[n])
+    y = .012
+    k.push((-.060, y, .010)); things.plate(k, 1); k.pop()
+    # The dome upside down beside it, or half over the plate.
+    k.push((-.030, y + .040, -.030), (24, 30 * n, 14))
+    k.lathe([(.118, .000), (.120, .004), (.117, .012), (.112, .042), (.095, .074), (.062, .097), (.020, .106), (0, .107)], (0, 0, 0), (CHROME, CHROME, STEEL.shade(1.1))[n], sides=30, angle=60)
+    k.lathe([(0, .106), (.007, .108), (.006, .116), (.014, .124), (.013, .134), (0, .138)], (0, 0, 0), BLACK if n else CHROME, sides=12)
+    k.pop()
+    glass(k, (.150, y, -.070), "")
+    k.soft((.090, .036, .075), (.120, y + .018, .060), WHITE, (6, 40 + 30 * n, 4), puff=.7, round_=.35, rough=.012, n=8)
+    k.push((.045, y + .002, .115), (0, 12 + 20 * n, 0)); things.cutlery(k, 1); k.pop()

@@ -719,6 +719,8 @@ func _asks() -> int:
 func _kit_for(l: Residents.Life, now: int) -> int:
 	var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
 	var kit := "maid" if not l.booked.is_empty() and int(l.booked[1]) == Residents.MAID else Outfit.kit_of(l.one.title, use, l.one.pay)
+	if not l.booked.is_empty() and int(l.booked[1]) == Residents.PORTER:
+		kit = "smart"
 	return KITS.find(kit) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
 
 

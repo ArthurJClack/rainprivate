@@ -885,6 +885,10 @@ func _use() -> bool:
 		fuel.call(&"use", self)
 		return true
 	if holds != 0:
+		var bell := int(tills.call(&"near", self)) if tills != null else 0      # dinner for whoever is behind that door
+		if bell != 0:
+			tills.call(&"use", self, bell)
+			return true
 		holds = 0
 		toss = 0.0
 		return true
@@ -1006,7 +1010,8 @@ func prompt() -> String:
 	if fuel != null and int(fuel.call(&"near", self)) != 0:
 		return "LIGHT IT"
 	if holds != 0:
-		return "PUT DOWN"
+		var bell := int(tills.call(&"near", self)) if tills != null else 0
+		return String(tills.call(&"word", self, bell)) if bell != 0 else "PUT DOWN"
 	var note_ := int(purse.call(&"near", self)) if purse != null else 0
 	if note_ != 0:
 		return String(purse.call(&"word", self, note_))

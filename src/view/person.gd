@@ -1762,6 +1762,7 @@ static var HELD := {
 	"stick0": ["drumstick", [0], Transform3D()], "stick1": ["drumstick", [0], Transform3D()],
 	"bite": ["street_food", [0, 0, 1, 2, 3, 4, 5], Transform3D()],
 	"cup": ["cup", [0, 1, 0, 4, 6], Transform3D(Basis(), Vector3(0, -0.03, 0))],
+	"dinner": ["dinner_tray", [0, 1, 2], Transform3D()],
 	"umbrella": ["umbrella_open", [0, 1, 2, 3, 4, 5, 6], Transform3D()]}
 const RAINS := 0.16                # from here on umbrellas go up
 static var _shapes: Dictionary = {}
@@ -1993,6 +1994,12 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			var to := (_at[B.ARM_R] + Vector3(0.0, -0.27, -0.30)).lerp(_at[B.HEAD] + _g[B.HEAD] * Vector3(0.06, -0.07, -0.19), up)
 			_arm(1, to, Vector3(0.8, -1, 0.1))
 			_tool("bite" if g == MORE + 11 else "cup", _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.10, -0.045), Basis(Vector3.RIGHT, 0.5 * up if g == MORE + 12 else 0.0))
+		MORE + 14:                     # a tray with dinner on it
+			var tray := _at[B.HIPS] + Vector3(0.0, 0.17 + 0.006 * sin(_phase * TAU * 2.0), -0.36)
+			for side in 2:
+				var s := -1.0 if side == 0 else 1.0
+				_arm(side, tray + Vector3(s * 0.19, -0.015, 0.03), Vector3(s, -1, 0.2))
+			_tool("dinner", tray, Basis())
 		MORE + 20:                     # at a card table: both hands on the felt
 			_on_felt(0, 0.0)
 			_on_felt(1, 0.0)

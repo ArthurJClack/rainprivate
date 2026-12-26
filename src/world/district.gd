@@ -74,6 +74,7 @@ const Cards := preload("res://src/economy/cards.gd")
 const Inn := preload("res://src/economy/inn.gd")
 const Breakfast := preload("res://src/economy/breakfast.gd")
 const Maids := preload("res://src/economy/maids.gd")
+const Supper := preload("res://src/economy/supper.gd")
 const Washers := preload("res://src/economy/washers.gd")
 const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
@@ -172,7 +173,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	masks = Masks.new()
 	masks.players = players
 	to.add_child(masks)
-	var spares: Array = Loads.spares() + Bags.spares() if players.spots.data.has("blocks") else []
+	var spares: Array = Loads.spares() + Bags.spares() + Supper.spares() if players.spots.data.has("blocks") else []
 	var cargo: Array = Town.Hauls.pool() if players.spots.data.has("roads") else []
 	if Net.is_host() and Game.state != null:
 		Props.prepare()
@@ -447,6 +448,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			var breakfast := Breakfast.new()
 			breakfast.setup(inn)
 			to.add_child(breakfast)
+			var supper := Supper.new()
+			supper.setup(inn, props)
+			to.add_child(supper)
 	if vault != null and burglary != null and pockets != null and phone != null:
 		firms = Firms.new()
 		for part: String in ["vault", "burglary", "pockets", "phone"]:

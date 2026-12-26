@@ -669,7 +669,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		_out.models.append(model)
 	var s := _size(piece)
 	if s.y > 0.3:
-		var tall := 0.56 if row.has("sleep") and not row.has("stand") else s.y          # what one lies on, not the board behind it
+		var tall := 0.56 if row.has("sleep") and not row.has("stand") else float(row.get("table", s.y))          # what one lies on, not the board behind it
 		var only: Array = row.get("solid", [s.x, 0.0])         # how wide it is, where it isn't all of it
 		var mid := b * Vector3(float(only[1]), 0.0, 0.0)
 		_out.solids.append([[s.z if swap else float(only[0]), tall, float(only[0]) if swap else s.z], [snappedf((u + mid.x) * _m, 0.001), tall * 0.5, z + mid.z]])
@@ -677,6 +677,8 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		var d := b * Vector3(0.0, 0.0, s.z * 0.5 + 0.42)
 		var by := [snappedf((u + d.x) * _m, 0.01), snappedf(z + d.z, 0.01)]
 		_out.buffet = {"at": by, "face": _face({"l": "r", "r": "l", "f": "b", "b": "f"}[faces]), "way": [[by[0], -0.9]], "top": [snappedf(u * _m, 0.01), 1.0, snappedf(z, 0.01)]}
+		var free := Basis(Vector3.UP, turn * (_m if swap else 1.0)) * Vector3(0.27, 0.0, 0.16)      # where a tray fits: src/economy/supper.gd
+		_out.buffet.tray = [snappedf(u * _m + free.x, 0.001), 0.91, snappedf(z + free.z, 0.001)]
 	if row.has("drum") and _out.kind == "laundry":      # the door of a machine: src/economy/washers.gd
 		var d := b * Vector3(0.0, float(row.drum[0]), float(row.drum[1]))
 		_out.drums.append([snappedf((u + d.x) * _m, 0.01), snappedf(d.y, 0.01), snappedf(z + d.z, 0.01), snappedf(turn * (_m if swap else 1.0), 0.001)])

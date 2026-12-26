@@ -47,11 +47,13 @@ const FISTS := 15 | 4 << 4
 const HURT := 15 | 5 << 4          # down on a knee, holding where it hurts
 const MOURN := 15 | 6 << 4         # hands folded, eyes down
 const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
+const TRAY := 15 | 14 << 4         # carrying dinner
 const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const DESKS := 50                  # and from here to there desks upstairs in a shop
 const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
 const MAID := -3                   # goes from room to room in a hotel: src/economy/maids.gd says where they are
+const PORTER := -4                 # carries dinner upstairs in one: src/economy/supper.gd
 const GUEST := 99                  # has breakfast in a hotel: src/economy/breakfast.gd
 const BEDS := 100                  # places in a room from here on are beds
 
@@ -542,6 +544,11 @@ func clean(l: Life, door: int, until: float, unseen: bool) -> bool:
 	return _book(l, door, MAID, until, unseen)
 
 
+## And to carry trays in one: src/economy/supper.gd.
+func wait_on(l: Life, door: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, PORTER, until, unseen)
+
+
 ## On to the next thing in there.
 func clean_on(l: Life, way: PackedVector3Array) -> void:
 	_follow(l, way, [], [])
@@ -795,6 +802,8 @@ func _nook_of(l: Life) -> Dictionary:
 		return row.beds[int(l.nook[1]) - BEDS]
 	if int(l.nook[1]) == GUEST:
 		var here: Dictionary = inn.breakfast.place(l)
+		if here.is_empty():            # awake in their room: somebody has brought them something
+			here = inn.supper.place(l)
 		return here if not here.is_empty() else row.clerk
 	if int(l.nook[1]) >= TABLES:
 		return row.tables[(int(l.nook[1]) - TABLES) / 4].sits[(int(l.nook[1]) - TABLES) % 4]
@@ -804,6 +813,10 @@ func _nook_of(l: Life) -> Dictionary:
 		return row.guard
 	if int(l.nook[1]) == MAID and inn != null:
 		var here: Dictionary = inn.maids.place(l)
+		if not here.is_empty():
+			return here
+	if int(l.nook[1]) == PORTER and inn != null:
+		var here: Dictionary = inn.supper.place(l)
 		if not here.is_empty():
 			return here
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]

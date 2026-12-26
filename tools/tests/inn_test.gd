@@ -25,7 +25,7 @@ func _parts() -> Array:
 	for p in vault.all:
 		if p.kind == Inn.KIND and Plan.climb(p.room.of) > 0.0:
 			houses.append(p)
-	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["maid", _maid], ["seen", _maid_sees], ["breakfast", _breakfast], ["guest", _guest_sees]]
+	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["maid", _maid], ["seen", _maid_sees], ["breakfast", _breakfast], ["supper", _supper], ["guest", _guest_sees]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -440,6 +440,159 @@ func _breakfast() -> void:
 	_hour(10.5)
 	await _wait(0.3)
 	check(not eats.served(r), "until ten")
+	me.eats = 0
+
+
+## Dinner on a tray: for whoever stays there, for us, and as a way into somebody's room.
+func _supper() -> void:
+	var ups: Node = inn.supper
+	var p: Vault.Place = houses.filter(func(q: Vault.Place) -> bool: return Plan.make(q.room.of).has("buffet"))[0]
+	var r := p.room
+	_staff(p, true)
+	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(0, 0.1, 4.0))
+	_hour(17.0)
+	await _until(func() -> bool: return inside.live.has(r) and r.ready, 14.0)
+	await _full(p)
+	_staff(p, true)
+	for l in folk.lives:
+		if l.one.home == r.door and l.plan.size() > 0 and l.plan[l.k].act != Days.Act.WORK:
+			_send(l, r.door, Days.Act.HOME)
+	ups.shifts.clear()
+	ups.diners.clear()
+	ups._fed.clear()
+	(inn._state.rent as Dictionary).clear()
+	await _wait(0.7)
+	check(ups.shifts[r.door].l == null, "nobody carries anything at five")
+	_hour(19.0)
+	await _until(func() -> bool: return ups.shifts.has(r.door) and ups.shifts[r.door].l != null, 5.0)
+	var x: Object = ups.shifts.get(r.door)
+	check(x != null and x.l != null, "somebody does at seven")
+	if x == null or x.l == null:
+		return
+	var l: Residents.Life = x.l
+	check(l.at.distance_to(r.spot(r.row.buffet.at)) < 0.5, "and waits by the buffet")
+	# The whole way once.
+	me.put(r.spot([float(r.of.door), 0.1, -1.0]))
+	x.next = 0
+	await _until(func() -> bool: return x.tray >= 0, 6.0)
+	check(x.tray >= 0 and not play.props.broken(x.tray), "a tray stands there")
+	if x.tray < 0:
+		return
+	var k := int(x.orders[0][0])
+	await _wait(1.0)
+	check(play.props.place(x.tray).origin.distance_to(r.spot(r.row.buffet.tray)) < 0.12, "and keeps standing, %.2f m off" % play.props.place(x.tray).origin.distance_to(r.spot(r.row.buffet.tray)))
+	await _until(func() -> bool: return x.carries, 15.0)
+	check(x.carries and l.gesture == Residents.TRAY, "it goes up in their hands")
+	await _until(func() -> bool: return x.p == 1 and l.mode == Residents.M.OUT, 90.0)
+	check(x.p == 1 and Inn.room_at(r, l.at) < 0 and absf(l.at.y - r.at.y - float(Inn.rooms(r)[k].y)) < 0.4, "to the door of %d" % int(Inn.rooms(r)[k].no))
+	await _until(func() -> bool: return absf(play.doors.list[Inn.leaf(r, k)].goal) > 0.3, 8.0)
+	check(absf(play.doors.list[Inn.leaf(r, k)].goal) > 0.3, "which is opened")
+	await _until(func() -> bool: return ups.dish(null, r, k) >= 0, 15.0)
+	check(ups.dish(null, r, k) >= 0, "dinner is on the bed")
+	await _wait(1.0)
+	check(ups.dish(null, r, k) >= 0 and play.props.place(ups.dish(null, r, k)).origin.y > r.at.y + float(Inn.rooms(r)[k].y) + 0.4 and play.props.place(ups.dish(null, r, k)).basis.y.y > 0.9, "and stays there, the right way up")
+	await _until(func() -> bool: return x.p == 0, 15.0)
+	await _until(func() -> bool: return play.doors.locked(Inn.leaf(r, k)), 12.0)
+	check(x.p == 0 and play.doors.locked(Inn.leaf(r, k)), "they go, and the door is locked again")
+	var d: Object = ups._diner(r, k)
+	check(d != null and d.p == 2, "somebody eats")
+	if d != null:
+		d.t = 900.0
+	await _until(func() -> bool: return ups._diner(r, k) == null, 5.0)
+	var out := range(ups.first + ups.EACH, ups.first + 2 * ups.EACH).filter(func(i: int) -> bool: return play.props.moved.has(i) and play.props.place(i).origin.distance_to(play.doors.handle(Inn.leaf(r, k))) < 2.0)
+	check(ups._diner(r, k) == null and out.size() == 1 and ups.dish(null, r, k) < 0, "and what is left stands outside, %d of them" % out.size())
+	# We take the next one.
+	await _until(func() -> bool: return l.mode == Residents.M.OUT and x.p == 0, 90.0)
+	ups._fed.clear()
+	x.next = 0
+	await _until(func() -> bool: return x.tray >= 0, 6.0)
+	await _wait(0.5)
+	var tray: int = x.tray
+	await _put(r.spot(r.row.buffet.at) + Vector3.UP * 0.05)
+	await _face(play.props.place(tray).origin)
+	x.t = -60.0
+	me.holds = tray + 1
+	await _wait(0.6)
+	check(me.holds == tray + 1 and ups.brings(me), "or in our hands")
+	lines.clear()
+	await _until(func() -> bool: return x.tray < 0, 3.0)
+	x.t = -900.0
+	x.next = 1 << 40
+	var n := -1
+	for q in Inn.rooms(r).size():
+		if ups._guest(r, q) != null:
+			n = q
+	check(n >= 0, "somebody is in")
+	if n < 0:
+		return
+	await _put(_by(r, n, -0.75))
+	await _face(play.doors.handle(Inn.leaf(r, n)))
+	if ups.door_by(me, r) != n:
+		await _put(_by(r, n, 0.75))
+		await _face(play.doors.handle(Inn.leaf(r, n)))
+	check(me.prompt() == "KNOCK", "at a door with it: \"%s\"" % me.prompt())
+	var had := Wallet.has(1)
+	await _tap()
+	await _until(func() -> bool: return absf(play.doors.list[Inn.leaf(r, n)].goal) > 0.3, 6.0)
+	check(absf(play.doors.list[Inn.leaf(r, n)].goal) > 0.3 and me.holds != 0, "they open")
+	var host: Object = ups._diner(r, n)
+	check(host != null and Inn.room_at(r, host.l.at) == n, "and stand there")
+	if host == null:
+		return
+	var way: Array = r.row.beds[Inn.rooms(r)[n].bed].way
+	await _put(r.spot(way[-3]) + Vector3.UP * 0.05)
+	check(Inn.room_at(r, me.at()) == n and inn.taken(r, n) and not inn.intrudes(1, r), "nobody minds us in there")
+	me.holds = 0
+	await _until(func() -> bool: return Wallet.has(1) > had, 4.0)
+	check(Wallet.has(1) > had, "$%d for the stairs" % (Wallet.has(1) - had))
+	await _until(func() -> bool: return inn.intrudes(1, r), 14.0)
+	check(inn.intrudes(1, r), "but not for long")
+	# One of our own.
+	await _put(r.spot([float(r.of.door), 0.1, -1.0]))
+	ups.diners.clear()
+	Wallet.change(1, 2000, &"test")
+	for q in range(Inn.rooms(r).size() - 1, -1, -1):       # somebody moves out if need be
+		for o in folk.lives:
+			if inn.vacant(r, 5000) < 0 and o != l and o.one.home == r.door and inn.room_of(o) >= q:
+				o.set_meta("home", o.one.home)
+				o.one.home = folk.lives[9].one.home
+		inn._sent.clear()
+		await _wait(0.8)
+		if inn.vacant(r, 5000) >= 0:
+			break
+	var own := inn.vacant(r, 5000)
+	check(own >= 0, "a room is free")
+	if own < 0:
+		return
+	if ups.dish(null, r, own) >= 0:    # the one we brought: that was their room
+		play.props.take_away(ups.dish(null, r, own))
+	(inn._state.rent as Dictionary)[r.id] = {own: [Wallet.key_of(1), inn.until()]}
+	inn._sent.clear()
+	await _until(func() -> bool: return inn.own(1, r) == own, 3.0)
+	x.orders.clear()
+	x.t = 0.0
+	had = Wallet.has(1)
+	ups.order(1, r)
+	check(x.orders.size() == 1 and Wallet.has(1) == had - ups.price(r), "ordered for $%d" % ups.price(r))
+	ups.order(1, r)
+	check(x.orders.size() == 1, "once")
+	await _put(r.spot(r.row.beds[Inn.rooms(r)[own].bed].way[-1]) + Vector3.UP * 0.05)
+	await _until(func() -> bool: return x.p == 1 and l.mode == Residents.M.OUT, 110.0)
+	check(x.p == 1 and x.n == own, "they knock at ours")
+	await _wait(2.0)
+	check(absf(play.doors.list[Inn.leaf(r, own)].goal) < 0.3, "and wait")
+	play.doors.let(Inn.leaf(r, own), me.at())
+	await _until(func() -> bool: return ups.dish(null, r, own) >= 0, 15.0)
+	var ours: int = ups.dish(null, r, own)
+	check(ours >= 0, "in it comes")
+	if ours < 0:
+		return
+	await _until(func() -> bool: return x.p == 0, 10.0)
+	check(await _at(play.props.place(ours).origin, r.at.y + float(Inn.rooms(r)[own].y), "HAVE DINNER"), "one can have it: \"%s\"" % me.prompt())
+	me.eats = 0
+	await _tap()
+	await _until(func() -> bool: return me.eats > Clock.tick_count, 2.0)
+	check(me.eats > Clock.tick_count and ups.dish(null, r, own) < 0, "eaten")
 	me.eats = 0
 
 
