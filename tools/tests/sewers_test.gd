@@ -182,6 +182,7 @@ func _walk_it() -> void:
 ## Up again: walking into the wall under the arrow is enough.
 func _out() -> void:
 	me.put(_spot(3, 0.0))
+	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 14.0)
 	await _wait(0.6)
 	await _press(Cmd.B.USE)
 	await _until(func() -> bool: return me.mode == Body.Mode.LADDER, 1.5)
