@@ -5,6 +5,7 @@ extends RefCounted
 const Body := preload("res://src/actors/body.gd")
 const Boats := preload("res://src/world/boats.gd")
 const KEEP := 40                   # physics steps of the past
+const ASTRAY := 60.0               # m: further than anybody gets in that time, in the fastest car
 enum Zone { HEAD, CHEST, BELLY, ARM_L, ARM_R, LEG_L, LEG_R }
 const ZONES := ["head", "chest", "belly", "arm_l", "arm_r", "leg_l", "leg_r"]
 ## zone, from, to, radius; m in body space (faces -z), standing. The head goes first: it wins a tie.
@@ -64,6 +65,9 @@ func trace(from: Vector3, to: Vector3, tick: float, but: Dictionary = {}) -> Dic
 		return best
 	for id: int in _past:
 		if but.has(id):
+			continue
+		var last: Vector3 = _past[id][-1][1]      # working out where somebody was takes far longer than seeing it can't be them
+		if last.distance_squared_to(from + way * clampf((last - from).dot(way) / (len_ * len_), 0.0, 1.0)) > ASTRAY * ASTRAY:
 			continue
 		var w := when(id, tick)
 		var at := Boats.brought(w[0], tick)

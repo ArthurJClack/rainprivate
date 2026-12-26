@@ -7,6 +7,7 @@ const Graph := preload("res://src/roads/graph.gd")
 const Props := preload("res://src/props/props.gd")
 const Poles := preload("res://src/props/poles.gd")
 const Origin := preload("res://src/world/origin.gd")
+const Cost := preload("res://src/core/cost.gd")
 const Signs := preload("res://src/traffic/control.gd")
 const HEADS := [Vector3(-4.2, 5.86, 0.212), Vector3(0, 3.35, 0.372)]
 const ARROW := Vector3(-4.545, 5.51, 0.212)
@@ -23,15 +24,20 @@ const YELLOW := 1
 const GREEN := 2
 const NONE := 3
 const STEP := 0.35                 # m between lamps
-const TURNS := 4                   # frames until every post has been looked at
+const TURNS := 8                   # frames until every post has been looked at
+const REACH := 650.0               # m from which a lamp is not even a pixel any more
+const MOVED := 40.0                # m the eye goes until we ask again which posts that leaves
 
 var world: Origin
 var props: Props
 var graph: Graph
 var posts: Array = []              # [prop, node, edge, light or -1, the bend it was put down for]
+var _place: Dictionary = {}        # place in posts -> in near
 var _of: Dictionary = {}           # prop -> its place in posts
 var _turn := 0
 var _all := true
+var near: Array = []               # places in posts of those close enough: the order they are drawn in
+var _from := Vector3.INF           # world: where the eye was then
 
 
 func _ready() -> void:
@@ -49,7 +55,9 @@ func _ready() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.28, 0.28)
 	mm.mesh = quad
+	mm.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))      # or the engine works it out whenever a light changes
 	mm.instance_count = posts.size() * EACH
+	mm.visible_instance_count = 0
 	multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/render/signal.gdshader")
@@ -58,9 +66,22 @@ func _ready() -> void:
 	custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
-		for p: Array in posts:
-			p[3] = -1
-		_all = true)
+		_from = Vector3.INF)
+
+
+func _choose(at: Vector3) -> void:
+	_from = at
+	near.clear()
+	for k in posts.size():
+		var home: Vector3 = props.home[posts[k][0]].origin
+		posts[k][3] = -1
+		if Vector2(home.x - at.x, home.z - at.z).length_squared() < REACH * REACH:
+			near.append(k)
+	_place.clear()
+	for n in near.size():
+		_place[near[n]] = n
+	multimesh.visible_instance_count = near.size() * EACH
+	_all = true
 
 
 ## What a post shows: lamp | arrow << 2 | walk (0 nothing, 1 a hand, 2 somebody walking) << 3 | s left to get across << 5.
@@ -92,17 +113,22 @@ static func shows(g: Graph, n: int, edge: int, t: float) -> int:
 	return lamp | int(g.arrow(n, edge, t)) << 2 | walk << 3 | left << 5
 
 
-## Every frame, a quarter of the posts each time; all of them after the origin has moved.
-func update() -> void:
+## Every frame, a few of the posts each time; all of them after the origin has moved. eye: local.
+func update(eye: Vector3) -> void:
+	var t0 := Cost.begin()
+	var at := Vector3(eye.x + world.offset_x, 0.0, eye.z + world.offset_z)
+	if _from == Vector3.INF or at.distance_to(_from) > MOVED:
+		_choose(at)
 	var t := Clock.tick_count * Clock.DT
 	_turn = (_turn + 1) % TURNS
 	var by := 1 if _all else TURNS
-	var due: Array = range(0 if _all else _turn, posts.size(), by)
+	var due: Array = range(0 if _all else _turn, near.size(), by)
 	for i: int in props.stirring:      # a post that swings takes its lamps along
 		if _of.has(i):
-			due.append(_of[i])
+			if _place.has(_of[i]):
+				due.append(_place[_of[i]])
 	for k: int in due:
-		var p: Array = posts[k]
+		var p: Array = posts[near[k]]
 		var now := shows(graph, p[1], p[2], t)
 		if (props.moved.has(p[0]) or Game.props.has(int(p[0]) + 1)) and not _works(p[0]):
 			now = NONE
@@ -120,6 +146,7 @@ func update() -> void:
 		_lamp(n, props.spot(p[0], COUNT) * side, STAY, now >> 5 != 0)
 		multimesh.set_instance_custom_data(n, Color(float((now >> 5) + 1), 0, 0))
 	_all = false
+	Cost.end(&"signals", t0)
 
 
 ## Still on its bolts, and not bent so far that the wires are out.
@@ -137,7 +164,8 @@ func _lamp(i: int, at: Transform3D, color: Color, on: bool) -> void:
 
 ## What wet ground shows of them (Lamplight.movers): the lower head of every post that faces us.
 func lit(eye: Vector3, reach: float, out: Array) -> void:
-	for p: Array in posts:
+	for k: int in near:
+		var p: Array = posts[k]
 		var lamp: int = int(p[3]) & 3
 		if int(p[3]) < 0 or lamp == NONE:
 			continue

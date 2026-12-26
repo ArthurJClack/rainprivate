@@ -2,6 +2,7 @@ extends Node3D
 ## Draws every car: the ones close by as a CarView each, all others with one draw call a model. Child of the floating
 ## origin. Also knows where a car is drawn this frame, for whoever sits in it and for the camera.
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -29,6 +30,7 @@ const NEAR := 45.0
 const SLACK := 4.0
 const TINY := 150.0                # m from where a car is its simplest and casts no shadow
 const ROOM := 256                  # far cars of one model
+const ROUND := 8                   # frames until every parked car has been looked at
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
 
@@ -47,7 +49,9 @@ var _slots: Dictionary = {}        # car -> [model, slot, where, look, transform
 var _wrecks: Dictionary = {}       # car -> [node, its dents, which blow, lamps]: dented ones further off
 var _time := 0.0
 var _lent := 0                      # the car that has the picture of its dash on
-var _turn := 0
+var _all: Array = []               # of all cars about, for a look at some of them each frame: _due()
+var _gone := 0                     # how many of them had theirs
+var _lively: Dictionary = {}       # numbers of those that move
 var graph: Graph = null            # the roads: null where there are none
 var _humps: Humps = null
 var _rock: Dictionary = {}         # car in the traffic -> [m up, slope along, slope across, surface, when to look again]
@@ -210,11 +214,7 @@ func update(delta: float, cam: Camera3D) -> void:
 	for r: Cars.Row in cars.near_:
 		if not _shut.has(r.id) and not Models.bare(r.model) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
-	_turn += 1
-	for r: Cars.Row in cars.about.values():
-		# One that is parked far off stays where it is drawn: a look now and then will do.
-		if r.car == null and r.trip == null and (r.id + _turn) % 8 != 0 and r.vel == Vector3.ZERO and _slots.has(r.id) and (_slots[r.id][2] as Vector3) != Vector3.INF:
-			continue
+	for r: Cars.Row in _due():
 		var xf := _flat(r)
 		var d := xf.origin.distance_to(eye)
 		_feel(r, xf, d, delta)
@@ -241,20 +241,52 @@ func update(delta: float, cam: Camera3D) -> void:
 		if not cars.about.has(id):
 			(near[id] as Node).queue_free()
 			near.erase(id)
-	for id: int in _rock.keys():
-		if not cars.about.has(id):
-			_rock.erase(id)
-	for id: int in _slots.keys():
-		if not cars.about.has(id):
-			_free(id)
-	for id: int in _wrecks.keys():
-		if not cars.about.has(id):
-			_clear(id)
+	if _gone >= _all.size():           # once a round
+		for id: int in _rock.keys():
+			if not cars.about.has(id):
+				_rock.erase(id)
+		for id: int in _slots.keys():
+			if not cars.about.has(id):
+				_free(id)
+		for id: int in _wrecks.keys():
+			if not cars.about.has(id):
+				_clear(id)
 	Cost.end(&"car_view", t0)
 	if voices != null:
 		var t1 := Cost.begin()
 		_listen(delta, eye)
 		Cost.end(&"car_sound", t1)
+
+
+## Whose turn it is. Most cars are parked far off and stay where they are drawn: a look every ROUND frames will do for them, and
+## whoever is found to be on the move then gets one every frame.
+func _due() -> Array:
+	if _gone >= _all.size():
+		_all = cars.about.values()
+		_gone = 0
+	var out: Dictionary = {}
+	for r: Cars.Row in cars.near_:
+		out[r.id] = r
+	for id: int in _lively.keys():
+		var r: Cars.Row = cars.about.get(id)
+		if r == null or not _moves(r):
+			_lively.erase(id)
+		if r != null:
+			out[id] = r
+	var upto := mini(_gone + ceili(_all.size() / float(ROUND)), _all.size())
+	for n in range(_gone, upto):
+		var r: Cars.Row = _all[n]
+		if not cars.about.has(r.id):
+			continue
+		if _moves(r):
+			_lively[r.id] = true
+		out[r.id] = r
+	_gone = upto
+	return out.values()
+
+
+static func _moves(r: Cars.Row) -> bool:
+	return r.car != null or r.trip != null or r.vel != Vector3.ZERO
 
 
 ## The closest cars that make any noise get a voice, ours a full one.
@@ -451,6 +483,7 @@ func _batch(model: String) -> Dictionary:
 	var ridden := model.trim_suffix("~").ends_with("+")
 	var id := model.trim_suffix("~").trim_suffix("+")
 	m.mesh = BikeMesh.far_bike(id, ridden) if Models.bike(id) else TrailerMesh.far_trailer(id) if Models.trailer(id) else BoatMesh.far_boat(id) if Models.boat(id) else CarMesh.tiny_of(id) if tiny else CarMesh.far_of(id)
+	m.custom_aabb = EVERYWHERE
 	m.instance_count = ROOM
 	m.visible_instance_count = 0
 	m.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))

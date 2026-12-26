@@ -17,6 +17,15 @@ which things they belong to, heaviest first. Counts, not milliseconds, so it wor
 `godot --headless --path . res://tools/perf/around.tscn -- [northgate downtown hill] [secs=20]` stands in a place in the city and says what each
 system costs the main thread there. Run two builds one after the other: frames differ by a tenth from run to run, single systems by less.
 
+- What costs a frame here is draws and scripts, not triangles: on an RX 6600 XT 30% more triangles were free, 250 more draws were 10%.
+- Every material of every part of a square is a draw. `src/world/fewer_draws.gd` joins them while a square loads: `glow` into `paint`,
+  crosswalks into the road, whatever ends at 480 m into what never ends, and in far squares sidewalks into concrete and roofs into walls.
+  Streets and sidewalks are a part of their own that throws no shadow. A new material for the baker needs a thought there.
+- Props and rooftop units (`things.gd`, `rooftops_view.gd`) keep a tight box round what they draw, so a kind that is all behind us is left
+  out, of the shadows too. A `MultiMesh` with parts that move gets a huge `custom_aabb` of its own (`EVERYWHERE`) besides the node's: without
+  it the engine goes over every instance whenever one changes. Write to one only what differs from what is there.
+- What stands still is looked at in turns: a kind of props when the eye has gone 8 m, parked cars every eighth frame (`fleet._due`), traffic
+  lights within 650 m only.
 - Nothing that runs every frame may walk through `cars.about`: downtown that is 1,400 cars. Boats have a list of their own
   (`cars.boats`); looking for them among all the others cost 1 ms a frame wherever one was. `Models.bike/trailer/boat/bare/open` are one look-up.
 - A shader for something as big as the sea has no `discard`: with one a graphics card may work out what lies hidden under the city too.
