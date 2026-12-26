@@ -6,6 +6,7 @@ extends Node3D
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Head := preload("res://src/view/head_mesh.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
+const Gear := preload("res://src/view/gear.gd")
 const Body := preload("res://src/actors/body.gd")
 const Guns := preload("res://src/combat/guns.gd")
 const Ragdoll := preload("res://src/view/ragdoll.gd")
@@ -167,6 +168,15 @@ func dress(o: Dictionary) -> void:
 	if not worn.is_empty():
 		o = o.duplicate()
 		o["hung"] = worn.map(func(x: Array) -> String: return x[0])
+	var gear := Gear.of(o)
+	var cut := String(o.get("cut", "short"))
+	var locks := hat == "" and not bool(o.get("bald", false)) and Kit.count("hair", cut) > 0
+	if locks:                              # a model of their hair
+		o = o.duplicate()
+		o["hair_made"] = true
+	if not gear.is_empty():
+		o = o.duplicate()
+		o["worn"] = gear.map(func(x: Array) -> String: return x[0])
 	_mesh.mesh = _made(o)
 	_closed = 0.0
 	_mesh.skin = skel.create_skin_from_rest_transforms()
@@ -199,6 +209,30 @@ func dress(o: Dictionary) -> void:
 		n.visible = not headless
 		hold.add_child(n)
 		_over.append(n)
+	if locks:
+		var n := Kit.node("hair", cut, absi(hash(int(o.get("seed", 0)) * 11 + 5)) % Kit.count("hair", cut), {"a": Color(o.hair, 1.0)}, true, Vector2(2.6, 7.0))
+		n.visible = not headless
+		hold.add_child(n)
+		_over.append(n)
+	_packs.clear()
+	_duty.clear()
+	for x: Array in gear:
+		for b: String in Gear.bones(x[0]):
+			var on := BoneAttachment3D.new()
+			skel.add_child(on)
+			on.bone_name = b
+			var n := Gear.hang(x, o, b)
+			on.add_child(n)
+			if x[0] in Gear.NECK:
+				n.visible = not headless
+				_over.append(n)
+			elif x[0] in Gear.BACK:
+				_packs.append(n)
+			elif x[0] == "duty_belt":          # one with the pistol in it, one without
+				var empty := Gear.hang([x[0], x[1], int(x[2]) + 2], o, b)
+				on.add_child(empty)
+				_duty = [n, empty]
+	_buckled()
 	Lamplight.touch(skel)
 	cover_face(int(o.get("hides", 0)))
 	_now.resize(B.size())
@@ -225,7 +259,9 @@ var _slung: MeshInstance3D = null      # the long gun on the back
 var _slung_gun := ""
 var _slung_kit := PackedByteArray()
 static var _shared: ShaderMaterial
-var _over: Array[MeshInstance3D] = []
+var _over: Array[Node3D] = []
+var _packs: Array[Node3D] = []         # on the back: not in a seat, and not under a rifle
+var _duty: Array[Node3D] = []          # of someone in uniform: with the pistol in it, and without
 var _hides := 0
 static var _meshes: Dictionary = {}    # outfit -> mesh: whoever walks back into view doesn't get sewn again
 
@@ -360,6 +396,8 @@ func pose(delta: float, look: Dictionary) -> void:
 	hauls = int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == HAULS and mode == Body.Mode.GROUND
 	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else (0.55 if hauls else 0.0), 1.0 - exp(-11.0 * delta))
 	var asleep := mode == Body.Mode.DOWN and int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == ASLEEP
+	for n in _packs:
+		n.visible = mode != Body.Mode.RIDE and _slung_gun == "" and _slung_two == "" and not asleep
 	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else (2 if asleep else 0))
 	if mode == Body.Mode.COVER:
 		kind = Body.Mode.GROUND * 3
@@ -1282,6 +1320,13 @@ func hold(id: String, kit: PackedByteArray = PackedByteArray(), ours: bool = fal
 			m.mesh = GunMesh.of(gun, kit)
 			_held = m
 		add_child(_held)
+	_buckled()
+
+
+## The pistol is in its holster or in their hand.
+func _buckled() -> void:
+	for i in _duty.size():
+		_duty[i].visible = (i == 1) == (gun != "")
 
 
 ## The lamp under somebody else's barrel.
