@@ -20,7 +20,8 @@
   and waits on the shop's page. Without an answer they decide after a day. A new one is a row.
 - **What one can do**: posters, doing it up, insurance (`ups`).
 - **A sign** (`firms.write`, `paint`): the owner's own words over the door, in one of nine letterings and seven colors (`sign`), on every machine (`firms.signs`) and
-  in Waypoint. src/view/own_signs.gd hangs it in front of the old one, which is part of the baked house. The little signs over the sidewalk stay.
+  in Waypoint. src/view/own_signs.gd hangs it in front of the old one, which is part of the baked house, and round the ones over the sidewalk
+  and on the roof that had the old name (`of.hung` of a room says where, from `hang()` in src/bake/sign_kit.gd). Round badges only show a picture and stay.
 - **Under the counter** (`counter`, `leave`, `_deal`, `_looked`; numbers in `under`): a smuggled case in the hands, the register of one's own shop, and whoever
   works there puts it by their feet. Somebody honest won't: hire somebody else. The cases really lie there, so anybody can carry one off again. They sell
   one after the other while the shop is open, better than at the pier, and the money goes into the books, so never more a day than those take. The more cases, and the more

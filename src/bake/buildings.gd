@@ -640,7 +640,9 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		_: _stoop(at, n, w, gh, r, p, rec, trim, rooms)
 	if brand != "":
 		r.randf()                      # what used to pick the side of the blade sign: the draws after it stay the same
-		Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		var hung := Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		if not src.places.rooms.is_empty() and String((src.places.rooms[-1] as Dictionary).of.id) == String(p.id):
+			(src.places.rooms[-1] as Dictionary).of.hung = hung
 
 
 func _door(at: Vector3, n: Vector3, wide: float, tall: float, c: Color, glass: bool, p: Dictionary, rec: Dictionary, main: bool = true) -> void:

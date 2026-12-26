@@ -20,6 +20,7 @@ var m: Merge
 var n: Vector3
 var right: Vector3
 var turn: Basis
+var _full := 0.0                   # m, the last one over a door
 
 
 static func table() -> Dictionary:
@@ -70,8 +71,10 @@ func _init(merger: Merge, facing: Vector3) -> void:
 
 
 ## Everything a business hangs out. at = the middle of its front on the ground, w = half its width, gh = height of the street
-## floor, h = of the whole front.
-func hang(at: Vector3, w: float, gh: float, h: float, ground: String, id: String, b: Dictionary, use: String, seed_v: int, flat_roof: bool) -> void:
+## floor, h = of the whole front. Returns where its name can be read, from the middle of the front on the ground, for whoever wants
+## to put another one there (src/view/own_signs.gd): {board: m wide, blade: [x, foot, tall, arrow], roof: [foot, wide, size, z]}.
+func hang(at: Vector3, w: float, gh: float, h: float, ground: String, id: String, b: Dictionary, use: String, seed_v: int, flat_roof: bool) -> Dictionary:
+	var hung := {}
 	var r := RandomNumberGenerator.new()
 	r.seed = Rng.mix(seed_v, id)
 	var name_ := style_of(id, b, use)
@@ -87,12 +90,16 @@ func hang(at: Vector3, w: float, gh: float, h: float, ground: String, id: String
 		var room := w * 2.0 - 1.2
 		var size := clampf(room / maxf(_long(text, s) + 1.3, 1.0), 0.2, most)
 		_front(String(s.draw), s, at + Vector3.UP * y, text, size, room, color, board, icon, use, r)
+		hung.board = snappedf(_full, 0.01)
 	# Something that sticks out over the sidewalk.
 	var bright: bool = s.draw in ["script", "marquee", "channel", "box"]
 	var side := right * (w - 0.7) * (1.0 if r.randf() < 0.5 else -1.0)
 	if h > gh + 2.4 and (bright or r.randf() < 0.6) and use != "offices" and use != "warehouse":
 		var tall := clampf(text.length() * 0.5 + 0.7, 1.9, minf(h - gh - 0.6, 7.0))
-		match r.randi() % 5 if text.length() <= 14 else 3 + r.randi() % 2:
+		var kind := r.randi() % 5 if text.length() <= 14 else 3 + r.randi() % 2
+		if kind < 3:
+			hung.blade = [snappedf(side.dot(right), 0.01), snappedf(gh + 0.35, 0.01), snappedf(tall, 0.01), int(kind == 2)]
+		match kind:
 			0, 1: _blade(at + side + Vector3.UP * (gh + 0.35), tall, String(b.text), color, icon, String(s.draw) == "box")
 			2: _arrow(at + side + Vector3.UP * (gh + 0.35), tall, String(b.text), color, icon, signf(side.dot(right)))
 			_: _badge(at + side + Vector3.UP * (gh + 1.15), board, color, icon, bright, r.randf_range(0.42, 0.6))
@@ -100,7 +107,10 @@ func hang(at: Vector3, w: float, gh: float, h: float, ground: String, id: String
 		_badge(at + side + Vector3.UP * minf(gh + 0.1, h - 0.3), board, color, icon, bright, 0.38)
 	# And on the roof, to be seen from the highway.
 	if flat_roof and (use in ["hotel", "warehouse"] and r.randf() < 0.45 or use in ["shop", "bar", "cafe"] and h < 8.0 and r.randf() < 0.16):
-		_on_roof(at + Vector3.UP * (h + 0.9) - n * 0.9, text, s, clampf((w * 2.0 - 1.0) / maxf(_long(text, s), 1.0), 0.5, 1.7), color, use != "warehouse")
+		var size := clampf((w * 2.0 - 1.0) / maxf(_long(text, s), 1.0), 0.5, 1.7)
+		_on_roof(at + Vector3.UP * (h + 0.9) - n * 0.9, text, s, size, color, use != "warehouse")
+		hung.roof = [snappedf(h + 0.9, 0.01), snappedf(_long(text, s) * size, 0.01), snappedf(size, 0.01), -0.9]
+	return hung
 
 
 # --------------------------------------------------------------------------------------------------------- over the door
@@ -110,6 +120,7 @@ func _front(draw: String, s: Dictionary, at: Vector3, text: String, size: float,
 	var stroke := 0.06 * size
 	var pic := size * 1.25 if icon != "" and wide + size * 2.6 < room else 0.0      # room for a picture in front of the name
 	var full := wide + size * 1.1 + (pic + size * 0.4 if pic > 0.0 else 0.0)
+	_full = full
 	var mid := at + right * (full * 0.5 - size * 0.55 - wide * 0.5)      # of the name
 	var pic_at := at - right * (full * 0.5 - size * 0.55 - pic * 0.5)
 	match draw:
