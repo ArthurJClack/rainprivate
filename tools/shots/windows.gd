@@ -9,7 +9,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 ## name -> [hour, the parcel, m along its front, m before it, m over the street, m along and up on the wall one looks at]
 const SHOTS := {
 	"windows_hotel": [21.0, "2_1_w_4", 0.0, 14.0, 1.7, 1.0, 9.0],
-	"windows_hotel_close": [21.0, "2_1_w_4", 0.0, 5.0, 10.0, 1.5, 9.5],
+	"windows_hotel_close": [21.0, "2_1_w_4", 0.0, 8.0, 7.6, -1.0, 9.0],
 	"windows_offices_close": [20.0, "3_0_w_1", 7.0, 5.0, 6.6, 5.0, 7.0],
 	"windows_offices": [20.0, "3_0_w_1", -3.0, 14.0, 1.7, 2.0, 7.0],
 	"windows_offices_day": [13.0, "3_0_w_1", -3.0, 14.0, 1.7, 2.0, 7.0],

@@ -271,7 +271,12 @@ void fragment() {
 	float puddle = smoothstep(0.25, 0.6, low * smoothstep(0.0, 0.3, pools));
 	c *= 1.0 - 0.35 * puddle;
 	float white = snowed(wp, up);
-	c = mix(c, SNOW, white);
+	if (white > 0.0) {
+		// Everybody walks in the same line, and there it goes gray and flat.
+		float trodden = face || ramp || corner ? 0.0 : smoothstep(0.35, 0.65, exp(-pow((u - wide * 0.5) / 0.5, 2.0)) * 0.7 + (vnoise(wp.xz * 3.1) - 0.5) * 0.6);
+		c = mix(c, snow_at(wp, d) * mix(1.0, 0.62, trodden), white * mix(1.0, 0.75, trodden));
+		bump = mix(bump, snow_slope(wp, d) * mix(1.0, 1.6, trodden), white);
+	}
 	puddle *= 1.0 - white;
 	ALBEDO = c;
 	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * step(0.85, up) * (1.0 - white) * (0.4 + 0.9 * m.height), puddle, bump * 0.05 * (1.0 - puddle), air.w);

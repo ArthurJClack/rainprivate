@@ -65,6 +65,8 @@ static func _mesh(row: Dictionary) -> Array:
 	for p: Array in row.parts:
 		var c: Array = p[3]
 		m.box(StringName(p[0]), Merge.Class.PROPS, _vec(p[1]), Transform3D(Basis(), _vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2.ZERO)
+		if String(p[0]) == "planks":
+			m.grain(&"planks", Merge.Class.PROPS, _vec(p[1]))
 	var out: Array = []
 	for part: Dictionary in m.commit():
 		for s: Array in part.surfaces:
