@@ -81,6 +81,7 @@ func _go() -> void:
 func _plans() -> void:
 	var tall := 0
 	var more := {}                     # what shops have besides the room at the front -> how many
+	var bright := 0
 	var cuts := {}                     # and how those floors are cut up
 	Plan.prepare()
 	if not Baker.up_to_date("halloway"):
@@ -106,6 +107,7 @@ func _plans() -> void:
 		var has := []
 		for part: Dictionary in row.more:
 			has.append(part.name)
+			bright = maxi(bright, (part.lights as Array).size())
 			m.append_array(misses(row, of, part).map(func(x: String) -> String: return part.name + ": " + x))
 			if part.name != "rear" and row.kind != "home":
 				m.append_array(_stairs_to(row, row.ways[part.name]))
@@ -123,8 +125,17 @@ func _plans() -> void:
 			note("%s %s %s" % [rooms[i].id, row.kind, m])
 	note("%s, %.1f ms at most, %d homes with an upstairs" % [kinds, slow, tall])
 	check(tall > 0 and int(more.get("up", 0)) > 80 and int(more.get("down", 0)) > 80 and int(more.get("rear", 0)) > 80 and more.size() >= 5, "shops have a floor upstairs, a basement, rooms in the back, or two of them: %s" % more)
+	check(bright <= 8, "%d lamps in one of those at most, a mesh takes 8" % bright)
 	check(cuts.size() > 400, "cut up in %d ways" % cuts.size())
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
+	var many := 0
+	var hung := 0
+	for r: Dictionary in rooms:
+		if String(r.of.use) == "bar":
+			var row := Plan.make(r.of)
+			many = maxi(many, (row.lights as Array).size())
+			hung += int((row.lights as Array).any(func(l: Array) -> bool: return l.size() > 3))
+	check(hung > 0 and many <= 8, "lamps hang over the tables of %d bars, %d lights in one room at most" % [hung, many])
 	var a := Plan.make(rooms[7].of)
 	check(a == Plan.make(rooms[7].of), "the same door, the same rooms")
 	# Next to each other: the same side of a street, not 40 m apart.
@@ -676,6 +687,7 @@ func _walk(r: Rooms.Room, way: Array) -> String:
 				if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
 					doors.use(n, me.at())
 		cmd.move = Vector2.ZERO
+		await _until(func() -> bool: return me.mode != Body.Mode.AIR, 1.0)      # off the last step
 		if absf(me.at().y - to.y) > 0.55 or t >= 9.0:
 			lost = "at %s, wanted %s after %.1f s (mode %d, stance %d, vel %s)" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t, me.mode, me.stance, me.velocity]
 			break

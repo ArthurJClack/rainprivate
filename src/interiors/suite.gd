@@ -226,26 +226,30 @@ func furnish() -> void:
 
 
 func _marks() -> Dictionary:
-	var out := {"seats": seats.size()}
-	for k: String in ["boxes", "solids", "loot", "browse", "beds", "shelves", "cases", "drums"]:
+	var out := {"seats": seats.size(), "low": (_p._low as Array).size()}
+	for k: String in ["boxes", "lamps", "solids", "loot", "browse", "beds", "shelves", "cases", "drums"]:
 		out[k] = (_p._out[k] as Array).size()
 	return out
 
 
 func _back_to(had: Dictionary) -> void:
 	for k: String in had:
-		(seats if k == "seats" else _p._out[k] as Array).resize(int(had[k]))
+		(seats if k == "seats" else _p._low if k == "low" else _p._out[k] as Array).resize(int(had[k]))
 
 
 func _lamps_in(c: Dictionary) -> void:
 	var r: Array = c.r
-	_p._lamps(r[0], r[1], r[2], r[3], 2 if _area(r) > 45.0 else 1)
+	_p._lamps(r[0], r[1], r[2], r[3], 2 if _area(r) > 45.0 and cells.size() < 5 else 1)
 
 
 ## spare: how much is left out.
 func _fill(c: Dictionary, row: Dictionary, spare: int) -> void:
 	if spare > 2:
 		return
+	row = row.duplicate()
+	for k: String in ["set", "front", "walls", "middle"]:      # a basement is low
+		if row.has(k):
+			row[k] = (row[k] as Array).filter(func(p: String) -> bool: return _p._size(p).y < _p._h)
 	var r: Array = c.r
 	var mid: Array = _middle(row, r, spare)
 	var sides: Array = ["u0", "u1", "z0", "z1"]

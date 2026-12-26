@@ -40,6 +40,8 @@ const SLAB := 0.2                  # m between the ceiling and the floor upstair
 const UP_H := 2.6                  # and how high the rooms are up there
 const WELL := 4.6                  # m deep, the room with the stairs
 const IN := 0.24                   # m, the front of the building downstairs reaches up behind the wall there
+const EIGHT := 8                   # lamps a mesh takes
+const LOW := 3.4                   # m the light of a lamp over a table reaches
 const STAIRS_W := 2.24             # m wide, both flights
 const ENTRY := 1.3                 #   of which this much is floor on both levels
 const TREAD := 0.26
@@ -64,6 +66,7 @@ const STAIRS_AT := 1.8             # m into it where they begin
 static var _pieces: Dictionary = {}
 static var _kits: Dictionary = {}
 
+var _low: Array = []               # lights of the lamps that hang over tables: [x, y, z, m]
 var _r := RandomNumberGenerator.new()
 var _m := 1.0                      # -1: mirrored
 var _w := 0.0
@@ -215,6 +218,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_pal = _kits.palettes[which]
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
+	_low = []
 	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
 	if _kit.get("dim", false):
 		_out.dim = true
@@ -236,7 +240,7 @@ func _make(of: Dictionary) -> Dictionary:
 	if kind != "home":                 # there they sit on things
 		_out.browse = (_out.browse as Array).filter(func(b: Dictionary) -> bool:
 			for k in 7:                # and not behind something
-				if not _clear(lerpf(b.way[-1][0], b.at[0], k / 6.0), lerpf(b.way[-1][1], b.at[1], k / 6.0), 0.22 if k < 6 else 0.31):
+				if not _clear(lerpf(b.way[-1][0], b.at[0], k / 6.0), lerpf(b.way[-1][1], b.at[1], k / 6.0), 0.3):
 					return false
 			return true)
 	if kind == "warehouse":            # stacks of crates can wall one in
@@ -263,8 +267,30 @@ func _make(of: Dictionary) -> Dictionary:
 	return _out
 
 
+## Shades on cords low over a table or a counter: [how high, [where along it], [wide, deep]].
+func _pendant(p: Array, u: float, z: float, b: Basis, swap: bool) -> void:
+	var y := float(p[0])
+	var along: Array = p[1]
+	var wide: Array = p[2]
+	for x: float in along:
+		var at := b * Vector3(x, 0.0, 0.0)
+		var here := Vector3(u + at.x, 0.0, z + at.z)
+		var size := Vector3(float(wide[1]), 0.12, float(wide[0])) if swap else Vector3(float(wide[0]), 0.12, float(wide[1]))
+		_box("paint", Vector3(0.02, maxf(_h - y - 0.12, 0.02), 0.02), here + Vector3.UP * (_h + y + 0.12) * 0.5, [0.03, 0.03, 0.03])
+		_box("paint", size, here + Vector3.UP * (y + 0.06), _pal[3])
+		_out.lamps.append((_out.boxes as Array).size())
+		_box("glow", Vector3(size.x - 0.05, 0.02, size.z - 0.05), here + Vector3.UP * (y - 0.005), [1.0, 0.76, 0.46], 2.4)
+	var mid: Vector3 = Vector3(u, y - 0.12, z)
+	_low.append([snappedf(mid.x * _m, 0.01), snappedf(mid.y, 0.01), snappedf(mid.z, 0.01), LOW])
+
+
 ## The lamps out of all the other boxes: they can be switched off.
 func _bulbs() -> void:
+	# As many low ones as a mesh still takes, spread over the room.
+	var many := mini(_low.size(), EIGHT - (_out.lights as Array).size())
+	for k in many:
+		_out.lights.append(_low[int(float(k) * _low.size() / many)])
+	_low = []
 	var bulbs: Array = []
 	for i in range((_out.lamps as Array).size() - 1, -1, -1):
 		bulbs.append(_out.boxes[_out.lamps[i]])
@@ -588,6 +614,8 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		if swap:
 			size = Vector3(size.z, size.y, size.x)
 		_box(x[0], size, Vector3(u + at.x, at.y, z + at.z), _color(x[3], goods), float(x[4]) if x.size() > 4 else 0.0)
+	if row.has("pendant") and _kit.get("dim", false):
+		_pendant(row.pendant, u, z, b, swap)
 	var s := _size(piece)
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") and not row.has("stand") else s.y          # what one lies on, not the board behind it
@@ -1283,6 +1311,7 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 	Decor.add(_out, seed_, _color, _kits.goods[_kit.get("shelf_goods", "mixed")])
 	(_out.solids as Array).resize(had)
 	_bulbs()
+	_fewer(_out.lights)
 	var up := _out
 	_out = low
 	var at: Array = up.at
@@ -1310,6 +1339,21 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 			b.floor = int(signf(lift))
 	for k: String in ["solids", "lamps", "loot", "doors", "browse", "beds", "staff"]:
 		(_out[k] as Array).append_array(up[k])
+
+
+## No more lights than a mesh takes: the two closest to each other become one in the middle.
+func _fewer(lights: Array) -> void:
+	while lights.size() > EIGHT:
+		var best := [INF, 0, 1]
+		for i in lights.size():
+			for k in range(i + 1, lights.size()):
+				var d := Vector2(float(lights[i][0]) - float(lights[k][0]), float(lights[i][2]) - float(lights[k][2])).length()
+				if d < float(best[0]):
+					best = [d, i, k]
+		var a: Array = lights[best[1]]
+		var b: Array = lights[best[2]]
+		lights[best[1]] = [snappedf((float(a[0]) + float(b[0])) * 0.5, 0.01), maxf(a[1], b[1]), snappedf((float(a[2]) + float(b[2])) * 0.5, 0.01)]
+		lights.remove_at(best[2])
 
 
 func _over_hole(hole: Array) -> Array:
