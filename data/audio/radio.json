@@ -1,5 +1,5 @@
 {
-"_schema": "What is on the car radio (src/view/car_radio.gd, docs/systems/radio.md). stations, in the order of the dial: id, name as it shows, songs = [file in assets/audio/radio without .ogg, its length in s], voice = which of the computer's voices speaks, lines = said over the start of a song. news: true = no songs of its own but news over its bed, from `news`. likes: model -> stations its owner may have on, more often = likelier; no row = any. news: a pattern for each kind of item; {place} {weather} {hour} are filled in. always = goes round when nothing happened.",
+"_schema": "What is on the car radio (src/view/car_radio.gd, docs/systems/radio.md). stations, in the order of the dial: id, name as it shows, songs = [file in assets/audio/radio without .ogg, its length in s], voice = which of the computer's voices speaks, lines = said over the start of a song. news: true = no songs of its own but news over its bed, from `news`. likes: model -> stations its owner may have on, more often = likelier; no row = any. rooms: kind of room (data/interiors/kits.json) -> the same for the radio on its shelf. news: a pattern for each kind of item; {place} {weather} {hour} are filled in. always = goes round when nothing happened.",
 "stations": [
 	{"id": "slackwater", "name": "SLACKWATER 88.7", "voice": 0, "songs": [["low_tide", 97.2], ["dry_socks", 94.3]], "lines": [
 		"Slackwater, eighty eight seven. Nothing is moving, and that is fine.",
@@ -40,7 +40,8 @@
 	"overlook": ["timber", "kcas", "knot", "lantern"], "raijin": ["crossing", "crossing", "cold", "cold"], "sorano160": ["knot", "crossing", "cold", "slackwater"],
 	"lumen": ["slackwater", "kcas", "cold", "slackwater"], "hookline": ["timber", "timber", "knot", "kcas"], "cityworks": ["timber", "kcas", "timber", "lantern"]
 },
-"news": {
+"rooms": {"barber": ["lantern", "crossing"], "diner": ["crossing", "lantern"], "warehouse": ["cold", "crossing"], "tools": ["crossing"], "laundry": ["slackwater", "kcas"], "noodles": ["knot", "lantern"], "bar": ["crossing", "lantern", "cold"], "tattoo": ["cold", "knot"], "gym": ["cold"], "pawn": ["kcas", "crossing"], "grocer": ["kcas", "lantern"], "bakery": ["lantern", "slackwater"], "records": ["slackwater", "knot"], "cardroom": ["lantern"], "florist": ["slackwater"], "home": ["slackwater", "lantern", "crossing", "kcas"]},
+	"news": {
 	"id": ["K, Cascara. Ninety point three. It's {hour}.", "It's {hour}, and this is ninety point three, public radio for the State of Cascara."],
 	"weather": {
 		"clear": ["No rain. We checked twice. Drivers are reminded that the bright thing is the sun."],

@@ -337,6 +337,17 @@ func _folk() -> void:
 			indoors += 1
 			dry += int(Outfit.dry(Clothes.wear(l.one.id)) > 0.3)
 	check(dry > indoors * 0.8, "it rains: %d of %d put on something for it (%.2f was the first one's)" % [dry, indoors, before])
+	# Whoever stays in a room hangs the coat up, and takes it again on the way out.
+	var nook: Array = one.nook
+	var act: int = one.plan[one.k].act
+	one.nook = [one.one.home, 0]
+	one.plan[one.k].act = Residents.Days.Act.HOME
+	play.residents.settled.emit(one)
+	check(int(Clothes.kits[one.one.id]) & 0x70 == 0, "dressed for a room in there")
+	play.residents.steps_out.emit(one)
+	check(int(Clothes.kits[one.one.id]) & 0x70 == clothes._asks() and clothes._asks() != 0, "and for the rain again when they go")
+	one.nook = nook
+	one.plan[one.k].act = act
 	play.weather.turn("clear", true)
 
 

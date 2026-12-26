@@ -107,6 +107,8 @@ signal died(l: Life)                 # for good. Whoever hears it may still chan
 signal calmed(l: Life)               # they are over it and on their way again
 signal returned(l: Life, why: String)      # the same person is here again
 signal moved_in(l: Life)             # somebody new
+signal settled(l: Life)              # in a room where others see them, at the place they came for
+signal steps_out(l: Life)            # and off again, out of that room
 signal dodged(l: Life, by: int)      # had to jump out of the way of the car that person drives
 
 var players: Players
@@ -288,6 +290,8 @@ func _set_out(l: Life, was: Days.Step = null, now: bool = false) -> void:
 		s.place = l.one.home
 		s.with = -1
 	var inside := _way_out(l)
+	if not inside.is_empty():
+		steps_out.emit(l)
 	_leave_seat(l)
 	_work(l, -1)
 	if s.act == Days.Act.MEET:
@@ -441,6 +445,7 @@ func _arrive(l: Life) -> void:
 			out[l.one.id] = l
 			l.told = []
 			_rank(l)
+		settled.emit(l)
 		return
 	if Days.indoors(s.act):
 		l.mode = M.IN

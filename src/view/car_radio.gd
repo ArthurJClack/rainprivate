@@ -6,6 +6,8 @@ extends Node
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Origin := preload("res://src/world/origin.gd")
+const Interiors := preload("res://src/interiors/interiors.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const Graph := preload("res://src/roads/graph.gd")
@@ -18,6 +20,7 @@ const UNDER := -10.0               # dB less while somebody talks
 const LEAK := &"Leak"              # the bus for music through a closed door
 const LEAKS := 2                   # other cars heard at once
 const FAR := 32.0                  # m
+const ROOM := 14.0                 # m the radio of a shop carries
 const NEWS := 15.0                 # s between two items
 const OFTEN := 0.3                 # share of the drivers who have it on that loud
 const RATE := 22050
@@ -26,6 +29,9 @@ static var _table: Dictionary = {}
 var world: Origin
 var station := OFF                 # what comes out of ours, an index
 var song := ""
+var interiors: Interiors = null
+var shop: Rooms.Room = null        # whose radio we hear
+var _shelf := AudioStreamPlayer3D.new()
 var said: Array = []               # the last few things said, for tests
 var leaking: Dictionary = {}       # car -> player
 var _own := AudioStreamPlayer.new()
@@ -34,6 +40,8 @@ var _free: Array[AudioStreamPlayer3D] = []
 var _streams: Dictionary = {}      # song -> AudioStream, or null while it loads
 var _level := 0.0                  # 0 silent .. 1
 var _duck := 0.0
+var _cover := 0.0                  # 0 open sky .. 1 a bridge or a roof over us, where nothing much comes in
+var _roof := 0.0
 var _due := 0.0
 var _look := 0.0
 var _items := 0
@@ -105,6 +113,10 @@ func _ready() -> void:
 	_tune.bus = &"Music"
 	_tune.volume_db = -20.0
 	_tune.stream = _static()
+	_shelf.unit_size = 2.4
+	_shelf.max_distance = ROOM
+	_shelf.volume_db = -5.0
+	add_child(_shelf)
 	add_child(_own)
 	add_child(_tune)
 	if AudioServer.get_bus_index(LEAK) < 0:
@@ -138,6 +150,7 @@ func update(delta: float, r: Cars.Row, current: bool, near: Array, eye: Vector3,
 		if want == OFF or station != OFF:
 			_hush()
 		if want != OFF:
+			_tune.volume_db = -20.0
 			_tune.play()
 			_level = -0.25             # a moment of nothing but noise
 		station = want
@@ -151,7 +164,8 @@ func update(delta: float, r: Cars.Row, current: bool, near: Array, eye: Vector3,
 		song = p.song
 		_talk(delta, p, more)
 		_duck = move_toward(_duck, 1.0 if _speaking() else 0.0, delta * 3.0)
-		_own.volume_db = LOUD + UNDER * _duck + linear_to_db(clampf(_level, 0.0001, 1.0))
+		_cover = move_toward(_cover, _roof, delta * 1.5)
+		_own.volume_db = LOUD + UNDER * _duck - 9.0 * _cover + linear_to_db(clampf(_level, 0.0001, 1.0))
 	elif _own.playing:
 		_level = maxf(_level, 0.0) - delta * 5.0
 		_own.volume_db = LOUD + linear_to_db(clampf(_level, 0.0001, 1.0))
@@ -161,6 +175,11 @@ func update(delta: float, r: Cars.Row, current: bool, near: Array, eye: Vector3,
 	if _look <= 0.0:
 		_look = 0.25
 		_pass_by(r, near, eye)
+		_in_shops(eye)
+		_roof = 1.0 if station != OFF and r != null and _covered(r) else 0.0
+		if _cover > 0.3 and not _tune.playing and randf() < 0.45:
+			_tune.volume_db = -30.0 + 9.0 * _cover
+			_tune.play(randf() * 0.2)
 	for id: int in leaking:
 		var o: Cars.Row = null
 		for x: Cars.Row in near:
@@ -198,6 +217,48 @@ func _pass_by(own: Cars.Row, near: Array, eye: Vector3) -> void:
 			p.global_position = r.car.global_position
 			leaking[r.id] = p
 		_play(leaking[r.id], program(on(r), Clock.play_s))
+
+
+static func _covered(r: Cars.Row) -> bool:
+	if r.car == null or not r.car.is_inside_tree():
+		return false
+	var from := r.car.global_position + Vector3.UP * 2.6
+	return not r.car.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 16.0, 1)).is_empty()
+
+
+## What the radio in a room is on: whoever works there picked it, and it stays.
+static func plays(r: Rooms.Room) -> int:
+	var likes: Array = (table().rooms as Dictionary).get(r.row.get("kind", ""), [])
+	return index(likes[absi(hash(int(r.of.get("seed", 0)) * 31 + 7)) % likes.size()]) if not likes.is_empty() and r.row.has("radio") else OFF
+
+
+## The closest radio on a shelf, while somebody is there to listen to it. From the street only the bass comes through.
+func _in_shops(eye: Vector3) -> void:
+	var best: Rooms.Room = null
+	var least := ROOM
+	var from := Vector3.ZERO
+	if interiors != null:
+		for r: Rooms.Room in interiors.live:
+			if plays(r) == OFF or not interiors.lit(r):
+				continue
+			var p: Array = r.row.radio
+			var at := (interiors.live[r] as Node3D).global_transform * Vector3(p[0], p[1], p[2])
+			var d := at.distance_to(eye) - (2.0 if r == shop else 0.0)
+			if d < least:
+				least = d
+				best = r
+				from = at
+	if best != shop:
+		shop = best
+		_shelf.stop()
+	if best == null:
+		return
+	_shelf.global_position = from
+	var o := interiors.world
+	var bus := &"Music" if best.holds(Vector3(eye.x + o.offset_x, eye.y - 0.5, eye.z + o.offset_z)) else LEAK
+	if _shelf.bus != bus:
+		_shelf.bus = bus
+	_play(_shelf, program(plays(best), Clock.play_s))
 
 
 ## Puts a player where the program is. It is only moved when it has drifted off by more than anybody would accept.
