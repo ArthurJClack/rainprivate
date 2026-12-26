@@ -7,7 +7,7 @@ const Bank := preload("res://src/economy/bank.gd")
 const Players := preload("res://src/actors/players.gd")
 const Paths := "user://tests/guest_step.json"
 const OPENS := 0.75                # s in front of something before one reads what is on screen
-const OTHERS := ["TALK", "GREET", "PET", "GO THROUGH", "HOLD TO LIFT", "SEARCH", "SHOUT", "HANDS", "WALLET", "focus ", "mask ", "phone "]     # up to who happens to stand there, or shown once
+const OTHERS := ["TALK", "GREET", "PET", "GO THROUGH", "HOLD TO LIFT", "SEARCH", "SHOUT", "HANDS", "WALLET", "focus ", "mask ", "phone ", "outer Take Off"]     # up to who happens to stand there, or shown once
 
 var pid := 0
 var step := 0

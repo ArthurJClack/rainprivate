@@ -182,7 +182,7 @@ func _one(peer: int, s: Shown, who: Person, x: Array, delta: float, eye: Vector3
 		s.up += delta
 		var row: Dictionary = Fishing.table.fish[s.what]
 		var big := pow(clampf(float(x[6]) / float(row.lb[1]), 0.02, 1.0), 1.0 / 3.0)
-		end = tip + Vector3.DOWN * lerpf(2.3, 1.35, smoothstep(0.0, 0.7, s.up))
+		end = tip + Vector3.DOWN * lerpf(2.3, clampf(tip.y - hand.y - 0.75, 0.4, 1.35), smoothstep(0.0, 0.7, s.up))      # clear of the floor of a boat
 		var flap := sin(_time * 21.0) * 0.35 * exp(-s.up * 0.9) if float(row.price) > 0.0 else 0.0
 		s.fish.transform = Transform3D(Basis(Vector3.UP, _time * 0.7 + flap).scaled(Vector3.ONE * big), end)
 	_string(s.line.mesh as ImmediateMesh, tip, end, 0.0 if state == Fishing.S.FIGHT or state == Fishing.S.UP else 0.16, eye)

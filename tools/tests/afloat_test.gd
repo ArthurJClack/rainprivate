@@ -152,6 +152,9 @@ func _unit() -> Police.Unit:
 ## The patrol boat, right there.
 func _patrol(at: Vector3, yaw: float = 0.0) -> Police.Unit:
 	var u := _unit()
+	if u.row != null:                  # out on its rounds already: nobody steers two boats
+		police.cars.remove(u.row.id)
+	u.helm = null
 	police._man(u, water.boat("shearwater", at, yaw, 0))
 	u.ask = 60.0
 	u.off = false
