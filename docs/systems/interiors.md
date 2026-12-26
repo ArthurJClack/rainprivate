@@ -28,7 +28,7 @@ that are wide and deep enough have the floor above too, and most shops and offic
 
 **Online**: rooms aren't sent, everyone works out the same. The host sends what changes: doors, alarms, what is taken, dogs.
 
-**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs over guest`). Pictures: `res://tools/shots/inside.tscn` (`over_...` = upstairs from a shop, `below_...` in a basement, `rear_...` behind the back room).
+**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs over guest`). Pictures: `res://tools/shots/inside.tscn` (`over_...` = upstairs from a shop, `third_...` = the floor over that, `below_...` in a basement, `rear_...` behind the back room).
 
 **Shops** have more to break into: docs/systems/store_security.md.
 
@@ -60,9 +60,15 @@ that are wide and deep enough have the floor above too, and most shops and offic
 - `row.ways` has the way in from the front door for each. `row.staff` are the desks in there, each with its way: whoever comes to work after the counter
   is taken sits at one (`Residents.DESKS`) and walks out again. They tell strangers that this is no place for customers (`Room.behind`).
 
-Guest rooms in hotels: inn.md.
+- **A third floor**: where the building is tall enough (`Plan.floors(of)`, `THIRD` in plan.gd: two in three of those), a second flight of stairs starts
+  over the first step of the first one, so one walks back along the passage to go on up. It is a part of its own in `row.more` (`up2`), its rooms
+  come from `high` in kits.json: attics with old trunks, painters, flats, sewing rooms, grow rooms, and over a bar the room where the night's
+  money is counted. The baker cuts `of.top` where there is only one floor. `row.more[].rooms` = what each room is and where.
+  Both rows of windows over the shop show what is behind them (`row.over`, one list a floor).
 
-**Not yet**: more floors in warehouses and houses that aren't apartments; a third floor. Basements that lead to the one next door: tunnels.md.
+Guest rooms in hotels, 201 and up, and 301 and up where there is a third floor: inn.md.
+
+**Not yet**: more floors in warehouses and houses that aren't apartments. Basements that lead to the one next door: tunnels.md.
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.

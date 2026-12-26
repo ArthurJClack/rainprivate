@@ -196,7 +196,7 @@ func _light() -> void:
 		for m: Dictionary in here.more:                  # they only matter to whoever is on the way there or past that
 			var on := keep.has(r) and _in(r, eye)
 			match String(m.of.name):
-				"up": on = on and l.y > 2.2
+				"up", "up2": on = on and l.y > float(m.of.at[2]) - 1.0 and l.y < float(m.of.at[3]) + 1.5
 				"down": on = (on or _next_door(r, eye)) and l.y < 1.0
 				"rear": on = on and l.z < -float(r.row.size[2]) + 2.0 and l.y > 0.0
 			_lamps(r, m.lamps, m.of.lights, on)

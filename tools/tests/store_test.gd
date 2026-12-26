@@ -506,6 +506,7 @@ func _shelves() -> void:
 	var l := _staff(p, true, 7)
 	l.one.traits.brave = 0.3
 	l.one.traits.honest = 0.9
+	play.minds._calls.clear()                   # about the safe we blew up a moment ago
 	play.police.amnesty()
 	await _until(func() -> bool: return vault.is_open(p) and vault.holdup.stores[p.i].clerk != null, 5.0)
 	var list: Array = p.room.row.shelves
@@ -537,6 +538,7 @@ func _shelves() -> void:
 		var x: Vault.Basket = vault._baskets[1]
 		x.list[0][1] = 45
 		play.minds._calls.clear()               # whoever is still on the phone about the charge has no hand free
+		play.police.amnesty()
 		x.eyes = {l: 0.8} if seen else {}
 		await _put(p.room.spot([float(p.room.of.door), 2.5]))
 		await _wait(0.6)

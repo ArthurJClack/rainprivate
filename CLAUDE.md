@@ -64,7 +64,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 2.4 shop cameras, city domes, plate readers, a bandana (docs/systems/cameras.md; test `cameras`).
 2.22 cameras that can be broken, readers one can be too fast for, a plate flipper, pictures of what sees us, the crew's body cams (docs/systems/cameras.md; tests `cameras`, `phone`; `cameras.reads(c, r)`, `feeds.gd`, layers bit 17 and 18 are its).
 2.5 key cloners, relay boxes, trackers, a garage that buys cars, a car of your own (docs/systems/theft.md; test `theft`).
-2.6 rooms behind every front door, a second floor in bigger homes, and basements, back rooms or a floor upstairs in shops, each cut up its own way, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`; `Plan.climb(of)`, `Plan.extras`, src/interiors/suite.gd).
+2.6 rooms behind every front door, a second floor in bigger homes, and basements, back rooms or one or two floors upstairs in shops, each cut up its own way, burglary, alarms, pawn shops (docs/systems/interiors.md; test `interiors`; `Plan.climb(of)`, `Plan.floors(of)`, `Plan.extras`, src/interiors/suite.gd).
 2.7 clothing: ten layers, wardrobe, shops, rain, blood, what witnesses say (docs/systems/clothing.md; test `clothing`; `Clothes.look(id)` / `says(id)`).
 2.8 the phone (P): maps, texts and calls, a bank, a marketplace, a feed, a scanner (docs/systems/phone.md; test `phone`; a new app = a folder and a row).
 2.9 population 3,000 with a thread that thinks for them, tempers, fights, armed civilians, filming, panic, gossip (docs/systems/residents.md, tempers.md; tests `pop2k`, `tempers`).

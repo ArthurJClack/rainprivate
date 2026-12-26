@@ -53,7 +53,7 @@ func _by(r: Rooms.Room, k: int, into: float) -> Vector3:
 	var d: Object = play.doors.list[Inn.leaf(r, k)]
 	var h: Vector3 = play.doors.handle(Inn.leaf(r, k))
 	var out := Basis(Vector3.UP, d.yaw) * Vector3(0, 0, into)
-	return Vector3(h.x, r.at.y + float(r.row.climb), h.z) + out + (d.at - h) * Vector3(0.3, 0, 0.3) + Vector3.UP * 0.05
+	return Vector3(h.x, r.at.y + float(Inn.rooms(r)[k].y), h.z) + out + (d.at - h) * Vector3(0.3, 0, 0.3) + Vector3.UP * 0.05
 
 
 func _desk(p: Vault.Place) -> void:
@@ -166,7 +166,7 @@ func _rent() -> void:
 	check(play.doors.locked(leaf), "it falls shut and locks")
 	# Well again.
 	Clothes.soiled[Players.id_of(1)] = PackedFloat32Array([0.5, 0.6, 0.7, 0.4, 0.5])
-	var up := r.at.y + float(r.row.climb)
+	var up := r.at.y + float(Inn.rooms(r)[k].y)
 	check(await _at(inn.where(p, Inn.W.BATH, k), up, "WASH UP"), "the bath: \"%s\"" % me.prompt())
 	await _tap()
 	await _until(func() -> bool: return notes.has("CLEAN AGAIN"), 2.0)
@@ -265,7 +265,7 @@ func _thief() -> void:
 		if x[3] == "suitcase" and Inn.room_at(r, r.spot([x[0], x[1], x[2]])) == k:
 			bags = i
 	var at: Array = r.row.loot[bags]
-	check(await _at(r.spot([at[0], at[1], at[2]]), r.at.y + float(r.row.climb), "SEARCH"), "a suitcase: \"%s\"" % me.prompt())
+	check(await _at(r.spot([at[0], at[1], at[2]]), r.at.y + float(Inn.rooms(r)[k].y), "SEARCH"), "a suitcase: \"%s\"" % me.prompt())
 	notes.clear()
 	await _hold(0.2)
 	await _until(func() -> bool: return burg.state(r).taken & (1 << bags) != 0, 8.0)
