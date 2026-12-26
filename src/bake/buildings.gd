@@ -19,6 +19,7 @@ const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
+const Rng := preload("res://src/core/rng.gd")
 const Windows := preload("res://src/render/window_rooms.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
@@ -54,6 +55,7 @@ var _passage: Array = []             # the one behind the rooms being built: [x,
 var _lives := 0                    # who is behind the windows of the building being built: Windows.program()
 var _glassy: Array = []            # its walls with windows: [Merge, where they begin in it]
 var _late_row := false             # leave that row out for now
+var _mouths: Array = []             # sides of the building with a tunnel below the pavement: 1 = right, 3 = left
 var _over: Dictionary = {}         # the row of windows over the front being built, if its rooms are real too
 var _late: Array = []              # what is painted behind the panes of planned rooms, and the windows over them: known once they are planned
 var _dressed: Array = []          # what scenes.gd needs to know about every building
@@ -240,7 +242,7 @@ func _holes_in(p: Dictionary) -> Array[Rect2]:
 	if full:
 		var all := Rect2(float(p.xs[0]), float(p.z0), float(p.xs[-1]) - float(p.xs[0]), float(p.z1) - float(p.z0))
 		for h: Array in src.holes:
-			if all.intersects(h[0]):
+			if all.intersects(h[0]) and h.size() < 3:          # a third one: the paving stays
 				out.append(h[0])
 	return out
 
@@ -393,7 +395,7 @@ static func _behind(p: Dictionary, body: Dictionary) -> Dictionary:
 	out.h = snappedf(minf(float(_styles[p.style].ground_h) - float(out.up) - 0.15, 4.2 if p.use == "warehouse" else 3.4), 0.01)
 	if float(out.w) < 4.6 or float(out.deep) < 4.8:
 		return {}
-	if int(p.floors) > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
+	if int(p.floors) > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices", "hotel"]:
 		out.top = snappedf(_tall(p) - float(out.up), 0.01)
 	if p.use != "apartments" and float(out.up) == 0.0 and float(out.deep) >= 8.5 and float(body.deep) - float(out.deep) > 2.0:
 		var side := 1.0 if (int(p.seed) >> 3) % 2 == 0 else -1.0
@@ -439,6 +441,7 @@ static func _more_of(source: MapSource, p: Dictionary, body: Dictionary, rooms: 
 		if _hidden(source, _rect(p, body, [-side, side, -x, -float(rooms.deep)])):
 			from = x
 			break
+	p.pit = from                       # where a basement could begin, for `_tunnels`
 	return Plan.extras({"seed": p.seed, "use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.get("top", 0.0)}, float(body.deep) - 0.2 - float(rooms.deep), float(hall[0]) if not hall.is_empty() else INF, from)
 
 
@@ -480,6 +483,7 @@ static func _tall(p: Dictionary) -> float:
 static func holes(source: MapSource) -> Array:
 	_load()
 	var out: Array = []
+	var shops: Array = []
 	for p: Dictionary in source.parcels:
 		if p.use == "parking" or p.use in Service.USES:
 			continue
@@ -499,6 +503,8 @@ static func holes(source: MapSource) -> Array:
 			if p.more.has("rear"):
 				var r_: Array = p.more.rear
 				out.append([_rect(p, body, [r_[0], r_[1], -float(b.deep), -float(b.deep) - float(r_[2])]), float(p.y)])
+			if p.has("pit"):
+				shops.append({"p": p, "body": body, "w": float(b.w), "deep": float(b.deep), "front": front, "z": z, "side": side, "back": front - side * float(b.deep)})
 		if not hall.is_empty():
 			var from := float(b.deep) if not b.is_empty() else float(_rooms[p.inside].size[2])
 			var wide := Plan.PASS + Plan.WALL * 2.0
@@ -508,7 +514,46 @@ static func holes(source: MapSource) -> Array:
 			for c: Array in [[from, turn, minf(float(hall[2]), 0.0) * 0.5], [from + turn, float(hall[1]) - turn, minf(float(hall[2]), 0.0)]]:
 				if float(c[1]) > 0.01:
 					out.append([Rect2(front + float(c[0]) if side < 0.0 else front - float(c[0]) - float(c[1]), zh, float(c[1]), wide), float(p.y) + float(c[2])])
+	_tunnels(source, shops, out)
 	return out
+
+
+## Basements of neighbors that somebody has joined below the pavement: two shops side by side whose fronts look the same way, on the same
+## level. Each gets `links` = [{x: which side, z: how far back, to: id of the other, half: m to the middle between them, door: is
+## the door on this side, knob: from which side it opens without a key}]. Where only one has a basement the other may get one too.
+static func _tunnels(source: MapSource, shops: Array, out: Array) -> void:
+	for i in shops.size():
+		for k in range(i + 1, shops.size()):
+			var a: Dictionary = shops[i]
+			var b: Dictionary = shops[k]
+			var gap := absf(float(a.z) - float(b.z)) - (float(a.w) + float(b.w)) * 0.5
+			var off := absf(float(a.back) - float(b.back))
+			if a.side != b.side or gap < 0.0 or gap > 6.0 or off > 1.05 or absf(float(a.p.y) - float(b.p.y)) > 0.02:
+				continue
+			var two: Array = [a, b]
+			var have := two.filter(func(s: Dictionary) -> bool: return (s.p.more as Dictionary).has("below")).size()
+			var dice := posmod(Rng.mix(int(a.p.seed) ^ int(b.p.seed), "tunnel"), 1000)
+			if dice >= int([320, 600, 900][have]) or not two.all(func(s: Dictionary) -> bool:
+				return ((s.p.more as Dictionary).has("below") or not ((s.p.more as Dictionary).has("up") and (s.p.more as Dictionary).has("rear"))) \
+						and float(s.w) >= Plan._flight(Plan.DOWN) + Plan.FOOT * 2.0 + 3.3 and float(s.deep) - float(s.p.pit) >= 7.1 + off):
+				continue
+			# In both the passage at the back runs from wall to wall. The one that reaches less far back says where.
+			var x := maxf(float(a.back) * float(a.side), float(b.back) * float(b.side)) * float(a.side) + float(a.side) * Plan.TUNNEL_AT
+			var z := (float(a.z) + float(b.z)) * 0.5 + signf(float(b.z) - float(a.z)) * (float(a.w) - float(b.w)) * 0.25
+			var under := _paved(source, x, z)
+			var hole := Rect2(x - 0.8, z - gap * 0.5, 1.6, gap)
+			# Its roof has to stay under the pavement, which may lie lower back there than the street. In a crack between two walls nobody looks.
+			if is_nan(under) or under - float(a.p.y) < (-0.42 if gap > 0.5 else -1.2) or not _hidden(source, hole):
+				continue
+			out.append([hole, float(a.p.y) - Plan.DOWN, true])
+			for s: Dictionary in two:
+				var more: Dictionary = s.p.more
+				if not more.has("below"):
+					more.below = Plan.DOWN
+					more.below_from = s.p.pit
+					out.append([_rect(s.p, s.body, [float(s.w) * -0.5, float(s.w) * 0.5, -float(s.p.pit), -float(s.deep)]), float(s.p.y) - Plan.DOWN])
+				(more.get_or_add("links", []) as Array).append({"x": signf(float(s.z) - z) * float(s.side), "z": snappedf(float(s.side) * (x - float(s.front)), 0.01), "to": (b if s == a else a).p.id,
+					"half": snappedf(gap * 0.5, 0.001), "door": s == a, "knob": 1.0 if dice % 2 == 0 else -1.0})
 
 
 func _lot(p: Dictionary) -> void:
@@ -556,15 +601,17 @@ func _lot(p: Dictionary) -> void:
 		var more: Dictionary = p.get("more", {})       # worked out when the ground was shaped
 		if Plan.has_more(p.use) and not more.has("up"):
 			rooms.erase("top")
-		for k: String in ["below", "below_from", "rear"]:
+		for k: String in ["below", "below_from", "rear", "links"]:
 			if more.has(k):
 				rooms[k] = more[k]
 	_lives = Windows.program(p.use, String(_sign_of(p.brand).get("text", "")) if p.brand != "" else "", String(s.windows) == "loft")
 	_over = {}
 	_glassy.clear()
 	_late_row = full and rooms.has("top") and h1 > gh + 0.1
+	_mouths = (rooms.get("links", []) as Array).map(func(l: Dictionary) -> int: return 1 if float(l.x) > 0.0 else 3)
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	_late_row = false
+	_mouths = []
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
 		_volume(mid + Vector3.UP * h1, n, w - inset, deep * 0.5 - inset, h - h1, 0.0, 0.0, tint, s, seed_v + 1.0, [true, true])
@@ -623,7 +670,7 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 			_wall_with_door(at, d, along, [[base, gh, "", 0.0, tint], [gh, h, layout if windows else "", gh, tint if windows else tint.darkened(0.08)]], wall, seed_v, float(gap[0]), float(gap[1]))
 			continue
 		if gh > 0.0:
-			_wall(at, d, along, base, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
+			_wall(at, d, along, base if not _mouths.has(k) else -0.5, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
 		if windows and k == 0 and _late_row:
 			var up := gh + float((_layouts[layout] as Array)[1])
 			_over = {"m": _m, "at": at, "n": d, "w": along, "y0": gh, "y1": up, "tint": tint, "wall": wall, "seed": seed_v, "layout": layout, "lives": _lives}
@@ -971,7 +1018,7 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	if rooms.has("top") and Plan.goes_up(p.use, rec.get("name", "")):               # there may be a floor upstairs
 		room.of.top = rooms.top
-	for k: String in ["below", "below_from", "rear"]:
+	for k: String in ["below", "below_from", "rear", "links"]:
 		if rooms.has(k) and Plan.goes_up(p.use, rec.get("name", "")):
 			room.of[k] = rooms[k]
 	if leaf == "glass_door" and p.use != "office":
@@ -1010,6 +1057,12 @@ func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint
 ## The doors between the rooms: the plans are worked out on every core, then hung in the order of the lots.
 func _inner_doors() -> void:
 	Plan.prepare()
+	var by := {}
+	for room: Dictionary in _planned:
+		by[room.id] = room.of
+	for of: Dictionary in by.values():     # a tunnel needs two ends: a jail has no basement
+		if of.has("links"):
+			of.links = (of.links as Array).filter(func(l: Dictionary) -> bool: return (by.get(l.to, {}) as Dictionary).has("links"))
 	var made: Array = []
 	made.resize(_planned.size())
 	var looks: Array = made.duplicate()
@@ -1033,7 +1086,7 @@ func _inner_doors() -> void:
 		room.inner = (made[i] as Array).size()
 		for d: Array in made[i]:
 			var q := (xf * Vector3(d[1], float(d[4]) if d.size() > 4 else 0.0, d[2])).snappedf(0.001)
-			src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(float(room.yaw) + float(d[3]), 0.0001), "locked": false})
+			src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(float(room.yaw) + float(d[3]), 0.0001), "locked": d[0] == "cellar_door"})
 
 
 ## What one sees of planned rooms from the other side of the street: this kind of shop, in its colors, with the counter on its side, and

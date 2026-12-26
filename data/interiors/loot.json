@@ -12,5 +12,6 @@
 	"mail": {"name": "MAILBOXES", "s": 3.0, "loud": 0.2, "finds": [[4, "", 0, 0], [3, "PARCEL", 20, 160], [1, "cash", 20, 60]]},
 	"safe": {"name": "SAFE", "s": 14.0, "loud": 0.3, "finds": [[3, "cash", 300, 1400], [1, "BEARER BONDS", 500, 1800], [1, "GEMS", 400, 1600]]},
 	"table": {"name": "TABLE", "s": 1.2, "loud": 0.03, "finds": [[4, "", 0, 0], [3, "cash", 3, 40], [2, "PHONE", 40, 180], [1, "WATCH", 60, 380]]},
-	"tools": {"name": "TOOLS", "s": 2.4, "loud": 0.2, "finds": [[1, "", 0, 0], [3, "POWER DRILL", 40, 130], [2, "SOCKET SET", 30, 110]]}
+	"tools": {"name": "TOOLS", "s": 2.4, "loud": 0.2, "finds": [[1, "", 0, 0], [3, "POWER DRILL", 40, 130], [2, "SOCKET SET", 30, 110]]},
+	"suitcase": {"name": "SUITCASE", "s": 3.0, "loud": 0.07, "finds": [[1, "", 0, 0], [3, "cash", 40, 380], [2, "CAMERA", 80, 360], [2, "WATCH", 60, 380], [2, "PASSPORT", 120, 300], [1, "JEWELRY BOX", 120, 520], [1, "PILLS", 15, 60]]}
 }

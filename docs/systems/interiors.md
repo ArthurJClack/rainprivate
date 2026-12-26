@@ -60,7 +60,9 @@ that are wide and deep enough have the floor above too, and most shops and offic
 - `row.ways` has the way in from the front door for each. `row.staff` are the desks in there, each with its way: whoever comes to work after the counter
   is taken sits at one (`Residents.DESKS`) and walks out again. They tell strangers that this is no place for customers (`Room.behind`).
 
-**Not yet**: more floors in hotels, warehouses and houses that aren't apartments; a third floor; basements that are linked.
+Guest rooms in hotels: inn.md.
+
+**Not yet**: more floors in warehouses and houses that aren't apartments; a third floor. Basements that lead to the one next door: tunnels.md.
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.

@@ -244,7 +244,7 @@ func _light() -> void:
 	var close: Array = []
 	for r: Rooms.Room in _shown:
 		for m: Dictionary in _shown[r].more:             # there is nothing of it to be seen from outside
-			(m.mesh as Node3D).visible = _in(r, eye)
+			(m.mesh as Node3D).visible = _in(r, eye) or m.of.name == "down" and _next_door(r, eye)
 		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
 		var d := _off(r, eye) if (_shown[r].more as Array).is_empty() or not _in(r, eye) else 0.0
@@ -262,7 +262,7 @@ func _light() -> void:
 			var on := keep.has(r) and _in(r, eye)
 			match String(m.of.name):
 				"up": on = on and l.y > 2.2
-				"down": on = on and l.y < 1.0
+				"down": on = (on or _next_door(r, eye)) and l.y < 1.0
 				"rear": on = on and l.z < -float(r.row.size[2]) + 2.0 and l.y > 0.0
 			_lamps(r, m.lamps, m.of.lights, on)
 
@@ -279,7 +279,17 @@ func hides(at: Vector3) -> bool:
 	return false
 
 
+## Below, in a house whose basement leads to this one?
+static func _next_door(r: Rooms.Room, eye: Vector3) -> bool:
+	if not r.of.has("links") or eye.y > r.at.y - 0.4 or eye.y < r.at.y - 1.0 - float(r.of.below):
+		return false
+	var l := r.spot_of(eye)
+	return absf(l.z - float(r.of.links[0].z)) < 13.0 and (r.of.links as Array).any(func(k: Dictionary) -> bool: return l.x * float(k.x) > 0.0 and absf(l.x) < float(r.row.size[0]) * 0.5 + 25.0)
+
+
 static func _in(r: Rooms.Room, eye: Vector3) -> bool:
+	if not r.mouth(eye).is_empty():
+		return true
 	var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
 	var deep := float(r.row.size[2]) + (float(r.of.rear[2]) if r.of.has("rear") else 0.0)
 	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -deep - 0.5 and l.y > -1.0 - float(r.of.get("below", 0.0)) and l.y < float(r.row.get("top", r.row.size[1])) + 0.5

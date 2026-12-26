@@ -1,0 +1,395 @@
+extends "res://tools/tests/store_test.gd"
+## Rooms for the night (src/economy/inn.gd), on the waterfront: what is upstairs, a key from the desk, a bed and a bath, a door
+## that locks behind one, somebody else's room and suitcase, the card behind the desk, people asleep in their own beds, the next
+## morning, and a guest who does the same. `-- only <part ...>`.
+
+const Inn := preload("res://src/economy/inn.gd")
+const Plan := preload("res://src/interiors/plan.gd")
+const Players := preload("res://src/actors/players.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
+
+var inn: Inn
+var houses: Array = []             # Vault.Place with guest rooms
+
+
+func _title() -> String:
+	return "INN"
+
+
+func _cheap() -> void:
+	check(Cost.avg(&"inn") < 0.05, "they cost %.3f ms a tick, %.3f at most" % [Cost.avg(&"inn"), Cost.peak(&"inn")])
+
+
+func _parts() -> Array:
+	inn = play.inn
+	for p in vault.all:
+		if p.kind == Inn.KIND and Plan.climb(p.room.of) > 0.0:
+			houses.append(p)
+	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["guest", _guest_sees]]
+
+
+# ------------------------------------------------------------------------------------------------------------------- help
+## In the lobby, the house loaded, nobody after us.
+func _before(p: Vault.Place, hour: float, staffed: bool) -> void:
+	_hour(hour)
+	me.put(p.room.spot([float(p.room.of.door), 0.1, -1.0]))
+	await _until(func() -> bool: return p.room.ready and Streamer.running() and play.players._stands(me), 14.0)
+	_staff(p, staffed)
+	play.police.amnesty()
+	if burg.state(p.room) != null:
+		burg.state(p.room).alarm = A.OFF
+	(inn._state.rent as Dictionary).clear()
+	(inn._state.cards as Dictionary).clear()
+	inn._sent.clear()
+	await _until(func() -> bool: return inn.full.has(p.room.door), 3.0)
+	await _until(func() -> bool: return range(Inn.rooms(p.room).size()).all(func(k: int) -> bool: return absf(play.doors.list[Inn.leaf(p.room, k)].angle) < 0.02), 6.0)      # shut since the last part
+	await _wait(0.6)
+	notes.clear()
+	lines.clear()
+
+
+## By the door of a room: that far into it (in the hall: below 0), looking at the door or past it.
+func _by(r: Rooms.Room, k: int, into: float) -> Vector3:
+	var d: Object = play.doors.list[Inn.leaf(r, k)]
+	var h: Vector3 = play.doors.handle(Inn.leaf(r, k))
+	var out := Basis(Vector3.UP, d.yaw) * Vector3(0, 0, into)
+	return Vector3(h.x, r.at.y + float(r.row.climb), h.z) + out + (d.at - h) * Vector3(0.3, 0, 0.3) + Vector3.UP * 0.05
+
+
+func _desk(p: Vault.Place) -> void:
+	var reg: Array = p.room.row.register
+	await _put(p.room.spot([reg[0], 0.0, float(p.room.row.back_at) + 2.6]))
+	var s := signf(float(reg[0]))
+	for far: float in [0.9, 1.1, 1.3]:
+		await _put(p.room.spot([float(reg[0]) - s * far, 0.0, reg[2]]))
+		await _face(p.room.spot(reg))
+		if me.prompt().begins_with("A ROOM"):
+			return
+
+
+## One where nobody of the town stays, and one where somebody does.
+func _one(p: Vault.Place, full: bool) -> int:
+	for k in Inn.rooms(p.room).size():
+		if inn.taken(p.room, k) == full:
+			return k
+	return -1
+
+
+## Stands somewhere free by that thing in a room and looks at it. false: no prompt there that starts like this.
+func _at(at: Vector3, floor_: float, starts: String) -> bool:
+	for far: float in [0.8, 0.6, 1.0]:
+		for a in 12:
+			var q := Vector3(at.x, floor_ + 0.05, at.z) + Basis(Vector3.UP, a * TAU / 12.0) * Vector3(0, 0, far)
+			var r := inside.at(q)
+			if r == null or Inn.room_at(r, q) != Inn.room_at(r, Vector3(at.x, floor_ + 0.05, at.z)):
+				continue
+			me.put(q)
+			await _wait(0.15)
+			if Vector2(me.at().x - q.x, me.at().z - q.z).length() > 0.25 or absf(me.at().y - q.y) > 0.25:
+				continue
+			await _face(at)
+			if me.prompt().begins_with(starts):
+				return true
+	return false
+
+
+## With a key: once for the lock, once for the door.
+func _opens(leaf: int) -> void:
+	for i in 3:
+		if absf(play.doors.list[leaf].goal) < 0.3:
+			await _tap()
+			await _wait(0.5)
+
+
+func _hold(s: float) -> void:
+	cmd.buttons = Cmd.B.USE
+	await _wait(s)
+	cmd.buttons = 0
+	await _wait(0.2)
+
+
+# ------------------------------------------------------------------------------------------------------------------ parts
+func _where() -> void:
+	check(houses.size() >= 2, "%d hotels have rooms upstairs" % houses.size())
+	var seen: Dictionary = {}
+	for p: Vault.Place in houses:
+		var row := Plan.make(p.room.of)
+		seen[(row.inn as Array).size()] = true
+		check((row.inn as Array).size() >= 2 and (row.inn as Array).all(func(q: Dictionary) -> bool: return int(q.door) >= 0 and int(q.bed) < (row.beds as Array).size()), "%s: %d, each with a door and a bed" % [p.room.of.name, (row.inn as Array).size()])
+		check(row.loot.filter(func(l: Array) -> bool: return l[3] == "suitcase").size() == (row.inn as Array).size(), "and a rack for a suitcase")
+	var p: Vault.Place = houses[0]
+	await _before(p, 14.0, true)
+	for k in Inn.rooms(p.room).size():
+		check(play.doors.locked(Inn.leaf(p.room, k)), "room %d is locked" % int(Inn.rooms(p.room)[k].no))
+		check(Inn.room_at(p.room, _by(p.room, k, 0.8)) == k and Inn.room_at(p.room, _by(p.room, k, -0.7)) < 0, "and is where its door is")
+
+
+func _rent() -> void:
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	await _before(p, 14.0, true)
+	Wallet.change(1, -Wallet.has(1), &"test")
+	Wallet.change(1, 30, &"test")
+	# Whoever lives there has a room already: send them off, so there is one.
+	await _empty(p)
+	await _desk(p)
+	check(me.prompt().begins_with("A ROOM FOR $"), "at the desk: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return not notes.is_empty(), 2.0)
+	check(notes.has("NOT ENOUGH CASH") and inn.own(1, r) < 0, "$30 is not enough")
+	Wallet.change(1, 900, &"test")
+	notes.clear()
+	var had := Wallet.has(1)
+	await _tap()
+	await _until(func() -> bool: return inn.own(1, r) >= 0, 2.0)
+	var k := inn.own(1, r)
+	check(k >= 0 and had - Wallet.has(1) == inn.price(r, k), "a room for $%d %s" % [had - Wallet.has(1), notes])
+	if k < 0:
+		return
+	check(not me.prompt().begins_with("A ROOM"), "one is enough: \"%s\"" % me.prompt())
+	var leaf := Inn.leaf(r, k)
+	var other := (k + 1) % Inn.rooms(r).size()
+	await _put(_by(r, other, -0.7))
+	await _face(play.doors.handle(Inn.leaf(r, other)))
+	await _tap()
+	await _wait(0.5)
+	check(play.doors.locked(Inn.leaf(r, other)), "the key doesn't fit next door")
+	await _put(_by(r, k, -0.7))
+	await _face(play.doors.handle(leaf))
+	note("before our door: %s" % me.prompt())
+	check(me.latch.has(leaf), "the key is for it")
+	await _opens(leaf)
+	check(absf(play.doors.list[leaf].goal) > 0.3, "ours opens with it")
+	await _put(_by(r, k, 0.9))
+	check(inside.at(me.at()) == r and Inn.room_at(r, me.at()) == k, "and we are in")
+	await _until(func() -> bool: return absf(play.doors.list[leaf].goal) < 0.1 and play.doors.locked(leaf), 12.0)
+	check(play.doors.locked(leaf), "it falls shut and locks")
+	# Well again.
+	Clothes.soiled[Players.id_of(1)] = PackedFloat32Array([0.5, 0.6, 0.7, 0.4, 0.5])
+	var up := r.at.y + float(r.row.climb)
+	check(await _at(inn.where(p, Inn.W.BATH, k), up, "WASH UP"), "the bath: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return notes.has("CLEAN AGAIN"), 2.0)
+	var s: PackedFloat32Array = Clothes.soiled.get(Players.id_of(1), PackedFloat32Array([0, 0, 0, 0, 0]))
+	check(s[2] < 0.01 and s[4] < 0.01 and absf(s[3] - 0.4) < 0.05, "takes off blood and dye, and mends nothing %s" % [s])
+	check(await _at(inn.where(p, Inn.W.BED, k), up, "REST"), "the bed: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return notes.has("RESTED"), 2.0)
+	check(notes.has("RESTED"), "makes one well")
+	# Out needs no key.
+	await _put(_by(r, k, 0.6))
+	await _face(play.doors.handle(leaf))
+	check(me.prompt().begins_with("OPEN"), "from inside it just opens: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return absf(play.doors.list[leaf].goal) > 0.3, 2.0)
+	check(absf(play.doors.list[leaf].goal) > 0.3, "and out")
+
+
+## Nobody of the town stays in there (until the next part).
+func _empty(p: Vault.Place) -> void:
+	for l in folk.lives:
+		if l.one.home == p.room.door:
+			l.set_meta("home", l.one.home)
+			l.one.home = folk.lives[9].one.home if folk.lives[9].one.home != p.room.door else folk.lives[12].one.home
+	inn._ranked = -1
+	inn._sent.clear()
+	await _until(func() -> bool: return _one(p, true) < 0, 4.0)
+
+
+## Somebody lives there: their first room is ours to visit.
+func _full(p: Vault.Place) -> Residents.Life:
+	for l in folk.lives:
+		if l.has_meta("home"):
+			l.one.home = l.get_meta("home")
+			l.remove_meta("home")
+	var l: Residents.Life = null
+	for o in folk.lives:
+		if o.one.home == p.room.door:
+			l = o
+			break
+	if l == null:
+		l = folk.lives[20]
+		l.one.home = p.room.door
+	inn._ranked = -1
+	inn._sent.clear()
+	await _until(func() -> bool: return inn.taken(p.room, inn.room_of(l)), 4.0)
+	return l
+
+
+func _next_morning() -> void:
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	await _before(p, 14.0, true)
+	await _empty(p)
+	Wallet.change(1, 900, &"test")
+	await _desk(p)
+	await _tap()
+	await _until(func() -> bool: return inn.own(1, r) >= 0, 2.0)
+	var k := inn.own(1, r)
+	check(k >= 0, "a room")
+	Clock.game_s = (Clock.day() + 1) * Days.DAY + 10.5 * Days.H
+	await _wait(1.0)
+	check(inn.own(1, r) == k, "ours until eleven the next day")
+	_hour(11.2)
+	await _until(func() -> bool: return inn.own(1, r) < 0, 14.0)
+	check(inn.own(1, r) < 0 and not inn.leaves(1).has(Inn.leaf(r, maxi(k, 0))), "then the key stops working")
+
+
+func _thief() -> void:
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	await _before(p, 14.0, false)
+	var l: Residents.Life = await _full(p)
+	_send(l, -1, Days.Act.HOME)
+	var k := inn.room_of(l)
+	check(k >= 0 and inn.taken(r, k), "somebody stays in room %d" % int(Inn.rooms(r)[k].no))
+	check(inn.leaf_of(l) == [Inn.leaf(r, k)], "their key fits it")
+	var leaf := Inn.leaf(r, k)
+	await _put(_by(r, k, -0.7))
+	await _face(play.doors.handle(leaf))
+	check(play.doors.locked(leaf) and not me.prompt().is_empty(), "from the hall: \"%s\"" % me.prompt())
+	var heard: Array = []
+	var hear := func(i: int, how: String, _at_: Vector3) -> void:
+		if i == leaf:
+			heard.append(how)
+	play.doors.went.connect(hear)
+	await _hold(6.0)
+	check(heard.has("pick") and not play.doors.locked(leaf), "its lock can be picked %s" % [heard])
+	play.doors.went.disconnect(hear)
+	play.doors.picked(leaf)
+	await _put(_by(r, k, 0.9))
+	check(burg.trespasses(1, r), "in there we are a thief")
+	var bags := -1
+	for i in (r.row.loot as Array).size():
+		var x: Array = r.row.loot[i]
+		if x[3] == "suitcase" and Inn.room_at(r, r.spot([x[0], x[1], x[2]])) == k:
+			bags = i
+	var at: Array = r.row.loot[bags]
+	check(await _at(r.spot([at[0], at[1], at[2]]), r.at.y + float(r.row.climb), "SEARCH"), "a suitcase: \"%s\"" % me.prompt())
+	notes.clear()
+	await _hold(0.2)
+	await _until(func() -> bool: return burg.state(r).taken & (1 << bags) != 0, 8.0)
+	check(burg.state(r).taken & (1 << bags) != 0, "we have been through it %s" % [notes])
+	# An empty room has nothing to take.
+	await _empty(p)
+	await _put(_by(r, k, 0.9))
+	check(not burg.trespasses(1, r) or not burg.inside.is_open(r), "a room nobody has is nobody's")
+	check(not inn.has_bags(r, me.at()), "and nothing is in it")
+
+
+func _card() -> void:
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	await _before(p, 14.0, false)
+	var at := inn.where(p, Inn.W.CARD)
+	me.put(r.spot(r.row.clerk.at) + Vector3.UP * 0.1 if (r.row.clerk.at as Array).size() == 3 else r.spot([r.row.clerk.at[0], 0.1, r.row.clerk.at[1]]))
+	await _wait(0.4)
+	await _face(at)
+	check(me.prompt().begins_with("TAKE THE KEY CARD"), "behind the desk: \"%s\"" % me.prompt())
+	await _tap()
+	await _until(func() -> bool: return notes.has("A CARD FOR EVERY ROOM"), 2.0)
+	var all := Inn.rooms(r)
+	check(range(all.size()).all(func(k: int) -> bool: return inn.leaves(1).has(Inn.leaf(r, k))), "it fits every door")
+	for k: int in [0, all.size() - 1]:
+		await _put(_by(r, k, -0.7))
+		await _face(play.doors.handle(Inn.leaf(r, k)))
+		await _opens(Inn.leaf(r, k))
+		check(absf(play.doors.list[Inn.leaf(r, k)].goal) > 0.3, "room %d opens" % int(all[k].no))
+	Clock.game_s += 9.0 * Days.H
+	await _wait(0.5)
+	check(inn.leaves(1).is_empty(), "by night it has been changed")
+
+
+func _asleep() -> void:
+	var p: Vault.Place = houses[1]
+	var r := p.room
+	await _before(p, 3.0, false)
+	var l: Residents.Life = await _full(p)
+	l.one.traits.calm = 0.3
+	l.one.traits.brave = 0.4
+	l.one.gun = ""
+	_send(l, r.door, Days.Act.HOME)
+	var k := inn.room_of(l)
+	await _until(func() -> bool: return l.pose == 2, 5.0)
+	check(l.pose == 2 and Inn.room_at(r, l.at) == k, "asleep in room %d, in their own bed" % int(Inn.rooms(r)[k].no))
+	await _put(_by(r, k, -0.7))
+	burg._loud(burg.state(r), 1.2)
+	await _wait(1.0)
+	check(l.pose == 2, "noise in the hall stays there")
+	play.doors.picked(Inn.leaf(r, k))
+	await _put(_by(r, k, 0.8))
+	burg._loud(burg.state(r), 1.2)
+	await _until(func() -> bool: return l.pose != 2, 4.0)
+	check(l.pose != 2 and not lines.is_empty(), "beside their bed it wakes them: %s" % [lines])
+	await _until(func() -> bool: return play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"]), 20.0)
+	check(play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"]), "and they call the police")
+
+
+# ------------------------------------------------------------------------------------------------------------------ a guest
+func _guest_sees() -> void:
+	var p: Vault.Place = houses[0]
+	await _before(p, 14.0, true)
+	await _empty(p)
+	check(Game.host() == OK, "the district can be hosted")
+	if FileAccess.file_exists(OUT):
+		DirAccess.remove_absolute(OUT)
+	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/inn_test.tscn", "--", "joins"])
+	await _until(func() -> bool: return play.players.bodies.has(2), 30.0)
+	if not play.players.bodies.has(2):
+		OS.kill(pid)
+		check(false, "the guest gets in")
+		return
+	Wallet.change(2, 900, &"test")
+	await _desk(p)
+	var by := me.at()
+	me.put(p.room.spot([float(p.room.of.door), 0.1, -1.0]))
+	(play.players.bodies[2] as Body).put(by + Vector3.UP * 0.05)
+	await _until(func() -> bool: return inn.own(2, p.room) >= 0, 40.0)
+	var k := inn.own(2, p.room)
+	check(k >= 0, "the guest gets a room")
+	if k >= 0:
+		(play.players.bodies[2] as Body).put(_by(p.room, k, -0.7))
+	await _until(func() -> bool: return FileAccess.file_exists(OUT), 40.0)
+	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT)) if FileAccess.file_exists(OUT) else null
+	OS.kill(pid)
+	if not x is Dictionary:
+		check(false, "the guest reports back")
+		return
+	note("guest: %s" % JSON.stringify(x))
+	check(int(x.room) == k and bool(x.open), "knows which, and opens it")
+
+
+func _guest() -> void:
+	get_tree().current_scene = null
+	Engine.max_fps = 60
+	Net.sim_lag = 0.075
+	Net.sim_loss = 0.02
+	Net.join("127.0.0.1")
+	await _until(func() -> bool: return _scene() == "Play", 45.0)
+	_find()
+	inn = play.inn
+	var x := {"room": -1, "open": false, "said": ""}
+	await _until(func() -> bool: return inside.at(me.at()) != null and not Inn.rooms(inside.at(me.at())).is_empty(), 30.0)
+	var r := inside.at(me.at())
+	if r != null:
+		await _face(r.spot(r.row.register))
+		await _until(func() -> bool: return me.prompt().begins_with("A ROOM"), 8.0)
+		x.said = me.prompt()
+		await _tap()
+		await _until(func() -> bool: return inn.own(Net.my_peer(), r) >= 0, 5.0)
+		x.room = inn.own(Net.my_peer(), r)
+		if int(x.room) >= 0:
+			var leaf := Inn.leaf(r, x.room)
+			await _until(func() -> bool: return me.at().distance_to(play.doors.handle(leaf)) < 2.0, 15.0)
+			await _wait(0.6)
+			for i in 4:
+				await _face(play.doors.handle(leaf))
+				if absf(play.doors.list[leaf].goal) < 0.3:
+					await _tap()
+					await _wait(0.7)
+			x.open = absf(play.doors.list[leaf].goal) > 0.3
+	var f := FileAccess.open(OUT, FileAccess.WRITE)
+	f.store_string(JSON.stringify(x))
+	f.close()
+	await _wait(20.0)
+	get_tree().quit()

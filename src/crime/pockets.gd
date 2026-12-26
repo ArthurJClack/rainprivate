@@ -423,6 +423,8 @@ func _take(peer: int, l: Life, what: String) -> void:
 			if not shop.is_empty():
 				it.leaves = shop.leaves
 				said.append("THE SHOP: " + minds.talk.place(o.work).to_upper())
+			if vault != null and vault.inn != null:
+				it.leaves = (it.get("leaves", []) as Array) + vault.inn.leaf_of(l)
 			if o.home >= 0:
 				said.append("HOME: " + minds.talk.place(o.home).to_upper())
 			it.day = said
@@ -487,6 +489,8 @@ func _tell(peer: int) -> void:
 			homes.append_array(([i.leaf] if int(i.get("leaf", -1)) >= 0 else []) + (i.get("leaves", []) as Array))
 	if firms != null:
 		homes.append_array(firms.leaves(peer))
+	if vault != null and vault.inn != null:
+		homes.append_array(vault.inn.leaves(peer))
 	if players.bodies.has(peer):
 		_hand(players.bodies[peer], homes)
 	if peer == Net.my_peer() or Net.is_ready(peer):

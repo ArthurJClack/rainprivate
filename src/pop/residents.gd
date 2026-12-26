@@ -121,6 +121,7 @@ var cars: Cars
 var strays: Strays
 var town: Town = null
 var weather: Weather = null
+var inn: Node = null               # src/economy/inn.gd: which bed in a hotel is whose
 var wanted := Callable()           # (Life) -> does this visitor come today? src/pop/lifecycle.gd. None: nobody visits
 var walks: Walks
 var folk: Folk
@@ -697,9 +698,14 @@ func hurry() -> float:
 ## is seen: they are in the back, as behind every other door.
 func _find_nook(l: Life, s: Days.Step) -> void:
 	l.nook = []
-	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
+	if not rooms.has(s.place) or s.act == Days.Act.HOME and not rooms[s.place].row.has("inn") and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
 		return                         # upstairs
 	var row: Dictionary = rooms[s.place].row
+	if row.has("inn") and s.act == Days.Act.HOME:      # by day they are out, or behind a door that is shut
+		var bed: int = inn.bed_for(l, rooms[s.place]) if inn != null and sleeps(l) else -1
+		if bed >= 0:
+			l.nook = [s.place, BEDS + bed]
+		return
 	if not l.booked.is_empty() and s.act == Days.Act.BAR:
 		if int(l.booked[0]) == s.place and (int(l.booked[1]) - TABLES) / 4 < (row.get("tables", []) as Array).size():
 			l.nook = l.booked.duplicate()

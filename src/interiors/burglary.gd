@@ -73,6 +73,7 @@ var players: Players
 var holdup: Holdup
 var props: Props
 var police: Node = null
+var inn: Node = null               # src/economy/inn.gd: whose room is whose in a hotel
 var vault: Node = null             # src/crime/store_security.gd: what shops have
 var me := {"doing": "", "part": 0.0}
 var cash: Node = null              # src/economy/cash.gd: who else buys
@@ -232,6 +233,13 @@ func _asked_in(peer: int, r: Rooms.Room) -> bool:
 
 ## Nobody has asked them in, or that was a while ago.
 func trespasses(peer: int, r: Rooms.Room) -> bool:
+	return inn != null and inn.intrudes(peer, r) or _uninvited(peer, r)
+
+
+## The same without asking about other people's hotel rooms.
+func _uninvited(peer: int, r: Rooms.Room) -> bool:
+	if inn != null and inn.own(peer, r) >= 0:
+		return false
 	if inside.is_open(r) or _asked_in(peer, r):
 		return false
 	var g: Array = _guests.get(peer, [-1, 0])
@@ -248,11 +256,12 @@ func _run(s: State, peers: Array) -> void:
 		if s.by == 0 or not players.bodies.has(s.by):
 			s.by = thieves[0]
 		s.at = Clock.game_s
-		if s.alarm == A.READY:
+		var bad := thieves.filter(func(p: int) -> bool: return _uninvited(p, s.room))      # not the guests who are only on the wrong side of a door
+		if s.alarm == A.READY and not bad.is_empty():
 			s.alarm = A.COUNTS
-			s.t = COUNT_BACK if is_store(s.room) and s.room.behind((players.bodies[thieves[0]] as Body).at()) else COUNT
+			s.t = COUNT_BACK if is_store(s.room) and s.room.in_back((players.bodies[thieves[0]] as Body).at()) else COUNT
 		if is_store(s.room):
-			for peer: int in thieves:
+			for peer: int in bad:
 				vault.filmed(peer, s.room)
 	match s.alarm:
 		A.COUNTS:
@@ -305,6 +314,8 @@ func _siren(s: State) -> void:
 func _people(s: State, noise: float, thieves: Array) -> void:
 	for l: Life in residents.out.values():
 		if l.nook.is_empty() or int(l.nook[0]) != s.room.door or l.mode != M.OUT and l.prowl == 0 or minds.busy.has(l) or s.seen.has(l):
+			continue
+		if inn != null and not inn.hears(l, s.room, thieves):
 			continue
 		if l.pose == 2:
 			s.wakes[l] = float(s.wakes.get(l, 0.0)) + noise
@@ -385,7 +396,7 @@ func _finds(s: State, l: Life, b: Body, peer: int) -> void:
 		residents.nerve_of(l, b.at())
 	else:
 		residents.halt(l, 8.0, b.at())
-	_note(peer, "SOMEBODY IS HOME" if String(s.room.of.use) == "apartments" else "SOMEBODY SAW YOU")
+	_note(peer, "SOMEBODY IS HOME" if String(s.room.of.use) in ["apartments", "hotel"] else "SOMEBODY SAW YOU")
 
 
 func _dog(s: State, peer: int) -> void:
@@ -543,7 +554,10 @@ func near(b: Body) -> int:
 		return 1 + 1000 * n + PANEL
 	if (Rooms.kit(r).get("buys", false) or Cash.is_fence(r) and swag_of(b).any(func(t: Array) -> bool: return Cash.hot(String(t[0])))) and _clerk(r) and _off(_spot(r, COUNTER), b) < 1.7 and not swag_of(b).is_empty():
 		return 1 + 1000 * n + COUNTER
-	if inside.is_open(r):
+	var guest: bool = inn != null and inn.room_at(r, b.at()) >= 0
+	if guest and not inn.has_bags(r, b.at()):
+		return 0
+	if inside.is_open(r) and not guest:
 		return 0                       # not in front of everybody: shelves are store_security.gd's
 	if vault != null and vault.of_room.has(r) and vault.owned(b, vault.of_room[r]):
 		return 0
