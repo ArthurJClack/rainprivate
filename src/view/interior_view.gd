@@ -112,7 +112,7 @@ static func _surfaces(boxes: Array) -> Array:
 		if out > 0.0 and out < SHY * 2.0 and size.z > 0.2:
 			size.z -= out
 			at.z -= out * 0.5
-		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), 0.0))
+		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), -1.0 if Materials.PLAIN.has(b[0]) else 0.0))      # -1: under a roof
 	return m.commit()
 
 

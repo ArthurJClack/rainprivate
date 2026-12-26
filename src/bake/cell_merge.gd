@@ -169,6 +169,15 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 ## A closed box, `size` across, centered on the transform's origin.
 func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, on: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
+	# A post or a beam: the grain runs along it, and no two show the same piece of wood.
+	var grain := Vector3.ZERO
+	var piece := Vector2.ZERO
+	if material == &"planks":
+		var most := size[size.max_axis_index()]
+		var middle := size.x + size.y + size.z - most - size[size.min_axis_index()]
+		if middle < most * 0.45:
+			grain[size.max_axis_index()] = 1.0
+			piece = Vector2(fposmod(xf.origin.x * 1.37 + xf.origin.y * 0.71, 7.0), fposmod(xf.origin.z * 2.13 + xf.origin.x * 0.59, 5.0))
 	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
 		var r := u.cross(n)
@@ -177,21 +186,13 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
+		if grain != Vector3.ZERO:
+			for i in 4:
+				uv[i] = (Vector2(uv[i].y, uv[i].x) if absf(u.dot(grain)) > 0.5 else uv[i]) + piece
 		if on != Vector2.ZERO and n.y == 0.0:
 			for i in 4:
 				uv[i] += Vector2(on.x if n.z > 0.0 else 0.0, on.y)
 		quad(material, cls, p, uv, color, uv2)
-
-
-## The box that was just put down is a board: if it stands, the grain runs up it. No two show the same piece of wood.
-func grain(material: StringName, cls: int, size: Vector3) -> void:
-	if size.y <= maxf(size.x, size.z):
-		return
-	var s := slot(material, cls)
-	var uv: PackedVector2Array = s.u
-	for i in range(uv.size() - 24, uv.size()):
-		uv[i] = Vector2(uv[i].y + uv.size() * 0.37, uv[i].x + uv.size() * 0.083)
-	s.u = uv
 
 
 ## An invisible box to bump into, for things drawn as copies.
