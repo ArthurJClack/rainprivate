@@ -9,6 +9,7 @@ extends RefCounted
 ##   lamps   boxes like the others, but they can be switched off
 ##   loot    [[x, y, z, row of data/interiors/loot.json], ...]
 ##   panel   [x, y, z, face] of the alarm
+##   pal     which palette of kits.json it has, over = what its windows upstairs show (_seen)
 ##   look    a number that tells two layouts apart
 ##   more    [{name, boxes, lights, at: [x0, x1, y0, y1, z0, z1], hole}, ...]: what is upstairs ("up"), in the basement ("down") or
 ##           behind the back room ("rear"). Things to take, doors and lamps in there are in the same lists as all others; beds and
@@ -219,7 +220,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
 	_low = []
-	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
+	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
 	if _kit.get("dim", false):
 		_out.dim = true
 	_out.staff = []
@@ -986,6 +987,25 @@ func _over(seed_: int, use: String, door: float) -> void:
 	_line(_mix(_kits.rooms.passage.walls, [], s0 - left), left + 0.02, s0 - 0.35, -_d + WALL, "f")
 	_lamps((left + right) * 0.5 - 1.2, (left + right) * 0.5 + 1.2, back - WALL, rail, 1)
 	_settle(suite, "up", low, _kits.over[use], use, seed_ + 1, _climb, _halls.hole, way)
+	low.over = _seen(suite.cells)
+
+
+## What the windows show of that: the rooms along the front from left to right, [picture (data/interiors/window_rooms.json), where it ends].
+## A corridor that runs up to a window belongs to the rooms beside it.
+func _seen(cells: Array) -> Array:
+	var front := cells.filter(func(c: Dictionary) -> bool: return c.name != "corridor" and float(c.r[2]) > -IN - WALL - 0.05)
+	var spans := front.map(func(c: Dictionary) -> Array:
+		var a := float(c.r[0]) * _m
+		var b := float(c.r[1]) * _m
+		return [minf(a, b), maxf(a, b), String((_kits.rooms[c.name] as Dictionary).get("seen", c.name))])
+	spans.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out: Array = []
+	for k in spans.size():
+		var to: float = spans[k][1]
+		if k < spans.size() - 1:
+			to = (to + float(spans[k + 1][0])) * 0.5
+		out.append([spans[k][2], snappedf(to, 0.01)])
+	return out
 
 
 ## The basement: concrete, low, no windows. The passage by the stairs is as wide as the dice say, and it seldom lies under all of the shop.
