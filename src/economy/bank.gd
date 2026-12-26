@@ -3,6 +3,7 @@ extends RefCounted
 ## it belongs to hears of it through `money_changed` (kind bank) and the app, src/phone/apps/cedar/app.gd.
 
 const Wallet := preload("res://src/economy/wallet.gd")
+const Trades := preload("res://src/core/trades.gd")
 const TABLE := "res://data/phone/cedar.json"
 const DAY := 86400.0
 
@@ -93,7 +94,8 @@ static func send(from: int, to: int, sum: int, from_name: String, to_name: Strin
 
 
 static func is_branch(place: String) -> bool:
-	return (row().branch as Array).any(func(w: String) -> bool: return place.contains(w))
+	var says := Trades.words(place)
+	return (row().branch as Array).any(func(w: String) -> bool: return says.contains(w))
 
 
 static func is_open() -> bool:

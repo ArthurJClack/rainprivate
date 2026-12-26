@@ -4,6 +4,7 @@ extends "res://tools/tests/test_base.gd"
 ## lock, the alarm, a drawer, the pawn shop, waking somebody, and a guest who sees it too. `-- only <part ...>` runs just those.
 
 const Baker := preload("res://src/bake/baker.gd")
+const Trades := preload("res://src/core/trades.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -288,7 +289,7 @@ static func _flight(row: Dictionary, a: Array, b: Array) -> Array:
 
 # ------------------------------------------------------------------------------------------------------------------ for real
 func _kind(use: String, name_: String = "") -> Array[Rooms.Room]:
-	return inside.all.filter(func(r: Rooms.Room) -> bool: return r.of.use == use and (name_ == "" or String(r.of.name).contains(name_)))
+	return inside.all.filter(func(r: Rooms.Room) -> bool: return r.of.use == use and (name_ == "" or Trades.words(String(r.of.name)).contains(name_)))
 
 
 func _to(r: Rooms.Room, x: float, z: float) -> void:
