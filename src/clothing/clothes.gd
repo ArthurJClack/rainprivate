@@ -26,6 +26,7 @@ const Guns := preload("res://src/combat/guns.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Trades := preload("res://src/core/trades.gd")
 const KITS := ["street", "dock", "smart", "counter", "old", "student", "broke", "guard", "scrubs", "doctor", "jailer", "maid"]      # the byte of a resident: only append
 const SOAK := 55.0                 # s of a downpour until somebody in a t-shirt is wet through
 const DRIES := 150.0               # s under a roof, three times that outside
@@ -237,7 +238,7 @@ static func row_of(r: Rooms.Room) -> Dictionary:
 	Outfit.prepare()
 	if String(r.of.get("use", "")) == "shop":
 		for k: String in Outfit.shops:
-			if Outfit.shops[k] is Dictionary and (Outfit.shops[k].names as Array).any(func(n: String) -> bool: return String(r.of.name).contains(n)):
+			if Outfit.shops[k] is Dictionary and (Outfit.shops[k].names as Array).any(func(n: String) -> bool: return Trades.words(String(r.of.name)).contains(n)):
 				return Outfit.shops[k]
 	return {}
 

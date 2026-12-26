@@ -1,0 +1,15 @@
+{
+	"_schema": "Slackwater (src/phone/apps/slackwater/app.gd). The numbers behind it are data/economy/market.json and data/smuggling.json. levels = what a supplier's trust is called, for `levels` there. gives = what the next one brings.",
+	"levels": [
+		"Knows your face",
+		"Sells to you",
+		"Trusts you",
+		"Family"
+	],
+	"gives": [
+		"sells, and knows somebody",
+		"no money down, cheaper",
+		"better pay, cheaper",
+		""
+	]
+}

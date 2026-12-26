@@ -48,6 +48,7 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 1.10 what they notice, remember and say (docs/systems/minds.md; E in front of someone).
 1.11 the police: calls, patrols, chases, arrests (docs/systems/police.md).
 1.12 smuggling: loads, a job from the pier, traffic stops (docs/systems/smuggling.md).
+Suppliers one after the other, prices that move, cases of one's own, orders (docs/systems/smuggling.md; test `market`; `runs.market.price(region, good)`, `runs.knows(key, sid)`; pictures `suppliers.tscn`).
 1.13 the corner store and robbing it (docs/systems/holdup.md).
 1.14 HUD, minimap, big map, police radio (docs/systems/hud.md).
 1.15 weather, wet roads, day and night, rain on everything it lands on (docs/systems/weather.md; `open_sky()` in src/render/drops.gdshaderinc). 
@@ -115,6 +116,7 @@ Random encounters: ten little scenes near players, played by residents (docs/sys
 Drawbridges, gardens, poles and wires: docs/systems/city.md (test `bridges`).
 Rough streets, styled signs, little scenes on every block, grime, 15 more kinds of shops, things on every wall (docs/systems/streetlife.md; tests `bumps`, `humps`, `clutter`; `Under.relief(x, z, surface)`, rows in `data/scenes.json`, `data/signs.json`, `data/interiors/decor.json`; pictures `rooms.tscn`, `signs.tscn`).
 21 kinds of houses with their own roofs, porches, bays, dormers, towers and garages, no two neighbors alike (docs/systems/homes.md; test `homes`; rows in `data/homes.json`, `lot.home`; pictures `houses.tscn`).
+Shop names, 25 chains and signs that get finer up close (docs/systems/streetlife.md; test `names`; `Trades.words(name)` = what a shop sells, never read a trade out of its name; `places.signs`, src/view/brand_signs.gd, rows in `data/trade_names.json`, `chain` in `data/brands.json`).
 Roofs after the real ones: six kinds that age, moss, ponds and drains, 17 kinds of things on them (docs/systems/roofs.md; test `lamps`; `Roofs.dress`, rows in `data/rooftops.json`).
 Street lamps with sensors, sodium and LED, faults, that can be shot out to hide; traffic lights with countdowns; windows by the hour (docs/systems/lamps.md; test `lamps`; `lamps.now(i)`, `props.darken(i, at)`, `Weather.bright`).
 Sidewalks with ramps, round corners, slabs lifted by roots, gutters and drains, streets of concrete slabs (docs/systems/streetlife.md; test `sidewalks`; `"surface": "tarmac_slabs"` on a street that runs along x).

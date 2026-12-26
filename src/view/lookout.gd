@@ -104,6 +104,9 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 		marks.append({"kind": "dock", "at": Vector2(-262.0, z), "color": Look.BLUE})
 	for b in Boats.fleet:
 		marks.append({"kind": "boat", "at": Vector2(b.xf.origin.x, b.xf.origin.z), "yaw": b.xf.basis.get_euler().y, "color": Look.INK})
+	if runs != null:
+		for sid: String in runs.trust:     # who has cases for us
+			marks.append({"kind": "trade", "at": Vector2(float(runs.suppliers[sid].x), float(runs.suppliers[sid].z)), "color": Look.LOW if bool(runs.cheap(sid)) else Look.INK})
 	if runs != null and not runs.job.is_empty():
 		var g := JobHud.goal(runs.job)
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
