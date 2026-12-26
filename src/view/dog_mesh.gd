@@ -2,7 +2,10 @@ extends RefCounted
 ## Dogs: rings around a spine like in src/view/person_mesh.gd, a body, a neck, a head and a tail in one mesh and four legs that
 ## swing from the hip. It looks along -z and stands 0.6 m at the shoulder. Which kind: ears up or hanging, tail, nose, coat.
 
+const Kit := preload("res://src/render/kit_models.gd")
 const SIDES := 9
+const COATS := 3                   # each kind has that many as a model (tools/blender/models/animals.py)
+const COLLARS := [Color(0.45, 0.04, 0.03), Color(0.04, 0.12, 0.32), Color(0.05, 0.05, 0.055), Color(0.30, 0.17, 0.07), Color(0.05, 0.22, 0.12)]
 const KINDS := [
 	{"name": "shepherd", "ears": "up", "tail": "low", "nose": 1.0, "leg": 1.0, "deep": 1.0, "coat": "saddle"}, {"name": "hound", "ears": "down", "tail": "up", "nose": 1.05, "leg": 1.05, "deep": 0.94, "coat": "patches"},
 	{"name": "retriever", "ears": "down", "tail": "flag", "nose": 0.9, "leg": 0.95, "deep": 1.08, "coat": "plain"}, {"name": "terrier", "ears": "half", "tail": "up", "nose": 0.8, "leg": 0.8, "deep": 1.0, "coat": "patches"},
@@ -14,8 +17,31 @@ var _t := SurfaceTool.new()
 
 
 ## legs: filled with the four hips, front left, front right, back left, back right.
-static func build(kind: Dictionary, fur: Color, other: Color, vest: bool, legs: Array) -> Node3D:
+## coat: which of its models.
+static func build(kind: Dictionary, fur: Color, other: Color, vest: bool, legs: Array, coat: int = 0) -> Node3D:
+	if Kit.count("animals", "dog") >= KINDS.size() * COATS:
+		return _made(KINDS.find(kind), posmod(coat, COATS), vest, legs)
 	return new()._build(kind, fur, other, vest, legs)
+
+
+static func _made(kind: int, coat: int, vest: bool, legs: Array) -> Node3D:
+	var out := Node3D.new()
+	var look := kind * COATS + coat
+	var near := Vector2(4.0, 12.0)
+	var k: Dictionary = KINDS[kind]
+	out.add_child(Kit.node("animals", "dog", look, {}, true, near))
+	if vest:
+		out.add_child(Kit.node("animals", "dog_vest", kind, {}, true, near, 45.0))
+	else:
+		out.add_child(Kit.node("animals", "dog_collar", kind, {"cloth": COLLARS[(look * 7 + 2) % COLLARS.size()]}, true, near, 25.0, false))
+	for i in 4:
+		var front := i < 2
+		var hip := Node3D.new()
+		hip.position = Vector3((-0.068 if i % 2 == 0 else 0.068) * float(k.deep), 0.46 * float(k.leg), -0.215 if front else 0.255)
+		hip.add_child(Kit.node("animals", "dog_fore" if front else "dog_hind", look, {}, true, near))
+		out.add_child(hip)
+		legs.append(hip)
+	return out
 
 
 func _build(k: Dictionary, fur: Color, other: Color, vest: bool, legs: Array) -> Node3D:

@@ -264,7 +264,7 @@ func _make(id: int) -> Dog:
 	d.size = r.randf_range(0.5, 1.0)
 	d.wild = Outfit.Gen.dice("bark", Outfit.number_of(id)).randf()
 	var fur: Color = FURS[r.randi() % FURS.size()]
-	d.node = DogMesh.build(DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()], fur, FURS[r.randi() % FURS.size()], false, d.legs)
+	d.node = DogMesh.build(DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()], fur, FURS[r.randi() % FURS.size()], false, d.legs, r.randi())
 	d.node.scale = Vector3.ONE * d.size
 	add_child(d.node)
 	d.leash = MeshInstance3D.new()

@@ -13,7 +13,8 @@ const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
 const Locks := preload("res://src/view/locks_view.gd")
 const Body := preload("res://src/actors/body.gd")
-const LIT := 24.0                  # m from the camera
+const Garden := preload("res://src/bake/garden.gd")
+const LIT := 18.0                  # m from the camera to the room
 const MOST := 3                    # rooms with real lamps
 const SEEN := 60.0                 # m, for what stands in a room made by hand: one sees all of it through the windows
 
@@ -106,6 +107,12 @@ static func _surfaces(boxes: Array) -> Array:
 		var c: Array = b[3]
 		var size := Vector3(b[1][0], b[1][1], b[1][2])
 		var at := Vector3(b[2][0], b[2][1], b[2][2])
+		if b[0] == "leaves":           # a box full of them
+			Garden.potted(m, at, size, Color(c[0], c[1], c[2]))
+			continue
+		if b[0] == "flowers":
+			Garden.bunch(m, at, size, Color(c[0], c[1], c[2]))
+			continue
 		var out := at.z + size.z * 0.5 + SHY
 		if out > 0.0 and out < SHY * 2.0 and size.z > 0.2:
 			size.z -= out
@@ -187,6 +194,14 @@ func _by_hand() -> void:
 			_went(r)
 
 
+## m from the outside of a room, 0 = in it.
+static func _off(r: Rooms.Room, eye: Vector3) -> float:
+	var p := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
+	var size: Array = r.row.size
+	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
+	return o.length()
+
+
 ## The closest rooms with somebody awake in them get lamps that shine on things.
 func _light() -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -199,8 +214,7 @@ func _light() -> void:
 			(_shown[r].upper as Node3D).visible = _in(r, eye)
 		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
-		var mid := r.spot([0.0, 0.0, -float(r.row.size[2]) * 0.5])
-		var d := mid.distance_to(eye)
+		var d := _off(r, eye)
 		if on and d < LIT:
 			close.append([d, r])
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -234,9 +248,10 @@ func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:
 		for p: Array in places:
 			var l := OmniLight3D.new()
 			l.position = Vector3(p[0], p[1], p[2])
-			l.omni_range = 9.0
+			var low := p.size() > 3      # over one table
+			l.omni_range = float(p[3]) if low else 9.0
 			l.omni_attenuation = 0.9
-			l.light_energy = 1.5 if dim else 2.4
+			l.light_energy = 2.6 if low else 1.9 if dim else 2.4
 			l.light_color = Color(1.0, 0.8, 0.58) if dim else Color(1.0, 0.94, 0.84)
 			l.light_specular = 0.1
 			l.shadow_enabled = false
@@ -279,7 +294,7 @@ func _guarded(r: Rooms.Room, delta: float) -> void:
 	if not _dogs.has(r):
 		var legs: Array = []
 		var coat: Color = [Color(0.10, 0.07, 0.05), Color(0.22, 0.13, 0.06), Color(0.05, 0.05, 0.055), Color(0.42, 0.36, 0.27)][int(r.of.seed) % 4]
-		var n := Pursuit.dog(coat, false, legs)
+		var n := Pursuit.dog(coat, false, legs, int(r.of.seed))
 		n.scale = Vector3.ONE * (0.7 + 0.3 * float(int(r.of.seed) % 11) / 10.0)
 		add_child(n)
 		_dogs[r] = {"node": n, "legs": legs, "at": s.dog, "t": 0.0}

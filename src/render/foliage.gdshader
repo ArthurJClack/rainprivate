@@ -11,6 +11,7 @@ uniform float sway = 1.0;
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
 varying float turned;                  // how far into the fall this one is
 varying float seed;
+varying float indoors;                 // under 0: a plant in a pot
 varying vec3 leaf_at;                  // where on the tree, for leaves that stay where they are when it sways
 
 void vertex() {
@@ -20,7 +21,8 @@ void vertex() {
 		seed = UV2.y;
 	}
 	// It is early fall: most are green, some have begun, a few are all the way there.
-	turned = UV2.x * smoothstep(0.62, 0.97, fract(seed * 7.31));
+	turned = max(UV2.x, 0.0) * smoothstep(0.62, 0.97, fract(seed * 7.31));
+	indoors = UV2.x;
 	leaf_at = VERTEX;
 	float k = max(VERTEX.y - 2.0, 0.0) * 0.004;
 	float wind = length(air.xy);
@@ -68,7 +70,7 @@ void fragment() {
 	float high = max(own.r, max(own.g, own.b));
 	float dist = length(VERTEX);
 	bool red = own.r > 0.17 && own.b < own.r * 0.3;      // a madrona's: it peels in sheets, and is smooth and yellow green under them
-	if (!card && green < 0.5 && dist < 26.0 && high > 0.05 && (red || high - min(own.r, own.b) < high * 0.5)) {
+	if (!card && green < 0.5 && indoors > -0.5 && dist < 26.0 && high > 0.05 && (red || high - min(own.r, own.b) < high * 0.5)) {
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 side = (INV_VIEW_MATRIX * vec4(normalize(cross(dx, dy)), 0.0)).xyz;
@@ -105,7 +107,7 @@ void fragment() {
 		float det = dot(dx, a);
 		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(bump) * a + dFdy(bump) * b) * close * (1.0 - smoothstep(5.0, 14.0, dist)));
 	}
-	ALBEDO = mix(ALBEDO, SNOW, snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
+	ALBEDO = mix(ALBEDO, SNOW, step(-0.5, indoors) * snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
 	if (!FRONT_FACING && !card) {

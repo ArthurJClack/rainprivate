@@ -362,8 +362,8 @@ func _build_dog() -> void:
 
 
 ## The one of the police, or anybody's: src/view/dog_mesh.gd.
-static func dog(fur: Color, vest: bool, legs: Array) -> Node3D:
-	return DogMesh.build(DogMesh.KINDS[0], fur, BLACK, vest, legs)
+static func dog(fur: Color, vest: bool, legs: Array, coat: int = 0) -> Node3D:
+	return DogMesh.build(DogMesh.KINDS[0], fur, BLACK, vest, legs, coat)
 
 
 # ---------------------------------------------------------------------------------------------------------------- shared

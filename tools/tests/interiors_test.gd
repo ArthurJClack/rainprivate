@@ -113,6 +113,14 @@ func _plans() -> void:
 	note("%s, %.1f ms at most, %d with an upstairs" % [kinds, slow, tall])
 	check(tall > 0 and shops_up > 40, "homes go up, and %d shops and offices" % shops_up)
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
+	var many := 0
+	var hung := 0
+	for r: Dictionary in rooms:
+		if String(r.of.use) == "bar":
+			var row := Plan.make(r.of)
+			many = maxi(many, (row.lights as Array).size())
+			hung += int((row.lights as Array).any(func(l: Array) -> bool: return l.size() > 3))
+	check(hung > 0 and many <= 8, "lamps hang over the tables of %d bars, %d lights in one room at most" % [hung, many])
 	var a := Plan.make(rooms[7].of)
 	check(a == Plan.make(rooms[7].of), "the same door, the same rooms")
 	# Next to each other: the same side of a street, not 40 m apart.

@@ -89,6 +89,8 @@ func _ready() -> void:
 		return (sin(t * TAU * f) * 0.3 + sin(t * TAU * f * 2.0) * 0.14 + d.randf_range(-0.04, 0.04)) * smoothstep(0.0, 0.04, t) * smoothstep(0.5, 0.35, t))
 	_said.crow = Locks._wav(0.32, func(t: float, d: RandomNumberGenerator) -> float:
 		return (fposmod(t * 540.0, 1.0) - 0.5) * (0.5 + d.randf() * 0.4) * smoothstep(0.0, 0.03, t) * smoothstep(0.32, 0.22, t))
+	_said.heron = Locks._wav(0.6, func(t: float, d: RandomNumberGenerator) -> float:
+		return (fposmod(t * 210.0, 1.0) - 0.5) * (0.35 + d.randf() * 0.6) * smoothstep(0.0, 0.04, t) * smoothstep(0.6, 0.35, t))
 	for k in 4:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = &"SFX"

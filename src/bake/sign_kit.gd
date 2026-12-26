@@ -167,7 +167,9 @@ func _front(draw: String, s: Dictionary, at: Vector3, text: String, size: float,
 				var small := size * 0.3
 				var tag: String = tags[r.randi() % tags.size()] if not tags.is_empty() else ""
 				if tag != "":
-					fill(letters(tag, small, SMALL), mid + n * 0.32 - Vector3.UP * size * 0.68, board[2], 0.5)
+					var x := _gap(name_, _long(tag, SMALL) * small * 0.5, size * (-0.86 + small / size * 0.5 + 0.06), wide * 0.5)
+					if not is_nan(x):
+						fill(letters(tag, small, SMALL), mid + right * x + n * 0.32 - Vector3.UP * size * 0.68, board[2], 0.5)
 			if pic > 0.0:
 				tubes(picture(icon, pic), pic_at + n * 0.32, stroke * 0.8, board[2], 0.55)
 			for k in maxi(int(full / 2.2), 2):      # goosenecks
@@ -356,6 +358,22 @@ static func letters(text: String, size: float, s: Dictionary) -> Dictionary:
 			loops.append(int(k))
 		x += float(g[0]) + float(s.get("track", 0.0))
 	return {"v": v, "i": idx, "loops": loops}
+
+
+## Where a line of small letters, 2 * half long, fits under a name without running into its g, p and y: m from the middle, the closest
+## place to it there is, NAN if there is none. top: how high the small letters reach.
+static func _gap(name_: Dictionary, half: float, top: float, most: float) -> float:
+	var deep: Array[float] = []
+	for p: Vector2 in name_.v:
+		if p.y < top:
+			deep.append(p.x)
+	var x := 0.0
+	while x <= maxf(most - half, 0.0):
+		for side: float in [1.0, -1.0]:
+			if deep.all(func(at: float) -> bool: return absf(at - x * side) > half + 0.04):
+				return x * side
+		x += 0.08
+	return NAN
 
 
 ## A picture size m high and wide, in the same lines.

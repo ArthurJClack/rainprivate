@@ -308,10 +308,6 @@ static func _broadleaf(which: int) -> Array:
 		_limb(near, t[0], t[1], t[2], bark, 7 if float(t[2]) > 0.1 else 4)
 	if stems.is_empty():
 		_cone(near, 0.0, 4.0 if which != 2 else 7.0, 0.26 * thin, 0.18 * thin if which != 2 else 0.04, 6, bark)
-	if which == 2:                         # black marks round a white trunk
-		for k in 7:
-			var y := 0.5 + k * 0.62
-			_cone(near, y, y + 0.05 + 0.04 * (k % 3), 0.150 - y * 0.0145, 0.150 - y * 0.0145, 6, Color(0.05, 0.045, 0.04), k * 1.3)
 	for ball: Array in look.balls:
 		var at: Vector3 = ball[0]
 		var r: float = ball[1]

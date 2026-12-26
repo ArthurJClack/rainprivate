@@ -665,8 +665,12 @@ def dog(k, n):
     g, deep, no, up = d["leg"], d["deep"], d["nose"], .46 * d["leg"] - .46
     c = dog_coat(d, o, up)
     f = d["fur"]
-    skin(k, [[0, y + up, z, w * (deep if w > .05 else 1), h * (deep if h > .05 else 1)] for y, z, w, h in ((.555, -.338, .012, .012), (.550, -.322, .062, .076), (.545, -.250, .094, .110), (.556, -.130, .088, .094), (.538, .010, .098, .112), (.520, .130, .108, .136), (.520, .215, .104, .138), (.560, .275, .084, .112), (.640, .325, .068, .088), (.715, .358, .060, .072), (.765, .385, .050, .055))], c, 46, 26, rough=.005 if f > .02 else .0015, fur=900 if f > .02 else 500, long=f, lift=.28 if f > .02 else .10)
+    skin(k, [[0, y + up, z, w * (deep if w > .05 else 1), h * (deep if h > .05 else 1)] for y, z, w, h in ((.555, -.338, .012, .012), (.550, -.322, .062, .076), (.545, -.250, .094, .110), (.556, -.130, .088, .094), (.538, .010, .098, .112), (.520, .130, .108, .136), (.520, .215, .104, .138), (.558, .280, .086, .114), (.630, .330, .071, .090), (.690, .368, .064, .076), (.735, .400, .052, .056))], c, 46, 26, rough=.005 if f > .02 else .0015, fur=900 if f > .02 else 500, long=f, lift=.28 if f > .02 else .10)
     h = dog_coat(d, o, up, "head")
+    # The head is modeled around its own place, then set lower, further out and larger.
+    big = (1.22, 1.24, 1.02, 1.30, 1.30, 1.27)[n]
+    neck = Vector((0, .800 + up, .390))
+    k.push(neck + Vector((0, -.052, .022)) - neck * big, (0, 0, 0), big)
     z1 = .500 + .095 * no
     broad = 1.18 if n == 5 else 1
     skin(k, [[0, y + up, z, w * broad, hh] for y, z, w, hh in ((.800, .312, .015, .015), (.806, .328, .050, .048), (.814, .385, .070, .064), (.812, .435, .068, .060), (.800, .474, .052, .048), (.784, .500, .038, .037), (.776, (.5 + z1) / 2, .033, .033), (.773, z1 - .012, .030, .029), (.773, z1 + .004, .020, .019), (.773, z1 + .010, .006, .006))], h, 32, 24, rough=.002, fur=300 if f > .02 else 180, long=min(f, .022), lift=.2)
@@ -683,6 +687,7 @@ def dog(k, n):
     nose(k, .789 + up, z1 + .010, .0145)
     k.tube([(.018 * broad, .746 + up, z1 - .030), (0, .748 + up, z1 + .006), (-.018 * broad, .746 + up, z1 - .030)], .0016, PLASTIC.of("0c0908", wear=0), 4, 1)
     whiskers(k, .020, .764 + up, z1 - .008, .040, 3, "2a2624")
+    k.pop()
     t = dog_coat(d, o, up, "tail") if d["coat"] != "patches" else (lambda p: FUR.of(o[1] if p.y - up > .80 else o[0]))
     if d["tail"] == "low":
         skin(k, [[0, y + up, z, w, w] for y, z, w in ((.300, -.490, .004), (.318, -.484, .020), (.400, -.456, .036), (.500, -.415, .036), (.570, -.350, .028), (.588, -.305, .022))], t, 26, 14, rough=.004, fur=240, long=f, up=(0, 0, 1), lift=.4)
@@ -701,10 +706,10 @@ def dog_collar(k, n):
     up, deep = .46 * d["leg"] - .46, d["deep"]
     pts = []
     for a in range(0, 360, 15):
-        x, y = .0655 * deep * C(R(a)), .081 * deep * S(R(a))
-        pts.append((x, .676 + up + y * .86, .342 - y * .56))
+        x, y = .0700 * deep * C(R(a)), .085 * deep * S(R(a))
+        pts.append((x, .668 + up + y * .86, .350 - y * .56))
     k.tube(pts, .0085, FABRIC.of("ffffff", role="cloth"), 6, close=True, flat=.4)
-    low = Vector((0, .676 + up - .081 * deep * .86, .342 + .081 * deep * .56))
+    low = Vector((0, .668 + up - .081 * deep * .86, .350 + .081 * deep * .56))
     k.tube([low + Vector((.007 * C(R(a)), -.010 + .007 * S(R(a)), .006)) for a in range(0, 360, 40)], .0011, Mat("chrome", "c8cacc"), 5, 1, close=True)
     k.cyl(.013, .0018, low + Vector((0, -.028, .008)), Mat("chrome", "c99a45"), (84, 0, 0), 14, fine=1)
     k.box((.020, .014, .010), (.050 * deep, .690 + up, .372 - .01), PLASTIC.of("1c1c1e"), (0, 40, 0), fine=1)

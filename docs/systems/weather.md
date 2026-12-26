@@ -9,7 +9,9 @@ hours it lasts and what may follow, by weight. One kind turns into the next over
 rains around half of the time. The random numbers are the world's own (`rng.stream("weather")`), so one seed has one weather.
 
 "snow" is cold rain by the sea and snow above 90 m. `snow_line` is the height from which everything is white: it comes down
-while it snows and climbs back slowly.
+while it snows and climbs back slowly. What it looks like is in `src/render/snow.gdshaderinc` (`snowed`, `snow_at`, `snow_slope`): drifts,
+a trodden line down every sidewalk, two lanes on the road, and it stays on roofs, ledges, trees, hoods and trunks. `SNOW` is darker than real snow
+on purpose, or the picture's curve makes a white hole of it. Picture: `around.tscn -- around_snow`.
 
 ## Wet ground
 | | rises | falls |

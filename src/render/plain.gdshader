@@ -29,10 +29,10 @@ void fragment() {
 	}
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float white = snowed(wp, up);
-	ALBEDO = mix(ALBEDO, SNOW, white);
+	ALBEDO = mix(ALBEDO, snow_at(wp, d), white);
 	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * 1.6 * step(0.9, up) * (1.0 - white) * (0.4 + 0.9 * m.height), 0.0, m.bump * 0.05, air.w);
 	ROUGHNESS = mix(m.rough, 0.4 + 0.25 * soaked, max(wet, soaked));
 	SPECULAR = 0.3;
 	AO = m.ao;
-	NORMAL = bumped(NORMAL, m.bump, VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, mix(m.bump, snow_slope(wp, d), white), VERTEX, UV, 1.0);
 }
