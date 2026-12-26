@@ -26,7 +26,7 @@ var _beep: AudioStreamPlayer3D
 var _bark: AudioStreamPlayer3D
 var _wail: AudioStreamWAV
 var _time := 0.0
-var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, upper, high (the lamps up there)}
+var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, more: [{mesh, lamps, of: its row in `more` of plan.gd}, ...]}
 var _jobs: Dictionary = {}         # Room -> [task, box]
 var _since := 0.0
 
@@ -77,7 +77,7 @@ func _came(r: Rooms.Room) -> void:
 	var row := r.row
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces(row.boxes)
-		box.upper = _surfaces(row.get("upper", []))
+		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(m.boxes))
 		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
 
 
@@ -131,17 +131,18 @@ func _process(delta: float) -> void:
 			var box: Dictionary = _jobs[r][1]
 			_jobs.erase(r)
 			var n := Node3D.new()
-			var up: MeshInstance3D = null
 			n.add_child(_mesh(box.room))
-			if not (box.upper as Array).is_empty():      # apart: a mesh takes only so many lamps
-				up = _mesh(box.upper)
-				up.visible = false
-				n.add_child(up)
+			var more: Array = []
+			for k in (box.more as Array).size():         # apart: a mesh takes only so many lamps
+				var part := _mesh(box.more[k])
+				part.visible = false
+				n.add_child(part)
+				more.append({"mesh": part, "lamps": [], "of": r.row.more[k]})
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
 			add_child(n)
-			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "upper": up, "high": []}
+			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more}
 			_stand(r)
 			break                      # one a frame
 	_time += delta
@@ -162,13 +163,13 @@ func _light() -> void:
 	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
 	var close: Array = []
 	for r: Rooms.Room in _shown:
-		if _shown[r].upper != null:    # behind curtains: there is nothing of it to be seen from outside
-			(_shown[r].upper as Node3D).visible = _in(r, eye)
+		for m: Dictionary in _shown[r].more:             # there is nothing of it to be seen from outside
+			(m.mesh as Node3D).visible = _in(r, eye)
 		var on := inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
 		var mid := r.spot([0.0, 0.0, -float(r.row.size[2]) * 0.5])
 		var d := mid.distance_to(eye)
-		if on and d < LIT:
+		if on and (d < LIT or not (_shown[r].more as Array).is_empty() and _in(r, eye)):
 			close.append([d, r])
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var keep: Dictionary = {}
@@ -177,22 +178,32 @@ func _light() -> void:
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
 		_lamps(r, here.lamps, r.row.lights, keep.has(r))
-		if r.row.has("high"):          # up there they only matter to whoever is on the stairs or past them
-			_lamps(r, here.high, r.row.high, keep.has(r) and _in(r, eye) and eye.y - r.at.y > 2.2)
+		var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
+		for m: Dictionary in here.more:                  # they only matter to whoever is on the way there or past that
+			var on := keep.has(r) and _in(r, eye)
+			match String(m.of.name):
+				"up": on = on and l.y > 2.2
+				"down": on = on and l.y < 1.0
+				"rear": on = on and l.z < -float(r.row.size[2]) + 2.0 and l.y > 0.0
+			_lamps(r, m.lamps, m.of.lights, on)
 
 
-## Is that upstairs somewhere where we aren't inside?
+## Is that upstairs, downstairs or in the back somewhere where we aren't inside?
 func hides(at: Vector3) -> bool:
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
-		if here.upper != null and not (here.upper as Node3D).visible and at.y - r.at.y > float(r.row.size[1]) and at.distance_squared_to(r.at) < 800.0 and r.holds(at):
+		if (here.more as Array).is_empty() or (here.more[0].mesh as Node3D).visible or at.distance_squared_to(r.at) > 1200.0:
+			continue
+		var l := Basis(Vector3.UP, -r.yaw) * (at - r.at)
+		if (l.y > float(r.row.size[1]) or l.y < -1.0 or l.z < -float(r.row.size[2])) and _in(r, at) and r.holds(at):
 			return true
 	return false
 
 
 static func _in(r: Rooms.Room, eye: Vector3) -> bool:
 	var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
-	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -float(r.row.size[2]) - 0.5 and l.y > -1.0 and l.y < float(r.row.top) + 0.5
+	var deep := float(r.row.size[2]) + (float(r.of.rear[2]) if r.of.has("rear") else 0.0)
+	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -deep - 0.5 and l.y > -1.0 - float(r.of.get("below", 0.0)) and l.y < float(r.row.get("top", r.row.size[1])) + 0.5
 
 
 func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:

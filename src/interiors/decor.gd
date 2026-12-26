@@ -16,6 +16,7 @@ var _color: Callable               # (name, goods) -> [r, g, b], of the room
 var _goods: Array
 var _seen: Array = []
 var _hung: Array = []              # [x, y, z, half] of what is already up
+var _in: Array = []                # [x0, x1, z0, z1] of what is being decorated
 
 
 static func prepare() -> void:
@@ -33,7 +34,8 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 	_color = color
 	_goods = goods
 	_r.seed = Rng.mix(seed_, "decor")
-	var area := float(out.size[0]) * float(out.size[2])
+	_in = out.get("at", [float(out.size[0]) * -0.5, float(out.size[0]) * 0.5, 0.0, -float(out.size[2])])
+	var area := (float(_in[1]) - float(_in[0])) * (float(_in[2]) - float(_in[3]))
 	var many := {}
 	for g: String in _d.many:
 		var m: Array = _d.many[g]
@@ -82,8 +84,6 @@ func _put(row: Dictionary, at: Vector3, turn: float) -> void:
 
 ## Both sides of every wall as [middle on the ground, half its length, turn], without those that look outside.
 func _faces() -> Array:
-	var w := float(_out.size[0]) * 0.5
-	var d := float(_out.size[2])
 	var out: Array = []
 	for b: Array in _out.boxes:
 		if b[0] != "inner" or float(b[1][1]) < 2.0:
@@ -98,7 +98,7 @@ func _faces() -> Array:
 			var n := Vector3(side, 0, 0) if thin_x else Vector3(0, 0, side)
 			var at := Vector3(b[2][0], 0, b[2][2]) + n * WALL * 0.5
 			var inside := at + n * 0.3
-			if absf(inside.x) < w - WALL and inside.z < 0.0 and inside.z > -d + WALL:
+			if inside.x > float(_in[0]) + WALL and inside.x < float(_in[1]) - WALL and inside.z < float(_in[2]) and inside.z > float(_in[3]) + WALL:
 				out.append([at, long * 0.5, atan2(n.x, n.z)])
 	return out
 
@@ -169,7 +169,7 @@ func _drop(faces: Array) -> void:
 			continue
 		var b := Basis(Vector3.UP, float(f[2]))
 		var at: Vector3 = (f[0] as Vector3) + b.x * _r.randf_range(-1.0, 1.0) * (float(f[1]) - room) + b.z * (room + 0.04 + _r.randf() * 0.25)
-		if not _free(at - Vector3(room, -0.02, room), at + Vector3(room, 0.4, room)) or not _apart(at, room) or at.z > -room - 0.3:
+		if not _free(at - Vector3(room, -0.02, room), at + Vector3(room, 0.4, room)) or not _apart(at, room) or at.z > float(_in[2]) - room - 0.3:
 			continue
 		var on_way: bool = (_out.doors as Array).any(func(d: Array) -> bool: return Vector2(float(d[1]) - at.x, float(d[2]) - at.z).length() < 1.5)
 		if on_way:
@@ -185,7 +185,7 @@ func _ceiling() -> void:
 		return
 	var top := float(_out.size[1])
 	for tries in 6:
-		var at := Vector3(_r.randf_range(-0.35, 0.35) * float(_out.size[0]), top, -_r.randf_range(0.2, 0.8) * float(_out.size[2]))
+		var at := Vector3(lerpf(_in[0], _in[1], _r.randf_range(0.15, 0.85)), top, lerpf(_in[2], _in[3], _r.randf_range(0.2, 0.8)))
 		var clear: bool = _free(at + Vector3(-0.7, -0.6, -1.65), at + Vector3(0.7, -0.05, 1.65)) and _apart(at, 1.2)
 		for l: Array in _out.lights:
 			clear = clear and Vector2(float(l[0]) - at.x, float(l[2]) - at.z).length() > 1.3

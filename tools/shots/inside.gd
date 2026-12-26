@@ -15,11 +15,14 @@ const SHOTS := {
 	"inside_bar": ["bar", 0, 21.0, [0.0, -1.2], 0.6], "inside_diner": ["diner", 0, 14.0, [0.0, -1.2], 0.6], "inside_laundry": ["laundry", 0, 14.0, [0.0, -1.2], -0.6],
 	"inside_hotel": ["hotel", 0, 21.0, [0.0, -1.2], 0.6], "inside_office": ["offices", 0, 14.0, [0.0, -1.2], 0.6], "inside_warehouse": ["warehouse", 0, 14.0, [0.0, -1.2], 0.6],
 	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0], "inside_looks": ["home", 3, 2.0, "looks", 0.0],
-	"over_stairs": ["up shop", 0, 14.0, ["rise", 3], 0.25], "over_top": ["up shop", 0, 14.0, ["rise", 9], 0.0], "over_hall": ["up shop", 0, 14.0, ["rise", 8], 1.4],
-	"over_a": ["up shop", 0, 14.0, ["door", 0], 0.0], "over_b": ["up shop", 0, 14.0, ["door", 1], 0.0], "over_c": ["up shop", 0, 14.0, ["door", 2], 0.0], "over_d": ["up shop", 0, 14.0, ["door", 3], 0.0],
-	"over_office_a": ["up offices", 0, 14.0, ["door", 0], 0.0], "over_office_b": ["up offices", 0, 14.0, ["door", 1], 0.0], "over_office_c": ["up offices", 0, 14.0, ["door", 2], 0.0],
-	"over_bar_a": ["up bar", 0, 21.0, ["door", 0], 0.0], "over_bar_b": ["up bar", 0, 21.0, ["door", 1], 0.0], "over_bar_c": ["up bar", 0, 21.0, ["door", 2], 0.0], "over_bar_d": ["up bar", 0, 21.0, ["door", 3], 0.0],
-	"over_street": ["up shop", 0, 14.0, [2.0, 8.0], 0.0],
+	"over_stairs": ["up shop", 0, 14.0, ["way", 6], 0.0], "over_hall": ["up shop", 0, 14.0, ["way", 99], 0.0],
+	"over_a": ["up shop", 0, 14.0, ["door", 0], 0.0], "over_b": ["up bar", 0, 21.0, ["door", 1], 0.0], "over_c": ["up offices", 0, 14.0, ["door", 0], 0.0], "over_d": ["up cafe", 0, 14.0, ["door", 1], 0.0],
+	"below_store": ["down shop", 1, 14.0, ["way", 3], 0.0], "below_stairs": ["down shop", 1, 14.0, ["way", 6], 0.0], "below_foot": ["down shop", 1, 14.0, ["way", 99], 0.0],
+	"below_a": ["down shop", 1, 14.0, ["door", 0], 0.0], "below_b": ["down shop", 1, 14.0, ["door", 1], 0.0], "below_c": ["down shop", 4, 14.0, ["door", 0], 0.0], "below_d": ["down bar", 0, 21.0, ["door", 0], 0.0],
+	"below_e": ["down bar", 1, 21.0, ["door", 1], 0.0], "below_f": ["down offices", 0, 14.0, ["door", 0], 0.0], "below_g": ["down cafe", 0, 14.0, ["door", 1], 0.0],
+	"rear_way": ["rear shop", 0, 14.0, ["way", 4], 0.0], "rear_in": ["rear shop", 0, 14.0, ["way", 99], 0.0], "rear_a": ["rear bar", 0, 21.0, ["way", 99], 0.0], "rear_b": ["rear cafe", 0, 14.0, ["way", 99], 0.0],
+	"rear_c": ["rear offices", 0, 14.0, ["way", 99], 0.0], "rear_d": ["rear shop", 2, 14.0, ["door", 0], 0.0], "rear_e": ["rear bar", 1, 21.0, ["door", 0], 0.0], "rear_f": ["rear offices", 1, 14.0, ["door", 0], 0.0],
+	"below_street": ["down shop", 1, 14.0, [2.0, 8.0], 0.0], "over_street": ["up shop", 0, 14.0, [2.0, 8.0], 0.0],
 	"inside_stairs": ["tall", 0, 20.0, 2, 0.0], "inside_landing": ["tall", 0, 20.0, 7, 0.0], "inside_upstairs": ["tall", 0, 20.0, 12, 0.35], "inside_up_bed": ["tall", 0, 20.0, -1, 0.5], "inside_up_hall": ["tall", 1, 20.0, 11, 0.0]}
 
 var play: Node
@@ -49,7 +52,11 @@ func _go() -> void:
 		if not want.is_empty() and not want.has(s):
 			continue
 		var x: Array = SHOTS[s]
-		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.climb(r.of) > 0.0 and String(r.of.use) == (String(x[0]).substr(3) if x[0] != "tall" else "apartments") if x[0] == "tall" or String(x[0]).begins_with("up ") else Plan.kind_of(r.of.use, r.of.name) == x[0])
+		var word := String(x[0]).split(" ")
+		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool:
+			if word.size() > 1:            # that part of a place of that use
+				return r.of.use == word[1] and (Plan.climb(r.of) > 0.0 if word[0] == "up" else r.of.has("below" if word[0] == "down" else "rear"))
+			return Plan.climb(r.of) > 0.0 and r.of.use == "apartments" if x[0] == "tall" else Plan.kind_of(r.of.use, r.of.name) == x[0])
 		if of_kind.is_empty():
 			print("none: ", x[0])
 			continue
@@ -95,17 +102,26 @@ func _go() -> void:
 			spot = r.spot([way[0], 0.1, way[1]])
 			var to := r.spot(bed.at) - spot
 			turn = atan2(-to.x, -to.z) - r.yaw
-		elif x[3][0] is String and x[3][0] == "rise":        # on the way up from a shop's back room
-			var rise: Array = r.row.rise
-			spot = r.spot(rise[int(x[3][1])]) + Vector3.UP * 0.1
-			var to := r.spot(rise[mini(int(x[3][1]) + 2, 7)]) - spot
+		elif x[3][0] is String and x[3][0] == "way":         # on the way there from the front door
+			var way: Array = r.row.ways[word[0]]
+			var k := mini(int(x[3][1]), way.size() - 1)
+			spot = r.spot(way[k]) + Vector3.UP * 0.1
+			var part: Dictionary = (r.row.more as Array).filter(func(m: Dictionary) -> bool: return m.name == word[0])[0]
+			var to := r.spot(way[k + 1] if k < way.size() - 1 else [(float(part.at[0]) + float(part.at[1])) * 0.5, part.at[2], (float(part.at[4]) + float(part.at[5])) * 0.5]) - spot
 			turn += atan2(-to.x, -to.z) - r.yaw
 			_put(r, Days.Act.WORK)
-		elif x[3][0] is String:        # through one of the doors up there
-			var ways: Array = (r.row.doors as Array).filter(func(d: Array) -> bool: return d.size() > 4)
+		elif x[3][0] is String:        # through one of the doors there
+			var part: Dictionary = (r.row.more as Array).filter(func(m: Dictionary) -> bool: return m.name == word[0])[0]
+			var ways: Array = (r.row.doors as Array).filter(func(d: Array) -> bool: return d.size() > 4 and absf(float(d[4]) - float(part.at[2])) < 0.1)
+			if ways.is_empty():
+				print("no doors: ", s)
+				continue
 			var d: Array = ways[int(x[3][1]) % ways.size()]
-			spot = r.spot([float(d[1]) + 0.57, float(d[4]) + 0.1, float(d[2]) + 0.55])
-			turn += PI
+			var out := Basis(Vector3.UP, float(d[3]))
+			var n := out.z if word[0] == "up" or word[0] == "down" else -out.z
+			var at := Vector3(d[1], float(d[4]) + 0.1, d[2]) + out.x * 0.57 + n * 0.6
+			spot = r.spot([at.x, at.y, at.z])
+			turn += atan2(-n.x, -n.z)
 			_put(r, Days.Act.WORK)
 		else:
 			spot = r.spot([float(r.of.door) + float(x[3][0]), 0.1, x[3][1]])
