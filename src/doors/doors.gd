@@ -25,6 +25,7 @@ enum F { LOCKED = 1, BURST = 2 }   # burst: the lock is gone
 signal went(i: int, how: String, at: Vector3)      # open, shut, kick, burst, slam
 
 class Door:
+	var kind := ""
 	var row: Dictionary
 	var at := Vector3.ZERO         # the hinge, world
 	var yaw := 0.0                 # the leaf runs along its x when shut
@@ -46,6 +47,7 @@ var players: Players
 var cars: Cars
 var list: Array[Door] = []
 var fronts: Dictionary = {}        # number -> its room (src/crime/rooms.gd): the street is where its z points
+var knobs: Dictionary = {}         # numbers of doors that open from one side without a key -> which: 1 = where their z points
 var tough: Dictionary = {}         # numbers of shop doors: their pins are src/crime/store_security.gd's
 var inner: Dictionary = {}         # numbers of those between rooms, which nobody sees from the street
 var _busy: Dictionary = {}         # numbers of those that aren't as the map has them
@@ -74,6 +76,7 @@ func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array) -> 
 
 func _put_in(p: Dictionary) -> void:
 	var d := Door.new()
+	d.kind = p.kind
 	d.row = rows[p.kind]
 	d.at = Vector3(float(p.x), float(p.y), float(p.z))
 	d.yaw = float(p.yaw)
@@ -235,7 +238,7 @@ func let(i: int, at: Vector3) -> void:
 
 ## Is that a lock one can work on? Only front doors have one worth it.
 func pickable(i: int) -> bool:
-	return fronts.has(i)
+	return fronts.has(i) or knobs.has(i)
 
 
 ## Out of its lock without a noise. The host's word counts.
@@ -250,6 +253,8 @@ func picked(i: int) -> void:
 
 ## A front door has a knob on that side.
 func from_inside(i: int, at: Vector3) -> bool:
+	if knobs.has(i):
+		return (at - list[i].at).dot(Basis(Vector3.UP, list[i].yaw).z) * float(knobs[i]) > 0.0
 	return fronts.has(i) and (at - list[i].at).dot(Basis(Vector3.UP, list[i].yaw).z) < 0.0
 
 

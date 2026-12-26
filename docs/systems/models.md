@@ -27,7 +27,7 @@ shines, color = tint, its alpha = light that gets there. Material names say what
 | props | -z, `signal` +z | `src/view/things.gd`, by the id in data/props.json, or the row's `"model": [folder, id, degrees]`. Its boxes there still are what one bumps into |
 | headwear and glasses (`assets/clothing`) | -z, as worn: the head bone at 0 | `Head.hang()` in `src/view/head_mesh.gd`, by the shape in data/clothing/pieces.json or the hat of the outfit. `tools/blender/models/wear.py` |
 | what is worn below the head, and shoes (`assets/gear`) | -z, as worn: the bone it hangs on at 0; made for a normal build in a shirt | `Gear.of()` in `src/view/gear.gd` says what somebody has models of, `hang()` makes it as wide and deep as they are over their top layer. Shoes: even looks right, odd ones left |
-| furniture | +z | `src/view/interior_view.gd`, by the id in data/interiors/pieces.json, or the row's `"model": {of, looks, scale, at, turn}` (`Kit.piece()`), same there |
+| furniture | +z | `src/view/interior_view.gd`, by the id in data/interiors/pieces.json, or the row's `"model": {of, looks, scale, at, turn}` (`Kit.piece()`), same there. `src/render/kit_room.gd` puts them together |
 | what hangs, lies and stands about in rooms | +z, the wall at z = 0; on a counter the row says turn 90 | furniture too, by the id in data/interiors/decor.json, same `model` key. `tools/blender/models/decor.py` |
 | items | +z, lying or standing at the origin | nobody yet: books, records, food, cups, products, money, phones |
 | boats | -z, y = 0 is the water (the kayak and the wreck: the ground) | `src/view/moored_view.gd`, from data/water/moored.json |

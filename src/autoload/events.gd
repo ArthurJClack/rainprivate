@@ -23,6 +23,7 @@ signal heat_changed(player: int, agency: int, heat: int)
 signal tracker_pulled(car: int, kind: String)
 signal car_sold(car: int, player: int, sum: int)
 signal plate_changed(car: int, by: int)
+signal room_taken(by: int, place: String, room: int)      # a hotel room for the night
 signal pocket_picked(by: int, from: int, what: String)
 signal safe_open(shop: String, by: int, blown: bool)
 signal van_robbed(car: int, by: int, blown: bool)

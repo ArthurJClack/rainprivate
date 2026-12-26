@@ -5,11 +5,13 @@ extends RefCounted
 
 const TABLE := "res://data/models.json"
 const Textures := preload("res://src/render/texture_sets.gd")
+const KEEP_SIMPLE := 90           # and of how many the arrays of the simpler levels do
 const KEEP := 260                  # models whose meshes stay in memory
 
 static var _table: Dictionary = {}
 static var _ready_: Dictionary = {}                  # file -> [[ [mesh, role], ... ] per level]
 static var _raw: Dictionary = {}                     # file -> what read_() gave, until meshes() wants it
+static var _simple: Dictionary = {}                  # file -> what simple() gave
 static var _asked: Dictionary = {}                   # file -> the task that reads it
 static var _lock := Mutex.new()
 static var _dressed: Dictionary = {}                 # [role, color, outside] -> material
@@ -25,6 +27,7 @@ static func _close() -> void:
 	_asked.clear()
 	_raw.clear()
 	_ready_.clear()
+	_simple.clear()
 	_dressed.clear()
 
 
@@ -90,6 +93,23 @@ static func read_(folder: String, id: String, n: int) -> void:
 	_lock.lock()
 	_raw[path] = got
 	_lock.unlock()
+
+
+## Any thread. The two simpler levels as arrays, to be put together with others (src/render/kit_room.gd): [[[role, arrays], ...], [...]].
+static func simple(folder: String, id: String, n: int) -> Array:
+	var path := file(folder, id, n)
+	_lock.lock()
+	var had: Array = _simple.get(path, [])
+	_lock.unlock()
+	if not had.is_empty():
+		return had
+	var got: Array = _parse(path).slice(1)
+	_lock.lock()
+	_simple[path] = got
+	while _simple.size() > KEEP_SIMPLE:
+		_simple.erase(_simple.keys()[0])
+	_lock.unlock()
+	return got
 
 
 ## Main thread: this one will be needed before long, some other thread may get it ready.

@@ -9,7 +9,9 @@ shader_type spatial;
 
 const vec3 MOSS = vec3(0.095, 0.130, 0.030);
 const vec3 TAR = vec3(0.040, 0.038, 0.037);
+#include "res://src/render/drops.gdshaderinc"
 global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 global uniform float pools;
 varying flat vec2 info;
 varying vec3 wp;
@@ -43,6 +45,7 @@ void fragment() {
 	float spec = 0.22;
 	vec2 slope = vec2(0.0);
 	float wet = wetness * 0.8;
+	vec2 rings = vec2(0.0);
 
 	if (kind < 4) {
 		vec2 hs = COLOR.rg * 64.0;
@@ -136,6 +139,9 @@ void fragment() {
 		rough = mix(rough, 0.55, wet * 0.6);
 		rough = mix(rough, 0.05, pool);
 		slope *= 1.0 - pool;
+		if (pool > 0.05 && air.w > 0.02 && d < 18.0) {
+			rings = rain_rings(mod(wp.xz, 256.0), TIME, air.w) * pool * fade(d, 8.0, 18.0);
+		}
 		spec = mix(mix(spec, 0.4, wet), 0.30, pool);
 	} else {
 		float top = COLOR.a * 16.0;
@@ -196,10 +202,17 @@ void fragment() {
 		c *= 1.0 - 0.38 * wet * (kind == 4 ? 1.0 : 0.4);
 		rough = mix(rough, kind == 4 ? 0.55 : 0.22, wet);
 		spec = mix(spec, 0.42, wet);
+		if (air.w > 0.02 && d < 45.0) {         // it comes down the slope in a sheet that wrinkles, faster on metal
+			float quick = kind == 4 ? 1.1 : 2.4;
+			float sheet = vnoise(vec2(p.x * 7.0, p.y * 2.2 + TIME * quick)) * 0.6 + vnoise(vec2(p.x * 19.0, p.y * 5.0 + TIME * quick * 1.6)) * 0.4;
+			slope += vec2(sheet - 0.5, 0.0) * 0.35 * air.w * fade(d, 15.0, 45.0);
+			rough = mix(rough, 0.18, air.w * smoothstep(0.45, 0.7, sheet) * fade(d, 15.0, 45.0) * (kind == 4 ? 0.6 : 1.0));
+		}
 	}
 	float white = snowed(wp, way.y);
 	ALBEDO = mix(c, snow_at(wp, d), white);
 	ROUGHNESS = mix(rough, 0.9, white);
 	SPECULAR = spec;
 	NORMAL = bumped(NORMAL, mix(slope, snow_slope(wp, d) * 0.7, white), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, rings * 0.2 * (1.0 - white), VERTEX, wp.xz, 1.0);
 }

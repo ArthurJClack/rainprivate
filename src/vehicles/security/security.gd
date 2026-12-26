@@ -205,6 +205,8 @@ func _asked(peer: int, l: Life, what: String) -> void:
 
 
 func _say(l: Life, what: String) -> void:
+	if not is_inside_tree():           # it comes a moment later, and we may have left by then
+		return
 	minds.say(l, minds.talk.line(l.one.slot, what))
 
 

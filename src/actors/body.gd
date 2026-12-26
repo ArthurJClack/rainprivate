@@ -885,6 +885,10 @@ func _use() -> bool:
 		fuel.call(&"use", self)
 		return true
 	if holds != 0:
+		var bell := int(tills.call(&"near", self)) if tills != null else 0      # dinner for whoever is behind that door
+		if bell != 0:
+			tills.call(&"use", self, bell)
+			return true
 		holds = 0
 		toss = 0.0
 		return true
@@ -946,7 +950,7 @@ func _use() -> bool:
 	var i := spots.seat(at())
 	if i < 0 or mode != Mode.GROUND:
 		return false
-	var s: Dictionary = spots.seats[i]
+	var s := spots.row(i)
 	spot = i
 	mode = Mode.REST
 	yaw = float(s.yaw)
@@ -1006,7 +1010,8 @@ func prompt() -> String:
 	if fuel != null and int(fuel.call(&"near", self)) != 0:
 		return "LIGHT IT"
 	if holds != 0:
-		return "PUT DOWN"
+		var bell := int(tills.call(&"near", self)) if tills != null else 0
+		return String(tills.call(&"word", self, bell)) if bell != 0 else "PUT DOWN"
 	var note_ := int(purse.call(&"near", self)) if purse != null else 0
 	if note_ != 0:
 		return String(purse.call(&"word", self, note_))
@@ -1040,7 +1045,7 @@ func prompt() -> String:
 		return "PICK UP " + String(loose.call(&"called", thing))
 	var i := spots.seat(at())
 	if i >= 0 and mode == Mode.GROUND:
-		return "LEAN" if String((spots.seats[i] as Dictionary).get("kind", "")) == "lean" else "SIT DOWN"
+		return "LEAN" if String(spots.row(i).get("kind", "")) == "lean" else "SIT DOWN"
 	return ""
 
 
@@ -1104,7 +1109,7 @@ func choices(known: Variant = null) -> Array:
 			elif thing != 0:
 				where = loose.call(&"middle", thing)
 			else:
-				var s: Dictionary = spots.seats[spots.seat(at())]
+				var s := spots.row(spots.seat(at()))
 				where = Vector3(float(s.x), float(s.y) + (1.1 if String(s.get("kind", "")) == "lean" else 0.55), float(s.z))
 		out.append({"act": "use" if o_.is_empty() or float(o_.s) > 0.0 or String(o_.get("key", "")) != "" else "", "text": say, "hold": not o_.is_empty() and float(o_.s) > 0.0, "at": where})
 		var g := _gate()
@@ -1256,10 +1261,15 @@ func _ladder(c: Cmd, pressed: int) -> void:
 func _resting(c: Cmd, pressed: int) -> void:
 	velocity = Vector3.ZERO
 	if pressed & (Cmd.B.USE | Cmd.B.JUMP) or c.move.length() > 0.6:
-		var s: Dictionary = spots.seats[spot]
+		var s := spots.row(spot)
 		mode = Mode.GROUND
 		_jump = 9.0
 		spot = -1
+		if s.is_empty():
+			return
+		if s.has("up"):                # a table in front of it: beside the chair
+			put(s.up)
+			return
 		put(Vector3(s.x, s.y, s.z) + forward() * (0.75 if String(s.get("kind", "")) != "lean" else -0.1) + Vector3.UP * 0.05)
 
 

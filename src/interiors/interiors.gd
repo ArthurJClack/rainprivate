@@ -161,6 +161,9 @@ func _add(r: Rooms.Room, row: Dictionary) -> void:
 			residents.rooms[r.door] = r
 	if holdup != null:
 		holdup.streamed(r, true)
+	for i in r.doors:                  # to the basement next door: from one side it just opens
+		if doors.list[i].kind == "cellar_door":
+			doors.knobs[i] = _knob(r, doors.list[i].at)
 	came.emit(r)
 	if Net.is_host():
 		_lock(r)
@@ -175,7 +178,18 @@ func _body(root: Node3D, of: String) -> StaticBody3D:
 	return b
 
 
+## From which side the door in its tunnel opens without a key: 1 = where the door's z points. At most one on each side of a house.
+static func _knob(r: Rooms.Room, at_: Vector3) -> float:
+	for l: Dictionary in r.of.get("links", []):
+		if l.door and float(l.x) * r.spot_of(at_).x > 0.0:
+			return float(l.knob)
+	return 1.0
+
+
 func _drop(r: Rooms.Room) -> void:
+	for i in r.doors:
+		if doors.list[i].kind == "cellar_door":
+			doors.knobs.erase(i)
 	went.emit(r)
 	if holdup != null:
 		holdup.streamed(r, false)
@@ -206,6 +220,11 @@ func lit(r: Rooms.Room) -> bool:
 
 func _lock(r: Rooms.Room) -> void:
 	doors.turn_key(r.leaf, not is_open(r))
+	if r.of.has("links"):
+		for i in r.doors:              # that one falls into its lock again
+			var d := doors.list[i]
+			if d.kind == "cellar_door" and absf(d.angle) < 0.02 and d.goal == 0.0:
+				doors.turn_key(i, true)
 
 
 ## Residents have no bodies to push a door with, but they have keys.

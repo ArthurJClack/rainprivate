@@ -66,12 +66,13 @@ func _ready() -> void:
 	add_child(dogs)
 	for i in Dogs.DogMesh.KINDS.size():
 		var none: Array[Node3D] = []
-		var d := Dogs.DogMesh.build(Dogs.DogMesh.KINDS[i], Dogs.FURS[i], Dogs.FURS[(i + 3) % 6], i == 0, none)
+		var d := Dogs.DogMesh.build(Dogs.DogMesh.KINDS[i], Dogs.FURS[i % 6], Dogs.FURS[(i + 3) % 6], i == 0, none, i * 5)
 		add_child(d)
-		d.position = Vector3((i - 2.5) * 0.75, 0, 0)
+		d.scale = Vector3.ONE * float(Dogs.DogMesh.KINDS[i].size[1])
+		d.position = Vector3((i % 7 - 3) * 0.8 + (0.4 if i > 6 else 0.0), 0, -1.6 if i < 7 else 0.0)
 		d.rotation.y = 2.2
-	cam.position = Vector3(0, 1.0, 3.6)
-	cam.look_at(Vector3(0, 0.45, 0))
+	cam.position = Vector3(0, 1.9, 4.6)
+	cam.look_at(Vector3(0, 0.40, -0.6))
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://build/shots/gen_kennel.png")

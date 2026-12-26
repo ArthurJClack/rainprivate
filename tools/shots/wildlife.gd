@@ -38,8 +38,8 @@ func _go() -> void:
 		play.weather.hold(float(place[2]))
 		var at: Vector3 = place[1]
 		if place[0] == "shore":
-			at = _beach()
-			print("beach at ", at)
+			var dock: Dictionary = play.fishing.docks[0]
+			at = Vector3(float(dock.x), 1.2, float(dock.z))
 		play.players.mine().put(at)
 		await get_tree().create_timer(1.0).timeout
 		var t0 := Time.get_ticks_msec()
@@ -49,19 +49,24 @@ func _go() -> void:
 		w._new = 999.0
 		w.all.map(func(a: Wildlife.Animal) -> void: a.node.queue_free())
 		w.all.clear()
-		var kinds: Array = {"yard": ["cat", "raccoon", "opossum", "rat", "dogs", "dogs2"], "woods": ["deer", "coyote"], "shore": ["seal", "seal_swim", "heron"]}[place[0]]
+		var kinds: Array = {"yard": ["cat", "raccoon", "opossum", "rat", "dogs", "dogs2", "dogs3", "dogs4"], "woods": ["deer", "coyote"], "shore": ["seal", "seal_swim", "heron"]}[place[0]]
 		for kind: String in kinds:
 			var here: Vector3 = play.world.from_world(at.x, at.y, at.z)
 			var nodes: Array = []
 			if kind.begins_with("dogs"):
-				var legs: Array = []
-				for i in 9:
-					var n := (i + (9 if kind == "dogs2" else 0))
-					var d := DogMesh.build(DogMesh.KINDS[n / 3], Color.WHITE, Color.WHITE, n == 0, legs, n % 3)
+				var first := (int(kind.trim_prefix("dogs")) - 1 if kind != "dogs" else 0) * 10
+				for i in 10:
+					var legs: Array = []
+					var n := (first + i) % (DogMesh.KINDS.size() * 3)
+					var k: Dictionary = DogMesh.KINDS[n / 3]
+					var d := DogMesh.build(k, Color.WHITE, Color.WHITE, n == 0, legs, n % 3 + 21 * i)
 					play.world.add_child(d)
 					nodes.append(d)
+					d.scale = Vector3.ONE * float(k.size[1])
 					d.position = w._ground(here + Vector3((i % 5 - 2) * 0.85, 2.0, 3.0 + (i / 5) * 1.0), 6.0)
-					d.rotation.y = -0.9
+					d.rotation.y = -0.9 if i % 2 == 0 else -2.4
+					if i % 5 == 3:
+						(d.get_node(^"Head/Tongue") as Node3D).visible = true
 				here = here + Vector3(0, 0, 3.4)
 			else:
 				var spot := Vector3.INF
@@ -99,25 +104,3 @@ func _go() -> void:
 			w.all.clear()
 	Game.close_world()
 	get_tree().quit()
-
-
-## Somewhere low by the water that is no wall.
-func _beach() -> Vector3:
-	var best := Vector3(-57, 5.2, -935)
-	var most := 0
-	for k in 160000:
-		var x := -3000.0 + 16.0 * (k % 400)
-		var z := -4000.0 + 16.0 * (k / 400)
-		var g := Sea.ground(x, z)
-		if g < Sea.level + 0.2 or g > Sea.level + 0.8:
-			continue
-		var n := 0
-		for i in 48:
-			var a := i * 2.4
-			var h := Sea.ground(x + cos(a) * i, z + sin(a) * i)
-			n += int(h > Sea.level + 0.12 and h < Sea.level + 0.9) + int(h < Sea.level - 0.3 and i < 24)
-		if n > most:
-			most = n
-			best = Vector3(x, g + 0.5, z)
-	print("sea at %.2f, %d of 72" % [Sea.level, most])
-	return best

@@ -44,9 +44,29 @@ wind. Clients glide between two of them and draw on their own; drops are not the
 - Clouds and stars: a dome (`clouds.gdshader`): heaps lit from the sun's side with dark bellies, thin ice above them, the sun shining through where it is thin. Colors by the height of the sun: `HOURS` in `sky.gd`.
 - Street lamps: what they do to the ground is painted on (`light_pool.gdshader`, only where something flat is really there, so legs, wheels and posts stay out of it). The nearest five also get a real light that falls on people and
   cars only (`src/view/lamplight.gd`, visual layer bit 16; a new kind of moving thing calls `Lamplight.touch(node)`).
-- Rain on car windows (`car_glass.gdshader`): beads, and drops that run down, measured on the pane itself; the wipers take them off.
-- Drops: 9,000 in a box that wraps round the camera, one draw, and 700 rings where they land, one more. A few rays a frame keep
-  a 32 x 32 m map of how high the roofs are, so nothing falls indoors, under a pier or in the car.
+- Drops: 11,000 in a box that wraps round the camera, every fourth in one three times as wide, one draw. They show the light of the
+  nearest lamps, headlights and signals (`Materials.lights`, the lists of `lamp_mirror.gdshaderinc`).
+- A few rays a frame keep a 32 x 32 m map of how high the first thing under the sky is and what it is (hard, soft, water), so nothing
+  falls indoors, under a pier or in the car.
+
+## Rain on things
+Everything that gets wet asks the same map, the global uniform `overhead`: `open_sky(p, eye, wind)` in `src/render/drops.gdshaderinc` is 0
+under an awning, a bridge or a roof, 1 in the open, ragged in between and slanted by the wind. It knows 14 m round the camera; farther
+out all is wet. A point on a wall asks 1.3 m out from it, because the wall's own roof is over it.
+- **Glass** (`src/render/rain_glass.gdshaderinc`, on: m across the pane and up): drops of three sizes that come one by one, big ones that
+  stop, gather and run, and the beads they leave. Car and shop windows (`car_glass.gdshader`) are see-through, so each drop is a lens that
+  shows the picture behind it upside down. The wipers take them off and they come back. `rush` (from `car_view.gd`): from 25 km/h on the
+  wind takes over, up the windshield and back along the sides. Windows that are only painted on a wall tilt the look into the room.
+- **Road, sidewalk, decks**: hollows fill first and shine, the tops stay dull; rings where drops land in puddles; a puddle in a street
+  is darker where the houses would be in it. Concrete soaks in blots. **Earth** turns to mud with puddles, **grass** glistens.
+- **Walls**: brick, wood and concrete go dark, most on the side the wind blows at and by the ground; sheet metal lets it run.
+- **Paint and metal** (cars, signs, props): beads on top, drops that run down the sides. **Leaves** nod, darken and shine. **Skin and
+  leather** get a shine, cloth is `src/clothing/`.
+- **Splashes** (`splash.gdshader`): a crown of spray on hard ground, hardly anything on grass, a ring and a jet on the sea; and on cars that
+  stand or crawl, found by a few rays a frame (`rain.gd` `_drum`).
+- **Sound**: open, soft ground, a roof, and the thin sheet over one's head in a car.
+A new shader for something out of doors: include `drops.gdshaderinc` and multiply `wetness` by `open_sky`.
+Pictures: `res://tools/shots/rain.tscn`.
 
 ## Tests
 `weather_test` (parts: rules sun ground play guest). All other tests run with `RAINSHADOW_STILL=1`: a dry-ish overcast noon that
@@ -63,6 +83,12 @@ water, crows, a dog at night, a ship, a train). Less of it indoors and in a car.
 `src/view/birds.gd`, rows in `data/world/birds.json`: pigeons, gulls near the water, crows. They walk about, peck, make room for somebody
 who strolls by and are off when somebody comes too close, a car does or a gun goes off; then they come down elsewhere, now and then on a
 roof. Gone at night and in heavy rain. Only looks: every machine has its own. Test `birds`, pictures `tools/shots/birds.tscn`.
+
+## Animals
+`src/view/wildlife.gd`, rows in `data/world/wildlife.json`: cats, and from dusk raccoons, opossums, rats and coyotes; deer where there is
+enough grass, seals on docks and off them, herons at the water's edge. A few at a time and never out of thin air in front of us. They
+walk, stop, sit or sleep, and run from people, cars and shots; a heron flies off as one of the birds. Models: tools/blender/models/animals.py.
+Only looks: every machine has its own. Test `wildlife`, pictures `tools/shots/wildlife.tscn` (`-- yard woods shore`).
 
 Wet ground shows the street lamps at night: a long smear on wet tarmac, a clear spot in a puddle
 (`src/render/lamp_mirror.gdshaderinc`, the nearest 12 lamps from `src/view/lamplight.gd`, asked for only when it is wet and dark).

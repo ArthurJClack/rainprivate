@@ -190,7 +190,7 @@ func _paint(w: Weather) -> void:
 	Mats.set_hour(w.hour())
 	if _hills != null:
 		var m: ShaderMaterial = _hills.material_override
-		m.set_shader_parameter("haze", horizon.lerp(horizon.linear_to_srgb(), clampf(rain * 0.7 + fog * 1.6, 0.0, 1.0)))
+		m.set_shader_parameter("haze", horizon)
 		m.set_shader_parameter("light", lerpf(0.12, 1.0, day))
 		m.set_shader_parameter("murk", clampf(rain * 1.1 + fog * 2.0 + closed * 0.25, 0.0, 1.0))
 		_clouds.set_shader_parameter("cover", lerpf(cloud, 1.4, fog))

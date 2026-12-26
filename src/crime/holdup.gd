@@ -488,7 +488,14 @@ func fight(l: Life, by: int, gun: String) -> bool:
 # --------------------------------------------------------------------------------------------------- by hand: Body asks here
 ## 1 + WHATS * store + what: 0 the register, the rest is store_security.gd's `What`. 0 = nothing near.
 func near(b: Body) -> int:
-	if b.mode != Body.Mode.GROUND or b.holds != 0 or b.stun > 0.0:
+	if b.mode != Body.Mode.GROUND or b.stun > 0.0:
+		return 0
+	if b.holds != 0:                   # hands full: only a door to knock at, src/economy/supper.gd
+		if vault == null or vault.inn == null or not vault.inn.supper.brings(b):
+			return 0
+		for i in active:
+			if vault.all[i].kind == vault.inn.KIND and stores[i].room.off(b.at()) < 30.0 and vault.inn.supper.door_by(b, stores[i].room) >= 0:
+				return 1 + WHATS * i + int(vault.inn.W.KNOCK)
 		return 0
 	for i in active:
 		var s := stores[i]

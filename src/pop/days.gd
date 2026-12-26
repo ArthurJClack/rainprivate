@@ -213,7 +213,7 @@ func open_at(door: int, when: float) -> bool:
 	var h := fposmod(when, DAY) / H
 	var day := int(when / DAY)
 	var w: Vector2 = folk.hours.get(door, Vector2.ZERO)
-	var days: Array = folk.all[int(folk.staff[door][0])].job.days
+	var days: Array = (folk.all[int(folk.staff[door][0])].job as Dictionary).get("days", [])      # who gave it up has none
 	return (h >= w.x and h < w.y - 0.6 and days.has(float(day % 7))) or (h + 24.0 < w.y - 0.6 and days.has(float(posmod(day - 1, 7))))
 
 

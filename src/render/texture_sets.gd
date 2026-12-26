@@ -3,6 +3,7 @@ extends RefCounted
 ## once into baked/materials/. After that a set first shows its small mips, which load in a moment, and full() brings the
 ## sharp ones in on a worker thread when the first near cell arrives. Everything that uses a set gets the swap.
 
+const Windows := preload("res://src/render/window_rooms.gd")
 const TABLE := "res://data/materials/world.json"
 const SOURCE := "res://assets/materials/"
 const VERSION := 2
@@ -62,7 +63,7 @@ static func key() -> String:
 static func packed() -> bool:
 	if OS.has_feature("template"):          # an exported game can't compress textures, so it comes with the packed ones
 		return FileAccess.file_exists(dir() + "/key")
-	return FileAccess.file_exists(dir() + "/key") and FileAccess.get_file_as_string(dir() + "/key") == key()
+	return Windows.packed() and FileAccess.file_exists(dir() + "/key") and FileAccess.get_file_as_string(dir() + "/key") == key()
 
 
 ## Any thread. Returns an Error.
@@ -95,7 +96,7 @@ static func pack() -> int:
 	var k := FileAccess.open(dir() + "/key", FileAccess.WRITE)
 	k.store_string(key())
 	k.close()
-	return OK
+	return OK if Windows.packed() else Windows.pack()
 
 
 # ----------------------------------------------------------------------------------------------------------- showing
@@ -116,6 +117,7 @@ static func start() -> void:
 		return
 	for s: String in sets():
 		_show(s, _load(s, SMALL), SMALL)
+	Windows.start()
 
 
 ## What the setting asks for: how many mips stay out.
@@ -126,6 +128,7 @@ static func wanted() -> int:
 ## Main thread, any time: brings in the sharp mips in the background. Call poll() every frame.
 static func full() -> void:
 	var want := wanted()
+	Windows.full(want)
 	if _job >= 0 or _arrays.is_empty() or int((_arrays.values()[0] as Array)[2]) == want:
 		return
 	_aim = want
@@ -137,7 +140,7 @@ static func full() -> void:
 ## One set a frame, so the swap never piles up. True once everything asked for is in.
 static func poll() -> bool:
 	if _job < 0:
-		return true
+		return Windows.poll()
 	if _made.is_empty():
 		if WorkerThreadPool.is_task_completed(_job):
 			WorkerThreadPool.wait_for_task_completion(_job)
@@ -153,6 +156,7 @@ static func poll() -> bool:
 
 ## The game is closing: a job nobody waited for would outlive the engine and crash it on the way out.
 static func finish() -> void:
+	Windows.finish()
 	if _job >= 0:
 		WorkerThreadPool.wait_for_task_completion(_job)
 		_job = -1

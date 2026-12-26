@@ -1,15 +1,17 @@
 {
-	"_schema": "Puddle (src/phone/apps/puddle/app.gd): what residents and shops write, out of what really happens. keep = posts on it, sees = how many a phone gets, every = [least, most] game minutes between two posts about nothing much, share = the chance somebody who saw a crime writes about it (times how social they are), late = [least, most] s they take, again = s in which the same case isn't written about by a third one, likes = the most one can get by what it is about, grows = s in which it gets half of them. {what} {at} {desc} {car} {who} are filled in. crime: by what was done, `any` for the rest; weather: when it turns into that; day: by hour of the day [from, to]; job: by the kind of house they work in; shop: what the shops themselves post, by kind of lot; ad = everybody's favorite posts. reply = what residents write under a player's post, by a word in it, `any` for the rest.",
+	"_schema": "Puddle (src/phone/apps/puddle/app.gd): what residents and shops write, out of what really happens. keep = posts on it, sees = how many a phone gets, every = [least, most] game minutes between two posts about nothing much, share = the chance somebody who saw a crime writes about it (times how social they are), late = [least, most] s they take, again = s in which the same case isn't written about by a third one, likes = the most one can get by what it is about, grows = s in which it gets half of them. {what} {at} {desc} {car} {who} are filled in. crime: by what was done, `any` for the rest; weather: when it turns into that; day: by hour of the day [from, to]; job: by the kind of house they work in; shop: what the shops themselves post, by kind of lot; ad = everybody's favorite posts. own = the chance a post about nothing much is about their own hobby, animal or oddity (lines in data/pop/gen/mind.json), quirks = the oddities whose lines work as a post. reply = what residents write under a player's post, by a word in it, `any` for the rest.",
 	"keep": 80,
 	"sees": 40,
 	"every": [14, 40],
 	"share": 1.3,
 	"late": [12, 70],
+	"own": 0.3,
+	"quirks": ["counts", "weather", "names_gulls", "superstitious", "coupons", "theories", "early", "lost", "collects", "sleepless", "sandwich"],
 	"again": 60,
 	"grows": 240,
 	"likes": {"crime": 90, "police": 60, "weather": 24, "day": 16, "shop": 12, "lost": 30, "gone": 80, "player": 20},
 	"crime": {
-		"shots": ["was that GUNSHOTS?? {at}", "shots fired by {at}. staying inside, thanks", "Somebody is shooting near {at}. Stay away from there."],
+		"shots": ["was that GUNSHOTS?? {at}", "shots fired by {at}. staying inside, thanks", "Somebody is shooting by {at}. Stay away from there."],
 		"killing": ["someone was just killed at {at}. I can't stop shaking", "There's a body at {at}. {desc}. If you saw anything, say so.", "{at}. somebody is dead. what is happening to this city"],
 		"robbery": ["store at {at} just got robbed by {desc}. broad daylight. what", "Robbery at {at}!! {desc}", "guy in front of me in line pulled out a gun. {at}. I'm fine. I left my sandwich"],
 		"carjacking": ["just watched {desc} drag somebody out of their car at {at}", "Carjacking, {at}. {desc}. Lock your doors people"],
@@ -20,9 +22,9 @@
 		"self_defense": ["ok so somebody pulled a gun on {desc} at {at} and lost"],
 		"assault": ["fight at {at}, somebody is down", "{desc} just hit someone at {at} for no reason"],
 		"hit_and_run": ["{car} hit a person at {at} and KEPT GOING", "Hit and run at {at}. {car}. Please tell me someone got the plate."],
-		"burglary": ["somebody broke into a place by {at}. {desc}", "Neighborhood watch says there's a burglar around {at}: {desc}"],
+		"burglary": ["somebody broke into a place by {at}. {desc}", "Neighborhood watch says there's a burglar at {at}: {desc}"],
 		"arson": ["{at} is on FIRE", "{desc} just lit something at {at} and stood there watching", "I can smell smoke at {at}. big smoke"],
-		"explosion": ["WHAT WAS THAT. {at}. my windows moved", "something just blew up at {at}!!", "Explosion near {at}. Stay away from there."],
+		"explosion": ["WHAT WAS THAT. {at}. my windows moved", "something just blew up at {at}!!", "Explosion by {at}. Stay away from there."],
 		"any": ["something is going on at {at}. {desc}. minding my own business", "not sure what I just saw at {at} but I didn't like it"]
 	},
 	"police": {
@@ -37,34 +39,34 @@
 	"filled": ["{shop} is open again. New face behind the counter.", "somebody finally took the job at {shop}"],
 	"lost": ["Has anyone seen my {car}? It was parked at {at}. Plate {plate}.", "my {car} got STOLEN from {at}. plate {plate}. please share", "{car}, {plate}, gone from {at}. I had groceries in there"],
 	"weather": {
-		"clear": ["the mountain is out", "sun. actual sun. nobody at work is working", "Blue sky. Suspicious."],
-		"overcast": ["gray on gray today", "fifty shades of cloud"],
-		"drizzle": ["it isn't raining, it's just wet out", "an umbrella? in this? tourists"],
-		"rain": ["there goes the washed car", "It's coming down now. Drive like you want to get there.", "rain rain rain rain rain"],
+		"clear": ["the mountain is out", "sun. actual sun. nobody at work is working", "Blue sky. Suspicious.", "everybody is outside. where do these people live", "found my sunglasses. they were in a box marked JULY"],
+		"overcast": ["gray on gray today", "fifty shades of cloud", "the sky is a ceiling today", "can't tell if it's noon or five"],
+		"drizzle": ["it isn't raining, it's just wet out", "an umbrella? in this? tourists", "my hair has opinions about this", "wipers on. wipers off. wipers on."],
+		"rain": ["there goes the washed car", "It's coming down now. Drive like you want to get there.", "rain rain rain rain rain", "the bus shelter leaks. it's just a shelter from the bus", "hood up, head down, see you in spring"],
 		"downpour": ["the street is a river", "I got out of the car and I was SOAKED before the door shut", "the gutters on my block gave up"],
 		"fog": ["can't see the water. can't see the street. can't see my coffee", "fog horn has been going since I got up"],
 		"windstorm": ["my trash can is gone. it lives in the bay now", "Power flickered twice. Charging everything.", "hold on to your hats, I mean it"],
 		"snow": ["SNOW", "two flakes and the whole city forgets how to drive", "it's sticking!!! school's off, right??"]
 	},
 	"day": [
-		[5, 9, ["first ferry was packed. of course", "coffee number two and it isn't even seven", "whoever is honking on this street at this hour: I know where you park", "my neighbor practices the trumpet now"]],
-		[9, 14, ["is anybody else just pretending to work", "best sandwich in town is {shop}. don't tell anyone", "there is a seal under the pier and it looked at me like I owe it money", "eleven dollars. for soup.", "gull took my lunch at the waterfront. all of it. the bag too"]],
-		[14, 19, ["who designed the lights on Front Street and are they sorry", "found a glove. left hand. it's on the fence", "Selling nothing, just wanted to say hi", "the bus driver waited for me today. faith restored", "traffic. that's the post"]],
-		[19, 24, ["{shop} is loud tonight and I'm in", "who else hears the trains at night", "trivia night. we came second. there were two teams", "the harbor lights are doing the thing"]],
-		[0, 5, ["can't sleep. counting sirens", "3 AM thoughts: do crabs know", "nothing good is open", "the city is so quiet you can hear the cranes"]]
+		[5, 9, ["first ferry was packed. of course", "coffee number two and it isn't even seven", "whoever is honking on this street at this hour: I know where you park", "my neighbor practices the trumpet now", "the bakery line at six is the friendliest place in this city", "missed the bus by one shoe", "woke up before the alarm. furious about it", "somebody jogged past me SMILING. at seven", "toast fell butter side up. going to have a good day", "the gulls start their shift at five apparently"]],
+		[9, 14, ["is anybody else just pretending to work", "best sandwich in town is {shop}. don't tell anyone", "there is a seal under the pier and it looked at me like I owe it money", "eleven dollars. for soup.", "gull took my lunch at the waterfront. all of it. the bag too", "they're digging up my street again. same hole. I know that hole", "saw a man in shorts today. we're all worried about him", "the elevator talks now. nobody asked it to", "{shop} has a new cook and I would die for them", "a tourist asked me where the ocean is. we were on a pier", "jury duty. I've never been so popular at work", "is it lunch. it has to be lunch"]],
+		[14, 19, ["who designed the lights on Front Street and are they sorry", "found a glove. left hand. it's on the fence", "Selling nothing, just wanted to say hi", "the bus driver waited for me today. faith restored", "traffic. that's the post", "parallel parked in one go and NOBODY saw", "somebody keyed a smiley face into my door. honestly? cute", "the drawbridge went up right as I got there. of course it did", "watched a man argue with a parking meter. the meter won", "whoever put a couch on the corner, thank you, I live here now", "home. shoes off. do not contact me", "my landlord called the leak a feature"]],
+		[19, 24, ["{shop} is loud tonight and I'm in", "who else hears the trains at night", "trivia night. we came second. there were two teams", "the harbor lights are doing the thing", "{shop} knows my order now. I've made it", "neighbors are either moving a piano or losing to one", "made soup. there is so much soup. does anybody want soup", "somebody is setting off fireworks. please be fireworks", "one more episode", "saw my ex at {shop}. hid behind a plant. it was a small plant"]],
+		[0, 5, ["can't sleep. counting sirens", "3 AM thoughts: do crabs know", "nothing good is open", "the city is so quiet you can hear the cranes", "the street sweeper and I are friends now. he doesn't know", "just remembered something I said in 2009", "who is vacuuming", "raccoon in the hallway. he had a key I think", "night shift people, how are we doing"]]
 	],
 	"job": {
-		"cafe": ["somebody ordered a \"normal coffee\" today and I nearly cried", "we're out of oat milk, be brave"],
-		"shop": ["a man tried to return a hat he was wearing", "customer asked if we have the same thing but different"],
-		"bar": ["last call means LAST call", "cut off my first one of the night, a new record"],
-		"hotel": ["guest in 12 wants a room without the ocean sound", "somebody checked in with a parrot. no further questions"],
-		"warehouse": ["twelve hours of pallets. my back has its own back", "forklift race results are classified"],
-		"offices": ["this meeting could have been silence", "the printer won again"]
+		"cafe": ["somebody ordered a \"normal coffee\" today and I nearly cried", "we're out of oat milk, be brave", "a man has been on the same small coffee since nine. respect", "I can spell your name or I can make your drink"],
+		"shop": ["a man tried to return a hat he was wearing", "customer asked if we have the same thing but different", "no I can't check in the back. the back is a broom", "somebody paid all in dimes. I counted them. twice"],
+		"bar": ["last call means LAST call", "cut off my first one of the night, a new record", "a guy asked for the wine list. we have two. red and the other one", "found three phones and one shoe at closing"],
+		"hotel": ["guest in 12 wants a room without the ocean sound", "somebody checked in with a parrot. no further questions", "the ice machine is making the noise again", "room service for one. four forks"],
+		"warehouse": ["twelve hours of pallets. my back has its own back", "forklift race results are classified", "lost a pallet. how do you lose a pallet", "break room microwave is a crime scene"],
+		"offices": ["this meeting could have been silence", "the printer won again", "somebody ate my yogurt. it had my NAME on it", "replied to everyone. all four hundred of them"]
 	},
 	"shop": {
-		"cafe": ["Fresh out of the oven right now. Come by!", "Rainy day special: second cup is half off."],
-		"shop": ["New things on the shelves today. Open until six.", "Sale on whatever is left. You know where we are."],
-		"bar": ["Happy hour until it isn't.", "Live music tonight. Well. Dale brought his guitar."]
+		"cafe": ["Fresh out of the oven right now. Come by!", "Rainy day special: second cup is half off.", "The good table by the window is free. For now.", "New beans. They're better than the old beans. Sorry, old beans."],
+		"shop": ["New things on the shelves today. Open until six.", "Sale on whatever is left. You know where we are.", "Back in stock, finally. Stop calling.", "We found the cat. He was in the window the whole time."],
+		"bar": ["Happy hour until it isn't.", "Live music tonight. Well. Dale brought his guitar.", "Whoever left the accordion: please.", "Kitchen's open late. Fries fix most things."]
 	},
 	"reply": {
 		"cops": ["they were just on my street too", "thanks for the warning"],

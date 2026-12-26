@@ -172,6 +172,15 @@ const SIDES: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.
 ## A closed box, `size` across, centered on the transform's origin. sides: only these of it, for what sits against a wall. on: its picture starts that far along.
 func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, sides: Array[Vector3] = SIDES, on: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
+	# A post or a beam: the grain runs along it, and no two show the same piece of wood.
+	var grain := Vector3.ZERO
+	var piece := Vector2.ZERO
+	if material == &"planks":
+		var most := size[size.max_axis_index()]
+		var middle := size.x + size.y + size.z - most - size[size.min_axis_index()]
+		if middle < most * 0.45:
+			grain[size.max_axis_index()] = 1.0
+			piece = Vector2(fposmod(xf.origin.x * 1.37 + xf.origin.y * 0.71, 7.0), fposmod(xf.origin.z * 2.13 + xf.origin.x * 0.59, 5.0))
 	for n: Vector3 in sides:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
 		var r := u.cross(n)
@@ -180,6 +189,9 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
+		if grain != Vector3.ZERO:
+			for i in 4:
+				uv[i] = (Vector2(uv[i].y, uv[i].x) if absf(u.dot(grain)) > 0.5 else uv[i]) + piece
 		if on != Vector2.ZERO and n.y == 0.0:
 			for i in 4:
 				uv[i] += Vector2(on.x if n.z > 0.0 else 0.0, on.y)
@@ -227,7 +239,7 @@ static func _kind(material: StringName, info: Vector2) -> int:
 		&"verge", &"ground": return Kind.DIRT
 		&"planks": return Kind.WOOD
 		&"roof": return [Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.WOOD, Kind.SHEET_METAL][clampi(floori(info.x), 0, 5)]
-		&"facade": return WALLS[clampi(floori(info.x), 0, WALLS.size() - 1)]
+		&"facade": return WALLS[clampi(floori(info.x) % 8, 0, WALLS.size() - 1)]
 		&"paint", &"glow": return Kind.GLASS if info.y >= 1.0 else Kind.SHEET_METAL
 	return Kind.CONCRETE
 

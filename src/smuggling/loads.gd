@@ -595,8 +595,8 @@ func _tick(dt: float) -> void:
 			var car := int(l.rec.car)
 			if car != 0 and not cars.rows.has(car):
 				l.rec.car = 0
-				manifest.erase(car)
 				destroy(l, "gone")
+				_say(car)                  # friends forget it too
 			elif car == 0 and not hidden(l) and props.broken(l.n):
 				destroy(l, "broken")       # in the bay
 			elif car == 0 and not hidden(l):

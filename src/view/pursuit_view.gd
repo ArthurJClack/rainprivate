@@ -352,7 +352,8 @@ func _run(delta: float) -> void:
 	_dog.position = world.from_world(_dog_at.x, _dog_at.y + (absf(sin(p * 0.5)) * 0.12 if runs else 0.0), _dog_at.z)
 	_dog.rotation = Vector3(sin(p) * 0.13 if runs else 0.0, lerp_angle(_dog.rotation.y, float(x.yaw), clampf(delta * 9.0, 0.0, 1.0)), 0.0)
 	for k in 4:                        # a gallop: front pair and back pair
-		_legs[k].rotation.x = sin(p + (0.0 if k < 2 else 2.6) + (k % 2) * 0.4) * 0.95 if runs else 0.0
+		var q := p + (0.0 if k < 2 else 2.6) + (k % 2) * 0.4
+		DogMesh.bend(_legs[k], sin(q) * 0.95 if runs else 0.0, maxf(cos(q), 0.0) * (-1.1 if k < 2 else 0.7) if runs else 0.0)
 
 
 ## Nobody has a face here, but it isn't a person.
@@ -362,8 +363,8 @@ func _build_dog() -> void:
 
 
 ## The one of the police, or anybody's: src/view/dog_mesh.gd.
-static func dog(fur: Color, vest: bool, legs: Array, coat: int = 0) -> Node3D:
-	return DogMesh.build(DogMesh.KINDS[0], fur, BLACK, vest, legs, coat)
+static func dog(fur: Color, vest: bool, legs: Array, seed_v: int = 0) -> Node3D:
+	return DogMesh.build(DogMesh.KINDS[0], fur, BLACK, vest, legs, seed_v)
 
 
 # ---------------------------------------------------------------------------------------------------------------- shared

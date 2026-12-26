@@ -7,7 +7,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
-const Kit := preload("res://src/render/kit_models.gd")
+const KitRoom := preload("res://src/render/kit_room.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
@@ -29,9 +29,10 @@ var _beep: AudioStreamPlayer3D
 var _bark: AudioStreamPlayer3D
 var _wail: AudioStreamWAV
 var _time := 0.0
-var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, upper, high (the lamps up there)}
+var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, more: [{mesh, lamps, of: its row in `more` of plan.gd}, ...]}
 var _jobs: Dictionary = {}         # Room -> [task, box]
 var _since := 0.0
+var _turn := 0
 
 
 func _ready() -> void:
@@ -80,11 +81,30 @@ func _came(r: Rooms.Room) -> void:
 	var row := r.row
 	var by_hand := r.kind != "plan"    # its walls are part of the map
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
-		box.room = _surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6)) if not by_hand else []
-		box.upper = _surfaces((row.get("upper", []) as Array).filter(func(b: Array) -> bool: return b.size() < 6))
-		for m: Array in row.get("models", []):
-			Kit.read_(m[4], m[0], int(m[1]))
+		box.room = _surfaces(_unmodeled(row.boxes)) if not by_hand else []
+		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(_unmodeled(m.boxes)))
+		var colors := {}
+		for k: String in row.get("colors", {}):
+			var c: Array = row.colors[k]
+			colors[k] = Color(c[0], c[1], c[2])
+		box.shade = _surfaces(_shade(row.boxes)) if not by_hand else []
+		box.kit = [KitRoom.plan(row.get("models", []), colors)] + (row.get("more", []) as Array).map(func(m: Dictionary) -> RefCounted: return KitRoom.plan(m.get("models", []), colors))
 		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
+
+
+## The boxes that aren't drawn as a model (those have a sixth entry).
+static func _unmodeled(boxes: Array) -> Array:
+	return boxes.filter(func(b: Array) -> bool: return b.size() < 6)
+
+
+## The bigger ones of those that are: they throw the shadow, a little smaller than they are, so that it doesn't fall on the model.
+static func _shade(boxes: Array) -> Array:
+	var out: Array = []
+	for b: Array in boxes:
+		var size: Array = b[1]
+		if b.size() >= 6 and b[0] != "glass" and float(size[0]) + float(size[1]) + float(size[2]) > 0.7:
+			out.append(["paint", size.map(func(x: float) -> float: return maxf(x - 0.05, 0.01)), b[2], b[3], 0.0])
+	return out
 
 
 func _went(r: Rooms.Room) -> void:
@@ -117,7 +137,7 @@ static func _surfaces(boxes: Array) -> Array:
 		if out > 0.0 and out < SHY * 2.0 and size.z > 0.2:
 			size.z -= out
 			at.z -= out * 0.5
-		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), 0.0))
+		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), -1.0 if Materials.PLAIN.has(b[0]) else 0.0))      # -1: under a roof
 	return m.commit()
 
 
@@ -143,27 +163,25 @@ func _process(delta: float) -> void:
 			var box: Dictionary = _jobs[r][1]
 			_jobs.erase(r)
 			var n := Node3D.new()
-			var up: MeshInstance3D = null
 			n.add_child(_mesh(box.room))
-			if not (box.upper as Array).is_empty():      # apart: a mesh takes only so many lamps
-				up = _mesh(box.upper)
-				up.visible = false
-				n.add_child(up)
+			var more: Array = []
+			for k in (box.more as Array).size():         # apart: a mesh takes only so many lamps
+				var part := _mesh(box.more[k])
+				part.visible = false
+				n.add_child(part)
+				(box.kit[k + 1] as KitRoom).hang(part)
+				more.append({"mesh": part, "lamps": [], "of": r.row.more[k]})
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
-			var colors := {}
-			for k: String in r.row.get("colors", {}):
-				var c: Array = r.row.colors[k]
-				colors[k] = Color(c[0], c[1], c[2])
-			for m: Array in r.row.get("models", []):
-				# A mug is simple from across the room and gone from across the street; a bookcase is not.
-				var big := Kit.box(m[4], m[0], int(m[1])).size.length() * float(m[5])
-				var piece := Kit.node(m[4], m[0], int(m[1]), colors, false, Vector2(6, 15) * clampf(big / 2.0, 0.35, 1.1), 8.0 + big * 20.0, big > 0.7)
-				piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])).scaled(Vector3.ONE * float(m[5])), Vector3(m[2][0], m[2][1], m[2][2]))
-				(up if up != null and float(m[2][1]) > float(r.row.climb) - 0.1 else n).add_child(piece)
+			(box.kit[0] as KitRoom).hang(n)
+			if not (box.shade as Array).is_empty():
+				var shade := _mesh(box.shade)
+				shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				shade.visibility_range_end = 14.0
+				n.add_child(shade)
 			add_child(n)
-			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "upper": up, "high": []}
+			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more, "kit": box.kit}
 			_stand(r)
 			break                      # one a frame
 	_time += delta
@@ -171,11 +189,34 @@ func _process(delta: float) -> void:
 		for r: Rooms.Room in _shown:
 			if r.kind == "plan":
 				_guarded(r, delta)
+	_furnish()
 	_since += delta
 	if _since > 0.2:
 		_since = 0.0
 		_by_hand()
 		_light()
+
+
+## m from the outside of a room, 0 = in it.
+static func _off(r: Rooms.Room, eye: Vector3) -> float:
+	var p := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
+	var size: Array = r.row.size
+	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
+	return o.length()
+
+
+## The furniture of one room a frame looks where we are.
+func _furnish() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if _shown.is_empty() or cam == null:
+		return
+	_turn = (_turn + 1) % _shown.size()
+	var here: Dictionary = _shown.values()[_turn]
+	var eye: Vector3 = (here.node as Node3D).global_transform.affine_inverse() * cam.global_position
+	(here.kit[0] as KitRoom).look(eye)
+	for k in (here.more as Array).size():
+		if (here.more[k].mesh as Node3D).visible:
+			(here.kit[k + 1] as KitRoom).look(eye)
 
 
 func _by_hand() -> void:
@@ -194,14 +235,6 @@ func _by_hand() -> void:
 			_went(r)
 
 
-## m from the outside of a room, 0 = in it.
-static func _off(r: Rooms.Room, eye: Vector3) -> float:
-	var p := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
-	var size: Array = r.row.size
-	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
-	return o.length()
-
-
 ## The closest rooms with somebody awake in them get lamps that shine on things.
 func _light() -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -210,11 +243,11 @@ func _light() -> void:
 	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
 	var close: Array = []
 	for r: Rooms.Room in _shown:
-		if _shown[r].upper != null:    # behind curtains: there is nothing of it to be seen from outside
-			(_shown[r].upper as Node3D).visible = _in(r, eye)
+		for m: Dictionary in _shown[r].more:             # there is nothing of it to be seen from outside
+			(m.mesh as Node3D).visible = _in(r, eye) or m.of.name == "down" and _next_door(r, eye)
 		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
-		var d := _off(r, eye)
+		var d := _off(r, eye) if (_shown[r].more as Array).is_empty() or not _in(r, eye) else 0.0
 		if on and d < LIT:
 			close.append([d, r])
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -224,22 +257,42 @@ func _light() -> void:
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
 		_lamps(r, here.lamps, r.row.lights, keep.has(r))
-		if r.row.has("high"):          # up there they only matter to whoever is on the stairs or past them
-			_lamps(r, here.high, r.row.high, keep.has(r) and _in(r, eye) and eye.y - r.at.y > 2.2)
+		var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
+		for m: Dictionary in here.more:                  # they only matter to whoever is on the way there or past that
+			var on := keep.has(r) and _in(r, eye)
+			match String(m.of.name):
+				"up", "up2": on = on and l.y > float(m.of.at[2]) - 1.0 and l.y < float(m.of.at[3]) + 1.5
+				"down": on = (on or _next_door(r, eye)) and l.y < 1.0
+				"rear": on = on and l.z < -float(r.row.size[2]) + 2.0 and l.y > 0.0
+			_lamps(r, m.lamps, m.of.lights, on)
 
 
-## Is that upstairs somewhere where we aren't inside?
+## Is that upstairs, downstairs or in the back somewhere where we aren't inside?
 func hides(at: Vector3) -> bool:
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
-		if here.upper != null and not (here.upper as Node3D).visible and at.y - r.at.y > float(r.row.size[1]) and at.distance_squared_to(r.at) < 800.0 and r.holds(at):
+		if (here.more as Array).is_empty() or (here.more[0].mesh as Node3D).visible or at.distance_squared_to(r.at) > 1200.0:
+			continue
+		var l := Basis(Vector3.UP, -r.yaw) * (at - r.at)
+		if (l.y > float(r.row.size[1]) or l.y < -1.0 or l.z < -float(r.row.size[2])) and _in(r, at) and r.holds(at):
 			return true
 	return false
 
 
+## Below, in a house whose basement leads to this one?
+static func _next_door(r: Rooms.Room, eye: Vector3) -> bool:
+	if not r.of.has("links") or eye.y > r.at.y - 0.4 or eye.y < r.at.y - 1.0 - float(r.of.below):
+		return false
+	var l := r.spot_of(eye)
+	return absf(l.z - float(r.of.links[0].z)) < 13.0 and (r.of.links as Array).any(func(k: Dictionary) -> bool: return l.x * float(k.x) > 0.0 and absf(l.x) < float(r.row.size[0]) * 0.5 + 25.0)
+
+
 static func _in(r: Rooms.Room, eye: Vector3) -> bool:
+	if not r.mouth(eye).is_empty():
+		return true
 	var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
-	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -float(r.row.size[2]) - 0.5 and l.y > -1.0 and l.y < float(r.row.top) + 0.5
+	var deep := float(r.row.size[2]) + (float(r.of.rear[2]) if r.of.has("rear") else 0.0)
+	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -deep - 0.5 and l.y > -1.0 - float(r.of.get("below", 0.0)) and l.y < float(r.row.get("top", r.row.size[1])) + 0.5
 
 
 func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:

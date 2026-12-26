@@ -4,6 +4,7 @@ extends RefCounted
 
 const MapSource := preload("res://src/bake/map_source.gd")
 const Rng := preload("res://src/core/rng.gd")
+const Graph := preload("res://src/roads/graph.gd")
 const TABLE := "res://data/scenes.json"
 const CELL := 4.0
 const PAD_CELL := 64.0
@@ -13,6 +14,7 @@ static var _d: Dictionary = {}
 
 var src: MapSource
 var _taken: Dictionary = {}        # CELL square -> [[x, z, half room], ...]
+var _roads: Dictionary = {}        # as in places.json, once somebody asks
 var _pads: Dictionary = {}         # PAD_CELL square -> [pad, ...]
 
 
@@ -135,6 +137,11 @@ func _along(lot: Dictionary, on: String, rows: Array, r: RandomNumberGenerator) 
 
 
 func _put(s: Dictionary, at: Vector3, right: Vector3, out: Vector3, on: String, r: RandomNumberGenerator) -> bool:
+	if on == "curb" and (s.props as Array).any(func(p: Array) -> bool: return p[0] == "foodcart"):      # nobody buys anything on a square off the streets
+		if _roads.is_empty():
+			_roads = src.graph.to_data()
+		if not Graph.on_sidewalk(Vector2(at.x, at.z), _roads):
+			return false
 	var half := float(s.wide) * 0.5
 	var from := 0.0 if on != "curb" else -float(s.deep) * 0.5
 	var steps := maxi(ceili(half * 2.0 / 0.8), 1)

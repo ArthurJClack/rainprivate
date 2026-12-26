@@ -483,6 +483,7 @@ func flee(a: Animal, from: Vector3) -> void:
 # ------------------------------------------------------------------------------------------------------------------- how it looks
 func _draw(a: Animal, delta: float) -> void:
 	a.node.position = a.at + Vector3.DOWN * a.low
+	a.node.visible = a.low < 0.3 or a.kind != "seal_swim"      # the water would foam round it
 	a.node.rotation = Vector3(0, a.yaw, 0)
 	if a.row.has("one"):
 		match a.kind:

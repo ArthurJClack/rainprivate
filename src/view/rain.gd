@@ -1,18 +1,29 @@
 extends Node3D
-## Rain and snow round the camera, the rings where drops land, and how it all sounds. Knows what is overhead: a few looks up
-## a frame keep a map of 32 x 32 m, so it stays dry under a roof. Child of the floating origin. docs/systems/weather.md
+## Rain and snow round the camera, the splashes where drops land, on cars too, and how it all sounds. Knows what is overhead: a few
+## looks up a frame keep a map of 32 x 32 m of how high the first thing under the sky is and what it is, so it stays dry under a roof.
+## Every shader that gets wet reads the same map (`overhead`, src/render/drops.gdshaderinc). Child of the floating origin. docs/systems/weather.md
 
 const Weather := preload("res://src/world/weather.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
 const Origin := preload("res://src/world/origin.gd")
 const RainSound := preload("res://src/view/rain_sound.gd")
+const Sea := preload("res://src/world/sea.gd")
+const Fleet := preload("res://src/view/fleet.gd")
+const Car := preload("res://src/vehicles/car/car.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Mats := preload("res://src/view/materials.gd")
 const SIDE := 32                   # m, one cell each
 const LOOKS := 36                  # a frame, at most
 const ABOVE := 40.0                # m over the camera a roof still counts
 const BELOW := 30.0
-const DROPS := 9000
-const RINGS := 700
+const DROPS := 11000
+const RINGS := 1500                # half of them spray that stands up, half lie flat
+enum {HARD, SOFT, WATER}           # what it lands on: splash.gdshader
+const SOFTS := ["grass", "forest_floor", "leaves", "sand", "mud", "snow", "snow_packed", "dirt"]
+const HITS := 48                   # splashes on cars at once, as many as splash.gdshader has room for
+const HIT_S := 0.26
+const CARS_AT := 9.0               # m from which one sees them
+const SLOW := 6.0                  # m/s: on a faster one they would hang in the air behind it
 const EDGES := 48                  # places it drips from
 const DRIPS := 1400
 const NOTHING := -1000.0
@@ -20,7 +31,14 @@ const NOTHING := -1000.0
 var world: Origin
 var sound := RainSound.new()
 var under_roof := false
+var fleet: Fleet = null            # whose cars it falls on
+var soft := 0.0                    # share of what is round us that swallows the sound
 var _heights := PackedFloat32Array()
+var _cells := PackedFloat32Array()  # height and kind, one after the other: the picture shaders read
+var _hits: Array = []              # [car, where on it, how far the splash has come]
+var _next_hit := 0
+var _on_cars: MeshInstance3D
+var _patter: ShaderMaterial
 var _whose: Array[Vector2i] = []
 var _next := 0
 var _image: Image
@@ -46,16 +64,31 @@ func _ready() -> void:
 	_heights.fill(NOTHING)
 	_whose.resize(SIDE * SIDE)
 	_whose.fill(Vector2i(1 << 30, 0))
-	_image = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, _heights.to_byte_array())
+	_cells.resize(SIDE * SIDE * 2)
+	for i in SIDE * SIDE:
+		_cells[i * 2] = NOTHING
+	_image = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGF, _cells.to_byte_array())
 	_roofs = ImageTexture.create_from_image(_image)
+	RenderingServer.global_shader_parameter_set(&"overhead", _roofs)
+	for i in HITS:
+		_hits.append([0, Vector3.ZERO, 1.0])
 	_ray.collision_mask = 1
 	_fall = _material("res://src/render/rain.gdshader")
 	_land = _material("res://src/render/splash.gdshader")
 	_drops = _shower(DROPS, _fall)
 	_rings = _shower(RINGS, _land)
+	_patter = _material("res://src/render/splash.gdshader")
+	_patter.set_shader_parameter("given", true)
+	_on_cars = _shower(HITS * 2, _patter)
+	Mats.lights(_fall)
 	_drip = _material("res://src/render/drip.gdshader")
 	_drips = _shower(DRIPS, _drip)
 	add_child(sound)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"overhead", null)
+	Mats.lights(null)
 
 
 func _material(path: String) -> ShaderMaterial:
@@ -106,7 +139,7 @@ func update(delta: float, w: Weather, eye: Vector3, tone: Color, car := Transfor
 	var rain: float = w.values.rain
 	var falls := rain > 0.02
 	_drops.visible = falls
-	if falls or Underfoot.wetness > 0.35:
+	if falls or Underfoot.wetness > 0.02:          # wet ground asks for as long as it is wet
 		_look_up(eye)
 	if falls:
 		var at := world.to_world(eye)
@@ -115,7 +148,7 @@ func update(delta: float, w: Weather, eye: Vector3, tone: Color, car := Transfor
 		var blow := Vector3(-sin(a), 0.0, cos(a)) * float(w.values.wind) * (0.55 if not snow else 0.8)
 		var speed := blow + Vector3.DOWN * (1.4 if snow else 9.0)
 		_fallen += speed * delta
-		_fallen = Vector3(fposmod(_fallen.x, 32.0), fposmod(_fallen.y, 16.0), fposmod(_fallen.z, 32.0))
+		_fallen = Vector3(fposmod(_fallen.x, 96.0), fposmod(_fallen.y, 48.0), fposmod(_fallen.z, 96.0))      # three times BOX in rain.gdshader
 		var light := Vector3(tone.r, tone.g, tone.b) * (1.0 if snow else 0.92) + Vector3.ONE * (0.10 if snow else 0.04)
 		var amount := clampf(rain * 0.9 + 0.1, 0.0, 1.0)
 		_fall.set_shader_parameter("eye", eye)
@@ -130,15 +163,62 @@ func update(delta: float, w: Weather, eye: Vector3, tone: Color, car := Transfor
 		_land.set_shader_parameter("amount", amount)
 		_land.set_shader_parameter("tone", light)
 		_rings.visible = not snow
+		_patter.set_shader_parameter("eye", eye)
+		_patter.set_shader_parameter("tone", light)
+		_drum(delta, 0.0 if snow else amount, eye)
 		var c := Vector2i(floori(eye.x), floori(eye.z))
 		under_roof = _heights[posmod(c.y, SIDE) * SIDE + posmod(c.x, SIDE)] > eye.y + 0.2
 		rain *= 0.12 if snow else 1.0
 	else:
 		_rings.visible = false
+		_on_cars.visible = false
 		under_roof = false
 	_run_off(eye, w, tone, falls)
-	sound.update(delta, rain if falls else 0.0, w.values.wind, under_roof, inside)
+	sound.update(delta, rain if falls else 0.0, w.values.wind, under_roof, inside, soft)
 	Cost.end(&"rain", t0)
+
+
+## Drops on the cars close by: a few rays a frame find where. Each stays on its car while it splashes.
+func _drum(delta: float, amount: float, eye: Vector3) -> void:
+	_on_cars.visible = false
+	if fleet == null or amount <= 0.0:
+		return
+	var close: Array = []
+	for id: int in fleet.near:
+		var v: Node3D = fleet.near[id]
+		var r: Object = fleet.cars.rows.get(id)
+		if r != null and v.position.distance_squared_to(eye) < CARS_AT * CARS_AT and (r.vel as Vector3).length_squared() < SLOW * SLOW:
+			close.append(id)
+	if not close.is_empty():
+		var space := get_world_3d().direct_space_state
+		for n in ceili(amount * minf(delta * 190.0, 5.0)):
+			var id: int = close[randi() % close.size()]
+			var xf: Transform3D = (fleet.near[id] as Node3D).transform
+			var at := xf * Vector3(randf_range(-0.95, 0.95), 0.0, randf_range(-2.4, 2.4))
+			var c := posmod(floori(at.z), SIDE) * SIDE + posmod(floori(at.x), SIDE)
+			if _heights[c] > at.y + 1.6:   # it stands under a roof
+				continue
+			_ray.from = at + Vector3.UP * 3.0
+			_ray.to = at + Vector3.DOWN
+			_ray.collision_mask = Car.LAYER
+			var hit := space.intersect_ray(_ray)
+			if not hit.is_empty() and (hit.normal as Vector3).y > 0.35:
+				_hits[_next_hit] = [id, xf.affine_inverse() * (hit.position as Vector3), 0.0]
+				_next_hit = (_next_hit + 1) % HITS
+		_ray.collision_mask = 1
+	var out := PackedVector4Array()
+	out.resize(HITS)
+	for i in HITS:
+		var h: Array = _hits[i]
+		out[i].w = 1.0
+		if float(h[2]) >= 1.0 or not fleet.near.has(h[0]):
+			continue
+		h[2] = float(h[2]) + delta / HIT_S
+		var at := (fleet.near[h[0]] as Node3D).transform * (h[1] as Vector3)
+		out[i] = Vector4(at.x, at.y, at.z, minf(h[2], 1.0))
+		_on_cars.visible = true
+	if _on_cars.visible:
+		_patter.set_shader_parameter("hits", out)
 
 
 ## Where a roof ends, water comes off it, a while longer than it rains. A few squares a frame are looked at for an edge.
@@ -235,12 +315,22 @@ func _look_up(eye: Vector3) -> void:
 		_ray.from = Vector3(x + 0.5, eye.y + ABOVE, z + 0.5)
 		_ray.to = Vector3(x + 0.5, eye.y - BELOW, z + 0.5)
 		var hit := space.intersect_ray(_ray)
-		_heights[i] = (hit.position as Vector3).y if not hit.is_empty() else NOTHING
+		var high := (hit.position as Vector3).y if not hit.is_empty() else NOTHING
+		var kind := HARD
+		if high < Sea.level and off[1] + high > -60.0:
+			high = Sea.level
+			kind = WATER
+		elif high != NOTHING and SOFTS.has(Underfoot.surface(hit.collider, hit.shape, hit.face_index, hit.position)):
+			kind = SOFT
+		soft = lerpf(soft, float(kind == SOFT), 0.004)
+		_heights[i] = high
+		_cells[i * 2] = high
+		_cells[i * 2 + 1] = kind
 		left -= 1
 		if left <= 0:
 			_next = (i + 1) % (SIDE * SIDE)
 			break
 	if left > 0:
 		_next = (_next + LOOKS) % (SIDE * SIDE)
-	_image.set_data(SIDE, SIDE, false, Image.FORMAT_RF, _heights.to_byte_array())
+	_image.set_data(SIDE, SIDE, false, Image.FORMAT_RGF, _cells.to_byte_array())
 	_roofs.update(_image)

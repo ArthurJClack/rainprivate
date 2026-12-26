@@ -31,6 +31,7 @@ const SLACK := 8.0                 # m past a border before someone changes back
 const EVERY := 5                   # ticks between two moves of a light one
 const LOOKS_ROUND := 6.0           # s
 const RUN := 5.4                   # m/s, scared
+const PATIENCE := 75               # ticks they wait for somebody who stands in their way
 const HEAR := 55.0                 # m a shot sends people running
 const CLOSES := 450                # ticks without anyone at work before the sign turns
 const TALK := 6                    # gestures nobody else makes: src/view/person.gd
@@ -46,9 +47,14 @@ const FISTS := 15 | 4 << 4
 const HURT := 15 | 5 << 4          # down on a knee, holding where it hurts
 const MOURN := 15 | 6 << 4         # hands folded, eyes down
 const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
+const TRAY := 15 | 14 << 4         # carrying dinner
 const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const DESKS := 50                  # and from here to there desks upstairs in a shop
+const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
+const MAID := -3                   # goes from room to room in a hotel: src/economy/maids.gd says where they are
+const PORTER := -4                 # carries dinner upstairs in one: src/economy/supper.gd
+const GUEST := 99                  # has breakfast in a hotel: src/economy/breakfast.gd
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -75,6 +81,7 @@ class Life:
 	var aside := 0.0               # m right of the line, stepping round someone
 	var want := 0.0
 	var slow := 1.0
+	var blocked := 0               # the tick somebody began to stand right in their way
 	var due := 0                   # not 0: stands there until the thinker has found the way with this number
 	var head := PackedVector3Array()       # how that begins: out of a door
 	var tomorrow: Array[Days.Step] = []    # the plan for day + 1, once it is made
@@ -88,8 +95,9 @@ class Life:
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
 	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
+	var booked: Array = []         # [door, place in there] somebody keeps for them: a chair at a card table
 	var pose := 0                  # in there: 1 sits, 2 lies
-	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back
+	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back, 4 at work from room to room
 	# What src/pop/minds.gd has them do:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
@@ -117,6 +125,7 @@ var cars: Cars
 var strays: Strays
 var town: Town = null
 var weather: Weather = null
+var inn: Node = null               # src/economy/inn.gd: which bed in a hotel is whose
 var wanted := Callable()           # (Life) -> does this visitor come today? src/pop/lifecycle.gd. None: nobody visits
 var walks: Walks
 var folk: Folk
@@ -438,6 +447,8 @@ func _arrive(l: Life) -> void:
 			l.pose = 2 if int(l.nook[1]) >= BEDS else 1
 			if l.pose == 2:
 				l.at.y += 0.62
+		elif int(l.nook[1]) >= TABLES:
+			l.pose = int(int(l.nook[1]) != GUEST or place.has("sits"))
 		if s.act == Days.Act.WORK:
 			if int(l.nook[1]) >= DESKS:
 				l.pose = 1
@@ -522,8 +533,101 @@ func hire(l: Life, point: int, to: Vector3, face: Vector3, until: float, gesture
 	return s
 
 
+## To a chair at a card table until then: they sit there at once when nobody could see them come, else they walk over. false:
+## they can't.
+func deal_in(l: Life, door: int, k: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, TABLES + k, until, unseen)
+
+
+## The same to clean a hotel. src/economy/maids.gd takes it from there.
+func clean(l: Life, door: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, MAID, until, unseen)
+
+
+## And to carry trays in one: src/economy/supper.gd.
+func wait_on(l: Life, door: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, PORTER, until, unseen)
+
+
+## On to the next thing in there.
+func clean_on(l: Life, way: PackedVector3Array) -> void:
+	_follow(l, way, [], [])
+	l.prowl = 4
+
+
+## Out of their bed upstairs, or from behind their door, to breakfast. false: they have to be somewhere, or aren't there.
+func come_down(l: Life, door: int, until: float) -> bool:
+	var lies := l.mode == M.OUT and l.pose == 2 and not l.nook.is_empty() and int(l.nook[0]) == door
+	if l.plan.is_empty() or l.plan[l.k].act != Days.Act.HOME or l.mode != M.IN and not lies:
+		return false
+	if lies:
+		l.nook = []
+		l.pose = 0
+		l.mode = M.IN
+		_vanish(l)
+	return _book(l, door, GUEST, until, true)
+
+
+## Back in their room, and the door is shut: nobody sees them any more until their day goes on.
+func gone_up(l: Life) -> void:
+	done(l)
+	l.nook = []
+	l.pose = 0
+	l.gesture = 0
+	l.mode = M.IN
+	l.at = walks.door(l.one.home)
+	_vanish(l)
+	if l.k < l.plan.size() - 1:
+		l.k += 1
+		l.off_k = -1
+
+
+## Nothing more to do there: back to their day.
+func done(l: Life) -> void:
+	l.booked = []
+	if l.mode in [M.IN, M.OUT, M.WALK] and not l.plan.is_empty() and l.plan[l.k].act == Days.Act.BAR:
+		l.plan[l.k].until = minf(l.plan[l.k].until, Clock.game_s)
+
+
+## Could they be somewhere else in a moment without anybody noticing?
+func unwatched(l: Life) -> bool:
+	return l.mode == M.IN or _away(l.at) > UNSEEN
+
+
+func _book(l: Life, door: int, nook: int, until: float, unseen: bool) -> bool:
+	var n := l.k + int(l.mode != M.WALK)
+	if not rooms.has(door) or l.mode == M.OUT and not l.nook.is_empty() and int(l.nook[0]) == door:
+		return false
+	l.booked = [door, nook]
+	if not summon(l, door, Vector3.ZERO, Vector3.ZERO, until, Days.Act.BAR):
+		l.booked = []
+		return false
+	if unseen and unwatched(l):
+		_way_out(l)
+		l.nook = []
+		_leave_seat(l)
+		_work(l, -1)
+		l.k = n
+		l.off_k = -1
+		l.due = 0
+		_vanish(l)
+		_arrive(l)
+	return true
+
+
+## Are they on their way to a chair kept for them, or in it? Their day may have taken another turn since: then it is free again.
+static func keeps(l: Life) -> bool:
+	if l.booked.is_empty():
+		return false
+	for k in range(l.k, mini(l.k + 2, l.plan.size())):
+		if l.plan[k].act == Days.Act.BAR and l.plan[k].place == int(l.booked[0]) and (k == l.k or l.plan[l.k].until <= Clock.game_s):
+			return true
+	l.booked = []
+	return false
+
+
 ## Somewhere else until then, for a reason of their own: a step in their day that wasn't planned. false: they can't.
-func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bool:
+func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float, act: int = Days.Act.VIGIL) -> bool:
 	if not l.mode in [M.IN, M.OUT, M.WALK] or l.fled or l.held > 0.0 or l.scared > 0.0 or l.plan.is_empty() or l.plan[l.k].act == Days.Act.WORK:
 		return false
 	for k in range(l.k, l.plan.size()):
@@ -531,7 +635,7 @@ func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bo
 			return false
 	var here := l.plan[l.k]
 	var go := Days.Step.new()
-	go.act = Days.Act.VIGIL
+	go.act = act as Days.Act
 	go.place = point
 	go.to = to
 	go.face = face
@@ -657,9 +761,19 @@ func hurry() -> float:
 ## is seen: they are in the back, as behind every other door.
 func _find_nook(l: Life, s: Days.Step) -> void:
 	l.nook = []
-	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
+	if not rooms.has(s.place) or s.act == Days.Act.HOME and not rooms[s.place].row.has("inn") and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
 		return                         # upstairs
 	var row: Dictionary = rooms[s.place].row
+	if row.has("inn") and s.act == Days.Act.HOME:      # by day they are out, or behind a door that is shut
+		var bed: int = inn.bed_for(l, rooms[s.place]) if inn != null and sleeps(l) else -1
+		if bed >= 0:
+			l.nook = [s.place, BEDS + bed]
+		return
+	if not l.booked.is_empty() and s.act == Days.Act.BAR:
+		if int(l.booked[0]) == s.place and (int(l.booked[1]) == GUEST or (int(l.booked[1]) - TABLES) / 4 < (row.get("tables", []) as Array).size()):
+			l.nook = l.booked.duplicate()
+			return
+		l.booked = []
 	if s.act == Days.Act.WORK and not row.has("clerk"):
 		return
 	var free := [-1] if s.act == Days.Act.WORK else range((row.browse as Array).size())
@@ -686,10 +800,25 @@ func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
 	if int(l.nook[1]) >= BEDS:
 		return row.beds[int(l.nook[1]) - BEDS]
+	if int(l.nook[1]) == GUEST:
+		var here: Dictionary = inn.breakfast.place(l)
+		if here.is_empty():            # awake in their room: somebody has brought them something
+			here = inn.supper.place(l)
+		return here if not here.is_empty() else row.clerk
+	if int(l.nook[1]) >= TABLES:
+		return row.tables[(int(l.nook[1]) - TABLES) / 4].sits[(int(l.nook[1]) - TABLES) % 4]
 	if int(l.nook[1]) >= DESKS:
 		return row.staff[int(l.nook[1]) - DESKS]
 	if int(l.nook[1]) == -2:
 		return row.guard
+	if int(l.nook[1]) == MAID and inn != null:
+		var here: Dictionary = inn.maids.place(l)
+		if not here.is_empty():
+			return here
+	if int(l.nook[1]) == PORTER and inn != null:
+		var here: Dictionary = inn.supper.place(l)
+		if not here.is_empty():
+			return here
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
 
 
@@ -1188,10 +1317,12 @@ func _walk(l: Life, dt: float) -> void:
 	var a := l.pts[l.i]
 	var b := l.pts[l.i + 1]
 	var long := maxf(a.distance_to(b), 0.001)
+	if l.tier != Tier.REAL:
+		l.slow = 1.0
 	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.prowl != 0:                   # in socks, in the dark
-		v *= 0.6
+		v *= 0.6 if l.prowl < 4 else 0.8
 	if l.scared > 0.0:
 		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0) * l.fit
 	var link: Walks.Link = l.over[l.i]
@@ -1320,9 +1451,17 @@ func _mind(l: Life) -> void:
 		var by := who - l.at
 		var ahead := by.dot(dir)
 		var off := by.dot(right)
-		if ahead > 0.1 and absf(off) < 0.7:
+		if ahead > 0.1 and absf(off) < 0.7 and absf(by.y) < 1.5:
 			goal = l.aside + (off - 0.85 if off > 0.0 else off + 0.85)
 			slow = 0.25 if ahead < 0.95 else 0.7
+			if ahead < 0.8 and absf(off) < 0.45:       # not through them, and not forever either
+				if l.blocked == 0:
+					l.blocked = Clock.tick_count
+				slow = 0.0 if Clock.tick_count - l.blocked < PATIENCE else 0.25
+		if ahead < 0.0 or absf(off) > 0.6:
+			l.blocked = 0
+	else:
+		l.blocked = 0
 	l.want = clampf(goal, -1.0, 1.0)
 	l.slow = slow
 

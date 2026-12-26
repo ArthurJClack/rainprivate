@@ -26,7 +26,7 @@ const Guns := preload("res://src/combat/guns.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
-const KITS := ["street", "dock", "smart", "counter", "old", "student", "broke", "guard", "scrubs", "doctor", "jailer"]      # the byte of a resident: only append
+const KITS := ["street", "dock", "smart", "counter", "old", "student", "broke", "guard", "scrubs", "doctor", "jailer", "maid"]      # the byte of a resident: only append
 const SOAK := 55.0                 # s of a downpour until somebody in a t-shirt is wet through
 const DRIES := 150.0               # s under a roof, three times that outside
 const CHILL := 45.0                # s until the cold is felt, and until it is gone
@@ -589,6 +589,12 @@ func rested(peer: int) -> void:
 	_wash(Players.id_of(peer), [0.0, 0.0, 0.0, 0.0, 0.0])
 
 
+## Host: washed, in a bath. What is torn stays torn.
+func scrub(peer: int) -> void:
+	var s: PackedFloat32Array = soiled.get(Players.id_of(peer), PackedFloat32Array([0, 0, 0, 0, 0]))
+	_wash(Players.id_of(peer), range(5).map(func(k: int) -> float: return s[k] if k == TORN else 0.0))
+
+
 # --------------------------------------------------------------------------------------------------------------- what the day does
 func _hurt(id: int, _zone: int, at: Vector3, by: int, took: float, _health: float, sure: bool) -> void:
 	if not sure or took <= 0.0 or Players.is_city(id) and residents != null and not residents.has(id):
@@ -712,7 +718,10 @@ func _asks() -> int:
 
 func _kit_for(l: Residents.Life, now: int) -> int:
 	var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
-	return KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
+	var kit := "maid" if not l.booked.is_empty() and int(l.booked[1]) == Residents.MAID else Outfit.kit_of(l.one.title, use, l.one.pay)
+	if not l.booked.is_empty() and int(l.booked[1]) == Residents.PORTER:
+		kit = "smart"
+	return KITS.find(kit) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
 
 
 ## Somewhere they stay: the coat comes off. In a shop it stays on.
@@ -723,9 +732,11 @@ static func _hangs_up(l: Residents.Life) -> bool:
 ## A coat goes on or off. now: 0 = none needed, or _asks().
 func _dress_one(l: Residents.Life, now: int) -> void:
 	var id := l.one.id
-	if not kits.has(id) or int(kits[id]) & 0x70 == now:
+	if not kits.has(id):
 		return
 	var k := _kit_for(l, now)
+	if int(kits[id]) & 0x7f == k & 0x7f:
+		return
 	_kit(id, k)
 	for p: int in players.bodies:
 		if p != Net.my_peer() and Net.is_ready(p):

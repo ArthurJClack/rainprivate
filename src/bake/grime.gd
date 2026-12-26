@@ -107,7 +107,7 @@ func _lot(lot: Dictionary, r: RandomNumberGenerator) -> void:
 		if is_nan(y) or house:
 			continue
 		_pipe(Vector3(front.x, y, front.z) + d * w - out * 0.5, d, front.y + h - y, r)
-		_paint_on(Vector3(at.x, y, at.z), d, deep * 0.5, r, 0.4)
+		_paint_on(Vector3(at.x, y, at.z), d, deep * 0.5, r, 0.4, _between(lot, deep * 0.5, y))
 	if lot.ground in ["shop", "dock"] and r.randf() < 0.45:      # flyers on the pier beside the window
 		var at := _face(front + side * (w - 0.21) * (1.0 if r.randf() < 0.5 else -1.0), out)
 		for k in r.randi_range(1, 4):
@@ -167,16 +167,34 @@ func _rear(lot: Dictionary, base: Vector3, facing: Vector3, tall: float, house: 
 			_box(Vector3(0.62, 0.06, 0.57), at + n * 0.28 + Vector3.UP * y, STEEL)
 			y += 2.0
 	if not house:
-		_paint_on(base, facing, w, r, 0.55)
+		_paint_on(base, facing, w, r, 0.55, _between(lot, w, base.y))
 
 
-## Tags and posters at arm's reach on a blank wall.
-func _paint_on(base: Vector3, facing: Vector3, w: float, r: RandomNumberGenerator, chance: float) -> void:
+## Where there is wall at arm's reach on a side that stands on `y`: [how many windows in a row, m of wall between two of them].
+## [0, ...]: blank, the windows begin higher up.
+func _between(lot: Dictionary, w: float, y: float) -> Array:
+	var l: Array = b._layouts[b._styles[lot.p.style].windows]
+	var sill := float((lot.front as Vector3).y) + float(lot.gh) - y + float(lot.fh) * 0.5 - float(l[3])
+	if sill > 2.6:
+		return [0, 0.0]
+	var count := maxi(roundi(w * 2.0 / float(l[0])), 1)
+	return [count, w * 2.0 / count - float(l[2]) * 2.0 - 0.45]
+
+
+## Tags and posters at arm's reach on a blank wall, or between its windows.
+func _paint_on(base: Vector3, facing: Vector3, w: float, r: RandomNumberGenerator, chance: float, between: Array) -> void:
+	var room := 2.6
+	if int(between[0]) > 0:
+		room = minf(float(between[1]), room)
+		if room < 0.7 or int(between[0]) < 2:
+			return
 	var side := Vector3.UP.cross(facing)
 	for k in maxi(int(w * 2.0 / 8.0), 1):
 		if r.randf() > chance:
 			continue
 		var spot := base + side * r.randf_range(-w + 1.4, w - 1.4) if w > 1.6 else base
+		if int(between[0]) > 0:
+			spot = base + side * (float(r.randi_range(1, int(between[0]) - 1)) / int(between[0]) * 2.0 - 1.0) * w
 		var sq := Vector2i(floori(spot.x / 20.0), floori(spot.z / 20.0))
 		if not scenes._free(spot.x, spot.z, 0.2) or int(_walls.get(sq, 0)) >= 5:
 			continue
@@ -184,12 +202,12 @@ func _paint_on(base: Vector3, facing: Vector3, w: float, r: RandomNumberGenerato
 		scenes._take(spot.x, spot.z, 0.9)
 		var at := _face(spot, facing)
 		if r.randf() < 0.55:
-			_tag(at, r)
+			_tag(at, r, room)
 		else:
-			_posters(at, r)
+			_posters(at, r, room)
 
 
-func _tag(at: Vector3, r: RandomNumberGenerator) -> void:
+func _tag(at: Vector3, r: RandomNumberGenerator, room: float) -> void:
 	var words: Array = Scenes.table().tags
 	var kit := Signs.new(m, n)
 	var big := r.randf() < 0.4
@@ -198,7 +216,7 @@ func _tag(at: Vector3, r: RandomNumberGenerator) -> void:
 	var s := {"face": hand, "slant": r.randf_range(-0.1, 0.35), "track": -0.02}
 	var size := r.randf_range(0.7, 1.1) if big else r.randf_range(0.28, 0.5)
 	var long_ := Signs._long(text, s) * size
-	size *= minf(1.0, 2.6 / long_)
+	size *= minf(1.0, room / long_)
 	var c: Color = SPRAY[r.randi() % SPRAY.size()]
 	var mid := at + n * 0.02 + Vector3.UP * (r.randf_range(1.0, 1.6) if big else r.randf_range(1.1, 1.9))
 	var t := Signs.letters(text, size, s)
@@ -208,15 +226,15 @@ func _tag(at: Vector3, r: RandomNumberGenerator) -> void:
 	kit.fill(t, mid + n * 0.008, c, 0.0, C.PROPS)
 	for k in r.randi_range(1, 4):      # runs of paint
 		var tall := r.randf_range(0.1, 0.45)
-		_box(Vector3(0.012, tall, 0.004), mid + right * r.randf_range(-0.4, 0.4) * minf(long_, 2.6) - Vector3.UP * (size * 0.4 + tall * 0.5), c)
+		_box(Vector3(0.012, tall, 0.004), mid + right * r.randf_range(-0.4, 0.4) * minf(long_, room) - Vector3.UP * (size * 0.4 + tall * 0.5), c)
 
 
-func _posters(at: Vector3, r: RandomNumberGenerator) -> void:
+func _posters(at: Vector3, r: RandomNumberGenerator, room: float) -> void:
 	var all: Array = Scenes.table().posters
 	var kit := Signs.new(m, n)
 	var kind: Array = all[r.randi() % all.size()]
 	var c: Color = PAPER[r.randi() % PAPER.size()]
-	var many := r.randi_range(1, 2)
+	var many := mini(r.randi_range(1, 2), int(room / 0.7))
 	for k in many:
 		if r.randf() < 0.3:            # another one pasted next to it
 			kind = all[r.randi() % all.size()]

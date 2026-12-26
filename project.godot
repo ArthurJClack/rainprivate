@@ -77,6 +77,10 @@ pools={
 "type": "float",
 "value": 0.8
 }
+overhead={
+"type": "sampler2D",
+"value": ""
+}
 snow_line={
 "type": "float",
 "value": 800.0

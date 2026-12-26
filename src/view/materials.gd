@@ -1,12 +1,14 @@
 extends RefCounted
 ## The shared materials baked meshes ask for by name.
 
+const Windows := preload("res://src/render/window_rooms.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const Kit := preload("res://src/render/kit_models.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
 const MIRRORS := ["road", "stripe", "walk", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
+const LOOKS_IN := ["facade", "paint", "backdrop"]        # rooms behind their glass
 const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}
 
 const SHADERS := {
@@ -17,6 +19,7 @@ const SHADERS := {
 
 static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
 static var _made: Dictionary = {}
+static var _rain: ShaderMaterial = null      # falling rain, which shows the light of the same lamps
 
 
 ## Main thread, before any worker asks.
@@ -37,6 +40,8 @@ static func prepare() -> void:
 		made[n] = m
 	for n: String in WEARS:
 		Textures.wear(made[n], String(WEARS[n]))
+	for n: String in LOOKS_IN:
+		Windows.wear(made[n])
 	(made["foliage"] as ShaderMaterial).set_shader_parameter("leaves", _with_mipmaps("res://assets/effects/leaves.png"))
 	made["glow"] = made["paint"]       # drawn the same; only the baker cares that nothing bumps into it
 	Textures.start()
@@ -70,11 +75,17 @@ static func set_hour(h: float) -> void:
 	(_made["facade"] as ShaderMaterial).set_shader_parameter("hour", h)
 
 
+static func lights(rain: ShaderMaterial) -> void:
+	_rain = rain
+
+
 ## The street lamps wet ground shows (src/render/lamp_mirror.gdshaderinc). at: xyz as drawn, w = how bright.
 ## moving: cars and traffic lights, which have a list of their own.
 static func set_lamps(at: PackedVector4Array, colors: PackedVector3Array, n: int, moving: bool = false) -> void:
-	for m: String in MIRRORS:
-		var mat := _made[m] as ShaderMaterial
+	var wants: Array = MIRRORS.map(func(m: String) -> ShaderMaterial: return _made[m])
+	if _rain != null:
+		wants.append(_rain)
+	for mat: ShaderMaterial in wants:
 		if n > 0:
 			mat.set_shader_parameter("movers" if moving else "lamps", at)
 			mat.set_shader_parameter("mover_colors" if moving else "lamp_colors", colors)

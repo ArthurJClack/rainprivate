@@ -39,6 +39,7 @@ const JIMMY := 11                  # at a lock with a slim jim
 const ELBOW := 12                  # through a window
 const DIP := 5                     # in somebody's pocket
 const MEAL := 10                   # and 11 eats, 12 drinks
+const CARDS := 20                   # the same: src/economy/cards.gd G.TABLE
 const HAULS := 7                    # gesture 15, this in the byte for the climb: dragging somebody
 const WIRES := 13                  # under the dash
 const WITH_DOG := 128              # in byte 4 of looks(): a dog is along
@@ -311,9 +312,14 @@ static func doing(b: Body) -> int:
 		return JIMMY
 	if b.dip:
 		return DIP
-	if b.drags != 0 or snacks(b):
+	if b.drags != 0 or snacks(b) or _deals(b):
 		return 15
 	return TUG if b.mode == Body.Mode.RIDE and b.way_t < 0.0 else WIRES if b.mode == Body.Mode.RIDE and b.wire > 0.0 else b.gesture & 15
+
+
+## In a chair at a card table, hands on the felt.
+static func _deals(b: Body) -> bool:
+	return b.mode == Body.Mode.REST and b.spot >= Body.Spots.CHAIR and b.gesture == 0
 
 
 ## At something from a food cart, with a hand free for it.
@@ -325,6 +331,8 @@ static func snacks(b: Body) -> bool:
 static func which(b: Body) -> int:
 	if b.gesture > 15:
 		return b.gesture >> 4
+	if _deals(b):
+		return CARDS
 	return HAULS if b.drags != 0 else (MEAL + b.meal if snacks(b) else roundi(maxf(b.way_t, 0.0) * 255.0))
 
 

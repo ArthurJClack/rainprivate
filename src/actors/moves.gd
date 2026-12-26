@@ -66,6 +66,8 @@ static func catch_ledge(b: Object, dir: Vector3) -> bool:
 	var l := ledge(b, p, dir)
 	if l.is_empty() or not b._ray(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.25).is_empty():
 		return false
+	if b._air < 9.0 and not b._ray(p + Vector3.UP * 0.3, p + Vector3.DOWN * 1.2).is_empty():
+		return false                   # no jump, only the next step of a flight of stairs that goes down through a floor
 	hold(b, l.edge, l.n, false)
 	return true
 

@@ -2,6 +2,7 @@ extends "res://src/phone/app.gd"
 ## Waypoint: the map, places by what they are or by name, and how to get there. Everything on it is known to this machine
 ## already, so nothing goes to the host but our mark (src/crew/crew.gd). Which way it picks is a setting, map/route.
 
+const Cards := preload("res://src/economy/cards.gd")
 const Streets := preload("res://src/roads/streets.gd")
 
 var hours: Dictionary = {}         # door -> Vector2: only the host makes them up
@@ -43,12 +44,26 @@ func _goal() -> Vector3:
 	return phone.lookout.call(&"goal") if phone.lookout != null else Vector3.INF
 
 
+## Doors of the houses where somebody plays today.
+func _games() -> Dictionary:
+	var out := {}
+	if phone.firms != null:
+		for p: RefCounted in phone.firms.vault.all:
+			if Cards.plays(p.room.of, Clock.day()):
+				out[p.room.door] = true
+	return out
+
+
 func _near(want: Callable) -> Array:
+	return _near_of(func(i: int) -> bool: return want.call(_doors()[i]))
+
+
+func _near_of(want: Callable) -> Array:
 	var out: Array = []
 	var at: Vector3 = phone.at()
 	var doors := _doors()
 	for i in doors.size():
-		if String(doors[i].get("name", "")) != "" and want.call(doors[i]):
+		if String(doors[i].get("name", "")) != "" and want.call(i):
 			out.append([(phone.residents.walks.door(i) as Vector3).distance_to(at), i])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return out.filter(func(x: Array) -> bool: return float(x[0]) < float(row.far)).slice(0, int(row.near))
@@ -88,6 +103,9 @@ func page(name: String, arg: Variant) -> Dictionary:
 		"carts": return {"title": "Food carts", "empty": "None around here.", "rows": _carts()}
 		"list":
 			var f: Dictionary = row.finds[String(arg)]
+			if f.has("cards"):
+				var games := _games()
+				return {"title": title(String(f.label)), "empty": "None around here.", "rows": _rows_of(_near_of(func(i: int) -> bool: return games.has(i)))}
 			return {"title": title(String(f.label)), "empty": "None around here.", "rows": _rows_of(_near(func(d: Dictionary) -> bool:
 				return (f.uses as Array).has(d.use) and ((f.words as Array).is_empty() or (f.words as Array).any(func(w: String) -> bool: return String(d.name).contains(w)))))}
 		"results":

@@ -113,7 +113,7 @@ func _booth(u: float, d: float, size: Vector3, open: Vector3) -> Dictionary:
 	var along := turn * side
 	var at := Vector2(u, d) + Vector2(open.x, -open.z) * (out_ + 0.02)
 	var wall := _at(at.x, at.y)
-	b._pane(side.abs() * wide + Vector3.UP * 1.05 + open.abs() * 0.04, Transform3D(turn, wall + Vector3.UP * 1.6), true, 3.0)
+	b._pane(side.abs() * wide + Vector3.UP * 1.05 + open.abs() * 0.04, Transform3D(turn, wall + Vector3.UP * 1.6), true, "shop_grocer", 0, Vector2(3.0, 2.7), Vector2(0.0, 1.6))
 	for e: float in [-1.0, 0.0, 1.0]:
 		b._paint(side.abs() * 0.07 + Vector3.UP * 1.13 + open.abs() * 0.1, Transform3D(turn, wall + Vector3.UP * 1.6 + along * e * wide * 0.5), DARK)
 	b._paint(side.abs() * (wide + 0.07) + Vector3.UP * 0.07 + open.abs() * 0.1, Transform3D(turn, wall + Vector3.UP * 2.14), DARK)

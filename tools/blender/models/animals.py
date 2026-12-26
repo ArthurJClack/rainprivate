@@ -586,7 +586,7 @@ def seal(k, n):
 def seal_swim(k, n):
     """Its head out of the water and what one sees of its neck: 0 is the water."""
     k.floor = False
-    skin(k, [[0, -.330, -.150, .100, .110], [0, -.180, -.090, .104, .110], [0, -.030, -.040, .094, .098], [0, .060, -.012, .084, .088], [0, .090, .000, .060, .060]], sealskin(n), 16, 22, up=(0, 0, -1))
+    skin(k, [[0, -.110, -.066, .090, .094], [0, -.085, -.058, .100, .106], [0, -.030, -.040, .094, .098], [0, .060, -.012, .084, .088], [0, .090, .000, .060, .060]], sealskin(n), 16, 22, up=(0, 0, -1))
     seal_head(k, n, .105, .020)
 
 
@@ -623,13 +623,24 @@ def heron(k, n):
 CAST_LEG = Mat("plastic", "57503f", wear=.2)
 
 # ---------------------------------------------------------------------------------------------------------------- dogs
-# As in src/view/dog_mesh.gd, KINDS: shepherd, hound, retriever, terrier, stubby, bulldog. Role cloth = the collar.
-DOGS = [dict(ears="up", tail="low", nose=1.0, leg=1.0, deep=1.0, coat="saddle", fur=.036), dict(ears="down", tail="up", nose=1.05, leg=1.05, deep=.94, coat="patches", fur=.014),
-        dict(ears="down", tail="flag", nose=.9, leg=.95, deep=1.08, coat="plain", fur=.044), dict(ears="half", tail="up", nose=.8, leg=.8, deep=1.0, coat="patches", fur=.026),
-        dict(ears="up", tail="none", nose=.75, leg=.55, deep=1.12, coat="saddle", fur=.026), dict(ears="half", tail="none", nose=.4, leg=.72, deep=1.25, coat="plain", fur=.012)]
+# As in src/view/dog_mesh.gd, KINDS, and in its pieces: the body, the head with the neck (at 0 = where it comes out of the
+# shoulders), the tail, and per leg the upper half (0 = the hip), the lower one (0 = the wrist or hock) and the paw.
+# fur = how long, big = the head, broad = how wide, brow = tufts over the eyes.
+def _dog(ears, tail, nose, leg, deep, coat, fur, big=1.22, long=1.0, broad=1.0, frizz=0, beard=0):
+    return dict(ears=ears, tail=tail, nose=nose, leg=leg, deep=deep, coat=coat, fur=fur, big=big, long=long, broad=broad, frizz=frizz, beard=beard)
+
+
+DOGS = [_dog("up", "low", 1.0, 1.0, 1.0, "saddle", .036), _dog("down", "up", 1.05, 1.05, .94, "patches", .014, 1.24), _dog("down", "flag", .9, .95, 1.08, "plain", .044, 1.24, broad=1.04),
+        _dog("half", "up", .8, .8, 1.0, "patches", .026, 1.30, beard=1), _dog("up", "none", .75, .55, 1.12, "mask", .026, 1.30, 1.08), _dog("half", "none", .4, .72, 1.25, "plain", .012, 1.27, broad=1.18),
+        _dog("up", "curl", .92, .98, 1.1, "mask", .040, 1.24, broad=1.06), _dog("down", "low", 1.1, .42, .92, "points", .012, 1.20, 1.22, .94), _dog("half", "low", 1.2, 1.14, .84, "plain", .010, 1.06, broad=.86),
+        _dog("down", "low", 1.0, 1.05, .96, "spots", .010, 1.20), _dog("down", "flag", .7, .74, 1.2, "patches", .062, 1.34, beard=1), _dog("down", "up", .95, .98, 1.04, "plain", .020, 1.24, frizz=1, beard=1),
+        _dog("half", "none", .85, .96, 1.15, "points", .012, 1.25, broad=1.12)]
 # Three coats for each: [the coat, the other color].
-COATS = (("9a6a3a", "211b18"), ("8a7d6a", "2c2926"), ("1f1d1c", "1f1d1c")), (("8a4a22", "e2dccf"), ("26221f", "ded8cb"), ("6e5a48", "cfc6b6")), (("c39a5e", "a67a40"), ("5a3520", "4a2a18"), ("201e1e", "201e1e")), \
-    (("5f4a34", "e6e0d4"), ("39373a", "bdb8ae"), ("c9b48e", "e8e0d0")), (("b5743a", "ece6da"), ("a98a62", "2a2422"), ("26211e", "a9713a")), (("a8794c", "e6ddd0"), ("8f8a84", "e0dcd4"), ("6b4630", "e2d8ca"))
+COATS = (("9a6a3a", "211b18"), ("8a7d6a", "2c2926"), ("2a2624", "191716")), (("8a4a22", "e2dccf"), ("26221f", "ded8cb"), ("6e5a48", "cfc6b6")), (("c39a5e", "a67a40"), ("5a3520", "4a2a18"), ("201e1e", "201e1e")), \
+    (("5f4a34", "e6e0d4"), ("39373a", "bdb8ae"), ("c9b48e", "e8e0d0")), (("b5743a", "ece6da"), ("a98a62", "ece6da"), ("26211e", "e6ddd0")), (("a8794c", "e6ddd0"), ("8f8a84", "e0dcd4"), ("6b4630", "e2d8ca")), \
+    (("3a3b40", "e8e6e0"), ("7d7a76", "eeeae2"), ("8a5230", "efe8da")), (("1f1b1a", "a5683a"), ("5a2f1c", "b0763f"), ("8d8478", "b58a5c")), (("b49a78", "e4dccf"), ("76777c", "d8d8d6"), ("2b2829", "d8d4cc")), \
+    (("e6e3dc", "1d1b1b"), ("e6e0d4", "5a3420"), ("e2dfd8", "3f4048")), (("6f6a66", "e8e4da"), ("2a2828", "e4dfd4"), ("c2a57a", "eee8dc")), (("e4dccb", "e4dccb"), ("8c5a34", "8c5a34"), ("272425", "272425")), \
+    (("1c1918", "9a5a2c"), ("4e2a1c", "a86a38"), ("5c5d63", "a88660"))
 
 
 def dog_kind(n):
@@ -637,112 +648,244 @@ def dog_kind(n):
     return n // 3, DOGS[n // 3], COATS[n // 3][n % 3]
 
 
-def dog_coat(d, colors, up=0.0, part="body"):
-    FA, FB = FUR.of(colors[0]), FUR.of(colors[1])
-    if colors[0] == "26211e":                          # black and tan
-        FA, FB = FB, FA
+def dog_coat(n, part="body"):
+    """In the places of the whole dog, as high as one with leg 1.0; legs count from their hip."""
+    n, d, o = dog_kind(n)
+    F, O = FUR.of(o[0]), FUR.of(o[1])
+    kind, g = d["coat"], d["leg"]
 
     def coat(p):
         q = noise.noise(p * 14)
+        x = abs(p.x)
         if part in ("fore", "hind"):
-            return FB if d["coat"] == "patches" and p.y < -.20 * d["leg"] + .03 * q else FA
-        if d["coat"] == "saddle":
-            back = p.y - up > .585 + .03 * q and p.z < .28 or part == "tail" or part == "head" and (p.y - up > .835 + .01 * q and p.z < .46 or p.z > .53)
-            return FB if back else FA
-        if d["coat"] == "patches":
+            low = p.y / g + .03 * q
+            if kind == "spots":
+                return O if noise.noise(p * 38 + Vector((n, 0, 3))) > .30 else F
+            if kind == "patches" and low < -.20 or kind == "mask" and low < -.13 or kind == "points" and low < -.19:
+                return O
+            return F
+        if kind == "saddle":
+            back = p.y > .585 + .03 * q and p.z < .28 or part == "tail" or part == "head" and (p.y > .835 + .01 * q and p.z < .46 or p.z > .53 or p.z < .36 and p.y > .70 + .02 * q)
+            return O if back else F
+        if kind == "patches":
             if part == "head":
-                return FA if abs(p.x) > .020 + .01 * q or p.z < .40 else FB
-            return FA if noise.noise(p * 5.5 + Vector((3.1, 0, 0))) > -.02 and p.y - up > .47 else FB
-        if part == "body" and colors[1] > "c" and (p.y - up < .47 + .05 * q and p.z > -.05 or p.z > .20 and abs(p.x) < .045 + .02 * q and p.y - up < .66) or part == "head" and colors[1] > "c" and p.z > .49 and p.y - up < .775:
-            return FB
-        return FA
+                return F if x > .020 + .01 * q or p.z < .40 and p.y > .66 + .03 * q else O
+            if part == "tail":
+                return O if p.y > .80 else F
+            return F if noise.noise(p * 5.5 + Vector((3.1, 0, 0))) > -.02 and p.y > .47 else O
+        if kind == "mask":
+            if part == "head":                        # a pale face, a dark cap that comes down between the eyes
+                cap = p.y > .838 - .25 * max(.45 - p.z, 0) + .006 * q and p.z < .52 or p.z < .40 and p.y > .70 + .02 * q or x < .010 and p.y > .80
+                dot = (x - .034) ** 2 + (p.y - .858) ** 2 < .011 ** 2 and p.z > .42
+                return F if cap and not dot else O
+            if part == "tail":
+                return O if p.z > -.30 and p.y < .74 and d["tail"] == "curl" and p.z < -.21 and x > .02 else F
+            return O if p.y < .485 + .03 * q or p.z > .21 and p.y < .60 + .03 * q else F
+        if kind == "points":
+            if part == "head":
+                brow = (x - .031) ** 2 + (p.y - .851) ** 2 < .012 ** 2 and p.z > .42
+                cheek = p.y < .790 + .02 * q and p.z > .43 and x > .012 or p.z > .49 and p.y < .772
+                bib = p.z > .27 and p.y < .64 and .012 < x < .06
+                return O if brow or cheek or bib else F
+            if part == "tail":
+                return F
+            return O if p.z > .215 and p.y < .60 and .015 < x < .075 or p.z < -.315 and p.y < .555 else F
+        if kind == "spots":
+            return O if noise.noise(p * 24 + Vector((n, 0, 7))) > .24 else F
+        pale = o[1] > "c"
+        if part == "body" and pale and (p.y < .47 + .05 * q and p.z > -.05 or p.z > .20 and x < .045 + .02 * q and p.y < .66) or part == "head" and pale and (p.z > .49 and p.y < .775 or p.z < .40 and x < .035 + .02 * q and p.y < .70):
+            return O
+        return F
     return coat
 
 
-@beast("dog", 18)
+def _tufts(d, many):
+    """How many of them: a mop or a curly one is all of them."""
+    return int(many * (1.7 if d["fur"] > .05 or d["frizz"] else 1.0))
+
+
+@beast("dog", 39)
 def dog(k, n):
+    """its body, from rump to shoulders"""
+    c = dog_coat(n)
     n, d, o = dog_kind(n)
-    g, deep, no, up = d["leg"], d["deep"], d["nose"], .46 * d["leg"] - .46
-    c = dog_coat(d, o, up)
-    f = d["fur"]
-    skin(k, [[0, y + up, z, w * (deep if w > .05 else 1), h * (deep if h > .05 else 1)] for y, z, w, h in ((.555, -.338, .012, .012), (.550, -.322, .062, .076), (.545, -.250, .094, .110), (.556, -.130, .088, .094), (.538, .010, .098, .112), (.520, .130, .108, .136), (.520, .215, .104, .138), (.558, .280, .086, .114), (.630, .330, .071, .090), (.690, .368, .064, .076), (.735, .400, .052, .056))], c, 46, 26, rough=.005 if f > .02 else .0015, fur=900 if f > .02 else 500, long=f, lift=.28 if f > .02 else .10)
-    h = dog_coat(d, o, up, "head")
-    # The head is modeled around its own place, then set lower, further out and larger.
-    big = (1.22, 1.24, 1.02, 1.30, 1.30, 1.27)[n]
-    neck = Vector((0, .800 + up, .390))
+    deep, f, up = d["deep"], d["fur"], .46 * d["leg"] - .46
+    tuck = .018 if n == 8 else 0                      # a racer's waist
+    k.push((0, up, 0), (0, 0, 0), (1, 1, d["long"]))
+    skin(k, [[0, y, z, w * (deep if w > .05 else 1), h * (deep if h > .05 else 1)] for y, z, w, h in ((.555, -.338, .012, .012), (.550, -.322, .062, .076), (.545, -.250, .094, .110), (.556 + tuck, -.130, .088, .094 - tuck), (.538 + tuck * .5, .010, .098, .112 - tuck * .4), (.520, .130, .108, .136), (.520, .205, .104, .138), (.548, .262, .086, .112), (.572, .292, .050, .070), (.575, .305, .008, .010))], c, 44, 26,
+         rough=.010 if d["frizz"] else .005 if f > .02 else .0015, fur=_tufts(d, 900 if f > .02 else 420), long=f, lift=.9 if d["frizz"] else .28 if f > .02 else .10)
+    k.pop()
+
+
+@beast("dog_head", 39)
+def dog_head(k, n):
+    c, plain_c = dog_coat(n, "head"), dog_kind(n)[2]
+    n, d, o = dog_kind(n)
+    deep, f, no, broad, big = d["deep"], d["fur"], d["nose"], d["broad"], d["big"]
+    k.push((0, -.575, -.215))
+    skin(k, [[0, y, z, w * deep, h * deep] for y, z, w, h in ((.545, .185, .050, .060), (.552, .225, .080, .102), (.580, .285, .083, .104), (.632, .334, .071, .090), (.690, .368, .063, .076), (.735, .400, .052 / deep, .056 / deep))], c, 22, 26, rough=.008 if d["frizz"] else .004 if f > .02 else .0015, fur=_tufts(d, 420 if f > .02 else 170), long=f, lift=.9 if d["frizz"] else .28 if f > .02 else .10)
+    neck = Vector((0, .800, .390))
     k.push(neck + Vector((0, -.052, .022)) - neck * big, (0, 0, 0), big)
     z1 = .500 + .095 * no
-    broad = 1.18 if n == 5 else 1
-    skin(k, [[0, y + up, z, w * broad, hh] for y, z, w, hh in ((.800, .312, .015, .015), (.806, .328, .050, .048), (.814, .385, .070, .064), (.812, .435, .068, .060), (.800, .474, .052, .048), (.784, .500, .038, .037), (.776, (.5 + z1) / 2, .033, .033), (.773, z1 - .012, .030, .029), (.773, z1 + .004, .020, .019), (.773, z1 + .010, .006, .006))], h, 32, 24, rough=.002, fur=300 if f > .02 else 180, long=min(f, .022), lift=.2)
+    skin(k, [[0, y, z, w * broad, hh] for y, z, w, hh in ((.800, .312, .015, .015), (.806, .328, .050, .048), (.814, .385, .070, .064), (.812, .435, .068, .060), (.800, .474, .052, .048), (.784, .500, .038, .037), (.776, (.5 + z1) / 2, .033, .033), (.773, z1 - .012, .030, .029), (.773, z1 + .004, .020, .019), (.773, z1 + .010, .006, .006))], c, 32, 24, rough=.004 if d["frizz"] else .002, fur=_tufts(d, 280 if f > .02 else 150), long=min(f, .022), lift=.9 if d["frizz"] else .2)
+    main = FUR.of(o[1] if d["coat"] in ("saddle", "spots") else o[0])
+    leaf = lambda p: main
     for s in (-1, 1):
         # jowls
-        skin(k, [[s * .030 * broad, .768 + up, .452, .006, .010], [s * .032 * broad, .757 + up, .492, .011, .020], [s * .021 * broad, .756 + up, z1 - .012, .010, .017], [s * .008, .762 + up, z1 + .004, .006, .009]], h, 10, 9)
+        droop = .012 if n in (5, 12) else 0
+        skin(k, [[s * .030 * broad, .768, .452, .006, .010], [s * .032 * broad, .757 - droop * .5, .492, .011, .020 + droop], [s * .021 * broad, .756 - droop, z1 - .012, .010, .017 + droop], [s * .008, .762, z1 + .004, .006, .009]], c, 10, 9)
         if d["ears"] == "up":
-            ear(k, (s * .044, .862 + up, .388), (s * .060, .968 + up, .390), .034, plain(o[1] if d["coat"] == "saddle" else o[0]), "a98478")
+            ear(k, (s * .044, .862, .388), (s * .060, .960, .390), .034, leaf, "a98478")
+            if f > .03:
+                for i in range(5):
+                    k.tube([(s * (.040 + .005 * i), .868, .394), (s * (.046 + .004 * i), .895 + .004 * (i % 2), .402), (s * (.050 + .003 * i), .915, .400)], [.0028, .002, .0005], FUR.of("cbbba8"), 4, 1)
         elif d["ears"] == "half":
-            hang(k, [[s * .046, .862 + up, .378, .014], [s * .060, .894 + up, .386, .024], [s * .078, .884 + up, .410, .022], [s * .084, .852 + up, .428, .012], [s * .084, .838 + up, .432, .003]], plain(o[0]), .005)
+            hang(k, [[s * .044, .858, .378, .016], [s * .060, .890, .388, .026], [s * .078, .880, .412, .025], [s * .085, .850, .430, .014], [s * .085, .836, .434, .003]], leaf, .005)
         else:
-            hang(k, [[s * .056, .860 + up, .372, .016], [s * .074, .842 + up, .380, .030], [s * .086, .790 + up, .386, .038], [s * .086, .735 + up, .392, .032], [s * .082, .704 + up, .396, .012], [s * .081, .698 + up, .397, .003]], plain(o[0]), .006)
-    eyes(k, .0345 * broad, .823 + up, .4655, .0108, "4a2a12", False, 30, "120d0b")
-    nose(k, .789 + up, z1 + .010, .0145)
-    k.tube([(.018 * broad, .746 + up, z1 - .030), (0, .748 + up, z1 + .006), (-.018 * broad, .746 + up, z1 - .030)], .0016, PLASTIC.of("0c0908", wear=0), 4, 1)
-    whiskers(k, .020, .764 + up, z1 - .008, .040, 3, "2a2624")
+            low = .03 if n == 7 else 0
+            skin(k, [[s * a, y, z, t * 1.3, w] for a, y, z, t, w in ((.054, .860, .372, .005, .016), (.074, .842, .380, .0075, .030), (.087, .790 - low * .4, .386, .0075, .038), (.087, .735 - low, .392, .007, .033), (.083, .704 - low, .396, .006, .012), (.082, .698 - low, .397, .004, .003))], leaf, 14, 12, rough=.005 if d["frizz"] else 0, fur=_tufts(d, 90) if f > .015 else 0, long=min(f, .04), lift=.7 if d["frizz"] else .15, up=(0, 0, 1))
+        if d["beard"]:                                 # a mustache, and brows like awnings
+            hairs, first = max(int(26 * (1, .5, .25)[k.lod]), 4), len(k.f)
+            v, t = [], []
+            for i in range(hairs):
+                a = k.r.random()
+                p = Vector((s * (.018 + .012 * a) * broad, .772 - .010 * a, z1 - .004 - .050 * a))
+                w, q = .0045 * (1, 1.5, 2.2)[k.lod], len(v)
+                v += [p + Vector((0, 0, w)), p - Vector((0, 0, w)), p + Vector((s * k.r.uniform(.010, .020), -k.r.uniform(.026, .042), -.010))]
+                t += [(q, q + 1, q + 2), (q, q + 2, q + 1)]
+            for i in range(hairs // 2):
+                p = Vector((s * k.r.uniform(.020, .046) * broad, .846, .462))
+                w, q = .004 * (1, 1.5, 2.2)[k.lod], len(v)
+                v += [p + Vector((w, 0, 0)), p - Vector((w, 0, 0)), p + Vector((s * .006, k.r.uniform(-.010, .004), .024))]
+                t += [(q, q + 1, q + 2), (q, q + 2, q + 1)]
+            k.add(v, t, FUR, angle=5)
+            dress(k, first, c)
+    ice = n == 6
+    eyes(k, .0405 * broad, .829, .4665, .0122, "8fb4cc" if ice else "4a2a12", False, 34, "120d0b")
+    nose(k, .789, z1 + .010, .0155, "3a211a" if plain_c[0] in ("8a4a22", "5a3520", "5a2f1c", "8c5a34", "8a5230", "4e2a1c") else "120f0f")
+    k.tube([(.020 * broad, .744, z1 - .032), (.012, .746, z1 - .006), (0, .749, z1 + .006), (-.012, .746, z1 - .006), (-.020 * broad, .744, z1 - .032)], .0018, PLASTIC.of("0c0908", wear=0), 4, 1)
+    whiskers(k, .020, .764, z1 - .008, .040, 3, "2a2624")
     k.pop()
-    t = dog_coat(d, o, up, "tail") if d["coat"] != "patches" else (lambda p: FUR.of(o[1] if p.y - up > .80 else o[0]))
+    k.pop()
+
+
+@beast("dog_tail", 39)
+def dog_tail(k, n):
+    c = dog_coat(n, "tail")
+    n, d, o = dog_kind(n)
+    f = d["fur"]
+    r = .008 if d["frizz"] else .004 if f > .02 else .001
+    lift = .9 if d["frizz"] else .4
+    k.push((0, -.585, .305))
     if d["tail"] == "low":
-        skin(k, [[0, y + up, z, w, w] for y, z, w in ((.300, -.490, .004), (.318, -.484, .020), (.400, -.456, .036), (.500, -.415, .036), (.570, -.350, .028), (.588, -.305, .022))], t, 26, 14, rough=.004, fur=240, long=f, up=(0, 0, 1), lift=.4)
+        thin = 1 if f > .02 else .55
+        skin(k, [[0, y, z, w, w] for y, z, w in ((.300, -.490, .004), (.318, -.484, .020 * thin), (.400, -.456, .036 * thin), (.500, -.415, .036 * thin), (.570, -.350, .028 * min(thin * 1.3, 1)), (.588, -.305, .022))], c, 26, 14, rough=r, fur=240 if f > .02 else 60, long=f, up=(0, 0, 1), lift=lift)
     elif d["tail"] == "up":
-        skin(k, [[0, y + up, z, w, w] for y, z, w in ((.872, -.335, .003), (.850, -.352, .009), (.780, -.375, .013), (.690, -.368, .016), (.620, -.335, .020), (.590, -.300, .020))], t, 24, 12, fur=110, long=f, up=(0, 0, 1), lift=.3)
+        skin(k, [[0, y, z, w, w] for y, z, w in ((.872, -.335, .003), (.850, -.352, .009), (.780, -.375, .013), (.690, -.368, .016), (.620, -.335, .020), (.590, -.300, .020))], c, 24, 12, rough=r, fur=_tufts(d, 110), long=f, up=(0, 0, 1), lift=lift)
+        if d["frizz"]:                                 # a pompon
+            skin(k, [[0, .800, -.372, .012, .012], [0, .830, -.366, .042, .042], [0, .868, -.346, .046, .046], [0, .905, -.326, .012, .012]], c, 12, 14, rough=.012, fur=130, long=.022, up=(0, 0, 1), lift=1)
     elif d["tail"] == "flag":
-        skin(k, [[0, y + up, z, w, w2] for y, z, w, w2 in ((.735, -.570, .004, .004), (.715, -.555, .014, .022), (.660, -.490, .022, .044), (.620, -.410, .022, .042), (.598, -.340, .022, .028), (.592, -.300, .020, .022))], t, 26, 14, rough=.004, fur=260, long=f * 1.3, lift=.4)
+        skin(k, [[0, y, z, w, w2] for y, z, w, w2 in ((.735, -.570, .004, .004), (.715, -.555, .014, .022), (.660, -.490, .022, .044), (.620, -.410, .022, .042), (.598, -.340, .022, .028), (.592, -.300, .020, .022))], c, 26, 14, rough=r, fur=_tufts(d, 260), long=f * 1.2, lift=lift)
+    elif d["tail"] == "curl":
+        skin(k, [[x, y, z, w, w] for x, y, z, w in ((.052, .690, -.235, .004), (.046, .706, -.215, .028), (.034, .745, -.225, .044), (.014, .775, -.300, .050), (0, .720, -.366, .044), (0, .640, -.345, .034), (0, .590, -.300, .024))], c, 30, 16, rough=.005, fur=320, long=f, up=(1, 0, 0), lift=.4)
     else:
-        skin(k, [[0, y + up, z, w, w] for y, z, w in ((.632, -.350, .004), (.628, -.344, .012), (.605, -.318, .021), (.590, -.290, .022))], t, 10, 10, fur=40, long=f)
+        skin(k, [[0, y, z, w, w] for y, z, w in ((.632, -.350, .004), (.628, -.344, .012), (.605, -.318, .021), (.590, -.290, .022))], c, 10, 10, fur=40, long=f)
+    k.pop()
 
 
-@beast("dog_collar", 6)
+def _limb(k, n, rows, part, fur, joint=None):
+    """rows: [y, z, half width, half depth], y under the hip at leg 1.0. joint = where its 0 is."""
+    c = dog_coat(n, part)
+    n, d, o = dog_kind(n)
+    g, f = d["leg"], d["fur"]
+    wide = {5: 1.25, 12: 1.12, 8: .86}.get(n, 1) * (1.0 if g > .6 else .95)
+    shag = 1.45 if f > .05 else 1.18 if d["frizz"] else 1
+    at = joint or (0, 0)
+    k.push((0, -at[0] * g, -at[1]))
+    skin(k, [[0, y if y > 0 else y * g, z, a * wide * (shag if y < 0 else 1), b * wide * (shag if y < 0 else 1)] for y, z, a, b in rows], c, 16, 14, rough=.007 if d["frizz"] else .003 if f > .05 else 0, fur=_tufts(d, fur), long=min(f, .045 if f > .05 else .024), up=(0, 0, -1), lift=.9 if d["frizz"] else .2)
+    k.pop()
+
+
+FORE, HOCK = (-.21, -.004), (-.25, -.045)
+
+
+@beast("dog_fore", 39)
+def dog_fore(k, n):
+    _limb(k, n, ((.088, 0, .012, .018), (.050, 0, .038, .060), (-.060, -.006, .035, .047), (-.150, -.006, .026, .031), (-.205, -.004, .0215, .025), (-.225, -.004, .012, .014)), "fore", 110)
+
+
+@beast("dog_fore_low", 39)
+def dog_fore_low(k, n):
+    _limb(k, n, ((-.188, -.004, .010, .012), (-.205, -.004, .0212, .0245), (-.290, .001, .0180, .020), (-.375, .006, .0178, .019), (-.410, .010, .0205, .022), (-.440, .012, .017, .019)), "fore", 60, FORE)
+
+
+@beast("dog_hind", 39)
+def dog_hind(k, n):
+    _limb(k, n, ((.105, .012, .012, .026), (.055, .016, .046, .084), (-.070, .032, .041, .068), (-.160, .018, .028, .040), (-.225, -.028, .020, .026), (-.255, -.046, .0185, .023), (-.270, -.052, .010, .012)), "hind", 130)
+
+
+@beast("dog_hind_low", 39)
+def dog_hind_low(k, n):
+    _limb(k, n, ((-.232, -.050, .009, .011), (-.250, -.047, .0182, .0225), (-.300, -.040, .0165, .020), (-.375, -.028, .0162, .018), (-.412, -.020, .0190, .021), (-.440, -.016, .016, .018)), "hind", 50, HOCK)
+
+
+def _dog_paw(k, n, z, w, part):
+    c = dog_coat(n, part)
+    n, d, o = dog_kind(n)
+    g = d["leg"]
+    wide = {5: 1.2, 12: 1.12, 8: .88}.get(n, 1) * (1.2 if d["fur"] > .05 else 1)
+    k.push((0, .43 * g, -z - .012 + .024))
+    paw(k, (0, -.46 * g, z), w * wide, .066, .040, lambda p: c(Vector((p.x, -.45 * g, p.z))), "d8ccb8" if n in (6, 9) else "1e1a18")
+    k.pop()
+
+
+@beast("dog_fore_paw", 39)
+def dog_fore_paw(k, n):
+    _dog_paw(k, n, .022, .0265, "fore")
+
+
+@beast("dog_hind_paw", 39)
+def dog_hind_paw(k, n):
+    _dog_paw(k, n, -.010, .0255, "hind")
+
+
+@beast("dog_tongue", 1)
+def dog_tongue(k, n):
+    """it pants: over the lower teeth and down"""
+    m = FLESH.of("b04a4a")
+    skin(k, [[0, -.002, -.030, .013, .004], [0, -.004, .020, .015, .0042], [0, -.012, .048, .0165, .0042], [0, -.036, .060, .0155, .004], [0, -.056, .062, .006, .003]], lambda p: m, 16, 12, up=(0, .3, 1))
+
+
+@beast("dog_collar", 13)
 def dog_collar(k, n):
-    """collar and tag, at the place the neck of dog n has"""
+    """collar and tag, around the neck of the head"""
     d = DOGS[n]
-    up, deep = .46 * d["leg"] - .46, d["deep"]
+    deep, f = d["deep"], min(d["fur"], .03) * .25
     pts = []
     for a in range(0, 360, 15):
-        x, y = .0700 * deep * C(R(a)), .085 * deep * S(R(a))
-        pts.append((x, .668 + up + y * .86, .350 - y * .56))
+        x, y = (.0700 * deep + f) * C(R(a)), (.085 * deep + f) * S(R(a))
+        pts.append((x, .660 + y * .86 - .575, .351 - y * .52 - .215))
     k.tube(pts, .0085, FABRIC.of("ffffff", role="cloth"), 6, close=True, flat=.4)
-    low = Vector((0, .668 + up - .081 * deep * .86, .350 + .081 * deep * .56))
+    low = Vector((0, .660 - (.085 * deep + f) * .86 - .575, .351 + (.085 * deep + f) * .52 - .215))
     k.tube([low + Vector((.007 * C(R(a)), -.010 + .007 * S(R(a)), .006)) for a in range(0, 360, 40)], .0011, Mat("chrome", "c8cacc"), 5, 1, close=True)
     k.cyl(.013, .0018, low + Vector((0, -.028, .008)), Mat("chrome", "c99a45"), (84, 0, 0), 14, fine=1)
-    k.box((.020, .014, .010), (.050 * deep, .690 + up, .372 - .01), PLASTIC.of("1c1c1e"), (0, 40, 0), fine=1)
+    k.box((.020, .014, .010), (.054 * deep, .674 - .575, .368 - .225), PLASTIC.of("1c1c1e"), (0, 40, 0), fine=1)
 
 
-@beast("dog_vest", 6)
+@beast("dog_vest", 13)
 def dog_vest(k, n):
     """a police dog's harness, over the ribs of dog n"""
     d = DOGS[n]
-    up, deep = .46 * d["leg"] - .46, d["deep"]
+    deep = d["deep"]
     m = FABRIC.of("1b222e")
-    rows = [[0, y + up, z, w * deep, h * deep] for y, z, w, h in ((.538, .000, .108, .122), (.529, .070, .114, .132), (.520, .140, .119, .147), (.520, .200, .117, .150))]
-    skin(k, rows, lambda p: m, 12, 28)
+    k.push((0, .46 * d["leg"] - .46, 0), (0, 0, 0), (1, 1, d["long"]))
+    skin(k, [[0, y, z, w * deep, h * deep] for y, z, w, h in ((.538, .000, .108, .122), (.529, .070, .114, .132), (.520, .140, .119, .147), (.520, .200, .117, .150))], lambda p: m, 12, 28)
+    hi = .02 * (deep - 1) * 6
     for z, y in ((.03, .660), (.17, .668)):
-        k.box((.150 * deep, .010, .030), (0, y + up + .02 * (deep - 1) * 6, z), FABRIC.of("0f1218"), bevel=.003)
-        k.box((.030, .012, .034), (.055 * deep, y + up + .02 * (deep - 1) * 6, z), PLASTIC.of("0b0c0e"), fine=1)
-    k.tube([(0, .672 + up + .12 * (deep - 1), -.01), (0, .705 + up + .12 * (deep - 1), .03), (0, .708 + up + .12 * (deep - 1), .13), (0, .676 + up + .12 * (deep - 1), .18)], .0085, Mat("rubber", "15161a"), 8)
+        k.box((.150 * deep, .010, .030), (0, y + hi, z), FABRIC.of("0f1218"), bevel=.003)
+        k.box((.030, .012, .034), (.055 * deep, y + hi, z), PLASTIC.of("0b0c0e"), fine=1)
+    k.tube([(0, .672 + hi, -.01), (0, .705 + hi, .03), (0, .708 + hi, .13), (0, .676 + hi, .18)], .0085, Mat("rubber", "15161a"), 8)
     for s in (-1, 1):
-        k.box((.004, .050, .120), (s * .1175 * deep, .548 + up, .105), FABRIC.of("d9d7cc"), (0, 0, s * 8), bevel=.002, fine=1)
-        k.text("K9", .036, (s * .1205 * deep, .533 + up, .105), FABRIC.of("14161a"), (0, 90 * s, 0), depth=.002, fine=1)
-
-
-@beast("dog_fore", 18)
-def dog_fore(k, n):
-    n, d, o = dog_kind(n)
-    g = d["leg"]
-    w = 1.25 if n == 5 else 1
-    leg(k, [[(y if y > 0 else y * g), z, a * w, b * w] for y, z, a, b in ((.075, 0, .012, .018), (.045, 0, .036, .058), (-.060, -.006, .034, .046), (-.170, -.006, .024, .028), (-.225, -.004, .0205, .023), (-.340, .003, .0175, .019), (-.395, .008, .020, .022))], dog_coat(d, o, 0, "fore"), [-.460 * g, .022, .0265 * w, .066, .040], 160, min(d["fur"], .026))
-
-
-@beast("dog_hind", 18)
-def dog_hind(k, n):
-    n, d, o = dog_kind(n)
-    g = d["leg"]
-    w = 1.15 if n == 5 else 1
-    leg(k, [[(y if y > 0 else y * g), z, a * w, b * w] for y, z, a, b in ((.080, .010, .014, .020), (.045, .014, .043, .080), (-.070, .032, .040, .068), (-.165, .024, .027, .038), (-.245, -.036, .019, .023), (-.290, -.050, .0165, .021), (-.375, -.030, .0160, .018), (-.410, -.022, .019, .021))], dog_coat(d, o, 0, "hind"), [-.460 * g, -.006, .0255 * w, .066, .040], 180, min(d["fur"], .028))
+        k.box((.004, .050, .120), (s * .1175 * deep, .548, .105), FABRIC.of("d9d7cc"), (0, 0, s * 8), bevel=.002, fine=1)
+        k.text("K9", .036, (s * .1205 * deep, .533, .105), FABRIC.of("14161a"), (0, 90 * s, 0), depth=.002, fine=1)
+    k.pop()
