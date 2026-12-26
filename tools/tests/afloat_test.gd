@@ -340,6 +340,7 @@ func _thief() -> void:
 	cmd.buttons = 0
 	await _until(func() -> bool: return play.cars.mine() == r and me.way_t >= 1.0, 9.0)
 	check(play.cars.mine() == r and not r.npc, "it's ours now")
+	await _until(func() -> bool: return Game.state.entities.has(r.id), 12.0)
 	check(not water.list.has(b) and Game.state.entities.has(r.id), "and in the save like any other")
 	drive.throttle = 1.0
 	await _wait(4.0)
@@ -614,12 +615,13 @@ func _guest() -> void:
 	if a != null and b != null:
 		await _until(func() -> bool: return a.car != null and b.car != null, 10.0)
 		await _wait(3.0)
-		var last := a.at
+		var last := Vector3(a.car.position.x + play.world.offset_x, 0, a.car.position.z + play.world.offset_z)
 		out.jump = 0.0
 		for i in 400:
 			await get_tree().physics_frame
-			out.jump = maxf(out.jump, a.at.distance_to(last))
-			last = a.at
+			var on := Vector3(a.car.position.x + play.world.offset_x, 0, a.car.position.z + play.world.offset_z)
+			out.jump = maxf(out.jump, on.distance_to(last))
+			last = on
 		out.npc = a.npc
 		out.ran = a.car != null and a.car.drivetrain.running
 		out.beacon = b.windows & Cars.BEACON != 0
