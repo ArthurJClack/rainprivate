@@ -275,6 +275,7 @@ func _gun() -> void:
 	await _wait(0.2)
 	check(Wallet.has(1) > pocket and Wallet.has(1) - pocket + t.loose == sum, "$%d taken" % (Wallet.has(1) - pocket))
 	check(float((cards._state.shut as Dictionary).get(p.id, 0.0)) > Clock.game_s, "nobody plays there tonight")
+	t.loose = 0                        # pockets are full: the rest is not for the next part
 
 
 func _saved() -> void:

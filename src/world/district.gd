@@ -71,6 +71,7 @@ const Jail := preload("res://src/pop/jail.gd")
 const Fishing := preload("res://src/world/fishing.gd")
 const Cards := preload("res://src/economy/cards.gd")
 const Inn := preload("res://src/economy/inn.gd")
+const Maids := preload("res://src/economy/maids.gd")
 const Washers := preload("res://src/economy/washers.gd")
 const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
@@ -435,6 +436,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			for part: String in ["pockets", "clothes", "combat"]:
 				inn.set(part, get(part))
 			to.add_child(inn)
+			var maids := Maids.new()
+			maids.setup(inn, world)
+			to.add_child(maids)
 	if vault != null and burglary != null and pockets != null and phone != null:
 		firms = Firms.new()
 		for part: String in ["vault", "burglary", "pockets", "phone"]:

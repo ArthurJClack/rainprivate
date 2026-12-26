@@ -51,6 +51,7 @@ const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const DESKS := 50                  # and from here to there desks upstairs in a shop
 const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
+const MAID := -3                   # goes from room to room in a hotel: src/economy/maids.gd says where they are
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -93,7 +94,7 @@ class Life:
 	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
 	var booked: Array = []         # [door, place in there] somebody keeps for them: a chair at a card table
 	var pose := 0                  # in there: 1 sits, 2 lies
-	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back
+	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back, 4 at work from room to room
 	# What src/pop/minds.gd has them do:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
@@ -532,14 +533,41 @@ func hire(l: Life, point: int, to: Vector3, face: Vector3, until: float, gesture
 ## To a chair at a card table until then: they sit there at once when nobody could see them come, else they walk over. false:
 ## they can't.
 func deal_in(l: Life, door: int, k: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, TABLES + k, until, unseen)
+
+
+## The same to clean a hotel. src/economy/maids.gd takes it from there.
+func clean(l: Life, door: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, MAID, until, unseen)
+
+
+## On to the next thing in there.
+func clean_on(l: Life, way: PackedVector3Array) -> void:
+	_follow(l, way, [], [])
+	l.prowl = 4
+
+
+## Nothing more to do there: back to their day.
+func done(l: Life) -> void:
+	l.booked = []
+	if l.mode in [M.IN, M.OUT, M.WALK] and not l.plan.is_empty() and l.plan[l.k].act == Days.Act.BAR:
+		l.plan[l.k].until = minf(l.plan[l.k].until, Clock.game_s)
+
+
+## Could they be somewhere else in a moment without anybody noticing?
+func unwatched(l: Life) -> bool:
+	return l.mode == M.IN or _away(l.at) > UNSEEN
+
+
+func _book(l: Life, door: int, nook: int, until: float, unseen: bool) -> bool:
 	var n := l.k + int(l.mode != M.WALK)
 	if not rooms.has(door) or l.mode == M.OUT and not l.nook.is_empty() and int(l.nook[0]) == door:
 		return false
-	l.booked = [door, TABLES + k]
+	l.booked = [door, nook]
 	if not summon(l, door, Vector3.ZERO, Vector3.ZERO, until, Days.Act.BAR):
 		l.booked = []
 		return false
-	if unseen and (l.mode == M.IN or _away(l.at) > UNSEEN):
+	if unseen and unwatched(l):
 		_way_out(l)
 		l.nook = []
 		_leave_seat(l)
@@ -743,6 +771,10 @@ func _nook_of(l: Life) -> Dictionary:
 		return row.staff[int(l.nook[1]) - DESKS]
 	if int(l.nook[1]) == -2:
 		return row.guard
+	if int(l.nook[1]) == MAID and inn != null:
+		var here: Dictionary = inn.maids.place(l)
+		if not here.is_empty():
+			return here
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
 
 

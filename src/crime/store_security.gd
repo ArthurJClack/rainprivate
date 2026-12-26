@@ -1305,6 +1305,8 @@ func _opened(door: int, _on: bool) -> void:
 
 ## Somebody who works there and is scared enough gives it away.
 func _said(peer: int, l: Life, what: String) -> void:
+	if what == "threaten" and inn != null and (l.gesture == Residents.HANDS or minds.busy.has(l)) and inn.maids.asked(peer, l):
+		return
 	if what == "threaten" and strong != null and not l.nook.is_empty() and int(l.nook[1]) >= Residents.DESKS and (l.gesture == Residents.HANDS or minds.busy.has(l)):
 		for p in all:
 			if p.room.door == int(l.nook[0]) and strong.asked(peer, l, p):

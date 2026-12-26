@@ -425,6 +425,9 @@ func _take(peer: int, l: Life, what: String) -> void:
 				said.append("THE SHOP: " + minds.talk.place(o.work).to_upper())
 			if vault != null and vault.inn != null:
 				it.leaves = (it.get("leaves", []) as Array) + vault.inn.leaf_of(l)
+				var round_: Object = vault.inn.maids.of(l)
+				if round_ != null:
+					said.push_front("EVERY ROOM: " + minds.talk.place(round_.r.door).to_upper())
 			if o.home >= 0:
 				said.append("HOME: " + minds.talk.place(o.home).to_upper())
 			it.day = said

@@ -4,8 +4,9 @@ Every hotel tall enough has a second floor one can walk to: past the desk, throu
 Two to five rooms lie on it (and as many again on the third floor, where there is one: 301 and up), each with a number, a bath, a bed or two, and a door that locks by itself.
 
 **Files**: `src/interiors/inn.gd` (cuts the floor up), `src/economy/inn.gd` (whose room is whose, the host decides),
+`src/economy/maids.gd` (who cleans, and where the cart stands),
 `src/view/inn_view.gd` (numbers, suitcases, do not disturb cards), numbers in `data/economy/inn.json`.
-**Test**: `python tools/run_tests.py inn` (parts: `-- only where rent morning thief card asleep guest`).
+**Test**: `python tools/run_tests.py inn` (parts: `-- only where rent morning thief card asleep maid seen guest`).
 Pictures: `res://tools/shots/inn.tscn`.
 
 ## A room for the night
@@ -30,9 +31,21 @@ locks `shut` seconds later, whoever opened it. From the hall its lock can be pic
   nobody is there. It opens every room for `card` hours.
 - The hotel's own safe and desk are behind a wall of their own (`row.staffed`), so the way to the stairs is open to anybody.
 
+## Housekeeping
+- From half past nine (`maids.from`) somebody cleans, one room after the other, `each` hours for each. It is a resident without a
+  job, in uniform (kit `maid`). Nothing is saved: which room they are at when somebody comes near follows from the clock.
+- A knock and a word, then the door stays open behind them while they do the bath and the bed. Then it falls shut and locks. They
+  pass a room by while whoever rented it is in there, or somebody lies in bed.
+- Their cart stands beside the door (`Inn.full[door][3]` = at which room), one can bump into it, and it rolls along to the next.
+- **The card**: `leaf_of(l)` is every room for them, so their keys, lifted out of a pocket, open the whole house. They notice at
+  the next door, and go home. With a gun in their face they give the card away (`maids.asked`).
+- Somebody among a guest's things while they are in the room is a burglar to them. In the corridor they notice only what goes on
+  behind a door that stands open, so shut it. In a room nobody has they just say it isn't ready.
+- `Residents.MAID` is the place they are booked for, `residents.clean_on(l, way)` sends them on, `maids.place(l)` is where to.
+
 ## The plan
 `row.inn` = `[{no, at: [x0, x1, z0, z1], door: number in row.doors, bed: number in row.beds, bath: [x, z], y: m up}]`. It comes from
 `Plan`, so any map with a hotel in it has all this. A hotel may have a basement besides. The painted windows above show the
 rooms that are there (`hotel_room`, `hotel_twin`, `hotel_suite`).
 
-**Not yet**: a third floor, breakfast, room service, maids.
+**Not yet**: breakfast, room service.

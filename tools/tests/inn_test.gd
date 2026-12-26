@@ -25,7 +25,7 @@ func _parts() -> Array:
 	for p in vault.all:
 		if p.kind == Inn.KIND and Plan.climb(p.room.of) > 0.0:
 			houses.append(p)
-	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["guest", _guest_sees]]
+	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["maid", _maid], ["seen", _maid_sees], ["guest", _guest_sees]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -330,6 +330,13 @@ func _guest_sees() -> void:
 	var p: Vault.Place = houses[0]
 	await _before(p, 14.0, true)
 	await _empty(p)
+	inn.maids.rounds.clear()
+	me.put(p.room.at + Basis(Vector3.UP, p.room.yaw) * Vector3(0, 0.1, 4.0))
+	_hour(9.55)
+	await _until(func() -> bool: return inn.maids.cart_at(p.room) == 0, 8.0)
+	check(inn.maids.cart_at(p.room) == 0, "somebody has begun to clean")
+	if inn.maids.cart_at(p.room) == 0:
+		inn.maids.rounds[p.room.door].l.held = 9999.0      # and stays at the first door
 	check(Game.host() == OK, "the district can be hosted")
 	if FileAccess.file_exists(OUT):
 		DirAccess.remove_absolute(OUT)
@@ -357,6 +364,105 @@ func _guest_sees() -> void:
 		return
 	note("guest: %s" % JSON.stringify(x))
 	check(int(x.room) == k and bool(x.open), "knows which, and opens it")
+	check(bool(x.cart), "and sees the cart where it is")
+
+
+## A morning: from room to room, the door open meanwhile, a card in the pocket.
+func _maid() -> void:
+	var maids: Node = inn.maids
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	_staff(p, true)
+	me.put(Vector3(r.at.x, r.at.y, r.at.z) + Basis(Vector3.UP, r.yaw) * Vector3(0, 0.1, 4.0))
+	_hour(8.0)
+	await _wait(1.0)
+	maids.rounds.clear()
+	await _until(func() -> bool: return inside.live.has(r) and r.ready, 14.0)
+	var all := Inn.rooms(r)
+	check(maids.cart_at(r) < 0, "nobody cleans at eight")
+	lines.clear()
+	_hour(9.55)
+	await _until(func() -> bool: return maids.cart_at(r) == 0, 6.0)
+	var x: Object = maids.rounds.get(r.door)
+	check(x != null and x.l != null and x.n == 0, "somebody does from half past nine")
+	if x == null or x.l == null:
+		return
+	var l: Residents.Life = x.l
+	await _until(func() -> bool: return maids.carts.has(r.door), 3.0)
+	var cart: Object = maids.carts.get(r.door)
+	check(cart != null and cart.body.get_child_count() > 0, "with a cart at room %d" % int(all[0].no))
+	check(Clothes.KITS[int(play.clothes.kits[l.one.id]) & 15] == "maid", "in uniform")
+	var leaf := Inn.leaf(r, 0)
+	await _until(func() -> bool: return Inn.room_at(r, l.at) == 0, 14.0)
+	check(Inn.room_at(r, l.at) == 0 and absf(play.doors.list[leaf].goal) > 0.3, "in they go, and the door is open")
+	check(lines.any(func(t: String) -> bool: return t.to_lower().contains("housekeeping")), "after a word at the door %s" % [lines])
+	await _wait(6.0)
+	check(absf(play.doors.list[leaf].goal) > 0.3, "and stays open")
+	var free := not inn.taken(r, 0)
+	if free:
+		lines.clear()
+		await _put(_by(r, 0, 1.4))
+		await _until(func() -> bool: return not lines.is_empty(), 4.0)
+		check(not lines.is_empty(), "to us they say %s" % [lines])
+	me.put(r.spot([float(r.of.door), 0.1, -1.0]))
+	var way: Array = []
+	await _until(func() -> bool:
+		if x.p == 3 and l.mode == Residents.M.OUT and way.is_empty():
+			way.append(l.at.distance_to(r.spot(r.row.beds[int(all[0].bed)].way[-1])))
+		return x.n == 1, 75.0)
+	check(not way.is_empty() and way[0] < 0.3, "they get to the bed")
+	check(x.n == 1, "and on to the next room")
+	await _until(func() -> bool: return play.doors.locked(leaf), 8.0)
+	check(play.doors.locked(leaf), "the first one is locked again")
+	await _until(func() -> bool: return cart.at == cart.goal and l.mode == Residents.M.OUT, 20.0)
+	check(cart.at.distance_to(maids.beside(r, 1)) < 0.05 and l.at.distance_to(r.spot([cart.at.x, cart.at.y, cart.at.z])) < 5.0, "the cart goes along: at %s of %s, they %.1f m from it" % [cart.at, maids.beside(r, 1), l.at.distance_to(r.spot([cart.at.x, cart.at.y, cart.at.z]))])
+	check(inn.leaf_of(l).size() == all.size(), "their keys fit every door")
+	(inn._state.cards as Dictionary).clear()
+	check(maids.asked(1, l) and inn.leaves(1).has(leaf), "with a gun in their face they give the card away")
+	(inn._state.cards as Dictionary).clear()
+	# The keys are gone: no way into the next one.
+	play.pockets.bare[l.one.id] = 4
+	await _until(func() -> bool: return x.over, 80.0)
+	check(x.over and maids.cart_at(r) < 0, "without their keys they go home")
+	play.pockets.bare.erase(l.one.id)
+	await _until(func() -> bool: return l.nook.is_empty(), 40.0)
+	check(l.nook.is_empty() and l.booked.is_empty(), "out of the house")
+
+
+## Whoever goes through somebody's suitcase while they clean is seen.
+func _maid_sees() -> void:
+	var maids: Node = inn.maids
+	var p: Vault.Place = houses[0]
+	var r := p.room
+	_staff(p, true)
+	await _full(p)
+	me.put(Vector3(r.at.x, r.at.y, r.at.z) + Basis(Vector3.UP, r.yaw) * Vector3(0, 0.1, 4.0))
+	_hour(8.0)
+	await _wait(1.0)
+	maids.rounds.clear()
+	await _until(func() -> bool: return inside.live.has(r) and r.ready, 14.0)
+	var all := Inn.rooms(r)
+	_hour(9.5 + 0.55 * (all.size() - 1) + 0.03)
+	await _until(func() -> bool: return maids.cart_at(r) >= 0, 6.0)
+	check(maids.cart_at(r) == all.size() - 1, "later in the morning they are at the last room")
+	maids.rounds.clear()
+	_hour(8.0)
+	await _wait(1.0)
+	_hour(9.55)
+	await _until(func() -> bool: return maids.cart_at(r) == 0, 6.0)
+	var x: Object = maids.rounds.get(r.door)
+	if x == null or x.l == null:
+		check(false, "somebody cleans")
+		return
+	check(inn.taken(r, 0), "somebody stays in the first room")
+	await _until(func() -> bool: return x.p == 2 and x.l.mode == Residents.M.OUT, 40.0)
+	notes.clear()
+	me.put(_by(r, 0, 1.2))
+	await _until(func() -> bool: return notes.has("SOMEBODY SAW YOU") or notes.has("SOMEBODY IS HOME"), 10.0)
+	check(notes.has("SOMEBODY SAW YOU") or notes.has("SOMEBODY IS HOME"), "they see a stranger in there %s" % [notes])
+	await _until(func() -> bool: return x.over, 10.0)
+	check(x.over, "and that was that for today")
+	play.police.amnesty()
 
 
 func _guest() -> void:
@@ -368,7 +474,7 @@ func _guest() -> void:
 	await _until(func() -> bool: return _scene() == "Play", 45.0)
 	_find()
 	inn = play.inn
-	var x := {"room": -1, "open": false, "said": ""}
+	var x := {"room": -1, "open": false, "cart": false, "said": ""}
 	await _until(func() -> bool: return inside.at(me.at()) != null and not Inn.rooms(inside.at(me.at())).is_empty(), 30.0)
 	var r := inside.at(me.at())
 	if r != null:
@@ -388,6 +494,8 @@ func _guest() -> void:
 					await _tap()
 					await _wait(0.7)
 			x.open = absf(play.doors.list[leaf].goal) > 0.3
+		var cart: Object = inn.maids.carts.get(r.door)
+		x.cart = cart != null and cart.k == 0 and cart.body.global_position.distance_to(play.world.from_world(r.spot([cart.at.x, cart.at.y, cart.at.z]).x, r.spot([cart.at.x, cart.at.y, cart.at.z]).y, r.spot([cart.at.x, cart.at.y, cart.at.z]).z)) < 0.1
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()

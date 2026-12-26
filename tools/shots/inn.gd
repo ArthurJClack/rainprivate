@@ -8,9 +8,11 @@ const Days := preload("res://src/pop/days.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Inn := preload("res://src/economy/inn.gd")
+const Clothes := preload("res://src/clothing/clothes.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 ## name -> [which house, hour, where: desk arch hall in window bath, which room]
-const SHOTS := {"inn_desk": [0, 14, "desk", 0], "inn_arch": [1, 14, "arch", 0], "inn_hall": [1, 23, "hall", 0], "inn_room": [1, 15, "in", 1], "inn_twin": [2, 15, "in", 2], "inn_night": [2, 2, "in", 0], "inn_window": [3, 15, "window", 1], "inn_bath": [3, 15, "bath", 0], "inn_case": [1, 15, "case", 0], "inn_asleep": [2, 3, "bed", 1], "inn_door": [2, 23, "door", 1], "inn_front": [2, 21, "front", 0]}
+const SHOTS := {"inn_desk": [0, 14, "desk", 0], "inn_arch": [1, 14, "arch", 0], "inn_hall": [1, 23, "hall", 0], "inn_room": [1, 15, "in", 1], "inn_twin": [2, 15, "in", 2], "inn_night": [2, 2, "in", 0], "inn_window": [3, 15, "window", 1], "inn_bath": [3, 15, "bath", 0], "inn_case": [1, 15, "case", 0], "inn_asleep": [2, 3, "bed", 1], "inn_door": [2, 23, "door", 1], "inn_front": [2, 21, "front", 0],
+	"inn_maid_hall": [1, 9.55, "cart", 0], "inn_maid_door": [2, 9.55, "open", 0], "inn_maid_bed": [2, 9.55, "makes", 0], "inn_maid_cart": [2, 9.55, "near", 0]}
 
 var play: Node
 
@@ -60,6 +62,15 @@ func _go() -> void:
 				var k := Inn.room_at(r, l.at)
 				if k >= 0 and l.pose == 2:
 					q = all[k]
+		if o[2] in ["cart", "open", "makes", "near"]:
+			var phase: int = {"cart": 0, "open": 3, "makes": 3, "near": 0}[o[2]]
+			for i in 6000:
+				await get_tree().process_frame
+				var x: Object = play.inn.maids.rounds.get(r.door)
+				if x != null and x.l != null and x.n == 0 and x.p == phase and x.l.mode == 1 and x.t > 0.4:
+					break
+			play.inn.maids.rounds.get(r.door).l.held = 9999.0      # as long as the picture takes
+			print("maid: ", play.inn.maids.rounds.get(r.door).p, " ", play.inn.maids.cart_at(r), " ", Clothes.kits.get(play.inn.maids.rounds.get(r.door).l.one.id), " ", Clothes.look(play.inn.maids.rounds.get(r.door).l.one.id).parts)
 		var up := float(r.row.climb)
 		var d: Array = r.row.doors[q.door]
 		var bed: Array = r.row.beds[q.bed].at
@@ -76,6 +87,16 @@ func _go() -> void:
 			"hall":
 				from = [float(way[-6][0]), up + 1.65, float(way[-6][2])]
 				to = [-float(way[-6][0]), up + 1.1, float(way[-6][2]) + 0.4]
+			"cart", "open":
+				from = [float(way[-5][0]) + (2.6 if float(d[1]) < 0.0 else -2.6), up + 1.6, float(way[-5][2]) - 0.1]
+				to = [float(d[1]) + 0.45, up + 0.95, float(d[2]) - 0.2]
+			"near":
+				var c: Vector3 = play.inn.maids.beside(r, all.find(q))
+				from = [c.x + (0.9 if c.x < float(d[1]) else -0.9), up + 1.5, float(way[-5][2]) - 0.35]
+				to = [c.x + (0.25 if c.x < float(d[1]) else -0.25), up + 0.75, c.z]
+			"makes":
+				from = [float(way[-3][0]), up + 1.65, float(way[-3][2]) - 0.2]
+				to = [(float(way[-1][0]) + float(bed[0])) * 0.5, up + 0.75, float(bed[2])]
 			"in":
 				from = [float(way[-2][0]), up + 1.7, float(way[-2][2]) - 0.5]
 				to = [(float(q.at[0]) + float(q.at[1])) * 0.5, up + 0.7, -1.5]

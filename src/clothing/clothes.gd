@@ -26,7 +26,7 @@ const Guns := preload("res://src/combat/guns.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
-const KITS := ["street", "dock", "smart", "counter", "old", "student", "broke", "guard", "scrubs", "doctor", "jailer"]      # the byte of a resident: only append
+const KITS := ["street", "dock", "smart", "counter", "old", "student", "broke", "guard", "scrubs", "doctor", "jailer", "maid"]      # the byte of a resident: only append
 const SOAK := 55.0                 # s of a downpour until somebody in a t-shirt is wet through
 const DRIES := 150.0               # s under a roof, three times that outside
 const CHILL := 45.0                # s until the cold is felt, and until it is gone
@@ -718,7 +718,8 @@ func _asks() -> int:
 
 func _kit_for(l: Residents.Life, now: int) -> int:
 	var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
-	return KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
+	var kit := "maid" if not l.booked.is_empty() and int(l.booked[1]) == Residents.MAID else Outfit.kit_of(l.one.title, use, l.one.pay)
+	return KITS.find(kit) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
 
 
 ## Somewhere they stay: the coat comes off. In a shop it stays on.
@@ -729,9 +730,11 @@ static func _hangs_up(l: Residents.Life) -> bool:
 ## A coat goes on or off. now: 0 = none needed, or _asks().
 func _dress_one(l: Residents.Life, now: int) -> void:
 	var id := l.one.id
-	if not kits.has(id) or int(kits[id]) & 0x70 == now:
+	if not kits.has(id):
 		return
 	var k := _kit_for(l, now)
+	if int(kits[id]) & 0x7f == k & 0x7f:
+		return
 	_kit(id, k)
 	for p: int in players.bodies:
 		if p != Net.my_peer() and Net.is_ready(p):

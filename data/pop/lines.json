@@ -140,5 +140,10 @@
 	"box_books": ["I know what you took from behind the picture at {shop}. Keep those books shut and there is {sum} in it, every other day. For a while.", "You have something of mine from {shop}. No police, for both our sakes. {sum} every other day, and nobody ever reads it."],
 	"box_pays": ["{sum}. Keep them shut.", "Sent. We never talked."],
 	"box_last": ["That was the last {sum}. The books are out of date by now, and so are you.", "Last one. New books, new numbers, new lock."],
+	"maid_knock": ["Housekeeping!", "Housekeeping. Anybody in?", "Housekeeping, good morning!", "Hello? Housekeeping!"],
+	"maid_later": ["I'll come back later.", "Sorry! Sleep well.", "Oh, sorry. Later, then."],
+	"maid_not_ready": ["This one isn't ready yet.", "They'll have a clean one for you downstairs.", "Give me ten minutes with this one.", "Are you lost, honey?"],
+	"maid_yours": ["Almost done in here.", "Fresh towels are in the bath.", "Don't mind me, just the bed left."],
+	"maid_card": ["Here, the card! It opens all of them! Please!", "Take it, take it! It fits every door!", "I only clean here! Here's the card!"],
 	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."]
 }

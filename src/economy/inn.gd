@@ -21,6 +21,7 @@ const KIND := "hotel"
 const FIRST := 110                 # what near() says: behind everything else in store_security.gd
 enum W { DESK = FIRST, BED, BATH, CARD }
 const EVERY := 15
+const LEAF := 1.16                 # m, a door with its frame
 const DAY := 86400.0
 const HOUR := 3600.0
 
@@ -32,7 +33,8 @@ var vault: Vault
 var pockets: Node = null           # src/crime/pockets.gd: hands out what one has keys for
 var clothes: Node = null
 var combat: Node = null
-var full: Dictionary = {}          # door of a hotel -> [bits of rooms somebody stays in, {room: name of the player's character who has it}]
+var maids: Node = null             # src/economy/maids.gd
+var full: Dictionary = {}          # door of a hotel -> [bits of rooms somebody stays in, {room: name of the player's character who has it}, bits with those too, the room the maid's cart stands at or -1]
 var _sent: Dictionary = {}         # host: door -> the same, as last told
 var _state: Dictionary = {}        # Game.state.stores.inn: {rent: {place id: {room: [key, until]}}, cards: {key: [place id, until]}}
 var _shut: Dictionary = {}         # host: number of a door that isn't locked -> tick it was last open
@@ -170,7 +172,10 @@ func has_bags(r: Rooms.Room, at: Vector3) -> bool:
 ## Does this person hear what goes on around those players? Doors are thick.
 func hears(l: Life, r: Rooms.Room, peers: Array) -> bool:
 	var k := room_at(r, l.at)
-	return k < 0 or peers.any(func(p: int) -> bool: return room_at(r, (vault.players.bodies[p] as Body).at()) == k)
+	var there := peers.map(func(p: int) -> int: return room_at(r, (vault.players.bodies[p] as Body).at()))
+	if k < 0 and maids != null and maids.of(l) != null:      # out in the corridor: only where a door stands open
+		return there.any(func(o: int) -> bool: return o < 0 or absf(vault.holdup.doors.list[leaf(r, o)].goal) > 0.3 and vault.holdup.doors.handle(leaf(r, o)).distance_to(l.at) < 5.0)
+	return k < 0 or there.has(k)
 
 
 func price(r: Rooms.Room, k: int) -> int:
@@ -209,8 +214,11 @@ func leaves(peer: int) -> Array:
 	return out
 
 
-## The room door that goes with somebody's keys, [] = none.
+## The room doors that go with somebody's keys, [] = none.
 func leaf_of(l: Life) -> Array:
+	var x: Object = maids.of(l) if maids != null else null
+	if x != null:
+		return range(rooms(x.r).size()).map(func(k: int) -> int: return leaf(x.r, k))
 	for r: Rooms.Room in vault.burglary.inside.live:
 		if r.door == l.one.home and not rooms(r).is_empty():
 			var k := room_of(l)
@@ -287,10 +295,8 @@ func use(peer: int, b: Body, p: Vault.Place, w: int) -> void:
 			vault.note(peer, "ROOM %d, UPSTAIRS" % int(rooms(r)[k].no))
 			Events.post(&"room_taken", [Players.id_of(peer), r.id, k])
 		W.CARD:
-			(_state.cards as Dictionary)[key] = [r.id, Clock.game_s + float(table().card) * HOUR]
 			vault.minds.deed("burglary", Players.id_of(peer), b.at())
-			_keys(peer)
-			vault.note(peer, "A CARD FOR EVERY ROOM")
+			give_card(peer, r)
 		W.BED:
 			if vault.police != null and int(vault.police.heat_of(peer)) > 0:
 				vault.note(peer, "NOT WHILE THEY ARE LOOKING FOR YOU")
@@ -302,6 +308,12 @@ func use(peer: int, b: Body, p: Vault.Place, w: int) -> void:
 			if clothes != null:
 				clothes.scrub(peer)
 			vault.note(peer, "CLEAN AGAIN")
+
+
+func give_card(peer: int, r: Rooms.Room) -> void:
+	(_state.cards as Dictionary)[Wallet.key_of(peer)] = [r.id, Clock.game_s + float(table().card) * HOUR]
+	_keys(peer)
+	vault.note(peer, "A CARD FOR EVERY ROOM")
 
 
 func _keys(peer: int) -> void:
@@ -373,7 +385,7 @@ func _say(r: Rooms.Room) -> void:
 		if who != "":
 			rented[k] = who
 			bits &= ~(1 << k)
-	var now := [bits, rented, stays]
+	var now := [bits, rented, stays, maids.cart_at(r) if maids != null else -1]
 	if _sent.get(r.door, []) != now:
 		_sent[r.door] = now
 		Net.calls.send(&"inn", [r.door, now])

@@ -16,5 +16,6 @@
 	"guard": {"base": {"undershirt": 1}, "mid": {"polo": 1}, "outer": {"bomber": 6, "blazer": 2}, "legs": {"slacks": 8, "cargos": 2}, "feet": {"work_boots": 5, "dress_shoes": 3}, "head": {"cap": 7, "": 3}, "eyes": {"": 7, "sunglasses": 2, "glasses": 1}},
 	"scrubs": {"base": {"thermal": 2, "": 3}, "mid": {"scrub_top": 1}, "legs": {"scrub_pants": 1}, "feet": {"sneakers": 1}, "eyes": {"": 7, "glasses": 3}},
 	"doctor": {"base": {"undershirt": 1}, "mid": {"scrub_top": 2, "sweater": 1, "": 2}, "outer": {"white_coat": 1}, "legs": {"slacks": 3, "scrub_pants": 2}, "feet": {"dress_shoes": 2, "sneakers": 3}, "eyes": {"": 4, "glasses": 5}},
+	"maid": {"base": {"undershirt": 1}, "mid": {"tunic": 1}, "legs": {"slacks": 1}, "feet": {"sneakers": 1}, "eyes": {"": 7, "glasses": 2}},
 	"jailer": {"base": {"tee": 1}, "mid": {"deputy_shirt": 1}, "legs": {"slacks": 1}, "feet": {"work_boots": 1}, "eyes": {"": 5, "glasses": 1}}
 }

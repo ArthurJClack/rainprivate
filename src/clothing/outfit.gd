@@ -196,7 +196,7 @@ static func dressed(s: int, kit: String = "street", cold: int = 1, wet: bool = f
 		r.seed = hash("wear%d %s %d" % [s + salt * 100003, kit, i])
 		var from: Dictionary = mine[i]
 		var id := _pick(r, from)
-		if i == MID and warmth(wear) >= float(kits.need[cold]) and cold == 0:
+		if i == MID and warmth(wear) >= float(kits.need[cold]) and cold == 0 and not (id != "" and pieces[id].has("uniform")):
 			id = ""
 		elif i == OUTER:
 			var need := float(kits.need[cold]) - warmth(wear)
