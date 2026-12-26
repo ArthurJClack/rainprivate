@@ -80,7 +80,9 @@ func _go() -> void:
 # ---------------------------------------------------------------------------------------------------------------- the plans
 func _plans() -> void:
 	var tall := 0
-	var shops_up := 0
+	var more := {}                     # what shops have besides the room at the front -> how many
+	var bright := 0
+	var cuts := {}                     # and how those floors are cut up
 	Plan.prepare()
 	if not Baker.up_to_date("halloway"):
 		check(Baker.new().run("halloway") == OK, "the city bakes")
@@ -90,9 +92,11 @@ func _plans() -> void:
 	var bad: Array = []
 	var kinds: Dictionary = {}
 	var slow := 0.0
-	var step := maxi(rooms.size() / 500, 1)
 	var n := 0
-	for i in range(0, rooms.size(), step):
+	# Every shop, bar, cafe and office, and every fourth of the others.
+	for i in rooms.size():
+		if not Plan.has_more(rooms[i].of.use) and i % 4 != 0:
+			continue
 		var of: Dictionary = rooms[i].of
 		var t := Time.get_ticks_usec()
 		var row := Plan.make(of)
@@ -100,18 +104,29 @@ func _plans() -> void:
 		kinds[row.kind] = int(kinds.get(row.kind, 0)) + 1
 		n += 1
 		var m := misses(row, of)
-		if row.has("climb"):
-			tall += 1
-			m.append_array(misses(row, of, 1).map(func(x: String) -> String: return "upstairs: " + x))
+		var has := []
+		for part: Dictionary in row.more:
+			has.append(part.name)
+			bright = maxi(bright, (part.lights as Array).size())
+			m.append_array(misses(row, of, part).map(func(x: String) -> String: return part.name + ": " + x))
+			if part.name != "rear" and row.kind != "home":
+				m.append_array(_stairs_to(row, row.ways[part.name]))
 			if row.kind != "home":
-				shops_up += 1
-				m.append_array(_stairs_up(row))
-			elif not (row.beds as Array).any(func(b: Dictionary) -> bool: return b.has("floor")) or (row.beds as Array).all(func(b: Dictionary) -> bool: return b.has("floor")):
-				m.append("no bed on every floor")
+				cuts[[part.name, row.doors.filter(func(d: Array) -> bool: return _in_part(d[2], float(d[4]) if d.size() > 4 else 0.0, d[1], part) and d.size() > 4).map(func(d: Array) -> Array: return [snappedf(d[1], 0.5), snappedf(d[2], 0.5), d[3]])]] = true
+		if row.kind == "home":
+			tall += has.size()
+		else:
+			var key := " + ".join(has)
+			more[key] = int(more.get(key, 0)) + 1
+		if row.kind == "home" and row.has("climb") and (not (row.beds as Array).any(func(h: Dictionary) -> bool: return h.has("floor")) or (row.beds as Array).all(func(h: Dictionary) -> bool: return h.has("floor"))):
+			m.append("no bed on every floor")
 		if not m.is_empty():
 			bad.append([rooms[i].id, row.kind, m])
-	note("%s, %.1f ms at most, %d with an upstairs" % [kinds, slow, tall])
-	check(tall > 0 and shops_up > 40, "homes go up, and %d shops and offices" % shops_up)
+			note("%s %s %s" % [rooms[i].id, row.kind, m])
+	note("%s, %.1f ms at most, %d homes with an upstairs" % [kinds, slow, tall])
+	check(tall > 0 and int(more.get("up", 0)) > 80 and int(more.get("down", 0)) > 80 and int(more.get("rear", 0)) > 80 and more.size() >= 5, "shops have a floor upstairs, a basement, rooms in the back, or two of them: %s" % more)
+	check(bright <= 8, "%d lamps in one of those at most, a mesh takes 8" % bright)
+	check(cuts.size() > 400, "cut up in %d ways" % cuts.size())
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
 	var many := 0
 	var hung := 0
@@ -138,41 +153,55 @@ func _plans() -> void:
 	check(pairs > 200 and same == 0, "no two shops side by side are alike (%d of %d)" % [same, pairs])
 
 
-## 1 = something is there that one can't walk through, given how wide one is.
-static func grid(row: Dictionary, grow: float, up: float = 0.0) -> Array:
-	var nx := int(float(row.size[0]) / S)
-	var nz := int(float(row.size[2]) / S)
+## Is that spot in that part of a place? {} = the room at the front.
+static func _in_part(z: float, y: float, x: float, part: Dictionary) -> bool:
+	var at: Array = part.at
+	return x > float(at[0]) - 0.01 and x < float(at[1]) + 0.01 and y > float(at[2]) - 0.3 and y < float(at[3]) and z < float(at[4]) + 0.01 and z > float(at[5]) - 0.01
+
+
+## 1 = something is there that one can't walk through, given how wide one is. at: [x0, x1, y0, y1, z0, z1], else the room at the front.
+static func grid(row: Dictionary, grow: float, at: Array = []) -> Array:
+	if at.is_empty():
+		at = [float(row.size[0]) * -0.5, float(row.size[0]) * 0.5, 0.0, 3.0, 0.0, -float(row.size[2])]
+	var nx := int((float(at[1]) - float(at[0])) / S)
+	var nz := int((float(at[4]) - float(at[5])) / S)
 	var g := PackedByteArray()
 	g.resize(nx * nz)
 	for s: Array in row.solids:
 		var a: Array = s[0]; var c: Array = s[1]
-		if float(c[1]) - up + float(a[1]) * 0.5 < 0.3 or float(c[1]) - up - float(a[1]) * 0.5 > 1.8:
+		if float(c[1]) - float(at[2]) + float(a[1]) * 0.5 < 0.3 or float(c[1]) - float(at[2]) - float(a[1]) * 0.5 > 1.8:
 			continue
-		var x0 := float(c[0]) - float(a[0]) * 0.5 - grow + float(row.size[0]) * 0.5
-		var x1 := float(c[0]) + float(a[0]) * 0.5 + grow + float(row.size[0]) * 0.5
-		var z0 := -float(c[2]) - float(a[2]) * 0.5 - grow
-		var z1 := -float(c[2]) + float(a[2]) * 0.5 + grow
+		var x0 := float(c[0]) - float(a[0]) * 0.5 - grow - float(at[0])
+		var x1 := float(c[0]) + float(a[0]) * 0.5 + grow - float(at[0])
+		var z0 := float(at[4]) - float(c[2]) - float(a[2]) * 0.5 - grow
+		var z1 := float(at[4]) - float(c[2]) + float(a[2]) * 0.5 + grow
 		for j in range(maxi(ceili(z0 / S - 0.5), 0), mini(floori(z1 / S - 0.5), nz - 1) + 1):
 			for i in range(maxi(ceili(x0 / S - 0.5), 0), mini(floori(x1 / S - 0.5), nx - 1) + 1):
 				g[j * nx + i] = 1
 	return [g, nx, nz]
 
 
-## What in there nobody gets to.
-static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
-	var up := float(row.get("climb", 0.0)) * floor_
-	var gg := grid(row, 0.3, up)
+## What in there nobody gets to: in the room at the front, or in one of row.more.
+static func misses(row: Dictionary, of: Dictionary, part: Dictionary = {}) -> Array:
+	var at: Array = part.get("at", [float(row.size[0]) * -0.5, float(row.size[0]) * 0.5, 0.0, float(row.size[1]), 0.0, -float(row.size[2])])
+	var up := float(at[2])
+	var gg := grid(row, 0.3, at)
 	var g: PackedByteArray = gg[0]; var nx: int = gg[1]; var nz: int = gg[2]
-	var cell := func(p: Array) -> Vector2i: return Vector2i(clampi(int((float(p[0]) + float(row.size[0]) * 0.5) / S), 0, nx - 1), clampi(int(-float(p[-1]) / S), 0, nz - 1))
+	var cell := func(p: Array) -> Vector2i: return Vector2i(clampi(int((float(p[0]) - float(at[0])) / S), 0, nx - 1), clampi(int((float(at[4]) - float(p[-1])) / S), 0, nz - 1))
+	var mine := func(p: Array) -> bool:
+		var y := float(p[1]) if p.size() > 2 else 0.0
+		return absf(y - up) < 0.05 and (p.size() > 2 or part.is_empty()) and _in_part(p[-1], y, p[0], {"at": at})
 	var st: Vector2i = cell.call([of.door, -0.45])
-	if floor_ == 1:
-		for j in nz:                   # no floor over the stairs
+	var holes: Array = [part.hole] if part.get("name", "") == "up" else ((row.more as Array).filter(func(m: Dictionary) -> bool: return m.name == "down").map(func(m: Dictionary) -> Array: return m.hole) if part.is_empty() else [])
+	for hole: Array in holes:          # no floor over the stairs
+		for j in nz:
 			for i in nx:
-				var x := (i + 0.5) * S - float(row.size[0]) * 0.5
-				if x > float(row.hole[0]) and x < float(row.hole[1]) and -(j + 0.5) * S < float(row.hole[2]) and -(j + 0.5) * S > float(row.hole[3]):
+				var x := float(at[0]) + (i + 0.5) * S
+				var z := float(at[4]) - (j + 0.5) * S
+				if x > float(hole[0]) and x < float(hole[1]) and z < float(hole[2]) and z > float(hole[3]):
 					g[j * nx + i] = 1
-		var there: Array = row.rise if row.has("rise") else (row.browse as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way
-		st = cell.call(there[-1])
+	if not part.is_empty():
+		st = cell.call((row.ways[part.name] if row.has("ways") else (row.browse as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way)[-1])
 	if g[st.y * nx + st.x] == 1:
 		return ["door blocked"]
 	var todo := [st]
@@ -194,45 +223,47 @@ static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
 					return true
 		return false
 	var miss := []
-	if floor_ == 0 and row.has("clerk") and not near.call(row.clerk.at, 0.1):
+	if part.is_empty() and row.has("clerk") and not near.call(row.clerk.at, 0.1):
 		miss.append("clerk")
 	for b: Dictionary in row.browse:
-		if int(b.get("floor", 0)) == floor_ and not near.call(b.at, 0.1 if row.kind != "home" else 1.6):
+		if mine.call(b.at) and not near.call(b.at, 0.1 if row.kind != "home" else 1.6):
 			miss.append("browse %s" % [b.at])
 	for l: Array in row.loot:
-		if (int(up > 0.0 or float(l[1]) < float(row.get("climb", 99.0)))) == int(float(l[1]) >= up) and not near.call([l[0], l[2]], 1.0):
+		if _in_part(l[2], l[1], l[0], {"at": at}) and not near.call([l[0], l[2]], 1.0):
 			miss.append("loot " + l[3])
-	for h: Dictionary in row.beds:
-		if int(h.get("floor", 0)) == floor_ and not near.call(h.at, 1.6):
-			miss.append("bed")
+	for h: Dictionary in (row.beds as Array) + (row.staff as Array):
+		if mine.call(h.at) and not near.call(h.at, 1.6 if h in row.beds else 0.8):
+			miss.append("bed or desk")
 		for w: Array in h.way:
-			if absf((float(w[1]) if w.size() > 2 else 0.0) - up) < 0.05 and not near.call(w, 0.15):
-				miss.append("way")
-	for h: Dictionary in row.get("staff", []):
-		for w: Array in h.way:
-			if absf((float(w[1]) if w.size() > 2 else 0.0) - up) < 0.05 and not near.call(w, 0.15):
-				miss.append("way to a desk")
-	if floor_ == 0 and not near.call([row.panel[0], row.panel[2]], 0.8):
+			if mine.call(w) and not near.call(w, 0.15):
+				miss.append("way %s" % [w])
+	for w: Array in (row.get("ways", {}) as Dictionary).get(part.get("name", ""), []):
+		if mine.call(w) and not near.call(w, 0.15):
+			miss.append("way in %s" % [w])
+	if part.is_empty() and not near.call([row.panel[0], row.panel[2]], 0.8):
 		miss.append("panel")
 	for d: Array in row.doors:
-		if int(d.size() > 4) != floor_:
+		if (d.size() > 4) == part.is_empty() or d.size() > 4 and not _in_part(d[2], d[4], d[1], part):
 			continue
 		var a := Vector2(d[1], d[2]) + Vector2(cos(float(d[3])), -sin(float(d[3]))) * 0.57
 		var n := Vector2(-sin(float(d[3])), cos(float(d[3]))) * 0.45
-		if not near.call([a.x + n.x, a.y + n.y], 0.15) or not near.call([a.x - n.x, a.y - n.y], 0.15):
+		if a.y - n.y > float(at[5]) and not near.call([a.x - n.x, a.y - n.y], 0.15) or not near.call([a.x + n.x, a.y + n.y], 0.15):
 			miss.append("door")
 	return miss
 
 
 ## The stairs of a shop: every step there, none higher than one can walk, nothing standing on them.
-static func _stairs_up(row: Dictionary) -> Array:
-	var foot: Array = row.rise[6]
-	var top: Array = row.rise[7]
-	var y := 0.0
+static func _stairs_to(row: Dictionary, way: Array) -> Array:
+	var k := 0
+	while absf(float(way[k][1]) - float(way[k + 1][1])) < 0.5:
+		k += 1
+	var foot: Array = way[k] if float(way[k][1]) < float(way[k + 1][1]) else way[k + 1]
+	var top: Array = way[k + 1] if foot == way[k] else way[k]
+	var y := float(foot[1])
 	var n := ceili(absf(float(top[0]) - float(foot[0])) / 0.05)
 	for i in n + 6:
 		var x := lerpf(float(foot[0]), float(top[0]), float(i) / n)
-		var high := 0.0
+		var high := float(foot[1]) - 1.0
 		for s: Array in row.solids:
 			if absf(float(s[1][0]) - x) <= float(s[0][0]) * 0.5 + 0.03 and absf(float(s[1][2]) - float(foot[2])) <= float(s[0][2]) * 0.5:
 				var under := float(s[1][1]) - float(s[0][1]) * 0.5
@@ -243,7 +274,7 @@ static func _stairs_up(row: Dictionary) -> Array:
 		if high > y + 0.21 or high < y - 0.01:
 			return ["a step from %.2f to %.2f" % [y, high]]
 		y = high
-	return [] if absf(y - float(row.climb)) < 0.02 else ["stairs that end at %.2f" % y]
+	return [] if absf(y - float(top[1])) < 0.02 else ["stairs that end at %.2f" % y]
 
 
 # ------------------------------------------------------------------------------------------------------------------ for real
@@ -328,7 +359,8 @@ func _floors() -> void:
 			for z: float in [-0.1, -0.5, -0.95]:
 				var at := r.spot([x * w, 0.0, z * d])
 				var hit: Dictionary = play.combat._wall(at + Vector3.UP * 0.25, at + Vector3.DOWN * 1.0)
-				if hit.is_empty() or absf((hit.at as Vector3).y - at.y) > 0.03 and not _is_ours(r, at, (hit.at as Vector3).y - at.y):
+				var hole := (r.row.more as Array).any(func(m: Dictionary) -> bool: return m.name == "down" and x * w > float(m.hole[0]) - 0.1 and x * w < float(m.hole[1]) + 0.1 and z * d < float(m.hole[2]) + 0.1)
+				if not hole and (hit.is_empty() or absf((hit.at as Vector3).y - at.y) > 0.03 and not _is_ours(r, at, (hit.at as Vector3).y - at.y)):
 					hits.append([x, z, (hit.at as Vector3).y - at.y if not hit.is_empty() else INF])
 				# Anything of the ground that sticks out of the floor would stop a ray from above first.
 				hit = play.combat._wall(at + Vector3.UP * (float(r.row.size[1]) - 0.1), at + Vector3.UP * 0.05)
@@ -337,6 +369,25 @@ func _floors() -> void:
 		if not hits.is_empty():
 			bad.append([r.id, hits.slice(0, 2)])
 	check(n >= 14 and bad.is_empty(), "%d rooms stand on their floors %s" % [n, bad.slice(0, 4)])
+	# The ground has made way for what is under and behind them, and there is a floor everywhere.
+	n = 0
+	bad.clear()
+	for k: String in ["below", "rear"]:
+		var with_ := inside.all.filter(func(r: Rooms.Room) -> bool: return r.of.has(k))
+		for i in range(0, with_.size(), maxi(with_.size() / 8, 1)):
+			var r: Rooms.Room = with_[i]
+			await _to(r, float(r.of.door), 1.2)
+			for part: Dictionary in r.row.get("more", []):
+				if part.name == "up":
+					continue
+				n += 1
+				for x: float in [0.04, 0.35, 0.65, 0.96]:
+					for z: float in [0.04, 0.35, 0.65, 0.96]:
+						var at := r.spot([lerpf(part.at[0], part.at[1], x), part.at[2], lerpf(part.at[4], part.at[5], z)])
+						var hit: Dictionary = play.combat._wall(at + Vector3.UP * (float(part.at[3]) - float(part.at[2]) - 0.1), at + Vector3.DOWN)
+						if hit.is_empty() or absf((hit.at as Vector3).y - at.y) > 0.03 and not _is_ours(r, at, (hit.at as Vector3).y - r.at.y):
+							bad.append([r.id, part.name, x, z, (hit.at as Vector3).y - at.y if not hit.is_empty() else INF])
+	check(n >= 14 and bad.is_empty(), "%d basements and back rooms, and nothing of the ground in them %s" % [n, bad.slice(0, 6)])
 	check(inside.live.size() < 45, "only those close by are there (%d of %d)" % [inside.live.size(), inside.all.size()])
 
 
@@ -636,46 +687,65 @@ func _walk(r: Rooms.Room, way: Array) -> String:
 				if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
 					doors.use(n, me.at())
 		cmd.move = Vector2.ZERO
+		await _until(func() -> bool: return me.mode != Body.Mode.AIR, 1.0)      # off the last step
 		if absf(me.at().y - to.y) > 0.55 or t >= 9.0:
-			lost = "at %s, wanted %s after %.1f s" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t]
+			lost = "at %s, wanted %s after %.1f s (mode %d, stance %d, vel %s)" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t, me.mode, me.stance, me.velocity]
 			break
 	return lost
 
 
-## Over an office: up from the back room, somebody at a desk up there, and what they think of us.
+## Over, under and behind an office: from the front door to a desk in there on foot, somebody at that desk, and what they think of us.
 func _over_shop() -> void:
 	_hour(13.0)
 	cmd.stance = Body.Stance.STAND
-	var tall := _kind("offices").filter(func(q: Rooms.Room) -> bool: return Plan.climb(q.of) > 0.0)
-	check(not tall.is_empty(), "%d of %d offices go up" % [tall.size(), _kind("offices").size()])
-	if tall.is_empty():
-		return
-	var r: Rooms.Room = tall[0]
-	await _to(r, float(r.of.door), 1.0)
-	_live(r, -1)
-	doors.picked(r.leaf)
-	await _to(r, float(r.of.door), -0.9)
-	check((r.row.staff as Array).size() > 1, "%d desks up there" % (r.row.staff as Array).size())
-	var way: Array = (r.row.staff[0].way as Array).slice(1)
-	var lost := await _walk(r, way)
-	check(lost == "", "from the front door up to a desk on foot: " + lost)
-	check(r.holds(me.at()) and inside.at(me.at()) == r and r.behind(me.at()), "still in the same place, where customers have no business")
-	check(not r.behind(r.spot([float(r.of.door), 0.1, -1.0])) and r.behind(r.spot([way[-1][0], float(r.row.climb) + 0.1, -2.0])), "the back is what lies behind the staff door or over the stairs")
-	way.reverse()
-	lost = await _walk(r, way.slice(1))
-	check(lost == "", "and down again: " + lost)
-	_live(r, -1)                       # whoever really works here has come back from lunch by now
-	var two: Array = [folk.lives[5], folk.lives[6]]
-	for l: Residents.Life in two:
-		l.one.job = {}
-		_send(l, r.door, Days.Act.WORK)
-	await _wait(0.6)
-	check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
-	check(two[1].pose == 1 and two[1].at.y > r.at.y + float(r.row.climb) - 0.1, "upstairs, sitting")
-	two[1].plan[0].until = Clock.game_s
-	await _until(func() -> bool: return two[1].mode == M.WALK and two[1].at.y < r.at.y + 0.4 and r.holds(two[1].at), 25.0)
-	check(two[1].mode == M.WALK and two[1].at.y < r.at.y + 0.4, "after work they come down the stairs (%s)" % [Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)])
-	_live(r, -1)
+	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a in ["up", "down", "rear"])
+	for name_: String in ["up", "down", "rear"] if only.is_empty() else only:
+		var r: Rooms.Room = null
+		var desk: Dictionary = {}
+		var part: Dictionary = {}
+		for q in _kind("offices") + _kind("cafe") + _kind("shop"):
+			var row := Plan.make(q.of)
+			for m: Dictionary in row.more:
+				var there := (row.staff as Array).filter(func(b: Dictionary) -> bool: return (b.at as Array).size() > 2 and _in_part(b.at[2], b.at[1], b.at[0], m))
+				if m.name == name_ and not there.is_empty() and row.more.size() == 1:
+					r = q
+					part = m
+					desk = there[0]
+			if r != null:
+				break
+		check(r != null, "there is a desk %s somewhere" % name_)
+		if r == null:
+			continue
+		note("%s: %s, %s" % [name_, r.of.name, r.id])
+		var up := float(part.at[2])
+		await _to(r, float(r.of.door), 1.0)
+		_live(r, -1)
+		doors.picked(r.leaf)
+		await _to(r, float(r.of.door), -0.9)
+		var way: Array = (desk.way as Array).slice(1)
+		var lost := await _walk(r, way)
+		check(lost == "", "from the front door to a desk %s on foot: %s" % [name_, lost])
+		check(r.holds(me.at()) and inside.at(me.at()) == r and r.behind(me.at()), "still in the same place, where customers have no business")
+		check(not r.behind(r.spot([float(r.of.door), 0.1, -1.0])) and r.behind(r.spot([way[-1][0], up + 0.1, way[-1][-1]])), "the front is for them")
+		way.reverse()
+		lost = await _walk(r, way.slice(1))
+		check(lost == "", "and back again: " + lost)
+		_live(r, -1)                       # whoever really works here has come back from lunch by now
+		var two: Array = [folk.lives[5], folk.lives[6]]
+		for l: Residents.Life in two:
+			l.one.job = {}
+			_send(l, r.door, Days.Act.WORK)
+		await _wait(0.6)
+		check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
+		var l_: Vector3 = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)
+		check(two[1].pose == 1 and _in_part(l_.z, l_.y, l_.x, part) and absf(l_.y - up) < 0.15, "in there, sitting (%s)" % l_)
+		two[1].plan[0].until = Clock.game_s
+		var front := func() -> bool:
+			l_ = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)
+			return two[1].mode == M.WALK and absf(l_.y) < 0.4 and l_.z > float(r.row.back_at)
+		await _until(front, 40.0)
+		check(front.call(), "after work they come out to the front (%s)" % l_)
+		_live(r, -1)
 
 
 ## Up the stairs on foot and down again, and somebody who lives up there: in bed, awake, at the front door.

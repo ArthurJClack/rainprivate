@@ -1,15 +1,15 @@
 # Behind the front doors, and burglary (2.6)
 
 Every front door in the city can be opened: about 2,200 rooms, each with its own address, and nearly none on disk. Homes in apartment buildings
-that are wide and deep enough have the floor above too, and so do most shops and offices (see below); every other room is a ground floor.
+that are wide and deep enough have the floor above too, and most shops and offices have a floor above, a basement or more rooms in the back (see below).
 
 - `src/interiors/plan.gd` works a room out from its address (use, name, width, depth, height, seed): static, no nodes, no Game, the same on every
-  machine, about 8 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
+  machine, 8 to 60 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
   `pieces.json` every piece of furniture as boxes, with where one stands to use it and what there may be to take. A new kind of shop is a row there.
 - `src/interiors/decor.gd` adds what hangs on walls and ceilings, lies in corners and stands on the counter, from `data/interiors/decor.json`: looks only, nobody
   bumps into it, with its own dice, so a new row never moves furniture. Every kind of room at a glance: `res://tools/shots/rooms.tscn`.
 - The bake (`buildings.gd`) cuts the front open: a real door, real panes, `places.rooms` with kind "plan", inner doors in `places.gates`, and a hole
-  in the ground below (`map_source.gd` `holes`). Behind the panes a painted picture of the room (`backdrop.gdshader`) that disappears closer than 26 m.
+  in the ground below (`map_source.gd` `holes`). Behind the panes a picture of that kind of room in its colors (`backdrop.gdshader`, windows.md) that disappears closer than 26 m.
 - `interiors.gd` makes the rooms within 46 m of a player (host: of every player) and drops them at 54 m. It also has the keys: shops are open while
   somebody works there, homes are locked. `src/view/interior_view.gd` draws them and lights the nearest three.
 - `src/doors/doors.gd` has all doors of the city, with bodies only near players. One can always leave through a front door from inside.
@@ -28,7 +28,7 @@ that are wide and deep enough have the floor above too, and so do most shops and
 
 **Online**: rooms aren't sent, everyone works out the same. The host sends what changes: doors, alarms, what is taken, dogs.
 
-**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs over guest`). Pictures: `res://tools/shots/inside.tscn` (`over_...` = upstairs from a shop).
+**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs over guest`). Pictures: `res://tools/shots/inside.tscn` (`over_...` = upstairs from a shop, `below_...` in a basement, `rear_...` behind the back room).
 
 **Shops** have more to break into: docs/systems/store_security.md.
 
@@ -36,21 +36,31 @@ that are wide and deep enough have the floor above too, and so do most shops and
 - `Plan.climb(of)` says how many m up the second floor is, or 0: apartments with a floor above, room for the hall and the stairs. About three
   quarters of the homes have it. The baker puts `top` (the ceiling's height above the street floor) into `rooms`, and hangs the inner doors.
 - Two flights with a landing sit beside the hall. The second floor is a second flat with the same walls (`_halls`), its own living room, kitchen, bath,
-  beds and things to find. It is built at height 0 and lifted, and it is drawn as a mesh of its own (`row.upper`).
+  beds and things to find. It is built at height 0 and lifted, and it is drawn as a mesh of its own (`row.more`).
 - Very wide homes get one more bedroom past the stairs, so that no room is a hall of 12 m.
 - `row.way` runs from the living room up the stairs; its points can carry a height as a third number. `beds` and `browse` upstairs have `floor: 1`.
 - Things to find count from the floor one stands on: nothing is reached through a ceiling.
 - Unit 1 lives upstairs, unit 0 below, and everybody looks for a bed on their own floor. Somebody upstairs who hears a burglar comes down the stairs.
 
-### Over a shop
-- 500 of the 603 shops, bars, cafes and offices of the city have a floor upstairs: straight stairs along the back wall of the back room (`_steps`), a
-  passage over that room (`_over`), and off it two to four rooms along the front (`_room_over`). Jail and hospital don't (`flat` in kits.json).
-- Which rooms: `over` in data/interiors/kits.json by the use of the lot, what stands in them: `rooms`. A new kind of room needs no code.
-- `row.rise` is the way up from the front door. `row.staff` are the desks up there: whoever comes to work after the counter is taken sits at
-  one (`Residents.DESKS`), and leaves by the stairs. They tell strangers that this is no place for customers (`Room.behind`).
-- Rooms upstairs are drawn only for somebody inside the building, their lamps shine only for somebody on the stairs or past them.
+## What else a shop has
+- No two shops, bars, cafes or offices need to be alike past the counter. `Plan.extras` draws lots from what fits the building: a floor **upstairs**, a
+  **basement**, **rooms behind the back room** (`rear`), upstairs and a basement, a basement and rooms in the back, or nothing. About a third each. Jail
+  and hospital have none (`flat` in kits.json).
+- The baker asks for it when it shapes the ground (`_more_of` in buildings.gd), since a basement needs a pit. The ground is a grid of 4 m, so the pit is
+  wider than the basement: `_hidden` makes sure that there is paving over all of it, and else moves the basement 3 or 5 m away from the street
+  (`below_from`). What came out is in the room's `of`: `top`, `below`, `below_from`, `rear`.
+- `src/interiors/suite.gd` cuts each of those floors up, one of five ways (`cut`): side by side, the same behind a corridor of their own, one behind the
+  other, off a corridor, or open with wide ways through. Then it gives every room a purpose (`over`, `below`, `rear` in kits.json, by the use of the lot, those
+  that matter first), furnishes it from its row in `rooms`, and walks through it: a room one can't get across loses furniture until one can. A new kind of
+  room is a row and needs no code; `area` says how big it wants to be.
+- Each is made at height 0 and moved to where it belongs (`_close`): things to take, doors, desks and lamps go into the same lists as those of the shop,
+  the boxes one sees into `row.more`, one mesh each with its own lamps (8 at most, that is what a mesh takes). They are drawn only for somebody inside the building.
+- Stairs lie along the back wall of the back room (`_steps`). Those that go down have a hole in the floor half a meter longer than they are (`HEAD`), or one
+  hits one's head. Where there are both, the way down lies under the way up.
+- `row.ways` has the way in from the front door for each. `row.staff` are the desks in there, each with its way: whoever comes to work after the counter
+  is taken sits at one (`Residents.DESKS`) and walks out again. They tell strangers that this is no place for customers (`Room.behind`).
 
-**Not yet**: upper floors in hotels, warehouses and houses that aren't apartments; a third floor.
+**Not yet**: more floors in hotels, warehouses and houses that aren't apartments; a third floor; basements that are linked.
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.

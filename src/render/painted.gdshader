@@ -1,11 +1,11 @@
 shader_type spatial;
 // Painted metal, signs, lamps, glass: COLOR = linear color, UV2.x = how brightly it shines at night (by day a fifth).
-// UV2.y of 1 or more is a shop window: a room is worked out behind the glass, a different one for every whole number.
+// UV2.y of 1 or more is a shop window: which room is behind it says pane() in src/render/window_rooms.gd.
 #include "res://src/render/noise.gdshaderinc"
-#include "res://src/render/fake_room.gdshaderinc"
 #include "res://src/render/drops.gdshaderinc"
 #include "res://src/render/bumped.gdshaderinc"
 #include "res://src/render/rain_glass.gdshaderinc"
+#include "res://src/render/window_rooms.gdshaderinc"
 
 // UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
 // -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it,
@@ -30,24 +30,29 @@ void vertex() {
 void fragment() {
 	float d = length(VERTEX);
 	if (info.y > 0.5) {
+		// UV = m from the middle of the room and over its floor, COLOR = how wide, tall it is / 32, 8 (pane() in window_rooms.gd).
+		float what = info.y - 1.0;
+		float turned = floor(what / 1024.0);
+		float shades = floor((what - turned * 1024.0) / 128.0);
+		int set = int(what - turned * 1024.0 - shades * 128.0 + 0.5);
+		vec2 size = COLOR.rg * vec2(32.0, 8.0);
 		vec3 n = normalize(out_of_wall);
-		vec3 right = vec3(n.z, 0.0, -n.x);
 		vec3 dir = normalize(look);
-		vec3 in_dir = vec3(dot(dir, right), dir.y, max(-dot(dir, n), 0.02));
+		vec3 in_dir = vec3(dir.x * n.z - dir.z * n.x, dir.y, max(-dot(dir, n), 0.02));
 		// rain on the glass
 		vec3 drop = vec3(0.0);
-		vec2 on = vec2(dot(at, right), at.y);
+		vec2 on = UV + vec2(fract(info.y * 0.137) * 40.0, 0.0);
 		if (wetness > 0.03 && d < 14.0) {
 			drop = rain_on_glass(on, wetness, air.w, TIME, d) * vec3(1.0, 1.0, fade(d, 7.0, 14.0) * open_sky(wp + n * 1.3, CAMERA_POSITION_WORLD, air.xy));
 			in_dir = normalize(in_dir + vec3(-drop.xy * 1.1, 0.0) * drop.z);
 			in_dir.z = max(in_dir.z, 0.02);
 		}
-		vec3 c = room(vec3(dot(at, right) + 200.0, clamp(UV.y + 1.7, 0.01, ROOM.y - 0.01), 0.0), in_dir, floor(info.y), mix(vec3(0.8, 0.85, 0.9), COLOR.rgb, night));
-		float lit = info.x > 0.5 ? mix(0.2, 1.2, night) : mix(0.08, 0.02, night);
-		ALBEDO = vec3(0.015, 0.018, 0.02);
+		vec4 seen = look_in(set, shades, turned > 0.5, vec2(UV.x + size.x * 0.5, UV.y), in_dir, size, max(fwidth(UV.x) + fwidth(UV.y), 0.002) * 0.6, length(VERTEX));
+		float lit = info.x > 0.5 ? mix(0.22, 1.25, night) : mix(0.10, 0.02, night);
+		ALBEDO = vec3(0.012, 0.015, 0.018);
 		ROUGHNESS = 0.06;
 		SPECULAR = 0.6;
-		EMISSION = c * lit * (1.0 - 0.45 * dot(drop.xy, drop.xy) * drop.z);
+		EMISSION = seen.rgb * mix(vec3(0.9, 0.95, 1.0), vec3(1.0, 0.82, 0.60), night) * lit * (1.0 - 0.35 * seen.a * (1.0 - night)) * (1.0 - 0.7 * pow(1.0 - in_dir.z, 4.0)) * (1.0 - 0.45 * dot(drop.xy, drop.xy) * drop.z);
 		NORMAL = bumped(NORMAL, drop.xy * 0.7 * drop.z, VERTEX, on, 1.0);
 	} else if (info.y < -0.5) {
 		int what = int(round(-info.y));
