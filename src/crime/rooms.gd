@@ -41,8 +41,20 @@ class Room:
 	func yaw_of(place: Dictionary) -> float:
 		return yaw + float(place.face)
 
+	## The way under the pavement to the basement next door somebody stands in, up to the middle of it: its row in of.links. {} = none.
+	func mouth(p: Vector3) -> Dictionary:
+		if of.has("links"):
+			var l := spot_of(p)
+			for k: Dictionary in of.links:
+				var past := l.x * float(k.x) - float(row.size[0]) * 0.5
+				if past > -0.05 and past <= float(k.half) and absf(l.z - float(k.z)) < Plan.TUNNEL_W * 0.5 and l.y < -0.4 and l.y > -1.0 - float(of.below):
+					return k
+		return {}
+
 	func holds(p: Vector3) -> bool:
 		var l := Basis(Vector3.UP, -yaw) * (p - at)
+		if l.y < -0.4 and absf(l.x) >= float(row.size[0]) * 0.5 and of.has("links"):
+			return not mouth(p).is_empty()
 		var rear: Array = of.get("rear", [])
 		if not rear.is_empty() and l.z <= -float(row.size[2]) and l.z > -float(row.size[2]) - float(rear[2]) and l.x > float(rear[0]) and l.x < float(rear[1]):
 			return l.y > -1.0 and l.y < float(row.size[1])

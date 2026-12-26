@@ -62,7 +62,7 @@ that are wide and deep enough have the floor above too, and most shops and offic
 
 Guest rooms in hotels: inn.md.
 
-**Not yet**: more floors in warehouses and houses that aren't apartments; a third floor; basements that are linked.
+**Not yet**: more floors in warehouses and houses that aren't apartments; a third floor. Basements that lead to the one next door: tunnels.md.
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.

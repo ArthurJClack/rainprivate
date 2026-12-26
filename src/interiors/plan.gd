@@ -55,6 +55,9 @@ const HEAD := 0.45                 #   and how far the hole in the floor goes on
 const STORE := 2.6                 # m deep, that back room
 const DOWN := 2.85                 # m, how far below a basement lies,
 const DOWN_H := 2.42               #   and how high it is
+const TUNNEL_AT := 1.78            # m from the back of a basement to the middle of the way to the one next door,
+const TUNNEL_W := 1.4              #   how wide that is
+const TUNNEL_H := 2.2              #   and how high, which has to stay under the pavement
 # What stands round a table: [on its left, on its right, before and behind it], in m.
 const ROUND := {"desk": [0.0, 0.6, 0.0], "table_small": [0.0, 0.0, 0.5], "meeting": [0.55, 0.55, 0.0], "card_table": [0.45, 0.45, 0.0]}
 const LOOT := 9                    # places worth a look, more or less
@@ -86,6 +89,7 @@ var _look := 17
 var _way: Array = []               # [u, z] from the door to the room being furnished, or [u, z, y]
 var _climb := 0.0                  # m up to the next floor, 0 = there is none
 var _inn_ := false                 # a hotel with guest rooms upstairs,
+var _links: Array = []             # ways into the basements next door: `_tunnels` in src/bake/buildings.gd
 var _aisle := 0.0                  #   and the way there past the desk
 var _halls: Dictionary = {}        # what both floors have in common: _home
 var _below := 0.0                  # m down to the basement, 0 = there is none
@@ -222,6 +226,7 @@ func _make(of: Dictionary) -> Dictionary:
 	if not _kit.get("flat", false):
 		_below = float(of.get("below", 0.0))
 		_rear = of.get("rear", [])
+		_links = of.get("links", []) if _below > 0.0 else []
 	var door := float(of.door)
 	_m = signf(door) if absf(door) > 0.6 else (1.0 if _r.randf() < 0.5 else -1.0)      # the counter goes to the far side
 	var which := _r.randi() % (_kits.palettes as Array).size()
@@ -1111,9 +1116,14 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 	var hole: Array = _halls.shaft
 	var right := _w * 0.5 - WALL
 	var left := -right + _r.randf_range(0.0, 0.45) * maxf(minf(float(hole[0]) - FOOT - 0.1, right - 7.5) + right, 0.0)
+	for l: Dictionary in _links:       # that one ends at the outer wall
+		if float(l.x) * _m < 0.0:
+			left = -right
 	var back := -_d + WALL
 	var most := minf(-from - WALL - 0.02, -IN - WALL)          # no closer to the street than that
 	var pass_ := back + FLIGHT + _r.randf_range(1.35, clampf(most - 4.4 - back - FLIGHT, 1.36, 2.3))
+	for l: Dictionary in _links:
+		pass_ = maxf(pass_, float(l.z) + LEAF * 0.5 + 0.12 + WALL)
 	var front := maxf(most - _r.randf() * 4.0, minf(pass_ + 4.4, most))
 	_new_floor(DOWN_H, [left - WALL, right + WALL, front + WALL, -_d])
 	_paper = [_pick_of([[0.36, 0.35, 0.33], [0.44, 0.42, 0.38], [0.3, 0.33, 0.34], [0.46, 0.4, 0.33]]), float(_r.randi() % 2 * 2)]
@@ -1123,7 +1133,10 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 	_slabs(hole, func(s: Vector3, at: Vector3) -> void:
 		_box("inner", Vector3(s.x, WALL, s.z), at + Vector3.UP * (_h + 0.06), [0.42, 0.41, 0.39], 0.0, true), [left - WALL, right + WALL, front + WALL, -_d])
 	for k: float in [left - WALL * 0.5, right + WALL * 0.5]:
-		_wall(Vector3(WALL, _h, size.z), Vector3(k, _h * 0.5, mid.z))
+		var ways_ := _links.filter(func(l: Dictionary) -> bool: return (float(l.x) * _m > 0.0) == (k > mid.x))
+		_along(k, front + WALL, -_d, ways_.map(func(l: Dictionary) -> Array: return [float(l.z), LEAF, "cellar_door" if l.door else ""]))
+		for l: Dictionary in ways_:
+			_tunnel(l)
 	for k: float in [front + WALL * 0.5, -_d + WALL * 0.5]:
 		_wall(Vector3(size.x, _h, WALL), Vector3(mid.x, _h * 0.5, k))
 	var to := signf(b - a)
@@ -1142,6 +1155,24 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 	_settle(suite, "down", low, _kits.below[use], use, seed_ + 2, -_below, _halls.under, way)
 	low.more[-1].hole = [minf(float(hole[0]) * _m, float(hole[1]) * _m), maxf(float(hole[0]) * _m, float(hole[1]) * _m), hole[2], hole[3]]
 	_paper = paper
+
+
+## This shop's half of the way to the basement next door, up to the middle between the houses: old concrete, a pipe, a caged lamp.
+func _tunnel(l: Dictionary) -> void:
+	var half: float = l.half
+	var to := signf(float(l.x) * _m)
+	var u := to * (_w + half) * 0.5
+	var z: float = l.z
+	var grey: Array = [0.4, 0.39, 0.36]
+	_box("concrete", Vector3(half, 0.3, TUNNEL_W), Vector3(u, -0.145, z), [0.42, 0.41, 0.38], 0.0, true)
+	_box("concrete", Vector3(half, 0.06, TUNNEL_W + WALL * 2.0), Vector3(u, TUNNEL_H + 0.03, z), grey, 0.0, true)
+	for k: float in [-1.0, 1.0]:
+		_box("concrete", Vector3(half, TUNNEL_H, WALL), Vector3(u, TUNNEL_H * 0.5, z + k * (TUNNEL_W + WALL) * 0.5), grey, 0.0, true)
+	_box("paint", Vector3(half, 0.07, 0.07), Vector3(u, TUNNEL_H - 0.09, z + TUNNEL_W * 0.5 - 0.08), [0.3, 0.12, 0.08])
+	if half > 0.7 and l.door:          # the one light there is burns where the door is
+		_out.lamps.append(_out.boxes.size())
+		_box("glow", Vector3(0.12, 0.09, 0.2), Vector3(to * (_w * 0.5 + half - 0.12), TUNNEL_H - 0.06, z), [1.0, 0.7, 0.38], 1.8)
+		_box("paint", Vector3(0.02, 0.14, 0.24), Vector3(to * (_w * 0.5 + half - 0.12), TUNNEL_H - 0.06, z), [0.04, 0.04, 0.04])
 
 
 func _pick_of(list: Array) -> Array:
@@ -1423,6 +1454,9 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 	if name_ == "up":
 		for u: float in _halls.windows:
 			_out.solids.append([[1.6, 1.7, 0.3], [u * _m, 1.45, -IN - WALL - 0.1]])
+	if name_ == "down":
+		for l: Dictionary in _links:
+			_out.solids.append([[1.6, 2.2, 1.5], [float(l.x) * _w * 0.5, 1.1, l.z]])
 	if not hole.is_empty():
 		_out.solids.append(_over_hole(hole))
 	Decor.add(_out, seed_, _color, _kits.goods[_kit.get("shelf_goods", "mixed")])

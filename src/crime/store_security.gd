@@ -1237,6 +1237,9 @@ func _case() -> void:
 		var seen: Dictionary = _looks.get_or_add(peer, {})
 		if p.room.holds(b.at()) and not knows(peer, p, "hours"):
 			learn(peer, p, "hours", _hours_text(p))
+		var way := p.room.mouth(b.at())
+		if not way.is_empty() and not knows(peer, p, "tunnel"):
+			learn(peer, p, "tunnel", "THE BASEMENT LEADS TO %s" % _name_of(String(way.to)))
 		var eye := b.at() + Vector3.UP * (1.6 if b.stance == Body.Stance.STAND else 1.0)
 		var dir := b.aim_dir()
 		if _seen_of != p or Clock.tick_count - _seen_at > 150:
@@ -1270,6 +1273,13 @@ func _place_near(at: Vector3) -> Place:
 			least = d
 			best = p
 	return best
+
+
+func _name_of(id: String) -> String:
+	for p in all:
+		if p.id == id:
+			return String(p.room.of.get("name", ""))
+	return "THE HOUSE NEXT DOOR"
 
 
 func _hours_text(p: Place) -> String:

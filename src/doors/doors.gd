@@ -25,6 +25,7 @@ enum F { LOCKED = 1, BURST = 2 }   # burst: the lock is gone
 signal went(i: int, how: String, at: Vector3)      # open, shut, kick, burst, slam
 
 class Door:
+	var kind := ""
 	var row: Dictionary
 	var at := Vector3.ZERO         # the hinge, world
 	var yaw := 0.0                 # the leaf runs along its x when shut
@@ -75,6 +76,7 @@ func setup(p_world: Origin, p_players: Players, p_cars: Cars, places: Array) -> 
 
 func _put_in(p: Dictionary) -> void:
 	var d := Door.new()
+	d.kind = p.kind
 	d.row = rows[p.kind]
 	d.at = Vector3(float(p.x), float(p.y), float(p.z))
 	d.yaw = float(p.yaw)
