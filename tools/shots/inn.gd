@@ -12,7 +12,8 @@ const Clothes := preload("res://src/clothing/clothes.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 ## name -> [which house, hour, where: desk arch hall in window bath, which room]
 const SHOTS := {"inn_desk": [0, 14, "desk", 0], "inn_arch": [1, 14, "arch", 0], "inn_hall": [1, 23, "hall", 0], "inn_room": [1, 15, "in", 1], "inn_twin": [2, 15, "in", 2], "inn_night": [2, 2, "in", 0], "inn_window": [3, 15, "window", 1], "inn_bath": [3, 15, "bath", 0], "inn_case": [1, 15, "case", 0], "inn_asleep": [2, 3, "bed", 1], "inn_door": [2, 23, "door", 1], "inn_front": [2, 21, "front", 0],
-	"inn_maid_hall": [1, 9.55, "cart", 0], "inn_maid_door": [2, 9.55, "open", 0], "inn_maid_bed": [2, 9.55, "makes", 0], "inn_maid_cart": [2, 9.55, "near", 0]}
+	"inn_maid_hall": [1, 9.55, "cart", 0], "inn_maid_door": [2, 9.55, "open", 0], "inn_maid_bed": [2, 9.55, "makes", 0], "inn_maid_cart": [2, 9.55, "near", 0],
+	"inn_breakfast": [1, 7.0, "eats", 0], "inn_buffet": [1, 7.0, "plate", 0]}
 
 var play: Node
 
@@ -71,6 +72,14 @@ func _go() -> void:
 					break
 			play.inn.maids.rounds.get(r.door).l.held = 9999.0      # as long as the picture takes
 			print("maid: ", play.inn.maids.rounds.get(r.door).p, " ", play.inn.maids.cart_at(r), " ", Clothes.kits.get(play.inn.maids.rounds.get(r.door).l.one.id), " ", Clothes.look(play.inn.maids.rounds.get(r.door).l.one.id).parts)
+		if o[2] in ["eats", "plate"]:
+			for i in 6000:
+				await get_tree().process_frame
+				var there: Array = play.inn.breakfast.meals.filter(func(m: Object) -> bool: return m.r == r and m.l.mode == 1 and m.t > 0.4 and m.p == (2 if o[2] == "eats" else 1))
+				if not there.is_empty():
+					for m: Object in play.inn.breakfast.meals:
+						m.l.held = 9999.0
+					break
 		var up := float(r.row.climb)
 		var d: Array = r.row.doors[q.door]
 		var bed: Array = r.row.beds[q.bed].at
@@ -87,6 +96,18 @@ func _go() -> void:
 			"hall":
 				from = [float(way[-6][0]), up + 1.65, float(way[-6][2])]
 				to = [-float(way[-6][0]), up + 1.1, float(way[-6][2]) + 0.4]
+			"eats", "plate":
+				var on: Array = r.row.buffet.top
+				var sit: Array = r.row.meals[0].at
+				for m: Object in play.inn.breakfast.meals:
+					if m.r == r and m.p == 2:
+						sit = r.row.meals[m.sit].at
+				if o[2] == "eats":
+					from = [lerpf(float(sit[0]), float(r.row.meals[0].way[0][0]), 1.6), 1.6, float(sit[1]) + 2.0]
+					to = [sit[0], 0.9, sit[1]]
+				else:
+					from = [lerpf(float(on[0]), float(r.row.buffet.at[0]), 2.6), 1.65, float(on[2]) + 1.5]
+					to = [on[0], 0.95, on[2]]
 			"cart", "open":
 				from = [float(way[-5][0]) + (2.6 if float(d[1]) < 0.0 else -2.6), up + 1.6, float(way[-5][2]) - 0.1]
 				to = [float(d[1]) + 0.45, up + 0.95, float(d[2]) - 0.2]

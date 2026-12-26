@@ -52,6 +52,7 @@ const UNSEEN := 130.0              # m from a player at which nobody notices som
 const DESKS := 50                  # and from here to there desks upstairs in a shop
 const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
 const MAID := -3                   # goes from room to room in a hotel: src/economy/maids.gd says where they are
+const GUEST := 99                  # has breakfast in a hotel: src/economy/breakfast.gd
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -445,7 +446,7 @@ func _arrive(l: Life) -> void:
 			if l.pose == 2:
 				l.at.y += 0.62
 		elif int(l.nook[1]) >= TABLES:
-			l.pose = 1
+			l.pose = int(int(l.nook[1]) != GUEST or place.has("sits"))
 		if s.act == Days.Act.WORK:
 			if int(l.nook[1]) >= DESKS:
 				l.pose = 1
@@ -545,6 +546,33 @@ func clean(l: Life, door: int, until: float, unseen: bool) -> bool:
 func clean_on(l: Life, way: PackedVector3Array) -> void:
 	_follow(l, way, [], [])
 	l.prowl = 4
+
+
+## Out of their bed upstairs, or from behind their door, to breakfast. false: they have to be somewhere, or aren't there.
+func come_down(l: Life, door: int, until: float) -> bool:
+	var lies := l.mode == M.OUT and l.pose == 2 and not l.nook.is_empty() and int(l.nook[0]) == door
+	if l.plan.is_empty() or l.plan[l.k].act != Days.Act.HOME or l.mode != M.IN and not lies:
+		return false
+	if lies:
+		l.nook = []
+		l.pose = 0
+		l.mode = M.IN
+		_vanish(l)
+	return _book(l, door, GUEST, until, true)
+
+
+## Back in their room, and the door is shut: nobody sees them any more until their day goes on.
+func gone_up(l: Life) -> void:
+	done(l)
+	l.nook = []
+	l.pose = 0
+	l.gesture = 0
+	l.mode = M.IN
+	l.at = walks.door(l.one.home)
+	_vanish(l)
+	if l.k < l.plan.size() - 1:
+		l.k += 1
+		l.off_k = -1
 
 
 ## Nothing more to do there: back to their day.
@@ -735,7 +763,7 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 			l.nook = [s.place, BEDS + bed]
 		return
 	if not l.booked.is_empty() and s.act == Days.Act.BAR:
-		if int(l.booked[0]) == s.place and (int(l.booked[1]) - TABLES) / 4 < (row.get("tables", []) as Array).size():
+		if int(l.booked[0]) == s.place and (int(l.booked[1]) == GUEST or (int(l.booked[1]) - TABLES) / 4 < (row.get("tables", []) as Array).size()):
 			l.nook = l.booked.duplicate()
 			return
 		l.booked = []
@@ -765,6 +793,9 @@ func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
 	if int(l.nook[1]) >= BEDS:
 		return row.beds[int(l.nook[1]) - BEDS]
+	if int(l.nook[1]) == GUEST:
+		var here: Dictionary = inn.breakfast.place(l)
+		return here if not here.is_empty() else row.clerk
 	if int(l.nook[1]) >= TABLES:
 		return row.tables[(int(l.nook[1]) - TABLES) / 4].sits[(int(l.nook[1]) - TABLES) % 4]
 	if int(l.nook[1]) >= DESKS:
@@ -1278,7 +1309,7 @@ func _walk(l: Life, dt: float) -> void:
 	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.prowl != 0:                   # in socks, in the dark
-		v *= 0.6
+		v *= 0.6 if l.prowl < 4 else 0.8
 	if l.scared > 0.0:
 		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0) * l.fit
 	var link: Walks.Link = l.over[l.i]

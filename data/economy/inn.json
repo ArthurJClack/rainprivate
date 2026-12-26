@@ -1,5 +1,5 @@
 {
-	"_schema": "Hotel rooms one can take for the night: src/economy/inn.gd. night = $ by the tier of the house (data/crime/store_security.json), suite = times that for the biggest rooms, out = hour of the day the key stops working, late = from that hour on the night counts as the next one, shut = s until a door that fell shut locks again, reach = m from the bed and from the bath where they can be used, card = game hours the card from behind the desk is good for until somebody misses it. maids (src/economy/maids.gd): from = hour they begin, each = game hours for a room, takes = s at each thing.",
+	"_schema": "Hotel rooms one can take for the night: src/economy/inn.gd. night = $ by the tier of the house (data/crime/store_security.json), suite = times that for the biggest rooms, out = hour of the day the key stops working, late = from that hour on the night counts as the next one, shut = s until a door that fell shut locks again, reach = m from the bed and from the bath where they can be used, card = game hours the card from behind the desk is good for until somebody misses it. maids (src/economy/maids.gd): from = hour they begin, each = game hours for a room, takes = s at each thing. breakfast (src/economy/breakfast.gd): from, to = hours, every = s between two who come down, fills = s at the buffet, stays = s at the table, price = $ by tier for whoever has no room, bites = s a player eats, wakes = s the coffee keeps them steady.",
 	"night": [45, 80, 140],
 	"suite": 1.6,
 	"out": 11,
@@ -7,5 +7,6 @@
 	"shut": 3.0,
 	"reach": 1.7,
 	"card": 8,
-	"maids": {"from": 9.5, "each": 0.55, "takes": {"knock": 2.5, "bath": 12, "foot": 11, "bed": 15}}
+	"maids": {"from": 9.5, "each": 0.55, "takes": {"knock": 2.5, "bath": 12, "foot": 11, "bed": 15}},
+	"breakfast": {"from": 6.5, "to": 10, "every": 22, "fills": 9, "stays": 70, "price": [9, 14, 24], "bites": 9, "wakes": 240}
 }

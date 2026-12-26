@@ -141,6 +141,8 @@
 		["CUT THE ALARM AND PHONE*", "Cut Wires"],
 		["A ROOM FOR $*", "Room {n}"],
 		["WASH UP", "Wash"],
+		["BREAKFAST FOR $*", "Breakfast {n}"],
+		["HAVE BREAKFAST", "Breakfast"],
 		["TAKE THE KEY CARD", "Key Card"],
 		["TAKE WHAT IS IN THE SAFE", "Empty Safe"],
 		["TAKE WHAT IS IN THERE", "Take It"],

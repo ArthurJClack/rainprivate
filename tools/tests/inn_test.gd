@@ -25,7 +25,7 @@ func _parts() -> Array:
 	for p in vault.all:
 		if p.kind == Inn.KIND and Plan.climb(p.room.of) > 0.0:
 			houses.append(p)
-	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["maid", _maid], ["seen", _maid_sees], ["guest", _guest_sees]]
+	return [["where", _where], ["rent", _rent], ["morning", _next_morning], ["thief", _thief], ["card", _card], ["asleep", _asleep], ["maid", _maid], ["seen", _maid_sees], ["breakfast", _breakfast], ["guest", _guest_sees]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -365,6 +365,81 @@ func _guest_sees() -> void:
 	note("guest: %s" % JSON.stringify(x))
 	check(int(x.room) == k and bool(x.open), "knows which, and opens it")
 	check(bool(x.cart), "and sees the cart where it is")
+
+
+## Down to the buffet, to a table, and up again; and a plate for us.
+func _breakfast() -> void:
+	var eats: Node = inn.breakfast
+	var laid := 0
+	var with: Array = []
+	for q: Vault.Place in houses:
+		var row := Plan.make(q.room.of)
+		if row.has("meals") and row.has("buffet"):
+			laid += 1
+			with.append(q)
+		else:
+			note("none in %s, %s m, meals %s, buffet %s" % [q.room.of.name, row.size, row.has("meals"), row.has("buffet")])
+	check(laid * 10 >= houses.size() * 7, "%d of %d hotels have a buffet and tables" % [laid, houses.size()])
+	var p: Vault.Place = with[0]
+	var r := p.room
+	_staff(p, true)
+	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(0, 0.1, 4.0))
+	_hour(5.5)
+	await _until(func() -> bool: return inside.live.has(r) and r.ready, 14.0)
+	await _full(p)
+	for l in folk.lives:
+		if l.one.home == p.room.door and l.plan.size() > 0:
+			_send(l, r.door, Days.Act.HOME)
+	eats.meals.clear()
+	eats._been.clear()
+	eats._next.clear()
+	await _wait(1.0)
+	check(eats.meals.is_empty(), "nothing at half past five")
+	_hour(7.0)
+	await _until(func() -> bool: return not eats.meals.is_empty(), 6.0)
+	check(not eats.meals.is_empty(), "somebody sits there at seven")
+	if eats.meals.is_empty():
+		return
+	var m: Object = eats.meals[0]
+	var l: Residents.Life = m.l
+	await _wait(0.7)
+	check(l.pose == 1 and l.gesture != 0 and l.at.distance_to(r.spot(r.row.meals[m.sit].at)) < 0.4, "on a chair, eating")
+	m.t = 500.0
+	await _until(func() -> bool: return m.p == 3 and l.mode == Residents.M.WALK, 5.0)
+	check(l.mode == Residents.M.WALK, "and gets up again")
+	await _until(func() -> bool: return eats.of(l) == null, 90.0)
+	check(eats.of(l) == null and l.mode == Residents.M.IN and l.booked.is_empty(), "back in their room")
+	check(absf(play.doors.list[Inn.leaf(r, m.k)].goal) > 0.3 or play.doors.locked(Inn.leaf(r, m.k)), "by its door")
+	# The whole way once.
+	eats.meals.clear()
+	eats._been.clear()
+	eats._next[r.door] = 0
+	await _until(func() -> bool: return not eats.meals.is_empty(), 4.0)
+	check(not eats.meals.is_empty(), "the next one comes down")
+	if eats.meals.is_empty():
+		return
+	m = eats.meals[0]
+	l = m.l
+	check(m.p == 0 and Inn.room_at(r, l.at) == m.k, "out of room %d" % int(Inn.rooms(r)[m.k].no))
+	check(inn.leaf_of(l) == [Inn.leaf(r, m.k)], "with its key in their pocket")
+	await _until(func() -> bool: return m.p == 1 and l.mode == Residents.M.OUT, 90.0)
+	check(m.p == 1 and l.at.distance_to(r.spot(r.row.buffet.at)) < 0.4, "to the buffet")
+	await _until(func() -> bool: return m.p == 2 and l.mode == Residents.M.OUT, 40.0)
+	check(m.p == 2 and l.pose == 1, "and to a table")
+	# For us.
+	(inn._state.rent as Dictionary).clear()
+	await _put(r.spot(r.row.buffet.at) + Vector3.UP * 0.05)
+	await _face(r.spot(r.row.buffet.top))
+	check(me.prompt().begins_with("BREAKFAST FOR $"), "one can have a plate: \"%s\"" % me.prompt())
+	Wallet.change(1, 100, &"test")
+	var had := Wallet.has(1)
+	await _tap()
+	await _until(func() -> bool: return me.eats > Clock.tick_count, 2.0)
+	check(me.eats > Clock.tick_count and Wallet.has(1) == had - eats.price(1, r), "for $%d" % (had - Wallet.has(1)))
+	_hour(10.5)
+	await _wait(0.3)
+	check(not eats.served(r), "until ten")
+	me.eats = 0
 
 
 ## A morning: from room to room, the door open meanwhile, a card in the pocket.

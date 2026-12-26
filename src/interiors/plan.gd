@@ -657,6 +657,10 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		var only: Array = row.get("solid", [s.x, 0.0])         # how wide it is, where it isn't all of it
 		var mid := b * Vector3(float(only[1]), 0.0, 0.0)
 		_out.solids.append([[s.z if swap else float(only[0]), tall, float(only[0]) if swap else s.z], [snappedf((u + mid.x) * _m, 0.001), tall * 0.5, z + mid.z]])
+	if piece == "buffet":
+		var d := b * Vector3(0.0, 0.0, s.z * 0.5 + 0.42)
+		var by := [snappedf((u + d.x) * _m, 0.01), snappedf(z + d.z, 0.01)]
+		_out.buffet = {"at": by, "face": _face({"l": "r", "r": "l", "f": "b", "b": "f"}[faces]), "way": [[by[0], -0.9]], "top": [snappedf(u * _m, 0.01), 1.0, snappedf(z, 0.01)]}
 	if row.has("drum") and _out.kind == "laundry":      # the door of a machine: src/economy/washers.gd
 		var d := b * Vector3(0.0, float(row.drum[0]), float(row.drum[1]))
 		_out.drums.append([snappedf((u + d.x) * _m, 0.01), snappedf(d.y, 0.01), snappedf(z + d.z, 0.01), snappedf(turn * (_m if swap else 1.0), 0.001)])
@@ -787,6 +791,9 @@ func _shop() -> void:
 	var things: Array = _kit.wall
 	var same: float = _kit.get("same", 0.55)      # how often the next thing along a wall is the first one again
 	var far := _mix(things, _kit.more, _d, same)
+	_inn_ = bool(_kit.get("inn", false)) and _climb > 0.0 and store > 0.0
+	if _inn_:                          # breakfast: src/economy/breakfast.gd
+		far.push_front("buffet")
 	var fd := 0.0
 	for p: String in far:
 		fd = maxf(fd, _size(p).x if p == "booth" else _size(p).z)
@@ -798,7 +805,6 @@ func _shop() -> void:
 			fd = maxf(fd, _size(p).z)
 	_line(far, back + 0.05, -FRONT, right, "l")
 	var bend := 0.0
-	_inn_ = bool(_kit.get("inn", false)) and _climb > 0.0 and store > 0.0
 	_aisle = cu + cs.z * 0.5 + 0.75
 	var first := lane + LEAF * 0.5 + 0.45 if not _inn_ else _aisle + ARCH * 0.5 + 0.1
 	var rear: Array = _mix(things, [], right - fd - first, same).filter(func(p: String) -> bool: return p != "booth")
@@ -866,6 +872,8 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 	var deep := 0.0
 	while cols.size() < int(_kit.get("cols", 99)):
 		var p := String(_kit.lead) if cols.is_empty() and _kit.has("lead") else _pick(list)
+		if cols.is_empty() and _inn_:
+			p = "table_small"
 		var s := _span(p)
 		if u + s.z > u1:
 			p = ""
@@ -892,6 +900,8 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 			_put(p, at, z - s.x * 0.5, "r")
 			if seats:
 				_seats(p, at, z - s.x * 0.5)
+				if _inn_ and p == "table_small":
+					_laid(at, z - s.x * 0.5)
 			elif p == "card_table":
 				_seats(p, at, z - s.x * 0.5)
 				_players(at, z - s.x * 0.5, s.z * 0.5 + 0.2)
@@ -926,6 +936,18 @@ func _players(u: float, z: float, aisle: float) -> void:
 		var past := snappedf((u + signf(float(c[0]) - u) * aisle) * _m, 0.01)
 		sits.append({"at": [snappedf(float(c[0]) * _m, 0.01), snappedf(float(c[1]), 0.01)], "face": _face(c[2]), "way": [[past, -0.9], [past, snappedf(float(c[1]), 0.01)]]})
 	_out.tables.append({"at": [snappedf(u * _m, 0.01), snappedf(z, 0.01)], "sits": sits})
+
+
+## Laid for two, and how those who have breakfast there get to their chairs.
+func _laid(u: float, z: float) -> void:
+	var s := _size("table_small")
+	var past := snappedf((u - s.z * 0.5 - 0.42) * _m, 0.01)
+	for k: float in [1.0, -1.0]:
+		_box("paint", Vector3(0.24, 0.014, 0.24), Vector3(u, s.y + 0.007, z + k * 0.2), _kits.colors.white)
+		_box("paint", Vector3(0.07, 0.08, 0.07), Vector3(u + 0.2, s.y + 0.04, z + k * 0.24), _kits.colors.white)
+		_box("paint", Vector3(0.012, 0.006, 0.17), Vector3(u - 0.17, s.y + 0.004, z + k * 0.2), _kits.colors.metal)
+		var at := snappedf(z + k * (s.x * 0.5 + 0.26), 0.01)
+		(_out.get_or_add("meals", []) as Array).append({"at": [snappedf(u * _m, 0.01), at], "face": _face("b" if k > 0.0 else "f"), "way": [[past, -0.9], [past, at]]})
 
 
 ## The chairs that belong to a table standing with its long side to the aisle.

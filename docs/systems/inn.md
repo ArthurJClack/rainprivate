@@ -5,8 +5,9 @@ Two to five rooms lie on it (and as many again on the third floor, where there i
 
 **Files**: `src/interiors/inn.gd` (cuts the floor up), `src/economy/inn.gd` (whose room is whose, the host decides),
 `src/economy/maids.gd` (who cleans, and where the cart stands),
+`src/economy/breakfast.gd` (who comes down to eat),
 `src/view/inn_view.gd` (numbers, suitcases, do not disturb cards), numbers in `data/economy/inn.json`.
-**Test**: `python tools/run_tests.py inn` (parts: `-- only where rent morning thief card asleep maid seen guest`).
+**Test**: `python tools/run_tests.py inn` (parts: `-- only where rent morning thief card asleep maid seen breakfast guest`).
 Pictures: `res://tools/shots/inn.tscn`.
 
 ## A room for the night
@@ -43,9 +44,18 @@ locks `shut` seconds later, whoever opened it. From the hall its lock can be pic
   behind a door that stands open, so shut it. In a room nobody has they just say it isn't ready.
 - `Residents.MAID` is the place they are booked for, `residents.clean_on(l, way)` sends them on, `maids.place(l)` is where to.
 
+## Breakfast
+- From half past six to ten (`breakfast.from`, `to`) there is a buffet in the lobby, with small tables for two before the desk.
+- Whoever is upstairs and doesn't have to be at work comes down once a day, `every` so many seconds the next: out of their door, down the
+  stairs, to the buffet, to a free chair, and back up. One or two already sit there when somebody walks in.
+- Their own key is in their pocket, so at the table it can be lifted while the room is empty. Nobody in the lobby hears what goes on upstairs.
+- E at the buffet: a plate and a coffee, for nothing with a room, else for `price`. The coffee keeps one awake (`Body.awake`).
+- `row.buffet` = `{at, face, way, top}`, `row.meals` = the chairs, both from `Plan`. `Residents.GUEST` is the place they are booked
+  for, `residents.come_down`, `gone_up`.
+
 ## The plan
 `row.inn` = `[{no, at: [x0, x1, z0, z1], door: number in row.doors, bed: number in row.beds, bath: [x, z], y: m up}]`. It comes from
 `Plan`, so any map with a hotel in it has all this. A hotel may have a basement besides. The painted windows above show the
 rooms that are there (`hotel_room`, `hotel_twin`, `hotel_suite`).
 
-**Not yet**: breakfast, room service.
+**Not yet**: room service.

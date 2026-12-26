@@ -19,7 +19,7 @@ const Life := Residents.Life
 const TABLE := "res://data/economy/inn.json"
 const KIND := "hotel"
 const FIRST := 110                 # what near() says: behind everything else in store_security.gd
-enum W { DESK = FIRST, BED, BATH, CARD }
+enum W { DESK = FIRST, BED, BATH, CARD, FOOD }
 const EVERY := 15
 const LEAF := 1.16                 # m, a door with its frame
 const DAY := 86400.0
@@ -34,6 +34,7 @@ var pockets: Node = null           # src/crime/pockets.gd: hands out what one ha
 var clothes: Node = null
 var combat: Node = null
 var maids: Node = null             # src/economy/maids.gd
+var breakfast: Node = null         # src/economy/breakfast.gd
 var full: Dictionary = {}          # door of a hotel -> [bits of rooms somebody stays in, {room: name of the player's character who has it}, bits with those too, the room the maid's cart stands at or -1]
 var _sent: Dictionary = {}         # host: door -> the same, as last told
 var _state: Dictionary = {}        # Game.state.stores.inn: {rent: {place id: {room: [key, until]}}, cards: {key: [place id, until]}}
@@ -175,7 +176,9 @@ func hears(l: Life, r: Rooms.Room, peers: Array) -> bool:
 	var there := peers.map(func(p: int) -> int: return room_at(r, (vault.players.bodies[p] as Body).at()))
 	if k < 0 and maids != null and maids.of(l) != null:      # out in the corridor: only where a door stands open
 		return there.any(func(o: int) -> bool: return o < 0 or absf(vault.holdup.doors.list[leaf(r, o)].goal) > 0.3 and vault.holdup.doors.handle(leaf(r, o)).distance_to(l.at) < 5.0)
-	return k < 0 or there.has(k)
+	if k < 0:                          # nor do they hear through a floor
+		return peers.any(func(p: int) -> bool: return absf((vault.players.bodies[p] as Body).at().y - l.at.y) < 1.8)
+	return there.has(k)
 
 
 func price(r: Rooms.Room, k: int) -> int:
@@ -233,6 +236,8 @@ func near(b: Body, p: Vault.Place) -> int:
 		return 0
 	var peer := int(vault.players.bodies.find_key(b))
 	var k := own(peer, r)
+	if breakfast != null and breakfast.served(r) and b.eats <= Clock.tick_count and Holdup._off(r.spot(r.row.buffet.top), b) < float(table().reach):
+		return W.FOOD
 	if k < 0:
 		if vault.holdup._staffed(vault.holdup.stores[p.i]):
 			return W.DESK if Holdup._off(r.spot(r.row.register), b) < Vault.DESK and vacant(r, 1 << 30) >= 0 and not _behind(b, r) else 0
@@ -256,6 +261,7 @@ func where(p: Vault.Place, w: int, k: int = -1) -> Vector3:
 	if k < 0:
 		k = own(int(Net.my_peer()), r)
 	match w:
+		W.FOOD: return r.spot(r.row.buffet.top)
 		W.CARD: return r.spot([float(r.row.clerk.at[0]) + signf(float(r.row.register[0])) * 0.55, 1.2, r.row.clerk.at[1]])
 		W.BED when k >= 0:
 			var at: Array = r.row.beds[int(rooms(r)[k].bed)].at
@@ -271,6 +277,9 @@ func word(p: Vault.Place, w: int) -> String:
 		W.BED: return "REST AND SAVE"
 		W.BATH: return "WASH UP"
 		W.CARD: return "TAKE THE KEY CARD"
+		W.FOOD:
+			var due: int = breakfast.price(int(Net.my_peer()), p.room)
+			return "BREAKFAST FOR $%d" % due if due > 0 else "HAVE BREAKFAST"
 	var k := vacant(p.room, Wallet.has(int(Net.my_peer())))
 	return "A ROOM FOR $%d" % price(p.room, k if k >= 0 else vacant(p.room, 1 << 30))
 
@@ -304,6 +313,8 @@ func use(peer: int, b: Body, p: Vault.Place, w: int) -> void:
 			combat.nurse(Players.id_of(peer))
 			Game.autosave()
 			vault.note(peer, "RESTED")
+		W.FOOD:
+			breakfast.serve(peer, r)
 		W.BATH:
 			if clothes != null:
 				clothes.scrub(peer)
