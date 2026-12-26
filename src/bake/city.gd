@@ -9,6 +9,8 @@ extends "res://src/bake/waterfront.gd"
 const Buildings := preload("res://src/bake/buildings.gd")
 const Homes := preload("res://src/bake/homes.gd")
 const Yards := ["parking", "gas", "charge", "wash", "impound"]
+const Roads := preload("res://src/bake/road_bake.gd")
+const Highway := preload("res://src/bake/highway.gd")
 const CITY := "res://data/districts/halloway.json"
 const LATTICE := 16.0              # m between the points the land between the parts is worked out at
 const RASTER := 4.0                # m, squares of _road
@@ -55,6 +57,7 @@ func _make(name: String) -> MapSource:
 	_landmarks()
 	_woods()
 	_farms()
+	_highways()
 	_quay_wall(-240.0, -3300.0, -712.0)
 	_quay_wall(-240.0, 712.0, 1470.0)
 	_quay_wall(float(c.port.x), 1612.0, 2420.0)
@@ -206,6 +209,25 @@ func _between(x: float, z: float) -> float:
 	return lerpf(lerpf(_field[at], _field[at + 1], u), lerpf(_field[at + _fw], _field[at + _fw + 1], u), v)
 
 
+## m the ground lies lower beside a freeway: a swale down the middle, a ditch on either side.
+func _ditch(x: float, z: float) -> float:
+	for f: Dictionary in c.freeways:
+		var a := _v(f.line[0])
+		var north := absf(_v(f.line[1]).z - a.z) > 1.0
+		var off := absf(x - a.x if north else z - a.z)
+		if off > 45.0:
+			continue
+		var at := z - a.z if north else x - a.x
+		if at < 30.0 or at > _long(f) - 30.0 or _is_deck(f, at) or _is_deck(f, at - 30.0):
+			continue
+		var gap := float(f.gap) * 0.5
+		if off < gap:
+			return 0.85 * (1.0 - smoothstep(0.0, gap, off))
+		var out := off - gap - 10.0 - 9.5
+		return 0.95 * (1.0 - smoothstep(0.0, 6.0, absf(out)))
+	return 0.0
+
+
 func _shore(z: float) -> float:
 	return -240.0 if z < 1541.0 else float(c.port.x)
 
@@ -243,7 +265,7 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 			if y > -0.55 + n * 0.6:
 				id = ids.sand
 		else:
-			y = _between(x, z)
+			y = _between(x, z) - _ditch(x, z)
 			for p in here:
 				var r: Rect2 = p.rect
 				var away := maxf(maxf(maxf(r.position.x - x, x - r.end.x), maxf(r.position.y - z, z - r.end.y)), 0.0)
@@ -649,9 +671,10 @@ func _stretch(f: Dictionary, h: Half, from: Array, to: Array) -> void:
 		pts[n] = g.nodes[next].pos
 		if _ends.get(f.id, -1) == node:       # both halves come out of one road
 			pts.insert(1, pts[0].lerp(pts[1], 0.5) + (pts[1] - pts[0]).cross(Vector3.UP).normalized() * 0.0)
-		var more := {"name": f.name, "width": 10.0, "juris": "state", "oneway": true}
+		var more := {"name": f.name, "width": 10.0, "juris": "state", "oneway": true, "poured": f.get("poured", false) or _is_deck(f, (s0 + s1) * 0.5)}
 		if _ends.get(f.id, -1) == node:
 			more.fork = "a" if h.side > 0.0 else "b"
+		more.from = snappedf(s0 if h.side > 0.0 else _long(f) - s1, 0.01)
 		if _is_deck(f, (s0 + s1) * 0.5):
 			more.merge({"deck": "bridge", "frames": true})
 		var start := node
@@ -732,14 +755,15 @@ func _ramp(on: int, target: int, f: Dictionary, s_at: float, side: float, out: b
 		at.y = lerpf(y0, b.y, smoothstep(0.0, 1.0, clampf(t * 1.07, 0.0, 1.0)) * 0.4 + clampf(t * 1.07, 0.0, 1.0) * 0.6)
 		pts.append(at)
 	if x.has("under"):                 # high over the streets it crosses, and down in the last third
+		var first := SHAPE.size() - 1      # up to there it is one deck with the freeway, and as high
 		var far := 0.0
-		for k in range(1, pts.size()):
+		for k in range(first + 1, pts.size()):
 			far += _flat(pts[k] - pts[k - 1]).length()
 		var gone := 0.0
-		for k in range(1, pts.size()):
+		for k in range(first + 1, pts.size()):
 			gone += _flat(pts[k] - pts[k - 1]).length()
 			var t := gone / far
-			pts[k].y = lerpf(a.y, b.y + 6.6, t / 0.64) if t < 0.64 else b.y + 6.6 * (1.0 - lerpf((t - 0.64) / 0.36, smoothstep(0.64, 1.0, t), 0.6))
+			pts[k].y = lerpf(y0, b.y + 6.6, t / 0.64) if t < 0.64 else b.y + 6.6 * (1.0 - lerpf((t - 0.64) / 0.36, smoothstep(0.64, 1.0, t), 0.6))
 	pts[pts.size() - 1] = b
 	for k in range(1, pts.size()):         # nothing is planted where it meets the street
 		for i in 5:
@@ -774,7 +798,7 @@ func _mark_roads() -> void:
 	for e in s.graph.edges:
 		if String(e.deck) in ["portal", "tunnel", "pier"]:
 			continue
-		var half := float(e.width) * 0.5 + maxf(float(e.get("walk", 0.0)), 1.6) + 0.8
+		var half := float(e.width) * 0.5 + maxf(float(e.get("walk", 0.0)), 1.6) + 0.8 + Roads.shoulder(e, 1.0)
 		var up: bool = e.deck != ""
 		var ramp := not up and (String(e.name).ends_with(" exit") or String(e.name).ends_with("ramp"))
 		var p: PackedVector3Array = e.points
@@ -1274,7 +1298,12 @@ func _street_life(p: Dictionary) -> void:
 					_prop("lamp", Vector3(float(a.x) + side, y, z + 0.01), PI * 0.5)
 				else:
 					var k := -1.0 if n % 2 == 0 else 1.0
-					_prop("lamp", Vector3(float(a.x) + k * side, y, z), PI * 0.5 * k)
+					if _by_ramp(float(a.x) + k * side, z):      # not where one comes down
+						k = -k
+					var clear := z
+					while _by_ramp(float(a.x) + k * side, clear) and absf(clear - z) < 24.0:
+						clear += 3.0 * signf(z)
+					_prop("lamp", Vector3(float(a.x) + k * side, y, clear), PI * 0.5 * k)
 			z += step
 		for k: float in [-1.0, 1.0]:
 			var x := float(a.x) + k * side
@@ -1536,6 +1565,28 @@ func _farms() -> void:
 			row += 1
 	for b: Array in [[4748.0, -590.0], [4748.0, 250.0], [4748.0, 610.0]]:
 		s.buildings.append({"type": "barn", "x": b[0], "y": s.height(b[0], b[1]), "z": b[1], "w": 12.0, "d": 20.0, "h": 6.0, "rot": 0.2, "district": "greenvale"})
+
+
+## What stands along the freeways: src/bake/highway.gd.
+func _highways() -> void:
+	var h := Highway.new(s)
+	var exits: Array = (c.exits as Array).map(func(x: Dictionary) -> Dictionary:
+		return {"name": x.name, "freeway": x.freeway, "s": _s_of(_freeway(x.freeway), float(x.at)), "reach": 320.0 if x.has("under") else RAMP})
+	var put := func(kind: String, at: Vector3, yaw: float, falls: float) -> void:
+		s.places.props.append([kind, snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001), snappedf(yaw, 0.001)] + ([falls, falls] if kind == "lamp" else ([int(falls)] if kind.begins_with("powerpole") else [])))
+	h.plan(c.freeways, exits, put, _beside, _is_deck)
+	h.fields(c.farms)
+	var bare := {}                     # no tree grows through a sign or a wall
+	for b: Dictionary in h.rows.boards:
+		for k in 5:
+			var q: Vector3 = (b.at as Vector3) - (b.way as Vector3) * 9.0 * k
+			bare[Vector2i(floori(q.x / 9.0), floori(q.z / 9.0))] = true
+	for w: Array in h.rows.walls:
+		for q: Vector3 in w[0]:
+			bare[Vector2i(floori(q.x / 9.0), floori(q.z / 9.0))] = true
+	s.trees = s.trees.filter(func(t: Array) -> bool: return not bare.has(Vector2i(floori(float(t[0]) / 9.0), floori(float(t[2]) / 9.0))))
+	h.src = null                       # or each would keep the other alive
+	s.highway = h
 
 
 ## What the paper map shows: land, then water dug out of it, then what stands in the water.

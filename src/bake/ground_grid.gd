@@ -4,6 +4,7 @@ extends RefCounted
 
 const Cells := preload("res://src/world/cells.gd")
 const Surfaces := preload("res://src/world/surfaces.gd")
+const Roads := preload("res://src/bake/road_bake.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
 const STEP := 4.0
 const SURF := 2.0
@@ -105,7 +106,7 @@ func _press_roads() -> void:
 		if e.deck != "":
 			continue
 		var trail: bool = e.cls == "trail"
-		var half := float(e.width) * 0.5
+		var half := float(e.width) * 0.5 + Roads.shoulder(e, 1.0)
 		var reach := half + (APRON + BLEND if not trail else STEP)
 		var pts: PackedVector3Array = e.points
 		for k in pts.size() - 1:
