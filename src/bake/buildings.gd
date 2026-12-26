@@ -19,6 +19,7 @@ const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
+const Walls := preload("res://src/interiors/walls.gd")
 const Rng := preload("res://src/core/rng.gd")
 const Windows := preload("res://src/render/window_rooms.gd")
 const VFont := preload("res://src/ui/vfont.gd")
@@ -1171,7 +1172,10 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 		if b.size() > 5:               # a model stands there: src/view/interior_view.gd
 			_m.block(Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])))
 			continue
-		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
+		var info := Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0)
+		if b[0] == "inner":
+			info = Walls.info(Vector3(b[1][0], b[1][1], b[1][2]), Vector3(b[2][0], b[2][1], b[2][2]), info.x, 0.0, true)
+		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), info)
 	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
 	for px: float in f.panes:
 		var q: Vector3 = out.call(Vector3(px, sill, -0.1))

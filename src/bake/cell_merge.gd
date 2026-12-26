@@ -238,6 +238,7 @@ static func _kind(material: StringName, info: Vector2) -> int:
 		&"road", &"tarmac": return Kind.ASPHALT
 		&"verge", &"ground": return Kind.DIRT
 		&"planks": return Kind.WOOD
+		&"inner": return Kind.WOOD if floori(info.x) in [10, 11] else Kind.CONCRETE      # its floors of boards
 		&"roof": return [Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.WOOD, Kind.SHEET_METAL][clampi(floori(info.x), 0, 5)]
 		&"facade": return WALLS[clampi(floori(info.x) % 8, 0, WALLS.size() - 1)]
 		&"paint", &"glow": return Kind.GLASS if info.y >= 1.0 else Kind.SHEET_METAL

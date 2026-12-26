@@ -1,6 +1,6 @@
 extends Node3D
 ## One room of every kind in data/interiors/kits.json, straight from the plan, without a city around it: build/shots/room_*.png.
-##   godot --path . res://tools/shots/rooms.tscn -- [kind ...]
+##   godot --path . res://tools/shots/rooms.tscn -- [kind ...]      (bar@3 = with other dice)
 
 const Plan := preload("res://src/interiors/plan.gd")
 const View := preload("res://src/view/interior_view.gd")
@@ -25,10 +25,12 @@ func _ready() -> void:
 	add_child(cam)
 	var want := OS.get_cmdline_user_args()
 	var kinds: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Plan.KITS)) as Dictionary).kinds
-	for kind: String in kinds if want.is_empty() else want:
+	var first := true
+	for name_: String in kinds if want.is_empty() else want:
+		var kind := name_.get_slice("@", 0)
 		var kit: Dictionary = kinds[kind]
 		var home := kind == "home"
-		var row := Plan.make({"seed": hash(kind), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
+		var row := Plan.make({"seed": hash(name_), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
 		var room := Node3D.new()
 		room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
 		room.add_child(View._mesh(View._surfaces(row.lamps)))
@@ -48,10 +50,11 @@ func _ready() -> void:
 			room.add_child(l)
 		add_child(room)
 		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
-		for k in 90:
+		for k in 60 if first else 8:
 			Textures.poll()
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://build/shots/room_%s.png" % kind)
+		get_viewport().get_texture().get_image().save_png("res://build/shots/room_%s.png" % name_.replace("@", "_"))
+		first = false
 		room.queue_free()
 	get_tree().quit()

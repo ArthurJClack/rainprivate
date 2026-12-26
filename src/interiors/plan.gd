@@ -32,6 +32,7 @@ const Kit := preload("res://src/render/kit_models.gd")
 const Decor := preload("res://src/interiors/decor.gd")
 const Suite := preload("res://src/interiors/suite.gd")
 const Inn := preload("res://src/interiors/inn.gd")
+const Walls := preload("res://src/interiors/walls.gd")
 const Rng := preload("res://src/core/rng.gd")
 const PIECES := "res://data/interiors/pieces.json"
 const KITS := "res://data/interiors/kits.json"
@@ -42,7 +43,7 @@ const AISLE := 1.2
 const DEEP := 13.0                 # no room goes further back
 const WIDE := 22.0
 const HALL := 1.3
-const FLOORS := ["vinyl", "checks", "tiles", "screed", "rubber", "carpet"]      # as in src/render/inner.gdshader, from 4 on
+const FLOORS := ["vinyl", "checks", "tiles", "screed", "rubber", "carpet", "boards", "parquet"]      # as in src/render/inner.gdshader, from 4 on
 const SLAB := 0.2                  # m between the ceiling and the floor upstairs
 const UP_H := 2.6                  # and how high the rooms are up there
 const WELL := 4.6                  # m deep, the room with the stairs
@@ -86,7 +87,8 @@ var _w := 0.0
 var _d := 0.0
 var _h := 0.0
 var _pal: Array
-var _paper: Array                  # [color, pattern] of the walls
+var _paper: Array                  # [color, style] of the walls: src/interiors/walls.gd
+var _lid := 0.0                   # style of the ceiling
 var _kit: Dictionary
 var _out: Dictionary
 var _look := 17
@@ -107,6 +109,7 @@ static func prepare() -> void:
 		_kits = JSON.parse_string(FileAccess.get_file_as_string(KITS))
 		Rules.prepare()
 		Decor.prepare()
+		Walls.prepare()
 
 
 ## What kind of place that is, by its sign.
@@ -246,6 +249,8 @@ func _make(of: Dictionary) -> Dictionary:
 	_pal = _kits.palettes[which]
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
+	_paper[1] = Walls.pick(kind, _r.seed)
+	_lid = Walls.above(kind, _r.seed)
 	_low = []
 	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": [], "tables": [],
 		"models": [], "colors": {"a": _pal[1], "b": _pal[2], "cloth": _pal[3], "wood": _pal[4]}}
@@ -403,13 +408,16 @@ func _box(mat: String, size: Vector3, at: Vector3, c: Array, shine: float = 0.0,
 		_out.solids.append([[size.x, size.y, size.z], mid])
 
 
-## A piece of floor as the kit wants it: boards, or one of FLOORS, which src/render/inner.gdshader draws.
+## A piece of floor as the kit wants it, one of FLOORS, which src/render/inner.gdshader draws.
 func _ground(size: Vector3, at: Vector3) -> void:
 	var f: Array = _kit.floor
-	if f.size() < 3:
-		_box(f[0], size, at, f[1], 0.0, true)
-		return
 	var c: Array = f[1]
+	if f[0] == "planks":
+		_box("inner", size, at, c, 4.0 + FLOORS.find(f[2] if f.size() > 2 else "boards"), true)
+		return
+	if f.size() < 3:
+		_box(f[0], size, at, c, 0.0, true)
+		return
 	_box("inner", size, at, [float(c[0]) * 0.5, float(c[1]) * 0.5, float(c[2]) * 0.5], 4.0 + FLOORS.find(f[2]), true)
 
 
@@ -430,7 +438,7 @@ func _shell(back: Array) -> void:
 	if _below == 0.0:                  # else it has a hole in it: _steps
 		_ground(Vector3(_w, 0.3, _d), Vector3(0, -0.145, -_d * 0.5))
 	if _climb == 0.0:                  # else it has a hole in it: _upstairs
-		_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], 0.0, true)
+		_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], _lid, true)
 	for k: float in [-1.0, 1.0]:
 		_wall(Vector3(WALL, _h, _d), Vector3((_w * 0.5 - 0.06) * k, _h * 0.5, -_d * 0.5))
 	var gaps: Array = []
@@ -526,7 +534,7 @@ static func passage(x: float, z: float, long: float, seed_: int, lift: float = 0
 			box.call("concrete", Vector3(wide, 0.3, len_), Vector3(0, float(p[2]) - 0.145, mid), [0.62, 0.61, 0.58], 0.0, true)
 		box.call("inner", Vector3(wide, top - over + WALL, len_), Vector3(0, (over + top + WALL) * 0.5, mid), [0.5, 0.49, 0.46], 0.0, true)
 		for k: float in [-1.0, 1.0]:
-			box.call("inner", Vector3(WALL, top - low, len_), Vector3((half + 0.06) * k, (top + low) * 0.5, mid), wall, 2.0, true)
+			box.call("inner", Vector3(WALL, top - low, len_), Vector3((half + 0.06) * k, (top + low) * 0.5, mid), wall, Walls.pick("passage", seed_), true)
 			if not steps:
 				box.call("paint", Vector3(0.012, 0.9, len_ - 0.05), Vector3((half - 0.004) * k, float(p[2]) + 0.55, mid), dado)
 		# Pipes under the ceiling, and up the wall where it jumps.
@@ -1093,6 +1101,7 @@ func _over(seed_: int, use: String, door: float, many: int) -> void:
 	var lift := 0.0
 	var high := _climb
 	var s1: float = _halls.s1
+	var below_ := _paper
 	for k in many:
 		way += [[s0 - 0.5, stair, lift], [s0, stair, lift], [s1, stair, lift + high], [s1 + 0.5, stair, lift + high], [s1 + 0.5, walk, lift + high]]
 		lift += high
@@ -1101,6 +1110,9 @@ func _over(seed_: int, use: String, door: float, many: int) -> void:
 		var last := k == many - 1
 		var hole := [s0, s1, _halls.hole[2], _halls.hole[3]]
 		_halls.hole = hole
+		if not _inn_:
+			_paper = [below_[0], Walls.pick("over", seed_ + k)]
+			_lid = Walls.above("over", seed_ + k)
 		_open_floor(last)
 		var posts := ceili((s1 - s0) / 1.2)
 		for i in posts:
@@ -1124,6 +1136,7 @@ func _over(seed_: int, use: String, door: float, many: int) -> void:
 		_lamps((left + right) * 0.5 - 1.2, (left + right) * 0.5 + 1.2, back - WALL, rail, 1)
 		_settle(suite, name_, low, (_kits.over if k == 0 else _kits.high)[use], use, seed_ + 1 + k * 10, lift, hole, up_way)
 		low.over.append(_seen(suite.cells))
+	_paper = below_
 
 
 ## The same floor of a hotel: guest rooms behind a corridor. `row.inn` has them from left to right: {no, at: [x0, x1, z0, z1],
@@ -1192,11 +1205,12 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 	var front := maxf(most - _r.randf() * 4.0, minf(pass_ + 4.4, most))
 	_new_floor(DOWN_H, [left - WALL, right + WALL, front + WALL, -_d])
 	_paper = [_pick_of([[0.36, 0.35, 0.33], [0.44, 0.42, 0.38], [0.3, 0.33, 0.34], [0.46, 0.4, 0.33]]), float(_r.randi() % 2 * 2)]
+	_paper[1] = Walls.pick("below", seed_)
 	var mid := Vector3((left + right) * 0.5, 0.0, (front - _d) * 0.5)
 	var size := Vector3(right - left + WALL * 2.0, _h, front + _d + WALL)
 	_box("concrete", Vector3(size.x, 0.3, size.z), mid + Vector3.DOWN * 0.145, [0.5, 0.49, 0.47], 0.0, true)
 	_slabs(hole, func(s: Vector3, at: Vector3) -> void:
-		_box("inner", Vector3(s.x, WALL, s.z), at + Vector3.UP * (_h + 0.06), [0.42, 0.41, 0.39], 0.0, true), [left - WALL, right + WALL, front + WALL, -_d])
+		_box("inner", Vector3(s.x, WALL, s.z), at + Vector3.UP * (_h + 0.06), [0.42, 0.41, 0.39], Walls.above("below", seed_), true), [left - WALL, right + WALL, front + WALL, -_d])
 	for k: float in [left - WALL * 0.5, right + WALL * 0.5]:
 		var ways_ := _links.filter(func(l: Dictionary) -> bool: return (float(l.x) * _m > 0.0) == (k > mid.x))
 		_along(k, front + WALL, -_d, ways_.map(func(l: Dictionary) -> Array: return [float(l.z), LEAF, "cellar_door" if l.door else ""]))
@@ -1262,17 +1276,21 @@ func _behind(seed_: int, use: String, door: float, low: Dictionary) -> void:
 	var z0 := -_d
 	var z1 := -_d - float(_rear[2]) + WALL
 	var at: float = _rear[3]
+	var paper := _paper
+	_paper = [_paper[0], Walls.pick("rear", seed_)]
+	_lid = Walls.above("rear", seed_)
 	_new_floor(_h, [u0 - WALL, u1 + WALL, z0, z1 - WALL])
 	var mid := Vector3((u0 + u1) * 0.5, 0.0, (z0 + z1 - WALL) * 0.5)
 	var size := Vector3(u1 - u0 + WALL * 2.0, _h, z0 - z1 + WALL)
 	_ground(Vector3(size.x, 0.3, size.z), mid + Vector3.DOWN * 0.145)
-	_box("inner", Vector3(size.x, WALL, size.z), mid + Vector3.UP * (_h + 0.06), [0.7, 0.69, 0.65], 0.0, true)
+	_box("inner", Vector3(size.x, WALL, size.z), mid + Vector3.UP * (_h + 0.06), [0.7, 0.69, 0.65], _lid, true)
 	for k: float in [u0 - WALL * 0.5, u1 + WALL * 0.5]:
 		_wall(Vector3(WALL, _h, size.z), Vector3(k, _h * 0.5, mid.z))
 	_wall(Vector3(size.x, _h, WALL), Vector3(mid.x, _h * 0.5, z1 - WALL * 0.5))
 	var suite := Suite.new(self, _kits)
 	suite.cut([u0, u1, z0, z1], "z0", _pick(["lobby", "split", "split", "hall", "open"]), at)
 	_settle(suite, "rear", low, _kits.rear[use], use, seed_ + 3, 0.0, [], _to_store(low, door, at) + [[at, -_d + 0.5, 0.0], [at, z0 - 0.45, 0.0]])
+	_paper = paper
 
 
 ## Furnishes it, finds the ways to its desks and puts it with the rest.
@@ -1488,10 +1506,10 @@ func _open_floor(last: bool = true) -> void:
 		if size.x < 0.02 or size.z < 0.02:
 			continue
 		var at := Vector3((float(r[0]) + float(r[1])) * 0.5, 0.0, (float(r[2]) + float(r[3])) * 0.5)
-		_box("inner", Vector3(size.x, WALL, size.z), at + Vector3.UP * (WALL * 0.5 - SLAB), [0.7, 0.69, 0.65], 0.0, true)
+		_box("inner", Vector3(size.x, WALL, size.z), at + Vector3.UP * (WALL * 0.5 - SLAB), [0.7, 0.69, 0.65], _lid, true)
 		_ground(Vector3(size.x, SLAB - WALL, size.z), at + Vector3.DOWN * (SLAB - WALL) * 0.5)
 	if last:
-		_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], 0.0, true)
+		_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], _lid, true)
 	for k: float in [-1.0, 1.0]:
 		_wall(Vector3(WALL, _h, _d), Vector3((_w * 0.5 - 0.06) * k, _h * 0.5, -_d * 0.5))
 		_wall(Vector3(_w, _h, WALL), Vector3(0, _h * 0.5, -IN - WALL * 0.5 if k > 0.0 else -_d + 0.06))

@@ -7,6 +7,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
+const Walls := preload("res://src/interiors/walls.gd")
 const KitRoom := preload("res://src/render/kit_room.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -82,7 +83,7 @@ func _came(r: Rooms.Room) -> void:
 	var by_hand := r.kind != "plan"    # its walls are part of the map
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces(_unmodeled(row.boxes)) if not by_hand else []
-		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(_unmodeled(m.boxes)))
+		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(_unmodeled(m.boxes), float(m.at[2])))
 		var colors := {}
 		for k: String in row.get("colors", {}):
 			var c: Array = row.colors[k]
@@ -121,7 +122,8 @@ func _went(r: Rooms.Room) -> void:
 			d.erase(r)
 
 
-static func _surfaces(boxes: Array) -> Array:
+## ground = how high the floor of these lies.
+static func _surfaces(boxes: Array, ground: float = 0.0) -> Array:
 	var m := Merge.new()
 	for b: Array in boxes:
 		var c: Array = b[3]
@@ -137,6 +139,9 @@ static func _surfaces(boxes: Array) -> Array:
 		if out > 0.0 and out < SHY * 2.0 and size.z > 0.2:
 			size.z -= out
 			at.z -= out * 0.5
+		if b[0] == "inner":
+			m.box(&"inner", Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Walls.info(size, at, float(b[4]), ground))
+			continue
 		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), -1.0 if Materials.PLAIN.has(b[0]) else 0.0))      # -1: under a roof
 	return m.commit()
 

@@ -6,7 +6,8 @@ extends RefCounted
 const Windows := preload("res://src/render/window_rooms.gd")
 const TABLE := "res://data/materials/world.json"
 const SOURCE := "res://assets/materials/"
-const VERSION := 2
+const VERSION := 4
+const FLAT := ["inside"]           # sets whose normals carry nothing else: two channels, a quarter of the memory
 const SMALL := 3                   # mips left out at first: 512 px become 64
 
 static var _rows: Dictionary = {}
@@ -83,7 +84,9 @@ static func pack() -> int:
 				img.generate_mipmaps()
 				# Color goes to a quarter. Normals keep every bit: four unrelated channels don't survive that.
 				if part == "color":
-					img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
+					img.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_RGBA)      # all alike, or they make no array
+				elif s in FLAT:
+					img.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_RG)
 				(out[part] as Array).append([img.get_width(), img.get_format(), img.get_data()])
 		# Under another name first: a second game starting now must never read half a file.
 		var part_name := "%s/%s.%d" % [dir(), s, OS.get_process_id()]
@@ -171,7 +174,7 @@ static func bytes() -> int:
 	var n := 0
 	for a: Array in _arrays.values():
 		for t: Texture2DArray in [a[0], a[1]]:
-			n += int(t.get_width() * t.get_height() * t.get_layers() * (1.0 if t.get_format() == Image.FORMAT_DXT5 else 4.0) * 4.0 / 3.0)
+			n += int(t.get_width() * t.get_height() * t.get_layers() * (1.0 if t.get_format() in [Image.FORMAT_DXT5, Image.FORMAT_RGTC_RG] else 4.0) * 4.0 / 3.0)
 	return n
 
 

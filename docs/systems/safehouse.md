@@ -24,5 +24,5 @@ car within 70 m. It plays the acts back to back, so it is over in a few minutes.
 
 Tests: `home` (parts start, locker, bed, tow, post), `slice`.
 
-What stands in the room is `safehouse` in data/interiors.json. `inner` lines its walls (wallpaper with shine 1, plain with 0), `glow` with
+What stands in the room is `safehouse` in data/interiors.json. `inner` lines its walls and floor (shine = a style of data/interiors/walls.json: 1 wallpaper, 0 plain; 10 boards on the floor), `glow` with
 shine 0 is for small things nobody should bump into, `paint` stops people. Pictures: `home.tscn -- home_wake home_kitchen home_door`.
