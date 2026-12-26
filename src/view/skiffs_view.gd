@@ -19,14 +19,18 @@ const FAR := 450.0                   # m a wake is seen from
 const KEEPS := 11.0                  # s foam lasts
 const EVERY := 0.09                  # s between two points of it
 const MOST := 90
+# Foam by how far off it is: [up to m, drawn again every so many frames, every so many points, the waves under each edge]
+const LEVELS := [[70.0, 1, 1, true], [180.0, 3, 2, false], [1e9, 9, 3, false]]
 
 var world: Origin
 var fleet: Fleet
 var sea: SeaView
 var fx: TireFx
-var _trail := ImmediateMesh.new()
+var _trails: Dictionary = {}         # boat -> its foam, a MeshInstance3D with an ImmediateMesh
+var _frame := 0
+var _again := false                  # the origin moved: all of it anew
 var _foam := StandardMaterial3D.new()
-var _ran: Dictionary = {}            # boat -> [[x, z, way x, way z, how strong, when, m so far], ...]
+var _ran: Dictionary = {}            # boat -> [[x, z, way x, way z, how strong, when, m so far, m wide, which one], ...]
 var _owed: Dictionary = {}           # boat -> puffs
 var _heard: Dictionary = {}          # boat -> its body, whose slams we listen to
 var _time := 0.0
@@ -35,18 +39,15 @@ var _dice := RandomNumberGenerator.new()      # only to look at
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	world.shifted.connect(func(_by: Vector3) -> void: position = Vector3.ZERO)      # all of it is placed every frame
+	world.shifted.connect(func(_by: Vector3) -> void:
+		position = Vector3.ZERO
+		_again = true)
 	_foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_foam.vertex_color_use_as_albedo = true
 	_foam.albedo_texture = BoatsView._bubbles()
 	_foam.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_foam.roughness = 1.0
 	_foam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var n := MeshInstance3D.new()
-	n.mesh = _trail
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.extra_cull_margin = 500.0
-	add_child(n)
 
 
 func update(delta: float, eye: Vector3) -> void:
@@ -70,9 +71,12 @@ func update(delta: float, eye: Vector3) -> void:
 			_ran.erase(id)
 			_owed.erase(id)
 			_heard.erase(id)
+			if _trails.has(id):
+				(_trails[id] as Node).queue_free()
+				_trails.erase(id)
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_keep_dry(close)
-	_draw()
+	_draw(eye)
 	Cost.end(&"skiffs_view", t0)
 
 
@@ -130,7 +134,7 @@ func _run(delta: float, r: Cars.Row, xf: Transform3D, away: float) -> void:
 		var far := float(list[-1][6]) + last.distance_to(Vector2(list[-1][0], list[-1][1])) if not list.is_empty() else 0.0
 		if not list.is_empty() and _time - float(list[-1][5]) > 0.6:
 			list.clear()                 # it stood still in between
-		list.append([stern.x, stern.z, ahead.x, ahead.z, strong * (0.25 if float(row.boat.planes) <= 0.0 else 1.0), _time, far, wide])
+		list.append([stern.x, stern.z, ahead.x, ahead.z, strong * (0.25 if float(row.boat.planes) <= 0.0 else 1.0), _time, far, wide, int(list[-1][8]) + 1 if not list.is_empty() else 0])
 		if list.size() > MOST:
 			list.pop_front()
 	if r.car == null or away > 90.0:
@@ -189,33 +193,68 @@ func splash(r: Cars.Row, dv: float) -> void:
 		_spray(at, r.vel * 0.5 + xf.basis.x * e * _dice.randf_range(1.5, 1.5 + dv) + Vector3.UP * _dice.randf_range(0.6, 0.8 + dv * 0.55), 1.3)
 
 
-## The foam behind them: the wash in the middle, and the two arms that run out from the stern.
-func _draw() -> void:
-	_trail.clear_surfaces()
+## The foam behind them: the wash in the middle, and the two arms that run out from the stern. What is far off is drawn more
+## seldom and coarser: a harbor full of boats must not cost more than the one beside us.
+func _draw(eye: Vector3) -> void:
+	_frame += 1
 	for id: int in _ran:
 		var list: Array = _ran[id]
+		var n: MeshInstance3D = _trails.get(id)
+		if n == null:
+			if list.size() < 3:
+				continue
+			n = MeshInstance3D.new()
+			n.mesh = ImmediateMesh.new()
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.extra_cull_margin = 30.0
+			add_child(n)
+			_trails[id] = n
+		var trail := n.mesh as ImmediateMesh
 		if list.size() < 3:
+			trail.clear_surfaces()
 			continue
+		var level: Array = LEVELS[0]
+		var away := minf(eye.distance_to(world.from_world(list[-1][0], 0.0, list[-1][1])), eye.distance_to(world.from_world(list[0][0], 0.0, list[0][1])))
+		for l: Array in LEVELS:
+			level = l
+			if away < float(l[0]):
+				break
+		if not _again and (_frame + id) % int(level[1]) != 0:
+			continue
+		trail.clear_surfaces()
 		var wide := float(list[-1][7])
 		for way: Array in [[0.0, 0.0, wide * 0.42, 0.20, 0.9], [wide * 0.42, 1.0, 0.24, 0.10, 0.6], [-wide * 0.42, -1.0, 0.24, 0.10, 0.6]]:
-			for part: Array in [[-1.0, 0.0, -0.45, 1.0], [-0.45, 1.0, 0.45, 1.0], [0.45, 1.0, 1.0, 0.0]]:      # thin toward its edges
-				_ribbon(list, way, part)
+			_ribbon(trail, list, way, int(level[2]), bool(level[3]))
+	_again = false
 
 
-func _ribbon(list: Array, way: Array, part: Array) -> void:
-	_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _foam)
-	for i in range(list.size() - 1, -1, -1):
+## Four points across, the outer two clear: thin toward its edges.
+func _ribbon(trail: ImmediateMesh, list: Array, way: Array, step: int, fine: bool) -> void:
+	var at := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var clear := PackedFloat32Array()
+	var last := list.size() - 1
+	for i in range(last, -1, -1):
 		var x: Array = list[i]
+		if i != last and i != 0 and int(x[8]) % step != 0:
+			continue
 		var ago := _time - float(x[5])
 		var side := Vector3(-float(x[3]), 0.0, float(x[2]))
 		var mid := Vector3(x[0], 0.0, x[1]) + side * (float(way[0]) + float(way[1]) * minf(ago * 0.85, 7.0))
 		var half := float(way[2]) + float(way[3]) * ago
-		var strong := float(way[4]) * float(x[4]) * smoothstep(KEEPS, 1.0, ago) * smoothstep(0.0, 0.1, ago + 0.06)
-		for e in 2:
-			var k := float(part[e * 2])
+		var y := Sea.height(mid.x, mid.z) + (0.04 if fine else 0.09)
+		for k: float in [-1.0, -0.45, 0.45, 1.0]:
 			var q := mid + side * half * k
-			_trail.surface_set_normal(Vector3.UP)
-			_trail.surface_set_color(Color(0.8, 0.86, 0.86, strong * float(part[e * 2 + 1])))
-			_trail.surface_set_uv(Vector2(k * half * 0.22 + float(way[1]) * 0.3, float(x[6]) * 0.17))
-			_trail.surface_add_vertex(world.from_world(q.x, Sea.height(q.x, q.z) + 0.04, q.z))
-	_trail.surface_end()
+			at.append(world.from_world(q.x, Sea.height(q.x, q.z) + 0.04 if fine and half > 0.7 else y, q.z))
+			uv.append(Vector2(k * half * 0.22 + float(way[1]) * 0.3, float(x[6]) * 0.17))
+		clear.append(float(way[4]) * float(x[4]) * smoothstep(KEEPS, 1.0, ago) * smoothstep(0.0, 0.1, ago + 0.06))
+	for part in 3:
+		trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _foam)
+		trail.surface_set_normal(Vector3.UP)
+		for i in clear.size():
+			for e in 2:
+				var k := part + e
+				trail.surface_set_color(Color(0.8, 0.86, 0.86, clear[i] if k == 1 or k == 2 else 0.0))
+				trail.surface_set_uv(uv[i * 4 + k])
+				trail.surface_add_vertex(at[i * 4 + k])
+		trail.surface_end()
