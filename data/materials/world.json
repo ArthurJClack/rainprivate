@@ -1,5 +1,5 @@
 {
-	"_schema": "Tiling materials. set = which texture array it lives in, layer = its place in there (the shaders in src/render/ count on it), meters = what the texture covers, density = its class in `_density` (px/m), surface = data/surfaces.json id or empty, wet = how much darker and shinier rain makes it (0..1). Files: assets/materials/<id>_c.png (color, height) and <id>_n.png (normal x, normal y, roughness, occlusion). The sets kit and prints (tools/textures/kit.py, prints.py) are for models in assets/, which say in UV2 which layer they wear: docs/systems/models.md; a print is an atlas and has no meters.",
+	"_schema": "Tiling materials. set = which texture array it lives in, layer = its place in there (the shaders in src/render/ count on it), meters = what the texture covers, density = its class in `_density` (px/m), surface = data/surfaces.json id or empty, wet = how much darker and shinier rain makes it (0..1). Files: assets/materials/<id>_c.png (color, height) and <id>_n.png (normal x, normal y, roughness, occlusion). The sets kit and prints (tools/textures/kit.py, prints.py) are for models in assets/, which say in UV2 which layer they wear: docs/systems/models.md; a print is an atlas and has no meters. The set inside (tools/textures/inside.py) is for walls and ceilings indoors, worn by data/interiors/walls.json; its color has no height but how far the paint colors it, and its normals no roughness.",
 	"_density": {"world": 256, "close": 512, "kit": 1024, "print": 0},
 	"siding": {"set": "walls", "layer": 0, "meters": 2.0, "density": "world", "surface": "", "wet": 0.2},
 	"brick": {"set": "walls", "layer": 1, "meters": 2.0, "density": "world", "surface": "", "wet": 0.5},
@@ -53,5 +53,24 @@
 	"p_signs": {"set": "prints", "layer": 4, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_screens": {"set": "prints", "layer": 5, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_letters": {"set": "prints", "layer": 6, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
-	"poured": {"set": "roads", "layer": 5, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5}
+	"poured": {"set": "roads", "layer": 5, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5},
+	"i_paint": {"set": "inside", "layer": 0, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_plaster": {"set": "inside", "layer": 1, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_damask": {"set": "inside", "layer": 2, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_floral": {"set": "inside", "layer": 3, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_stripe": {"set": "inside", "layer": 4, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_retro": {"set": "inside", "layer": 5, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_grass": {"set": "inside", "layer": 6, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_panel": {"set": "inside", "layer": 7, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_beads": {"set": "inside", "layer": 8, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_wainscot": {"set": "inside", "layer": 9, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_subway": {"set": "inside", "layer": 10, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_square": {"set": "inside", "layer": 11, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_brick": {"set": "inside", "layer": 12, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_block": {"set": "inside", "layer": 13, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_concrete": {"set": "inside", "layer": 14, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_drop": {"set": "inside", "layer": 15, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_tin": {"set": "inside", "layer": 16, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_boards": {"set": "inside", "layer": 17, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
+	"i_parquet": {"set": "inside", "layer": 18, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0}
 }
