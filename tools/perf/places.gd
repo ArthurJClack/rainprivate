@@ -12,6 +12,7 @@ const Plan := preload("res://src/interiors/plan.gd")
 ## [name, kind of place, which one, from the front door along x and z; positive z = out on the street]
 const PLACES := [["street", "grocer", 1, 0.0, 6.0], ["street2", "books", 0, 0.0, 7.0], ["grocer", "grocer", 1, 0.0, -1.2], ["books", "books", 0, 0.0, -1.2], ["bar", "bar", 0, 0.0, -1.2], ["home", "home", 3, 0.0, -1.2]]
 const OUTSIDE := {"houses": Vector3(909, 34.3, 60), "northgate": Vector3(182, 11.4, -2700), "woods": Vector3(416.6, 39.2, 100), "mill": Vector3(-57, 5.4, -1010)}
+var _blind := String(get_script().resource_path).ends_with("weigh.gd")
 const TURN := 6.0                  # s for once around
 
 
@@ -25,6 +26,7 @@ func _go() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var city := OS.get_cmdline_user_args().has("halloway")
+	RenderingServer.render_loop_enabled = not _blind
 	Game.to_play("halloway" if city else "waterfront")
 	Game.state.police.clear()
 	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
@@ -71,6 +73,9 @@ func _measure(play: Node, cmd: Cmd, yaw: float, name_: String, out: Dictionary) 
 	var ms := PackedFloat32Array()
 	var draws := 0.0
 	var tris := 0.0
+	var cpu := 0.0                     # ms the renderer needs before anything is drawn, also right where there is no graphics card
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
 	var start := Time.get_ticks_usec()
 	var last := start
 	while last - start < TURN * 1e6:
@@ -82,10 +87,11 @@ func _measure(play: Node, cmd: Cmd, yaw: float, name_: String, out: Dictionary) 
 		ms.append((now - last) / 1000.0)
 		last = now
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu()
 		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 	var n := ms.size()
 	ms.sort()
-	out[name_] = {"fps": snappedf(n / TURN, 0.1), "median_ms": snappedf(ms[n / 2], 0.01), "p99_ms": snappedf(ms[mini(n * 99 / 100, n - 1)], 0.01), "draws": roundi(draws / n), "tris": roundi(tris / n), "vram_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)}
+	out[name_] = {"fps": snappedf(n / TURN, 0.1), "median_ms": snappedf(ms[n / 2], 0.01), "p99_ms": snappedf(ms[mini(n * 99 / 100, n - 1)], 0.01), "cpu_ms": snappedf(cpu / n, 0.01), "draws": roundi(draws / n), "tris": roundi(tris / n), "vram_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)}
 	print("%s %s" % [name_, JSON.stringify(out[name_])])
 	print("    " + _heavy(play.things))
 

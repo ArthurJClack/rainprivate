@@ -28,6 +28,7 @@ const ROUGH := Vector3(45.0, 30.0, 75.0)     # and for small ones with round par
 const SPARE := 40                  # triangles it has to save, or it isn't worth another draw
 const LOOK := 16                   # kinds a frame that are asked whether they need it
 const HURRY := 4                   # kinds a frame drawn anew because one of them changed
+const SPECK := 90.0               # a model is drawn from so many times its size away at most: 5 dots on a screen 720 high
 const STEP := 8.0                  # m the eye moves until a kind is gone through again; less for small models, or one stands before a plain one
 const STALE := 5.0                 # s after which it is anyway
 const CELL := 64.0
@@ -52,6 +53,8 @@ class Kind:
 	var strays: Dictionary = {}    # numbers of those that did, or may at any time
 	var close := CLOSE             # m: where the simpler boxes begin
 	var step := STEP
+	var last := 2                      # list of the far ones, whichever look they have: every list is a draw
+	var tints: Array[Color] = []       # look -> what makes the far one look like it
 	var seen := Vector3.INF        # world: where the eye was when it was last gone through
 	var when := -99.0
 	var lamps: Array = []          # numbers of those drawn, if they shine
@@ -203,16 +206,22 @@ func _build(k: Kind) -> void:
 	else:
 		k.near = NEAR * clampf(Kit.box(model[0], model[1], 0).size.length() / 1.6, 0.5, 2.0)
 		k.step = minf(STEP, k.near.x * 0.4)
+		var of: Array = Kit.table()[model[0]][model[1]]
+		k.last = 1 if float(of[0][0][1]) < float(of[0][0][2]) * 1.4 else 2
+		k.reach = minf(k.reach, SPECK * Kit.box(model[0], model[1], 0).size.length())
 	for look in k.looks:
 		var levels := Kit.meshes(model[0], model[1], look)
 		var tall := Kit.box(model[0], model[1], look).get_longest_axis_size()
 		for lod in levels.size():
 			var level: Array = levels[lod]
 			var list: Array[MultiMesh] = []
-			var shadow := lod < (2 if tall > 1.3 else 1)      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
+			var shadow := lod < (2 if tall > 2.2 else 1)      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
 			for s: Array in level:
-				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
+				list.append(_many(s[0], k.all.size() if look * 3 + lod == k.last else worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
 			k.many.append(list)
+	if k.looks > 0:
+		for look in k.looks:
+			k.tints.append(_mean(k.many[look * 3 + 2]) / _mean(k.many[2]))
 	for look in maxi(k.looks, 1):
 		var b := Kit.box(model[0], model[1], look) if k.looks > 0 else AABB(Props._vec(k.row.box[1]) - Props._vec(k.row.box[0]) * 0.5, Props._vec(k.row.box[0]))
 		k.size = maxf(k.size, maxf(b.position.length(), b.end.length()) + b.size.length() + 0.5)
@@ -238,6 +247,18 @@ func _build(k: Kind) -> void:
 
 const JET := Vector2(1.5, 5.6)     # m, how wide and how high the water stands
 var _jets: Array[MeshInstance3D] = []
+
+
+## The color of a model as a whole, bright enough to divide by.
+static func _mean(list: Array[MultiMesh]) -> Color:
+	var sum := Color(0, 0, 0)
+	var n := 0
+	for mm: MultiMesh in list:
+		for c: Color in (mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray):
+			sum += c
+			n += 1
+	sum = sum / maxf(n, 1.0)
+	return Color(maxf(sum.r, 0.02), maxf(sum.g, 0.02), maxf(sum.b, 0.02), 1.0)
 
 
 static func _corners(meshes: Array) -> int:
@@ -503,9 +524,12 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
 		var list := 0
+		var tint := Color.WHITE
 		if k.looks > 0:
 			var off := sqrt(dx * dx + dz * dz)
-			list = _look(k, i) * 3 + (0 if off < k.near.x else (1 if off < k.near.y else 2))
+			list = _look(k, i) * 3 + (0 if off < k.near.x else 1) if off < k.near.y else k.last
+			if off >= k.near.y:
+				tint = k.tints[_look(k, i)]
 		elif k.many.size() > 1 and not known and dx * dx + dz * dz > k.close * k.close:
 			list = 1
 		var at := [list, filled[list]]
@@ -513,7 +537,7 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		filled[list] += 1
 		_lay(k, at, xf, i if known else -1)
 		for mm: MultiMesh in k.many[list]:
-			mm.set_instance_color(at[1], Color.WHITE)
+			mm.set_instance_color(at[1], tint)
 		k.slot[i] = at
 		if k.pools != null and ((not known and not _unlit(i)) or stands(i)):
 			var p: Array = props.list[i]

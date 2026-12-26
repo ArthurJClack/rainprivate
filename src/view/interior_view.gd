@@ -7,7 +7,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
-const Kit := preload("res://src/render/kit_models.gd")
+const KitRoom := preload("res://src/render/kit_room.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
@@ -32,6 +32,7 @@ var _time := 0.0
 var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, more: [{mesh, lamps, of: its row in `more` of plan.gd}, ...]}
 var _jobs: Dictionary = {}         # Room -> [task, box]
 var _since := 0.0
+var _turn := 0
 
 
 func _ready() -> void:
@@ -82,15 +83,28 @@ func _came(r: Rooms.Room) -> void:
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
 		box.room = _surfaces(_unmodeled(row.boxes)) if not by_hand else []
 		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(_unmodeled(m.boxes)))
-		for of: Dictionary in [row] + (row.get("more", []) as Array):
-			for m: Array in of.get("models", []):
-				Kit.read_(m[4], m[0], int(m[1]))
+		var colors := {}
+		for k: String in row.get("colors", {}):
+			var c: Array = row.colors[k]
+			colors[k] = Color(c[0], c[1], c[2])
+		box.shade = _surfaces(_shade(row.boxes)) if not by_hand else []
+		box.kit = [KitRoom.plan(row.get("models", []), colors)] + (row.get("more", []) as Array).map(func(m: Dictionary) -> RefCounted: return KitRoom.plan(m.get("models", []), colors))
 		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
 
 
 ## The boxes that aren't drawn as a model (those have a sixth entry).
 static func _unmodeled(boxes: Array) -> Array:
 	return boxes.filter(func(b: Array) -> bool: return b.size() < 6)
+
+
+## The bigger ones of those that are: they throw the shadow, a little smaller than they are, so that it doesn't fall on the model.
+static func _shade(boxes: Array) -> Array:
+	var out: Array = []
+	for b: Array in boxes:
+		var size: Array = b[1]
+		if b.size() >= 6 and b[0] != "glass" and float(size[0]) + float(size[1]) + float(size[2]) > 0.7:
+			out.append(["paint", size.map(func(x: float) -> float: return maxf(x - 0.05, 0.01)), b[2], b[3], 0.0])
+	return out
 
 
 func _went(r: Rooms.Room) -> void:
@@ -155,14 +169,19 @@ func _process(delta: float) -> void:
 				var part := _mesh(box.more[k])
 				part.visible = false
 				n.add_child(part)
-				_furnish(part, r.row, r.row.more[k])
+				(box.kit[k + 1] as KitRoom).hang(part)
 				more.append({"mesh": part, "lamps": [], "of": r.row.more[k]})
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
-			_furnish(n, r.row, r.row)
+			(box.kit[0] as KitRoom).hang(n)
+			if not (box.shade as Array).is_empty():
+				var shade := _mesh(box.shade)
+				shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				shade.visibility_range_end = 14.0
+				n.add_child(shade)
 			add_child(n)
-			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more}
+			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more, "kit": box.kit}
 			_stand(r)
 			break                      # one a frame
 	_time += delta
@@ -170,25 +189,12 @@ func _process(delta: float) -> void:
 		for r: Rooms.Room in _shown:
 			if r.kind == "plan":
 				_guarded(r, delta)
+	_furnish()
 	_since += delta
 	if _since > 0.2:
 		_since = 0.0
 		_by_hand()
 		_light()
-
-
-## The models of a room, or of one floor of it (`of`).
-func _furnish(n: Node3D, row: Dictionary, of: Dictionary) -> void:
-	var colors := {}
-	for k: String in row.get("colors", {}):
-		var c: Array = row.colors[k]
-		colors[k] = Color(c[0], c[1], c[2])
-	for m: Array in of.get("models", []):
-		# A mug is simple from across the room and gone from across the street; a bookcase is not.
-		var big := Kit.box(m[4], m[0], int(m[1])).size.length() * float(m[5])
-		var piece := Kit.node(m[4], m[0], int(m[1]), colors, false, Vector2(6, 15) * clampf(big / 2.0, 0.35, 1.1), 8.0 + big * 20.0, big > 0.7)
-		piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])).scaled(Vector3.ONE * float(m[5])), Vector3(m[2][0], m[2][1], m[2][2]))
-		n.add_child(piece)
 
 
 ## m from the outside of a room, 0 = in it.
@@ -197,6 +203,20 @@ static func _off(r: Rooms.Room, eye: Vector3) -> float:
 	var size: Array = r.row.size
 	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
 	return o.length()
+
+
+## The furniture of one room a frame looks where we are.
+func _furnish() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if _shown.is_empty() or cam == null:
+		return
+	_turn = (_turn + 1) % _shown.size()
+	var here: Dictionary = _shown.values()[_turn]
+	var eye: Vector3 = (here.node as Node3D).global_transform.affine_inverse() * cam.global_position
+	(here.kit[0] as KitRoom).look(eye)
+	for k in (here.more as Array).size():
+		if (here.more[k].mesh as Node3D).visible:
+			(here.kit[k + 1] as KitRoom).look(eye)
 
 
 func _by_hand() -> void:
