@@ -1,0 +1,142 @@
+extends Node
+## The storm drains under some avenues (places.json `sewers`, worked out by src/bake/sewers.gd): one long tunnel each, with a
+## manhole in every block and a chamber under every crossing. The same on every machine; nothing about them is sent or saved.
+## How high the water runs follows from how wet the streets are. Looks: src/view/sewer_view.gd. docs/systems/sewers.md
+
+const Origin := preload("res://src/world/origin.gd")
+const Underfoot := preload("res://src/world/underfoot.gd")
+const DEEP := 3.5                  # m from the street down to the walkways
+const HALF := 1.6                  # m from the middle to a wall
+const HIGH := 2.3                  # m over the walkways, in the middle
+const SPRING := 1.45               # m up where the wall turns into the vault
+const GUTTER := 0.62               # m half the channel
+const LOW := 0.34                  # m the channel is lower than the walkways
+const WALL := 0.2
+const STUB := 2.0                  # m half a chamber is long
+const ARM := 4.4                   # m from the middle to the bars in a chamber's arms
+const LAMPS := 21.0                # m from lamp to lamp
+const PIECE := 40.0                # m a view piece is long
+
+static var hold := NAN             # tests and pictures: how full the streets' puddles are taken to be, 0 to 1
+
+var world: Origin
+var list: Array = []               # rows of places.json: name, x, y (the walkway), street (its height), stops [[z, name], ...], lids [[z, side], ...]
+var _bodies: Array[StaticBody3D] = []
+
+
+func setup(p_world: Origin, rows: Array) -> void:
+	world = p_world
+	list = rows
+
+
+func _ready() -> void:
+	for r: Dictionary in list:
+		var b := StaticBody3D.new()
+		b.collision_layer = 1
+		b.collision_mask = 0
+		b.set_meta(&"material", "concrete")
+		b.set_meta(&"surface", "concrete")
+		for x: Array in solids(r):
+			var c := CollisionShape3D.new()
+			var s := BoxShape3D.new()
+			s.size = x[0]
+			c.shape = s
+			c.position = x[1]
+			b.add_child(c)
+		_bodies.append(b)
+		world.add_child(b)
+	_place()
+	world.shifted.connect(func(_by: Vector3) -> void: _place())
+
+
+func _place() -> void:
+	for i in list.size():
+		_bodies[i].position = world.from_world(float(list[i].x), float(list[i].y), mid(list[i]))
+
+
+static func z0(r: Dictionary) -> float:
+	return float(r.stops[0][0]) - STUB
+
+
+static func z1(r: Dictionary) -> float:
+	return float(r.stops[-1][0]) + STUB
+
+
+static func mid(r: Dictionary) -> float:
+	return (z0(r) + z1(r)) * 0.5
+
+
+## [size, place] of everything one can run into, from the middle of the tunnel at the height of its walkways.
+static func solids(r: Dictionary) -> Array:
+	var out: Array = []
+	var o := mid(r)
+	var span := func(a: float, b: float, x0: float, x1: float, y0: float, y1: float) -> void:
+		out.append([Vector3(x1 - x0, y1 - y0, b - a), Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (a + b) * 0.5 - o)])
+	var stops: Array = r.stops
+	for k in stops.size():
+		var z := float(stops[k][0])
+		var parts: Array = [[z - STUB, z + STUB, true]]
+		if k > 0:
+			# Long boxes make bad neighbors for small feet: pieces of a hundred meters.
+			var a := float(stops[k - 1][0]) + STUB
+			var n := ceili((z - STUB - a) / 100.0)
+			for i in n:
+				parts.append([lerpf(a, z - STUB, float(i) / n), lerpf(a, z - STUB, float(i + 1) / n), false])
+		for p: Array in parts:
+			var wide := ARM if p[2] else HALF
+			span.call(p[0], p[1], -GUTTER, GUTTER, -LOW - 0.2, -LOW)
+			span.call(p[0], p[1], -wide - WALL, wide + WALL, HIGH, HIGH + 0.25)
+			for side: float in [-1.0, 1.0]:
+				span.call(p[0], p[1], minf(side * GUTTER, side * wide), maxf(side * GUTTER, side * wide), -LOW - 0.2, 0.0)
+				span.call(p[0], p[1], minf(side * wide, side * (wide + WALL)), maxf(side * wide, side * (wide + WALL)), -LOW - 0.2, HIGH)
+				if p[2]:
+					for end: float in [-1.0, 1.0]:
+						span.call(z + end * STUB - WALL * 0.5, z + end * STUB + WALL * 0.5, minf(side * HALF, side * ARM), maxf(side * HALF, side * ARM), -0.1, HIGH)
+	for end: float in [z0(r), z1(r)]:
+		span.call(end - WALL * 0.5, end + WALL * 0.5, -HALF, HALF, -LOW - 0.2, HIGH)
+	return out
+
+
+## Which one somebody stands in, -1 = none. World coordinates, feet or eyes.
+func at(p: Vector3) -> int:
+	for i in list.size():
+		var r: Dictionary = list[i]
+		if p.y > float(r.y) - 0.7 and p.y < float(r.y) + HIGH + 0.2 and absf(p.x - float(r.x)) < ARM and p.z > z0(r) and p.z < z1(r):
+			return i
+	return -1
+
+
+## The manhole within `reach` of a point on the street: [row, number of the lid], [] = none.
+func lid(p: Vector3, reach: float) -> Array:
+	for i in list.size():
+		var r: Dictionary = list[i]
+		if absf(p.x - float(r.x)) > reach + HALF:
+			continue
+		for k in (r.lids as Array).size():
+			if hole(r, k).distance_to(Vector3(p.x, float(r.street), p.z)) < reach:
+				return [i, k]
+	return []
+
+
+## The middle of a manhole, on the street.
+static func hole(r: Dictionary, k: int) -> Vector3:
+	return Vector3(float(r.x) + float(r.lids[k][1]) * (HALF - 0.45), float(r.street), float(r.lids[k][0]))
+
+
+## m the water stands over the bottom of the channel: a trickle, or up to the walkways and over them after hours of rain.
+static func depth() -> float:
+	return lerpf(0.07, LOW + 0.05, smoothstep(0.25, 1.0, Underfoot.pools if is_nan(hold) else hold))
+
+
+## Is this lamp one that still works? Every machine says the same.
+static func burns(r: Dictionary, k: int) -> bool:
+	return posmod(hash([int(float(r.x) * 10.0), k]), 10) < 6
+
+
+## The chamber closest to a point: its number in `stops`.
+static func stop(r: Dictionary, z: float) -> int:
+	var best := 0
+	for k in (r.stops as Array).size():
+		if absf(float(r.stops[k][0]) - z) < absf(float(r.stops[best][0]) - z):
+			best = k
+	return best

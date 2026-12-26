@@ -11,6 +11,7 @@ const Roads := preload("res://src/bake/road_bake.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Buildings := preload("res://src/bake/buildings.gd")
+const SewerBake := preload("res://src/bake/sewers.gd")
 const Waterfront := preload("res://src/bake/waterfront.gd")
 const City := preload("res://src/bake/city.gd")
 const TestRoad := preload("res://src/bake/test_road.gd")
@@ -18,7 +19,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 98
+const VERSION := 100
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "northgate", "stadiums", "port", "hollow_hill", "lakeshore", "greenvale"]
 ## map -> its layout file, or the script that makes it up
@@ -113,6 +114,7 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 	Terrain.prepare()
 	if not src.parcels.is_empty():
 		src.holes = Buildings.holes(src)
+		SewerBake.lay(src)
 	var grid := Grid.new(src)
 	stage = "LAYING ROADS"
 	progress = 0.3
