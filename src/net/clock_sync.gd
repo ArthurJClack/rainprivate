@@ -1,18 +1,26 @@
 extends RefCounted
 ## Keeps a client's Clock on the host's tick, and measures the connection.
-## Pings go out twice a second. The offset comes from the quickest of the last few round trips, because a quick one
-## spent the least time waiting somewhere. Small errors are worked off by running up to 5% fast or slow; big ones jump.
+## Pings go out twice a second. The host answered some time between our asking and its answer getting here, so every round
+## trip says how early and how late its clock can be; what the last few agree on is a far smaller window than any of them.
+## A host that stutters loses ticks for good. Then an old trip and a new one can't both be right, and the old ones go.
+## Small errors are worked off by running up to 5% fast or slow, bigger ones up to 40%: a second of traffic that takes
+## its time instead of all of it hopping back. Only what is hopelessly off jumps.
 
 const EVERY := 0.5
 const KEEP := 12
-const JUMP := 15.0                 # ticks off before it jumps
+const JUMP := 40.0                 # ticks off before it jumps
+const CALM := 1.5                  # ticks off that nobody notices
 
 var rtt := 0.0                     # s, smoothed
 var jitter := 0.0                  # s, how much round trips vary
 var error := 0.0                   # ticks this machine is behind the host
 var synced := false
 var _next := 0.0
-var _trips: Array = []             # [rtt, host tick minus local seconds * 30]
+var _glide := 0.0                  # host_tick() minus local seconds * 30
+var _glid := 0.0                   # when that was
+var _gliding := false
+var _met := false                  # one answer came
+var _trips: Array = []             # [least, most] the host's tick minus local seconds * 30 can be
 
 
 static func now() -> float:
@@ -31,36 +39,57 @@ func due() -> bool:
 func pong(sent: float, host_tick: float) -> void:
 	var t := now()
 	var trip := maxf(t - sent, 0.0)
-	_trips.append([trip, host_tick + trip * 0.5 * Clock.TICK_HZ - t * Clock.TICK_HZ])
+	var least := host_tick - t * Clock.TICK_HZ
+	var most := least + trip * Clock.TICK_HZ
+	for i in range(_trips.size() - 1, -1, -1):
+		if float(_trips[i][0]) > most or float(_trips[i][1]) < least:
+			_trips = _trips.slice(i + 1)       # its clock isn't the one it was then
+			break
+	_trips.append([least, most])
 	if _trips.size() > KEEP:
 		_trips.pop_front()
-	if _trips.size() == 1:
+	if not _met:
 		rtt = trip
+		_met = true
 	jitter = lerpf(jitter, absf(trip - rtt), 0.2)
 	rtt = lerpf(rtt, trip, 0.2)
 
 
-## The host's tick right now, with its fraction. Our own until the first answer.
-func host_tick() -> float:
+## What the last few trips make the host's tick right now, with its fraction. Our own until the first answer.
+func best() -> float:
 	if _trips.is_empty():
 		return Clock.tick_count + Clock.alpha()
-	var best: Array = _trips[0]
+	var least := -INF
+	var most := INF
 	for t: Array in _trips:
-		if float(t[0]) <= float(best[0]):
-			best = t
-	return float(best[1]) + now() * Clock.TICK_HZ
+		least = maxf(least, t[0])
+		most = minf(most, t[1])
+	return (least + most) * 0.5 + now() * Clock.TICK_HZ
+
+
+## The same for whatever is drawn or steered by it: every trip moves the best guess a little, and this one glides after it.
+func host_tick() -> float:
+	var t := now()
+	var to := best() - t * Clock.TICK_HZ
+	if _trips.is_empty() or not _gliding:
+		_gliding = not _trips.is_empty()
+		_glide = to
+	else:
+		_glide = lerpf(_glide, to, 1.0 - exp(-(t - _glid) * (0.7 if absf(to - _glide) < CALM else 4.0)))
+	_glid = t
+	return _glide + t * Clock.TICK_HZ
 
 
 ## Every frame on a client.
 func steer() -> void:
-	if _trips.size() < 3:
+	if not synced and _trips.size() < 3:
 		return
-	error = host_tick() - (Clock.tick_count + Clock.alpha())
+	error = best() - (Clock.tick_count + Clock.alpha())
 	if absf(error) > JUMP or not synced:
 		Clock.jump(roundi(error))
 		Clock.rate = 1.0
 	else:
-		Clock.rate = clampf(1.0 + error * 0.03, 0.95, 1.05)
+		Clock.rate = 1.0 + clampf(error * 0.03, -0.05, 0.05) + clampf((absf(error) - CALM) * 0.05, 0.0, 0.35) * signf(error)
 	synced = true
 
 
