@@ -550,7 +550,7 @@ func near(b: Body) -> int:
 	var best := 0
 	var least := REACH
 	for i in (r.row.loot as Array).size():
-		if s.taken & (1 << i) == 0:
+		if s.taken & (1 << i) == 0 and r.row.loot[i][3] != "stash":      # that one is src/crime/strongbox.gd's
 			var d := _off(_spot(r, i), b)
 			if d < least:
 				least = d
@@ -661,6 +661,8 @@ func _go_on(peer: int) -> void:
 		if is_store(s.room):
 			vault.leave(vault.of_room[s.room], "search")
 		_found(peer, s, row)
+		if is_store(s.room) and vault.strong != null:
+			vault.strong.searched(peer, vault.of_room[s.room], i)
 	_say(s)
 
 

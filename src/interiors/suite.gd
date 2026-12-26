@@ -221,7 +221,7 @@ func furnish() -> void:
 		var had := _marks()
 		for tries in 4:                # all of it, less, only along the walls, next to nothing
 			_fill(c, _kits.rooms[c.name], tries)
-			if _open(c, int(had.solids)):
+			if _open(c, int(had.solids), int(had.loot)):
 				break
 			_back_to(had)
 
@@ -451,8 +451,8 @@ static func _nearest(m: Dictionary, far: PackedInt32Array, x: float, z: float, r
 	return best
 
 
-## From door to door, and to every desk.
-func _open(c: Dictionary, from: int) -> bool:
+## From door to door, to every desk, and to whatever can be taken in there (from number `loot` on).
+func _open(c: Dictionary, from: int, loot: int) -> bool:
 	var r: Array = c.r
 	var m := _grid(r, from, SHOULDER)
 	var ends: Array = []
@@ -471,6 +471,9 @@ func _open(c: Dictionary, from: int) -> bool:
 			return false
 	for s: Array in seats:
 		if float(s[0]) > float(r[0]) and float(s[0]) < float(r[1]) and float(s[1]) < float(r[2]) and float(s[1]) > float(r[3]) and _nearest(m, far, float(s[0]) * _p._m, float(s[1]), 0.75) < 0:
+			return false
+	for l: Array in (_p._out.loot as Array).slice(loot):
+		if _nearest(m, far, float(l[0]), float(l[2]), 0.9) < 0:
 			return false
 	return true
 

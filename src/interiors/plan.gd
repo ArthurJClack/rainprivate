@@ -648,7 +648,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 			_out.shelves.append([snappedf((u + at.x) * _m, 0.01), snappedf(at.y, 0.01), snappedf(z + at.z, 0.01), (u + out.x) * _m, z + out.z])
 	for l: Array in row.get("loot", []):
 		var at := b * Vector3(l[0], l[1], l[2])
-		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]] + ([snappedf(turn * (_m if swap else 1.0), 0.001)] if l[3] == "safe" else []))
+		_out.loot.append([snappedf((u + at.x) * _m, 0.01), l[1], snappedf(z + at.z, 0.01), l[3]] + ([snappedf(turn * (_m if swap else 1.0), 0.001)] if l[3] in ["safe", "stash"] else []))
 	for k: String in ["sit", "sleep"] if _out.kind == "home" else (["sleep"] if _out.kind in ["hospital", "jail"] else []):
 		if row.has(k):
 			var at := b * Vector3(row[k][0], 0.0, row[k][1])
@@ -1392,6 +1392,8 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 		for b: Array in up[k]:
 			var i := 1 if k == "solids" else 2
 			b[i] = [b[i][0], float(b[i][1]) + lift, b[i][2]]        # a new one: a box and its solid share theirs
+	var art: Array = (_out.loot + up.loot).filter(func(l: Array) -> bool: return l[3] == "stash")      # one a house
+	up.loot = (up.loot as Array).filter(func(l: Array) -> bool: return l[3] != "stash" or l == art[0])
 	for k: String in ["lights", "loot"]:
 		for b: Array in up[k]:
 			b[1] = snappedf(float(b[1]) + lift, 0.001)

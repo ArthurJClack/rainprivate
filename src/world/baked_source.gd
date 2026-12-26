@@ -31,7 +31,10 @@ func build(coord: Vector2i, detail: int) -> Variant:
 	if d == null:
 		return null
 	var made: Array = []
-	for p: Dictionary in (Fewer.full(d.parts) if detail == FULL else Fewer.low(d.parts)):
+	# Without a screen (the world server, tests) there is nobody to see them, and that renderer's list of meshes falls apart
+	# when two threads add to it.
+	var seen := DisplayServer.get_name() != "headless"
+	for p: Dictionary in (Fewer.full(d.parts) if detail == FULL else Fewer.low(d.parts)) if seen else []:
 		var mesh := Merge.mesh_of(p)
 		for i in mesh.get_surface_count():
 			mesh.surface_set_material(i, Mats.named(mesh.surface_get_name(i)))

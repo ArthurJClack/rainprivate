@@ -8,6 +8,7 @@
 		"wires": "Wires",
 		"alarm": "Alarm",
 		"code": "Alarm code",
+		"box": "Office safe",
 		"camera": "Camera",
 		"recorder": "Recorder",
 		"guard": "Guard"

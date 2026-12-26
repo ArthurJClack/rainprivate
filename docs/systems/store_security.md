@@ -46,4 +46,17 @@ In the hills the alley lies up to a storey over or under the street. `Buildings.
 
 Glass cases and what lies in them: docs/systems/jewelers.md.
 
+## The manager's own safe
+`src/crime/strongbox.gd` (part `strongbox`), `src/view/strongbox_view.gd`, `data/crime/strongbox.json`. Test: `strongbox` (parts: `-- only where feel note told
+drill books again guest`). Pictures: `res://tools/shots/strongbox.tscn`.
+
+- **Where**: the piece `picture` in the rooms `office` and `boss` (data/interiors/kits.json) becomes a `stash` among the loot of the plan, one a house, so any shop with
+  an office upstairs, in the basement or behind the back room has one. Behind one picture in five there is only a wall.
+- **The numbers**: on a note in one of the desks or cabinets of the house (search them at night), out of the mouth of whoever works at a desk up there (E, threaten), or by
+  feel: three numbers with the needle of the other safes. They stay in the Jotter. A drill needs 16 s and is heard. No wires, no time lock.
+- **What is in it**: money that is in nobody's books, up to two things for a fence or pawn shop, and sometimes their other books. It follows from the address and how often it
+  was filled again, so the network only hears what changed. What pockets don't hold stays in there.
+- **Their other books**: nobody calls the police about a safe with those in it. Instead the manager writes after 9 to 20 hours and pays four times, every other day.
+- After six days it hangs there as before, filled, with new numbers.
+
 **Not yet**: shops that are open all night (nobody covers 24 hours), an alarm in the corner store.

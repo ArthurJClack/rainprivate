@@ -136,5 +136,9 @@
 	"cards_broke": ["That's me done.", "I'm cleaned out.", "Goodnight, everybody. Goodnight, wallet."],
 	"cards_caught": ["What's that in your sleeve?", "Hey! Show me your hands!", "That card was gone already!", "Cheat! We've got a cheat here!"],
 	"put_away": ["Put that thing away or leave.", "No guns in here. Out.", "Easy. Put it away."],
+	"box_numbers": ["Behind the picture! {numbers}! Take it!", "It's {numbers}. It's not even my money.", "{numbers}, okay? {numbers}. Please."],
+	"box_books": ["I know what you took from behind the picture at {shop}. Keep those books shut and there is {sum} in it, every other day. For a while.", "You have something of mine from {shop}. No police, for both our sakes. {sum} every other day, and nobody ever reads it."],
+	"box_pays": ["{sum}. Keep them shut.", "Sent. We never talked."],
+	"box_last": ["That was the last {sum}. The books are out of date by now, and so are you.", "Last one. New books, new numbers, new lock."],
 	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."]
 }

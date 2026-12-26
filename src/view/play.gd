@@ -75,6 +75,7 @@ const CargoView := preload("res://src/view/cargo_view.gd")
 const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
+const StrongboxView := preload("res://src/view/strongbox_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
@@ -234,6 +235,7 @@ var _grabs := 0.0                  # s the button was held over a musician's cas
 var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
+var strongbox: Node = null         # little safes behind pictures
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
@@ -568,6 +570,11 @@ func _ready() -> void:
 		glass.cases = cases
 		glass.guns = guns
 		world.add_child(glass)
+		var art := StrongboxView.new()
+		art.world = world
+		art.strongbox = strongbox
+		art.guns = guns
+		world.add_child(art)
 	if dye != null:
 		var smoke := DyeView.new()
 		smoke.world = world

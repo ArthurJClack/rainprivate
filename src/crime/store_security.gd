@@ -38,7 +38,7 @@ const GUARD_GUN := "harbor_9"
 const NEAR := 45.0                 # m from a player within which a shop is looked after
 
 enum S { SHUT, OPEN, BLOWN }
-enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, JAIL, SHELF = 8 }        # what near() says: 8 and up are shelves
+enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, JAIL, BOX, SHELF = 8 }        # what near() says: 8 and up are shelves
 
 signal noted(text: String)                      # our own player
 signal beeped(i: int)                           # every machine: the gate at its door
@@ -96,6 +96,7 @@ var liquids: Node = null
 var loads: Node = null
 var tempers: Node = null
 var dye: Node = null               # src/economy/dye.gd
+var strong: Node = null            # src/crime/strongbox.gd: the little safe behind a picture
 var cases: Node = null             # src/crime/cases.gd: glass cases
 var jail: Node = null              # src/pop/jail.gd: the desk in the jail
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
@@ -474,6 +475,8 @@ func near(b: Body, p: Place) -> int:
 	var pot: int = cards.near(b, p) if cards != null else 0
 	if pot != 0:
 		return pot
+	if strong != null and not theirs and strong.near(b, p):
+		return What.BOX
 	var best := 0
 	var least := 1.15
 	var list: Array = p.room.row.get("shelves", _none)
@@ -496,6 +499,7 @@ func handle(p: Place, w: int) -> Vector3:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
 		What.JAIL: return jail.where(players.mine())
+		What.BOX: return strong.where(p)
 		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.where(p)
@@ -525,6 +529,7 @@ func word(b: Body, p: Place, w: int) -> String:
 		What.WIRES: return "CUT THE ALARM AND PHONE WIRES"
 		What.BOOKS: return firms.word(b, p)
 		What.JAIL: return jail.word(b)
+		What.BOX: return strong.word(p)
 		What.PAY:
 			var owed := 0
 			for x: Array in basket:
@@ -557,6 +562,8 @@ func more() -> Array:
 	if b == null or String(busy[0]) != "" or not mine.is_empty():
 		return []
 	var n := int(holdup.near(b))
+	if n != 0 and (n - 1) % Holdup.WHATS == What.BOX:
+		return strong.more(b, all[(n - 1) / Holdup.WHATS])
 	if n == 0 or (n - 1) % Holdup.WHATS != What.SAFE:
 		return []
 	var p := all[(n - 1) / Holdup.WHATS]
@@ -606,6 +613,7 @@ func use(b: Body, p: Place, w: int) -> void:
 		What.PAY: _pay(peer, p)
 		What.BOOKS: firms.use(peer, b, p)
 		What.JAIL: jail.use(peer, b, p)
+		What.BOX: strong.use(peer, b, p)
 		What.SAFE: _at_safe(peer, p, b)
 		_: _grab(peer, p, w - What.SHELF, b)
 
@@ -632,6 +640,9 @@ func _asked(peer: int, x: Variant) -> void:
 	if not x is String or b == null or b.health <= 0.0:
 		return
 	var n := int(holdup.near(b))
+	if n != 0 and (n - 1) % Holdup.WHATS == What.BOX:
+		strong.ask(peer, b, all[(n - 1) / Holdup.WHATS], String(x))
+		return
 	if n == 0 or (n - 1) % Holdup.WHATS != What.SAFE:
 		return
 	var p := all[(n - 1) / Holdup.WHATS]
@@ -799,9 +810,9 @@ func _blow(p: Place) -> void:
 # ---------------------------------------------------------------------------------------------------------------- the needle
 ## A pin of a lock or a number of a dial: hold, let go on the green.
 func _begin(peer: int, p: Place, what: String, leaf: int) -> void:
-	var row := p.row if what == "door" else p.safe_row
-	var k := p.got if what == "safe" else int((_state.get_or_add("pins", {}) as Dictionary).get("%d %d" % [peer, leaf], 0))
-	var n := int(p.row.pins) if what == "door" else int(p.safe_row.dial)
+	var row: Dictionary = p.row if what == "door" else (strong.table() if what == "box" else p.safe_row)
+	var k: int = p.got if what == "safe" else int(strong.box(p).got) if what == "box" else int((_state.get_or_add("pins", {}) as Dictionary).get("%d %d" % [peer, leaf], 0))
+	var n := int(p.row.pins) if what == "door" else int(row.dial)
 	var wide := float(row.wide)
 	var b: Body = players.bodies[peer]
 	_dials[peer] = {"what": what, "i": p.i, "k": k, "n": n, "leaf": leaf, "s": float(row.s), "wide": wide, "mid": Rules.green(p.id, "%s%d" % [what, leaf], k, wide), "loose": false, "t": 0.0, "from": b.at()}
@@ -868,6 +879,8 @@ func _let_go(peer: int, x: Variant) -> void:
 		elif not close:
 			p.got = maxi(p.got - int(p.safe_row.slip), 0)
 			note(peer, "LOST IT" if p.got == 0 else "TOO FAR. BACK TO NUMBER %d" % (p.got + 1))
+	elif d.what == "box":
+		strong.turned(peer, p, hit, close)
 	else:
 		var key := "%d %d" % [peer, int(d.leaf)]
 		var pins: Dictionary = _state.pins
@@ -1153,6 +1166,16 @@ func learn(peer: int, p: Place, what: String, says: String) -> bool:
 	return true
 
 
+## That isn't so any more, whoever knew it.
+func forget(p: Place, what: String) -> void:
+	for key: String in _state.know:
+		if (_state.know[key] as Dictionary).has(p.id):
+			_state.know[key][p.id].erase(what)
+	for peer: int in players.bodies:
+		if _known(peer).has(p.id) and (peer == Net.my_peer() or Net.is_ready(peer)):
+			Net.calls.send(&"vault_know", {p.id: _known(peer)[p.id]}, peer)
+
+
 ## What one can learn of a place by looking: {what: [where, the note]}.
 func sights(p: Place) -> Dictionary:
 	var r := p.room
@@ -1261,6 +1284,10 @@ func _opened(door: int, _on: bool) -> void:
 
 ## Somebody who works there and is scared enough gives it away.
 func _said(peer: int, l: Life, what: String) -> void:
+	if what == "threaten" and strong != null and not l.nook.is_empty() and int(l.nook[1]) >= Residents.DESKS and (l.gesture == Residents.HANDS or minds.busy.has(l)):
+		for p in all:
+			if p.room.door == int(l.nook[0]) and strong.asked(peer, l, p):
+				return
 	if what != "threaten" or l.nook.is_empty() or int(l.nook[1]) >= 0 or l.gesture != Residents.HANDS and not minds.busy.has(l):
 		return
 	for p in all:
