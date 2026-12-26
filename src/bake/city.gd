@@ -753,14 +753,15 @@ func _ramp(on: int, target: int, f: Dictionary, s_at: float, side: float, out: b
 		at.y = lerpf(y0, b.y, smoothstep(0.0, 1.0, clampf(t * 1.07, 0.0, 1.0)) * 0.4 + clampf(t * 1.07, 0.0, 1.0) * 0.6)
 		pts.append(at)
 	if x.has("under"):                 # high over the streets it crosses, and down in the last third
+		var first := SHAPE.size() - 1      # up to there it is one deck with the freeway, and as high
 		var far := 0.0
-		for k in range(1, pts.size()):
+		for k in range(first + 1, pts.size()):
 			far += _flat(pts[k] - pts[k - 1]).length()
 		var gone := 0.0
-		for k in range(1, pts.size()):
+		for k in range(first + 1, pts.size()):
 			gone += _flat(pts[k] - pts[k - 1]).length()
 			var t := gone / far
-			pts[k].y = lerpf(a.y, b.y + 6.6, t / 0.64) if t < 0.64 else b.y + 6.6 * (1.0 - lerpf((t - 0.64) / 0.36, smoothstep(0.64, 1.0, t), 0.6))
+			pts[k].y = lerpf(y0, b.y + 6.6, t / 0.64) if t < 0.64 else b.y + 6.6 * (1.0 - lerpf((t - 0.64) / 0.36, smoothstep(0.64, 1.0, t), 0.6))
 	pts[pts.size() - 1] = b
 	for k in range(1, pts.size()):         # nothing is planted where it meets the street
 		for i in 5:
