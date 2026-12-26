@@ -1,0 +1,9 @@
+{
+	"_schema": "Lineup (src/phone/apps/lineup/app.gd): the street races of data/races/courses.json. kinds = words for a race that isn't laps; now, empty = whether somebody waits at the line; pinks = a line for races one can put one's own car on.",
+	"about": "Drive up behind the line, engine on, facing down the road. Cash only. Nobody calls it off for the police.",
+	"none": "No races around here.",
+	"kinds": {"sprint": "Sprint", "duel": "One on one"},
+	"now": "Cars waiting",
+	"empty": "Nobody yet",
+	"pinks": "Come in a car that is yours and you can race for the keys."
+}

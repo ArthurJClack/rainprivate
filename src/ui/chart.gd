@@ -72,6 +72,12 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 					var a: Vector2 = up * float(q[0]) * k
 					var b: Vector2 = side * float(q[1]) * k
 					c.draw_colored_polygon(PackedVector2Array([p + a, p + a * 0.45 + b, p - a * 0.45 + b, p - a, p - a * 0.45 - b, p + a * 0.45 - b]), q[2])
+			"race":                        # a checkered flag
+				c.draw_circle(p, 7.4 * k, Color(0.02, 0.03, 0.03))
+				c.draw_circle(p, 6.4 * k, col)
+				for i in 9:
+					if i % 2 == 0:
+						c.draw_rect(Rect2(p + Vector2(i % 3 - 1.5, i / 3 - 1.5) * 2.7 * k, Vector2(2.7, 2.7) * k), Color(0.02, 0.03, 0.03))
 			"gas":                         # a pump, or a charger
 				c.draw_rect(Rect2(p - Vector2(4.8, 6.2) * k, Vector2(9.6, 12.4) * k), Color(0.02, 0.03, 0.03))
 				c.draw_rect(Rect2(p - Vector2(3.4, 4.8) * k, Vector2(6.8, 9.6) * k), col)

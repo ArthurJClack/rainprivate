@@ -26,3 +26,5 @@ the streamer emit directly.
 | `van_robbed` | the armored truck, who opened its back (person id), whether it was blown; host only | src/economy/rounds.gd |
 | `store_found` | the shop's id, what was found ([till, safe, shelf, wires, search]), whether it is on tape; host only | src/crime/store_security.gd |
 | `police_checked` | the player's peer number, agency, what for (long_gun, disorder, brawl, fight, self_defense, gun_out), fine in $; host only | src/pop/social.gd |
+| `race_started` | the race's id (data/races/courses.json), how (pot, pinks, alone), how many cars; host only | nothing yet |
+| `race_ended` | the player (person id), the race's id, place, s it took, $ won; host only, once for each player who gets there | nothing yet |
