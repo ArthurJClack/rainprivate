@@ -68,6 +68,8 @@ func _pick(group: String) -> Dictionary:
 
 
 func _put(row: Dictionary, at: Vector3, turn: float) -> void:
+	if row.has("radio"):               # src/view/car_radio.gd plays it
+		_out.radio = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
 	var b := Basis(Vector3.UP, turn)
 	var swap := absf(sin(turn)) > 0.7
 	for x: Array in row.boxes:

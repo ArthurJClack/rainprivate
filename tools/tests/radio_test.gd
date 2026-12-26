@@ -2,6 +2,8 @@ extends "res://tools/tests/car_life_test.gd"
 ## The car radio (docs/systems/radio.md): the stations and their songs, everybody on the same second, the dial, what leaks out
 ## of other cars, and the news.
 
+const Plan := preload("res://src/interiors/plan.gd")
+const Rooms := preload("res://src/crime/rooms.gd")
 const CarRadio := preload("res://src/view/car_radio.gd")
 
 
@@ -30,11 +32,31 @@ func _begin() -> void:
 	_clear()
 	await _dial()
 	await _street()
+	await _shelves()
 	note("car radio %.3f ms a frame, %.3f at most" % [Cost.avg(&"car_radio"), Cost.peak(&"car_radio")])
 	check(Cost.avg(&"car_radio") < 0.15, "it costs next to nothing")
 	Game.to_menu()
 	await get_tree().process_frame
 	done("RADIO")
+
+
+## Whoever stands in a shop with a radio hears it, and nobody across the street does.
+func _shelves() -> void:
+	var rooms: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.make(r.of).has("radio"))
+	note("%d of %d rooms have a radio" % [rooms.size(), play.interiors.all.size()])
+	check(rooms.size() > 0, "there are radios on shelves")
+	if rooms.is_empty():
+		return
+	var it: Rooms.Room = rooms[0]
+	me.put(it.at + Basis(Vector3.UP, it.yaw) * Vector3(0, 0.1, 1.2))
+	await _until(func() -> bool: return play.interiors.live.has(it), 20.0)
+	play.residents.open[it.door] = true
+	Clock.game_s = floorf(Clock.game_s / Days.DAY) * Days.DAY + 19.0 * Days.H
+	await _until(func() -> bool: return play.car_radio.shop != null, 5.0)
+	check(play.car_radio.shop != null and CarRadio.plays(play.car_radio.shop) != CarRadio.OFF, "one of them plays (%s, %s, in there %s, lit %s, %.1f m)" % [it.row.get("kind", ""), it.of.use, play.interiors.live.has(it), play.interiors.lit(it), (it.spot(it.row.get("radio", [0, 0, 0])) as Vector3).distance_to(me.at())])
+	me.put(it.at + Basis(Vector3.UP, it.yaw) * Vector3(0, 0.1, 60.0))
+	await _until(func() -> bool: return play.car_radio.shop != it, 5.0)
+	check(play.car_radio.shop != it, "but not down the street")
 
 
 func _stations() -> void:
@@ -51,6 +73,9 @@ func _stations() -> void:
 		check(Models.ids().has(m), "%s is a car" % m)
 		for l: String in likes[m]:
 			check(seen.has(l), "%s: there is a station %s" % [m, l])
+	var shelf: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/decor.json")).wall.radio_shelf
+	for k: String in shelf.kinds:
+		check(not (CarRadio.table().rooms.get(k, []) as Array).is_empty() and (CarRadio.table().rooms[k] as Array).all(func(s: String) -> bool: return seen.has(s)), "the radio in a %s has a station" % k)
 	check(not CarRadio.has("patrol") and CarRadio.has("wren") and not CarRadio.has(Models.bikes()[0]), "patrol cars and bikes have none")
 	# The program goes on without a hole, and every song comes round.
 	for i in CarRadio.stations().size():

@@ -16,6 +16,10 @@ On screen only the name of the station, for a moment. How loud: options, `audio/
 - **KCAS 90.3** is news: the time, the weather there is, the police looking for us (`police.me`), an open drawbridge, and odd things from the city.
 - **Passing cars**: three drivers in ten have it on loud; with the driver's window down, always.
 
+- **Shelves**: a shop, a bar or a flat whose dice put a `radio` shelf up (data/interiors/decor.json) plays one of `rooms` in radio.json while
+  the lamps are on in there. From the street only the bass comes through.
+- **Under a bridge or a roof** a car's radio gets quiet and crackles.
+
 **A new song**: a function in compose.py and in its `SONGS`, a run of the script, and a pair [name, length] in radio.json (the test compares the length). **A new station**: a row.
 
-Test: `radio`. **Not yet**: radios in shops and apartments, static under bridges, a song that stops when the car is wrecked.
+Test: `radio`. **Not yet**: a song that stops when the car is wrecked.

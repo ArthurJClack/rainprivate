@@ -122,6 +122,7 @@ const LocksView := preload("res://src/view/locks_view.gd")
 const Lock := preload("res://src/vehicles/security/lock.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Feeds := preload("res://src/view/feeds.gd")
+const BESIDE := 16.0               # m: whom we could talk to, call out to or steal from
 const FAR := 600.0                 # m the crosshair reaches
 const GunFeel := preload("res://src/view/gun_feel.gd")
 const GunStore := preload("res://src/crime/gun_store.gd")
@@ -276,6 +277,8 @@ var _talk := 0                     # who we are talking to
 var _dip: Dictionary = {}          # whose pocket is in reach: {id, what, at}
 var _press := 0.0                  # s use has been held there,
 var _tapped := false               #   and it was only a tap: talk to them
+var _beside_ids: Array = []
+var _beside_at := -1
 var _on := false                   # someone is under the crosshair
 
 
@@ -1055,6 +1058,19 @@ func _ask() -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------- talking
+## Ids of whoever is drawn close enough to have anything to do with, asked once a frame.
+func _beside(me: Body) -> Array:
+	var now := Engine.get_process_frames()
+	if now != _beside_at:
+		_beside_at = now
+		_beside_ids.clear()
+		var here := world.from_world(me.at().x, me.at().y, me.at().z)
+		for id: int in people.shown:
+			if (people.shown[id] as People.Person).position.distance_squared_to(here) < BESIDE * BESIDE:
+				_beside_ids.append(id)
+	return _beside_ids
+
+
 ## Who stands in front of us, and what we say to them. E starts it, then 1 to 5 or the d-pad.
 func _converse(me: Body) -> void:
 	if _address(me):
@@ -1070,7 +1086,7 @@ func _converse(me: Body) -> void:
 		var at := me.at()
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
-		for id: int in people.shown:
+		for id: int in _beside(me):
 			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id) or encounters != null and encounters.casts(id):
 				continue
 			var p := Game.people.position(id, tick)
@@ -1164,7 +1180,7 @@ func _address(me: Body) -> bool:
 	var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 	var tick := players.view_tick()
 	var best := 0.0
-	for id: int in people.shown:
+	for id: int in _beside(me):
 		if id == Players.id_of(Net.my_peer()) or not Game.people.has(id) or combat.is_down(id):
 			continue
 		var p := Game.people.position(id, tick)
@@ -1225,7 +1241,7 @@ func _fingers(me: Body) -> void:
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 		var least := 1.9
-		for id: int in people.shown:
+		for id: int in _beside(me):
 			if busy and id != int(pockets.mine.id) or not Players.is_city(id) or Police.Officer.is_one(id) or Cast.is_one(id) or Runs.is_one(id) or not Game.people.has(id):
 				continue
 			var p := Game.people.position(id, tick)
@@ -1490,6 +1506,7 @@ func _tell_story(delta: float, me: Body) -> void:
 				mark = mark if get_viewport().get_visible_rect().grow(-20.0).has_point(mark) else Vector2.INF
 		var at := me.at()
 		hud.story.tell(delta, story.me if not busy else {}, at, mark)
+		hud.story.visible = not hud.pause.visible      # it has a page of its own for what was said
 	if not out:
 		_hurt_car -= delta
 		_pulled -= delta
@@ -1887,6 +1904,7 @@ func _tell_radio(delta: float, me: Body) -> void:
 			life.ask("radio%d" % to)
 			hud.story.note("RADIO: %s" % CarRadio.stations()[to - 1].name if to > 0 else "RADIO OFF")
 	var up := bridges != null and bridges.spans.any(func(s: Drawbridge.Span) -> bool: return s.shut())
+	car_radio.interiors = interiors
 	car_radio.update(delta, r, current, cars.near_, cam.global_position, {"weather": weather.kind, "heat": int(police.me.get("heat", 0)) if police != null else 0,
 		"at": me.at(), "bridge": up, "graph": town.graph if town != null else null})
 

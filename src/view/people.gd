@@ -89,7 +89,9 @@ func update(delta: float) -> void:
 	var tick := players.view_tick()
 	for id: int in Game.people.ids():
 		if id != my_id:
-			_other(id, tick, delta)
+			var pace := crowd.pace(id)
+			if pace > 0:
+				_other(id, tick, delta * pace)
 	dogs.finish(delta, func(id: int) -> bool: return shown.has(id))
 	if fleet != null:
 		_drivers()

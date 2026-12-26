@@ -8,7 +8,6 @@ extends Node3D
 ## phase goes along both ways.
 ## Every frame: begin(), show_one() for everyone there is, finish().
 
-const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Person := preload("res://src/view/person.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -57,7 +56,6 @@ func _ready() -> void:
 	_many.use_custom_data = true
 	_many.use_colors = true            # without them the mesh's own colors come out as 0
 	_many.mesh = Mesh_.build_far()
-	_many.custom_aabb = EVERYWHERE
 	_many.instance_count = ROOM
 	_many.visible_instance_count = 0
 	_many.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))
@@ -131,6 +129,20 @@ func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) ->
 		_drop_slot(me)
 		return
 	_far_one(me, look)
+
+
+## Leaves whoever is far off as they are for this frame: a few pixels need no news 60 times a second. Says how many frames'
+## worth of time the next look has to make up for, or 0: they are left alone.
+func pace(id: int) -> int:
+	var me: Dictionary = everyone.get(id, {})
+	if me.is_empty() or near.has(id):
+		return 1
+	var n := 3 if int(me.slot) >= 0 else 12
+	if (_frame + id) % n == 0:
+		return n
+	me.seen = _frame
+	me.owed = float(me.owed) + _delta
+	return 0
 
 
 ## They have changed: drawn anew the next time, in the middle of whatever they do.

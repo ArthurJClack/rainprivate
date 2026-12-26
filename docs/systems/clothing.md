@@ -11,7 +11,7 @@ for the mesh and `says`, the words of a witness.
 
 What somebody wears comes from their number (`Outfit.dressed(number, kit, cold, wet)`) unless `clothes.gd` was told something
 else. Players have a set of their own. Residents have one byte: which kit (by title, place of work and pay) and the weather they
-dressed for. They change when it does, but only indoors where nobody sees it.
+dressed for. They change when it does, but only indoors where nobody sees it. A coat comes off at home, at work, in a cafe or a bar, and goes on again on the way out (`_hangs_up`).
 
 ## Data: `data/clothing/`
 - `pieces.json`: every piece. `n` is its number for good. `warm`, `rain`, `hides` (cm of gun), `stops`, `grip`, `quiet`, `price`, `tags`.

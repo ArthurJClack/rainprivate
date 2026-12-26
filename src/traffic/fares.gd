@@ -45,6 +45,8 @@ class Ride:
 
 signal said(peer: int, what: String)      # host only
 
+var _cabs: Array = []              # rows of all cabs about, looked up now and then
+var _cabs_due := 0
 var players: Players
 var cars: Cars
 var town: Town
@@ -108,8 +110,12 @@ func _welcome(peer: int) -> void:
 func in_sight(at: Vector3, look: Vector3) -> int:
 	var best := 0
 	var most := 0.0
-	for r: Cars.Row in cars.about.values():
-		if Models.fare(r.model) != "cab" or not r.npc or not r.riders.is_empty() or busy.has(r.id):
+	var now := Clock.tick_count
+	if now >= _cabs_due or now < _cabs_due - 8:              # going through every car there is each frame took longer than all the rest of this
+		_cabs_due = now + 8
+		_cabs = cars.about.values().filter(func(r: Cars.Row) -> bool: return Models.fare(r.model) == "cab")
+	for r: Cars.Row in _cabs:
+		if not cars.about.has(r.id) or not r.npc or not r.riders.is_empty() or busy.has(r.id):
 			continue
 		var to := r.at + Vector3.UP - at
 		var d := to.length()
