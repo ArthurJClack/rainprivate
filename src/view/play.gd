@@ -80,6 +80,8 @@ const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
 const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
+const CardsView := preload("res://src/view/cards_view.gd")
+const Economy := preload("res://src/economy/cards.gd")
 const WashersView := preload("res://src/view/washers_view.gd")
 const VaultView := preload("res://src/view/vault_view.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -235,6 +237,8 @@ var atms: AtmView = null
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
+var cards: Economy = null         # card games
+var _deal: Dictionary = {}         # what we can do at a card table now, like the board of a counter
 var washers: Node = null           # the machines in a laundry
 var fishing: Fishing = null        # rods, lines and what bites
 var angling := FishingView.new()   # and how that looks
@@ -590,6 +594,13 @@ func _ready() -> void:
 		suds.washers = washers
 		world.add_child(suds)
 		washers.noted.connect(hud.story.note)
+	if cards != null:
+		var felt := CardsView.new()
+		felt.world = world
+		felt.cards = cards
+		felt.name = "CardsView"
+		world.add_child(felt)
+		cards.noted.connect(hud.story.note)
 	if firms != null:
 		firms.noted.connect(hud.story.note)
 		var boards := OwnSigns.new()
@@ -767,6 +778,7 @@ func _process(delta: float) -> void:
 	controls.passenger = controls.riding and me.spot > 0
 	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
 	controls.aiming = me.arms.armed() and me.arms.ads > 0.5
+	_play_cards(delta)
 	Controls.choosing = controls.talking or Controls.held("social") or not _board().is_empty() or vault != null and not vault.more().is_empty() or rounds != null and not rounds.more().is_empty()
 	controls.update(delta)
 	feel.update(delta, cars.mine().car if cars.mine() != null else null)
@@ -1761,7 +1773,9 @@ func _pick_from_board(me: Body) -> void:
 	var list: Array = _board().get("list", [])
 	for i in list.size():
 		if String(list[i][0]) != "" and Controls.hit("say_%d" % (i + 1)):
-			if cash != null and not cash.board.is_empty():
+			if not _deal.is_empty():
+				cards.ask(String(list[i][0]))
+			elif cash != null and not cash.board.is_empty():
 				cash.ask(String(list[i][0]))
 			elif life.board.is_empty():
 				pockets.ask(String(list[i][0]))
@@ -1770,8 +1784,29 @@ func _pick_from_board(me: Body) -> void:
 			return
 
 
+## At a card table: our hand, and what we could do with it.
+func _play_cards(delta: float) -> void:
+	_deal = {}
+	var mine := cards.seat_of(Players.id_of(Net.my_peer())) if cards != null and players.mine().mode == Body.Mode.REST else []
+	if mine.is_empty():
+		hud.table.tell(delta, {})
+		return
+	var t: Economy.Table = mine[0]
+	var s := t.seats[int(mine[1])]
+	var ours := t.turn == int(mine[1])
+	hud.table.tell(delta, {"hand": cards.hand, "board": t.board, "sleeve": cards.sleeve, "watched": cards.watched, "pot": t.pot, "stack": s.stack,
+		"left": snappedf(clampf(t.t / float(Economy.table().turn), 0.0, 1.0), 0.02) if ours else -1.0})
+	var list: Array = [["", ""], ["", ""], ["", ""], ["", ""]]
+	for c: Array in cards.choices():
+		list[int(c[0]) - 1] = [c[1], c[2]]
+	if list.any(func(x: Array) -> bool: return x[0] != ""):
+		_deal = {"title": "", "list": list}
+
+
 ## What there is to pick from: a counter first, then what is in our own pockets.
 func _board() -> Dictionary:
+	if not _deal.is_empty():
+		return _deal
 	if cash != null and not cash.board.is_empty():
 		return cash.board
 	if life != null and not life.board.is_empty():
@@ -1923,9 +1958,12 @@ func _tell_car(delta: float, me: Body) -> void:
 		_other_prompts(list, me)
 	if not _board().is_empty() and _talk == 0:
 		var board := _board()
-		list.append({"act": "", "text": String(board.title), "hold": false, "at": Vector2.INF})
+		if String(board.title) != "":
+			list.append({"act": "", "text": String(board.title), "hold": false, "at": Vector2.INF})
 		var on: Array = board.list
 		for i in on.size():
+			if String(on[i][1]) == "":
+				continue
 			list.append({"act": "say_%d" % (i + 1) if String(on[i][0]) != "" else "", "text": on[i][1], "hold": false, "at": Vector2.INF})
 	if police != null and not police.window.is_empty():
 		var says: Dictionary = Police.AtWindow.rows().says

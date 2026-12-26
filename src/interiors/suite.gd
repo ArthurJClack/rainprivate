@@ -19,6 +19,7 @@ var _r: RandomNumberGenerator
 var _kits: Dictionary
 var cells: Array = []              # [{r: [u0, u1, z0, z1], doors: [[side, middle, wide], ...], name}, ...]
 var seats: Array = []              # [u, z, faces] of the desks somebody works at
+var games: Array = []              # [u, z] of the card tables, after `ways` also their four chairs like the desks above
 var low := ""                      # that side has windows: nothing tall there
 
 
@@ -226,7 +227,7 @@ func furnish() -> void:
 
 
 func _marks() -> Dictionary:
-	var out := {"seats": seats.size(), "low": (_p._low as Array).size()}
+	var out := {"seats": seats.size(), "games": games.size(), "low": (_p._low as Array).size()}
 	for k: String in ["boxes", "lamps", "solids", "loot", "browse", "beds", "shelves", "cases", "drums"]:
 		out[k] = (_p._out[k] as Array).size()
 	return out
@@ -234,7 +235,7 @@ func _marks() -> Dictionary:
 
 func _back_to(had: Dictionary) -> void:
 	for k: String in had:
-		(seats if k == "seats" else _p._low if k == "low" else _p._out[k] as Array).resize(int(had[k]))
+		(seats if k == "seats" else games if k == "games" else _p._low if k == "low" else _p._out[k] as Array).resize(int(had[k]))
 
 
 func _lamps_in(c: Dictionary) -> void:
@@ -361,6 +362,8 @@ func _stand(c: Dictionary, row: Dictionary, list: Array, r: Array, spare: int) -
 			_p._seats(p, u, z)
 			if p == "desk" and row.get("staffed", false) and seats.size() < 6:
 				seats.append([u + s.z * 0.5 + 0.2, z, "l"])
+			elif p == "card_table":
+				games.append([u, z])
 
 
 # --------------------------------------------------------------------------------------------------- is there a way through
@@ -492,6 +495,16 @@ func ways(r: Array, from: Vector2) -> int:
 			seats.erase(s)
 			continue
 		s.append(_path(m, far, c))
+	for g: Array in games.duplicate():
+		var chairs: Array = _p.chairs_of(g[0], g[1])
+		for s: Array in chairs:
+			var c := _nearest(m, far, float(s[0]) * _p._m, float(s[1]), 0.8)
+			if c >= 0:
+				s.append(_path(m, far, c))
+		if chairs.all(func(s: Array) -> bool: return s.size() == 4):
+			g.append(chairs)
+		else:
+			games.erase(g)
 	return lost
 
 
