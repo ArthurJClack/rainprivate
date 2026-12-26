@@ -75,7 +75,7 @@ func _write(at: Vector3, to: Vector3, text: String, size: float, c: Color, power
 ## Its name on two legs at the corner, readable from both ways along the street, and lines of small print: [left, right] or
 ## one word.
 func _pole(text: String, more: Array) -> void:
-	var u := w - 1.3
+	var u := -w + 1.3                  # not by the other edge: the P of a lot next door would stand in front of the prices
 	var wide := maxf(b._text_width(text, 0.62) + 0.5, 2.6)
 	var d := 0.1 + wide * 0.5
 	for e: float in [-1.0, 1.0]:
@@ -226,6 +226,28 @@ func _side(u: float, d: float, e: float, number: int) -> void:
 		was = q
 
 
+## The front of a charger, toward e: a screen, how fast it is, a card slot, a plug in its holster and the cable that hangs from it.
+func _charger(u: float, d: float, e: float) -> void:
+	var to := right * e
+	_block(Vector3(0.62, 0.1, 0.9), u, d, 0.05, Color(0.4, 0.4, 0.38))
+	_block(Vector3(0.02, 1.5, 0.5), u + e * 0.185, d, 0.98, DARK * 1.3)
+	_block(Vector3(0.02, 0.44, 0.42), u + e * 0.196, d, 1.44, DARK * 0.6)
+	_shine(Vector3(0.02, 0.38, 0.36), u + e * 0.2, d, 1.44, color * 0.12, 1.6)
+	_write(_at(u, d, 1.5) + to * 0.214, to, "150", 0.13, Color(0.85, 1.0, 0.9), 2.0)
+	_write(_at(u, d, 1.34) + to * 0.214, to, "KW", 0.07, Color(0.85, 1.0, 0.9), 1.4)
+	_block(Vector3(0.02, 0.09, 0.14), u + e * 0.198, d + 0.13, 1.08, PALE * 0.5)
+	_shine(Vector3(0.02, 0.015, 0.1), u + e * 0.204, d + 0.13, 1.08, Color(0.2, 0.9, 0.4), 2.0)
+	_block(Vector3(0.08, 0.26, 0.13), u + e * 0.22, d - 0.13, 1.02, DARK * 0.7)
+	_block(Vector3(0.1, 0.2, 0.08), u + e * 0.27, d - 0.13, 1.04, DARK * 2.0)
+	_block(Vector3(0.05, 0.05, 0.1), u + e * 0.31, d - 0.13, 1.1, color * 0.4)
+	var was := Vector2(-0.13, 0.94)    # d and h of the cable, out of the plug and back in near the ground
+	for q: Vector2 in [Vector2(-0.17, 0.5), Vector2(-0.1, 0.24), Vector2(0.03, 0.18), Vector2(0.14, 0.28), Vector2(0.17, 0.5)]:
+		var line := q - was
+		var m := (q + was) * 0.5
+		b._paint(Vector3(0.045, line.length() + 0.03, 0.045), Transform3D(turn * Basis(Vector3.RIGHT, atan2(-line.x, line.y)), _at(u + e * 0.27, d + m.x, m.y)), DARK, b.C.PROPS)
+		was = q
+
+
 func _charge(_p: Dictionary) -> void:
 	var posts: Array = []
 	var d := 6.0
@@ -234,8 +256,7 @@ func _charge(_p: Dictionary) -> void:
 			var u := e * (w - 1.0)
 			_block(Vector3(0.36, 1.9, 0.62), u, d, 0.95, PALE)
 			_block(Vector3(0.38, 0.12, 0.64), u, d, 1.84, color * 0.6)
-			_shine(Vector3(0.02, 0.34, 0.24), u - e * 0.19, d, 1.4, color * 0.3, 3.0)
-			_block(Vector3(0.12, 0.3, 0.12), u - e * 0.2, d - 0.2, 0.95, DARK)
+			_charger(u, d, -e)
 			b._glow(Vector3(5.0, 0.02, 0.1), Transform3D(turn, _at(u - e * 3.4, d - 1.75, 0.02)), Color(0.05, 0.25, 0.12), 0.0, b.C.PROPS)
 			var one := _spot(u - e * 0.75, d + 0.9, Vector3(e, 0, 0))
 			one.car = _spot(u - e * 3.7, d, Vector3(e, 0, 0))

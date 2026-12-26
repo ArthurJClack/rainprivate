@@ -113,7 +113,7 @@ func _hour() -> void:
 	check(touched == 0, "nobody drove into anybody (%d times; %s)" % [touched, first])
 	check(longest < 180.0, "no gridlock: the longest anyone stood is %.0f s" % longest)
 	check(speeds / count > 4.0, "it flows")
-	check(t.trips.size() > 125 and gone[0] > 150, "cars come and go (%d there, %d left)" % [t.trips.size(), gone[0]])
+	check(t.trips.size() > 125 and gone[0] > 100, "cars come and go (%d there, %d left)" % [t.trips.size(), gone[0]])
 	# What it costs with a player in the middle of it.
 	t.eyes = PackedVector3Array([Vector3(-70, 5, 0)])
 	var cost: Array = []

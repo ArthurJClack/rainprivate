@@ -14,7 +14,7 @@ const SHOTS := {
 	"heist_back": [2, 1, "back", 15.0], "heist_backlow": [1, -1, "back", 15.0], "heist_night": [1, 1, "back", 23.0], "heist_cut": [2, 1, "wires", 15.0],
 	"heist_up": [1, 1, "hall", 14.0], "heist_down": [1, -1, "hall", 14.0], "heist_in": [1, 1, "in", 14.0],
 	"heist_lockbox": [0, 0, "safe", 14.0], "heist_drop": [1, 0, "safe", 14.0], "heist_timed": [2, 0, "safe", 14.0], "heist_drill": [1, 0, "drill", 14.0],
-	"heist_open": [1, 0, "open", 14.0], "heist_blown": [2, 0, "blown", 14.0], "heist_recorder": [1, 0, "box", 14.0], "heist_guard": [2, 0, "guard", 13.0]}
+	"heist_empty": [1, 0, "empty", 14.0], "heist_open": [1, 0, "open", 14.0], "heist_blown": [2, 0, "blown", 14.0], "heist_recorder": [1, 0, "box", 14.0], "heist_guard": [2, 0, "guard", 13.0]}
 
 var play: Node
 var tilt := 0.0
@@ -86,9 +86,12 @@ func _go() -> void:
 					_put(r, Days.Act.WORK, slot)
 			_:
 				at = play.vault.safe_at(p)
-				spot = _beside(p, at, 1.25)
-				p.safe = {"open": Vault.S.OPEN, "blown": Vault.S.BLOWN}.get(x[2], Vault.S.SHUT)
-				p.full = true
+				var out := Basis(Vector3.UP, r.yaw + float(r.row.get("safe_face", 0.0)))
+				spot = Vector3(at.x, r.at.y + 0.1, at.z) + out * Vector3(-0.75, 0, 1.0)      # beside its door, so one sees in
+				if not p.room.holds(spot):
+					spot = _beside(p, at, 1.25)
+				p.safe = {"open": Vault.S.OPEN, "empty": Vault.S.OPEN, "blown": Vault.S.BLOWN}.get(x[2], Vault.S.SHUT)
+				p.full = x[2] != "empty"
 				p.drill = 0.4 if x[2] == "drill" else -1.0
 		play.vault._say(p)
 		var to := at - spot - Vector3.UP * 1.6

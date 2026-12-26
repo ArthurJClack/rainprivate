@@ -75,12 +75,40 @@ func _go() -> void:
 			sum += Cost.avg(s)
 		note("%s: %d on the road, %.1f ms" % [name, near, sum])
 		check(near > 20 and near >= t._due() / 2 and far == 0, "%s has traffic (%d of %d, %d left behind)" % [name, near, t._due(), far])
+	await _pole(me)
 	check(play.residents.out.size() > 150, "%d people are out at noon" % play.residents.out.size())
 	Game.to_menu()
 	await get_tree().process_frame
 	for map: String in ["waterfront", "halloway"]:
 		_clear(map)
 	done("CITY LIFE")
+
+
+## A wooden power pole: none fell by itself, one that breaks takes the light with it, and a crew puts it up again.
+func _pole(me: Body) -> void:
+	var control: RefCounted = play.town.control
+	var fell: Array = control.wooden.keys().filter(func(i: int) -> bool: return play.props.flags(i) != 0 or play.props.lean(i) > 0.0)
+	check(control.wooden.size() > 500 and fell.is_empty(), "%d power poles, all of them up (%s)" % [control.wooden.size(), fell])
+	var i := -1
+	for k: int in play.power._by:
+		if (play.power._by[k] as Array).size() == 2 and play.props.about(play.props.home[k].origin, 30.0).any(func(n: int) -> bool: return play.props.list[n][0] == "lamp"):
+			i = k
+			break
+	me.put(play.props.home[i].origin + Vector3(0, 0.3, 6))
+	await _until(func() -> bool: return Streamer.running() and play.players._stands(me) and play.props.live.has(i), 25.0)
+	check(play.power._near.size() > 2, "%d spans of wire about" % play.power._near.size())
+	play.props.loosen(i, Vector3(12, 0, 0))
+	await _until(func() -> bool: return play.props.place(i).basis.y.y < 0.5 and not play.things.dark.is_empty(), 12.0)
+	check(play.props.place(i).basis.y.y < 0.5 and not play.things.dark.is_empty(), "one falls (%.2f), %d lamps are out" % [play.props.place(i).basis.y.y, play.things.dark.size()])
+	control.look()
+	await _until(func() -> bool: return play.town.works.jobs.any(func(j: RefCounted) -> bool: return j.prop == i), 10.0)
+	var job: Array = play.town.works.jobs.filter(func(j: RefCounted) -> bool: return j.prop == i)
+	check(job.size() == 1, "somebody at the city has heard")
+	me.put(play.props.home[i].origin + Vector3(0, 0.3, 700))
+	for j: RefCounted in job:
+		j.wait = 0.0
+	await _until(func() -> bool: return play.props.flags(i) == 0 and play.things.dark.is_empty(), 25.0)
+	check(play.props.flags(i) == 0 and play.things.dark.is_empty(), "it is up again and the lamps are on")
 
 
 ## Whoever is parked about here has all four wheels on the ground, also where it slopes.

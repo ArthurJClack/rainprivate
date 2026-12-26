@@ -9,7 +9,7 @@
   given out, and nobody gets one that crosses another's**, so traffic can't crash into itself. Never into a junction there is no way out of.
 - `src/traffic/town.gd`: gives each trip a row in `src/vehicles/cars.gd`. `set_busy(0)` empties the streets (most tests do).
 - `src/traffic/driver.gd`: the driver after a crash.
-- `src/view/signals.gd`: the lamps, four a post: two heads, the green arrow, walk or a hand. Lights are a function of `Clock.tick_count`, so nothing is sent. Which crossings have them: `_has_lights()` in
+- `src/view/signals.gd`: the lamps, five a post: two heads, the green arrow, walk or a hand, the seconds left to cross (lamps.md). Lights are a function of `Clock.tick_count`, so nothing is sent. Which crossings have them: `_has_lights()` in
   `src/bake/waterfront.gd`; the others have stop signs for whoever comes off the street.
 
 **On rails and off**: a trip follows its line exactly and costs next to nothing. Near a player it has a car like any other, frozen. When one is about to
