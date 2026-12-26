@@ -155,6 +155,8 @@ var controls := Controls.new()
 var cam := Eyes.new()
 var brand_signs: BrandSigns = null
 var hud := Hud.new()
+var _dead := false
+var _purse := 0                    # $ we had on us while we were still alive
 var combat: Combat
 var smith: Smith = null            # work on guns
 var grip := GunFeel.new()             # the gun in our own hands
@@ -1015,6 +1017,12 @@ func _dress(me: Body) -> void:
 	_work_on_guns(me)
 	_shop(me)
 	hud.busted.standing = players._stands(me)
+	var dead := combat.is_down(Players.id_of(Net.my_peer()))
+	if dead != _dead:
+		hud.busted.note("died" if dead else "out", _purse)
+		_dead = dead
+	if not dead:
+		_purse = minds.money if minds != null else 0
 	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible or hud.busted.on())
 	if w.visible:
 		w.money = minds.money if minds != null else 0
