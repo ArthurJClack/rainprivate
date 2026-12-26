@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // 0 paint, 1 plain, 2 metal, 3 headlamp, 4 tail lamp and brake, 5 left and 6 right signal, 7 reversing lamp, 8 the dials
 // (UV over both), 9 third brake lamp, 10 stripes: paint when `stripe` is black, 11 a mirror.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/dents.gdshaderinc"
 
 uniform vec3 paint = vec3(0.3);
@@ -112,6 +113,15 @@ void fragment() {
 		c = mix(c, vec3(0.30, 0.29, 0.28), steel);
 		rough = mix(rough, 0.62, max(primer, steel));
 		METALLIC = mix(METALLIC, 0.7, steel);
+		// Snow stays on the roof, the hood and the trunk, ragged at the edges.
+		float high = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
+		if (high > snow_line - 30.0) {
+			float white = snowed(vec3(rest.x, high, rest.z), (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + (vnoise(rest.xz * 5.0) - 0.5) * 0.5);
+			c = mix(c, snow_at(rest, d), white);
+			rough = mix(rough, 0.85, white);
+			METALLIC *= 1.0 - white;
+			SPECULAR = mix(SPECULAR, 0.2, white);
+		}
 	} else if (what > 1.5 && what < 2.5) {
 		METALLIC = 0.75;
 		SPECULAR = 0.6;

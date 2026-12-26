@@ -60,9 +60,9 @@ void fragment() {
 	if (wp.y < sea.y + 0.8) {
 		c = mix(c, tidal(c, wp.y, big, soaked), 0.7);
 	}
-	ALBEDO = mix(c * (1.0 - 0.25 * max(wetness, soaked)), SNOW * (0.8 + 0.2 * m.height), white);
+	ALBEDO = mix(c * (1.0 - 0.25 * max(wetness, soaked)), snow_at(wp, d) * (0.85 + 0.15 * m.height), white);
 	ROUGHNESS = mix(mix(m.rough, 0.6, soaked), 0.85, white);
 	SPECULAR = 0.2;
 	AO = m.ao;
-	NORMAL = bumped(NORMAL, vec2(m.bump.x, -m.bump.y), VERTEX, vec2(wp.x, -wp.z), 1.0);
+	NORMAL = bumped(NORMAL, mix(vec2(m.bump.x, -m.bump.y), snow_slope(wp, d), white * 0.8), VERTEX, vec2(wp.x, -wp.z), 1.0);
 }

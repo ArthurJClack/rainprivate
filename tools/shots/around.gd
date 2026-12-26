@@ -13,6 +13,7 @@ const SHOTS := {
 	"around_woods": [15.0, Vector3(416.6, 39.2, 100), Vector3(405, 52.0, 100), Vector3(620, 62.0, 190)],
 	"around_porch": [22.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_hill": [16.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
+	"around_snow": [13.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0), "snow"],
 	"around_yards": [16.0, Vector3(909, 34.3, 60), Vector3(925, 44.0, 20), Vector3(950, 34.0, 62)],
 	"around_doors": [16.0, Vector3(909, 34.3, 60), Vector3(903, 36.2, 52), Vector3(925, 35.0, 66)],
 	"around_flowers": [15.0, Vector3(182, 11.4, -2700), Vector3(178.5, 12.8, -2705), Vector3(172.5, 11.2, -2708)],
@@ -61,7 +62,10 @@ func _go() -> void:
 			continue
 		var o: Array = SHOTS[s]
 		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
-		play.weather.turn("clear", true)
+		play.weather.turn("clear" if o.size() < 5 else String(o[4]), true)
+		play.weather.snow_line = 800.0 if o.size() < 5 else -50.0      # as it would be high up
+		if o.size() > 4:
+			play.weather.values.cold = -50.0
 		play.weather.hold(float(o[0]))
 		var me: Body = play.players.mine()
 		me.put(o[1])
