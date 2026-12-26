@@ -49,6 +49,7 @@ var cars: Cars
 var combat: Combat
 var weather: Node = null
 var docks: Array = []
+var _stalls: Array = []
 var luck := ""                     # tests, pictures: that is what bites
 var lines: Dictionary = {}         # host: peer -> Line
 var seen: Dictionary = {}          # every machine: peer -> [x, z, state, pull 0 .. 1, m out, fish, lb, dip]
@@ -136,11 +137,12 @@ func has_rod(b: Body) -> bool:
 
 ## The stand somebody is at, or -1.
 func at_stand(b: Body) -> int:
-	if b.mode != Body.Mode.GROUND or b.holds != 0:
+	if b.mode != Body.Mode.GROUND or b.holds != 0 or b.at().y > Sea.level + 2.0:      # asked every frame, all over town
 		return -1
-	var list := stands(docks)
-	for i in list.size():
-		if Vector2(b.at().x - float(list[i].x), b.at().z - float(list[i].z)).length() < STAND and b.at().y < Sea.level + 2.0:
+	if _stalls.is_empty():
+		_stalls = stands(docks)
+	for i in _stalls.size():
+		if Vector2(b.at().x - float(_stalls[i].x), b.at().z - float(_stalls[i].z)).length() < STAND:
 			return i
 	return -1
 

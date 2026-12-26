@@ -128,7 +128,6 @@ func _own(model: String, at: Vector3, yaw: float = 0.0) -> Cars.Row:
 	await _until(func() -> bool: return r.car != null and me.mode == Body.Mode.SWIM, 8.0)
 	me.put(r.xf() * (Models.seats(model)[0].out as Vector3) + Vector3.DOWN * 0.7)
 	await _wait(1.5)
-	note("mode %d, %s, boat %s, out %s, %s, %s" % [me.mode, me.at(), r.at, r.xf() * (Models.seats(model)[0].out as Vector3), play.cars.door_near(me.at()), me.prompt()])
 	cmd.buttons = Cmd.B.ENTER
 	await _wait(0.15)
 	cmd.buttons = 0
@@ -476,11 +475,7 @@ func _dump() -> void:
 	check(at.y > -0.8 and at.y < 0.3, "and floats (%.2f m)" % at.y)
 	check(u.case != null and u.case.what == "gunrunning" and u.stop == null and int(police.flotilla.said.get("dumped", 0)) > 0, "they saw that: %s" % [u.case.what if u.case != null else "-"])
 	drive.throttle = 1.0               # and off we go
-	for i in 15:
-		await _until(func() -> bool: return not play.loads.all.has(l.id), 2.0)
-		if play.loads.all.has(l.id) and u.row != null:
-			var h: Skipper = u.helm
-			note("%.1f m, %.1f m/s, stay %s there %s to %s speed %.1f, in it %s" % [u.row.at.distance_to(play.loads.place(l)), u.row.vel.length(), h.stay, h.there, h.to, h.speed, u.row.xf().affine_inverse() * play.loads.place(l)])
+	await _until(func() -> bool: return not play.loads.all.has(l.id), 30.0)
 	note("level %d, state %d, %s, %s m from it, ours %.0f" % [u.case.level if u.case != null else -1, u.state, police.flotilla._hook, u.row.at.distance_to(play.loads.place(l)) if u.row != null and play.loads.all.has(l.id) else -1.0, u.row.at.distance_to(r.at) if u.row != null else -1.0])
 	check(not play.loads.all.has(l.id) and int(police.flotilla.said.get("fished", 0)) > 0, "they fish it out")
 	var d := u.row.at.distance_to(r.at) if u.row != null else 0.0
@@ -516,9 +511,6 @@ func _haul() -> void:
 		await _wait(0.7)
 	check(not play.loads.manifest.has(r.id), "both are out")
 	var n: int = play.loads.overboard.beside(r)
-	for l: Object in play.loads.all.values():
-		if l.goods in ["geoduck", "pistols"] and int(l.rec.car) == 0 and play.loads.place(l).distance_to(r.at) < 80.0:
-			note("%s at %s, wet %s, %.1f m/s" % [l.goods, r.xf().affine_inverse() * play.loads.place(l), play.loads.overboard.wet(l.n), r.vel.length()])
 	check(n >= 0 and play.loads.overboard.word(r, n) == "HAUL IT IN", "one is within reach")
 	var list: Array = []
 	play._side_prompts(list, me)
@@ -555,6 +547,7 @@ func _gas() -> void:
 	me.put(Vector3(float(p.x), float(p.y) + 0.1, float(p.z)))
 	cmd.yaw = PI
 	await _until(func() -> bool: return r.car != null and me.mode == Body.Mode.GROUND, 8.0)
+	me.put(Vector3(float(p.x), float(p.y) + 0.1, float(p.z)))      # again: the dock may have come up under us
 	await _wait(0.6)
 	r.car.fuel_l = 20.0
 	await _wait(0.3)

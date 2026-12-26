@@ -306,7 +306,6 @@ func _own(model: String, at: Vector3, yaw: float = 0.0) -> Cars.Row:
 	await _until(func() -> bool: return r.car != null and me.mode == Body.Mode.SWIM, 8.0)
 	me.put(r.xf() * (Models.seats(model)[0].out as Vector3) + Vector3.DOWN * 0.7)
 	await _wait(1.5)
-	note("mode %d, %s, boat %s, out %s, %s, %s" % [me.mode, me.at(), r.at, r.xf() * (Models.seats(model)[0].out as Vector3), play.cars.door_near(me.at()), me.prompt()])
 	cmd.buttons = Cmd.B.ENTER
 	await _wait(0.15)
 	cmd.buttons = 0

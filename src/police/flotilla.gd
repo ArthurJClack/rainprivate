@@ -365,8 +365,10 @@ func _fishes(u: RefCounted, far: float = INF) -> bool:
 	var least := far
 	for id: int in list.duplicate():
 		var l: Loads.Load = police.loads.all.get(id)
-		if l == null or not _adrift_box(l):
+		if l == null or int(l.rec.car) != 0:
 			list.erase(id)
+			continue
+		if not _adrift_box(l):         # under a wave for a moment
 			continue
 		var d: float = (police.loads.place(l) as Vector3).distance_to(u.row.at)
 		if d < least:
