@@ -19,6 +19,7 @@ const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
+const Walls := preload("res://src/interiors/walls.gd")
 const Rng := preload("res://src/core/rng.gd")
 const Windows := preload("res://src/render/window_rooms.gd")
 const VFont := preload("res://src/ui/vfont.gd")
@@ -26,6 +27,8 @@ const Signs := preload("res://src/bake/sign_kit.gd")
 const Scenes := preload("res://src/bake/scenes.gd")
 const Grime := preload("res://src/bake/grime.gd")
 const Roofs := preload("res://src/bake/roofs.gd")
+const Trades := preload("res://src/core/trades.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const C := Merge.Class
 const WALL := {"siding": 0.0, "brick": 1.0, "concrete": 2.0, "metal": 3.0, "logs": 4.0, "stucco": 5.0, "roof": 6.0}
 const PLAIN := 1.0                 # alpha of a facade without a layout
@@ -39,11 +42,14 @@ const GLASS := Color(0.05, 0.06, 0.065)
 const USES := ["shop", "cafe", "bar", "hotel", "offices", "warehouse", "apartments"]
 const DOOR_WALL := 1.3             # m to either side of a back door that _rear makes
 const STEP_UP := 0.51              # m, the floor of a home
+const APART := 150.0               # m between two shops of a chain, at least
 const DOOR := 1.16                 # m wide, every front door
 
 static var _styles: Dictionary = {}
 static var _layouts: Dictionary = {}
 static var _brands: Dictionary = {}
+static var _called: Dictionary = {}     # data/trade_names.json
+static var _chains: Dictionary = {}     # trade -> the brands with branches in it
 static var _names: Dictionary = {}
 static var _rooms: Dictionary = {} # data/interiors.json
 static var _kit: Dictionary = {}   # furniture key -> {parts, blocks: [[size, middle], ...]}
@@ -65,6 +71,8 @@ var _m: Merge                      # the cell being written to, and its corner
 var _o := Vector3.ZERO
 var _used: Dictionary = {}         # brand -> how many there are
 var _signs: Dictionary = {}        # made-up brands: id -> {text, color, look}
+var _taken: Dictionary = {}        # names that are on a sign already
+var _branches: Dictionary = {}     # chain -> where it has shops
 
 
 static func _load() -> void:
@@ -74,6 +82,12 @@ static func _load() -> void:
 	_names = _brands._made_up
 	for k: String in ["_schema", "_made_up"]:
 		_brands.erase(k)
+	_called = JSON.parse_string(FileAccess.get_file_as_string("res://data/trade_names.json"))
+	_chains = {}
+	for id: String in _brands:
+		if (_brands[id] as Dictionary).has("chain"):
+			(_chains.get_or_add(String(_brands[id].chain.trade), []) as Array).append(id)
+	Trades.prepare()
 	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/building_styles.json"))
 	_layouts = s._windows.rows
 	for k: String in s.keys():
@@ -97,6 +111,7 @@ func bake() -> void:
 	for p: Dictionary in src.parcels:
 		if p.brand != "":
 			_used[p.brand] = int(_used.get(p.brand, 0)) + 1
+			_branch(p.brand, p)
 	for p: Dictionary in src.parcels:
 		_lot(p)
 	_inner_doors()
@@ -855,6 +870,12 @@ func _brand(p: Dictionary, r: RandomNumberGenerator) -> String:
 	fits = fits.filter(func(id: String) -> bool: return int(_used.get(id, 0)) == low)
 	var pick: String = fits[r.randi() % fits.size()]
 	_used[pick] = low + 1
+	var one: Dictionary = _brands[pick].get("one", {})
+	if low > 0 and one.has(p.use):         # there is only one of those: somebody else has this shop
+		var id := "%s_%d" % [pick, low + 1]
+		_signs[id] = {"text": _name(p.use, one[p.use], id), "color": _brands[pick].color, "look": _brands[pick].look}
+		return id
+	_branch(pick, p)
 	return pick
 
 
@@ -869,8 +890,45 @@ func _invent(p: Dictionary, r: RandomNumberGenerator) -> String:
 		var id := ("%s_%s" % [word, kind]).to_lower().replace(" & ", "_").replace(" ", "_")
 		if not _signs.has(id):
 			_signs[id] = {"text": word + " " + kind, "color": _names.colors[r.randi() % (_names.colors as Array).size()], "look": "neon" if r.randf() < (0.8 if p.use == "bar" else 0.3) else "board"}
+			var chain := _chain(kind, id, p)
+			if chain != "":
+				return chain
+			var name_ := _name(p.use, kind, id)
+			if name_ != "":
+				_signs[id].text = name_
 			return id
 	return ""
+
+
+## The next name of that trade nobody has, "" if there are none left. Which one follows from the shop, so one more shop in a street
+## doesn't rename all the others.
+func _name(use: String, trade: String, id: String) -> String:
+	var list: Array = (_called.get(use, {}) as Dictionary).get(trade, [])
+	for k in list.size():
+		var n: String = list[posmod(Rng.mix(11, id) + k, list.size())]
+		if not _taken.has(n):
+			_taken[n] = true
+			return n
+	return ""
+
+
+## The chain that has this shop, "" = it is somebody's own.
+func _chain(trade: String, id: String, p: Dictionary) -> String:
+	var x := float(Rng.mix(12, id) & 0xffff) / 65536.0
+	var at := Vector2(float(p.x0) + float(p.x1), float(p.z0) + float(p.z1)) * 0.5
+	for c: String in _chains.get(trade, []):
+		var share := float(_brands[c].chain.share)
+		if x < share and not (_branches.get(c, []) as Array).any(func(q: Vector2) -> bool: return q.distance_to(at) < APART):
+			_branch(c, p)
+			return c
+		x -= share
+		if x < 0.0:
+			return ""
+	return ""
+
+
+func _branch(id: String, p: Dictionary) -> void:
+	(_branches.get_or_add(id, []) as Array).append(Vector2(float(p.x0) + float(p.x1), float(p.z0) + float(p.z1)) * 0.5)
 
 
 func _sign_of(brand: String) -> Dictionary:
@@ -916,7 +974,15 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		_: _stoop(at, n, w, gh, r, p, rec, trim, rooms)
 	if brand != "":
 		r.randf()                      # what used to pick the side of the blade sign: the draws after it stay the same
-		var hung := Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		var signs := Signs.new(_m, n)
+		signs.gives_way = Signs.MODEL if Kit.count("signs", brand) > 0 else Signs.OWN
+		var hung := signs.hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		var b := _sign_of(brand).duplicate()
+		for k: String in ["use", "open", "titles", "chain", "one", "look"]:
+			b.erase(k)
+		var o := at + _o
+		src.places.signs.append({"id": p.id, "brand": brand, "x": snappedf(o.x, 0.001), "y": snappedf(o.y, 0.001), "z": snappedf(o.z, 0.001), "yaw": snappedf(atan2(n.x, n.z), 0.0001), "w": snappedf(w, 0.001), "gh": snappedf(gh, 0.001),
+			"h": snappedf(h, 0.001), "ground": ground, "use": p.use, "seed": int(p.seed), "flat": float(s.pitch) <= 0.0, "b": b, "out": hung.get("out", [])})
 		if not src.places.rooms.is_empty() and String(((src.places.rooms[-1] as Dictionary).get("of", {}) as Dictionary).get("id", "")) == String(p.id):
 			(src.places.rooms[-1] as Dictionary).of.hung = hung
 
@@ -1172,7 +1238,10 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 		if b.size() > 5:               # a model stands there: src/view/interior_view.gd
 			_m.block(Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])))
 			continue
-		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
+		var info := Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0)
+		if b[0] == "inner":
+			info = Walls.info(Vector3(b[1][0], b[1][1], b[1][2]), Vector3(b[2][0], b[2][1], b[2][2]), info.x, 0.0, true)
+		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), info)
 	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
 	for px: float in f.panes:
 		var q: Vector3 = out.call(Vector3(px, sill, -0.1))
