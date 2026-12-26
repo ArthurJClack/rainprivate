@@ -731,16 +731,14 @@ func _over_shop() -> void:
 		lost = await _walk(r, way.slice(1))
 		check(lost == "", "and back again: " + lost)
 		_live(r, -1)                       # whoever really works here has come back from lunch by now
-		var two: Array = [folk.lives[5], folk.lives[6]]
+		var two: Array = [folk.lives[60], folk.lives[61]]      # 5 has met us before in here, and runs
 		for l: Residents.Life in two:
 			l.one.job = {}
 			_send(l, r.door, Days.Act.WORK)
-		for i in 60:                       # until both are in, on a busy machine too
-			if i > 6 and two.all(func(l: Residents.Life) -> bool: return not l.nook.is_empty()):
-				break
-			await _wait(0.1)
-		if two.any(func(l: Residents.Life) -> bool: return l.nook.is_empty()):
-			check(false, "both came to work")
+		await _until(func() -> bool: return not (two[0].nook as Array).is_empty() and not (two[1].nook as Array).is_empty(), 5.0)
+		await _wait(0.6)
+		if (two[0].nook as Array).is_empty() or (two[1].nook as Array).is_empty():
+			check(false, "both go to work in there: %s, %s" % [two[0].nook, two[1].nook])
 			continue
 		check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
 		var l_: Vector3 = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)

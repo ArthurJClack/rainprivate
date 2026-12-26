@@ -38,6 +38,7 @@ const AISLE := 1.2
 const DEEP := 13.0                 # no room goes further back
 const WIDE := 22.0
 const HALL := 1.3
+const FLOORS := ["vinyl", "checks", "tiles", "screed", "rubber", "carpet"]      # as in src/render/inner.gdshader, from 4 on
 const SLAB := 0.2                  # m between the ceiling and the floor upstairs
 const UP_H := 2.6                  # and how high the rooms are up there
 const WELL := 4.6                  # m deep, the room with the stairs
@@ -376,6 +377,16 @@ func _box(mat: String, size: Vector3, at: Vector3, c: Array, shine: float = 0.0,
 		_out.solids.append([[size.x, size.y, size.z], mid])
 
 
+## A piece of floor as the kit wants it: boards, or one of FLOORS, which src/render/inner.gdshader draws.
+func _ground(size: Vector3, at: Vector3) -> void:
+	var f: Array = _kit.floor
+	if f.size() < 3:
+		_box(f[0], size, at, f[1], 0.0, true)
+		return
+	var c: Array = f[1]
+	_box("inner", size, at, [float(c[0]) * 0.5, float(c[1]) * 0.5, float(c[2]) * 0.5], 4.0 + FLOORS.find(f[2]), true)
+
+
 func _color(n: Variant, goods: Array) -> Array:
 	if n is Array:
 		return n
@@ -390,9 +401,8 @@ func _color(n: Variant, goods: Array) -> Array:
 
 ## Walls and the like: inside, so any building may stand around it.
 func _shell(back: Array) -> void:
-	var floor_: Array = _kit.floor
 	if _below == 0.0:                  # else it has a hole in it: _steps
-		_box(floor_[0], Vector3(_w, 0.3, _d), Vector3(0, -0.145, -_d * 0.5), floor_[1], 0.0, true)
+		_ground(Vector3(_w, 0.3, _d), Vector3(0, -0.145, -_d * 0.5))
 	if _climb == 0.0:                  # else it has a hole in it: _upstairs
 		_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], 0.0, true)
 	for k: float in [-1.0, 1.0]:
@@ -931,7 +941,7 @@ func _steps(right: float, keep: Array) -> Array:
 		var hole := [minf(a, b), maxf(a, b), front, back]
 		_halls.shaft = hole
 		_slabs(hole, func(size: Vector3, at: Vector3) -> void:
-			_box(_kit.floor[0], Vector3(size.x, 0.3, size.z), at + Vector3.DOWN * 0.145, _kit.floor[1], 0.0, true), [-_w * 0.5, _w * 0.5, 0.0, -_d])
+			_ground(Vector3(size.x, 0.3, size.z), at + Vector3.DOWN * 0.145), [-_w * 0.5, _w * 0.5, 0.0, -_d])
 		_box("inner", Vector3(down, 0.5, 0.02), Vector3((a + b) * 0.5, -0.24, back + 0.01), _paper[0], _paper[1])
 		var n := ceili(down / 1.2)
 		for k in n:
@@ -1106,7 +1116,7 @@ func _behind(seed_: int, use: String, door: float, low: Dictionary) -> void:
 	_new_floor(_h, [u0 - WALL, u1 + WALL, z0, z1 - WALL])
 	var mid := Vector3((u0 + u1) * 0.5, 0.0, (z0 + z1 - WALL) * 0.5)
 	var size := Vector3(u1 - u0 + WALL * 2.0, _h, z0 - z1 + WALL)
-	_box(_kit.floor[0], Vector3(size.x, 0.3, size.z), mid + Vector3.DOWN * 0.145, _kit.floor[1], 0.0, true)
+	_ground(Vector3(size.x, 0.3, size.z), mid + Vector3.DOWN * 0.145)
 	_box("inner", Vector3(size.x, WALL, size.z), mid + Vector3.UP * (_h + 0.06), [0.7, 0.69, 0.65], 0.0, true)
 	for k: float in [u0 - WALL * 0.5, u1 + WALL * 0.5]:
 		_wall(Vector3(WALL, _h, size.z), Vector3(k, _h * 0.5, mid.z))
@@ -1328,7 +1338,7 @@ func _open_floor() -> void:
 			continue
 		var at := Vector3((float(r[0]) + float(r[1])) * 0.5, 0.0, (float(r[2]) + float(r[3])) * 0.5)
 		_box("inner", Vector3(size.x, WALL, size.z), at + Vector3.UP * (WALL * 0.5 - SLAB), [0.7, 0.69, 0.65], 0.0, true)
-		_box(_kit.floor[0], Vector3(size.x, SLAB - WALL, size.z), at + Vector3.DOWN * (SLAB - WALL) * 0.5, _kit.floor[1], 0.0, true)
+		_ground(Vector3(size.x, SLAB - WALL, size.z), at + Vector3.DOWN * (SLAB - WALL) * 0.5)
 	_box("inner", Vector3(_w, WALL, _d), Vector3(0, _h + 0.06, -_d * 0.5), [0.7, 0.69, 0.65], 0.0, true)
 	for k: float in [-1.0, 1.0]:
 		_wall(Vector3(WALL, _h, _d), Vector3((_w * 0.5 - 0.06) * k, _h * 0.5, -_d * 0.5))

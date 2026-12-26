@@ -67,3 +67,7 @@ through `_trim(..., on)` with its place on the wall, so that planks, bricks and 
 
 **Light and leaves**: in a `dim` room lamps hang over every piece with a `pendant` (pieces.json), and as many of them really shine as a mesh takes (8 with the ones at the ceiling). The three rooms
 closest to the camera get real lights, measured from their walls. Boxes made of `leaves` or `flowers` become plants and bunches (`Garden.potted`, `bunch`).
+
+Floors: `floor` in `data/interiors/kits.json` is `["planks", color]`, or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber or
+carpet, drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
+`plain.gdshader` lets neither rain nor snow in. Planks: `Merge.box` runs the grain along anything long.
