@@ -5,6 +5,9 @@ render_mode cull_disabled;
 // (UV over both), 9 third brake lamp, 10 stripes: paint when `stripe` is black, 11 a mirror.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/dents.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
+#include "res://src/render/bumped.gdshaderinc"
+#include "res://src/render/rain_glass.gdshaderinc"
 
 uniform vec3 paint = vec3(0.3);
 uniform vec3 stripe = vec3(0.0);
@@ -14,6 +17,8 @@ uniform vec4 dials = vec4(0.0);         // speed and revs as a share of the scal
 uniform sampler2D cluster : source_color, filter_linear, repeat_disable;      // the dash of whoever sits at the wheel: src/ui/dash/dash.gd
 uniform float cluster_wide = 0.0;       // how much wider than high it is, 0 = there is none
 global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
+varying vec3 wp;
 uniform int dead = 0;                    // lamps that are broken: head left, right, tail left, right
 uniform float blood = 0.0;               // on the front of it
 uniform float nose = -2.2;
@@ -35,6 +40,7 @@ void vertex() {
 		vec3 p = rest + part_at;
 		VERTEX += NORMAL * (vnoise(vec2(p.x * 6.0 + p.y * 5.0, p.z * 6.0 - p.y * 4.0)) - 0.5) * 0.13 * crumpled;
 	}
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	coat_ = paint;
 	lit = lamps;
 	extra = more;
@@ -97,11 +103,29 @@ void fragment() {
 		float dirt = clamp(extra.w * (0.25 + low * 1.1) * (0.4 + dust), 0.0, 0.85) * fade(d, 40.0, 140.0);
 		c = mix(c, vec3(0.075, 0.053, 0.032), dirt);
 		// Drops standing on it.
-		float drops = smoothstep(0.62, 0.75, vnoise(rest.xz * 90.0 + rest.y * 70.0)) * fade(d, 2.0, 9.0) * wetness;
-		rough = mix(mix(0.22, 0.75, dirt), 0.05, drops * 0.6);
+		float open = wetness > 0.03 && d < 45.0 ? open_sky(wp, CAMERA_POSITION_WORLD, air.xy) * wetness : 0.0;
+		dirt *= 1.0 - 0.5 * open;                    // it washes off, a little
+		rough = mix(mix(0.22, 0.75, dirt), 0.13, open * 0.8);
+		if (open > 0.02 && d < 9.0) {
+			// Wax makes them round: beads on the hood and the roof, and on the doors they gather and run.
+			vec3 n = normalize(NORMAL);
+			vec3 side = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			bool top = side.y > 0.72;
+			float across = abs(dot(side, MODEL_MATRIX[0].xyz)) > 0.6 ? rest.z : rest.x;
+			vec2 on = top ? rest.xz : vec2(across, rest.y);
+			vec3 b = over(bead(on, 0.020, 0.75 * open, 1.0), bead(on + 3.7, 0.0095, 0.75 * open * step(d, 4.0), 2.0));
+			if (!top) {
+				b = over(b, runner(on, 0.055, TIME, air.w * 0.8, 3.0));
+			}
+			b.z *= fade(d, 4.0, 9.0);
+			NORMAL = bumped(NORMAL, clamp(b.xy, -1.0, 1.0) * 0.65 * b.z, VERTEX, on, 1.0);
+			rough = mix(rough, 0.05, b.z);
+			c *= 1.0 - 0.25 * b.z * dot(b.xy, b.xy);
+		} else if (open > 0.02 && air.w > 0.02) {
+			rough += 0.10 * air.w * vnoise(rest.xz * 30.0 + TIME * 3.0);
+		}
 		SPECULAR = 0.62;
 		METALLIC = 0.12 * (1.0 - dirt);
-		c *= 1.0 - 0.2 * drops;
 		// Scraped to the primer, and to the steel where it folded.
 		float along = where.x + where.z;                 // scratches run along, not in blots
 		float marks = (vnoise(vec2(where.y * 42.0, along * 4.0)) - 0.5) * 0.65 + (vnoise(vec2(where.y * 140.0, along * 9.0)) - 0.5) * 0.45 + (vnoise(where.zx * 7.0 + where.y * 9.0) - 0.5) * 0.3;

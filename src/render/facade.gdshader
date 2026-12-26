@@ -3,6 +3,13 @@ shader_type spatial;
 // Styles: 0 siding, 1 brick, 2 concrete, 3 sheet metal, 4 logs, 5 shop front, 6 roof. COLOR = linear tint.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
+#include "res://src/render/rain_glass.gdshaderinc"
+
+global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
+varying vec3 wp;
+varying flat vec3 way;
 
 // [m between windows, floor height, half width, half height], in the order of data/building_styles.json `_windows`
 const vec4 LAYOUTS[8] = {vec4(2.7, 3.0, 0.52, 0.68), vec4(2.4, 3.4, 0.5, 0.9), vec4(4.0, 4.0, 1.55, 1.2), vec4(2.6, 3.5, 0.85, 0.95),
@@ -15,6 +22,8 @@ varying flat float code;
 void vertex() {
 	info = UV2;
 	code = COLOR.a;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 // Is somebody in behind this window with the light on? 0 .. 1 in x; y: how white the light is; z: 1 = just a television.
@@ -63,6 +72,7 @@ void fragment() {
 		c *= mix(0.62, 1.0, smoothstep(-0.2, 1.1, UV.y + grime * 0.5));
 	}
 
+	float pane_ = 0.0;                    // how much of this is glass
 	if (windows && code < 0.9) {
 		// The city's buildings: a layout per style, frames with mullions, glass set back in the wall.
 		int which = clamp(int(round(code * 32.0)) - 1, 0, 7);
@@ -97,6 +107,7 @@ void fragment() {
 		c = mix(c, pane * (0.4 + 0.6 * shade), glass);
 		rough = mix(rough, 0.07, glass);
 		spec = mix(spec, 0.62, glass);
+		pane_ = glass;
 		bool office = which == 5 || which == 4 || which == 3;
 		vec3 who = behind(id, info.y, office);
 		float lit = who.x * step(0.12 + 0.3 * h, night) * glass;
@@ -122,6 +133,7 @@ void fragment() {
 				c = mix(vec3(0.018, 0.022, 0.026), vec3(0.20, 0.18, 0.15), curtain * 0.7);
 				rough = 0.08;
 				spec = 0.6;
+				pane_ = 1.0;
 				vec3 who = behind(id, info.y, false);
 				float lit = who.x * step(0.12 + 0.3 * h, night);
 				emit = mix(mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.92, 1.0), who.y), vec3(0.30, 0.45, 0.85) * (0.45 + 0.55 * vnoise(vec2(TIME * 2.3 + h * 90.0, h * 50.0))), who.z) * lit * (0.5 + 0.8 * fract(h * 17.0)) * (1.0 - 0.5 * curtain);
@@ -152,10 +164,40 @@ void fragment() {
 		spec = mix(spec, 0.5, cap);
 		flat_glass = max(flat_glass, cap);
 	}
+	// Rain on the wall: most on the side the wind blows at, and splashed up from the ground. Brick, wood and concrete drink it and
+	// go dark, sheet metal and trim let it run.
+	vec2 run_slope = vec2(0.0);
+	if (wetness > 0.03 && style < 5.5) {
+		float wind = length(air.xy);
+		float hit = 0.42 + 0.5 * smoothstep(-0.2, 0.7, -dot(way.xz, air.xy) / max(wind, 0.5)) * smoothstep(1.0, 7.0, wind);
+		float foot = 1.0 - smoothstep(0.15, 0.75, UV.y + (vnoise(vec2(UV.x * 5.0, 3.0)) - 0.5) * 0.5);
+		vec2 water = running(p, TIME, air.w * fade(d, 10.0, 30.0));
+		float open = open_sky(wp + way * 1.3, CAMERA_POSITION_WORLD, air.xy);
+		float wet = wetness * max(smoothstep(0.75 - hit, 1.15 - hit, water.x + 0.25 * wetness), foot) * mix(0.25, 1.0, open);
+		float hard = max(flat_glass, float(style > 2.5 && style < 3.5));
+		c *= 1.0 - wet * mix(0.40, 0.10, hard) * (1.0 - pane_);
+		rough = mix(rough, mix(0.58, 0.24, hard), wet * (1.0 - pane_));
+		spec = mix(spec, 0.40, wet * (1.0 - pane_));
+		float bead_ = water.y * hit * open * (1.0 - pane_);
+		rough = mix(rough, 0.12, bead_);
+		run_slope = vec2(0.0, 0.35) * bead_;
+	}
+	// rain on the glass
+	if (pane_ > 0.01 && wetness > 0.03 && d < 60.0) {
+		vec3 o = vec3(0.0);
+		if (d < 12.0) {
+			o = rain_on_glass(UV * 0.8, wetness, air.w, TIME, d * 0.8 + 1.0) * vec3(1.0, 1.0, fade(d, 6.0, 12.0));
+		}
+		// From across the street it is only a pane that swims.
+		float swim = vnoise(vec2(UV.x * 31.0, UV.y * 3.0 + TIME * 0.35 * air.w)) - 0.5;
+		run_slope = mix(vec2(swim * 0.16, 0.0) * wetness * fade(d, 30.0, 60.0), o.xy * 0.7, o.z) * pane_;
+		c = mix(c, c * 0.6 + vec3(0.012), o.z * pane_);
+		emit *= 1.0 + (0.7 * o.y - 0.35 * dot(o.xy, o.xy)) * o.z + swim * 0.30 * wetness;
+	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	AO = mix(m.ao, 1.0, flat_glass);
-	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass) + run_slope, VERTEX, UV, 1.0);
 	EMISSION = emit;
 }

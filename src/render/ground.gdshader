@@ -7,7 +7,10 @@ shader_type spatial;
 #include "res://src/render/materials.gdshaderinc"
 #include "res://src/render/tide.gdshaderinc"
 
+#include "res://src/render/drops.gdshaderinc"
 global uniform float wetness;
+global uniform float pools;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying vec3 wp;
 
 void vertex() {
@@ -60,9 +63,25 @@ void fragment() {
 	if (wp.y < sea.y + 0.8) {
 		c = mix(c, tidal(c, wp.y, big, soaked), 0.7);
 	}
-	ALBEDO = mix(c * (1.0 - 0.25 * max(wetness, soaked)), SNOW * (0.8 + 0.2 * m.height), white);
-	ROUGHNESS = mix(mix(m.rough, 0.6, soaked), 0.85, white);
-	SPECULAR = 0.2;
+	// Bare earth turns to mud and holds puddles in its hollows; grass only gets darker and glistens, blade by blade.
+	float open = wetness > 0.03 ? open_sky(wp, CAMERA_POSITION_WORLD, air.xy) : 1.0;
+	float wet = wetness * mix(0.1, 1.0, open);
+	float bare = clamp(w[4] + 0.5 * w[1] + 0.3 * w[2], 0.0, 1.0);
+	float flat_ = smoothstep(0.93, 0.99, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	float puddle = 0.0;
+	if (bare > 0.05 && pools > 0.02 && d < 90.0) {
+		puddle = smoothstep(0.60, 0.68, tiled(wp.xz, 83.0) * 0.6 + tiled(wp.xz, 211.0) * 0.25 + (1.0 - m.height) * 0.25 + 0.16 * pools - 0.12) * smoothstep(0.35, 0.7, bare) * flat_ * open * fade(d, 50.0, 90.0);
+	}
+	float glint = (w[0] + 0.6 * w[1]) * wet * smoothstep(0.45, 0.8, m.height) * fade(d, 6.0, 26.0);
+	vec2 rings = vec2(0.0);
+	if (puddle > 0.05 && air.w > 0.02 && d < 18.0) {
+		rings = rain_rings(p, TIME, air.w * open) * fade(d, 8.0, 18.0) * puddle;
+	}
+	ALBEDO = mix(c * (1.0 - mix(0.25, 0.42, bare) * max(wet, soaked)) * (1.0 - 0.4 * puddle), SNOW * (0.8 + 0.2 * m.height), white);
+	ROUGHNESS = mix(mix(mix(mix(m.rough, 0.6, max(soaked, wet * bare)), 0.32, glint), 0.06, puddle), 0.85, white);
+	SPECULAR = mix(0.2, 0.32, max(glint, puddle) * (1.0 - white));
+	m.bump *= 1.0 - puddle;
 	AO = m.ao;
 	NORMAL = bumped(NORMAL, vec2(m.bump.x, -m.bump.y), VERTEX, vec2(wp.x, -wp.z), 1.0);
+	NORMAL = bumped(NORMAL, rings * 0.2 * (1.0 - white), VERTEX, wp.xz, 1.0);
 }

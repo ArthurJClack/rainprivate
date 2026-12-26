@@ -9,6 +9,7 @@ shader_type spatial;
 #include "res://src/render/materials.gdshaderinc"
 #include "res://src/render/lamp_mirror.gdshaderinc"
 #include "res://src/render/street_marks.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
 
 global uniform float wetness;
 global uniform float pools;
@@ -266,17 +267,28 @@ void fragment() {
 		c = mix(c, vec3(0.045, 0.065, 0.020) * (0.7 + 0.6 * m.height), creep * 0.55);
 	}
 
-	float wet = wetness * smoothstep(0.15, 0.7, big + 0.25 * joint + 0.2) * 0.75;
-	c *= 1.0 - 0.42 * wet;
-	float puddle = smoothstep(0.25, 0.6, low * smoothstep(0.0, 0.3, pools));
+	// Concrete soaks: dark in blots at first, all of it after a while. Under an awning it stays pale.
+	float open = wetness > 0.03 ? open_sky(wp, CAMERA_POSITION_WORLD, air.xy) : 1.0;
+	float wet = smoothstep(0.0, 0.35, wetness * 1.35 - 0.7 * (1.0 - clamp(big + 0.25 * joint + 0.12 * fine, 0.0, 1.0))) * mix(0.08, 1.0, open);
+	c *= 1.0 - 0.45 * wet;
+	float falling = air.w * open;
+	// While it pours a skin of water runs over it to the curb, thickest where the slab is low.
+	float film = wet * smoothstep(0.35, 0.8, big * 0.6 + (1.0 - m.height) * 0.45 + 0.35 * falling + 0.12 * fine) * (face ? 0.4 : 0.85);
+	float puddle = smoothstep(0.25, 0.6, low * smoothstep(0.0, 0.3, pools)) * mix(0.2, 1.0, open);
+	vec2 rings = vec2(0.0);
+	if (falling > 0.02 && d < 20.0 && !face) {
+		rings = rain_rings(spot, TIME, falling) * fade(d, 8.0, 20.0);
+	}
 	c *= 1.0 - 0.35 * puddle;
 	float white = snowed(wp, up);
 	c = mix(c, SNOW, white);
 	puddle *= 1.0 - white;
+	film *= 1.0 - white;
 	ALBEDO = c;
-	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * step(0.85, up) * (1.0 - white) * (0.4 + 0.9 * m.height), puddle, bump * 0.05 * (1.0 - puddle), air.w);
-	ROUGHNESS = mix(mix(mix(rough, 0.42, metal), 0.42, wet), 0.07 + 0.16 * air.w, puddle);
-	SPECULAR = mix(0.3, 0.27, puddle);
+	EMISSION = lamp_mirror(wp, CAMERA_POSITION_WORLD, wet * step(0.85, up) * (1.0 - white) * (0.4 + 0.9 * m.height), puddle, mix(bump, rings, max(puddle, film * 0.6)) * 0.05, falling);
+	ROUGHNESS = mix(mix(mix(mix(rough, 0.42, metal), 0.52, wet), 0.30, film), 0.05 + 0.18 * falling * smoothstep(6.0, 20.0, d), puddle);
+	SPECULAR = mix(mix(0.3, 0.19, max(film, wet) * (1.0 - metal)), 0.27, puddle);
 	AO = m.ao * (1.0 - 0.5 * joint);
-	NORMAL = bumped(NORMAL, bump * (1.0 - puddle), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, bump * (1.0 - max(puddle, film * 0.75)), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, rings * 0.20 * max(puddle, film * 0.5) * (1.0 - white), VERTEX, spot, 1.0);
 }

@@ -3,6 +3,9 @@ shader_type spatial;
 // UV2.y of 1 or more is a shop window: a room is worked out behind the glass, a different one for every whole number.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/fake_room.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
+#include "res://src/render/bumped.gdshaderinc"
+#include "res://src/render/rain_glass.gdshaderinc"
 
 // UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
 // -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it.
@@ -13,12 +16,14 @@ varying vec3 at;
 varying vec3 look;
 varying vec3 out_of_wall;
 varying flat vec2 info;
+varying vec3 wp;
 
 void vertex() {
 	at = VERTEX;
 	look = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	out_of_wall = NORMAL;
 	info = UV2;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -28,12 +33,21 @@ void fragment() {
 		vec3 right = vec3(n.z, 0.0, -n.x);
 		vec3 dir = normalize(look);
 		vec3 in_dir = vec3(dot(dir, right), dir.y, max(-dot(dir, n), 0.02));
+		// rain on the glass
+		vec3 drop = vec3(0.0);
+		vec2 on = vec2(dot(at, right), at.y);
+		if (wetness > 0.03 && d < 14.0) {
+			drop = rain_on_glass(on, wetness, air.w, TIME, d) * vec3(1.0, 1.0, fade(d, 7.0, 14.0) * open_sky(wp + n * 1.3, CAMERA_POSITION_WORLD, air.xy));
+			in_dir = normalize(in_dir + vec3(-drop.xy * 1.1, 0.0) * drop.z);
+			in_dir.z = max(in_dir.z, 0.02);
+		}
 		vec3 c = room(vec3(dot(at, right) + 200.0, clamp(UV.y + 1.7, 0.01, ROOM.y - 0.01), 0.0), in_dir, floor(info.y), mix(vec3(0.8, 0.85, 0.9), COLOR.rgb, night));
 		float lit = info.x > 0.5 ? mix(0.2, 1.2, night) : mix(0.08, 0.02, night);
 		ALBEDO = vec3(0.015, 0.018, 0.02);
 		ROUGHNESS = 0.06;
 		SPECULAR = 0.6;
-		EMISSION = c * lit;
+		EMISSION = c * lit * (1.0 - 0.45 * dot(drop.xy, drop.xy) * drop.z);
+		NORMAL = bumped(NORMAL, drop.xy * 0.7 * drop.z, VERTEX, on, 1.0);
 	} else if (info.y < -0.5) {
 		int what = int(round(-info.y));
 		float px = max(max(fwidth(UV.x), fwidth(UV.y)), 0.0005);
@@ -87,5 +101,20 @@ void fragment() {
 		ROUGHNESS = shine > 0.05 ? 0.25 : mix(0.55, 0.3, wetness * dirt);
 		SPECULAR = 0.4;
 		EMISSION = COLOR.rgb * shine * mix(0.18, 1.0, night);
+		if (wetness > 0.03 && d < 40.0) {
+			// Paint and metal take no water: it stands on top in beads and runs down the sides.
+			vec3 n = normalize(out_of_wall);
+			float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+			float open = open_sky(wp, CAMERA_POSITION_WORLD, air.xy) * wetness * step(-0.3, up);
+			vec2 on = abs(up) > 0.7 ? at.xz : vec2(abs(n.x) > abs(n.z) ? at.z : at.x, at.y);
+			vec3 b = d < 7.0 ? bead(on, 0.022, 0.55 * wetness, 1.0) : vec3(0.0);
+			if (d < 7.0 && abs(up) <= 0.7) {
+				b = over(b, runner(on, 0.05, TIME, air.w * 0.8, 3.0));
+			}
+			b.z *= open * fade(d, 3.5, 7.0);
+			ROUGHNESS = mix(mix(ROUGHNESS, 0.28, open * 0.8 * fade(d, 20.0, 40.0)), 0.06, b.z);
+			ALBEDO *= 1.0 - 0.16 * open;
+			NORMAL = bumped(NORMAL, clamp(b.xy, -1.0, 1.0) * 0.6 * b.z, VERTEX, on, 1.0);
+		}
 	}
 }
