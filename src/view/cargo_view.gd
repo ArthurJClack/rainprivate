@@ -63,7 +63,7 @@ func _pile(id: int, list: Array) -> Node3D:
 	var front := float(s.bed[0]) + 0.3 if bed else (float(s.back) - 2.2 if van else float(s.deck[0]) + 0.25)
 	var low := (float(s.tail) - 0.52 if bed else (Models.floor_of(model) + 0.1 if van else float(s.tail) - 0.40)) - ride
 	if s.has("bed") and Models.boat(model):
-		low = float(Models.row(model).boat.floor) + 0.02 - ride
+		low = float(Models.row(model).boat.get("stand", Models.row(model).boat.floor)) + 0.02 - ride
 	var deep := maxi(int((back - front) / STEP.z) + 1, 1)
 	for i in list.size():
 		var goods := String(list[i][0])

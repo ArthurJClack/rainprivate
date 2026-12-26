@@ -65,18 +65,19 @@ float froth(vec2 p) {
 }
 
 #ifdef BOATS
-// The same lines as plan() and rail() in src/vehicles/boat/boat.gd.
+// The same lines as plan() and rail() and rake() in src/vehicles/boat/boat.gd.
 bool aboard(vec3 p) {
 	for (int i = 0; i < dry; i++) {
 		vec4 q = vec4(p, 1.0);
 		vec3 a = vec3(dot(dry_in[i * 3], q), dot(dry_in[i * 3 + 1], q), dot(dry_in[i * 3 + 2], q));
 		vec4 s = dry_size[i];
 		float t = (a.z - s.y) / (s.z - s.y);
-		if (t < 0.0 || t > 0.995 || abs(a.x) > s.x) {
+		if (t < 0.0 || t > 0.995 || abs(a.x) > abs(s.x)) {
 			continue;
 		}
-		float w = s.x * (1.0 - pow(clamp((0.52 - t) / 0.52, 0.0, 1.0), 2.3) - 0.10 * smoothstep(0.6, 1.0, t));
-		float keel = s.w * 1.6 * pow(1.0 - min(t / 0.3, 1.0), 2.0);
+		bool blunt = s.x < 0.0;            // one with a ramp for a bow
+		float w = blunt ? -s.x : s.x * (1.0 - pow(clamp((0.52 - t) / 0.52, 0.0, 1.0), 2.3) - 0.10 * smoothstep(0.6, 1.0, t));
+		float keel = blunt ? s.w * 1.13 * pow(1.0 - min(t / 0.15, 1.0), 1.6) : s.w * 1.6 * pow(1.0 - min(t / 0.3, 1.0), 2.0);
 		float top = mix(dry_rail[i].x, dry_rail[i].y, smoothstep(0.0, 0.6, t));
 		float h = (a.y - keel) / s.w;       // 1: as high as the waterline
 		vec2 g = dry_rail[i].zw;

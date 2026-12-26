@@ -1,0 +1,4 @@
+{
+	"_schema": "Boats that lie run up on a shore (src/vehicles/cars.gd), by the name of the map: boat = its row in data/boats.json, at = [x, z] of its middle, yaw = degrees, 0 = its bow to the north, 90 = to the west. One that goes down is replaced at the docks.",
+	"halloway": [{"boat": "guillemot", "at": [1893.6, 128.0], "yaw": 90}]
+}

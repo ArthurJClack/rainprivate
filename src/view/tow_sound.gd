@@ -9,6 +9,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Towing := preload("res://src/vehicles/towing/towing.gd")
 const Trailer := preload("res://src/vehicles/towing/trailer.gd")
 const Pull := preload("res://src/vehicles/towing/pull.gd")
+const Boat := preload("res://src/vehicles/boat/boat.gd")
 const Surfaces := preload("res://src/world/surfaces.gd")
 const Hit := CarSound.Hit
 const EARSHOT := 45.0
@@ -28,6 +29,7 @@ var _to: Voices
 var _cars: Cars
 var _on: Dictionary = {}           # trailer -> Heard
 var _winch: Dictionary = {}        # truck -> Voice
+var _bow: Dictionary = {}          # boat -> [how its ramp hung, moving]
 var _t := PackedFloat32Array()
 
 
@@ -64,7 +66,7 @@ func update(delta: float, eye: Vector3) -> void:
 			_to.remove((_on[id] as Heard).hits)
 			_to.remove((_on[id] as Heard).tire)
 			_on.erase(id)
-	_reel(eye)
+	_reel(eye, delta)
 
 
 func _roll(h: Heard, r: Cars.Row) -> void:
@@ -123,7 +125,7 @@ func _rattle(h: Heard, r: Cars.Row, delta: float) -> void:
 
 
 ## An electric winch: it sings while the cable runs.
-func _reel(eye: Vector3) -> void:
+func _reel(eye: Vector3, delta: float) -> void:
 	var keep := {}
 	for l: Towing.Link in _cars.towing.links.values():
 		var a: Cars.Row = _cars.rows.get(l.by)
@@ -137,10 +139,40 @@ func _reel(eye: Vector3) -> void:
 		var v: Voices.Voice = _winch[a.id]
 		v.put(PackedFloat32Array([turns * 24.0, turns, 0.8 if l.way > 0.0 else -0.3, 0.7, turns * 41.0, turns, 0.0]))
 		v.gain = 0.45
+	_bows(eye, delta, keep)
 	for id: int in _winch.keys():
 		if not keep.has(id):
 			_to.remove(_winch[id])
 			_winch.erase(id)
+
+
+## The bow ramp of a landing craft: its cables run, and steel comes down on concrete or shut against the hull.
+func _bows(eye: Vector3, delta: float, keep: Dictionary) -> void:
+	for id: int in _bow.keys():
+		if not _cars.boats.has(id):
+			_bow.erase(id)
+	for id: int in _cars.boats:
+		var r: Cars.Row = _cars.boats[id]
+		var b := r.car as Boat
+		if b == null or b.deck.is_empty() or b.position.distance_to(eye) > EARSHOT:
+			_bow.erase(id)
+			continue
+		var was: Array = _bow.get(id, [b.ramp, 0.0])
+		var way := b.ramp - float(was[0])
+		var moves := absf(way) > 0.05 * delta
+		var left := 0.12 if moves else float(was[1]) - delta      # it only moves on some frames
+		_bow[id] = [b.ramp, left]
+		if left > 0.0:
+			keep[id] = true
+			if not _winch.has(id):
+				_winch[id] = _to.add(Voices.Kind.GEAR, b, b.hinge() + Vector3(0, 0.9, 0.3), 2.5, 5000.0, 0.8, 0.5)
+			var v: Voices.Voice = _winch[id]
+			if moves:
+				var turns := 10.0 if way > 0.0 else 7.0
+				v.put(PackedFloat32Array([turns * 24.0, turns, 0.8 if way > 0.0 else -0.3, 0.7, turns * 41.0, turns, 0.0]))
+			v.gain = 0.5
+		elif float(was[1]) > 0.0:
+			_ring(b, b.hinge(), [[Hit.CLUNK, 0.8, 0.6], [Hit.PANEL, 0.6, 0.5]])
 
 
 func _linked(l: Towing.Link) -> void:
@@ -161,7 +193,11 @@ func _strike(l: Towing.Link, hits: Array) -> void:
 	var r: Cars.Row = _cars.rows.get(l.what)
 	if r == null or r.car == null:
 		return
-	var v := _to.add(Voices.Kind.HITS, r.car, Pull.hook(Models.row(r.model).shape, l.end if l.kind == Towing.STRAP else -1.0), 3.0, 4000.0, 1.0, 0.7)
+	_ring(r.car, Pull.hook(Models.row(r.model).shape, l.end if l.kind == Towing.STRAP else -1.0), hits)
+
+
+func _ring(on: Node3D, at: Vector3, hits: Array) -> void:
+	var v := _to.add(Voices.Kind.HITS, on, at, 3.0, 4000.0, 1.0, 0.7)
 	v.gain = 1.0
 	for h: Array in hits:
 		v.trigger(h[0], h[1], h[2])

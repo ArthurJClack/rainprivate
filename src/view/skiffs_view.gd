@@ -106,7 +106,7 @@ func _keep_dry(close: Array) -> void:
 		rows[n * 3] = Vector4(b.x.x, b.y.x, b.z.x, into.origin.x)
 		rows[n * 3 + 1] = Vector4(b.x.y, b.y.y, b.z.y, into.origin.y + float(s.ride))
 		rows[n * 3 + 2] = Vector4(b.x.z, b.y.z, b.z.z, into.origin.z)
-		sizes[n] = Vector4(float(s.width) * 0.5, s.nose, s.back, s.ride)
+		sizes[n] = Vector4(float(s.width) * (0.5 if not row.boat.has("deck") else -0.5), s.nose, s.back, s.ride)
 		var g := BoatMesh.girth(r.model)
 		rails[n] = Vector4(row.boat.bow, s.belt, g.x, g.y)
 		n += 1

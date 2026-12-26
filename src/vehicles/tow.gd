@@ -116,10 +116,10 @@ func look() -> void:
 ## For every boat that went down another one lies at the docks, once nobody is there to see it come.
 func _launch(have: Dictionary) -> void:
 	for id: String in Cars.Models.boats():
-		if int(have.get(id, 0)) >= int(Cars.Models.row(id).boat.stands):
+		if int(have.get(id, 0)) >= int(Cars.Models.row(id).boat.stands) + Cars.Decks.landings(Game.map).filter(func(p: Dictionary) -> bool: return p.boat == id).size():
 			continue
 		var dice := Game.state.rng.stream("boats")
-		var all := Cars.Berths.all(players.spots.data.get("docks", []))
+		var all := Cars.Berths.all(players.spots.data.get("docks", [])).filter(func(b: Dictionary) -> bool: return Cars.Berths.fits(id, b))
 		if all.is_empty():
 			return
 		var b: Dictionary = all[dice.randi() % all.size()]

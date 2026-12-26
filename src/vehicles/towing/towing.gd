@@ -189,7 +189,7 @@ func _let(l: Link) -> void:
 	if a != null and a.car != null:
 		a.car.trailing = 0.0
 		a.car.rig = Vector3.ZERO
-		if l.kind == DECK:
+		if l.kind == DECK and not a.car is Boat:
 			_burden(a.car, 0.0, Vector3.ZERO, Vector3.ZERO)
 	if b != null and b.car is Trailer:
 		(b.car as Trailer).stand(true)
@@ -525,7 +525,7 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 	b.spin = a.spin
 	b.moved = 0.0
 	b.far = false
-	if a.car != null:
+	if a.car != null and not a.car is Boat:      # what a boat carries, it counts itself: src/vehicles/boat/decks.gd
 		var up := smoothstep(0.0, 1.0, (at.origin.y - l.foot.origin.y) / maxf(l.seat.origin.y - l.foot.origin.y, 0.1)) if not on_water else smoothstep(0.4, 1.0, l.t)      # the water carries it until then
 		_burden(a.car, (b.car.mass if b.car != null else 1400.0) * up, at.origin + Vector3.UP * 0.15, (b.car.inertia if b.car != null else Vector3(1800, 2000, 450)) * up)
 	if a.car != null and b.car != null:
@@ -654,7 +654,7 @@ func offer(b: Body) -> Dictionary:
 		var l: Link = r.pulled
 		if l != null:
 			var a = cars.rows.get(l.by)
-			if a == null or a.vel.length() > 0.5:
+			if a == null or a.vel.length() > 0.5 or l.kind == DECK and Models.boat(a.model):
 				continue
 			match l.kind:
 				BALL: try.call(Do.UNHITCH, r.id, r.xf() * Trailer.cup_of(Models.row(r.model)), "UNHITCH IT", float(work.unhitch))

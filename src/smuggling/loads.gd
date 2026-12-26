@@ -327,7 +327,7 @@ static func reach_at(r: Cars.Row, at: Vector3) -> Vector3:
 static func middle_of(model: String) -> Vector3:
 	var s: Dictionary = Models.row(model).shape
 	if Models.boat(model):
-		return Vector3(0, float(Models.row(model).boat.floor) + 0.2 - float(s.ride), (float(s.bed[0]) + float(s.bed[1])) * 0.5)
+		return Vector3(0, float(Models.row(model).boat.get("stand", Models.row(model).boat.floor)) + 0.2 - float(s.ride), (float(s.bed[0]) + float(s.bed[1])) * 0.5)
 	var from := float(s.bed[0]) if s.has("bed") else (float(s.back) - 1.6 if s.has("cargo") else maxf(float(s.deck[0]), float(s.back) - 1.1))
 	return Vector3(0, float(s.tail) - float(s.ride) - 0.35, (from + float(s.back)) * 0.5)
 
