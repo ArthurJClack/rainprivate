@@ -37,10 +37,10 @@ var sea: SeaView
 var steps: Steps
 var skiffs: Skiffs
 var _on: Dictionary = {}           # peer -> Shown
+var _bends: Dictionary = {}        # peer -> material of their rod
 var _time := 0.0
 var _thread := StandardMaterial3D.new()
 static var _ratchet: AudioStreamWAV = null
-static var _made: Dictionary = {}
 
 
 func _ready() -> void:
@@ -98,27 +98,29 @@ func update(delta: float, eye: Vector3) -> void:
 		if who == null:
 			continue
 		if not _on.has(peer):
-			_on[peer] = _new()
+			_on[peer] = _new(peer)
 		_one(peer, _on[peer], who, fishing.seen[peer], delta, eye)
 	Cost.end(&"fishing_view", t0)
 
 
-func _new() -> Shown:
+func _new(peer: int) -> Shown:
 	var s := Shown.new()
-	s.bend = ShaderMaterial.new()
-	s.bend.shader = preload("res://src/render/rod.gdshader")
+	var plain := Rods.Kit.material("", Color.WHITE, true)
+	if not _bends.has(peer):           # each its own, it bends for itself
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://src/render/rod.gdshader")
+		Rods.Kit.Textures.wear(m, "kit")
+		Rods.Kit.Textures.wear(m, "prints", "tex_p")
+		m.set_shader_parameter("outside", 1.0)
+		_bends[peer] = m
+	s.bend = _bends[peer]
 	s.bend.set_shader_parameter("long_", Rods.LONG)
-	var plain := StandardMaterial3D.new()
-	plain.vertex_color_use_as_albedo = true
-	plain.roughness = 0.35
-	plain.cull_mode = BaseMaterial3D.CULL_DISABLED
-	s.rod = _mesh(Rods._pole(), s.bend)
-	s.bob = _mesh(Rods._bob(), plain)
+	s.rod = _mesh(Rods.piece("rod", peer, 0), s.bend)
+	s.bob = _mesh(Rods.piece("bobber", peer, 0), plain)
 	s.line = _mesh(ImmediateMesh.new(), _thread)
 	s.line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.line.extra_cull_margin = 40.0
 	s.fish = _mesh(null, plain)
-	s.fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # so thin, it would only shade itself
 	s.click = AudioStreamPlayer3D.new()
 	s.click.stream = _ratchet
 	s.click.unit_size = 2.5
@@ -178,7 +180,7 @@ func _one(peer: int, s: Shown, who: Person, x: Array, delta: float, eye: Vector3
 	if s.fish.visible:
 		if s.what != String(x[5]):
 			s.what = x[5]
-			s.fish.mesh = _body(s.what)
+			s.fish.mesh = Rods.piece(s.what, int(float(x[6]) * 10.0), 0)
 		s.up += delta
 		var row: Dictionary = Fishing.table.fish[s.what]
 		var big := pow(clampf(float(x[6]) / float(row.lb[1]), 0.02, 1.0), 1.0 / 3.0)
@@ -206,83 +208,3 @@ func _string(m: ImmediateMesh, from: Vector3, to: Vector3, sag: float, eye: Vect
 		m.surface_add_vertex(p + out)
 		last = p
 	m.surface_end()
-
-
-# ------------------------------------------------------------------------------------------------- what hangs on the hook
-## At its heaviest, hung by the mouth: that is at zero, and the rest below.
-static func _body(what: String) -> ArrayMesh:
-	if _made.has(what):
-		return _made[what]
-	var row: Dictionary = Fishing.table.fish[what]
-	var long := float(row.long)
-	var back := Color(row.color[0][0], row.color[0][1], row.color[0][2])
-	var belly := Color(row.color[1][0], row.color[1][1], row.color[1][2])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	match what:
-		"kelp":
-			for k in 5:
-				var turn := Basis(Vector3.UP, k * 1.26)
-				for i in 6:
-					var a := turn * Vector3(0.03 + 0.05 * sin(i * 1.7 + k), -long * i / 6.0, 0.02)
-					var b := turn * Vector3(0.03 + 0.05 * sin((i + 1) * 1.7 + k), -long * (i + 1) / 6.0, 0.02)
-					var w := turn * Vector3(0.0, 0.0, 0.035 * (1.0 - i / 7.0))
-					_quad(st, a - w, a + w, b + w, b - w, back.lerp(belly, (i + k) % 3 / 2.0))
-		"boot":
-			_ring(st, [[0.0, 0.055, 0.055, 0.0], [-0.10, 0.052, 0.052, 0.0], [-0.20, 0.050, 0.056, 0.0], [-0.27, 0.046, 0.10, -0.05], [-0.31, 0.046, 0.13, -0.08], [-0.315, 0.0, 0.0, -0.08]], back, belly)
-		_:
-			var flat := what == "flounder"
-			var tall := 0.145 if not flat else 0.30          # half as high as it is long, and how thick
-			var thick := 0.075 if not flat else 0.028
-			if what == "dogfish":
-				tall = 0.075
-				thick = 0.062
-			elif what in ["perch", "rockfish"]:
-				tall = 0.19
-			_ring(st, [[0.0, 0.0, 0.0, 0.0], [-0.03 * long, thick * 0.35 * long, tall * 0.33 * long, 0.0], [-0.14 * long, thick * 0.85 * long, tall * 0.78 * long, 0.0], [-0.32 * long, thick * long, tall * long, 0.0],
-				[-0.55 * long, thick * 0.8 * long, tall * 0.78 * long, 0.0], [-0.78 * long, thick * 0.34 * long, tall * 0.34 * long, 0.0], [-0.88 * long, thick * 0.16 * long, tall * 0.24 * long, 0.0]], back, belly)
-			var fin := back.lerp(belly, 0.25)
-			var y := -0.86 * long
-			_tri(st, Vector3(0, y, 0), Vector3(0, y - 0.15 * long, -0.13 * long), Vector3(0, y - 0.09 * long, 0), fin)      # the tail
-			_tri(st, Vector3(0, y, 0), Vector3(0, y - 0.09 * long, 0), Vector3(0, y - 0.15 * long, 0.11 * long), fin)
-			var spiny := 0.07 if what in ["rockfish", "lingcod", "perch"] else 0.055
-			_tri(st, Vector3(0, -0.26 * long, -tall * 0.9 * long), Vector3(0, -0.42 * long, -(tall + spiny) * long), Vector3(0, (-0.66 if spiny > 0.06 else -0.50) * long, -tall * 0.6 * long), fin)
-			_tri(st, Vector3(0, -0.60 * long, tall * 0.65 * long), Vector3(0, -0.72 * long, (tall * 0.5 + 0.05) * long), Vector3(0, -0.74 * long, tall * 0.4 * long), fin)
-			for e: float in [-1.0, 1.0]:
-				_tri(st, Vector3(e * thick * 0.8 * long, -0.20 * long, tall * 0.25 * long), Vector3(e * (thick + 0.07) * long, -0.34 * long, tall * 0.5 * long), Vector3(e * thick * 0.9 * long, -0.27 * long, tall * 0.5 * long), fin)
-				var o := Vector3(e * thick * 0.62 * long, -0.075 * long, -tall * 0.18 * long)      # an eye
-				var r := 0.013 * long + 0.002
-				_quad(st, o + Vector3(e * 0.002, r, -r), o + Vector3(e * 0.002, r, r), o + Vector3(e * 0.002, -r, r), o + Vector3(e * 0.002, -r, -r), Color(0.005, 0.005, 0.005))
-	st.generate_normals()
-	_made[what] = st.commit()
-	return _made[what]
-
-
-## Rings from the mouth down: [y, half wide, half high, z]. The back is at minus z, the belly at plus z.
-static func _ring(st: SurfaceTool, rows: Array, back: Color, belly: Color) -> void:
-	st.set_smooth_group(0)
-	var n := 10
-	for i in rows.size() - 1:
-		for k in n:
-			var q: Array = []
-			var tint: Array = []
-			for c: Vector2i in [Vector2i(i, k), Vector2i(i, k + 1), Vector2i(i + 1, k + 1), Vector2i(i + 1, k)]:
-				var r: Array = rows[c.x]
-				var a := TAU * c.y / n
-				q.append(Vector3(sin(a) * float(r[1]), float(r[0]), -cos(a) * float(r[2]) + float(r[3])))
-				tint.append(back.lerp(belly, smoothstep(0.15, -0.35, cos(a))))
-			for t: int in [0, 1, 2, 0, 2, 3]:
-				st.set_color(tint[t])
-				st.add_vertex(q[t])
-	st.set_smooth_group(-1)
-
-
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	for p: Vector3 in [a, b, c]:
-		st.set_color(color)
-		st.add_vertex(p)
-
-
-static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
-	_tri(st, a, b, c, color)
-	_tri(st, a, c, d, color)

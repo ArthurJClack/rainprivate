@@ -11,7 +11,7 @@ const Plan := preload("res://src/interiors/plan.gd")
 ## name -> [kind of place, which one, hour, where one stands from the front (x from the door), looking at the back turned by]
 const SHOTS := {
 	"inside_street": ["home", 3, 15.0, [2.0, 5.0], 0.3], "inside_shopfront": ["books", 0, 14.0, [1.5, 4.5], 0.2],
-	"inside_books": ["books", 0, 14.0, [0.0, -1.2], 0.6], "inside_grocer": ["grocer", 1, 14.0, [0.0, -1.2], -0.5], "inside_pawn": ["pawn", 0, 14.0, [0.0, -1.2], 0.6],
+	"inside_books": ["books", 0, 14.0, [0.0, -1.2], 0.6], "inside_clothes": ["clothes", 0, 14.0, [0.0, -1.2], 0.6], "inside_clothes2": ["clothes", 0, 14.0, [0.0, -1.2], -0.6], "inside_clothes3": ["clothes", 1, 14.0, [0.0, -1.2], 0.2], "inside_grocer": ["grocer", 1, 14.0, [0.0, -1.2], -0.5], "inside_pawn": ["pawn", 0, 14.0, [0.0, -1.2], 0.6],
 	"inside_bar": ["bar", 0, 21.0, [0.0, -1.2], 0.6], "inside_diner": ["diner", 0, 14.0, [0.0, -1.2], 0.6], "inside_laundry": ["laundry", 0, 14.0, [0.0, -1.2], -0.6],
 	"inside_hotel": ["hotel", 0, 21.0, [0.0, -1.2], 0.6], "inside_office": ["offices", 0, 14.0, [0.0, -1.2], 0.6], "inside_warehouse": ["warehouse", 0, 14.0, [0.0, -1.2], 0.6],
 	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0], "inside_looks": ["home", 3, 2.0, "looks", 0.0],

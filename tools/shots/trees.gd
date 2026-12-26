@@ -1,5 +1,5 @@
 extends Node3D
-## The kinds of trees and bushes, near and far, side by side: build/shots/trees.png. Needs no world.
+## The kinds of trees and bushes, near and far, side by side: build/shots/trees.png, and their bark up close (bark_*.png). Needs no world.
 ##   godot --path . res://tools/shots/trees.tscn
 
 const Structures := preload("res://src/bake/structure_bake.gd")
@@ -12,12 +12,11 @@ const SkyView := preload("res://src/view/sky.gd")
 func _ready() -> void:
 	var sky := SkyView.new(true)
 	add_child(sky)
-	var x := -22.0
-	var far: Array = [Structures._conifer(), Structures._broadleaf(0), Structures._broadleaf(1), Structures._broadleaf(2)]
+	var x := -40.0
 	var only_far := OS.get_cmdline_user_args().has("far")
-	for kind in 4:
+	for kind in Structures.KEYS.size():
 		for k in 3:
-			var parts: Array = Structures.tree_parts(kind) if k < 2 and not only_far else far[kind][1]
+			var parts: Array = Structures.tree_parts(kind) if k < 2 and not only_far else Structures.tree_of(kind)[1]
 			_put(parts, Vector3(x, 0, -k * 9.0), 0.05 + 0.31 * k + kind * 0.017)
 		x += 9.0
 	x = -5.0
@@ -36,13 +35,20 @@ func _ready() -> void:
 	cam.fov = 55
 	cam.far = 12000.0
 	add_child(cam)
-	cam.look_at_from_position(Vector3(-6, 3.0, 19), Vector3(-7, 5.2, -4))
+	cam.look_at_from_position(Vector3(-4, 3.4, 37), Vector3(-4, 5.4, -4))
 	sky.follow(cam.position)
 	for i in 30:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	get_viewport().get_texture().get_image().save_png("res://build/shots/trees.png")
+	for shot: Array in [["bark_maple", Vector3(-31, 1.5, 0)], ["bark_birch", Vector3(-13, 1.5, 0)], ["bark_fir", Vector3(-40, 1.5, 0)], ["bark_madrona", Vector3(-3.7, 1.5, 0)], ["bark_alder", Vector3(5, 1.5, 0)], ["bark_cedar", Vector3(14, 1.2, 0)], ["bark_snag", Vector3(32, 2.4, 0)]]:
+		var at: Vector3 = shot[1]
+		cam.look_at_from_position(at + Vector3(1.5, 0.2, 2.2), at)
+		for i in 10:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % shot[0])
 	get_tree().quit()
 
 

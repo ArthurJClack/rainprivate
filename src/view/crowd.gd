@@ -24,7 +24,12 @@ const CLIPS := {"stand": {}, "stroll": {"vel": 0.8}, "walk": {"vel": 1.5}, "jog"
 	"lean": {"mode": Body.Mode.REST, "lean": true}, "prone": {"stance": 2}, "crawl": {"stance": 2, "vel": 0.8}, "back": {"mode": Body.Mode.RISE, "back": true}, "front": {"mode": Body.Mode.RISE, "back": false},
 	"hang": {"mode": Body.Mode.HANG}, "swim": {"mode": Body.Mode.SWIM, "vel": 2.0}, "ride": {"mode": Body.Mode.RIDE, "way": 1.0}}
 
+## The umbrellas of src/view/person.gd from far off.
+const CANOPY: Array[Color] = [Color("1c1d20"), Color("1c1d20"), Color("6a2a2c"), Color("5a8a72"), Color("b8c4c8"), Color("b02a26"), Color("c8643a")]
+
 signal made(id: int, p: Person)
+
+var umbrella := Callable()         # id -> which umbrella they have with them, -1: none
 
 var near: Dictionary = {}          # id -> Person
 var everyone: Dictionary = {}      # id -> its row: {seen, slot, phase, back, owed, full, wear}
@@ -41,6 +46,8 @@ var _many: MultiMesh
 var _looks: Image                  # row = slot, a texel per piece of clothing
 var _looks_tex: ImageTexture
 var _looks_new := false
+var _moved := false                # the origin, since the umbrellas were put up
+var _over: MultiMesh               # umbrellas over them
 var _free: Array[int] = []         # rows of _looks nobody has
 var _there: Array[Dictionary] = [] # who is drawn far off, in the order of _many: no holes, so only they are drawn
 var _kept: Dictionary = {}         # id -> how far through a step whoever has just changed clothes was
@@ -74,6 +81,54 @@ func _ready() -> void:
 	m.set_shader_parameter("looks", _looks_tex)
 	n.material_override = m
 	add_child(n)
+	_over = MultiMesh.new()
+	_over.transform_format = MultiMesh.TRANSFORM_3D
+	_over.use_colors = true
+	_over.mesh = _canopy()
+	_over.instance_count = ROOM / 4
+	_over.visible_instance_count = 0
+	_over.custom_aabb = _many.custom_aabb
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = _over
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(o)
+
+
+static func _canopy() -> Mesh:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.10
+	c.bottom_radius = 0.54
+	c.height = 0.20
+	c.radial_segments = 8
+	c.rings = 0
+	c.cap_bottom = false
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.6
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	c.material = m
+	return c
+
+
+## In the rain whoever walks about far off with an umbrella holds it up, 30 times a second like themselves.
+func _cover() -> void:
+	if Person.rain < Person.RAINS:
+		_over.visible_instance_count = 0
+		return
+	if _frame % 2 == 0 and not _moved:
+		return
+	_moved = false
+	var n := 0
+	for me in _there:
+		if int(me.brolly) < 0 or not bool(me.walks) or n >= _over.instance_count:
+			continue
+		var xf: Transform3D = me.xf
+		_over.set_instance_transform(n, Transform3D(Basis(), xf * Vector3(0.12, 0.0, -0.2) + Vector3.UP * (xf.basis.y.y * 1.8 + 0.25)))
+		_over.set_instance_color(n, CANOPY[int(me.brolly) % CANOPY.size()])
+		n += 1
+	_over.visible_instance_count = n
 
 
 func begin(delta: float, cam: Camera3D) -> void:
@@ -91,7 +146,8 @@ func begin(delta: float, cam: Camera3D) -> void:
 func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) -> void:
 	var me: Dictionary = everyone.get(id, {})
 	if me.is_empty():
-		me = {"slot": -1, "phase": float(_kept.get(id, fposmod(id * 0.37, 1.0))), "back": true, "owed": 0.0, "wear": outfit.call(id), "full": false}
+		me = {"slot": -1, "phase": float(_kept.get(id, fposmod(id * 0.37, 1.0))), "back": true, "owed": 0.0, "wear": outfit.call(id), "full": false, "walks": false,
+			"brolly": int(umbrella.call(id)) if umbrella.is_valid() else -1}
 		everyone[id] = me
 		_kept.erase(id)
 	me.seen = _frame
@@ -104,6 +160,7 @@ func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) ->
 			p = Person.new()
 			add_child(p)
 			p.dress(me.wear)
+			p.brolly = me.brolly
 			p.enter(float(me.phase), bool(me.back))
 			near[id] = p
 			me.owed = 1.0 / 30.0
@@ -186,6 +243,7 @@ func _far_one(me: Dictionary, look: Dictionary) -> void:
 	var vel: Vector3 = look.vel
 	var speed := Vector2(vel.x, vel.z).length()
 	var clip := clip_of(look, speed, bool(me.back))
+	me.walks = clip in ["stroll", "walk"]
 	var beat := 0.3                    # turns a second of what doesn't go anywhere
 	if speed > 0.3 and not int(look.mode) in [Body.Mode.DOWN, Body.Mode.RIDE]:
 		beat = speed / (Person.stride(speed, 1.0 if int(look.stance) == 1 else 0.0) if int(look.stance) < 2 else 0.9)
@@ -226,6 +284,7 @@ func finish() -> Array:
 				near.erase(id)
 	for id: int in gone:
 		everyone.erase(id)
+	_cover()
 	if _looks_new:
 		_looks_new = false
 		_looks_tex.update(_looks)
@@ -238,6 +297,7 @@ func shift(by: Vector3) -> void:
 	for p: Person in near.values():
 		p.position += by
 		p.shift(by)
+	_moved = true
 	for me in _there:                  # they are sent every other frame, too late for the one that jumps
 		me.xf = (me.xf as Transform3D).translated(by)
 		_many.set_instance_transform(me.place, me.xf)

@@ -170,60 +170,31 @@ func _gas(_p: Dictionary) -> void:
 	out.desk = _booth(-w + 3.6, 21.6, Vector3(4.6, 2.7, 3.0), Vector3(0, 0, 1))
 	# Ice, and gas in bottles.
 	var ice := -w + 3.6 + 2.3 + 0.95
-	_block(Vector3(1.3, 1.6, 0.8), ice, 21.0, 0.85, Color(0.55, 0.57, 0.58))
-	_block(Vector3(0.6, 0.95, 0.03), ice - 0.31, 20.59, 1.0, Color(0.24, 0.32, 0.38))
-	_block(Vector3(0.6, 0.95, 0.03), ice + 0.31, 20.59, 1.0, Color(0.24, 0.32, 0.38))
-	_write(_at(ice, 20.57, 1.02), n, "ICE", 0.34, Color(0.75, 0.9, 1.0), 0.6)
-	_block(Vector3(1.2, 0.08, 0.7), ice + 1.6, 21.0, 0.08, STEEL)
-	_block(Vector3(1.2, 0.05, 0.7), ice + 1.6, 21.0, 1.55, STEEL)
-	for x in 5:
-		_block(Vector3(0.03, 1.5, 0.03), ice + 1.02 + x * 0.29, 20.66, 0.8, STEEL)
-	for x in 3:
-		for y in 2:
-			_block(Vector3(0.28, 0.42, 0.28), ice + 1.24 + x * 0.36, 21.0, 0.36 + y * 0.72, Color(0.60, 0.61, 0.58))
-			_block(Vector3(0.12, 0.1, 0.12), ice + 1.24 + x * 0.36, 21.0, 0.62 + y * 0.72, STEEL)
+	_thing("icebox_big", ice, 21.0, Vector3.BACK)
+	_thing("gascage", ice + 1.75, 21.0, Vector3.BACK)
 	_pole(String(out.brand), GRADES)
 	for k in 2:                        # somewhere to leave a car that isn't at a pump
 		b.src.places.parking.append(_spot(w - 3.0 - k * 3.1, 22.5, Vector3(0, 0, 1)))
 	_back(_p)
 
 
-## What a pump stands on, with a hoop at each end that takes the bumpers, a bin and a bucket for the windshield.
+## A pump on its island (data/props.json `pump_island`), with a crown in the color of the brand. Under it the ground may fall away.
 func _island(u: float, d: float) -> void:
-	_block(Vector3(1.0, 0.34, 2.9), u, d, 0.0, Color(0.5, 0.5, 0.47))
-	for j: float in [-1.0, 1.0]:
-		for e: float in [-1.0, 1.0]:
-			_block(Vector3(0.09, 0.85, 0.09), u + e * 0.36, d + j * 1.3, 0.55, YELLOW)
-		_block(Vector3(0.81, 0.09, 0.09), u, d + j * 1.3, 0.98, YELLOW)
-	_block(Vector3(0.36, 0.78, 0.36), u, d + 0.95, 0.56, DARK * 1.6)
-	_block(Vector3(0.40, 0.08, 0.40), u, d + 0.95, 0.98, color * 0.3)
-	_block(Vector3(0.24, 0.3, 0.24), u, d - 0.85, 0.32, Color(0.04, 0.10, 0.28))
-	_block(Vector3(0.03, 0.55, 0.03), u + 0.05, d - 0.85, 0.6, STEEL * 1.5)
-	_block(Vector3(0.52, 0.14, 0.96), u, d, 0.2, DARK)
-	_block(Vector3(0.44, 1.0, 0.9), u, d, 0.72, PALE * 0.95)
-	_block(Vector3(0.5, 0.62, 0.96), u, d, 1.5, color * 0.22 + DARK * 0.5)
+	_block(Vector3(0.94, 0.34, 2.84), u, d, -0.02, Color(0.5, 0.5, 0.47))
+	_thing("pump_island", u, d, Vector3.FORWARD)
 	_shine(Vector3(0.54, 0.24, 1.0), u, d, 1.94, color * 0.45, 1.4)
 
 
-## One side of it: what one owes, three grades, a card slot, the nozzle in its holster and its hose.
+## Its number, on either side.
 func _side(u: float, d: float, e: float, number: int) -> void:
 	var to := right * e
-	_block(Vector3(0.02, 0.36, 0.64), u + e * 0.25, d, 1.36, DARK * 0.6)
-	_shine(Vector3(0.02, 0.24, 0.5), u + e * 0.265, d, 1.36, Color(0.12, 0.2, 0.15), 3.0)
 	_write(_at(u, d, 1.94) + to * 0.285, to, str(number), 0.19, Color(1, 1, 1), 1.8)
-	for g in 3:
-		_shine(Vector3(0.02, 0.08, 0.11), u + e * 0.225, d - 0.08 + g * 0.15, 1.08, [Color(0.75, 0.75, 0.7), Color(0.75, 0.45, 0.05), Color(0.05, 0.4, 0.14)][g], 1.4)
-	_block(Vector3(0.05, 0.2, 0.14), u + e * 0.225, d + 0.12, 0.84, DARK * 1.4)
-	_shine(Vector3(0.02, 0.02, 0.09), u + e * 0.255, d + 0.12, 0.88, Color(0.2, 0.7, 0.3), 2.0)
-	_block(Vector3(0.05, 0.4, 0.18), u + e * 0.225, d - 0.32, 0.98, DARK)
-	_block(Vector3(0.09, 0.24, 0.07), u + e * 0.28, d - 0.32, 1.0, DARK * 2.0 if number % 2 == 0 else Color(0.03, 0.12, 0.05))
-	_block(Vector3(0.05, 0.05, 0.16), u + e * 0.29, d - 0.27, 1.1, STEEL)
-	var was := Vector2(-0.42, 1.62)    # d and h of the hose, out of the head and up into the nozzle
-	for q: Vector2 in [Vector2(-0.47, 1.1), Vector2(-0.48, 0.6), Vector2(-0.42, 0.42), Vector2(-0.34, 0.5), Vector2(-0.32, 0.9)]:
-		var line := q - was
-		var m := (q + was) * 0.5
-		b._paint(Vector3(0.035, line.length() + 0.02, 0.035), Transform3D(turn * Basis(Vector3.RIGHT, atan2(-line.x, line.y)), _at(u + e * 0.285, d + m.x, m.y)), DARK, b.C.PROPS)
-		was = q
+
+
+## A row of data/props.json that belongs to the lot. to: which way its front looks, in the lot (x right, z to the street).
+func _thing(kind: String, u: float, d: float, to: Vector3) -> void:
+	var q := _spot(u, d, to)
+	b.src.places.props.append([kind, q.x, q.y, q.z, q.yaw])
 
 
 ## The front of a charger, toward e: a screen, how fast it is, a card slot, a plug in its holster and the cable that hangs from it.

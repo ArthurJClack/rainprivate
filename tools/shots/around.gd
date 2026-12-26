@@ -11,9 +11,11 @@ const SHOTS := {
 	"around_mill": [12.5, Vector3(-57, 5.4, -1010), Vector3(-54, 8.0, -1000), Vector3(-40, 6.5, -1060)],
 	"around_northgate": [12.5, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 	"around_woods": [15.0, Vector3(416.6, 39.2, 100), Vector3(405, 52.0, 100), Vector3(620, 62.0, 190)],
+	"around_trees": [14.0, Vector3(416.6, 39.2, 100), Vector3(430, 44.0, 112), Vector3(520, 48.0, 190)],
 	"around_porch": [22.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_hill": [16.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_snow": [13.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0), "snow"],
+	"around_gables": [15.0, Vector3(909, 34.3, 60), Vector3(903, 39.0, 84), Vector3(890, 38.5, 60)],
 	"around_yards": [16.0, Vector3(909, 34.3, 60), Vector3(925, 44.0, 20), Vector3(950, 34.0, 62)],
 	"around_doors": [16.0, Vector3(909, 34.3, 60), Vector3(903, 36.2, 52), Vector3(925, 35.0, 66)],
 	"around_siding": [13.0, Vector3(909, 34.3, 100), Vector3(898, 36.2, 111), Vector3(889, 36.4, 103)],
@@ -25,6 +27,7 @@ const SHOTS := {
 	"around_fire": [21.0, Vector3(-112, 4.9, -226), Vector3(-111.5, 7.2, -224), Vector3(-109, 5.6, -240)],
 	"around_curb": [12.5, Vector3(281, 30.2, -96), Vector3(280.5, 32.0, -98), Vector3(283.4, 31, -86)],
 	"around_hump": [12.5, Vector3(100, 17.3, -696), Vector3(101.5, 19.0, -697), Vector3(110.5, 17.2, -700.5)],
+	"around_rain": [12.5, Vector3(182, 11.4, -2700), Vector3(181, 13.8, -2694), Vector3(177.5, 11.6, -2740)],
 	"around_walk": [12.5, Vector3(-57, 5.2, -905), Vector3(-61.6, 6.75, -900), Vector3(-62.0, 5.2, -911)],
 	"around_corner": [12.5, Vector3(-57, 5.2, -935), Vector3(-61.4, 7.9, -947.5), Vector3(-64.6, 5.0, -957)],
 	"around_slabs": [12.5, Vector3(74, 14.9, -1081), Vector3(78, 16.6, -1086.5), Vector3(100, 16.0, -1089)],
@@ -64,7 +67,7 @@ func _go() -> void:
 			continue
 		var o: Array = SHOTS[s]
 		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
-		play.weather.turn("clear" if o.size() < 5 else String(o[4]), true)
+		play.weather.turn(("rain" if s.ends_with("rain") else "clear") if o.size() < 5 else String(o[4]), true)
 		play.weather.snow_line = 800.0 if o.size() < 5 else -50.0      # as it would be high up
 		if o.size() > 4:
 			play.weather.values.cold = -50.0

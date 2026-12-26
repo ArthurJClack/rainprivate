@@ -9,6 +9,7 @@ const Dents := preload("res://src/vehicles/dents.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
 const DentLook := preload("res://src/view/dent_look.gd")
+const CarView := preload("res://src/view/car_view.gd")
 const Things := preload("res://src/view/things.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const REACH := 140.0
@@ -74,6 +75,10 @@ func _make(x: PackedByteArray) -> Node3D:
 		mesh = all.doors[mini(part, all.doors.size() - 1)].mesh
 		at = all.doors[mini(part, all.doors.size() - 1)].at
 	elif part >= Dents.Part.WHEEL0:
+		var wheel := CarView.wheel_of(model, (part - Dents.Part.WHEEL0) / 2)
+		if wheel != null:
+			n.add_child(wheel)
+			return n
 		mesh = all.wheels[(part - Dents.Part.WHEEL0) / 2]
 	else:
 		var key: String = {Dents.Part.HOOD: "hood", Dents.Part.TRUNK: "trunk", Dents.Part.FRONT: "front", Dents.Part.REAR: "rear"}[part]

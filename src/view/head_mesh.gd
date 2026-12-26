@@ -5,10 +5,29 @@ extends RefCounted
 
 const MID := Vector3(0.0, 0.112, 0.0)      # of the head
 const SIDES := 20
+const Kit := preload("res://src/render/kit_models.gd")
+const NEAR := Vector2(3.5, 11.0)       # m, where a model gets simpler
+const VISORS := ["full", "full_clear", "riot"]      # their second look has it up
 
 static var _made: Dictionary = {}
 
 var _t := SurfaceTool.new()
+
+
+## Is there a model of it (tools/blender/models/wear.py)?
+static func made(shape: String) -> bool:
+	return Kit.count("clothing", shape) > 0
+
+
+## One to hang on the head bone. seed_: of who wears it, picks one of its looks.
+static func hang(shape: String, c: Color, up: bool, seed_: int) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	if not made(shape):
+		n.mesh = build(shape, c, up)
+		return n
+	var look := int(up) if shape in VISORS else absi(hash(seed_ * 5 + 1)) % Kit.count("clothing", shape)
+	n.add_child(Kit.node("clothing", shape, look, {"a": Color(c, 1.0)}, true, NEAR))
+	return n
 
 
 static func build(shape: String, c: Color, up: bool) -> ArrayMesh:
@@ -93,7 +112,7 @@ func _build(shape: String, c: Color, up: bool) -> ArrayMesh:
 				_egg(Vector3(-0.024 + k * 0.012, 0.020, -0.152), Vector3(0.0035, 0.007, 0.004), black)
 			rough = 0.18
 			glass = true
-		"open":
+		"open", "snow":
 			_shell([[0.030, 0.108, 0.120, 0.010], [0.085, 0.118, 0.134, 0.004], [0.150, 0.120, 0.138, 0.0]], c, 1.35, TAU - 1.35)
 			_shell([[0.150, 0.120, 0.138, 0.0], [0.200, 0.110, 0.128, 0.002], [0.238, 0.080, 0.096, 0.004], [0.262, 0.036, 0.044, 0.005], [0.268, 0.001, 0.001, 0.005]], c)
 			_shell([[0.148, 0.1215, 0.1395, 0.0], [0.156, 0.1215, 0.1395, 0.0]], black)

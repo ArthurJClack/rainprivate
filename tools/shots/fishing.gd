@@ -26,6 +26,9 @@ const SHOTS := {
 	"game": [17.0, "dock", "chinook", S.FIGHT, "game", Vector3.ZERO],
 	"own": [17.0, "dock", "chinook", S.FIGHT, "own", Vector3.ZERO],
 	"cases": [15.0, "cases", "", -1, Vector3(3.6, 2.4, 3.2), Vector3(1.2, 0.0, 0.4)],
+	"edge": [15.0, "pump", "", -1, Vector3(-5.5, 1.5, -5.5), Vector3(0.0, -0.1, 0.0)],
+	"gangway": [15.0, "pump", "", -1, Vector3(-9.0, 2.2, 0.6), Vector3(-22.0, 1.6, 1.4)],
+	"float": [11.0, "pump", "", -1, Vector3(-16.0, 5.0, 12.0), Vector3(0.0, 0.0, 2.0)],
 	"pump": [15.0, "pump", "", -1, Vector3(-1.8, 1.9, -1.2), Vector3(0.4, 0.8, 0.8)]}
 const OUT_THERE := Vector3(-520.0, 0.0, 230.0)
 

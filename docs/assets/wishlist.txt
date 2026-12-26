@@ -1,0 +1,569 @@
+# The asset wishlist. One line per thing to model: `id: variant, variant, ...`. No variants = one of it.
+# `== NAME | folder | tints` starts a group: tints = how many color or wear schemes each of its models is worth on top.
+# tools/blender/wishlist.py counts it and says what is made. The order in here is the order they get made in.
+
+== STREET FURNITURE | props | 4
+lamp: cobra head, acorn twin, harbor gooseneck, sodium box, broken, bridge
+bench: slatted park, concrete, steel mesh, bus stop with armrests, memorial plaque, burnt
+hydrant: red, yellow bonnet, leaking, wrapped in tape
+bin: slotted steel, wire basket, concrete aggregate, solar compactor, tipped, overflowing
+newsbox: Harbor Ledger, free weekly, real estate, stickered over, smashed
+dumpster: lid shut, lid open, overflowing, roll off, compactor
+meter: single head, twin head, pay station, bagged, beheaded
+mailbox: blue drop, parcel, relay box, tagged
+stop: clean, faded, stickered, bent
+signal: mast arm, pole, pedestrian head, flashing beacon, span wire
+crosswalk_button: old steel, accessible
+shelter: glass, timber, tagged, smashed
+bike_rack: staple, wave, coral, with a dead bike
+bollard: steel, concrete, lit, knocked over
+planter: concrete tub, half barrel, cedar box, dead plants
+tree_grate: square, round
+tree_guard: steel, wood stakes
+payphone: hooded, booth, gutted
+utility_box: green cabinet, painted with art, tagged, open
+transformer_pad: small, large
+utility_pole: wood, with transformer, with lamp, guyed, leaning
+manhole: water, sewer, power, open with cones
+storm_drain: curb inlet, grate, clogged
+parking_block: concrete, rubber
+guardrail: straight, end, crushed, bridge
+jersey_barrier: plain, tagged, plastic water filled
+street_sign: green blade, hanging, historic brown
+road_sign: speed 25, speed 35, no parking, tow away, one way, do not enter, yield, dead end, school, detour, no turn on red, loading zone, ferry traffic, tsunami route, merge, curve, deer, slippery when wet
+wayfinding: post, map board, trailhead, pier directory
+flagpole: city, state
+drinking_fountain: steel, iron
+statue: fisherman, founder on a horse, orca, heron
+public_toilet: steel pod, wood
+newsstand: open, shuttered
+vending_machine: soda, snacks, coffee, ice, dvd, smashed
+ice_chest: outdoor, chained
+propane_cage: full, half empty
+air_machine: gas station, broken
+gas_pump: single, twin, diesel, old analog, bagged
+ev_charger: post, fast, cable cut
+atm: wall, standing, torn out
+camera_pole: dome, box, plate reader
+speaker_pole: siren, horn
+fire_escape: ladder down, ladder up, landing
+awning: striped, plain, torn, metal
+scaffold: bay, with netting, stair
+barricade: sawhorse, steel crowd, plastic
+cone: tall, short, crushed
+barrier: striped, with lamp
+portable_toilet: shut, tipped
+sandwich_board: chalk, coffee, parking, printed
+sidewalk_grate: subway, cellar hatch
+standpipe: siamese, single
+gas_meter: single, bank
+power_meter: single, bank
+satellite_dish: small, big
+ac_unit: window, wall, roof
+vent: mushroom, turbine, duct, kitchen hood
+water_tank: roof wood, roof steel
+roof_hatch
+skylight: flat, sawtooth
+antenna: tv, whip, cell cluster
+clothesline: full, empty
+string_lights: strand, patio
+pigeon_spikes
+birdhouse
+bench_table: picnic, chess
+playground: slide, swing, climber, spring orca, seesaw
+basketball_hoop: post, driveway
+fence: chain link, cedar, picket, wrought iron, corrugated, barbed top, gate, torn
+wall_bits: retaining block, brick pillar, stone cap
+stairs: concrete run, wood, steel
+handrail: pipe, wrought iron
+
+== TRASH AND ROUGH STREETS | props | 5
+trash_bag: full, torn, pile of three, contractor
+cardboard: flat stack, soggy, bale, shelter
+box: taped, open, crushed, wet, printed
+shopping_cart: upright, tipped, full of cans, full of belongings
+tent: dome, tarp lean to, collapsed, burnt
+sleeping_bag: rolled, spread
+mattress: leaning, flat, stained, folded
+couch_curb: with free sign, soaked
+tires: single, stack, burnt
+pallet: whole, broken, stack
+crate: apple, fish, plastic, milk
+barrel: oil, blue plastic, burning, rusted
+bucket: paint, five gallon, mop
+bottle_litter: beer, wine, forty, water, broken
+can_litter: soda, beer, crushed, energy
+cup_litter: coffee, soda with straw, crushed
+food_litter: pizza box, noodle box, burger wrapper, chip bag, fries
+paper_litter: newspaper, flyer, receipt, lottery ticket, parking ticket, map
+butt_litter: scatter, butt can
+needle_box: sharps bin
+broken_glass: patch, windshield crumbs
+rubble: bricks, concrete with rebar, drywall, pile
+scrap: pipes, sheet metal, appliances, bike frame, radiator
+burnt_car: sedan shell, van shell
+car_parts_loose: bumper, wheel, hubcap, hood, muffler, catalytic converter, battery
+shoe_loose: sneaker, pair on a wire, boot
+clothes_pile: small, large
+umbrella: open, broken inside out, folded
+stroller
+suitcase: open, shut
+toys_loose: ball, doll, truck, chalk
+graffiti: tag, throw up, piece, stencil, paste up, sticker cluster
+memorial: candles, flowers, ghost bike, photos
+puddle_debris: leaves, twigs
+
+== SIGNS AND NEON | signs | 3
+neon_script: open, bar, cocktails, tattoo, pawn, noodles, pizza, vacancy, no vacancy, coffee, liquor, cards, live music, psychic, donuts
+neon_shape: martini, fish, gull, anchor, arrow, crab, coffee cup, guitar, moon, palm, dice, boot, umbrella, bowl of noodles, lighthouse, octopus
+blade_sign: round, square, shield, shaped like a fish, shaped like a key, shaped like a tooth, shaped like a boot, shaped like a mug
+channel_letters: lit face, halo lit, open face with bulbs, dead letter
+marquee: theater, bar, motel with letters missing
+roof_sign: scaffold letters, billboard, seafood crab, motel arrow
+painted_board: gilded, chalk, carved cedar, driftwood
+pylon: gas prices, motel, strip mall, drive in
+barber_pole: turning, dead
+lit_box: convenience, laundry, phone repair, check cashing, pharmacy cross
+window_decal: hours, sale, we buy gold, no loitering, help wanted, for lease, closed
+sandwich_sign: today's soup, happy hour
+banner: grand opening, street fair, closing down
+business_sign: gannet, ridgeline, ohmway, otter wash, mossback towing, corner stop, salt & iron, the bilge, lucky gull, low tide, brinehouse, drizzle coffee, grayday coffee, pho harbor, nell's chowder, net loft supply, fogline records, harbor pawn, moss & page books, dutch's tackle, raincheck outfitters, suds laundry, kelp st. smokes, timber & twine, hotel mariner, the aldermark, coldwater packing, halberd freight, osprey cold storage
+billboard_ad: law firm, soda, ferry line, casino, radio station, missing dog, realtor, mattress sale, gun show, mayor
+
+== SHOP FITTINGS | furniture | 5
+shelf_wall: groceries, household, medicine, hardware, half empty, ransacked
+shelf_low: groceries, medicine, hardware, stationery
+gondola: chips and candy, cans, household, pet food, automotive
+bookcase: novels, reference, mixed, half empty, with ornaments
+bookcase_low: paperbacks, children's, magazines
+magazine_rack: wall, floor, comics
+table_goods: books, sweaters, candles, fruit, tools
+rack_tall: cartons, drums, tools, tires, pallets
+bottles: whiskey, wine, mixed, vodka and gin
+record_bin: rock, jazz, used, seven inch
+rail: coats, shirts, dresses, sparse
+counter: wood, laminate, steel, bulletproof
+glass_case: watches, phones, knives, pistols, pastries, pipes
+cooler: sodas, beer, dairy, flowers, dead
+freezer_chest: ice cream, fish, bait
+register: electronic, tablet, antique brass, drawer open, smashed
+card_reader: handheld, stand
+lottery_terminal
+cigarette_rack: behind counter, locked
+gum_rack: counter, floor
+basket_stack: hand baskets
+cart_corral
+price_gun
+scale: produce, hanging fish, pawn, postal
+fish_counter: ice and salmon, crab tank, empty
+pastry_case: donuts, cakes, half sold
+espresso: two group, one group, commercial grinder
+menu_board: letterboard, chalk, lit panel
+oven: pizza, bakery, range
+fryer: single, double
+griddle
+hood_vent
+prep_table: steel, with cutting board
+dish_pit: sink, sprayer
+walk_in_door
+ice_machine
+soda_fountain
+napkin_holder: chrome, box
+condiments: ketchup and mustard, hot sauce, soy, sugar caddy, salt and pepper
+bar_counter: straight, corner, brass rail
+back_bar: mirror, tiki, dive
+beer_taps: tower, row
+pool_table: green, red, torn felt
+cue_rack
+dartboard: cabinet, electronic
+juke: bubble, wall, broken
+arcade: upright, cocktail, racer, claw, dead screen
+pinball: two themes
+slot_machine: three reel, video
+poker_table: felt, home made
+washer: front loader, top loader, out of order
+dryer: stacked, single
+folding_table
+gun_rack: rifles, shotguns, empty
+gun_wall: pegboard, slatwall
+ammo_shelf: full, sparse
+vest_stand: plate carrier, soft vest
+target_stand: paper, steel
+workbench: garage, gunsmith, electronics, wood shop
+tool_wall: pegboard full, outlines only
+tool_chest: rolling, portable, open drawer
+tire_rack: new, used
+car_lift: two post, scissor
+tire_machine
+wheel_balancer
+engine_stand: with engine, empty
+engine_hoist
+air_compressor: upright, pancake
+welder: mig, gas bottles
+jack: floor, bottle, stands
+oil_drain
+creeper
+parts_washer
+pharmacy_counter
+barber_chair: leather, chrome
+hair_dryer_chair
+tattoo_chair
+dentist_chair
+exam_table
+hospital_bed: made, slept in
+iv_stand
+wheelchair
+crutches
+monitor_cart
+pawn_window
+safe: small, tall, open, drilled, old iron
+fish_tank: reef, murky, lobster
+taxidermy: salmon, deer, bear, jackalope
+mannequin: male, female, torso, child
+fitting_mirror
+shoe_bench
+shoe_wall
+guitars: acoustic wall, electric wall
+drum_kit
+amp: combo, stack
+piano: upright, grand
+turnstile: transit, office
+security_gate: pedestals
+
+== HOME FURNITURE | furniture | 6
+sofa: three seat, sagging, leather, sectional, futon
+armchair: recliner, wing, club, torn
+coffee_table: wood, glass, crate, trunk
+tv: flat, old tube, projector, smashed
+tv_stand: low, corner
+bed: double made, unmade, stripped
+bed_single: made, metal frame, bunk, cot
+mattress_floor: with blankets, bare
+nightstand: drawer, crate
+dresser: six drawer, tall, drawers pulled out
+wardrobe: two door, open with clothes
+closet_rack
+desk: office, student, standing, antique, ransacked
+chair: ladder back, folding, office, plastic, bentwood
+stool: bar, steel, milking
+table_small: round cafe, square, folding
+table_dining: farmhouse, laminate, glass
+booth: vinyl, wood
+high_chair
+crib
+kitchen: cabinets and sink, range side, dirty dishes, corner
+fridge: top freezer, retro, side by side, covered in magnets
+stove: electric coil, gas
+microwave: clean, filthy
+dishwasher
+bath: tub, clawfoot, shower stall
+toilet: clean, seat up, filthy, prison steel
+basin: pedestal, vanity
+medicine_cabinet
+towel_rack
+plant: fern, snake plant, monstera, dead, cactus, bonsai
+lamp_floor: arc, tripod, shade
+lamp_table: ceramic, banker, lava
+ceiling_light: dome, fan, bare bulb, pendant, tube, chandelier
+rug: persian, shag, striped, rag, bath mat
+curtain: open, shut, sheer, blanket nailed up
+blinds: open, shut, broken slats
+stereo: hifi, boombox, shelf system
+bookshelf_home: neat, stuffed
+fireplace: brick, wood stove, gas
+radiator: iron, baseboard, space heater
+water_heater
+furnace
+breaker_box: shut, open
+laundry_basket: full, empty
+ironing_board
+vacuum: upright, canister
+trash_can_home: pedal, bathroom
+coat_hooks
+shoe_rack
+picture_frame: landscape, family, diploma, orca, map, crooked
+poster: band, film, team, pinup car, missing person, wanted, ferry, protest
+clock: wall, mantel, alarm, grandfather, cuckoo
+mirror: wall, standing, cracked
+door: front panel, flush, glass, steel, screen, kicked in
+door_hardware: knob, lever, deadbolt, chain, keypad, peephole
+mailboxes: apartment bank, single
+doormat: welcome, bristle, soaked
+bird_cage
+litter_box
+dog_bed: with toys
+dog_house
+barbecue: kettle, gas
+patio_set: table and umbrella, plastic
+lawn_mower: push, ride
+hammock
+garden_gnome: standing, broken
+hot_tub
+
+== OFFICE AND INDUSTRY | furniture | 4
+copier: big, desk printer
+file_cabinet: four drawer, two drawer, forced open
+meeting: table, with chairs, with papers
+reception: curved, straight
+lift: doors shut, doors open
+cubicle: tidy, lived in
+water_cooler
+whiteboard: plans, blank
+corkboard: red string, notices
+server_rack: full, half
+evidence_locker
+interrogation_table
+holding_cell: bars, bench
+jail_bunk
+lockers: gym, police, school, dented
+crates: wood stack, metal, netted, weapons
+pallet_load: wrapped, cartons, sacks, cement, fish boxes
+cartons: neat, toppled, moving boxes
+forklift: propane, electric
+pallet_jack: hand, powered
+hand_truck
+conveyor: roller, belt
+shipping_container: 20 ft, 40 ft, open, reefer, home
+net_pile: green, orange floats
+crab_pot: single, stack
+fish_tote: full of ice, empty
+rope_coil: small, dock line, hung
+buoy: ball, foam, channel marker, can
+anchor: small, admiralty
+cleat: dock, bollard
+dock_piece: float, gangway, piling, ladder, fender
+fuel_tank: farm, propane, cube
+generator: portable, trailer, standby
+light_tower
+cable_spool: empty, full
+pipe_stack: concrete, steel, pvc
+lumber_stack: dimension, plywood, logs
+cement_mixer: portable
+wheelbarrow: empty, full
+ladder: step, extension
+toolbox: steel, plastic
+fire_extinguisher: mounted, cabinet, sprayed
+fire_hose_reel
+alarm_panel: keypad, control box, siren
+camera_cctv: dome, bullet, recorder
+exit_sign: lit, dead
+electrical_panel: gray, open
+pipes_wall: straight, elbow, valve, boiler
+gas_cylinder: oxygen, acetylene, helium
+chemical_drum: labelled, leaking
+
+== THINGS YOU PICK UP | items | 6
+phone: smartphone, cracked, flip, burner, in a case, satellite
+wallet: leather, velcro, long, open
+keys: house, car fob, ring of keys, card key, padlock key
+cash: single bills, band, stack, brick, coins, burnt
+credit_card: four banks
+id_card: license, fake, press, police, hospital, ferry pass
+book: hardcover, paperback, pocket, coffee table, open, stack
+notebook: spiral, black, ledger, police
+magazine: four titles
+newspaper: folded, open, bundle
+comic: three titles
+record: sleeve, disc, single
+cassette
+map_paper: folded, open
+letter: envelope, bundle, parcel
+bottle: beer, whiskey, vodka, wine, champagne, rum, forty, flask, water, soda, hot sauce, pills, molotov, milk, bleach, ketchup
+can: soda, beer, energy, soup, tuna, spray paint, beans, coffee, paint
+box_product: cereal, crackers, smokes, tea, detergent, ammo, condoms, bandages, light bulbs, pasta
+bag_product: chips, coffee beans, flour, dog food, candy, ice, bread
+food: burger, hot dog, pizza slice, pizza whole, donut, sandwich, taco, noodles, sushi, salmon, crab, apple, banana, orange, bread loaf, egg carton, steak, cake, cookie, fries, chowder bowl
+cup: paper coffee, mug, glass, wine glass, shot glass, pint, soda cup, travel mug, red party
+plate: dinner, dirty, paper
+cutlery: fork, knife, spoon, chopsticks
+pan: frying, saucepan, wok, kettle
+kitchen_knife: chef, cleaver, bread, block
+toaster
+blender_kitchen
+coffee_maker: drip, press, moka
+smokes_pack: five brands, carton, lighter, ashtray, cigar box, joint, bong, vape
+pill_bottle: prescription, pain, vitamins, baggie
+drug_brick: wrapped, cut open, stamp
+baggie: powder, pills, weed, crystal
+scale_pocket
+jar: weed, moonshine, pickles, pennies
+flashlight: metal, plastic, headlamp
+lockpick: set, slim jim, tension wrench, bump key
+tool: hammer, wrench, screwdriver, pliers, bolt cutters, crowbar, saw, drill, grinder, tape measure, utility knife, axe, shovel, hatchet, sledge, socket set, torch
+car_tool: key cloner, relay box, code reader, tracker, spike strip, jump leads, tow strap, tire iron, jerrycan
+radio_hand: police, walkie, scanner, marine
+camera: digital, film, body cam, dash cam, video
+laptop: closed, open, cracked
+tablet
+headphones: over ear, buds
+game_console: box, handheld, controller
+watch: dive, gold, digital, cheap
+jewelry: ring, chain, necklace, earrings, brooch, loose stones
+glasses_item: sun, reading
+mask_item: ski, gorilla, gull, welding, gas
+first_aid: kit, bandage, syringe, tourniquet, inhaler
+umbrella_item: folded
+rope: coil, tied
+tape: duct, packing, police
+zip_ties
+handcuffs: open, shut
+badge: city, county, state
+evidence_bag: with gun, with casing
+document: contract, passport, deed, warrant, photo, sticky notes
+bag: duffel, backpack, gym, briefcase, garbage, grocery paper, grocery plastic, tote, purse, courier, fanny pack, cash bag, evidence
+case: hard, pistol, rifle, guitar, violin, cooler, tool, camera, film can
+sports: baseball bat, basketball, football, golf club, skateboard, surfboard, kayak paddle, fishing rod, tackle box, puck, hockey stick, dumbbell
+toy: teddy bear, robot, race car, blocks, plastic orca, rubber duck
+trophy: bowling, fishing
+candle: jar, taper, votive
+flowers: bouquet, vase, wreath
+musical: guitar, ukulele, harmonica, trumpet
+
+== GUNS AND PARTS | guns | 5
+pistol: harbor 9, compact 9, full size 45, pocket 380, target 22, tan service, long slide, machine pistol
+revolver: tillicum six, snub, long barrel, rusted
+smg: wasp, tube gun, compact folding, suppressed
+shotgun: breakwater, sawn off, double barrel, magazine fed, semi auto
+rifle: foundry 15, short carbine, battle rifle, bullpup, old service, home built
+long_rifle: timberline, varmint, lever action, big bore
+launcher: flare, grenade, bean bag
+melee: pry bar, bat, machete, knife, brass knuckles, baton, hatchet, chain, golf club, bottle, pool cue, fire axe, boat hook
+thrown: smoke, flash, fragmentation, molotov, brick, tear gas
+barrel_part: short, long, threaded, heavy, fluted, ported
+muzzle_part: brake, compensator, flash hider, suppressor, oil can suppressor, choke
+sight_part: iron, red dot, holographic, prism, 4x, variable, thermal, night, scout
+grip_part: stock, stippled, wood, rubber, vertical, angled, hand stop
+stock_part: fixed, collapsing, folding, wood, precision, brace, none
+magazine_part: short, standard, extended, drum, taped pair, clear
+trigger_part: stock, flat, match, two stage
+rail_part: slick, quad, short, skeleton
+light_part: pistol light, tube light, laser, pressure pad
+sling_part: one point, two point
+receiver_part: upper, lower, bolt carrier, slide, frame, spring kit, pins
+round: 9mm, 357, 45, 12 gauge, 5.56, .308, box of each, loose casings
+holster: belt, drop leg, shoulder, ankle
+armor: soft panel, steel plate, ceramic plate, side plate, cracked plate, carrier
+cleaning_kit: rod, mat, oil
+
+== CARS OUTSIDE | cars | 12
+sedan: 80s, 90s, modern, luxury, taxi, police
+coupe: 80s wedge, 90s import, muscle, classic
+hatch: economy, hot, electric
+wagon: wood side, sport
+suv: compact, full size, luxury, police
+pickup: compact, full size, dually, lifted, work bed
+van: mini, cargo, camper, box
+sports: mid engine, roadster, super
+truck: semi, dump, garbage, flatbed, tow, fire engine, ambulance, bucket, cement
+bus: city, school, coach
+trailer: utility, boat, box, car hauler, semi box, tanker
+bike: sport, cruiser, dirt, scooter, police, bicycle, mountain bike
+wheel: steel, hubcap, five spoke, mesh, deep dish, off road, wire, turbine, spare
+tire: road, winter, off road, slick, flat, shredded
+bumper: stock, lip, steel, missing
+headlight: sealed beam, projector, led, smashed
+taillight: bar, round, led, smashed
+mirror_car: wing, folded, broken
+hood_scoop: small, shaker
+spoiler: lip, wing, ducktail
+roof_gear: rack, box, light bar, ski, kayak
+exhaust: single, twin, straight pipe
+grille: chrome, mesh, plastic
+badge_car: 20 made up makes
+plate: 6 states, temporary, dealer, government
+bull_bar: police, off road
+winch
+tow_gear: ball hitch, receiver, wheel lift, flatbed winch, dolly, strap hook
+
+== CARS INSIDE | dash | 6
+steering_wheel: thin 80s, airbag, sport, wood rim, truck, flat bottom, police
+gauge_cluster: round analog, bar analog, digital 80s, modern screen, truck, sport five dial
+dash_body: 80s slab, 90s curve, modern, truck, van, luxury wood, muscle, electric
+radio: knobs, cassette, cd, touch screen, missing with wires
+climate: sliders, knobs, digital
+shifter: automatic column, automatic floor, manual, sequential, truck
+handbrake: lever, pedal, button
+pedals: rubber, metal
+seat: cloth, vinyl bench, leather, bucket racing, torn, police cage rear
+door_card: crank, electric, luxury, truck
+rear_view_mirror: plain, wide, with camera
+sun_visor: with papers, plain
+glovebox: shut, open with junk
+center_console: cup holders, armrest
+gps: suction, phone holder, built in
+police_kit: laptop mount, radio stack, light controller, shotgun rack, cage
+dash_clutter: hula dancer, bobble head, air freshener tree, coffee cup, parking stub, map, sunglasses, cigarette pack, fuzzy dice, saint, crystals
+floor_mat: rubber, carpet, trash strewn
+trunk_inside: carpet, spare well, hidden compartment
+ignition: key, button, punched with wires
+
+== UNDER THE HOOD | parts | 4
+engine: inline four, v6, v8, flat four, rotary, diesel six, electric motor
+turbo: single, twin, big single
+supercharger: roots, centrifugal
+intake: airbox, cold air, individual throttles, carburetor
+header: cast, tubular
+radiator_car: stock, aluminum, leaking
+battery: stock, corroded, lithium
+gearbox: manual, automatic, transfer case
+differential: open, limited slip
+suspension: strut, coilover, leaf, air bag, control arm
+brake: disc, drum, big kit, caliper
+fuel_cell: stock tank, racing
+alternator
+starter
+hoses: set
+nitrous: bottle, solenoid
+ecu: stock, tuned
+driveshaft
+
+== CLOTHES AND GEAR | clothing | 14
+shirt: tee, tank, flannel, polo, dress shirt, thermal
+top: hoodie, sweater, fleece, cardigan
+jacket: rain shell, puffer, denim, leather, bomber, work, blazer, hi vis, letterman
+coat: trench, wool, duster, slicker
+pants: jeans, work, cargo, slacks, track, shorts, rain, coveralls, skirt
+shoes: sneakers, work boots, rain boots, dress, trail, sandals, high tops, heels
+hat: beanie, cap, bucket, felt, hard hat, watch cap, sou'wester, trucker
+helmet: full face, open face, bicycle, riot, welding
+face: bandana, gaiter, medical, ski, bear, king, moon, hockey, gas mask
+eyewear: sunglasses, reading, goggles, aviators
+gloves: work, leather, latex, winter
+uniform: city police, county deputy, state trooper, paramedic, firefighter, guard, prisoner, nurse, chef, barista, postal, tow driver, ferry crew
+carrier: plate carrier, soft vest, chest rig, duty belt
+accessory: chain, belt, scarf, watch, ring, tie, lanyard, headset
+folded: shirt stack, jeans stack, on a hanger, pile
+
+== PEOPLE | people | 20
+body: slim, average, heavy, muscular, tall, short, old, teen
+hair: buzz, short, long, ponytail, bun, afro, braids, dreads, bald, mohawk, curly, mullet
+beard: stubble, full, goatee, mustache
+tattoo: sleeve, neck, hand, chest
+animal: dog small, dog big, police dog, cat, rat, gull, crow, pigeon, raccoon, deer, salmon, crab, seal, orca, heron, bald eagle, coyote
+
+== BUILDINGS | buildings | 6
+window: double hung, casement, shop front, warehouse grid, bay, boarded, broken, barred, glass block, lit
+door_front: panel, double shop, roll up, steel, revolving, garage
+cornice: brick, stone, wood bracket, pressed tin
+storefront: brick bay, tile, wood, aluminum
+roof_piece: gable, dormer, chimney, parapet, gutter, downspout
+wall_module: brick, siding, shingle, concrete, stone, curtain glass, corrugated
+porch: craftsman, stoop, wrap around
+balcony: iron, concrete, wood
+column: iron, stone, wood
+stair_kit: hall, spiral, exterior
+landmark: pike market hall, needle tower, ferry terminal, lighthouse, clock tower, cannery, drawbridge, stadium, courthouse, prison, hospital, casino, observatory, grain elevator, container crane, gas holder
+house: craftsman, bungalow, rambler, split level, trailer, houseboat, cabin, mansion, duplex
+shop_building: gas station, diner, motel, church, school, fire station, police station, garage, strip mall, gun store, drive in
+farm: barn, silo, greenhouse, tractor, hay bale, chicken coop
+
+== WATER | boats | 6
+boat: skiff, aluminum fishing, cabin cruiser, crab boat, purse seiner, tug, sailboat, police boat, kayak, jet ski, ferry, container ship, wreck, inflatable, yacht
+boat_gear: outboard, helm, life ring, life jacket, winch drum, radar, nav lights, fishing rod holder, bilge pump
+marina: slip, fuel dock, piling, dock box, shore power, boat lift
+
+== LAND | nature | 5
+tree: douglas fir, western red cedar, hemlock, bigleaf maple, red alder, madrona, street maple, cherry, dead snag, stump, fallen log, sapling
+bush: salal, sword fern, blackberry, rhododendron, scotch broom, hedge, ivy
+rock: boulder, cliff, river stone, sea stack, gravel pile
+ground_bits: pine cones, mushrooms, driftwood, kelp, shells, moss clump, leaf pile, tall grass, dune grass, flowers

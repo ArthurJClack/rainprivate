@@ -10,23 +10,25 @@ const Materials := preload("res://src/view/materials.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Kit := preload("res://src/render/kit_models.gd")
+const NEAR := Vector2(16.0, 42.0)  # m, where a model gives way to its second and third level of detail, more for big things
+const EVERYWHERE := AABB(Vector3(-9000, -100, -9000), Vector3(18000, 600, 18000))
 const Poles := preload("res://src/props/poles.gd")
 const Bend := preload("res://src/props/bend.gd")
 const BentMesh := preload("res://src/view/bent_mesh.gd")
 const PIECES := 420
 const PIECE_LIFE := 9.0            # s
-const EVERYWHERE := AABB(Vector3(-9000, -100, -9000), Vector3(18000, 900, 18000))
 const HIDE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN * 500.0)
 const NOISE := {"wood": "wood", "sheet_metal": "metal", "glass": "glass", "concrete": "stone", "drywall": "draw"}
 
 const BENT := 70.0                 # m within which a bent post has a mesh of its own; past it, it only leans
-const TALL := 300.0                # m of reach from which a kind gets a simpler mesh for the far ones
+const TALL := 300.0                # m of reach from which a kind drawn as boxes gets a simpler mesh for the far ones
 const CLOSE := 90.0                # m: where that one begins
-const NEAR := Vector3(45.0, 30.0, 75.0)      # and for small ones with round parts: so many times as long as they are, at least, at most m
+const ROUGH := Vector3(45.0, 30.0, 75.0)     # and for small ones with round parts: so many times as long as they are, at least, at most m
 const SPARE := 40                  # triangles it has to save, or it isn't worth another draw
 const LOOK := 16                   # kinds a frame that are asked whether they need it
 const HURRY := 4                   # kinds a frame drawn anew because one of them changed
-const STEP := 8.0                  # m the eye moves until a kind is gone through again
+const STEP := 8.0                  # m the eye moves until a kind is gone through again; less for small models, or one stands before a plain one
 const STALE := 5.0                 # s after which it is anyway
 const CELL := 64.0
 
@@ -34,33 +36,31 @@ class Kind:
 	var id := ""
 	var row: Dictionary
 	var all: PackedInt32Array      # numbers
-	var many: Array[MultiMesh] = []
-	var nodes: Array[MultiMeshInstance3D] = []      # of each of them
-	var away: Array[MultiMesh] = []       # simpler, for untouched ones far off
-	var slot: Dictionary = {}      # number -> place in `many`, or -1 - place in `away`
+	var many: Array = []           # looks x levels of detail lists of MultiMesh; boxes: one list, and a simpler one for untouched ones far off if they are tall
+	var looks := 0                 # models to pick from, 0 = drawn as boxes
+	var turn := Transform3D()      # the model against the boxes
+	var near := NEAR
+	var slot: Dictionary = {}      # number -> [which list, place in its MultiMeshes]
 	var reach := 100.0
 	var pools: MultiMesh = null
-	var glow: MultiMesh = null     # street lamps: what shines, in the color it has now
-	var far_glow: MultiMesh = null
+	var glow: Array[MultiMesh] = []       # street lamps: by list, what shines, in the color it has now
 	var lit: Dictionary = {}       # number -> place among the pools
-	var cuts: Array = []           # BentMesh.Part of each of `many`, for posts
-	var head := Vector3.ZERO       # where a lamp's light comes from, its own space
+	var size := 2.0                # m, the furthest any part of it is from where it stands
+	var bounds: Array[AABB] = []   # by list: where the ones in it stand, so that the engine can leave out what is not in view
+	var cuts: Dictionary = {}      # list -> BentMesh.Part of each of its meshes, for posts
 	var cells: Dictionary = {}     # Vector2i -> numbers of those that never moved
 	var strays: Dictionary = {}    # numbers of those that did, or may at any time
-	var far_nodes: Array[MultiMeshInstance3D] = []
-	var pool_node: MultiMeshInstance3D
-	var close := CLOSE             # m: where `away` begins
-	var size := 1.0                # m from its middle to its farthest corner
-	var room := AABB()             # what is drawn of `many` is in here, so all of it is left out when nobody looks that way
+	var close := CLOSE             # m: where the simpler boxes begin
+	var step := STEP
 	var seen := Vector3.INF        # world: where the eye was when it was last gone through
 	var when := -99.0
 	var lamps: Array = []          # numbers of those drawn, if they shine
 	var burnt: Dictionary = {}     # number -> how bright it is drawn, and how orange
+	var head := Vector3.ZERO       # where a lamp's light comes from, its own space
 
 ## A post that isn't straight.
 class Crooked:
 	var parts: Array[MultiMesh] = []
-	var nodes: Array[Node] = []
 	var line: Bend.Line
 
 class Piece:
@@ -82,14 +82,15 @@ var by_id: Dictionary = {}
 var pieces: Array[Piece] = []
 var crooked: Dictionary = {}       # number -> Crooked
 var _piece_mm: MultiMesh
+var _node: Dictionary = {}         # MultiMesh -> what draws it
 var _next := 0
 var _turn := 0
 var _fresh: Dictionary = {}        # kinds with one that came, went or broke: next in line
 var _all := true                   # everything has to be put down again
 var _drip := 0.0
-var _flying := false
 var _time := 0.0
 var _swept := 0.0
+var _flying := false
 var _eye := Vector3.ZERO           # local
 var _dice := RandomNumberGenerator.new()      # looks only
 
@@ -175,26 +176,50 @@ static func pieces_of(row: Dictionary, plain: bool = false, rough: bool = false)
 
 
 func _build(k: Kind) -> void:
-	for p: Array in pieces_of(k.row):
-		k.many.append(_many(p[0], k.all.size(), _material(p[1]), String(p[1]) == "paint" or String(p[1]) == "planks"))
-		if k.row.has("head") and String(p[1]) == "glow":
-			k.glow = k.many[-1]
-		k.nodes.append(get_child(-1))
-		var box := (p[0] as Mesh).get_aabb()
-		k.size = maxf(k.size, box.position.abs().max(box.end.abs()).length())
-	var simple: Array = []
-	if k.reach >= TALL:
-		simple = pieces_of(k.row, true)
+	var model := Kit.prop(k.id, k.row)
+	k.looks = Kit.count(model[0], model[1])
+	if k.looks > 0:
+		k.turn.basis = Basis(Vector3.UP, deg_to_rad(model[2]))
+	var worn := PackedInt32Array()     # how many there are of each look
+	worn.resize(maxi(k.looks, 1))
+	for i: int in k.all:
+		worn[_look(k, i)] += 1
+	if k.looks == 0:
+		var made: Array = [pieces_of(k.row)]
+		if k.reach >= TALL:
+			made.append(pieces_of(k.row, true))
+		else:
+			k.close = clampf(Props._vec(k.row.box[0]).length() * 0.5 * ROUGH.x, ROUGH.y, ROUGH.z)
+			var rough := pieces_of(k.row, false, true)
+			if k.close <= k.reach - 10.0 and _corners(made[0]) - _corners(rough) >= SPARE * 3:
+				made.append(rough)
+		for some: Array in made:
+			var list: Array[MultiMesh] = []
+			for p: Array in some:
+				list.append(_many(p[0], k.all.size(), _material(p[1]), k.many.is_empty() and (String(p[1]) == "paint" or String(p[1]) == "planks")))
+				if k.row.has("head") and String(p[1]) == "glow":
+					k.glow.append(list[-1])
+			k.many.append(list)
 	else:
-		simple = pieces_of(k.row, false, true)
-		k.close = clampf(k.size * NEAR.x, NEAR.y, NEAR.z)
-		if k.close > k.reach - 10.0 or _corners(k.many.map(func(m: MultiMesh) -> Mesh: return m.mesh)) - _corners(simple.map(func(p: Array) -> Mesh: return p[0])) < SPARE * 3:
-			simple = []
-	for p: Array in simple:
-		k.away.append(_many(p[0], k.all.size(), _material(p[1]), false))
-		k.far_nodes.append(get_child(-1))
-		if k.glow != null and String(p[1]) == "glow":
-			k.far_glow = k.away[-1]
+		k.near = NEAR * clampf(Kit.box(model[0], model[1], 0).size.length() / 1.6, 0.5, 2.0)
+		k.step = minf(STEP, k.near.x * 0.4)
+	for look in k.looks:
+		var levels := Kit.meshes(model[0], model[1], look)
+		var tall := Kit.box(model[0], model[1], look).get_longest_axis_size()
+		for lod in levels.size():
+			var level: Array = levels[lod]
+			var list: Array[MultiMesh] = []
+			var shadow := lod < (2 if tall > 1.3 else 1)      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
+			for s: Array in level:
+				list.append(_many(s[0], worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
+			k.many.append(list)
+	for look in maxi(k.looks, 1):
+		var b := Kit.box(model[0], model[1], look) if k.looks > 0 else AABB(Props._vec(k.row.box[1]) - Props._vec(k.row.box[0]) * 0.5, Props._vec(k.row.box[0]))
+		k.size = maxf(k.size, maxf(b.position.length(), b.end.length()) + b.size.length() + 0.5)
+	k.bounds.resize(k.many.size())
+	for list: Array in k.many:
+		for mm: MultiMesh in list:
+			(_node[mm] as Node3D).visible = false
 	if k.row.has("pool"):
 		var quad := ArrayMesh.new()
 		var a: Array = []
@@ -208,19 +233,18 @@ func _build(k: Kind) -> void:
 		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		k.pools = _many(quad, k.all.size(), Materials.named("pool"), false)
-		k.pool_node = get_child(-1)
 		k.head = head_of(k.row)
-
-
-static func _corners(meshes: Array) -> int:
-	var n := 0
-	for m: ArrayMesh in meshes:
-		n += m.surface_get_array_index_len(0)
-	return n
 
 
 const JET := Vector2(1.5, 5.6)     # m, how wide and how high the water stands
 var _jets: Array[MeshInstance3D] = []
+
+
+static func _corners(meshes: Array) -> int:
+	var n := 0
+	for m: Array in meshes:
+		n += (m[0] as ArrayMesh).surface_get_array_index_len(0)
+	return n
 
 
 ## Columns of water, for the nearest few open hydrants.
@@ -237,6 +261,11 @@ func _build_jets() -> void:
 		m.visible = false
 		add_child(m)
 		_jets.append(m)
+
+
+## Which of its models prop i is: the same one for everybody, always.
+static func _look(k: Kind, i: int) -> int:
+	return absi(hash(i * 7 + 3)) % k.looks if k.looks > 1 else 0
 
 
 static var _glass: ShaderMaterial
@@ -265,6 +294,7 @@ func _many(mesh: Mesh, n: int, mat: Material, shadow: bool) -> MultiMesh:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = EVERYWHERE
 	add_child(node)
+	_node[mm] = node
 	return mm
 
 
@@ -290,7 +320,7 @@ func update(delta: float, eye: Vector3) -> void:
 		for n in mini(LOOK, kinds.size()):
 			_turn = (_turn + 1) % kinds.size()
 			var k := kinds[_turn]
-			if _time - k.when > STALE or here.distance_squared_to(k.seen) > STEP * STEP:
+			if _time - k.when > STALE or here.distance_squared_to(k.seen) > k.step * k.step:
 				_put_down(k, eye)
 				break
 	_all = false
@@ -301,15 +331,15 @@ func update(delta: float, eye: Vector3) -> void:
 		k.strays[i] = true
 		if not k.slot.has(i):
 			continue
-		if int(k.slot[i]) < 0:         # drawn as one of the far ones, which never move
-			if _known(i):
-				_fresh[k] = true
+		if k.looks == 0 and int(k.slot[i][0]) > 0 and _known(i):      # drawn as one of the far ones, which never move
+			_fresh[k] = true
 			continue
 		var l: Props.Live = props.live.get(i)
 		var xf := l.body.get_global_transform_interpolated() if l != null else _still(i)
 		_lay(k, k.slot[i], xf, i)
-		if not k.room.has_point(xf.origin):
-			_house(k, k.room.expand(xf.origin).grow(2.0))
+		var list: int = k.slot[i][0]
+		if not k.bounds[list].grow(-k.size).has_point(xf.origin):
+			_bound(k, list, k.bounds[list].expand(xf.origin + Vector3.ONE * (k.size + 2.0)).expand(xf.origin - Vector3.ONE * (k.size + 2.0)))
 	_burn(delta)
 	_fly(delta)
 	_spray(delta, eye)
@@ -332,12 +362,6 @@ func _sweep() -> void:
 
 func _known(i: int) -> bool:
 	return props.moved.has(i) or Game.props.has(i + 1) or props.live.has(i) or props.ties.on.has(i)
-
-
-func _house(k: Kind, room: AABB) -> void:
-	k.room = room
-	for n: MultiMeshInstance3D in k.nodes:
-		n.custom_aabb = room.grow(k.size)
 
 
 ## A lamp that is up and lit, and where anything is, local.
@@ -374,62 +398,76 @@ func _still(i: int) -> Transform3D:
 	return on if on != null else _local(props.place(i))
 
 
-func _lay(k: Kind, n: int, xf: Transform3D, i: int = -1) -> void:
+func _lay(k: Kind, at: Array, xf: Transform3D, i: int = -1) -> void:
 	if i >= 0 and k.row.has("bend"):
 		var l := props.poles.line(i)
 		if l != null and xf.origin.distance_to(_eye) < BENT:
 			_crook(k, i, xf, l)
-			for mm: MultiMesh in k.many:
-				mm.set_instance_transform(n, HIDE)
+			for mm: MultiMesh in k.many[at[0]]:
+				mm.set_instance_transform(at[1], HIDE)
 			return
 		_uncrook(i)
 		if l != null:
 			xf = xf * Transform3D(l.turn[Bend.STEPS], Vector3.ZERO)
-	for mm: MultiMesh in k.many:
-		mm.set_instance_transform(n, xf)
+	for mm: MultiMesh in k.many[at[0]]:
+		mm.set_instance_transform(at[1], xf * k.turn)
 
 
+## Where the ones in a list are. The engine draws nothing of a list that is out of view, in the picture and in each of the
+## sun's four shadow maps.
+func _bound(k: Kind, list: int, where: AABB) -> void:
+	k.bounds[list] = where
+	for mm: MultiMesh in k.many[list]:
+		(_node[mm] as GeometryInstance3D).custom_aabb = where
+
+
+## Its own mesh: the second level of its model, there are too many points in the first to move them while a car leans on it.
 func _crook(k: Kind, i: int, xf: Transform3D, l: Bend.Line) -> void:
-	if k.cuts.is_empty():
-		for mm: MultiMesh in k.many:
-			k.cuts.append(BentMesh.cut(mm.mesh))
+	var list := _look(k, i) * 3 + 1 if k.looks > 0 else 0
+	if not k.cuts.has(list):
+		var cut: Array = []
+		for mm: MultiMesh in k.many[list]:
+			cut.append(BentMesh.cut(mm.mesh, k.turn.basis))
+		k.cuts[list] = cut
 	var c: Crooked = crooked.get(i)
 	if c == null:
 		c = Crooked.new()
 		crooked[i] = c
-		for n in k.many.size():
-			var from: MultiMeshInstance3D = k.nodes[n]
-			var mm := _many(ArrayMesh.new(), 1, from.material_override, from.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		for from: MultiMesh in k.many[list]:
+			var node: MultiMeshInstance3D = _node[from]
+			var mm := _many(ArrayMesh.new(), 1, node.material_override, node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 			mm.visible_instance_count = 1
 			c.parts.append(mm)
-			c.nodes.append(get_child(-1))
 	if c.line != l:
 		c.line = l
 		for n in c.parts.size():
-			BentMesh.bend(k.cuts[n], l, c.parts[n].mesh)
+			BentMesh.bend(k.cuts[list][n], l, c.parts[n].mesh)
 		for mm: MultiMesh in c.parts:
 			mm.set_instance_color(0, Color.WHITE)
-		if k.glow != null and k.slot.has(i):
+		k.burnt.erase(i)
+		if not k.glow.is_empty() and k.slot.has(i):
 			_shine(k, i)
 	for mm: MultiMesh in c.parts:
 		mm.set_instance_transform(0, xf)
-	for n: MultiMeshInstance3D in c.nodes:
-		n.custom_aabb = AABB(xf.origin, Vector3.ZERO).grow(k.size + 1.0)
+		(_node[mm] as GeometryInstance3D).custom_aabb = AABB(xf.origin, Vector3.ZERO).grow(k.size + 1.0)
 
 
 func _uncrook(i: int) -> void:
 	if crooked.has(i):
-		for n: Node in (crooked[i] as Crooked).nodes:
-			n.queue_free()
+		for mm: MultiMesh in (crooked[i] as Crooked).parts:
+			(_node[mm] as Node).queue_free()
+			_node.erase(mm)
 		crooked.erase(i)
 
 
 func _put_down(k: Kind, eye: Vector3) -> void:
 	_eye = eye
 	var had := crooked.keys().filter(func(i: int) -> bool: return props.list[i][0] == k.id) if k.row.has("bend") else []
-	var n := 0
-	var away := 0
+	var filled := PackedInt32Array()
+	filled.resize(k.many.size())
 	var lit := 0
+	var bounds: Array[AABB] = []
+	bounds.resize(k.many.size())
 	var ex := eye.x + world.offset_x
 	var ez := eye.z + world.offset_z
 	var far := k.reach * k.reach
@@ -439,11 +477,6 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 	k.burnt.clear()
 	k.seen = Vector3(ex, eye.y, ez)
 	k.when = _time
-	var near := k.close * k.close
-	var low := Vector3.INF             # corners of the boxes round what is drawn
-	var high := -Vector3.INF
-	var far_low := Vector3.INF
-	var far_high := -Vector3.INF
 	var some: Array = k.strays.keys()
 	var settled := some.size()         # from here on: those that never moved
 	for x in range(floori((ex - k.reach) / CELL), floori((ex + k.reach) / CELL) + 1):
@@ -469,22 +502,19 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 		var xf := _local(props.home[i]) if not known else _still(i)
 		if props.live.has(i):
 			xf = (props.live[i] as Props.Live).body.get_global_transform_interpolated()
-		if not known and not k.away.is_empty() and dx * dx + dz * dz > near:
-			for mm: MultiMesh in k.away:
-				mm.set_instance_transform(away, xf)
-				mm.set_instance_color(away, Color.WHITE)
-			k.slot[i] = -1 - away
-			away += 1
-			far_low = far_low.min(xf.origin)
-			far_high = far_high.max(xf.origin)
-		else:
-			_lay(k, n, xf, i if known else -1)
-			for mm: MultiMesh in k.many:
-				mm.set_instance_color(n, Color.WHITE)
-			k.slot[i] = n
-			n += 1
-			low = low.min(xf.origin)
-			high = high.max(xf.origin)
+		var list := 0
+		if k.looks > 0:
+			var off := sqrt(dx * dx + dz * dz)
+			list = _look(k, i) * 3 + (0 if off < k.near.x else (1 if off < k.near.y else 2))
+		elif k.many.size() > 1 and not known and dx * dx + dz * dz > k.close * k.close:
+			list = 1
+		var at := [list, filled[list]]
+		bounds[list] = AABB(xf.origin, Vector3.ZERO) if filled[list] == 0 else bounds[list].expand(xf.origin)
+		filled[list] += 1
+		_lay(k, at, xf, i if known else -1)
+		for mm: MultiMesh in k.many[list]:
+			mm.set_instance_color(at[1], Color.WHITE)
+		k.slot[i] = at
 		if k.pools != null and ((not known and not _unlit(i)) or stands(i)):
 			var p: Array = props.list[i]
 			var half := float(k.row.pool[1])
@@ -497,24 +527,26 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			k.pools.set_instance_color(lit, Color.WHITE)
 			k.lit[i] = lit
 			lit += 1
-		if k.glow != null:
+		if not k.glow.is_empty():
 			k.lamps.append(i)
 			_shine(k, i)
 	for i: int in had:
 		if not k.slot.has(i):
 			_uncrook(i)
-	for mm: MultiMesh in k.many:
-		mm.visible_instance_count = n
-	for mm: MultiMesh in k.away:
-		mm.visible_instance_count = away
-	if n > 0:
-		_house(k, AABB(low, high - low))
-	if away > 0:
-		for node: MultiMeshInstance3D in k.far_nodes:
-			node.custom_aabb = AABB(far_low, far_high - far_low).grow(k.size)
+	for list in k.many.size():
+		for mm: MultiMesh in k.many[list]:
+			mm.visible_instance_count = filled[list]
+			(_node[mm] as Node3D).visible = filled[list] > 0
+		if filled[list] > 0:
+			_bound(k, list, bounds[list].grow(k.size))
 	if k.pools != null:
 		k.pools.visible_instance_count = lit
-		k.pool_node.custom_aabb = AABB(low.min(far_low), high.max(far_high) - low.min(far_low)).grow(k.size + 16.0) if lit > 0 else AABB()
+		(_node[k.pools] as Node3D).visible = lit > 0
+		var under := AABB()
+		for list in k.many.size():
+			if filled[list] > 0:
+				under = k.bounds[list] if under.size == Vector3.ZERO else under.merge(k.bounds[list])
+		(_node[k.pools] as GeometryInstance3D).custom_aabb = under.grow(16.0)
 
 
 # --------------------------------------------------------------------------------------------------------------- lamps
@@ -540,13 +572,11 @@ func _shine(k: Kind, i: int) -> void:
 		return                         # writing down what is there already makes the driver wait for nothing
 	k.burnt[i] = Vector2(how, tone)
 	var burns := Color(c.r * how, c.g * how, c.b * how)
-	var n: int = k.slot[i]
-	if n >= 0:
-		k.glow.set_instance_color(n, burns)
-	elif k.far_glow != null:
-		k.far_glow.set_instance_color(-1 - n, burns)
+	var at: Array = k.slot[i]
+	if int(at[0]) < k.glow.size():
+		k.glow[at[0]].set_instance_color(at[1], burns)
 	if crooked.has(i):
-		(crooked[i] as Crooked).parts[k.many.find(k.glow)].set_instance_color(0, burns)
+		(crooked[i] as Crooked).parts[(k.many[0] as Array).find(k.glow[0])].set_instance_color(0, burns)
 	how *= 0.62 / maxf(c.get_luminance(), 0.3)      # white looks brighter than orange, but lights a street no better
 	if k.lit.has(i):
 		k.pools.set_instance_color(k.lit[i], Color(c.r * how, c.g * how, c.b * how))
@@ -556,7 +586,7 @@ func _shine(k: Kind, i: int) -> void:
 func _burn(delta: float) -> void:
 	_fit_due -= delta
 	for k in kinds:
-		if k.glow == null or k.lamps.is_empty():
+		if k.glow.is_empty() or k.lamps.is_empty():
 			continue
 		var all := k.lamps
 		for n in mini(LOOKS, all.size()):

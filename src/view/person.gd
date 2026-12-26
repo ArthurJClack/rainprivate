@@ -6,6 +6,7 @@ extends Node3D
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Head := preload("res://src/view/head_mesh.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
+const Gear := preload("res://src/view/gear.gd")
 const Body := preload("res://src/actors/body.gd")
 const Guns := preload("res://src/combat/guns.gd")
 const Ragdoll := preload("res://src/view/ragdoll.gd")
@@ -16,6 +17,7 @@ const B := Mesh_.B
 const THIGH := 0.42
 const SHIN := 0.41
 const Outfit := preload("res://src/clothing/outfit.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const BELT := preload("res://src/view/belt.tres")
 const CIG := preload("res://src/view/cigarette.tres")
 const ARM := 0.28
@@ -108,6 +110,11 @@ var _sway := Vector2.ZERO           # rad they hang forward and to the right in 
 var _swayv := Vector2.ZERO
 var _swayed := 1.0
 var burns := false                 # their clothes are on fire
+static var rain := 0.0             # how hard it comes down, 0 .. 1: src/view/play.gd
+var brolly := -1                   # which umbrella they have with them, -1: none
+var _open := 0.0                   # 0 shut .. 1 up
+var _dry := false                  # there is a roof over them,
+var _looked := 0.0                 #   s until they look again
 var _roll := 0.0                   # rad over to one side, lying there and putting it out
 var _roll_t := 0.0
 var _boots := 9.0                  # s since they kicked somebody on the ground
@@ -150,6 +157,26 @@ func dress(o: Dictionary) -> void:
 	skel = Mesh_.skeleton()
 	add_child(skel)
 	_mesh = MeshInstance3D.new()
+	# Hats and glasses there are models of are hung on, the mesh leaves them out.
+	var worn: Array = []
+	var hat := String(o.get("hat", ""))
+	var eyes: Array = (o.get("parts", {}) as Dictionary).get("eyes", ["", Color.BLACK])
+	if hat != "" and not bool(o.get("bald", false)) and Head.made(hat):
+		worn.append([hat, o.get("hat_color", Color(0.05, 0.05, 0.05)), false])
+	if Head.made(String(eyes[0])):
+		worn.append([eyes[0], eyes[1], false])
+	if not worn.is_empty():
+		o = o.duplicate()
+		o["hung"] = worn.map(func(x: Array) -> String: return x[0])
+	var gear := Gear.of(o)
+	var cut := String(o.get("cut", "short"))
+	var locks := hat == "" and not bool(o.get("bald", false)) and Kit.count("hair", cut) > 0
+	if locks:                              # a model of their hair
+		o = o.duplicate()
+		o["hair_made"] = true
+	if not gear.is_empty():
+		o = o.duplicate()
+		o["worn"] = gear.map(func(x: Array) -> String: return x[0])
 	_mesh.mesh = _made(o)
 	_closed = 0.0
 	_mesh.skin = skel.create_skin_from_rest_transforms()
@@ -177,12 +204,35 @@ func dress(o: Dictionary) -> void:
 	hold.add_child(face)
 	_shades = String((o.get("parts", {}) as Dictionary).get("eyes", [""])[0]) == "dark"
 	_over.clear()                      # what is over the head: src/clothing/masks.gd, dress()
-	for x: Array in o.get("over", []):
-		var n := MeshInstance3D.new()
-		n.mesh = Head.build(String(x[0]), x[1], bool(x[2]))
+	for x: Array in (o.get("over", []) as Array) + worn:
+		var n := Head.hang(String(x[0]), x[1], bool(x[2]), int(o.get("seed", 0)))
 		n.visible = not headless
 		hold.add_child(n)
 		_over.append(n)
+	if locks:
+		var n := Kit.node("hair", cut, absi(hash(int(o.get("seed", 0)) * 11 + 5)) % Kit.count("hair", cut), {"a": Color(o.hair, 1.0)}, true, Vector2(2.6, 7.0))
+		n.visible = not headless
+		hold.add_child(n)
+		_over.append(n)
+	_packs.clear()
+	_duty.clear()
+	for x: Array in gear:
+		for b: String in Gear.bones(x[0]):
+			var on := BoneAttachment3D.new()
+			skel.add_child(on)
+			on.bone_name = b
+			var n := Gear.hang(x, o, b)
+			on.add_child(n)
+			if x[0] in Gear.NECK:
+				n.visible = not headless
+				_over.append(n)
+			elif x[0] in Gear.BACK:
+				_packs.append(n)
+			elif x[0] == "duty_belt":          # one with the pistol in it, one without
+				var empty := Gear.hang([x[0], x[1], int(x[2]) + 2], o, b)
+				on.add_child(empty)
+				_duty = [n, empty]
+	_buckled()
 	Lamplight.touch(skel)
 	cover_face(int(o.get("hides", 0)))
 	_now.resize(B.size())
@@ -209,7 +259,9 @@ var _slung: MeshInstance3D = null      # the long gun on the back
 var _slung_gun := ""
 var _slung_kit := PackedByteArray()
 static var _shared: ShaderMaterial
-var _over: Array[MeshInstance3D] = []
+var _over: Array[Node3D] = []
+var _packs: Array[Node3D] = []         # on the back: not in a seat, and not under a rifle
+var _duty: Array[Node3D] = []          # of someone in uniform: with the pistol in it, and without
 var _hides := 0
 static var _meshes: Dictionary = {}    # outfit -> mesh: whoever walks back into view doesn't get sewn again
 
@@ -344,6 +396,8 @@ func pose(delta: float, look: Dictionary) -> void:
 	hauls = int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == HAULS and mode == Body.Mode.GROUND
 	_low = lerpf(_low, 1.0 if stance == Body.Stance.CROUCH else (0.55 if hauls else 0.0), 1.0 - exp(-11.0 * delta))
 	var asleep := mode == Body.Mode.DOWN and int(look.gesture) == MORE and roundi(float(look.way) * 255.0) == ASLEEP
+	for n in _packs:
+		n.visible = mode != Body.Mode.RIDE and _slung_gun == "" and _slung_two == "" and not asleep
 	var kind := mode * 3 + (1 if stance == Body.Stance.PRONE else (2 if asleep else 0))
 	if mode == Body.Mode.COVER:
 		kind = Body.Mode.GROUND * 3
@@ -461,6 +515,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		_arm(0, _at[B.HIPS] + _g[B.CHEST] * Vector3(0.03, 0.19 + 0.004 * sin(_time * 5.0), -0.17), Vector3(-1, -0.7, 0.2))
 	elif _sore & 64 != 0 and free:         # holds their head
 		_arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.10, 0.04, -0.10), Vector3(1, -0.5, -0.2))
+	elif brolly >= 0 and _under(delta, look):
+		_still = 0.0
 	elif not _habit.is_empty() and mode == Body.Mode.GROUND and int(look.gesture) == 0 and gun == "" and not bool(look.stun) and stance == Body.Stance.STAND:
 		_idle(delta)
 	else:
@@ -1264,6 +1320,13 @@ func hold(id: String, kit: PackedByteArray = PackedByteArray(), ours: bool = fal
 			m.mesh = GunMesh.of(gun, kit)
 			_held = m
 		add_child(_held)
+	_buckled()
+
+
+## The pistol is in its holster or in their hand.
+func _buckled() -> void:
+	for i in _duty.size():
+		_duty[i].visible = (i == 1) == (gun != "")
 
 
 ## The lamp under somebody else's barrel.
@@ -1693,8 +1756,16 @@ const TOOLS := {                   # what a gesture has in its hands: [size, mid
 	"bite": [[Vector3(0.06, 0.055, 0.16), Vector3(0, 0.01, 0), Color(0.66, 0.42, 0.18)], [Vector3(0.032, 0.035, 0.18), Vector3(0, 0.034, 0), Color(0.45, 0.12, 0.06)], [Vector3(0.068, 0.05, 0.09), Vector3(0, -0.004, 0.04), Color(0.85, 0.84, 0.80)]],
 	"cup": [[Vector3(0.07, 0.115, 0.07), Vector3(0, 0.03, 0), Color(0.86, 0.85, 0.80)], [Vector3(0.076, 0.045, 0.076), Vector3(0, 0.025, 0), Color(0.33, 0.20, 0.10)], [Vector3(0.076, 0.014, 0.076), Vector3(0, 0.093, 0), Color(0.05, 0.05, 0.05)]],
 	"two_cards": [[Vector3(0.07, 0.002, 0.1), Vector3(-0.018, 0, 0), Color(0.09, 0.2, 0.27)], [Vector3(0.07, 0.002, 0.1), Vector3(0.018, 0.002, 0.004), Color(0.09, 0.2, 0.27)], [Vector3(0.074, 0.0015, 0.104), Vector3(0.018, 0, 0.004), Color(0.86, 0.85, 0.80)]]}
+## The same as models: [assets/items/, which of them (theirs for good), where it is in the space of the boxes above].
+static var HELD := {
+	"guitar": ["musical", [0], Transform3D(Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN).scaled(Vector3.ONE * 1.1), Vector3(-0.19, 0, 0.06))],
+	"stick0": ["drumstick", [0], Transform3D()], "stick1": ["drumstick", [0], Transform3D()],
+	"bite": ["street_food", [0, 0, 1, 2, 3, 4, 5], Transform3D()],
+	"cup": ["cup", [0, 1, 0, 4, 6], Transform3D(Basis(), Vector3(0, -0.03, 0))],
+	"umbrella": ["umbrella_open", [0, 1, 2, 3, 4, 5, 6], Transform3D()]}
+const RAINS := 0.16                # from here on umbrellas go up
 static var _shapes: Dictionary = {}
-var _tools: Dictionary = {}        # name -> MeshInstance3D
+var _tools: Dictionary = {}        # name -> Node3D
 var _used: Dictionary = {}         # those of them in use in this frame
 
 
@@ -1706,11 +1777,22 @@ func _on_felt(side: int, in_: float, up: float = 0.0) -> void:
 
 ## One of TOOLS there, for as long as it is asked for.
 func _tool(what: String, at: Vector3, turn: Basis) -> void:
+	if not _tools.has(what) and Kit.count("items", String(HELD[what][0])) > 0:
+		var looks: Array = HELD[what][1]
+		var one := int(looks[(int(_seed) if what != "umbrella" else brolly) % looks.size()])
+		if not Kit.has("items", HELD[what][0], one):
+			return                     # still being read
+		var model := Kit.node("items", HELD[what][0], one, {}, true, Vector2(4, 14))
+		model.transform = HELD[what][2]
+		var hand := Node3D.new()
+		hand.add_child(model)
+		skel.add_child(hand)
+		_tools[what] = hand
 	if not _tools.has(what):
 		if not _shapes.has(what):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for b: Array in TOOLS[what]:
+			for b: Array in TOOLS.get(what, []):
 				var box: PrimitiveMesh = BoxMesh.new() if b.size() < 4 else CylinderMesh.new()
 				var lies := Basis()
 				if box is BoxMesh:
@@ -1736,20 +1818,53 @@ func _tool(what: String, at: Vector3, turn: Basis) -> void:
 			mat.vertex_color_is_srgb = true
 			mat.roughness = 0.6
 			var made := st.commit()
-			made.surface_set_material(0, mat)
+			if made.get_surface_count() > 0:
+				made.surface_set_material(0, mat)
 			_shapes[what] = made
 		var m := MeshInstance3D.new()
 		m.mesh = _shapes[what]
 		skel.add_child(m)
 		_tools[what] = m
-	(_tools[what] as MeshInstance3D).transform = Transform3D(turn, at)
+	(_tools[what] as Node3D).transform = Transform3D(turn, at)
 	_used[what] = true
 
 
+## The umbrella goes up when it rains on them, and down under a roof. false: both hands are free.
+func _under(delta: float, look: Dictionary) -> bool:
+	if rain < RAINS and _open <= 0.0:
+		return false
+	if int(look.mode) != Body.Mode.GROUND or int(look.gesture) != 0 or gun != "" or bool(look.stun) or int(look.stance) != Body.Stance.STAND or bool(look.aiming) or _v.length() > 3.4:
+		_open = 0.0
+		return false
+	_looked -= delta
+	if _looked <= 0.0 and is_inside_tree():
+		_looked = 0.7 + 0.01 * _seed
+		var over := global_position + Vector3.UP * 2.3
+		_dry = not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.UP * 14.0, 1)).is_empty()
+	_open = move_toward(_open, 0.0 if _dry or rain < RAINS else 1.0, delta * 2.2)
+	if _open <= 0.0:
+		return false
+	var up := smoothstep(0.0, 1.0, _open)
+	var bob := 0.012 * sin(_phase * TAU * 2.0) * minf(_v.length(), 1.0)
+	_arm(1, _at[B.ARM_R] + _g[B.CHEST] * Vector3(-0.05, lerpf(-0.42, -0.15, up) + bob, -0.27), Vector3(0.7, -1, 0.15))
+	var wide := lerpf(0.10, 1.0, up)
+	_tool("umbrella", _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.085, -0.02), Basis(Vector3.BACK, 0.13) * Basis(Vector3.RIGHT, -0.10 - 0.05 * minf(_v.length(), 2.0)) * Basis.from_scale(Vector3(wide, lerpf(1.12, 1.0, up), wide)))
+	return true
+
+
 func _show_phone(at: Vector3, turn: Basis) -> void:
+	var one := int(_seed) % maxi(Kit.count("items", "phone"), 1)
+	if _phone == null and Kit.count("items", "phone") > 0 and not Kit.has("items", "phone", one):
+		return
 	if _phone == null:
 		_phone = Node3D.new()
+		if Kit.count("items", "phone") > 0:
+			var model := Kit.node("items", "phone", one, {}, true, Vector2(3, 10), 0.0, false)
+			model.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 0, -0.0046))
+			_phone.add_child(model)
 		for i in 2:
+			if _phone.get_child_count() > 0 and (i == 0 or glass == null):
+				continue               # the model has those
 			var m := MeshInstance3D.new()
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var mat := StandardMaterial3D.new()

@@ -2,6 +2,7 @@ extends Node3D
 ## The doors of the machines in a laundry (src/economy/washers.gd), what goes round behind the ones that run, the lamp over
 ## them, the hum of the nearest one and the bell when a load is done.
 
+const Kit := preload("res://src/render/kit_models.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Washers := preload("res://src/economy/washers.gd")
 const Vault := preload("res://src/crime/store_security.gd")
@@ -131,7 +132,7 @@ func _open(p: Vault.Place) -> void:
 	holes.instance_count = all.size()
 	for i in all.size():
 		holes.set_instance_transform(i, rings.get_instance_transform(i) * Transform3D(Basis(), Vector3(0, -0.008, 0)))
-	for x: MultiMesh in [rings, holes]:
+	for x: MultiMesh in [rings, holes] if Kit.count("furniture", "washer_open") == 0 else []:      # the model has its own
 		var many := MultiMeshInstance3D.new()
 		many.multimesh = x
 		many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

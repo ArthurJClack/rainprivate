@@ -7,6 +7,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
@@ -15,6 +16,7 @@ const Body := preload("res://src/actors/body.gd")
 const Garden := preload("res://src/bake/garden.gd")
 const LIT := 18.0                  # m from the camera to the room
 const MOST := 3                    # rooms with real lamps
+const SEEN := 60.0                 # m, for what stands in a room made by hand: one sees all of it through the windows
 
 const SHY := 0.03                  # m: walls and ceilings end this far behind the face of the front, or their ends flicker through it
 var world: Origin
@@ -76,10 +78,19 @@ func _exit_tree() -> void:
 func _came(r: Rooms.Room) -> void:
 	var box := {}
 	var row := r.row
+	var by_hand := r.kind != "plan"    # its walls are part of the map
 	_jobs[r] = [WorkerThreadPool.add_task(func() -> void:
-		box.room = _surfaces(row.boxes)
-		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(m.boxes))
-		box.lamps = _surfaces(row.lamps), false, "room meshes"), box]
+		box.room = _surfaces(_unmodeled(row.boxes)) if not by_hand else []
+		box.more = (row.get("more", []) as Array).map(func(m: Dictionary) -> Array: return _surfaces(_unmodeled(m.boxes)))
+		for of: Dictionary in [row] + (row.get("more", []) as Array):
+			for m: Array in of.get("models", []):
+				Kit.read_(m[4], m[0], int(m[1]))
+		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
+
+
+## The boxes that aren't drawn as a model (those have a sixth entry).
+static func _unmodeled(boxes: Array) -> Array:
+	return boxes.filter(func(b: Array) -> bool: return b.size() < 6)
 
 
 func _went(r: Rooms.Room) -> void:
@@ -144,10 +155,12 @@ func _process(delta: float) -> void:
 				var part := _mesh(box.more[k])
 				part.visible = false
 				n.add_child(part)
+				_furnish(part, r.row, r.row.more[k])
 				more.append({"mesh": part, "lamps": [], "of": r.row.more[k]})
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
+			_furnish(n, r.row, r.row)
 			add_child(n)
 			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more}
 			_stand(r)
@@ -155,11 +168,27 @@ func _process(delta: float) -> void:
 	_time += delta
 	if burglary != null:
 		for r: Rooms.Room in _shown:
-			_guarded(r, delta)
+			if r.kind == "plan":
+				_guarded(r, delta)
 	_since += delta
 	if _since > 0.2:
 		_since = 0.0
+		_by_hand()
 		_light()
+
+
+## The models of a room, or of one floor of it (`of`).
+func _furnish(n: Node3D, row: Dictionary, of: Dictionary) -> void:
+	var colors := {}
+	for k: String in row.get("colors", {}):
+		var c: Array = row.colors[k]
+		colors[k] = Color(c[0], c[1], c[2])
+	for m: Array in of.get("models", []):
+		# A mug is simple from across the room and gone from across the street; a bookcase is not.
+		var big := Kit.box(m[4], m[0], int(m[1])).size.length() * float(m[5])
+		var piece := Kit.node(m[4], m[0], int(m[1]), colors, false, Vector2(6, 15) * clampf(big / 2.0, 0.35, 1.1), 8.0 + big * 20.0, big > 0.7)
+		piece.transform = Transform3D(Basis(Vector3.UP, float(m[3])).scaled(Vector3.ONE * float(m[5])), Vector3(m[2][0], m[2][1], m[2][2]))
+		n.add_child(piece)
 
 
 ## m from the outside of a room, 0 = in it.
@@ -168,6 +197,22 @@ static func _off(r: Rooms.Room, eye: Vector3) -> float:
 	var size: Array = r.row.size
 	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
 	return o.length()
+
+
+func _by_hand() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
+	for r in inside.handmade:
+		if not r.row.has("models"):
+			continue
+		var d := r.off(eye)
+		var here := _shown.has(r) or _jobs.has(r)
+		if d < SEEN and not here:
+			_came(r)
+		elif d > SEEN * 1.2 and here:
+			_went(r)
 
 
 ## The closest rooms with somebody awake in them get lamps that shine on things.
@@ -180,7 +225,7 @@ func _light() -> void:
 	for r: Rooms.Room in _shown:
 		for m: Dictionary in _shown[r].more:             # there is nothing of it to be seen from outside
 			(m.mesh as Node3D).visible = _in(r, eye)
-		var on := inside.lit(r)
+		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
 		var d := _off(r, eye) if (_shown[r].more as Array).is_empty() or not _in(r, eye) else 0.0
 		if on and d < LIT:

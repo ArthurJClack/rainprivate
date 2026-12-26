@@ -12,7 +12,8 @@
   3.2 s and it is off the hook; 34 m of line is all there is. It tires. Test part `odds` plays 30 of each kind with a quarter
   of a second to think: everything small comes in, a chinook two times in three.
 - **UP**: everybody sees it hang there for 2.6 s. In the cooler: 14 at most, kept in `Game.state.people.fishing` with the best of each kind.
-- **What bites** goes by depth, hour and whether one is out in a boat. A new fish = a row, `long` and `color` are how it looks.
+- **What bites** goes by depth, hour and whether one is out in a boat. A new fish = a row, and a model of that name in
+  `tools/blender/models/angling.py` (as long as `long`, its skin from `tools/textures/skins.py`).
 - **The law**: six a game day. Beyond that the Coastal Patrol (`fishing.over(peer)`) stops the boat, see [afloat.md](afloat.md).
 
 Everybody gets `fish_lines` ten times a second while any line is out: where the float is, the state, the pull, what is on it.

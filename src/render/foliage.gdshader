@@ -37,23 +37,6 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// Furrows up and down, moss on them; or, on a pale trunk, dark lips that run round it and curls of paper.
-vec3 bark(vec3 c, vec3 n) {
-	vec2 across = normalize(vec2(-n.z, n.x) + vec2(1e-5, 0.0));
-	vec2 p = vec2(dot(leaf_at.xz, across), leaf_at.y);
-	if (c.r > 0.35) {
-		float lips = smoothstep(0.66, 0.74, vnoise(vec2(p.x * 7.0, p.y * 34.0) + n.xz * 3.0));
-		float scars = smoothstep(0.78, 0.88, vnoise(p * vec2(6.0, 4.5) + n.xz * 7.0 + 20.0) + (vnoise(p * 40.0) - 0.5) * 0.12);
-		vec3 paper = mix(vec3(0.42, 0.41, 0.385), vec3(0.34, 0.27, 0.20), smoothstep(0.55, 0.85, vnoise(p * vec2(3.0, 9.0))) * 0.6);
-		return mix(paper, vec3(0.045, 0.040, 0.036), max(lips * 0.8, scars));
-	}
-	float wander = (vnoise(p * vec2(5.0, 1.6)) - 0.5) * 0.5;
-	float ridge = vnoise(vec2((p.x + wander * 0.12) * 26.0, p.y * 2.6)) * 0.65 + vnoise(vec2(p.x * 60.0, p.y * 9.0)) * 0.35;
-	c *= 0.45 + 1.15 * smoothstep(0.25, 0.75, ridge);
-	float moss = smoothstep(0.55, 0.8, vnoise(p * vec2(2.4, 1.1) + 11.0) * 0.7 + 0.3 * n.x + 0.12);
-	return mix(c, vec3(0.055, 0.075, 0.022), moss * 0.6);
-}
-
 void fragment() {
 	// What is green is leaves: ragged where one looks along it, and light and dark in tufts. Bark stays whole.
 	bool card = UV.x > 0.5;            // a pixel on the very edge may read a little less than 1
@@ -87,10 +70,48 @@ void fragment() {
 		}
 		shade = t.r * 1.75;
 	}
-	if (!card && green < 0.5 && near > 0.0 && indoors > -0.5 && own.r > own.b * 1.1 && own.r < own.g * 1.6) {
-		own = mix(own, bark(own, normalize(cross(dFdx(leaf_at), dFdy(leaf_at)))), near);
-	}
 	ALBEDO = own * shade * mix(1.0, 0.55 + 0.95 * tuft, card ? 0.0 : green) * mix(vec3(0.75, 0.85, 0.8), vec3(1.35, 1.15, 0.85), seed);
+	// Bark, up close: ridges that run up a brown trunk, fine marks across a pale one.
+	float high = max(own.r, max(own.g, own.b));
+	float dist = length(VERTEX);
+	bool red = own.r > 0.17 && own.b < own.r * 0.3;      // a madrona's: it peels in sheets, and is smooth and yellow green under them
+	if (!card && green < 0.5 && indoors > -0.5 && dist < 26.0 && high > 0.05 && (red || high - min(own.r, own.b) < high * 0.5)) {
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 side = (INV_VIEW_MATRIX * vec4(normalize(cross(dx, dy)), 0.0)).xyz;
+		float round_ = dot(leaf_at.xz, normalize(vec2(-side.z, side.x) + vec2(1e-4)));
+		round_ += floor(atan(side.z, side.x) * 3.0 + 0.5) * 3.7;      // no two faces of a trunk alike
+		float up = leaf_at.y;
+		float bump;
+		float tone;
+		if (red) {
+			float sheet = vnoise(vec2(round_ * 9.0 + seed * 11.0, up * 1.5)) * 0.65 + vnoise(vec2(round_ * 19.0, up * 7.0)) * 0.35;
+			float curl = smoothstep(0.47, 0.50, sheet);
+			ALBEDO = mix(vec3(0.27, 0.235, 0.115), ALBEDO, mix(1.0, curl, 1.0 - smoothstep(12.0, 26.0, dist)));
+			tone = mix(1.0, 0.45, smoothstep(0.03, 0.0, abs(sheet - 0.485))) * mix(0.88, 1.1, vnoise(vec2(round_ * 40.0, up * 5.0)));
+			bump = 0.006 * curl;
+		} else if (high > 0.4) {
+			float ring = vnoise(vec2(round_ * 7.0 + seed * 40.0, up * 46.0));
+			float peel = vnoise(vec2(round_ * 11.0, up * 5.0 + seed * 9.0));
+			tone = mix(1.04, 0.42, smoothstep(0.70, 0.84, ring)) * mix(0.86, 1.08, peel);
+			bump = -0.004 * smoothstep(0.66, 0.86, ring) + 0.004 * smoothstep(0.55, 0.62, peel);
+		} else {
+			float bend = vnoise(vec2(round_ * 5.0, up * 2.3 + seed * 17.0)) * 1.6;
+			float plate = vnoise(vec2(round_ * 36.0 + bend, up * 3.4)) * 0.7 + vnoise(vec2(round_ * 71.0 + bend, up * 8.0)) * 0.3;
+			float cross_ = vnoise(vec2(round_ * 17.0, up * 21.0));
+			float ridge = smoothstep(0.30, 0.56, plate + (cross_ - 0.5) * 0.22) * (0.72 + 0.28 * cross_);
+			tone = mix(0.40, 1.35, ridge) * mix(0.85, 1.15, vnoise(vec2(round_ * 90.0, up * 34.0)));
+			bump = 0.017 * ridge;
+			float moss = smoothstep(0.55, 0.8, vnoise(vec2(round_ * 4.0 + 7.0, up * 1.7 + seed * 5.0)) - up * 0.10 + 0.12);
+			ALBEDO = mix(ALBEDO, vec3(0.075, 0.115, 0.035), moss * 0.65);
+		}
+		float close = 1.0 - smoothstep(12.0, 26.0, dist);
+		ALBEDO *= mix(1.0, tone, close);
+		vec3 a = cross(dy, NORMAL);
+		vec3 b = cross(NORMAL, dx);
+		float det = dot(dx, a);
+		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(bump) * a + dFdy(bump) * b) * close * (1.0 - smoothstep(5.0, 14.0, dist)));
+	}
 	ALBEDO = mix(ALBEDO, SNOW, step(-0.5, indoors) * snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
 	// Wet leaves are darker and have a shine to them, wet bark is nearly black.
 	float wet = wetness * smoothstep(-0.6, 0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + 0.3);

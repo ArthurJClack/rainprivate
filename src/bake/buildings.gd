@@ -103,7 +103,9 @@ func bake() -> void:
 	for b: Dictionary in src.boxes:
 		var xf: Transform3D = b.xf
 		_at(xf.origin)
-		if full or b.cls == C.ALWAYS:
+		if b.mat == "pile":
+			_pile(b.size, xf.origin - _o, b.color)
+		elif full or b.cls == C.ALWAYS:
 			_m.box(StringName(b.mat), b.cls, b.size, xf.translated(-_o), b.color, b.info)
 	for g: Dictionary in src.signs:
 		_at(g.at)
@@ -122,6 +124,38 @@ func bake() -> void:
 	var scenes := Scenes.new(src)
 	scenes.run(_dressed)
 	Grime.new(self, scenes).run(_dressed)
+
+
+## A round pile that stands in the sea: iron bands, a cone on top, and what the tide left on it. at: its middle.
+func _pile(size: Vector3, at: Vector3, c: Color) -> void:
+	var sides := 11 if full else 5
+	var r := size.x * 0.5
+	var top := at.y + size.y * 0.5
+	var y := maxf(at.y - size.y * 0.5, -4.0)
+	var lean := fposmod(at.x * 0.37 + at.z * 0.71, 1.0) * TAU
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var ring := func(k: int, h: float, wide: float) -> Vector3:
+		var a := lean + TAU * k / sides
+		return Vector3(at.x, h, at.z) + Vector3(cos(a), 0.0, sin(a)) * wide
+	# [up to, how wide, color]: below the water, slime and mussels, barnacles, wood; the bands sit on it
+	var parts: Array = [[-1.4, 1.02, Color(0.045, 0.055, 0.035)], [0.35, 1.13, Color(0.055, 0.052, 0.050)], [1.0, 1.07, Color(0.31, 0.29, 0.25)], [1.6, 1.0, c * 0.55], [top - 0.62, 1.0, c]]
+	if full:
+		parts += [[top - 0.56, 1.045, Color(0.13, 0.065, 0.035)], [top - 0.20, 1.0, c * 1.1], [top - 0.14, 1.045, Color(0.13, 0.065, 0.035)]]
+	parts.append([top, 1.0, c * 1.2])
+	for part: Array in parts:
+		var to := float(part[0])
+		if to <= y:
+			continue
+		for k in sides:
+			var w := r * float(part[1])
+			_m.quad(&"foliage", C.ALWAYS, [ring.call(k + 1, y, w), ring.call(k + 1, to, w), ring.call(k, to, w), ring.call(k, y, w)] as Array[Vector3], none, (part[2] as Color) * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)))
+		y = to
+	var white := Color(0.62, 0.62, 0.58)
+	for k in sides:
+		_m.quad(&"paint", C.ALWAYS, [ring.call(k + 1, top - 0.05, r * 1.09), ring.call(k + 1, top + 0.03, r * 1.09), ring.call(k, top + 0.03, r * 1.09), ring.call(k, top - 0.05, r * 1.09)] as Array[Vector3], none, white * 0.85)
+		_m.tri(&"paint", C.ALWAYS, [ring.call(k + 1, top + 0.03, r * 1.09), Vector3(at.x, top + 0.22, at.z), ring.call(k, top + 0.03, r * 1.09)] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], white)
+	if full:
+		_m.block(size, Transform3D(Basis(), at), Merge.Kind.WOOD)
 
 
 ## Everything from here on goes into the cell that holds this point.
@@ -302,17 +336,28 @@ func _wall_with_door(mid: Vector3, n: Vector3, w: float, bands: Array, wall: Str
 ## A box in facade material: ledges, pilasters, chimneys. `at` is its middle. on: where on the wall that is (m along it, m up), for
 ## a piece of a wall that has to match the pieces round it.
 func _trim(size: Vector3, xf: Transform3D, tint: Color, seed_v: float, cls: int = C.BUILDINGS, wall: String = "concrete", on: Vector2 = Vector2.ZERO) -> void:
-	_m.box(&"facade", cls, size, xf, Color(tint, PLAIN), Vector2(float(WALL[wall]), seed_v), on)
+	_m.box(&"facade", cls, size, xf, Color(tint, PLAIN), Vector2(float(WALL[wall]), seed_v), Merge.SIDES, on)
 
 
 func _paint(size: Vector3, xf: Transform3D, c: Color, cls: int = C.PROPS) -> void:
 	_m.box(&"paint", cls, size, xf, c)
 
 
+const FRONT: Array[Vector3] = [Vector3.BACK]
+const WALLED: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK]
+const UPRIGHT: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
+const ROUND: Array[Vector3] = Merge.SIDES
+
+
+## Painted wood, only the sides of it that anybody sees: there are a lot of houses.
+func _board(cls: int, size: Vector3, xf: Transform3D, c: Color, sides: Array[Vector3]) -> void:
+	_m.box(&"paint", cls, size, xf, c, Vector2.ZERO, sides)
+
+
 ## Glass with a made-up room behind it (`set_` of window_rooms.gd, in the colors `shades`), lit at night if `lit`. room: how wide and
 ## tall that is. on: where in it the middle of the pane is, m from its middle and over its floor.
 func _pane(size: Vector3, xf: Transform3D, lit: bool, set_: String, shades: int, room: Vector2, on: Vector2) -> void:
-	_m.box(&"glow", C.PROPS, size, xf, Color(room.x / 32.0, room.y / 8.0, 0.0), Vector2(1.0 if lit else 0.0, Windows.pane(Windows.id_of(set_), shades, false)), on)
+	_m.box(&"glow", C.PROPS, size, xf, Color(room.x / 32.0, room.y / 8.0, 0.0), Vector2(1.0 if lit else 0.0, Windows.pane(Windows.id_of(set_), shades, false)), ROUND, on)
 
 
 func _glow(size: Vector3, xf: Transform3D, c: Color, power: float, cls: int = C.PROPS) -> void:
@@ -545,6 +590,10 @@ func _lot(p: Dictionary) -> void:
 	if not p.coarse:
 		_passage = hall
 		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec, inside, rooms)
+		if float(s.pitch) > 0.0:
+			_dress(p, mid, n, w, deep * 0.5, h, float(s.pitch), trim, seed_v)
+		elif float(s.cornice) >= 0.3:
+			_brackets(fmid, n, w, h1, float(s.cornice), trim * 0.9)
 		if not hall.is_empty():
 			_rear(p, s, fmid - n * deep, -n, w, tint, seed_v, -float(hall[0]), float(hall[2]))
 			(src.places.rooms[-1] as Dictionary).back = hall
@@ -648,6 +697,81 @@ func _gable(at: Vector3, n: Vector3, w: float, half: float, pitch: float, tint: 
 		_m.quad(&"facade", C.ALWAYS, [eave + a, top + a, top - a, eave - a] as Array[Vector3], uv, Color(roof.darkened(0.5), PLAIN), info)
 
 
+## What a wooden house has on it: boards at the corners and along the roof, gutters with their pipes, a chimney, something in the
+## gable, a footing of concrete. Its own dice, so nothing else changes.
+func _dress(p: Dictionary, mid: Vector3, n: Vector3, w: float, half: float, h: float, pitch: float, trim: Color, seed_v: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(p.seed) + 7919
+	var right := Vector3.UP.cross(n)
+	var turn := Basis(right, Vector3.UP, n)
+	var white := trim * 0.85
+	var rise := w * pitch
+	var lean := atan(pitch)
+	var long := Vector2(w + 0.5, (w + 0.5) * pitch).length()
+	for k: float in [-1.0, 1.0]:
+		for e: float in [-1.0, 1.0]:
+			_board(C.BUILDINGS, Vector3(0.15, h - 0.55, 0.15), Transform3D(turn, mid + right * k * (w - 0.045) + n * e * (half - 0.045) + Vector3.UP * (h * 0.5 + 0.12)), white, UPRIGHT)
+			# Along the edge of the roof, front and back.
+			var slope := Basis(right.rotated(n, -k * lean), Vector3.UP.rotated(n, -k * lean), n)
+			var middle := mid + right * k * (w + 0.5) * 0.5 + Vector3.UP * (h + rise + 0.05 - (w + 0.5) * 0.5 * pitch) + n * e * (half + 0.45)
+			_board(C.BUILDINGS, Vector3(long, 0.22, 0.05), Transform3D(slope, middle - slope.y * 0.09), white, ROUND)
+		var eave := mid + right * k * (w + 0.55) + Vector3.UP * (h - pitch * 0.5 - 0.03)
+		_board(C.BUILDINGS, Vector3(0.12, 0.11, half * 2.0 + 0.9), Transform3D(turn, eave), white * 0.9, ROUND)
+		var foot := mid + right * k * (w + 0.06) + n * (half - 0.25)
+		_board(C.PROPS, Vector3(0.07, h - pitch * 0.5 - 0.35, 0.07), Transform3D(turn, foot + Vector3.UP * (h - pitch * 0.5 - 0.35) * 0.5), white * 0.9, UPRIGHT)
+		var knee := Basis(right.rotated(n, k * 0.55), Vector3.UP.rotated(n, k * 0.55), n)
+		_board(C.PROPS, Vector3(0.55, 0.07, 0.07), Transform3D(knee, foot + right * k * 0.24 + Vector3.UP * (h - pitch * 0.5 - 0.22)), white * 0.9, ROUND)
+		_board(C.PROPS, Vector3(0.30, 0.07, 0.07), Transform3D(turn, foot + right * k * 0.13 + Vector3.UP * 0.06), white * 0.9, ROUND)
+		_trim(Vector3(0.08, 0.44, half * 2.0 + 0.08), Transform3D(turn, mid + right * k * w + Vector3.UP * 0.2), Color(0.30, 0.29, 0.27), seed_v)
+	# The gable: a board across, and a vent, a small window or two of them.
+	var face := mid + n * half
+	_board(C.BUILDINGS, Vector3(w * 2.0 - 0.12, 0.2, 0.06), Transform3D(turn, face + n * 0.02 + Vector3.UP * (h - 0.09)), white, WALLED)
+	_trim(Vector3(w * 2.0 + 0.08, 0.44, 0.05), Transform3D(turn, face + Vector3.UP * 0.2), Color(0.30, 0.29, 0.27), seed_v, C.PROPS)
+	var which := r.randi() % 4
+	var up := face + Vector3.UP * (h + rise * 0.40)
+	if which == 0 or rise < 2.0:
+		_board(C.BUILDINGS, Vector3(0.62, 0.82, 0.07), Transform3D(turn, up + n * 0.02), white, WALLED)
+		for i in 5:
+			_board(C.PROPS, Vector3(0.46, 0.085, 0.03), Transform3D(Basis(right, Vector3.UP.rotated(right, 0.6), n.rotated(right, 0.6)), up + n * 0.065 + Vector3.UP * (i - 2.0) * 0.13), white * 0.6, FRONT)
+	else:
+		for q: float in ([0.0] if which < 3 else [-0.5, 0.5]):
+			var at := up + right * q * 1.15
+			_board(C.BUILDINGS, Vector3(0.95, 1.2, 0.08), Transform3D(turn, at + n * 0.02), white, WALLED)
+			_pane(Vector3(0.75, 1.0, 0.04), Transform3D(turn, at + n * 0.055), r.randf() < 0.3, "study", int(p.seed + q) % 8, Vector2(3.4, 2.7), Vector2(0.0, 1.45))
+			_board(C.PROPS, Vector3(0.75, 0.045, 0.05), Transform3D(turn, at + n * 0.065), white, FRONT)
+			_board(C.PROPS, Vector3(0.045, 1.0, 0.05), Transform3D(turn, at + n * 0.065), white, FRONT)
+			_board(C.PROPS, Vector3(1.1, 0.07, 0.16), Transform3D(turn, at + n * 0.07 - Vector3.UP * 0.63), white, WALLED)
+	if which == 2:                         # braces under the eaves
+		for k: float in [-0.72, 0.72]:
+			var at := face + right * k * w + Vector3.UP * (h + rise * (1.0 - absf(k)) - 0.32)
+			_board(C.PROPS, Vector3(0.12, 0.12, 0.45), Transform3D(turn, at + n * 0.22 + Vector3.UP * 0.12), white * 0.9, WALLED)
+			_board(C.PROPS, Vector3(0.09, 0.09, 0.52), Transform3D(Basis(right, Vector3.UP.rotated(right, -0.8), n.rotated(right, -0.8)), at + n * 0.19 - Vector3.UP * 0.10), white * 0.9, WALLED)
+	# On the roof.
+	_board(C.BUILDINGS, Vector3(0.26, 0.05, half * 2.0 + 0.9), Transform3D(turn, mid + Vector3.UP * (h + rise + 0.05)), Color(0.07, 0.07, 0.075), ROUND)
+	var side := -1.0 if r.randf() < 0.5 else 1.0
+	if r.randf() < 0.7:
+		var x := side * w * r.randf_range(0.12, 0.5)
+		var at := mid + right * x + n * half * r.randf_range(-0.55, 0.3)
+		var roof := h + rise - absf(x) * pitch
+		var top := h + rise + 0.75
+		var brick := _lin(["7a4a3a", "6b4038", "8a6a55", "75706a"][r.randi() % 4])
+		_trim(Vector3(0.72, top - roof + 0.6, 0.56), Transform3D(turn, at + Vector3.UP * (top + roof - 0.6) * 0.5), brick, seed_v, C.BUILDINGS, "brick")
+		_trim(Vector3(0.86, 0.12, 0.70), Transform3D(turn, at + Vector3.UP * top), Color(0.32, 0.31, 0.29), seed_v)
+		_drum(&"paint", at + Vector3.UP * (top + 0.05), 0.13, 0.11, 0.34, Color(0.33, 0.14, 0.08))
+	var pipe := -side * w * 0.45
+	_drum(&"paint", mid + right * pipe - n * half * 0.4 + Vector3.UP * (h + rise * 0.55 - 0.15), 0.05, 0.05, 0.6, Color(0.25, 0.25, 0.25))
+
+
+## Under the cornice of a flat-roofed one.
+func _brackets(at: Vector3, n: Vector3, w: float, h: float, out: float, c: Color) -> void:
+	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
+	var many := maxi(roundi(w * 2.0 / 1.15), 2)
+	for i in many + 1:
+		var x := lerpf(-w + 0.12, w - 0.12, float(i) / many)
+		_board(C.PROPS, Vector3(0.13, 0.13, out * 0.5), Transform3D(turn, at + turn.x * x + n * out * 0.25 + Vector3.UP * (h - 0.91)), c, WALLED)
+		_board(C.PROPS, Vector3(0.13, 0.11, out * 0.3), Transform3D(turn, at + turn.x * x + n * out * 0.15 + Vector3.UP * (h - 1.02)), c, WALLED)
+
+
 ## The tower's top: a lit frame and its name.
 func _crown(at: Vector3, half: float, p: Dictionary) -> void:
 	for k in 4:
@@ -745,6 +869,12 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 			(src.places.rooms[-1] as Dictionary).of.hung = hung
 
 
+## A row of data/props.json that belongs to a front, its own front to the street.
+func _hang(kind: String, at: Vector3, n: Vector3) -> void:
+	var q := (at + _o).snappedf(0.001)
+	src.places.props.append([kind, q.x, q.y, q.z, snappedf(atan2(-n.x, -n.z), 0.0001)])
+
+
 func _door(at: Vector3, n: Vector3, wide: float, tall: float, c: Color, glass: bool, p: Dictionary, rec: Dictionary, main: bool = true) -> void:
 	var turn := Basis(Vector3.UP.cross(n), Vector3.UP, n)
 	_paint(Vector3(wide + 0.24, tall + 0.12, 0.16), Transform3D(turn, at + Vector3.UP * (tall + 0.12) * 0.5 + n * 0.02), c * 0.6)
@@ -793,9 +923,10 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 	if brand != "" and p.use in ["cafe", "bar"]:       # tables outside
 		for k: float in [-0.6, 0.6]:
 			var t := at + right * clampf(door_at + k * w, -w + 1.0, w - 1.0) + n * 0.8
+			var paved := _paved(src, t.x + _o.x, t.z + _o.z)
+			t.y = t.y if is_nan(paved) else paved - _o.y
 			src.places.blocks.append([snappedf(t.x + _o.x, 0.01), snappedf(t.z + _o.z, 0.01), 0.5])
-			_paint(Vector3(0.7, 0.05, 0.7), Transform3D(turn, t + Vector3.UP * 0.74), IRON * 3.0)
-			_paint(Vector3(0.08, 0.72, 0.08), Transform3D(turn, t + Vector3.UP * 0.36), IRON * 3.0)
+			_hang("cafe_set", t, n)
 
 
 ## A front with a door that opens and windows that break. Returns the middles of those. What is behind them is made up as soon
@@ -843,6 +974,8 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	for k: String in ["below", "below_from", "rear"]:
 		if rooms.has(k) and Plan.goes_up(p.use, rec.get("name", "")):
 			room.of[k] = rooms[k]
+	if leaf == "glass_door" and p.use != "office":
+		_hang("shop_step", xf * Vector3(door_at, 0.0, 0.0), xf.basis.z)
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
@@ -866,6 +999,7 @@ func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint
 	for k: float in [-1.0, 1.0]:
 		_paint(Vector3(0.1, 2.12, 0.12), xf.translated_local(Vector3(x + k * (DOOR * 0.5 + 0.05), 1.06, 0.02)), frame)
 	_m.box(&"concrete", C.ALWAYS, Vector3(1.7, 0.4, 1.0), xf.translated_local(Vector3(x, -0.21, 0.5)), Color(0.72, 0.71, 0.68))
+	_hang("back_step", xf * Vector3(x, 0.0, 0.0), n)
 	_paint(Vector3(0.22, 0.12, 0.2), xf.translated_local(Vector3(x, 2.52, 0.1)), IRON * 2.0)
 	_glow(Vector3(0.16, 0.05, 0.14), xf.translated_local(Vector3(x, 2.44, 0.12)), Color(1.0, 0.72, 0.42), 3.0)
 	_wash(xf.translated_local(Vector3(x, 0.0, 0.02)), 2.44, 1.5, Color(1.0, 0.72, 0.42))
@@ -907,7 +1041,7 @@ func _inner_doors() -> void:
 func _painted(late: Dictionary, of: Dictionary, row: Dictionary) -> void:
 	var set_ := Windows.id_of("shop_" + String(row.kind))
 	for q: Array in late.panes:
-		(q[0] as Merge).box(q[5], C.PROPS, q[1], q[2], Color(float(of.w) / 32.0, float(of.h) / 8.0, 0.0), Vector2(1.0 if q[3] else 0.0, Windows.pane(set_, int(row.pal), float(of.door) < -0.6)), q[4])
+		(q[0] as Merge).box(q[5], C.PROPS, q[1], q[2], Color(float(of.w) / 32.0, float(of.h) / 8.0, 0.0), Vector2(1.0 if q[3] else 0.0, Windows.pane(set_, int(row.pal), float(of.door) < -0.6)), ROUND, q[4])
 	if (late.over as Dictionary).is_empty():
 		return
 	var o: Dictionary = late.over
@@ -974,6 +1108,9 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 		boxes = boxes + (more.boxes as Array) + (more.lamps as Array)
 	for b: Array in boxes:
 		var c: Array = b[3]
+		if b.size() > 5:               # a model stands there: src/view/interior_view.gd
+			_m.block(Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])))
+			continue
 		_m.box(StringName(b[0]), C.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), xf.translated_local(Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]) if b.size() > 4 else 0.0, 0.0))
 	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
 	for px: float in f.panes:
@@ -997,18 +1134,28 @@ func _awning(at: Vector3, n: Vector3, w: float, c: Color) -> void:
 	# Something to stop the rain, and what falls from above.
 	var slope := (n * 1.27 + Vector3.DOWN * 0.55).normalized()
 	_m.block(Vector3(w * 2.0, 0.06, 1.38), Transform3D(Basis(right, slope.cross(right), slope), at + n * 0.715 + Vector3.DOWN * 0.31))
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
+	var both := func(p: Array[Vector3], col: Color) -> void:
+		_m.quad(&"glow", C.PROPS, p, none, col)
+		_m.quad(&"glow", C.PROPS, [p[3], p[2], p[1], p[0]] as Array[Vector3], none, col * 0.5)
+	var top := at + n * 0.08
+	var low := at + n * 1.35 + Vector3.DOWN * 0.55
+	var drop := Vector3.DOWN * 0.15
 	for k in bands:
 		var a := right * (-w + 2.0 * w * k / bands)
 		var b := right * (-w + 2.0 * w * (k + 1) / bands)
 		var col := c if k % 2 == 0 else c.lerp(Color(0.6, 0.58, 0.52), 0.75)
-		var top := at + n * 0.08
-		var low := at + n * 1.35 + Vector3.DOWN * 0.55
-		var drop := Vector3.DOWN * 0.24
-		var none: Array[Vector2] = [Vector2.ZERO, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
-		_m.quad(&"glow", C.PROPS, [low + a, top + a, top + b, low + b] as Array[Vector3], none, col)
-		_m.quad(&"glow", C.PROPS, [low + b, top + b, top + a, low + a] as Array[Vector3], none, col * 0.5)
-		_m.quad(&"glow", C.PROPS, [low + drop + a, low + a, low + b, low + drop + b] as Array[Vector3], none, col)
-		_m.quad(&"glow", C.PROPS, [low + drop + b, low + b, low + a, low + drop + a] as Array[Vector3], none, col * 0.5)
+		both.call([low + a, top + a, top + b, low + b] as Array[Vector3], col)
+		both.call([low + drop + a, low + a, low + b, low + drop + b] as Array[Vector3], col)
+		both.call([low + drop * 1.75 + a.lerp(b, 0.24), low + drop + a, low + drop + b, low + drop * 1.75 + a.lerp(b, 0.76)] as Array[Vector3], col)      # its hem
+	for k: float in [-1.0, 1.0]:       # closed at the ends
+		var e := right * w * k
+		both.call([low + drop + e, low + e, top + e, top + Vector3.DOWN * 0.7 + e] as Array[Vector3], c)
+	# The frame it is stretched over.
+	var turn := Basis(right, Vector3.UP, n)
+	_paint(Vector3(w * 2.0, 0.03, 0.03), Transform3D(turn, low + Vector3.DOWN * 0.03 - n * 0.03), IRON * 2.0)
+	for k in maxi(roundi(w * 2.0 / 2.4), 1) + 1:
+		_paint(Vector3(0.025, 0.025, 1.36), Transform3D(Basis(right, slope.cross(right), slope), at + right * lerpf(-w + 0.05, w - 0.05, k / float(maxi(roundi(w * 2.0 / 2.4), 1))) + n * 0.70 + Vector3.DOWN * 0.31), IRON * 2.0)
 
 
 ## Loading doors, a post on either side of each, and a small door for people.
@@ -1026,9 +1173,15 @@ func _dock(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerato
 	for k in doors:
 		var mid := at + right * (-w + 0.6 + room * (k + 0.5) / doors)
 		var dw := minf(room / doors - 0.9, 3.8)
-		for y in 7:
-			_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
-		_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
+		if absf((mid - at).dot(right) - way_in) < dw * 0.5 + 0.85:
+			continue                   # the small door is there
+		if dw >= 2.5:
+			dw = 3.6 if dw >= 3.6 and k % 3 != 1 else 2.5
+			_hang("dock_door" if dw > 3.0 else "dock_door_small", mid, n)
+		else:
+			for y in 7:
+				_paint(Vector3(dw, 0.46, 0.08 + 0.03 * (y % 2)), Transform3D(turn, mid + Vector3.UP * (0.25 + y * 0.47) + n * 0.05), c)
+			_paint(Vector3(dw + 0.4, 0.3, 0.2), Transform3D(turn, mid + Vector3.UP * 3.55 + n * 0.1), IRON * 3.0)
 		for e: float in [-1.0, 1.0]:
 			if absf((mid - at).dot(right) + e * (dw * 0.5 + 0.3) - way_in) < 1.3:
 				continue               # not in front of the small door
@@ -1054,7 +1207,8 @@ func _lobby(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, rec: Di
 		_door(at + right * k + n * 0.08, n, 1.1, 2.4, IRON * 4.0, true, p, rec, k < 0.0)
 	# Low and short enough that whoever walks up to it still reads the sign over it.
 	var low := 2.5 if not rooms.is_empty() else 2.75
-	_paint(Vector3(5.0, 0.16, 1.5), Transform3D(turn, at + Vector3.UP * (low + 0.1) + n * 0.75), IRON * 3.0)
+	_hang("lobby_canopy", at + Vector3.UP * (low + 0.04), n)
+	_m.block(Vector3(5.0, 0.22, 1.5), Transform3D(turn, at + Vector3.UP * (low + 0.12) + n * 0.75))
 	_glow(Vector3(4.4, 0.04, 1.1), Transform3D(turn, at + Vector3.UP * low + n * 0.75), Color(1.0, 0.85, 0.65), 2.5)
 
 
@@ -1074,9 +1228,11 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 	_trim(Vector3(1.9, 0.51, 0.62), Transform3D(turn, top + n * 0.3 + Vector3.UP * 0.255), trim * 0.8, 3.0, C.BUILDINGS)
 	if rooms.is_empty():
 		_door(top + Vector3.UP * STEP_UP, n, 0.95, 2.1, [_lin("5b2a24"), _lin("23405a"), _lin("33513f"), _lin("6a5632")][color], false, p, rec)
-	_paint(Vector3(2.2, 0.12, 1.1), Transform3D(turn, top + n * 0.55 + Vector3.UP * 2.95), trim * 0.5)
+	_hang("porch_hood", top, n)
+	_m.block(Vector3(2.2, 0.12, 1.1), Transform3D(turn, top + n * 0.55 + Vector3.UP * 2.95))
 	for k: float in [-1.0, 1.0]:
-		_paint(Vector3(0.1, 2.4, 0.1), Transform3D(turn, top + right * k * 0.95 + n * 0.98 + Vector3.UP * 1.7), trim * 0.8)
+		_m.block(Vector3(0.1, 2.4, 0.1), Transform3D(turn, top + right * k * 0.95 + n * 0.98 + Vector3.UP * 1.7))
+		_m.block(Vector3(0.06, 0.88, 0.88), Transform3D(turn, top + right * k * 0.95 + n * 0.48 + Vector3.UP * 0.95))
 	_glow(Vector3(0.2, 0.2, 0.2), Transform3D(turn, top + right * 0.75 + n * 0.12 + Vector3.UP * 2.35), Color(1.0, 0.75, 0.45), 3.0)
 	_wash(Transform3D(turn, top + right * 0.5 + Vector3.UP * STEP_UP), 1.9, 1.5, Color(1.0, 0.75, 0.45))
 	# Windows at street level.
@@ -1105,12 +1261,11 @@ func _escape(at: Vector3, n: Vector3, w: float, gh: float, fh: float, floors: in
 		var mid := at + right * x + n * 0.6 + Vector3.UP * (gh + f * fh + 0.05)
 		if mid.y < _ground(mid.x + _o.x, mid.z + _o.z) - _o.y + 2.4:
 			continue                   # the alley climbs higher than the street out front
-		_paint(Vector3(2.8, 0.06, 1.2), Transform3D(turn, mid), IRON)
+		_hang("fire_landing", mid + Vector3.UP * 0.02, n)
+		_m.block(Vector3(2.8, 0.06, 1.2), Transform3D(turn, mid))
 		for y: float in [0.5, 1.0]:
-			_paint(Vector3(2.8, 0.04, 0.04), Transform3D(turn, mid + n * 0.58 + Vector3.UP * y), IRON)
-			_paint(Vector3(0.04, 0.04, 1.2), Transform3D(turn, mid - right * 1.38 + Vector3.UP * y), IRON)
-		for k in 4:
-			_paint(Vector3(0.04, 1.0, 0.04), Transform3D(turn, mid + right * (k * 0.92 - 1.38) + n * 0.58 + Vector3.UP * 0.5), IRON)
+			_m.block(Vector3(2.8, 0.04, 0.04), Transform3D(turn, mid + n * 0.58 + Vector3.UP * y))
+			_m.block(Vector3(0.04, 0.04, 1.2), Transform3D(turn, mid - right * 1.38 + Vector3.UP * y))
 	var foot := at + right * (x + 1.8) + n * 0.2 + _o
 	# The alley may lie above or below the street out front.
 	foot.y = maxf(_ground(foot.x, foot.z), foot.y - 5.5)
@@ -1166,6 +1321,7 @@ func _clutter(at: Vector3, n: Vector3, w: float, half: float, p: Dictionary, s: 
 		_trim(Vector3(2.8, 2.6, 3.6), Transform3D(turn, at + turn * head + Vector3.UP * 1.3), tint.darkened(0.2), seed_v, C.BUILDINGS, s.wall)
 		_paint(Vector3(0.9, 2.0, 0.08), Transform3D(turn, at + turn * (head + Vector3(0, 1.0, 1.83))), IRON * 4.0)
 		Roofs.put(self, "door_lamp", at, n, head + Vector3(0, 2.25, 1.8))
+		Roofs.put(self, "stair_house", at, n, head)
 	if r.randf() < float(s.tank) and w > 5.0:
 		var t: Vector3 = place.call(2.4)
 		if t != Vector3.INF:
@@ -1173,6 +1329,7 @@ func _clutter(at: Vector3, n: Vector3, w: float, half: float, p: Dictionary, s: 
 				_paint(Vector3(0.18, 2.4, 0.18), Transform3D(turn, at + turn * (t + Vector3(-1.1 if k % 2 == 0 else 1.1, 1.2, -1.1 if k < 2 else 1.1))), IRON * 2.0, C.BUILDINGS)
 			_drum(&"planks", at + turn * (t + Vector3.UP * 2.4), 1.7, 1.7, 3.0, Color(0.9, 0.8, 0.7))
 			_drum(&"paint", at + turn * (t + Vector3.UP * 5.4), 1.85, 0.1, 1.1, Color(0.10, 0.10, 0.10))
+			Roofs.put(self, "tank_wood", at, n, t)
 	for k in mini(int(w * half * 4.0 / 100.0 * float(s.clutter)) + 1, 9):
 		var size := Vector3(r.randf_range(1.0, 2.6), r.randf_range(0.8, 1.7), r.randf_range(1.0, 2.2))
 		var q: Vector3 = place.call(maxf(size.x, size.z) * 0.6)

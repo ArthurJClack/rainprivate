@@ -22,6 +22,9 @@ everybody works it out from the same clock and the same wind, so a crate floats 
 - **Cars:** `src/vehicles/flood.gd`. One floats for about half a minute while it fills, nose first, then it sinks. The engine
   dies when the water reaches it. Tow trucks take sunk ones away.
 - **Docks:** `src/world/docks.gd`, rows in `places.json`. The deck goes up and down, the gangway gets steeper.
+- **Moored boats:** `src/world/moored.gd`, rows in `data/water/moored.json`: at the piers and on the beach, drawn by `src/view/moored_view.gd`. Each rides on the
+  height of the water under its ends, a big one slower. One can climb aboard; these go nowhere. The same file says what stands on a floating dock and
+  what the sea left on the beach.
 - **Water taxis:** `src/world/boats.gd`, numbers in `data/water/taxis.json`. Two boats call at three docks (z = -570, 70, 576), all day and night,
   free. `Boats.pose(k, tick)` is where boat k is at any tick, so nothing is sent and nothing saved. They have two bows and never turn round.
   All slots of the timetable are equally long: that is what keeps two boats from meeting at one dock.
