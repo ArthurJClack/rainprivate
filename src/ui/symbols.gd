@@ -82,8 +82,16 @@ static func _label(label: String, pattern: String, text: String) -> String:
 	if label.contains("{1}") or label.contains("{2}"):
 		var stars := _stars(pattern, text)
 		for i in stars.size():
-			label = label.replace("{%d}" % (i + 1), stars[i])
+			label = label.replace("{%d}" % (i + 1), _name(stars[i]))
 	return label
+
+
+## Texts are capitals, labels aren't: HANA is Hana. A stretch with a number in it (120 FT NORTH) stays.
+static func _name(t: String) -> String:
+	for i in t.length():
+		if t[i] >= "0" and t[i] <= "9":
+			return t
+	return " ".join(Array(t.split(" ")).map(func(w: String) -> String: return w.left(1) + w.substr(1).to_lower()))
 
 
 ## What each * of a pattern stood for.

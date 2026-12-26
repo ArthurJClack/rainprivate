@@ -5,7 +5,6 @@ extends Control
 ## witness would say. src/clothing/clothes.gd has the last word.
 
 const Masks := preload("res://src/clothing/masks.gd")
-const VFont := preload("res://src/ui/vfont.gd")
 const Prompts := preload("res://src/ui/prompts.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Look := preload("res://src/ui/look.gd")
@@ -19,6 +18,7 @@ const SAVED := -1                  # the tab with the outfits
 const ROW := 26.0
 const SHOWN := 11                  # rows at once
 const LEFT := 64.0
+const WORN := ", ON YOU"
 
 signal tried(wear: PackedByteArray)     # empty: back to what we wear
 
@@ -93,7 +93,7 @@ func rows() -> Array:
 			out.append(["", 0, "NO OUTFITS SAVED YET. YOU DO THAT AT HOME", 0, now])
 		return out
 	if now[tab * 3] != 0:
-		out.append(["", 0, "%s, ON YOU" % Outfit.title([now[tab * 3], now[tab * 3 + 1], now[tab * 3 + 2]]), 0, now])
+		out.append(["", 0, Outfit.title([now[tab * 3], now[tab * 3 + 1], now[tab * 3 + 2]]) + WORN, 0, now])
 		if place == Clothes.Place.HOME:
 			var bare := now.duplicate()
 			Outfit.take_off(bare, tab)
@@ -212,26 +212,50 @@ func _draw() -> void:
 	var t0 := Cost.begin()
 	var k := _k()
 	draw_rect(Rect2(0, 0, 480 * k, size.y), Color(0.015, 0.025, 0.028, 0.78))
-	var h := 24.0 * k if VFont.width(title, 24.0 * k, 2.0 * k) < 390.0 * k else 16.0 * k
-	VFont.draw(self, Vector2(LEFT * k, 84 * k), VFont.fit(title, h, 390 * k), h, Look.INK, h * 0.11, h * 0.08)
+	Look.put(self, Look.fit(title, 24.0 * k, 390 * k), Vector2(LEFT * k, 78 * k), 24.0 * k, Look.INK)
 	if place == Clothes.Place.SHOP:
-		VFont.draw(self, Vector2(LEFT * k, 108 * k), "$%d ON YOU" % money, 10 * k, Color(Look.INK, 0.7), 1.2 * k)
-	var many := tabs().size() > 1
-	VFont.draw(self, Vector2(LEFT * k, 142 * k), ("<  %s  >" if many else "%s") % ("OUTFITS" if tab == SAVED else NAMES[tab]), 16 * k, Look.GO, 2 * k, k)
+		Look.put(self, "$%d on you" % money, Vector2(LEFT * k, 112 * k), 12 * k, Color(Look.INK, 0.7))
+	var name_ := "Outfits" if tab == SAVED else Look.words(NAMES[tab])
+	var mid := (LEFT + 190.0) * k
+	Look.put(self, name_, Vector2(mid - Look.wide_of(name_, 16 * k) * 0.5, 142 * k), 16 * k, Look.GO)
+	if tabs().size() > 1:
+		for way: float in [-1.0, 1.0]:
+			var a := Vector2(mid + way * 172.0 * k, 150 * k)
+			draw_polyline(PackedVector2Array([a + Vector2(-3 * way, -7) * k, a + Vector2(4 * way, 0) * k, a + Vector2(-3 * way, 7) * k]), Look.GO, 2.5 * k, true)
+	draw_rect(Rect2((LEFT - 12) * k, 168 * k, 404 * k, maxf(k, 1.0)), Color(1, 1, 1, 0.14))
 	var from := _first()
 	for i in range(from, mini(_rows.size(), from + SHOWN)):
 		var r: Array = _rows[i]
 		var y := (190.0 + (i - from) * ROW) * k
 		var hot := i == pick
 		var far := int(r[3]) > money
+		var none := String(r[0]) == ""
 		if hot:
-			draw_rect(Rect2((LEFT - 12) * k, y - 7 * k, 400 * k, ROW * k - 1), Color(1, 1, 1, 0.08))
-		VFont.draw(self, Vector2(LEFT * k, y), VFont.fit(String(r[2]), 12 * k, (330 if int(r[3]) > 0 else 380) * k), 12 * k, Look.GO if hot else Color(Look.INK, 0.45 if String(r[0]) == "" or far else 1.0), 1.5 * k)
+			draw_rect(Rect2((LEFT - 12) * k, y - 7 * k, 404 * k, ROW * k - 1), Color(1, 1, 1, 0.08))
+			draw_rect(Rect2((LEFT - 12) * k, y - 7 * k, 3 * k, ROW * k - 1), Look.GO)
+		var right := ""
+		var ink := Look.INK
 		if int(r[3]) > 0:
-			var t := "$%d" % int(r[3])
-			VFont.draw(self, Vector2((LEFT + 380) * k - VFont.width(t, 12 * k), y), t, 12 * k, Look.LOW if far else Look.INK, 1.5 * k)
+			right = "$%d" % int(r[3])
+			ink = Look.LOW if far else Look.INK
+		var t := String(r[2])
+		if t.ends_with(WORN):
+			t = t.trim_suffix(WORN)
+			right = "On you"
+			ink = Color(Look.INK, 0.6)
+		var x := LEFT * k
+		if tab != SAVED and r[0] != "strip" and (not none or right != ""):      # what color it comes in
+			var c := _color(r, tab)
+			draw_circle(Vector2(x + 6 * k, y + 5.5 * k), 6.5 * k, Color(1, 1, 1, 0.35), true, -1.0, true)
+			draw_circle(Vector2(x + 6 * k, y + 5.5 * k), 5.5 * k, c, true, -1.0, true)
+		if tab != SAVED:
+			x += 22 * k
+		var room := (LEFT + 380) * k - x - (Look.wide_of(right, 12 * k) + 14 * k if right != "" else 0.0)
+		Look.put(self, Look.fit(_named(t), 12 * k, room), Vector2(x, y), 12 * k, Look.GO if hot else Color(Look.INK, 0.45 if none and right == "" or far else 1.0))
+		if right != "":
+			Look.put(self, right, Vector2((LEFT + 380) * k - Look.wide_of(right, 12 * k), y), 12 * k, ink)
 	if _rows.size() > SHOWN:
-		VFont.draw(self, Vector2(LEFT * k, (190.0 + SHOWN * ROW) * k), "%d OF %d" % [pick + 1, _rows.size()], 9 * k, Color(Look.INK, 0.6), k)
+		Look.put(self, "%d of %d" % [pick + 1, _rows.size()], Vector2(LEFT * k, (190.0 + SHOWN * ROW) * k), 10 * k, Color(Look.INK, 0.6))
 	if not _rows.is_empty():
 		_numbers(_rows[pick][4], k)
 	var pad: bool = Controls.pad
@@ -253,8 +277,8 @@ func _draw() -> void:
 func _numbers(w: PackedByteArray, k: float) -> void:
 	var now := _mine()
 	var y := 516.0 * k
-	for x: Array in [["WARM", Outfit.warmth(w) / 16.0, Outfit.warmth(now) / 16.0], ["KEEPS RAIN OUT", Outfit.dry(w), Outfit.dry(now)], ["HIDES A GUN", Outfit.hides(w) / 110.0, Outfit.hides(now) / 110.0], ["STOPS BULLETS", Outfit.number(w, Outfit.ARMOR, "stops", 0.0), Outfit.number(now, Outfit.ARMOR, "stops", 0.0)]]:
-		VFont.draw(self, Vector2(LEFT * k, y), x[0], 10 * k, Look.INK, 1.2 * k)
+	for x: Array in [["Warm", Outfit.warmth(w) / 16.0, Outfit.warmth(now) / 16.0], ["Keeps rain out", Outfit.dry(w), Outfit.dry(now)], ["Hides a gun", Outfit.hides(w) / 110.0, Outfit.hides(now) / 110.0], ["Stops bullets", Outfit.number(w, Outfit.ARMOR, "stops", 0.0), Outfit.number(now, Outfit.ARMOR, "stops", 0.0)]]:
+		Look.put(self, x[0], Vector2(LEFT * k, y), 10 * k, Look.INK)
 		var a := clampf(x[1], 0.0, 1.0)
 		var b := clampf(x[2], 0.0, 1.0)
 		var bar := Rect2((LEFT + 160) * k, y + k, 220 * k, 8 * k)
@@ -268,6 +292,17 @@ func _numbers(w: PackedByteArray, k: float) -> void:
 	Masks.hide(0, says, w)
 	says.erase("face")
 	y += 6.0 * k
-	for l in VFont.wrap("A WITNESS SAYS: " + Memory.words(says).to_upper(), 10 * k, 384 * k):
-		VFont.draw(self, Vector2(LEFT * k, y), l, 10 * k, Color(Look.INK, 0.75), 1.2 * k)
-		y += 15.0 * k
+	for l in Look.wrap("A witness says: " + Memory.words(says), 11 * k, 384 * k):
+		Look.put(self, l, Vector2(LEFT * k, y), 11 * k, Color(Look.INK, 0.75))
+		y += 18.0 * k
+
+
+## Every Word Like This, however many there are.
+static func _named(t: String) -> String:
+	return ", ".join(Array(t.split(", ")).map(func(p: String) -> String: return " ".join(Array(p.split(" ", false)).map(func(w: String) -> String: return w.left(1).to_upper() + w.substr(1).to_lower()))))
+
+
+static func _color(r: Array, slot: int) -> Color:
+	var w: PackedByteArray = r[4]
+	var c := (Outfit.colors.get(Outfit.color_n.get(w[slot * 3 + 1], ""), [0, Color.GRAY])[1] as Color).linear_to_srgb()
+	return Color.from_hsv(c.h, minf(c.s * 1.4, 1.0), minf(c.v * 1.1, 1.0))      # a dot this small needs it
