@@ -1,12 +1,50 @@
 {
-	"_schema": "Where goods come in and where they go (src/smuggling/runs.gd). pickup: the skipper's place, where the cases stand (stock = [x, z] of each stack), restock = game hours until there is a new skipper after something happened to the last one. drops: name and [x, z]; the buyer's van stands at a free curb within `within` m of it. van = its model and color. stray = part of the price for goods that aren't from the job. lead = part of the money for whoever took the job when the crew splits by role. lines = what they say.",
-	"pickup": {"name": "PIER 38", "x": -244.0, "y": 3.74, "z": 286.5, "yaw": -1.57, "stock": [[-245.6, 289.2], [-244.8, 289.2], [-244.0, 289.2], [-243.2, 289.2], [-245.6, 290.1], [-244.8, 290.1], [-244.0, 290.1]], "restock": 20},
+	"_schema": "Where goods come in and where they go (src/smuggling/runs.gd). pickup: the first supplier, the skipper: their place, where the cases stand (stock = [x, z] of each stack), restock = game hours until there is a new skipper after something happened to the last one. drops: name and [x, z]; the buyer's van stands at a free curb within `within` m of it. van = its model and color. stray = part of the price for goods that aren't from the job. lead = part of the money for whoever took the job when the crew splits by role. lines = what they say. goods = what they have, of data/goods.json. suppliers: the others, the same and: after = whose trust it takes to be sent there, map = only there, lines = their own words, the rest from the big list. A new one goes at the end, and into data/phone/burnr.json with what they write. levels: how many runs until they trust somebody that much; levels[1] sells cases for one's own pocket and sends one on to the next supplier, from `free` on nobody asks for money down, bonus = more pay for a job per level. drops: in = the neighborhood of data/economy/market.json, map = only there; new ones go at the end.",
+	"pickup": {"name": "PIER 38", "x": -244.0, "y": 3.74, "z": 286.5, "yaw": -1.57, "stock": [[-245.6, 289.2], [-244.8, 289.2], [-244.0, 289.2], [-243.2, 289.2], [-245.6, 290.1], [-244.8, 290.1], [-244.0, 290.1]], "restock": 20, "goods": ["smokes", "geoduck", "pistols"]},
+	"suppliers": {
+		"dell": {"name": "PIER 48", "after": "skipper", "x": -244.0, "y": 3.74, "z": -413.5, "yaw": -1.57, "stock": [[-245.6, -410.8], [-244.8, -410.8], [-244.0, -410.8], [-243.2, -410.8], [-245.6, -409.9], [-244.8, -409.9]], "restock": 20, "goods": ["spirits", "burl"], "lines": {
+			"hello": ["Skipper says you can drive. Can you drive carefully?", "Still from up the river. Don't light anything.", "Got wood, got water. The strong kind."],
+			"none": ["Truck's not down from the hills yet.", "Nothing left but splinters."],
+			"take": ["Glass, remember. Every pothole is my money.", "The burl's heavy. Your car will tell you."],
+			"theft": ["I counted those!"]}},
+		"tove": {"name": "LAKE LANDING", "map": "halloway", "after": "dell", "x": 1852.0, "y": 3.3, "z": 138.0, "yaw": 1.57, "stock": [[1853.4, 140.6], [1852.6, 140.6], [1851.8, 140.6], [1851.0, 140.6]], "restock": 20, "goods": ["eels"], "lines": {
+			"hello": ["They're alive. For about two hours.", "Dell sent you? Then you know how to hurry."],
+			"none": ["Net's empty. Tide does what it wants."],
+			"take": ["Clock's running. Go.", "If they stop moving, so does your money."],
+			"off": ["These are soup."]}},
+		"ruben": {"name": "HAY FARM", "map": "halloway", "after": "tove", "x": 4402.0, "y": 10.87, "z": -240.0, "yaw": 1.57, "stock": [[4403.4, -237.3], [4402.6, -237.3], [4401.8, -237.3], [4401.0, -237.3], [4403.4, -236.4], [4402.6, -236.4]], "restock": 20, "goods": ["meds"], "lines": {
+			"hello": ["I'm a vet. Mostly. Same insulin, a tenth of the price.", "People need this. Drive like it."],
+			"none": ["Border's slow this week. Come back."],
+			"take": ["Keep it cool and keep it moving.", "Somebody's grandmother is waiting for that."]}},
+		"pim": {"name": "THE STACKS", "map": "halloway", "after": "ruben", "x": -385.0, "y": 3.76, "z": 2010.0, "yaw": -1.57, "stock": [[-386.4, 2012.7], [-385.6, 2012.7], [-384.8, 2012.7]], "restock": 20, "goods": ["chips"], "lines": {
+			"hello": ["Containers fall open sometimes. Tragic.", "Each of these is worth more than your car."],
+			"none": ["Ship's late. Ships are always late."],
+			"take": ["No static, no water, no sudden stops.", "Port police change shift on the hour. You didn't hear that."]}}
+	},
+	"levels": [0, 2, 5, 9],
+	"free": 2,
+	"bonus": 0.06,
 	"drops": [
-		{"name": "1ST AND JUNIPER", "x": -74.8, "z": -190.0},
-		{"name": "2ND AND LARCH", "x": 54.9, "z": -380.0},
-		{"name": "3RD AND HEMLOCK", "x": 165.2, "z": -40.0},
-		{"name": "5TH AND MADRONA", "x": 405.1, "z": 105.0},
-		{"name": "4TH AND YEW", "x": 294.9, "z": -300.0}
+		{"name": "1ST AND JUNIPER", "in": "piers", "x": -74.8, "z": -190.0},
+		{"name": "2ND AND LARCH", "in": "downtown", "x": 54.9, "z": -380.0},
+		{"name": "3RD AND HEMLOCK", "in": "downtown", "x": 165.2, "z": -40.0},
+		{"name": "5TH AND MADRONA", "in": "downtown", "x": 405.1, "z": 105.0},
+		{"name": "4TH AND YEW", "in": "downtown", "x": 294.9, "z": -300.0},
+		{"name": "FRONT AND ALDER", "in": "piers", "x": -210.0, "z": 420.0},
+		{"name": "1ST AND BIRCH", "in": "old_mill", "map": "halloway", "x": -70.0, "z": -1088.0},
+		{"name": "2ND AND DOGWOOD", "in": "old_mill", "map": "halloway", "x": 50.0, "z": -964.0},
+		{"name": "COMPILER AND HARBOR LOOP", "in": "campus", "map": "halloway", "x": 50.0, "z": -1840.0},
+		{"name": "LANTERN AND BEACON", "in": "campus", "map": "halloway", "x": 410.0, "z": -2020.0},
+		{"name": "ALDER AND NORTH 6TH", "in": "northgate", "map": "halloway", "x": 300.0, "z": -2620.0},
+		{"name": "FRONT AND NORTH 8TH", "in": "northgate", "map": "halloway", "x": -210.0, "z": -2980.0},
+		{"name": "BLEACHER AND ANCHOR", "in": "stadiums", "map": "halloway", "x": 230.0, "z": 1140.0},
+		{"name": "PENNANT AND TILLICUM", "in": "stadiums", "map": "halloway", "x": 50.0, "z": 1420.0},
+		{"name": "12TH AND TAMARACK", "in": "hollow_hill", "map": "halloway", "x": 1020.0, "z": -512.0},
+		{"name": "10TH AND MADRONA", "in": "hollow_hill", "map": "halloway", "x": 780.0, "z": 128.0},
+		{"name": "HERON AND ALDER", "in": "lakeshore", "map": "halloway", "x": 1660.0, "z": 384.0},
+		{"name": "ORCHID AND TAMARACK", "in": "lakeshore", "map": "halloway", "x": 1540.0, "z": -512.0},
+		{"name": "MAIN AND VALLEY 6TH", "in": "greenvale", "map": "halloway", "x": 3660.0, "z": 340.0},
+		{"name": "HERITAGE AND VALLEY 3RD", "in": "greenvale", "map": "halloway", "x": 3780.0, "z": -340.0}
 	],
 	"within": 62.0,
 	"van": ["packmule", 1],
@@ -14,6 +52,10 @@
 	"stray": 0.6,
 	"lead": 0.4,
 	"lines": {
+		"who": ["I don't know you. Who sent you?", "Wrong pier, friend. Nobody vouched for you."],
+		"buy": ["Yours now. Sell it where it's worth something.", "Pleasure. I never saw you."],
+		"empty": ["That was the last of it."],
+		"poor": ["Come back with money."],
 		"hello": ["You looking for work? Boat came in.", "Keep your voice down. I've got cases to move.", "Tide's right. You driving?"],
 		"busy": ["You've got a job. Go do it.", "Those cases won't drive themselves."],
 		"none": ["Nothing today. Boat's late.", "All gone. Come back later."],

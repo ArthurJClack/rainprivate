@@ -70,6 +70,50 @@ static func spares() -> Array:
 	return out
 
 
+## Host, before anything reads the state: a world from before there was another kind of goods has its cases and bags under other
+## numbers. Everything gets one of its own kind's again; what there is no room for is gone. first: the first spare.
+static func renumber(state: RefCounted, first: int) -> void:
+	prepare()
+	Bags.prepare()
+	var moved: Dictionary = state.props.get("moved", {})
+	var used := {}
+	var late: Array = []
+	for id: int in state.entities.of_kind(Ids.Kind.LOAD):
+		var l: Dictionary = state.entities.section(id, &"load")
+		var from := _first_of(String(l.get("goods", "")), first)
+		var n := int(l.get("n", -1))
+		if from < 0:
+			continue
+		if n >= from and n < from + (Bags.EACH if Bags.rows.has(l.goods) else EACH) and not used.has(n):
+			used[n] = true
+		else:
+			late.append([l, from, n])
+	if late.is_empty():
+		return
+	var kept := {}
+	for x: Array in late:
+		if moved.has(x[2]):
+			kept[x[2]] = moved[x[2]]
+			if not used.has(x[2]):
+				moved.erase(x[2])
+	for x: Array in late:
+		var l: Dictionary = x[0]
+		for n in range(int(x[1]), int(x[1]) + (Bags.EACH if Bags.rows.has(l.goods) else EACH)):
+			if not used.has(n):
+				used[n] = true
+				moved.erase(n)
+				if kept.has(x[2]):
+					moved[n] = kept[x[2]]
+				l["n"] = n
+				break
+
+
+static func _first_of(what: String, first: int) -> int:
+	if rows.has(what):
+		return first + rows.keys().find(what) * EACH
+	return first + rows.size() * EACH + Bags.rows.keys().find(what) * Bags.EACH if Bags.rows.has(what) else -1
+
+
 ## Goods or a bag: its row.
 static func row_of(what: String) -> Dictionary:
 	return rows[what] if rows.has(what) else Bags.rows[what]

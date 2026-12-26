@@ -35,6 +35,7 @@ func start() -> void:
 		phone.minds.said_to.connect(_chatted)
 	if phone.runs != null:
 		phone.runs.settled.connect(_settled)
+		phone.runs.met.connect(_met)
 
 
 func stop() -> void:
@@ -45,6 +46,7 @@ func stop() -> void:
 		phone.minds.said_to.disconnect(_chatted)
 	if phone.runs != null:
 		phone.runs.settled.disconnect(_settled)
+		phone.runs.met.disconnect(_met)
 
 
 func welcome(peer: int) -> void:
@@ -126,12 +128,20 @@ func _settled(peers: Array) -> void:
 			_answer(p, "skipper", String(row.people.skipper.name), "first")
 
 
-## What is on the pier: "4 untaxed smokes for $320".
-func _offers() -> String:
-	if phone.runs == null:
+## Somebody new who has cases. Not in the same breath as the pay.
+func _met(peer: int, sid: String) -> void:
+	if (row.people as Dictionary).has(sid) and not _of(peer).has(sid):
+		_soon(8.0, 16.0, func() -> void:
+			if phone.players.bodies.has(peer):
+				once(peer, sid, String(row.people[sid].name), String(row.people[sid].meet)))
+
+
+## What a supplier has: "4 untaxed smokes for $320".
+func _offers(sid: String = "skipper") -> String:
+	if phone.runs == null or not phone.runs.suppliers.has(sid):
 		return ""
 	var out: Array = []
-	for o: Array in phone.runs._state.get("offers", []):
+	for o: Array in phone.runs._work(sid):
 		out.append("%d %s for $%d" % [int(o[1]), String(Loads.rows[o[0]].name).to_lower(), int(o[2])])
 	return ", ".join(out)
 
@@ -285,7 +295,7 @@ func _choose(peer: int, who: String, what: String) -> void:
 			var list: Array = phone.garage._list().map(func(w: Array) -> String: return "%s, $%d" % [Radio.car_words({"model": w[1], "color": w[2]}) if int(w[2]) >= 0 else String(Models.row(w[1]).name), int(w[3])]) if phone.garage != null else []
 			_over(peer, pick(row.lines.wants, _dice).format({"list": "; ".join(list)}))
 		"work":
-			var now := _offers()
+			var now := _offers(who)
 			_over(peer, pick(row.lines.no_work if now == "" else row.lines.work, _dice).format({"list": now.left(1).to_upper() + now.substr(1)}))
 		"news":
 			var posts: Array = phone.shared("puddle").get("posts", [])

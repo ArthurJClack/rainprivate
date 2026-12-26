@@ -1221,8 +1221,8 @@ func _converse(me: Body) -> void:
 	if Runs.is_one(_near):
 		for i in runs.options(_near).size():
 			if Controls.hit("say_%d" % (i + 1)):
-				runs.ask(_near, i)
-				_talk = 0
+				if not runs.ask(_near, i):
+					_talk = 0
 				return
 		return
 	for i in range(1, Minds.LISTED):
