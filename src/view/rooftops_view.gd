@@ -18,6 +18,9 @@ class Kind:
 	var cells: Dictionary = {}     # Vector2i -> [Transform3D, world]
 	var many: Array[MultiMesh] = []
 	var away: Array[MultiMesh] = []       # the same, simpler, for the far ones
+	var nodes: Array[MultiMeshInstance3D] = []
+	var far_nodes: Array[MultiMeshInstance3D] = []
+	var size := 1.0                # m from its middle to its farthest corner
 
 var world: Origin
 var kinds: Array[Kind] = []
@@ -46,8 +49,12 @@ func setup(p_world: Origin, places: Array) -> void:
 	for id: String in by:
 		for part: Array in pieces_of(Roofs.table[id]):
 			(by[id] as Kind).many.append(_many(part[0], int(count[id]), part[1]))
+			(by[id] as Kind).nodes.append(get_child(-1))
+			var box := (part[0] as Mesh).get_aabb()
+			(by[id] as Kind).size = maxf((by[id] as Kind).size, box.position.abs().max(box.end.abs()).length())
 		for part: Array in pieces_of(Roofs.table[id], true):
 			(by[id] as Kind).away.append(_many(part[0], int(count[id]), part[1]))
+			(by[id] as Kind).far_nodes.append(get_child(-1))
 			(get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -136,13 +143,13 @@ func _many(mesh: Mesh, n: int, mat: String) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
+	mm.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 900, 18000))      # the nodes have the tight ones
 	mm.instance_count = n
 	mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = Mats.named(mat)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mat == "glow" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	node.custom_aabb = AABB(Vector3(-9000, -100, -9000), Vector3(18000, 900, 18000))
 	add_child(node)
 	return mm
 
@@ -172,6 +179,10 @@ func _put(k: Kind) -> void:
 	var away := 0
 	var far := k.reach + STEP
 	var here := Vector2(_from.x, _from.z)
+	var low := Vector3.INF             # boxes round what is drawn: whoever looks the other way doesn't pay for it
+	var high := -Vector3.INF
+	var far_low := Vector3.INF
+	var far_high := -Vector3.INF
 	for x in range(floori((here.x - far) / CELL), floori((here.x + far) / CELL) + 1):
 		for z in range(floori((here.y - far) / CELL), floori((here.y + far) / CELL) + 1):
 			for t: Transform3D in k.cells.get(Vector2i(x, z), []):
@@ -183,11 +194,21 @@ func _put(k: Kind) -> void:
 					for mm in k.away:
 						mm.set_instance_transform(away, xf)
 					away += 1
+					far_low = far_low.min(xf.origin)
+					far_high = far_high.max(xf.origin)
 					continue
 				for mm in k.many:
 					mm.set_instance_transform(n, xf)
 				n += 1
+				low = low.min(xf.origin)
+				high = high.max(xf.origin)
 	for mm in k.many:
 		mm.visible_instance_count = n
 	for mm in k.away:
 		mm.visible_instance_count = away
+	if n > 0:
+		for node in k.nodes:
+			node.custom_aabb = AABB(low, high - low).grow(k.size)
+	if away > 0:
+		for node in k.far_nodes:
+			node.custom_aabb = AABB(far_low, far_high - far_low).grow(k.size)

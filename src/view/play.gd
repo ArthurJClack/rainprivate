@@ -762,7 +762,7 @@ func _process(delta: float) -> void:
 	fleet.night = weather.gloomy
 	fleet.rain = weather.values.rain
 	if town != null:
-		signals.update()
+		signals.update(cam.position)
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	tows.update(delta, cam.global_position)
@@ -1009,7 +1009,7 @@ func _stir() -> void:
 			if at.y > Sea.level - 2.6:
 				sea.stir(at, 1.3, clampf(0.15 + v * 0.3, 0.0, 0.9))
 	for id: int in cars.about:
-		var r: Cars.Row = cars.rows[id]
+		var r: Cars.Row = cars.about[id]
 		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0 and not Cars.Models.boat(r.model):      # those make waves of their own
 			sea.stir(r.at, 4.2, clampf(0.25 + r.vel.length() * 0.1, 0.0, 1.0))
 

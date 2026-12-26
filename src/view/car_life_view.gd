@@ -2,6 +2,7 @@ extends Node3D
 ## What sticks to cars and what hangs on them: number plates one can read, tint in the glass, mud and blood on the paint,
 ## the hose and the cable, crumbs of glass on the road, numbers on the pump. Child of the floating origin.
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Origin := preload("res://src/world/origin.gd")
 const Life := preload("res://src/vehicles/life/life.gd")
 const Table := preload("res://src/vehicles/life/table.gd")
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_plates.transform_format = MultiMesh.TRANSFORM_3D
 	_plates.use_colors = true
 	_plates.mesh = box
+	_plates.custom_aabb = EVERYWHERE
 	_plates.instance_count = MOST
 	_plates.visible_instance_count = 0
 	_many(_plates)
@@ -74,6 +76,7 @@ func _ready() -> void:
 	bit.material = g
 	_crumbs.transform_format = MultiMesh.TRANSFORM_3D
 	_crumbs.mesh = bit
+	_crumbs.custom_aabb = EVERYWHERE
 	_crumbs.instance_count = CRUMBS * 12
 	_crumbs.visible_instance_count = 0
 	_many(_crumbs)

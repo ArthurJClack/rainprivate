@@ -3,6 +3,7 @@ extends Node3D
 ## a car does, or a gun goes off. Then they come down somewhere else, on the ground or up on a roof. Only looks and sounds,
 ## every machine has its own. Child of the floating origin. data/world/birds.json
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Origin := preload("res://src/world/origin.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Weather := preload("res://src/world/weather.gd")
@@ -68,6 +69,7 @@ func _ready() -> void:
 		m.use_custom_data = true
 		m.use_colors = true
 		m.mesh = _mesh(_rows[kind])
+		m.custom_aabb = EVERYWHERE
 		m.instance_count = MOST * FLOCKS
 		m.visible_instance_count = 0
 		for k in m.instance_count:

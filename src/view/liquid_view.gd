@@ -1,6 +1,7 @@
 extends Node3D
 ## Puddles, soot, flames, and what a bang looks and sounds like (src/world/liquids.gd). Child of the floating origin.
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Origin := preload("res://src/world/origin.gd")
 const Liquids := preload("res://src/world/liquids.gd")
 const Spill := preload("res://src/world/spill.gd")
@@ -44,6 +45,7 @@ func _ready() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = quad
+	mm.custom_aabb = EVERYWHERE
 	mm.instance_count = TONGUES
 	mm.visible_instance_count = 0
 	_fire = MultiMeshInstance3D.new()

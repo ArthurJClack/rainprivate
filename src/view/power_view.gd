@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 ## down from both sides, sparking for a while. What that does to the street lamps is in src/world/lamps.gd.
 ## Child of the floating origin.
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Props := preload("res://src/props/props.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Things := preload("res://src/view/things.gd")
@@ -76,6 +77,7 @@ func _ready() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = box
+	mm.custom_aabb = EVERYWHERE
 	mm.instance_count = SPANS * EACH
 	mm.visible_instance_count = 0
 	for n in mm.instance_count:
@@ -90,6 +92,7 @@ func _ready() -> void:
 		_ends())
 	_stumps.transform_format = MultiMesh.TRANSFORM_3D
 	_stumps.mesh = _stump()
+	_stumps.custom_aabb = EVERYWHERE
 	_stumps.instance_count = STUMPS
 	_stumps.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()

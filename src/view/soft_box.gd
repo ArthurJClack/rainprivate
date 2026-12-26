@@ -7,14 +7,15 @@ const FACES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.B
 
 ## how: m the edges are rounded, all of them; or [axis, m]: just the ones along "x", "y" or "z", half its width makes it round.
 ## A third number is how wide it still is at the far end of that axis: 0 a point, 1 as wide as here.
-static func arrays(size: Vector3, color: Color, shine: float, how: Variant) -> Array:
+## rough: for far away, with as few sides as still look round.
+static func arrays(size: Vector3, color: Color, shine: float, how: Variant, rough: bool = false) -> Array:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var idx := PackedInt32Array()
 	if how is Array:
-		_rolled(size, String(how[0]), float(how[1]), float(how[2]) if (how as Array).size() > 2 else 1.0, v, n, idx)
+		_rolled(size, String(how[0]), float(how[1]), float(how[2]) if (how as Array).size() > 2 else 1.0, rough, v, n, idx)
 	else:
-		_pillow(size * 0.5, float(how), v, n, idx)
+		_pillow(size * 0.5, 0.0 if rough else float(how), v, n, idx)
 	var c := PackedColorArray()
 	c.resize(v.size())
 	c.fill(color)
@@ -70,11 +71,11 @@ static func _rows(half: float, r: float) -> Array[float]:
 	return out
 
 
-static func _rolled(size: Vector3, axis: String, r_: float, taper: float, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
+static func _rolled(size: Vector3, axis: String, r_: float, taper: float, rough: bool, v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array) -> void:
 	var turn: Basis = ALONG[axis]      # its y runs along the axis
 	var h := Vector3(absf(size.dot(turn.x)), absf(size.dot(turn.y)), absf(size.dot(turn.z))) * 0.5
 	var r := minf(r_, minf(h.x, h.z))
-	var steps := 2 if r < 0.05 else (3 if r < 0.13 else 4)      # nobody counts the sides of a pole
+	var steps := 1 if rough else 2 if r < 0.05 else (3 if r < 0.13 else 4)      # nobody counts the sides of a pole
 	var tilt := (1.0 - taper) * minf(h.x, h.z) / maxf(h.y * 2.0, 0.001)
 	var rim: Array[Vector3] = []
 	var out: Array[Vector3] = []
