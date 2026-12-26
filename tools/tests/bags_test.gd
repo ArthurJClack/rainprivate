@@ -135,9 +135,9 @@ func _walk() -> void:
 	await _wait(0.2)
 	check(me.slung == 0 and me.holds == 0, "off with it")
 	cmd.buttons = Cmd.B.JUMP
-	await _until(func() -> bool: return me.at().y > Body.FLOAT - 0.25, 6.0)
+	await _until(func() -> bool: return me.at().y > Body.FLOAT + me.water() - 0.25, 6.0)
 	cmd.buttons = 0
-	check(me.at().y > Body.FLOAT - 0.25, "and up again (%.2f, %s, breath %.2f, at %s)" % [me.at().y, Body.Mode.keys()[me.mode], me.breath, me.at()])
+	check(me.at().y > Body.FLOAT + me.water() - 0.25, "and up again (%.2f, %s, breath %.2f, at %s)" % [me.at().y, Body.Mode.keys()[me.mode], me.breath, me.at()])
 	loads.destroy(l, "tidied")
 	me.breath = 1.0
 	me.put(AT)
