@@ -72,7 +72,7 @@ func _go() -> void:
 		await get_tree().create_timer(6.0).timeout
 		get_viewport().disable_3d = false
 		Engine.time_scale = 0.02
-		for i in 4:
+		for i in 14:
 			cam.look_at_from_position(play.world.from_world(o[2].x, o[2].y, o[2].z), play.world.from_world(o[3].x, o[3].y, o[3].z))
 			cam.make_current()
 			await RenderingServer.frame_post_draw

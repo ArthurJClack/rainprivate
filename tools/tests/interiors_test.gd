@@ -691,6 +691,7 @@ func _guest() -> void:
 		x.look = r.row.look
 		await _until(func() -> bool: return burg.state(r) != null and burg.state(r).alarm == A.COUNTS, 5.0)
 		x.counts = burg.state(r) != null and burg.state(r).alarm == A.COUNTS
+		x.alarm = [int(burg.state(r).alarm), burg.state(r).t] if burg.state(r) != null else []
 		var low: Array = r.row.loot.filter(func(q: Array) -> bool: return float(q[1]) < 2.0)
 		var l: Array = low[0]
 		for q: Array in low:           # the closest one, on foot

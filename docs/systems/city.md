@@ -46,5 +46,6 @@ Four trees in `src/bake/structure_bake.gd`: a fir, and by `CROWNS` a round maple
 `foliage.gdshader` cuts them out, turns some orange, red or yellow, and never shows one edge-on. The seed of a tree is where it stands, or UV2.y where
 it was merged. Pictures of all of them: `res://tools/shots/trees.tscn`, needs no world (`-- far` for the ones far
 away). Those are a few skirts or one lump with shared corners: every cell and tile keeps its own copy, and the city has a budget on disk.
+The ground is forest floor only under trees (`_meadows`), everything else green is grass. `trees` in halloway.json: woods of `n` trees or `groves` of a few each.
 Where grass turns into woods, sand or mud the edge wanders (`STRAY` in ground_grid.gd); paved ground and fields stay straight.
 A lot with a freeway ramp over its back (`lot.through`, squares in `_slips`) has nothing behind the house. Alleys don't count: the test says how many are bare.

@@ -43,3 +43,6 @@ that are wide and deep enough have the floor above too (see below); every other 
 - Unit 1 lives upstairs, unit 0 below, and everybody looks for a bed on their own floor. Somebody upstairs who hears a burglar comes down the stairs.
 
 **Not yet**: upper floors in shops, offices and houses that aren't apartments; a third floor.
+
+**Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
+through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.
