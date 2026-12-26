@@ -1,9 +1,10 @@
 extends "res://tools/tests/store_test.gd"
 ## The storm drains (src/world/sewers.gd) on the waterfront: they fit under the streets, one gets down a manhole and out of another,
 ## the police above lose sight of one, a loose brick keeps things, a friend sees one go, and it costs next to nothing.
-## `-- only <part ...>`: fit down walk out hide brick rain guest. `-- only city` alone: every drain of the big map.
+## `-- only <part ...>`: fit down walk out hide brick rain cops unseen guest. `-- only city` alone: every drain of the big map.
 
 const Sewers := preload("res://src/world/sewers.gd")
+const Police := preload("res://src/police/police.gd")
 const Spots := preload("res://src/actors/spots.gd")
 
 var sewers: Sewers
@@ -27,7 +28,7 @@ func _parts() -> Array:
 	one = sewers.list[0] if not sewers.list.is_empty() else {}
 	if _map() == "halloway":
 		return [["city", _city]]
-	return [["fit", _fit], ["down", _down], ["walk", _walk_it], ["out", _out], ["hide", _hide], ["brick", _brick], ["rain", _rain], ["guest", _guest_sees]]
+	return [["fit", _fit], ["down", _down], ["walk", _walk_it], ["out", _out], ["hide", _hide], ["brick", _brick], ["rain", _rain], ["cops", _cops], ["unseen", _unseen], ["guest", _guest_sees]]
 
 
 ## In the third one, `z` m along from the manhole, on the walkway of its ladder.
@@ -236,7 +237,125 @@ func _rain() -> void:
 	me.put(Vector3(float(one.x), float(one.y) + 0.1, float(one.lids[2][0])))
 	await _wait(0.6)
 	check(me.mode == Body.Mode.GROUND, "one still stands in it")
+	var z := me.at().z
+	await _steps(120)
+	check(me.at().z - z > 2.0, "and it takes one along: %.1f m in 2 s" % (me.at().z - z))
+	me.put(_spot(2, 0.0))
+	await _steps(30)
+	z = me.at().z
+	await _steps(60)
+	check(absf(me.at().z - z) < 0.1, "not on the walkway")
+	Sewers.hold = 0.0
+	me.put(Vector3(float(one.x), float(one.y) + 0.1, float(one.lids[2][0])))
+	await _steps(30)
+	z = me.at().z
+	await _steps(60)
+	check(absf(me.at().z - z) < 0.1, "a trickle takes nobody")
 	Sewers.hold = NAN
+
+
+## A patrol car stands down the street, its two are after us.
+func _patrol(k: int) -> Police.Unit:
+	var police: Police = play.police
+	for x: Police.Unit in police.units:
+		if x.force.n != 0:
+			continue
+		for n in (80 if x.row == null else 0):
+			var p: Object = police._on_beat(x)
+			if p != null and p.length > 30.0 and (p.at(p.length * 0.5)[0] as Vector3).distance_to(me.at()) > 130.0 and police._man(x, play.town.send_out("patrol", p, p.length * 0.5, 100.0)):
+				break
+		if x.row == null:
+			continue
+		var at := Vector3(float(one.x) - float(one.lids[k][1]) * 4.5, float(one.street) + 0.4, float(one.lids[k][0]) + 14.0)
+		play.town.release(x.row)
+		x.row.at = at
+		x.row.vel = Vector3.ZERO
+		x.row.q = Quaternion.IDENTITY
+		if x.row.car != null:
+			x.row.car.queue_free()
+			x.row.car = null
+		var c: Object = police._witness(x.force, "shoplifting", Police.Players.id_of(1), me, me.at(), 0, 1.0)
+		police._assign(x, c)
+		police._get_out(x)
+		police._doors(x)
+		return x
+	return null
+
+
+func _trace(u: Police.Unit) -> String:
+	var out := "us %s %s; %s hole %s" % [Body.Mode.keys()[me.mode], (me.at() - _spot(5, 0.0)).round(), Police.S.keys()[u.state], u.case.hole if u.case != null else []]
+	for o in u.crew:
+		if o.body != null:
+			out += "; %s in %d at %s sees %d goal %s" % [Body.Mode.keys()[o.body.mode], sewers.at(o.body.at()), (o.body.at() - _spot(5, 0.0)).round(), o.sees, (o.goal - _spot(5, 0.0)).round()]
+	return out
+
+
+## Seen going down: one comes after us with a lamp, the other goes to the next cover.
+func _cops() -> void:
+	await _above(5)
+	var u := _patrol(5)
+	check(u != null and u.crew[0].body != null, "two officers in the street")
+	if u == null:
+		return
+	await _until(func() -> bool: return u.crew.any(func(o: Object) -> bool: return o.sees != 0), 6.0)
+	await _press(Cmd.B.USE)
+	await _until(func() -> bool: return me.mode == Body.Mode.LADDER, 1.5)
+	cmd.buttons = Cmd.B.SPRINT
+	cmd.move = Vector2(0, -1)
+	await _until(func() -> bool: return me.mode != Body.Mode.LADDER, 6.0)
+	cmd.move = Vector2.ZERO
+	check(u.case != null and u.case.hole.size() == 3 and bool(u.case.hole[2]), "they saw where we went: %s" % [u.case.hole if u.case != null else []])
+	var x := {"below": false, "lit": false, "above": false, "found": false, "out": false}
+	var t0 := Engine.get_physics_frames()
+	_go_to(_spot(5, 48.0), 14.0)
+	while Engine.get_physics_frames() - t0 < 60 * 60 and not (x.found and x.above and x.out):
+		if (Engine.get_physics_frames() - t0) % 120 < 6:
+			note(_trace(u))
+		for o in u.crew:
+			if o.body == null:
+				continue
+			if sewers.at(o.body.at()) == 0:
+				x.below = true
+				x.lit = x.lit or o.body.arms.lit and bool(o.body.arms.row().get("light", false))
+				x.found = x.found or o.sees != 0
+			else:
+				for k: int in [4, 6]:
+					x.above = x.above or o.goal.distance_to(Sewers.hole(one, k)) < 3.0 and absf(o.body.at().z - float(one.lids[5][0])) > 40.0
+		x.out = x.below and u.state != Police.S.OUT and u.crew.all(func(o: Object) -> bool: return o.body == null or sewers.at(o.body.at()) < 0)
+		await _steps(6)
+	cmd.buttons = 0
+	check(x.below, "one climbs down after us")
+	check(x.lit, "with a lamp")
+	check(x.above, "the other runs to the next cover")
+	check(x.found, "and we are found")
+	check(x.out, "then they climb out again")
+	_send_home(u)
+
+
+func _send_home(u: Police.Unit) -> void:
+	for c: Object in play.police.cases():
+		play.police._end(c, false)
+	for o in u.crew:
+		play.police._take_away(o)
+	play.police._lose(u)
+
+
+## Nobody saw us go: they look around up there.
+func _unseen() -> void:
+	me.put(_spot(5, 10.0))
+	await _wait(1.0)
+	var u := _patrol(5)
+	if u == null:
+		check(false, "a patrol")
+		return
+	u.case.last = Sewers.hole(one, 5) + Vector3(6, 0, 0)
+	var below := false
+	for i in 200:
+		for o in u.crew:
+			below = below or o.body != null and sewers.at(o.body.at()) >= 0
+		await _steps(6)
+	check(not below and u.case != null and u.case.hole.is_empty(), "nobody saw us go down, nobody comes")
+	_send_home(u)
 
 
 ## A friend goes down the same hole and along; both agree on where they are.

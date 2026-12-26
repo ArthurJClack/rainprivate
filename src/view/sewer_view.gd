@@ -5,6 +5,7 @@ extends Node3D
 const Origin := preload("res://src/world/origin.gd")
 const Sewers := preload("res://src/world/sewers.gd")
 const Players := preload("res://src/actors/players.gd")
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Body := preload("res://src/actors/body.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Weather := preload("res://src/world/weather.gd")
@@ -240,9 +241,10 @@ func _open(delta: float) -> void:
 		var p := Sewers.hole(sewers.list[k.x], k.y)
 		var used := false
 		for b: Body in players.bodies.values():
-			var at := b.at()
-			if (b.mode == Body.Mode.LADDER or b.way_t < 1.0) and absf(at.x - p.x) < 1.6 and absf(at.z - p.z) < 1.2 and at.y > p.y - 2.4:
-				used = true
+			used = used or (b.mode == Body.Mode.LADDER or b.way_t < 1.0) and _through(b.at(), p)
+		for id: int in Game.people.ids() if not used else []:       # an officer after somebody
+			var x := Game.people.extra(id)
+			used = used or x.size() == Players.LOOKS and x[3] & 15 == Body.Mode.LADDER and _through(_where(id), p)
 		var was: float = c.open
 		c.open = move_toward(was, 1.0 if used else 0.0, delta * (3.5 if used else 1.8))
 		if was == 0.0 and used or was == 1.0 and not used:
@@ -253,6 +255,15 @@ func _open(delta: float) -> void:
 		(c.lid as Node3D).position = Vector3(away * 0.78 * smoothstep(0.0, 1.0, float(c.open)), 0.03 * smoothstep(0.0, 0.2, float(c.open)), 0)
 		(c.lid as Node3D).rotation.y = float(c.open) * 0.6
 		(c.dark as Node3D).visible = float(c.open) > 0.0
+
+
+static func _where(id: int) -> Vector3:
+	var p := Game.people.position(id, Clock.tick_count)
+	return Vector3(p[0], p[1], p[2]) if p.size() >= 3 else Vector3.INF
+
+
+static func _through(at: Vector3, hole: Vector3) -> bool:
+	return absf(at.x - hole.x) < 1.6 and absf(at.z - hole.z) < 1.2 and at.y > hole.y - 2.4
 
 
 # ---------------------------------------------------------------------------------------------------------------- pieces
@@ -291,6 +302,7 @@ func _finish() -> void:
 				to.surface_set_material(to.get_surface_count() - 1, {&"stone": _mat, &"water": _wet, &"glow": _glow, &"dead": _dead, &"day": _day}[s[0]])
 		for m: ArrayMesh in [mesh, water]:
 			var i := MeshInstance3D.new()
+			i.layers = Lamplight.DEEP
 			i.mesh = m
 			i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(i)
@@ -385,16 +397,11 @@ static func make(r: Dictionary, piece: int) -> Array:
 	_pipes(m, r, a, end, dice)
 	var first := ceili((a - Sewers.z0(r)) / Sewers.LAMPS)
 	for k in range(first, floori((end - 0.01 - Sewers.z0(r)) / Sewers.LAMPS) + 1):
-		var at := lamp(r, k)
+		var at := Sewers.lamp(r, k)
 		_lamp(m, Vector3(at.x - float(r.x), at.y - float(r.y), at.z - a), Sewers.burns(r, k))
 	m.quad(&"water", P, [Vector3(-Sewers.GUTTER, 0, 0), Vector3(Sewers.GUTTER, 0, 0), Vector3(Sewers.GUTTER, 0, end - a), Vector3(-Sewers.GUTTER, 0, end - a)],
 		[Vector2(-Sewers.GUTTER, a), Vector2(Sewers.GUTTER, a), Vector2(Sewers.GUTTER, end), Vector2(-Sewers.GUTTER, end)], Color.WHITE)
 	return m.commit()
-
-
-## Where a lamp hangs, in the world: high on one wall, after a while on the other.
-static func lamp(r: Dictionary, k: int) -> Vector3:
-	return Vector3(float(r.x) + (1.0 if k / 4 % 2 == 0 else -1.0) * 1.18, float(r.y) + 1.82, Sewers.z0(r) + 6.0 + k * Sewers.LAMPS)
 
 
 ## A strip along the tunnel: `pts` around it, [x, y] each, seen from inside.
@@ -622,7 +629,7 @@ func _shine(eye: Vector3, w: Weather) -> void:
 	var list: Array = []
 	var here := roundi((eye.z - 6.0 - Sewers.z0(r)) / Sewers.LAMPS)
 	for k in range(here - 6, here + 7):
-		var at := lamp(r, k)
+		var at := Sewers.lamp(r, k)
 		if k >= 0 and at.z < Sewers.z1(r) - 0.01 and Sewers.burns(r, k):
 			list.append([absf(at.z - eye.z), at])
 	for k in (r.stops as Array).size():

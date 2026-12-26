@@ -108,6 +108,7 @@ var quiet := 1.0                   # how loud their steps are, the same way
 var back_two := ""                 # and the other one, if there are two
 var hip := false                   # a pistol at the belt that their clothes don't cover
 var back := ""                     # the long gun everybody can see on their back
+var drain: Object = null           # src/world/sewers.gd: water that takes us along
 var legs := 1.0                    # how well they carry: less with a bullet in one
 var rides: Object = null           # the cars around: src/vehicles/cars.gd
 var aboard := 0                    # the water taxi we are on, + 1. `velocity` is against its deck then: src/world/boats.gd
@@ -464,7 +465,11 @@ func _lie() -> void:
 	var on := Tumble.carried(self)
 	if (is_on_floor() or wet) and not on:
 		var flat := Vector3(velocity.x, 0.0, velocity.z)
-		flat = Tumble.slide(self, flat) if not wet else flat.move_toward(Vector3.ZERO, 7.5 * DT)
+		var shove: Vector3 = drain.call(&"push", at()) if drain != null and not wet else Vector3.ZERO
+		if shove != Vector3.ZERO:
+			flat = flat.move_toward(shove, 6.0 * DT)
+		else:
+			flat = Tumble.slide(self, flat) if not wet else flat.move_toward(Vector3.ZERO, 7.5 * DT)
 		velocity.x = flat.x
 		velocity.z = flat.z
 	if not on:
@@ -578,8 +583,12 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
 	top *= 1.0 - minf(laden, 20.0) * 0.009
+	var shove: Vector3 = drain.call(&"push", at()) if drain != null and mode == Mode.GROUND else Vector3.ZERO
+	if shove != Vector3.ZERO:
+		top *= 0.8                     # wading
 	var want := wish * top
 	wants = want
+	want += shove
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if mode == Mode.GROUND:
 		flat = flat.move_toward(want, (GRIP if want.length() >= flat.length() else BRAKE) * grip * DT)

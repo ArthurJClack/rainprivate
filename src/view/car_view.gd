@@ -309,6 +309,7 @@ func _beam(on: int) -> void:
 		return
 	if beam == null:
 		beam = SpotLight3D.new()
+		beam.light_cull_mask = 0xfffff & ~Lamplight.DEEP
 		beam.light_color = Color(1.0, 0.93, 0.80)
 		beam.spot_attenuation = 1.1
 		beam.light_specular = 0.12
