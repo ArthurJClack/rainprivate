@@ -173,7 +173,7 @@ func _rear(lot: Dictionary, base: Vector3, facing: Vector3, tall: float, house: 
 ## Where there is wall at arm's reach on a side that stands on `y`: [how many windows in a row, m of wall between two of them].
 ## [0, ...]: blank, the windows begin higher up.
 func _between(lot: Dictionary, w: float, y: float) -> Array:
-	var l: Array = b._layouts[b._styles[lot.p.style].windows]
+	var l: Array = b._layouts[b._style(lot.p).windows]
 	var sill := float((lot.front as Vector3).y) + float(lot.gh) - y + float(lot.fh) * 0.5 - float(l[3])
 	if sill > 2.6:
 		return [0, 0.0]
@@ -256,7 +256,7 @@ func _line(kit: RefCounted, text: String, at: Vector3, size: float, room: float,
 
 ## Coolers, flower boxes and dishes at some of the windows, where the facade shader draws them.
 func _windows(lot: Dictionary, wall: Vector3, facing: Vector3, street: bool, r: RandomNumberGenerator) -> void:
-	var style: Dictionary = b._styles[lot.p.style]
+	var style: Dictionary = b._style(lot.p)
 	var l: Array = b._layouts[style.windows]
 	if style.windows in ["curtain", "ribbon"] or not lot.p.use in ["apartments", "hotel", "shop", "bar", "cafe", "offices"]:
 		return
