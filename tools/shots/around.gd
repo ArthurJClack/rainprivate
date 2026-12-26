@@ -60,6 +60,12 @@ const SHOTS := {
 	"hwy_field": [15.0, Vector3(4600, 14.0, 60), Vector3(4596, 15.5, 66), Vector3(4640, 14.5, 84)],
 	"hwy_night": [22.0, Vector3(1378, 15.4, -2010), Vector3(1384, 17.2, -2000), Vector3(1386, 14.6, -1940)],
 	"hwy_rain": [15.0, Vector3(1378, 15.4, -2010), Vector3(1384, 17.2, -2000), Vector3(1386, 14.6, -1940), "rain"],
+	"around_signs": [12.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_night": [21.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_chains": [12.5, Vector3(-166, 4.7, 44), Vector3(-171, 6.2, 47), Vector3(-156, 7.6, 40)],
+	"around_signs_east": [12.5, Vector3(49, 13.6, 322), Vector3(53, 15.2, 324), Vector3(40.4, 16.6, 308)],
+	"around_signs_pizza": [21.5, Vector3(-69, 5.6, 356), Vector3(-73, 7.0, 358), Vector3(-60.4, 8.4, 342)],
+	"around_signs_far": [12.5, Vector3(-69, 5.6, 680), Vector3(-74, 9.0, 690), Vector3(-62, 8.0, 600)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 

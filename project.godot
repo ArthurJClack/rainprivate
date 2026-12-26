@@ -93,3 +93,7 @@ air={
 "type": "vec4",
 "value": Vector4(3, 2, 0, 0)
 }
+signs_near={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

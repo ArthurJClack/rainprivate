@@ -4,6 +4,7 @@ extends "res://src/phone/app.gd"
 
 const Cards := preload("res://src/economy/cards.gd")
 const Streets := preload("res://src/roads/streets.gd")
+const Trades := preload("res://src/core/trades.gd")
 
 var hours: Dictionary = {}         # door -> Vector2: only the host makes them up
 var pins: Array = []               # [Vector2, color] other apps put on the map
@@ -107,10 +108,10 @@ func page(name: String, arg: Variant) -> Dictionary:
 				var games := _games()
 				return {"title": title(String(f.label)), "empty": "None around here.", "rows": _rows_of(_near_of(func(i: int) -> bool: return games.has(i)))}
 			return {"title": title(String(f.label)), "empty": "None around here.", "rows": _rows_of(_near(func(d: Dictionary) -> bool:
-				return (f.uses as Array).has(d.use) and ((f.words as Array).is_empty() or (f.words as Array).any(func(w: String) -> bool: return String(d.name).contains(w)))))}
+				return (f.uses as Array).has(d.use) and ((f.words as Array).is_empty() or (f.words as Array).any(func(w: String) -> bool: return Trades.words(String(d.name)).contains(w)))))}
 		"results":
 			var want := String(arg).to_upper()
-			return {"title": "\"%s\"" % arg, "empty": "Nothing by that name.", "rows": _rows_of(_near(func(d: Dictionary) -> bool: return String(d.name).contains(want) or String(d.get("called", "")).contains(want)))}
+			return {"title": "\"%s\"" % arg, "empty": "Nothing by that name.", "rows": _rows_of(_near(func(d: Dictionary) -> bool: return Trades.both(String(d.name)).contains(want) or String(d.get("called", "")).contains(want)))}
 		"place":
 			var i := int(arg)
 			var at: Vector3 = phone.residents.walks.door(i)
