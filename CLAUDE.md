@@ -115,5 +115,6 @@ Rough streets, styled signs, little scenes on every block, grime, 15 more kinds 
 Roofs after the real ones: six kinds that age, moss, ponds and drains, 17 kinds of things on them (docs/systems/roofs.md; test `lamps`; `Roofs.dress`, rows in `data/rooftops.json`).
 Street lamps with sensors, sodium and LED, faults, that can be shot out to hide; traffic lights with countdowns; windows by the hour (docs/systems/lamps.md; test `lamps`; `lamps.now(i)`, `props.darken(i, at)`, `Weather.bright`).
 Sidewalks with ramps, round corners, slabs lifted by roots, gutters and drains, streets of concrete slabs (docs/systems/streetlife.md; test `sidewalks`; `"surface": "tarmac_slabs"` on a street that runs along x).
+Highways: concrete lanes, shoulders, rumble strips one feels, guardrails, exit signs, mile posts, noise walls, power lines (docs/systems/highways.md; test `highway`; rows in `data/highways.json`; `Highway.room(p, own)`; pictures `around.tscn -- hwy_...`).
 Furnished rooms behind every window: 62 kinds, 392 pictures with depth, by flat, tenant or hotel, and the real ones where one can walk in (docs/systems/windows.md; test `windows`; rows in `data/interiors/window_rooms.json`, `Windows.program(use, name, loft)`; pictures `windows.tscn`).
 Nobody ever has a visible face: the mosaic in src/render/face_mosaic.gdshader covers every one, in every view.

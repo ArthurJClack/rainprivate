@@ -229,13 +229,14 @@ func faces(material: StringName, out: PackedVector3Array, kinds: PackedByteArray
 
 
 ## The order of `faces` in data/materials.json.
-enum Kind { CONCRETE, ASPHALT, DIRT, WOOD, SHEET_METAL, SIDING, BRICK, DRYWALL, GLASS }
+enum Kind { CONCRETE, ASPHALT, DIRT, WOOD, SHEET_METAL, SIDING, BRICK, DRYWALL, GLASS, RUMBLE }
 const WALLS := [Kind.SIDING, Kind.BRICK, Kind.CONCRETE, Kind.SHEET_METAL, Kind.WOOD, Kind.GLASS, Kind.WOOD]     # styles of facade.gdshader
 
 
 static func _kind(material: StringName, info: Vector2) -> int:
 	match material:
-		&"road", &"tarmac": return Kind.ASPHALT
+		&"road": return Kind.RUMBLE if info.y > 8.5 else Kind.ASPHALT
+		&"tarmac": return Kind.ASPHALT
 		&"verge", &"ground": return Kind.DIRT
 		&"planks": return Kind.WOOD
 		&"roof": return [Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.CONCRETE, Kind.WOOD, Kind.SHEET_METAL][clampi(floori(info.x), 0, 5)]

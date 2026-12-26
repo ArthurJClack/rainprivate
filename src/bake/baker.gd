@@ -18,7 +18,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 98
+const VERSION := 99
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "northgate", "stadiums", "port", "hollow_hill", "lakeshore", "greenvale"]
 ## map -> its layout file, or the script that makes it up
@@ -142,6 +142,8 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 			s.pier(p)
 		if not src.pads.is_empty():
 			Buildings.new(src, table, table == full).bake()
+		if src.highway != null:
+			src.highway.call(&"draw", table, table == full)
 	stage = "WRITING CELLS"
 	progress = 0.6
 	# Far tiles read the low cells' mergers, and writing a low cell closes its merger, so the tiles go first.

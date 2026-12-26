@@ -9,7 +9,7 @@ shader_type spatial;
 
 // UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
 // -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it,
-// -8 the iron round a street tree.
+// -8 the iron round a street tree, -9 road signs and reflectors: at night they throw the light of headlamps back to where it came from.
 uniform float night = 0.0;
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
@@ -111,6 +111,12 @@ void fragment() {
 			ALBEDO = abs(out_of_wall.y) > 0.5 ? c : COLOR.rgb * 0.8;
 			ROUGHNESS = mix(0.95, 0.5, wetness);
 			SPECULAR = mix(0.06, 0.3, wetness);
+		} else if (what == 9) {
+			float dirt = vnoise(at.xz * 1.7 + at.y * 2.3);
+			ALBEDO = c * (0.85 + 0.25 * dirt);
+			ROUGHNESS = 0.4;
+			float to_eye = max(dot(NORMAL, VIEW), 0.0);
+			EMISSION = c * info.x * night * smoothstep(0.35, 0.95, to_eye) * smoothstep(1.5, 12.0, d) * (1.0 - smoothstep(90.0, 330.0, d));
 		} else {                          // milky with age, bright from below while somebody is in there
 			ALBEDO = vec3(0.42, 0.44, 0.43) * (0.75 + 0.4 * vnoise(at.xz * 3.0));
 			ROUGHNESS = 0.2;
