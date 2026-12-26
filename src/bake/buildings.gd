@@ -619,7 +619,7 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		var out := float(s.cornice)
 		_trim(Vector3(w * 2.0 + 0.1, 0.35, out), Transform3D(turn, at + n * out * 0.5 + Vector3.UP * (h - 0.2)), trim, seed_v)
 		_trim(Vector3(w * 2.0 + 0.1, 0.5, out * 0.55), Transform3D(turn, at + n * out * 0.275 + Vector3.UP * (h - 0.6)), trim * 0.85, seed_v)
-	if ground != "stoop":
+	if ground != "stoop" or float(s.bays) > 0.0:
 		_trim(Vector3(w * 2.0, 0.3, 0.22), Transform3D(turn, at + n * 0.11 + Vector3.UP * (gh - 0.15)), trim, seed_v)
 	var fh := float((_layouts[s.windows] as Array)[1])
 	if int(s.belts) > 0:
@@ -629,8 +629,17 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 			y += fh * int(s.belts)
 	if float(s.bays) > 0.0:
 		var bays := maxi(roundi(w * 2.0 / float(s.bays)), 1)
+		var foot := gh + (1.6 if ground == "dock" and brand != "" else 0.0)
 		for k in bays + 1:
-			_trim(Vector3(0.6, h - 0.7, 0.24), Transform3D(turn, at + right * (w - 0.3) * (2.0 * k / bays - 1.0) + n * 0.12 + Vector3.UP * (h - 0.7) * 0.5), tint.lerp(trim, 0.25), seed_v, C.BUILDINGS, s.wall)
+			# Only the ones at the corners reach the ground: the others would stand in doors, shop windows and names.
+			var low := 0.0 if k == 0 or k == bays else foot
+			var tall := h - 0.7 - low
+			if tall < 1.5:
+				continue
+			var by := at + right * (w - 0.3) * (2.0 * k / bays - 1.0)
+			_trim(Vector3(0.6, tall, 0.24), Transform3D(turn, by + n * 0.12 + Vector3.UP * (low + tall * 0.5)), tint.lerp(trim, 0.25), seed_v, C.BUILDINGS, s.wall)
+			if low > gh:
+				_trim(Vector3(0.72, 0.22, 0.32), Transform3D(turn, by + n * 0.16 + Vector3.UP * low), trim, seed_v)
 	var color := _lin(String(_sign_of(brand).get("color", "d8d0b8")))
 	match "inside" if not inside.is_empty() else ground:
 		"inside": _room(at, n, w, gh, p, tint, String(s.wall), seed_v, color, rec, inside)
