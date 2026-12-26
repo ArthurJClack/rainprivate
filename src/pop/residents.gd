@@ -551,6 +551,17 @@ func deal_in(l: Life, door: int, k: int, until: float, unseen: bool) -> bool:
 	return true
 
 
+## Are they on their way to a chair kept for them, or in it? Their day may have taken another turn since: then it is free again.
+static func keeps(l: Life) -> bool:
+	if l.booked.is_empty():
+		return false
+	for k in range(l.k, mini(l.k + 2, l.plan.size())):
+		if l.plan[k].act == Days.Act.BAR and l.plan[k].place == int(l.booked[0]) and (k == l.k or l.plan[l.k].until <= Clock.game_s):
+			return true
+	l.booked = []
+	return false
+
+
 ## Somewhere else until then, for a reason of their own: a step in their day that wasn't planned. false: they can't.
 func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float, act: int = Days.Act.VIGIL) -> bool:
 	if not l.mode in [M.IN, M.OUT, M.WALK] or l.fled or l.held > 0.0 or l.scared > 0.0 or l.plan.is_empty() or l.plan[l.k].act == Days.Act.WORK:

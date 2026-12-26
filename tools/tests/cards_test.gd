@@ -48,6 +48,9 @@ func _house(over: bool) -> Vault.Place:
 ## In a chair, or beside the table (-1), with people at it.
 func _at_table(p: Vault.Place, chair: int, cash: int = 1000) -> Cards.Table:
 	_hour(20.0)
+	if me.mode == Body.Mode.REST:      # still in the chair of the last part
+		await _tap()
+		await _until(func() -> bool: return me.mode == Body.Mode.GROUND, 3.0)
 	me.put(p.room.spot([float(p.room.of.door), 7.0]) + Vector3.UP * 0.3)      # they are there before we come in
 	await _until(func() -> bool: return p.room.ready and Streamer.running() and play.players._stands(me), 14.0)
 	_staff(p, true)
@@ -61,6 +64,7 @@ func _at_table(p: Vault.Place, chair: int, cash: int = 1000) -> Cards.Table:
 	var t: Cards.Table = cards.tables.get(p.i * 16)
 	if t == null:
 		return null
+	await _until(func() -> bool: return t.taken() == 0, 5.0)      # who sat there last time was sent home just now
 	await _until(func() -> bool: return t.taken() >= 2, 60.0)
 	if chair >= 0:
 		await _sit(t, me, cmd)

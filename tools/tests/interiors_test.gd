@@ -735,7 +735,13 @@ func _over_shop() -> void:
 		for l: Residents.Life in two:
 			l.one.job = {}
 			_send(l, r.door, Days.Act.WORK)
-		await _wait(0.6)
+		for i in 60:                       # until both are in, on a busy machine too
+			if i > 6 and two.all(func(l: Residents.Life) -> bool: return not l.nook.is_empty()):
+				break
+			await _wait(0.1)
+		if two.any(func(l: Residents.Life) -> bool: return l.nook.is_empty()):
+			check(false, "both came to work")
+			continue
 		check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
 		var l_: Vector3 = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)
 		check(two[1].pose == 1 and _in_part(l_.z, l_.y, l_.x, part) and absf(l_.y - up) < 0.15, "in there, sitting (%s)" % l_)

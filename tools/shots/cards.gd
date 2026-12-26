@@ -57,7 +57,7 @@ func _go() -> void:
 				break
 		for slot: int in play.residents.folk.staff[r.door]:
 			_put(r, Days.Act.WORK, slot)
-		for i in 900:
+		for i in 2400:
 			await get_tree().process_frame
 			if cards.tables.has(p.i * 16) and (cards.tables[p.i * 16] as Cards.Table).taken() >= 3:
 				break

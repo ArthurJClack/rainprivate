@@ -419,7 +419,10 @@ func _fill(t: Table) -> void:
 	for b: Body in vault.players.bodies.values():
 		here += int(t.p.room.holds(b.at()))
 	var most := SEATS - clampi(here, 1, 3)
-	var coming := vault.residents.lives.filter(func(l: Life) -> bool: return not l.booked.is_empty() and int(l.booked[0]) == t.p.room.door and (int(l.booked[1]) - Residents.TABLES) / SEATS == t.k and l.mode != M.BODY and l.mode != M.GONE and l.scared <= 0.0)
+	var coming: Array[Life] = []
+	for l in vault.residents.lives:
+		if not l.booked.is_empty() and Residents.keeps(l) and int(l.booked[0]) == t.p.room.door and (int(l.booked[1]) - Residents.TABLES) / SEATS == t.k and l.mode != M.BODY and l.mode != M.GONE and l.scared <= 0.0:
+			coming.append(l)
 	if coming.size() >= most:
 		if coming.size() > most and here > 1 and t.phase == P.WAIT:      # makes room for a friend of ours
 			var who: Life = coming[0]
@@ -440,8 +443,8 @@ func _fill(t: Table) -> void:
 		var d := l.at.distance_to(t.p.room.at)
 		if not unseen and d > 260.0:
 			continue
-		# Whoever likes company and a risk, and doesn't live at the other end of town.
-		may.append([d * 0.004 - float(l.one.traits.social) - float(l.one.traits.brave) * 0.6 + float(absi(hash([l.one.slot, t.p.id])) % 100) * 0.012, l])
+		# Whoever likes company and a risk, and doesn't live at the other end of town; with us at the table, whoever is close.
+		may.append([d * (0.004 if unseen else 0.03) - float(l.one.traits.social) - float(l.one.traits.brave) * 0.6 + float(absi(hash([l.one.slot, t.p.id])) % 100) * 0.012, l])
 	may.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for x: Array in may.slice(0, 12):  # some have to be at work soon
 		if vault.residents.deal_in(x[1], t.p.room.door, t.k * SEATS + i, until, unseen):
