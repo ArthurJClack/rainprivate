@@ -1,0 +1,103 @@
+extends Node
+## The storm drains under the avenues: build/shots/sewer_*.png. Names after -- take just those.
+##   godot --path . res://tools/shots/sewers.tscn -- [name ...]
+
+const Cmd := preload("res://src/actors/cmd.gd")
+const Body := preload("res://src/actors/body.gd")
+const Days := preload("res://src/pop/days.gd")
+const Sewers := preload("res://src/world/sewers.gd")
+## name -> [m from the third manhole, or from the crossing after it if the seventh is true: the eye [x, y, z], what it looks at, is the weather wild, h of the day, are we on the ladder: how far up]
+const SHOTS := {
+	"sewer_tunnel": [Vector3(0.9, 1.6, 9.0), Vector3(-0.1, 1.0, -8.0), false, 14.0, -1.0, false],
+	"sewer_lamp": [Vector3(-1.0, 1.5, 4.0), Vector3(1.4, 1.2, 0.0), false, 14.0, -1.0, false],
+	"sewer_up": [Vector3(0.3, 0.7, 0.9), Vector3(1.25, 3.4, 0.0), false, 13.0, -1.0, false],
+	"sewer_chamber": [Vector3(0.9, 1.6, 1.8), Vector3(-1.6, 1.0, -1.5), false, 14.0, -1.0, true],
+	"sewer_bars": [Vector3(-0.9, 1.5, 0.9), Vector3(3.6, 1.0, -0.5), false, 14.0, -1.0, true],
+	"sewer_flood": [Vector3(0.9, 1.5, 9.0), Vector3(-0.1, 0.4, -4.0), true, 14.0, -1.0, false],
+	"sewer_street": [Vector3(-1.6, 5.1, 2.6), Vector3(1.0, 3.5, 0.0), false, 14.0, -1.0, false],
+	"sewer_climb": [Vector3(-1.4, 5.0, 2.4), Vector3(1.0, 3.7, 0.0), false, 14.0, 3.0, false],
+	"sewer_own": [Vector3.ZERO, Vector3.ZERO, false, 14.0, -1.0, false],
+}
+
+var play: Node
+
+
+func _ready() -> void:
+	_go.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _go() -> void:
+	get_tree().current_scene = null
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	Engine.max_fps = 60
+	get_viewport().disable_3d = true
+	Game.to_play("waterfront")
+	Game.state.police.clear()
+	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
+	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
+		await get_tree().process_frame
+	play = get_tree().current_scene
+	play.town.set_busy(0.0)
+	var me: Body = play.players.mine()
+	var cmd := Cmd.new()
+	play.players.read_input = func() -> Cmd: return cmd
+	var want := OS.get_cmdline_user_args()
+	var r: Dictionary = play.sewers.list[0]
+	var cam := Camera3D.new()
+	play.world.add_child(cam)
+	for s: String in SHOTS:
+		if not want.is_empty() and not want.has(s):
+			continue
+		var o: Array = SHOTS[s]
+		get_viewport().disable_3d = true
+		play.weather.hold(o[3])
+		var at := Vector3(float(r.x), float(r.y), float(r.lids[2][0]) if not o[5] else float(r.stops[3][0]))
+		var side := float(r.lids[2][1]) if not o[5] else 1.0
+		var turn := func(p: Vector3) -> Vector3: return at + Vector3(p.x * side, p.y, p.z)
+		cmd.move = Vector2.ZERO
+		me.mode = Body.Mode.GROUND
+		var deep: bool = (o[0] as Vector3).y < 3.0 and float(o[4]) < 0.0
+		me.put(turn.call(Vector3(-1.1, 0.1 if deep else 3.6, 12.0 if s != "sewer_own" else 14.0)))
+		await _until(func() -> bool: return Streamer.idle(), 20.0)
+		Sewers.hold = 1.0 if o[2] else 0.4
+		if float(o[4]) >= 0.0:
+			me.put(turn.call(Vector3(0.6, 3.55, 0.0)))
+			await _frames(10)
+			cmd.buttons = Cmd.B.USE
+			await _frames(6)
+			cmd.buttons = 0
+			await _frames(30)
+			me.put(Vector3(me.at().x, float(r.y) + float(o[4]) - 0.6, me.at().z))
+			print(me.mode, me.at())
+		if s != "sewer_own":
+			cam.global_position = play.world.from_world(turn.call(o[0]).x, turn.call(o[0]).y, turn.call(o[0]).z)
+			var to: Vector3 = play.world.from_world(turn.call(o[1]).x, turn.call(o[1]).y, turn.call(o[1]).z)
+			cam.look_at(to, Vector3.UP if absf((to - cam.global_position).normalized().y) < 0.95 else Vector3.BACK)
+			cam.fov = 78.0
+			cam.make_current()
+		else:
+			cam.current = false
+			play.cam.make_current()
+			play.controls.yaw = 0.0
+			cmd.yaw = 0.0
+			cmd.aim_yaw = 0.0
+			cmd.move = Vector2(0, 1)
+		await _frames(70)
+		get_viewport().disable_3d = false
+		await _frames(16)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
+		print("  ", s, " ", me.at())
+	get_tree().quit()
+
+
+func _until(f: Callable, s: float) -> void:
+	var end := Time.get_ticks_msec() + int(s * 1000.0)
+	await _frames(5)
+	while not f.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
