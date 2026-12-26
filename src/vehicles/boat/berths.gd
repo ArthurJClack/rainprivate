@@ -37,6 +37,11 @@ static func pumps(docks: Array) -> Array:
 	return out
 
 
+## Rods, bait, and somebody's scale: [{x, z: where one stands, yaw}, ...], a step from the gangway. The counter is PUMP_OFF ahead.
+static func stalls(docks: Array) -> Array:
+	return docks.map(func(d: Dictionary) -> Dictionary: return {"x": float(d.x) - 4.6, "z": float(d.z) + float(d.wide) * 0.5 - PUMP_IN - PUMP_OFF, "yaw": PI})
+
+
 ## Where a boat of that model lies there: [place on the water, yaw]. Bow out, ready to go.
 static func lay(b: Dictionary, shape: Dictionary) -> Array:
 	var half := float(shape.width) * 0.5 + GAP

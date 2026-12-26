@@ -233,6 +233,7 @@ var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
 var washers: Node = null           # the machines in a laundry
+var fishing: Node = null           # rods and lines
 var firms: Node = null             # shops players own
 var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops

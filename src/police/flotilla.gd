@@ -36,6 +36,7 @@ const HOOK_FOR := 2.2              # s that takes
 
 var police: Node = null
 var water: Afloat = null           # src/traffic/afloat.gd
+var fishing: Node = null           # src/world/fishing.gd
 var docks: Array = []              # places.json
 var said: Dictionary = {}          # for tests: what was called over the water -> how often
 var _boxes: Dictionary = {}        # unit -> what they saw go into the water, or found there: ids of loads
@@ -55,6 +56,7 @@ func setup(p_police: Node, p_water: Afloat) -> void:
 func leave() -> void:
 	police = null
 	water = null
+	fishing = null
 	_next.clear()
 	_boxes.clear()
 	_hook.clear()
@@ -245,6 +247,8 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "look"
 	elif d < 40.0 and police.identity != null and police.identity.strange.has(peer) and dice.randf() < 0.12:
 		why = "mask"
+	elif d < 45.0 and fishing != null and fishing.over(peer) and dice.randf() < 0.12:
+		why = "catch"
 	elif d < 70.0 and v > 1.0 and dice.randf() < float(a.check):
 		why = "check"
 	if why != "":

@@ -1,0 +1,16 @@
+{
+	"_schema": "Fishing with a rod (src/world/fishing.gd, docs/systems/fishing.md). rod = $ at a dock, limit = fish a game day before the Coastal Patrol minds, cooler = most fish one can have, wait = [least, most] s until a bite on an ordinary day, busy = [hour from, hour to, times as many bites], strike = s one has to strike, cast = [m, ...] tried from far to near, reel = m a second. fish: weight = how often, lb = [least, most], price = $ a pound, 0 = nobody wants it, strong = 0 .. 1 how hard it pulls, deep = [m, m] of water it is caught in, from = [hour, hour] it bites in (left out: always), boat = only from a boat, long = m at its heaviest, color = [back, belly], linear.",
+	"rod": 35, "limit": 6, "cooler": 14, "wait": [7, 24], "busy": [[4.5, 8.5, 1.7], [18.0, 21.5, 1.6]], "strike": 1.15, "cast": [13, 10, 7.5, 5.5], "reel": 1.9,
+	"fish": {
+		"perch": {"name": "PILE PERCH", "weight": 10, "lb": [0.6, 2.8], "price": 3.0, "strong": 0.22, "deep": [1, 12], "long": 0.38, "color": [[0.17, 0.18, 0.16], [0.52, 0.52, 0.48]]},
+		"herring": {"name": "HERRING", "weight": 8, "lb": [0.2, 0.7], "price": 4.0, "strong": 0.10, "deep": [2, 60], "long": 0.28, "color": [[0.06, 0.13, 0.20], [0.60, 0.64, 0.66]]},
+		"flounder": {"name": "STARRY FLOUNDER", "weight": 7, "lb": [1.0, 8.0], "price": 5.0, "strong": 0.38, "deep": [2, 25], "long": 0.55, "color": [[0.13, 0.09, 0.04], [0.55, 0.38, 0.16]]},
+		"rockfish": {"name": "COPPER ROCKFISH", "weight": 7, "lb": [1.2, 7.0], "price": 7.0, "strong": 0.45, "deep": [6, 80], "long": 0.50, "color": [[0.28, 0.09, 0.02], [0.58, 0.36, 0.20]]},
+		"coho": {"name": "COHO", "weight": 5, "lb": [4.0, 14.0], "price": 9.0, "strong": 0.68, "deep": [4, 80], "from": [4, 22], "long": 0.78, "color": [[0.05, 0.11, 0.13], [0.58, 0.60, 0.60]]},
+		"lingcod": {"name": "LINGCOD", "weight": 3, "lb": [6.0, 32.0], "price": 8.0, "strong": 0.80, "deep": [8, 80], "boat": true, "long": 1.10, "color": [[0.10, 0.12, 0.07], [0.34, 0.34, 0.24]]},
+		"chinook": {"name": "CHINOOK", "weight": 2, "lb": [11.0, 38.0], "price": 14.0, "strong": 1.0, "deep": [7, 80], "from": [4, 22], "boat": true, "long": 1.05, "color": [[0.04, 0.08, 0.07], [0.54, 0.55, 0.53]]},
+		"dogfish": {"name": "SPINY DOGFISH", "weight": 4, "lb": [4.0, 16.0], "price": 1.0, "strong": 0.60, "deep": [5, 80], "from": [19, 6], "long": 1.0, "color": [[0.12, 0.12, 0.12], [0.50, 0.50, 0.48]]},
+		"kelp": {"name": "KELP", "weight": 3, "lb": [1.0, 5.0], "price": 0, "strong": 0.05, "deep": [1, 15], "long": 0.9, "color": [[0.09, 0.08, 0.01], [0.16, 0.12, 0.02]]},
+		"boot": {"name": "A BOOT", "weight": 1, "lb": [2.0, 3.0], "price": 0, "strong": 0.05, "deep": [1, 80], "long": 0.32, "color": [[0.03, 0.02, 0.015], [0.05, 0.035, 0.02]]}
+	}
+}
