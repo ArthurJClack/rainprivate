@@ -4,8 +4,9 @@ extends RefCounted
 const Windows := preload("res://src/render/window_rooms.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
 const Kit := preload("res://src/render/kit_models.gd")
+const Walls := preload("res://src/interiors/walls.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
-const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads"}
+const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads", "inner": "inside"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
 const MIRRORS := ["road", "stripe", "walk", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
 const LOOKS_IN := ["facade", "paint", "backdrop"]        # rooms behind their glass
@@ -43,6 +44,7 @@ static func prepare() -> void:
 	for n: String in LOOKS_IN:
 		Windows.wear(made[n])
 	(made["foliage"] as ShaderMaterial).set_shader_parameter("leaves", _with_mipmaps("res://assets/effects/leaves.png"))
+	Walls.dress(made["inner"])
 	made["glow"] = made["paint"]       # drawn the same; only the baker cares that nothing bumps into it
 	Textures.start()
 	_made = made
