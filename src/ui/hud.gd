@@ -31,6 +31,7 @@ const Pause := preload("res://src/ui/pause.gd")
 const Wardrobe := preload("res://src/ui/wardrobe.gd")
 const Smithy := preload("res://src/ui/smithy.gd")
 const GunCounter := preload("res://src/ui/gun_counter.gd")
+const Busted := preload("res://src/ui/busted.gd")
 const PlateMarks := preload("res://src/ui/plate_marks.gd")
 const SHOW := ["full", "less", "none"]
 
@@ -60,6 +61,7 @@ var smithy := Smithy.new()
 var counter := GunCounter.new()
 var plates := PlateMarks.new()
 var phone := PhoneHud.new()
+var busted := Busted.new()
 var pause := Pause.new()
 var _bare := false
 
@@ -74,7 +76,7 @@ func _ready() -> void:
 		c.set(&"notices", notices)
 	hints.symbol.connect(notices.icon)
 	add_child(hints)
-	for c: Control in [fare, race, gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, big, phone, wardrobe, smithy, counter, pause]:
+	for c: Control in [fare, race, gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, big, phone, wardrobe, smithy, counter, busted, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -109,7 +111,7 @@ func next() -> void:
 	Settings.put("hud/show", SHOW[posmod(SHOW.find(String(Settings.value("hud/show"))) + 1, SHOW.size())])
 
 
-## Only the wardrobe, while it is open.
+## Only the wardrobe or BUSTED, while that is there.
 func bare(on: bool) -> void:
 	if on == _bare:
 		return

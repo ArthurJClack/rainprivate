@@ -22,7 +22,8 @@ these roads. The words are listed in `_schema`; a new race needs no code.
   stands or drives in the way, makes a mistake now and then, backs out when stuck. `grip` in the data was measured per model on a
   bench; a new fast car wants a number there. It drives with full stability and traction control and 1.3 times the tires' grip
   (`GRIP`; a player's help has 1.15): with the player's settings they spun out of slow corners. It plans for how wet the road is,
-  and again when that changes. `WET=1 MODEL=raijin python tools/run_tests.py races` with the part `lap` checks one car. With the arcade help on, the wheel asks for a share of the tires' grip.
+  and again when that changes. The part `lap` of the test checks one car with `MODEL=raijin WET=1` in the environment. With the
+  arcade help on, the wheel asks for a share of the tires' grip.
 - `races.gd`: the host's rules. `EMPTY, WAIT, SOON, RUN, OVER` for each start; `One` is somebody in it, by car.
 
 ## Rules
