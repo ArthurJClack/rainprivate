@@ -269,10 +269,10 @@ func _garage() -> void:
 	me.put(garage.place() + Vector3(1.8, 0.1, 0))
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 20.0)
 	for how: String in ["strap", "deck"]:
-		var truck := cars.add("timberline", 2, garage.place() + Vector3(5.0, 0.05, -9.0), 0.0)
+		var truck := cars.add("timberline", 2, garage.place() + Vector3(5.0, 0.05, 10.2), PI)      # nose out: Birdie's things stand along the back
 		truck.used = Clock.game_s
 		var l := Towing.Link.new()
-		var sick := cars.add("plover", 1, garage.place() + Vector3(5.0, 0.05, 0.6), 0.0)
+		var sick := cars.add("plover", 1, garage.place() + Vector3(5.0, 0.05, 0.6), PI)
 		var bed: Cars.Row = null
 		if how == "strap":
 			l.kind = Towing.STRAP
@@ -282,7 +282,7 @@ func _garage() -> void:
 			cars.towing.link(l)
 		else:
 			var ball := Pull.hook(Models.row("timberline").shape, 1.0)
-			bed = cars.add("dovetail", 0, truck.at + Vector3(0, 0, ball.z + 4.35), 0.0)
+			bed = cars.add("dovetail", 0, truck.at - Vector3(0, 0, ball.z + 4.35), PI)
 			l.by = truck.id
 			l.what = bed.id
 			cars.towing.link(l)

@@ -14,6 +14,12 @@ The use button has one meaning at a time; `Body.prompt()` says which. `Body.choi
 world, tap or hold; `src/ui/prompts.gd` draws each at its thing, or on the right edge when it has no place. Add new ones there. The icons come from
 data/controls.json and follow whatever was touched last: keys, Xbox or PlayStation pad.
 
+**On a controller** LB (L1) held makes other buttons of the rest: `with` in data/controls.json, one row each for on foot, aiming, at the wheel and in another
+seat. While it is held the prompts list them; when it isn't, a prompt shows both buttons. A button stays what it was when it went down until it is let go
+(`Controls._taken`), and one that shut a menu does nothing else. Ask `Controls.held/hit`, never `Input` directly, or that is lost. The d-pad picks from
+whatever list is on screen (`Controls.choosing`). X reloads where there is nothing to use, B held is prone, the empty hand on the wheel holsters. MENU is the
+map, twice the pause menu. A new action needs a button there: the test `keys` fails for one without, or for two on the same.
+
 Online: a client moves at once and sends its commands 30 times a second, eight at a time so a lost packet costs nothing. The host runs the same commands and
 answers 20 times a second with the last one it used and the state after it. The client compares; if it was wrong it goes back and redoes the rest, and the
 view closes the gap softly (more than 1 m: at once). A client can't use more than 66 commands a second, so a faster clock gains nothing. Others see a body through

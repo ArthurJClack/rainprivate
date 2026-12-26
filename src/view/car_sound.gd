@@ -45,6 +45,8 @@ var _slow := 0.0
 var _push := ""                    # on two wheels: none, electric or legs (data/bikes.json)
 var _pawl := 0.0
 var _belled := false
+var _slap := 0.0                   # what a wave still sounds like
+var _dips := false                 # the oars are in the water
 
 
 func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
@@ -56,7 +58,7 @@ func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
 	car = row.car
 	full = p_full
 	_d = rows[row.model]
-	_push = String(Models.row(row.model).bike.push) if Models.bike(row.model) else ("electric" if Models.row(row.model).has("electric") else "")
+	_push = String(Models.row(row.model).bike.push) if Models.bike(row.model) else "oars" if Models.boat(row.model) and Models.pedal(row.model) else ("electric" if Models.row(row.model).has("electric") else "")
 	_s = _d.sound
 	_e.resize(18)
 	_p = PackedFloat32Array(_d.pipes)
@@ -93,6 +95,8 @@ func setup(to: Voices, p_row: Cars.Row, p_full: bool) -> void:
 	_body = _add(K.HITS, Vector3(0.0, 0.1, 0.0), 3.0, 4000.0, 1.0, 0.7)
 	_chassis = _add(K.CHASSIS, Vector3(0.0, 0.0, -0.9), 3.0, 3000.0, 0.8)
 	car.impact.connect(_knock)
+	if car is Cars.Boat:
+		(car as Cars.Boat).struck.connect(_slam)
 	car.gear_changed.connect(_shifted)
 	car.drivetrain.clunk.connect(_clunk)
 	car.drivetrain.blow_off.connect(_blow_off)
@@ -104,6 +108,8 @@ func stop() -> void:
 	_all.clear()
 	if is_instance_valid(car):
 		car.impact.disconnect(_knock)
+		if car is Cars.Boat:
+			(car as Cars.Boat).struck.disconnect(_slam)
 		car.gear_changed.disconnect(_shifted)
 		car.drivetrain.clunk.disconnect(_clunk)
 		car.drivetrain.blow_off.disconnect(_blow_off)
@@ -171,7 +177,7 @@ func _run(delta: float) -> void:
 	_p[7] = float((_d.pipes as Array)[7]) * 0.8
 	_pipe.put(_p, 34)
 	var alive := dt.running or rpm > 60.0
-	if _push in ["electric", "legs"]:
+	if _push in ["electric", "legs", "oars"]:
 		alive = false
 	_pipe.gain = pow(db_to_linear(float(_s.get("loud", 0.0))), 0.4) if alive else 0.0
 	if _bay != null:
@@ -192,6 +198,8 @@ func _warm(delta: float, r: float, load: float, thr: float, on: bool) -> void:
 
 
 func _roll() -> void:
+	if car is Cars.Boat:
+		return
 	var most := PackedFloat32Array()
 	most.resize(12)
 	for i in 4:
@@ -234,7 +242,7 @@ func _rest(delta: float) -> void:
 		var flow := dt.throttle_eff * clampf(dt.rpm() / maxf(dt.redline, 1.0), 0.0, 1.0)
 		_turbo.put(PackedFloat32Array([shaft, dt.boost, flow, 0.4, clampf(dt._wg, 0.0, 1.0) * flow * clampf(dt.boost * 1.2, 0.0, 1.2), 0.0]))
 		_turbo.gain = 0.6 if shaft > 0.03 else 0.0
-	if _gear != null:
+	if _gear != null and not car is Cars.Boat:
 		var g := 0 if dt.is_shifting() else dt.gear
 		var out := absf(dt.box_out) / TAU
 		var into := out / maxf(dt.final_drive, 0.01) * absf(dt.gear_ratio(g)) if g != 0 else 0.0
@@ -253,6 +261,9 @@ func _rest(delta: float) -> void:
 	var churn := 0.0
 	for w in car.wheels:
 		churn = maxf(churn, clampf(w.feature_water * 12.0, 0.0, 1.0) * clampf(absf(car.speed) / 15.0, 0.0, 1.0))
+	if car is Cars.Boat:
+		rub = 0.0
+		churn = _water(delta, car as Cars.Boat)
 	# Old pads sing in the last few m/s.
 	_slow = lerpf(_slow, car.brake_input * smoothstep(4.5, 2.0, absf(car.speed)) * smoothstep(0.2, 0.8, absf(car.speed)) if bool(_d.old) else 0.0, 1.0 - exp(-10.0 * delta))
 	var horn := row.look[16] & Cars.F.HORN != 0
@@ -262,18 +273,41 @@ func _rest(delta: float) -> void:
 			_body.trigger(Hit.PING, 0.6, 0.55)
 		_belled = horn
 		horn = false
+	if _push == "oars":
+		horn = false
 	_x[0] = rub * 0.5
 	_x[1] = absf(car.speed) * 0.5
 	_x[2] = _slow * 0.35
 	_x[3] = 2300.0 + float(row.id & 7) * 130.0
 	_x[4] = churn
-	_x[5] = 0.12 if full and dt.running else 0.0
+	_x[5] = 0.12 if full and dt.running and not car is Cars.Boat else 0.0
 	_x[6] = 640.0 + 70.0 * clampf(dt.rpm() / maxf(dt.redline, 1.0) * 2.0, 0.0, 1.0)
 	_x[7] = 1.0 if horn else 0.0
 	_x[8] = clampf(400.0 * pow(1300.0 / float(_d.mass), 0.3), 320.0, 500.0)
 	_chassis.put(_x)
 	_chassis.gain = 1.0 if horn or rub > 0.003 or churn > 0.003 or _x[5] > 0.0 or _slow > 0.003 else 0.0
 	_body.gain = 0.9
+
+
+## Water along the hull, in from the bow, and what an oar does to it.
+func _water(delta: float, b: Cars.Boat) -> float:
+	_slap = maxf(_slap - delta * 1.7, 0.0)
+	var rush := clampf(absf(b.speed) / 15.0, 0.0, 1.0) * clampf(b.under * 1.4, 0.0, 1.0)
+	if b.oars():
+		var pulls := maxf(sin(b.stroke), 0.0) * absf(b.pull)
+		if pulls > 0.25 and not _dips:
+			_body.at = Vector3(0.0, 0.3, -0.4)
+			_body.trigger(Hit.WOOD, 0.13 + 0.08 * randf(), 0.55 + 0.12 * randf())      # the lock creaks
+		_dips = pulls > 0.25
+		rush = maxf(rush, 0.4 * pulls * pulls)
+	return clampf(rush + _slap, 0.0, 1.0)
+
+
+func _slam(dv: float) -> void:
+	_slap = clampf(_slap + dv * 0.14, 0.0, 1.0)
+	_body.at = Vector3(0.0, -0.3, -1.2)
+	_body.trigger(Hit.SHUNT, clampf(dv * 0.09, 0.1, 0.8), 0.7)
+	_body.trigger(Hit.WOOD, clampf(dv * 0.05, 0.05, 0.5), 0.5)
 
 
 ## The freewheel ticks when nobody pedals.

@@ -9,6 +9,8 @@ const GESTURES := ["", "wave", "point", "thumbs_up", "shrug"]
 const PHONE_HAS := ["fire", "aim", "next", "last"]
 const PHONE_PAD := ["wave", "point", "thumbs_up", "shrug", "say_1", "say_2", "say_3", "say_4", "sling", "mask", "focus", "lights", "signal_left", "signal_right", "hazards", "gear_up", "engine", "jump", "crouch"]
 const DPAD := ["sling", "mask", "focus"]      # on a pad these share it with what one says, and with the lights of a car
+const CHOOSES := ["phone", "lights", "signal_left", "signal_right", "hop"]      # these too, while there is something to pick with it
+const LAYER := JOY_BUTTON_LEFT_SHOULDER       # held, the other buttons mean something else: `with` in data/controls.json
 const PHONE_KEYS := {"throttle": KEY_UP, "brake": KEY_DOWN, "steer_left": KEY_LEFT, "steer_right": KEY_RIGHT}
 const READS := 5                   # gestures nobody presses a button for: src/actors/body.gd
 const CALLS := 6
@@ -17,6 +19,12 @@ const PAD_SPEED := 2.9             # rad/s at full stick
 static var pad := false           # the last thing touched was a controller
 static var phone := false          # it is in our hand: the wheel, the mouse buttons, the arrows and the d-pad are its own
 static var dpad_taken := false
+static var choosing := false      # the d-pad picks from a list on screen, or what to say to someone
+static var where := "foot"        # which row of `with` counts now: foot, aim, car, seat, or "" for none
+static var _with: Dictionary = {}  # where -> {pad button: action}
+static var _plain: Dictionary = {} # action -> its own pad button
+static var _taken: Dictionary = {} # pad button that is down -> what it is until it is let go, "" = nothing any more
+static var _was_away := false
 static var _names: PackedStringArray = []
 static var changed := 0             # times a key was moved: whoever keeps their names looks again
 
@@ -34,6 +42,7 @@ static var away := false           # a menu is open: nothing we press means anyt
 var calling := false               # the phone is at our ear
 var cannon := false                # at the wheel of a fire engine: FIRE is the one on its roof
 var passenger := false             # not at the wheel: a hand free for a gun
+var aiming := false                # a gun, on foot
 var riding := false                # in a car: only looking around, and getting out
 var mapping := false               # the big map is open: the mouse and the right stick move its cross, hands do nothing
 var cross := Vector2.ZERO          # px it moved since last asked
@@ -69,6 +78,16 @@ static func _bind() -> void:
 	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	rows.erase("_schema")
 	_names.clear()
+	_with.clear()
+	_plain.clear()
+	for b in JOY_BUTTON_SDL_MAX:
+		var act := StringName("pad_%d" % b)
+		if not InputMap.has_action(act):
+			var e := InputEventJoypadButton.new()
+			e.device = -1
+			e.button_index = b as JoyButton
+			InputMap.add_action(act)
+			InputMap.action_add_event(act, e)
 	for a: String in rows:
 		var row: Dictionary = rows[a]
 		var action := StringName("p_" + a)
@@ -89,10 +108,16 @@ static func _bind() -> void:
 				_add_mouse(action, int(m))
 		for p: float in row.get("pad", []):
 			var e := InputEventJoypadButton.new()
+			e.device = -1
 			e.button_index = int(p) as JoyButton
 			InputMap.action_add_event(action, e)
+			_plain[a] = int(p)
+		var with: Dictionary = row.get("with", {})
+		for w: String in with:
+			(_with.get_or_add(w, {}) as Dictionary)[int(with[w])] = a
 		if row.has("axis"):
 			var e := InputEventJoypadMotion.new()
+			e.device = -1
 			e.axis = int(row.axis[0]) as JoyAxis
 			e.axis_value = float(row.axis[1])
 			InputMap.action_add_event(action, e)
@@ -128,6 +153,49 @@ static func notice(e: InputEvent) -> void:
 		pad = false
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.4):
 		pad = true
+	if e is InputEventJoypadButton:
+		var b := int((e as InputEventJoypadButton).button_index)
+		if not e.is_pressed():
+			_taken.erase(b)
+		elif away or where == "map" and b == JOY_BUTTON_B:      # it closes something, and that is all it does
+			_taken[b] = ""
+		elif layered() and with_of(b) != "" and not (choosing and b >= JOY_BUTTON_DPAD_UP and b <= JOY_BUTTON_DPAD_RIGHT):
+			_taken[b] = with_of(b)
+
+
+static func layered() -> bool:
+	return Input.is_action_pressed(StringName("pad_%d" % LAYER))
+
+
+## What a pad button means together with LB.
+static func with_of(b: int) -> String:
+	for w: String in [where, "foot"] if where == "aim" else [where]:
+		if (_with.get(w, {}) as Dictionary).has(b):
+			return _with[w][b]
+	return ""
+
+
+## The pad button of an action, and if it goes with LB: [button, true], [-1, false] where it has none.
+static func button_of(a: String) -> Array:
+	if _plain.has(a):
+		return [_plain[a], false]
+	for w: String in [where, "foot", "aim", "car", "seat"]:
+		var row: Dictionary = _with.get(w, {})
+		if row.find_key(a) != null:
+			return [int(row.find_key(a)), true]
+	return [-1, false]
+
+
+## Down, or only just now: with its own button, or with LB and another.
+static func _on(a: String, fresh: bool) -> bool:
+	for b: int in _taken:
+		if _taken[b] == a:
+			var act := StringName("pad_%d" % b)
+			return Input.is_action_just_pressed(act) if fresh else Input.is_action_pressed(act)
+	var name_ := StringName("p_" + a)
+	if _plain.has(a) and _taken.has(_plain[a]) and Input.is_action_pressed(StringName("pad_%d" % int(_plain[a]))):
+		return false
+	return Input.is_action_just_pressed(name_) if fresh else Input.is_action_pressed(name_)
 
 
 ## The arrows belong to the phone while it is out, and to the car again after that.
@@ -148,7 +216,7 @@ static func arrows(ours: bool) -> void:
 
 
 static func _ours(a: String) -> bool:
-	return not away and not (pad and dpad_taken and a in DPAD) and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
+	return not away and not (pad and dpad_taken and a in DPAD) and not (pad and choosing and (a in DPAD or a in CHOOSES)) and not (phone and (a in PHONE_HAS or pad and a in PHONE_PAD))
 
 
 func nod(gesture: int) -> void:
@@ -157,11 +225,11 @@ func nod(gesture: int) -> void:
 
 
 static func held(a: String) -> bool:
-	return _ours(a) and Input.is_action_pressed(StringName("p_" + a))
+	return _ours(a) and _on(a, false)
 
 
 static func hit(a: String) -> bool:
-	return _ours(a) and Input.is_action_just_pressed(StringName("p_" + a))
+	return _ours(a) and _on(a, true)
 
 
 ## The first key of an action, for prompts.
@@ -191,6 +259,12 @@ func mouse(by: Vector2, zoom: float) -> void:
 
 ## Every frame.
 func update(delta: float) -> void:
+	for b in JOY_BUTTON_SDL_MAX:       # menus keep what is pressed in them to themselves, so notice() doesn't hear of it
+		if not Input.is_action_pressed(StringName("pad_%d" % b)):
+			_taken.erase(b)
+		elif _was_away and not _taken.has(b):
+			_taken[b] = ""
+	_was_away = away
 	var stick := Input.get_vector(&"p_look_left", &"p_look_right", &"p_look_up", &"p_look_down", 0.12)
 	if away:
 		stick = Vector2.ZERO
@@ -198,7 +272,8 @@ func update(delta: float) -> void:
 	if mapping:
 		cross += stick * 700.0 * delta
 		stick = Vector2.ZERO
-	wheel = held("wheel") and not riding and not mapping and not phone
+	where = "map" if mapping else ("" if phone else (("seat" if passenger else "car") if riding else ("aim" if aiming else "foot")))
+	wheel = held("wheel") and not riding and not mapping and not phone and not held("social")
 	dpad_taken = talking or riding
 	if held("mask") and not mapping and not phone:
 		if _mask_for == 0.0:
@@ -219,7 +294,7 @@ func update(delta: float) -> void:
 		stick.y = -stick.y
 	yaw = wrapf(yaw - stick.x * PAD_SPEED * delta, -PI, PI)
 	pitch = clampf(pitch - stick.y * PAD_SPEED * 0.7 * delta, -1.45, 1.4)
-	if hit("view") and not (pad and riding and held("wheel")):      # that is the radio
+	if hit("view"):
 		first_person = not first_person
 	if riding:
 		stance = 0
@@ -308,13 +383,13 @@ func command() -> Cmd:
 		for a: Array in [["fire", Cmd.H.FIRE], ["reload", Cmd.H.RELOAD], ["drop", Cmd.H.DROP], ["sling", Cmd.H.SLING], ["select", Cmd.H.SELECT], ["lamp", Cmd.H.LIGHT]]:
 			if held(a[0]):
 				c.hands |= int(a[1])
-		if use_loads and not away and Input.is_joy_button_pressed(0, JOY_BUTTON_X):
+		if use_loads and not away and Input.is_joy_button_pressed(0, JOY_BUTTON_X) and not _taken.has(JOY_BUTTON_X):
 			c.hands |= Cmd.H.RELOAD
 	c.aim_yaw = yaw
 	c.aim_pitch = pitch
 	_point(c)
 	for g in range(1, GESTURES.size()):
-		if held(GESTURES[g]) and not (talking and pad):
+		if held(GESTURES[g]) and not (pad and (talking or choosing)):
 			c.gesture = g
 	if _nod_t > 0.0:
 		_nod_t -= 1.0 / 60.0

@@ -398,11 +398,12 @@ func page(name: String, arg: Variant) -> Dictionary:
 				if c.is_empty():
 					return {}
 				line_ = {"who": arg, "name": c[0][1], "says": [], "options": [], "over": false}
-			var out: Array = [big(String(line_.name), "Call ended" if bool(line_.over) else ("Ringing" if (line_.says as Array).is_empty() else "On the line"))]
+			var out: Array = [caller(String(line_.name), "Call ended" if bool(line_.over) else ("Ringing" if (line_.says as Array).is_empty() else "On the line"), not bool(line_.over) and (line_.says as Array).is_empty())]
 			for s: String in line_.says:
 				out.append(bubble(s, false))
 			for o: Array in line_.options:
 				out.append(button(String(o[1]), ["ask", "choose", o[0]]))
+			out.append(end("Hang Up", ["back"]) if not bool(line_.over) else button("Close", ["back"]))
 			return {"title": "Call", "rows": out}
 	return {}
 

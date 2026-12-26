@@ -105,6 +105,16 @@ func felt(r, l: Vector3) -> void:
 	c.weight += l.length()
 
 
+## A post that gave way (src/props/poles.gd) held it at `at` and took `l` off its speed, both in the car's own space.
+func pressed(r, l: Vector3, at: Vector3) -> void:
+	if r.car == null or not cars.ours(r) or Models.bare(r.model):
+		return
+	var c := Crash.new()
+	c.dv = l
+	c.points.append(at)
+	_finish(r, c)
+
+
 ## The same for a hit another machine worked out: nothing touches here.
 func told_of(r, l: Vector3) -> void:
 	if Models.bare(r.model):
@@ -160,6 +170,11 @@ func shot(at: Vector3, vel: Vector3) -> void:
 	if not Net.is_host():
 		return
 	for r in cars.near_:
+		if Models.boat(r.model) and r.at.distance_squared_to(at) < 49.0:
+			var in_: Vector3 = (r.xf() as Transform3D).affine_inverse() * at
+			if r.car != null and r.car.body_box().grow(0.15).has_point(in_):
+				cars.hole(r, in_)
+				return
 		if r.at.distance_squared_to(at) > 16.0 or Models.bare(r.model):
 			continue
 		var back: Transform3D = r.xf().affine_inverse()

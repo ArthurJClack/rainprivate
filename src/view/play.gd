@@ -14,6 +14,7 @@ const Players := preload("res://src/actors/players.gd")
 const People := preload("res://src/view/people.gd")
 const StandsView := preload("res://src/view/stands_view.gd")
 const Stands := preload("res://src/world/stands.gd")
+const Encounters := preload("res://src/encounters/encounters.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -87,6 +88,7 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const SkiffsView := preload("res://src/view/skiffs_view.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
 const Cries := preload("res://src/view/cries.gd")
@@ -218,6 +220,8 @@ var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
 var hoses: Node = null             # fire engines
 var fares: Node = null             # the bus, and cabs
+var encounters: Encounters = null  # small things that happen near us
+var _answers: Array = []           # what we can say to somebody in one: Encounters.offers()
 var _grabs := 0.0                  # s the button was held over a musician's case
 var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
@@ -236,6 +240,7 @@ var weather := Weather.new()
 var rain := Rain.new()
 var steps := Steps.new()
 var cries := Cries.new()
+var skiffs := SkiffsView.new()     # wakes, spray, dry insides
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
 var birds: Birds = null            # pigeons, gulls and crows
@@ -328,6 +333,11 @@ func _ready() -> void:
 	tire_fx.world = world
 	tire_fx.fleet = fleet
 	world.add_child(tire_fx)
+	skiffs.world = world
+	skiffs.fleet = fleet
+	skiffs.sea = sea
+	skiffs.fx = tire_fx
+	world.add_child(skiffs)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -472,6 +482,9 @@ func _ready() -> void:
 		jets.hoses = hoses
 		jets.fleet = fleet
 		world.add_child(jets)
+	if encounters != null:
+		encounters.noted.connect(hud.story.note)
+		encounters.sent.connect(func(at: Vector3) -> void: crew.put(at))
 	if stands != null:
 		open_air = StandsView.new()
 		open_air.world = world
@@ -712,6 +725,8 @@ func _process(delta: float) -> void:
 	controls.riding = me.mode == Body.Mode.RIDE
 	controls.passenger = controls.riding and me.spot > 0
 	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
+	controls.aiming = me.arms.armed() and me.arms.ads > 0.5
+	Controls.choosing = controls.talking or Controls.held("social") or not _board().is_empty() or vault != null and not vault.more().is_empty() or rounds != null and not rounds.more().is_empty()
 	controls.update(delta)
 	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
@@ -769,7 +784,7 @@ func _process(delta: float) -> void:
 		var xf := fleet.drawn(me.ride)
 		if not _riding:
 			chase.start(controls, xf.basis.get_euler().y)
-		chase.leaning = me.aiming and not Cars.Models.bike(r.model)
+		chase.leaning = me.aiming and not Cars.Models.open(r.model)
 		chase.follow(delta, cam, controls, xf, r.vel, r.model, me.spot, first, Controls.held("look_back"), cars.towing.tail(r))
 	else:
 		cam.step = own.phase()
@@ -779,13 +794,14 @@ func _process(delta: float) -> void:
 	_hands(delta, me, own, first)
 	sky.follow(cam.position)
 	_stir()
+	skiffs.update(delta, cam.global_position)
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	harbor.show_boats(get_viewport().get_camera_3d().global_position)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	cries.update(delta, cam.global_position)
-	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.bike((cars.rows[me.ride] as Cars.Row).model), town != null)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model), town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
@@ -833,7 +849,7 @@ func _hold_phone(delta: float, me: Body) -> void:
 	if p.on():
 		if not can or busy or me.arms_full() or Controls.hit("phone"):
 			p.put_away()
-	elif Controls.hit("phone") and can and not busy and not (Controls.pad and controls.talking):
+	elif Controls.hit("phone") and can and not busy and not (Controls.pad and _hops(me)):      # that button is for hopping on a bicycle
 		if me.arms_full():
 			hud.story.note("YOUR HANDS ARE FULL")
 		else:
@@ -842,6 +858,10 @@ func _hold_phone(delta: float, me: Body) -> void:
 	p.aside = 0.0
 	var at := me.at()
 	p.tell(delta, Vector2(at.x, at.z), lookout.marks, _way)
+
+
+func _hops(me: Body) -> bool:
+	return cars.rows.has(me.ride) and me.spot == 0 and me.mode == Body.Mode.RIDE and String(Cars.Models.row(cars.rows[me.ride].model).kind) in Cars.Bike.HOPS
 
 
 ## The cameras that have us and the crew's cams, and our plate.
@@ -979,7 +999,7 @@ func _stir() -> void:
 				sea.stir(at, 1.3, clampf(0.15 + v * 0.3, 0.0, 0.9))
 	for id: int in cars.about:
 		var r: Cars.Row = cars.rows[id]
-		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0:
+		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0 and not Cars.Models.boat(r.model):      # those make waves of their own
 			sea.stir(r.at, 4.2, clampf(0.25 + r.vel.length() * 0.1, 0.0, 1.0))
 
 
@@ -987,7 +1007,7 @@ func _stir() -> void:
 func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
 	People.Person.rain = weather.values.rain
 	var eye := get_viewport().get_camera_3d().position
-	if riding:
+	if riding and not Cars.Models.boat((cars.rows[me.ride] as Cars.Row).model):
 		var r: Cars.Row = cars.rows[me.ride]
 		var shape: Dictionary = Cars.Models.row(r.model).shape
 		var size := Vector3(float(shape.width), float(shape.height), float(shape.back) - float(shape.nose))
@@ -1041,7 +1061,7 @@ func _converse(me: Body) -> void:
 		var tick := players.view_tick()
 		var dir := Vector3(-sin(controls.yaw), 0, -cos(controls.yaw))
 		for id: int in people.shown:
-			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id):
+			if not Players.is_city(id) or Police.Officer.is_one(id) or not Game.people.has(id) or combat.is_down(id) or encounters != null and encounters.casts(id):
 				continue
 			var p := Game.people.position(id, tick)
 			var to := Vector3(p[0], p[1], p[2]) - at
@@ -1064,6 +1084,16 @@ func _converse(me: Body) -> void:
 				Net.calls.send(&"window_say", String(police.window[0][i]), 0 if not Net.is_host() else Net.my_peer())
 				police.window = []
 				break
+	_answers = encounters.offers(me, players.view_tick(), minds.money) if encounters != null and _talk == 0 and not Controls.phone and (police == null or police.window.is_empty()) and not Controls.held("social") else []
+	if not _answers.is_empty():        # somebody wants something from us
+		controls.talking = true
+		_near = 0
+		for i in _answers.size():
+			if Controls.hit("say_%d" % (i + 1)):
+				encounters.answer(_answers[i])
+				_answers = []
+				break
+		return
 	controls.offering = _talk != 0 and _may_hire()
 	if _near == 0:
 		return
@@ -1145,6 +1175,15 @@ func _address(me: Body) -> bool:
 				controls.nod([1, 4, 0, 2][i])
 				break
 	return true
+
+
+func _other_prompts(list: Array, me: Body) -> void:
+	var g := me.arms.row()
+	for a: Array in [["social", "TALK TO SOMEBODY", social != null], ["stash", "POCKETS", pockets != null], ["outer", "JACKET OFF OR ON", clothes.place(me) == Clothes.Place.NONE and gun_store.store(me.at()) == null], ["drop", "PUT IT DOWN", me.holds != 0 or me.arms.cur != 0],
+			["lamp", "FLASHLIGHT", me.arms.armed() and (bool(g.get("light", false)) or bool(g.get("laser", false)))], ["select", "SINGLE OR AUTO", me.arms.armed() and String(g.get("mode", "")) == "auto"],
+			["call_car", "CALL YOUR CAR", true], ["hud", "MORE OR LESS ON SCREEN", true]]:
+		if bool(a[2]):
+			list.append({"act": a[0], "text": a[1], "hold": a[0] == "social", "at": Vector2.INF})
 
 
 func _address_prompts(list: Array) -> void:
@@ -1291,7 +1330,7 @@ func _choose(me: Body) -> void:
 			controls.slot = 0          # dropped or lost
 	_had = have
 	for i in range(1, Arms.SLOTS):
-		if _talk == 0 and not (social != null and Controls.held("social")) and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
+		if _talk == 0 and _answers.is_empty() and not (social != null and Controls.held("social")) and _board().is_empty() and (vault == null or vault.more().size() < i) and Controls.hit("slot_%d" % i) and have[i] != "":
 			controls.slot = i
 	if Controls.hit("holster") and cars.mine() == null:      # at the wheel that key is the GPS
 		controls.slot = 0
@@ -1398,6 +1437,13 @@ func _fare_prompts(list: Array, me: Body) -> void:
 		add.call("enter", "GET OUT")
 
 
+## Beside the head of somebody, on screen.
+func _over(id: int) -> Vector2:
+	var p := Game.people.position(id, players.view_tick())
+	var at := world.from_world(p[0], p[1] + 1.2, p[2])
+	return cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
+
+
 func _stand_prompts(list: Array) -> void:
 	var over := world.from_world(_stand.front().x, _stand.at.y + (1.15 if _stand.prop >= 0 else 0.5), _stand.front().z)
 	var at := cam.unproject_position(over) if not cam.is_position_behind(over) else Vector2.INF
@@ -1423,6 +1469,10 @@ func _tell_story(delta: float, me: Body) -> void:
 		people.mates.clear()
 		if int(story.me.get("car", 0)) != 0:
 			people.mates[int(story.me.car)] = int(story.me.ike)
+		if encounters != null:
+			for n: int in encounters.shows:
+				if int(encounters.shows[n].car) != 0:
+					people.mates[int(encounters.shows[n].car)] = int(encounters.shows[n].rider)
 		if g != Vector3.INF and not busy:
 			var p := world.from_world(g.x, g.y + 1.2, g.z)
 			if not cam.is_position_behind(p):
@@ -1456,8 +1506,9 @@ func _doing(me: Body) -> Dictionary:
 	add.call("talk", _talk != 0 and not Runs.is_one(_talk) and not Cast.is_one(_talk))
 	add.call("story", story != null and bool(story.me.get("talk", false)))
 	var two := r != null and Cars.Models.bike(r.model)
-	add.call("drive", r != null and r.car != null and not two and not r.car.manual() and _seated > 0.0)
-	add.call("street", r != null and not two and town != null and r.car != null and _seated > 25.0 and r.vel.length() > 4.0)
+	var wet := r != null and Cars.Models.boat(r.model)
+	add.call("drive", r != null and r.car != null and not two and not wet and not r.car.manual() and _seated > 0.0)
+	add.call("street", r != null and not two and not wet and town != null and r.car != null and _seated > 25.0 and r.vel.length() > 4.0)
 	add.call("bike", two and r.car != null and _seated > 0.0)
 	add.call("bike_lean", two and r.car != null and _seated > 14.0 and r.vel.length() > 6.0)
 	add.call("pedal", two and r.car != null and _seated > 8.0 and Cars.Models.pedal(r.model) and not (r.car as Cars.Bike).row.shape.has("stand"))
@@ -1549,7 +1600,7 @@ func _pick_from_board(me: Body) -> void:
 		pockets.show()
 	if Controls.hit("stash") and me.mode == Body.Mode.RIDE and me.way_t >= 1.0:
 		life.ask("stash")
-	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and Controls.hit("say_1"):
+	if me.mode == Body.Mode.RIDE and cars.mine() != null and Life.trouble(cars.mine()) != "" and Controls.held("wheel") and (Controls.hit("say_1") or Controls.pad and Controls.hit("feed_big")):
 		life.ask("help")
 		return
 	if _talk != 0 or social != null and Controls.held("social") or police != null and not police.window.is_empty():
@@ -1724,6 +1775,8 @@ func _tell_car(delta: float, me: Body) -> void:
 			var p := world.from_world(g.x, g.y, g.z)
 			if where == Clothes.Place.SHOP or not cam.is_position_behind(p):
 				list.append({"act": "outer", "text": ["", "CHANGE CLOTHES", "CHANGE CLOTHES", "TRY SOMETHING ON"][where], "hold": false, "at": cam.unproject_position(p) if where != Clothes.Place.SHOP else Vector2.INF})
+	if controls.wheel and _whom == 0:      # what else there is, while it is held
+		_other_prompts(list, me)
 	if not _board().is_empty() and _talk == 0:
 		var board := _board()
 		list.append({"act": "", "text": String(board.title), "hold": false, "at": Vector2.INF})
@@ -1751,24 +1804,25 @@ func _tell_car(delta: float, me: Body) -> void:
 		if lock[0] != "" and me.way_t >= 1.0:
 			list.append({"act": "use", "text": lock[0], "hold": true, "fill": me.wire, "at": Vector2.INF})
 		var bike := Cars.Models.bike(r.model)
+		var boat := Cars.Models.boat(r.model)
 		if not c.drivetrain.running and not c.drivetrain.no_start and _seated > 2.0 and r.sec & Lock.COLD == 0:
 			add.call("engine", "START THE ENGINE")
 		var hook := cars.towing.seat_word(r)
 		if hook == "HITCH" or hook != "" and Controls.held("wheel"):
 			add.call("unhitch", hook)
-		if weather.gloomy and c.light_mode == 0:
+		if weather.gloomy and c.light_mode == 0 and not (boat and Cars.Models.pedal(r.model)):
 			add.call("lights", "HEADLIGHTS")
 		if Controls.held("wheel"):         # everything this car has
 			for a: Array in [["lights", "LIGHTS"], ["signal_left", "LEFT SIGNAL"], ["signal_right", "RIGHT SIGNAL"], ["hazards", "HAZARDS"], ["horn", "HORN"], ["engine", "ENGINE"], ["window", "WINDOW"], ["handbrake", "HANDBRAKE"], ["gps", "GPS"], ["radio", "RADIO"], ["view", "VIEW"], ["look_back", "LOOK BACK"]] + ([["plates", "PLATES"]] if me.gear & Theft.Gear.FLIPPER != 0 and Life.flips(r) else []) + ([["lean_back", "WEIGHT BACK"], ["lean_forward", "WEIGHT FORWARD"], ["hop", "HOP"]] if bike else []):
-				if bike and a[0] == "window" or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
+				if (bike or boat) and a[0] == "window" or boat and (a[0] in ["signal_left", "signal_right", "hazards", "handbrake"] or a[0] in ["lights", "horn"] and Cars.Models.pedal(r.model)) or a[0] == "radio" and not CarRadio.has(r.model) or a[0] == "hop" and not String(Cars.Models.row(r.model).kind) in Cars.Bike.HOPS or a[0] == "engine" and c.drivetrain.no_start:
 					continue
 				add.call(a[0], a[1] if not bike or a[0] != "handbrake" else "REAR BRAKE")
 			if Cars.Models.row(r.model).shape.has("police"):
 				add.call("siren", "LIGHTS AND SIREN")
-			if not c.manual() and not bike:
+			if not c.manual() and not bike and not boat:
 				add.call("gear_up", "LEVER UP")
 				add.call("gear_down", "LEVER DOWN")
-			if life != null and not bike:
+			if life != null and not bike and not boat:
 				add.call("stash", "GLOVEBOX")
 			if Life.trouble(r) != "":
 				add.call("say_1", "CALL ROADSIDE HELP, $60")
@@ -1784,6 +1838,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		_fare_prompts(list, me)
 	if _stand != null:
 		_stand_prompts(list)
+	for i in _answers.size():
+		list.append({"act": "say_%d" % (i + 1), "text": _answers[i][2], "hold": false, "at": _over(int(_answers[i][3])) if not controls.riding else Vector2.INF})
 	_holdup_prompts(list)
 	var more: Array = vault.more() if vault != null else []
 	if more.is_empty() and rounds != null:
@@ -1803,7 +1859,7 @@ func _tell_car(delta: float, me: Body) -> void:
 	car_hud.beside = hud.small.rect().end.x
 	car_hud.tell(delta, r, fleet.first, weather.gloomy, weather.snow_line < me.at().y + 40.0)
 	dash_sounds.tell(delta, r.id if r != null and r.car != null else 0, r.model if r != null else "", car_hud.dash.reads)
-	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) else 0, car_hud)
+	fleet.cluster(r.id if r != null and fleet.first and not Cars.Models.bike(r.model) and not Cars.Models.pedal(r.model) else 0, car_hud)
 	hud.cargo.tell(r.id if r != null else 0, r.model if r != null else "")
 
 
@@ -1814,7 +1870,7 @@ func _tell_radio(delta: float, me: Body) -> void:
 	if r != null and r.car != null and CarRadio.has(r.model):
 		var drives := cars.mine() == r
 		current = car_hud.dash.reads.on if drives else r.look[16] & Cars.F.RUNNING != 0
-		var pressed := Controls.hit("radio") or Controls.pad and Controls.held("wheel") and Controls.hit("view")
+		var pressed := Controls.hit("radio")
 		if pressed and life != null and current and not hud.big.visible and (drives or not me.arms.armed()):
 			var to := CarRadio.after(r)
 			r.life.r = to                  # ours at once, the host's word follows
@@ -1830,18 +1886,21 @@ func _tell_map(delta: float, me: Body) -> void:
 	if Controls.hit("hud"):
 		hud.next()
 	var at := me.at()
-	var quick := controls.riding and cars.mine() != null and not hud.big.visible and (Controls.hit("gps") or Controls.pad and Controls.held("wheel") and Controls.hit("map"))
+	var quick := controls.riding and cars.mine() != null and not hud.big.visible and Controls.hit("gps")
 	if quick:
 		_quick(at)
 	elif Controls.hit("map"):
 		if hud.big.visible:
 			hud.big.shut()
+			if Controls.pad:           # MENU twice: the map, then the menu
+				hud.pause.open()
 		else:
 			hud.big.open(Vector2(at.x, at.z))
 	controls.mapping = hud.big.visible
 	if phone != null:
 		lookout.cab = phone.apps.curbline.cab
 	lookout.firms = firms
+	lookout.encounters = encounters
 	if lookout.update(delta, me, _eye()):
 		var line := PackedVector2Array()
 		for p in lookout.way:
@@ -1881,7 +1940,7 @@ func _guide(r: Cars.Row, me: Body) -> void:
 	small.night = weather.gloomy
 	small.left = lookout.left if lookout.way.size() > 1 else 0.0
 	small.takes = lookout.guide.takes(lookout.left) if small.left > 0.0 else 0.0
-	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) else 0.0
+	small.limit = lookout.limit if r != null and not Cars.Models.pedal(r.model) and not Cars.Models.boat(r.model) else 0.0
 	small.next = lookout.guide.next(lookout.left) if r != null and small.left > 0.0 and bool(Settings.value("map/turns")) else {}
 	small.needed = small.left > 0.0 or police != null and int(police.me.get("heat", 0)) > 0 or hud.big.visible
 	if small.device == "" or small.left <= 0.0:
@@ -1945,6 +2004,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed(&"ui_cancel"):
 		if hud.big.visible:
 			hud.big.shut()
+		elif e is InputEventJoypadButton:      # B is for crouching
+			pass
 		else:
 			hud.pause.open()
 			get_viewport().set_input_as_handled()

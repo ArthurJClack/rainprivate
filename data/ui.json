@@ -1,6 +1,8 @@
 {
 	"_schema": "What the game's words look like on screen (src/ui/symbols.gd). prompts: [pattern, label, icon]: the first pattern that fits the text of a button prompt (* = anything) gives its short label; no row: the text itself, up to the first full stop, colon or comma. In a label {n} is the first number in the text with its $ or %, {1} what the first * stood for. icon: drawn in place of a button when there is none to press. notices: [pattern, icon, tone, label]: a line the game says to us becomes a symbol; tone good, bad or plain; label as above, usually only a number. No row: the words themselves. events: the same for things reported by a name: [icon, tone, the words for the pause menu, big]. learned: prompts that stop showing once their button was pressed this often while they were up; holding the wheel button shows them again.",
 	"prompts": [
+		["GIVE IT BACK, $*", "Give Back {n}"], ["HAND OVER $*", "Hand Over {n}"], ["GIVE $*", "Give {n}"], ["BET $*", "Bet {n}"], ["$* FOR A CAB", "Cab {n}"], ["BUY IT FOR $*", "Buy {n}"], ["TELL ME ABOUT IT", "Listen"], ["CALL AN AMBULANCE", "Call Ambulance"], ["OPEN THE BOX FIRST", "Open It First"],
+		["TALK TO SOMEBODY", "Talk"], ["JACKET OFF OR ON", "Jacket"], ["PUT IT DOWN", "Drop"], ["SINGLE OR AUTO", "Fire Mode"], ["CALL YOUR CAR", "Call Car"], ["MORE OR LESS ON SCREEN", "HUD"],
 		["LOAD IT UP", "Load"],
 		["LOADING IT", "", "tow"],
 		["UNHITCH IT", "Unhitch"],
@@ -173,6 +175,7 @@
 		["YOUR WARDROBE IS FULL", "shirt", "bad"],
 		["THAT IS OVER YOUR LIMIT*", "bank", "bad"],
 		["THAT IS $*", "cash_bad", "bad", "{n}"],
+		["NOT ENOUGH ON YOU", "cash_bad", "bad"], ["NOTHING IN THE BOX BUT A BRICK", "box", "bad"],
 		["THAT'S $*. YOU HAVE*", "cash_bad", "bad", "{n}"],
 		["THAT'S $*", "cash", "plain", "{n}"],
 		["THAT DOESN'T FIT*", "box", "bad"],

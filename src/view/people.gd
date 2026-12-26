@@ -126,7 +126,7 @@ func _cars_about(cam: Camera3D) -> void:
 	if fleet == null or cam == null or not shown.values().any(func(p: Person) -> bool: return p.doll != null):
 		return
 	for r: Cars.Row in fleet.cars.near_:
-		if Cars.Models.bike(r.model) or r.at.distance_squared_to(cam.position + Vector3(world.offset_x, 0, world.offset_z)) > 3600.0:
+		if Cars.Models.open(r.model) or r.at.distance_squared_to(cam.position + Vector3(world.offset_x, 0, world.offset_z)) > 3600.0:
 			continue
 		var xf := fleet.drawn(r.id)
 		if xf.basis.y.y > 0.5:

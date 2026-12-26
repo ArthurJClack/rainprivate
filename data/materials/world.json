@@ -52,5 +52,6 @@
 	"p_papers": {"set": "prints", "layer": 3, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_signs": {"set": "prints", "layer": 4, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_screens": {"set": "prints", "layer": 5, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
-	"p_letters": {"set": "prints", "layer": 6, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2}
+	"p_letters": {"set": "prints", "layer": 6, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
+	"poured": {"set": "roads", "layer": 5, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5}
 }

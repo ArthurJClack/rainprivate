@@ -10,6 +10,8 @@ const VFont := preload("res://src/ui/vfont.gd")
 const Chart := preload("res://src/ui/chart.gd")
 const Sheet := preload("res://src/ui/map_sheet.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Controls := preload("res://src/view/controls.gd")
+const Prompts := preload("res://src/ui/prompts.gd")
 const WIDE := 250.0
 const TALL := 500.0
 const ICONS := 124.0               # where the apps begin, and from one row to the next
@@ -34,6 +36,7 @@ var plain: Font
 var bold := FontVariation.new()
 var _map := Control.new()
 var _over := Control.new()
+var _wave := 0.0                   # s into one ring of a phone
 var _slide := 0.0                  # units the rows have gone up
 var _goal := 0.0
 var _of := ""                      # the page `_slide` belongs to
@@ -84,7 +87,11 @@ func step(delta: float) -> bool:
 		_slide = _goal
 	if was != _slide:
 		queue_redraw()
-	return was != _slide or has_map
+	var rings: bool = shell.app != "" and (shell.page.get("rows", []) as Array).any(func(r: Dictionary) -> bool: return bool(r.get("rings", false)))
+	if rings:
+		_wave = fmod(_wave + delta, 1.6)
+		queue_redraw()
+	return was != _slide or has_map or rings
 
 
 func _from() -> float:
@@ -166,11 +173,23 @@ func tall(r: Dictionary) -> float:
 		"line": return 40.0 if String(r.sub) != "" else 31.0
 		"head": return 24.0
 		"big": return 34.0 + (18.0 if String(r.sub) != "" else 0.0)
+		"caller": return 176.0
 		"words": return _lines(r.text, plain, _px(12.0), WIDE - EDGE * 2.0).size() * 16.0 + 6.0
 		"button": return 31.0
 		"bubble": return _lines(r.text, plain, _px(12.5), 172.0).size() * 16.0 + 12.0
 		"post": return _lines(r.text, plain, _px(12.5), WIDE - EDGE * 2.0 - 16.0).size() * 16.0 + (42.0 if String(r.foot) != "" else 28.0)
 	return 20.0
+
+
+## "Noor Holm" -> "NH"; a number stays one.
+static func _letters(name_: String) -> String:
+	if name_.is_valid_int():
+		return name_.left(3)
+	var out := ""
+	for w in name_.split(" ", false):
+		if out.length() < 2:
+			out += w.left(1).to_upper()
+	return out
 
 
 func _row(r: Dictionary, y: float, hot: bool) -> void:
@@ -197,6 +216,16 @@ func _row(r: Dictionary, y: float, hot: bool) -> void:
 			_text(String(r.text), WIDE * 0.5, y + 18.0, 22.0 if String(r.text).length() < 17 else 15.0, INK, bold, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
 			var sub := String(r.sub)
 			_text(sub, WIDE * 0.5, y + 40.0, 11.5 if plain.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11.5)).x < w * k else 9.5, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
+		"caller":
+			var mid := Vector2(WIDE * 0.5, y + 70.0)
+			if bool(r.rings):
+				for i in 3:
+					var far := fmod(_wave / 1.6 + i / 3.0, 1.0)
+					draw_arc(mid * k, (36.0 + 34.0 * far) * k, 0.0, TAU, 48, Color(accent().lightened(0.25), 0.5 * (1.0 - far)), 2.0 * k, true)
+			draw_circle(mid * k, 36.0 * k, accent().darkened(0.1), true, -1.0, true)
+			_text(_letters(String(r.text)), mid.x, mid.y, 26.0 if _letters(String(r.text)).length() < 3 else 19.0, INK, bold, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(String(r.text), mid.x, y + 134.0, 20.0 if String(r.text).length() < 17 else 15.0, INK, bold, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(String(r.sub), mid.x, y + 156.0, 12.0, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
 		"words":
 			var n := 0
 			for t in _lines(r.text, plain, _px(12.0), w):
@@ -204,7 +233,8 @@ func _row(r: Dictionary, y: float, hot: bool) -> void:
 				n += 1
 		"button":
 			var off := bool(r.off)
-			_box(Rect2(EDGE, y, w, h), accent() if hot else accent().lerp(CARD, 0.72 if not off else 1.0))
+			var fill := accent() if not bool(r.get("ends", false)) else Color(0.78, 0.13, 0.11)
+			_box(Rect2(EDGE, y, w, h), fill if hot else fill.lerp(CARD, 0.72 if not off else 1.0))
 			_text(String(r.text), WIDE * 0.5, y + h * 0.5, 13.0, INK if not off else DIM.darkened(0.3), bold, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
 		"bubble":
 			var list := _lines(r.text, plain, _px(12.5), 172.0)
@@ -339,7 +369,7 @@ func _paper() -> void:
 	_text(String(shell.typing.hint), 20.0, 138.0, 12.0, DIM, bold, WIDE - 40.0)
 	for i in list.size():
 		_text(list[i], 20.0, 162.0 + i * 17.0, 13.0, INK)
-	_text("ENTER sends, ESC doesn't", WIDE * 0.5, 120.0 + h - 14.0, 10.5, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
+	_text("ENTER sends, ESC doesn't" if not Controls.pad else "%s sends   up, down: letter   right: next" % ("cross" if Prompts._sony else "A"), WIDE * 0.5, 120.0 + h - 14.0, 10.5, DIM, null, -1.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_marks() -> void:

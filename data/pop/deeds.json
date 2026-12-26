@@ -3,6 +3,8 @@
 	"met": {"grave": 0, "like": 0.08, "days": 3, "loud": 0, "scare": 0},
 	"chat": {"grave": 0, "like": 0.16, "days": 4, "loud": 0, "scare": 0},
 	"favor": {"grave": 0, "like": 0.4, "days": 6, "loud": 0, "scare": 0},
+	"rescue": {"grave": 0, "like": 0.3, "days": 5, "loud": 12, "scare": 0},
+	"kept": {"grave": 1, "like": -0.7, "days": 6, "loud": 0, "scare": 0},
 	"bailed": {"grave": 0, "like": 0.9, "days": 14, "loud": 0, "scare": 0},
 	"breakout": {"grave": 3, "like": -0.3, "days": 5, "loud": 14, "scare": 0},
 	"pet": {"grave": 0, "like": 0.2, "days": 5, "loud": 0, "scare": 0},

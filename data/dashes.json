@@ -720,5 +720,41 @@
 		{"k": "lamps", "at": [312, 107], "list": ["engine", "flat", "trunk", "trailer"], "step": [11, 0], "s": 3.6},
 		{"k": "knob", "at": [31, 98], "r": 8, "turn": -40},
 		{"k": "knob", "at": [389, 98], "r": 8, "turn": 30}
+	]},
+	"sculpin": {"size": [140, 46], "glow": "ffffff", "gps": "none", "glows": 0.1, "parts": [
+		{"k": "panel", "at": [0, 26], "size": [140, 15], "r": 5, "skin": "wood", "c": "8a5a30"},
+		{"k": "panel", "at": [56, 10], "size": [28, 28], "r": 14, "skin": "chrome", "c": "ffffff"},
+		{"k": "panel", "at": [59, 13], "size": [22, 22], "r": 11, "skin": "flat", "c": "1a2430"},
+		{"k": "figure", "of": "speed", "at": [70, 26], "h": 8, "c": "f0e8d0"},
+		{"k": "lamps", "at": [106, 33], "list": ["bilge"], "s": 4.5}
+	]},
+	"mudhen": {"size": [248, 96], "glow": "ffe6a0", "gps": "moto", "parts": [
+		{"k": "panel", "at": [0, 18], "size": [248, 78], "r": [8, 8, 0, 0], "skin": "metal", "c": "7c8482"},
+		{"k": "screws", "at": [[8, 26], [240, 26], [8, 88], [240, 88]], "r": 2.4},
+		{"k": "dial", "of": "speed", "at": [64, 58], "r": 32, "max": 50, "by": 10, "sub": 2, "rim": "chrome", "h": 6.4, "text": "MPH", "where": [0, 16]},
+		{"k": "dial", "of": "revs", "at": [140, 58], "r": 27, "max": 7000, "by": 1000, "num": 1000, "rim": "chrome", "h": 5.6, "text": "X1000", "where": [0, 13]},
+		{"k": "dial", "of": "fuel", "at": [200, 46], "r": 16, "a": [-60, 60], "by": 0.5, "sub": 2, "figures": false, "low": 0.12, "icon": [0, 6], "rim": "chrome"},
+		{"k": "lamps", "at": [184, 78], "list": ["bilge", "engine", "low"], "step": [15, 0], "s": 4.2}
+	]},
+	"kittiwake": {"size": [326, 100], "glow": "9fd8ff", "gps": "clip", "parts": [
+		{"k": "panel", "at": [0, 22], "size": [326, 78], "r": [30, 30, 0, 0], "arch": 8, "skin": "leather", "c": "e0d8c4"},
+		{"k": "panel", "at": [16, 28], "size": [294, 68], "r": [24, 24, 8, 8], "arch": 5, "skin": "carbon", "c": "20242a"},
+		{"k": "dial", "of": "speed", "at": [114, 62], "r": 30, "max": 60, "by": 10, "sub": 2, "rim": "chrome", "face": "f4f2ea", "ink": "22262c", "dark_ink": true, "needle": "c22018", "h": 6.4, "text": "MPH", "where": [0, 15]},
+		{"k": "dial", "of": "revs", "at": [204, 62], "r": 30, "max": 7000, "by": 1000, "num": 1000, "rim": "chrome", "face": "f4f2ea", "ink": "22262c", "dark_ink": true, "needle": "c22018", "h": 6.2, "text": "X1000", "where": [0, 15]},
+		{"k": "dial", "of": "fuel", "at": [50, 66], "r": 17, "a": [-60, 60], "by": 0.5, "sub": 2, "figures": false, "low": 0.12, "icon": [0, 7], "rim": "chrome", "face": "f4f2ea", "ink": "22262c", "dark_ink": true, "needle": "c22018"},
+		{"k": "dial", "of": "volts", "at": [270, 66], "r": 17, "a": [-60, 60], "by": 0.5, "sub": 2, "figures": false, "rim": "chrome", "face": "f4f2ea", "ink": "22262c", "dark_ink": true, "needle": "c22018"},
+		{"k": "lamps", "at": [159, 46], "list": ["bilge", "engine", "low"], "step": [0, 14], "s": 4.2}
+	]},
+	"nocturne": {"size": [404, 104], "glow": "ff3a22", "gps": "tablet", "sweep": true, "parts": [
+		{"k": "panel", "at": [0, 24], "size": [404, 80], "r": [12, 12, 0, 0], "slant": 14, "skin": "carbon", "c": "15171a"},
+		{"k": "panel", "at": [14, 30], "size": [130, 68], "r": 5, "skin": "screen", "c": "05080a"},
+		{"k": "seven", "of": "speed", "at": [104, 62], "h": 30, "n": 3},
+		{"k": "label", "text": "MPH", "at": [124, 70], "h": 6},
+		{"k": "cells", "of": "fuel", "at": [26, 80], "size": [104, 7], "n": 16, "low": 0.12},
+		{"k": "dial", "of": "revs", "at": [184, 64], "r": 27, "max": 7000, "by": 1000, "num": 1000, "rim": "black", "h": 5.2, "text": "L", "where": [0, 13]},
+		{"k": "dial", "of": "revs", "at": [246, 64], "r": 27, "max": 7000, "by": 1000, "num": 1000, "rim": "black", "h": 5.2, "text": "C", "where": [0, 13]},
+		{"k": "dial", "of": "revs", "at": [308, 64], "r": 27, "max": 7000, "by": 1000, "num": 1000, "rim": "black", "h": 5.2, "text": "R", "where": [0, 13]},
+		{"k": "rockers", "at": [344, 40], "size": [15, 13], "list": ["low", "bilge", ""]},
+		{"k": "lamps", "at": [352, 74], "list": ["bilge", "engine", "fuel"], "step": [14, 0], "s": 4.2}
 	]}
 }

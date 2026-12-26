@@ -87,12 +87,22 @@ static func big(text: String, sub: String = "") -> Dictionary:
 	return {"t": "big", "text": text, "sub": sub}
 
 
+## Who we talk to, on the page of a call. rings: nobody has picked up yet.
+static func caller(text: String, sub: String, rings: bool) -> Dictionary:
+	return {"t": "caller", "text": text, "sub": sub, "rings": rings}
+
+
 static func words(text: String) -> Dictionary:
 	return {"t": "words", "text": text}
 
 
 static func button(text: String, go: Array, off: bool = false) -> Dictionary:
 	return {"t": "button", "text": text, "go": go if not off else [], "off": off}
+
+
+## A button that ends something.
+static func end(text: String, go: Array) -> Dictionary:
+	return button(text, go).merged({"ends": true})
 
 
 static func bubble(text: String, mine: bool) -> Dictionary:

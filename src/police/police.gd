@@ -303,6 +303,8 @@ func _take(c: Case, wait: float) -> void:
 
 ## Somebody did something: did one of ours see it? Heard it, at least?
 func _done(what: String, by: int, at: Vector3, case: int, loud: float) -> void:
+	if float(Memory.deed(what).grave) < 1.0:
+		return
 	var b := _body(by)
 	if b == null or Officer.is_one(minds.victim):      # one of their own: _hit() has that
 		return

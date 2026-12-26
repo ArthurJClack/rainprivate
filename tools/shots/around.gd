@@ -24,6 +24,16 @@ const SHOTS := {
 	"around_curb": [12.5, Vector3(281, 30.2, -96), Vector3(280.5, 32.0, -98), Vector3(283.4, 31, -86)],
 	"around_hump": [12.5, Vector3(100, 17.3, -696), Vector3(101.5, 19.0, -697), Vector3(110.5, 17.2, -700.5)],
 	"around_rain": [12.5, Vector3(182, 11.4, -2700), Vector3(181, 13.8, -2694), Vector3(177.5, 11.6, -2740)],
+	"around_walk": [12.5, Vector3(-57, 5.2, -905), Vector3(-61.6, 6.75, -900), Vector3(-62.0, 5.2, -911)],
+	"around_corner": [12.5, Vector3(-57, 5.2, -935), Vector3(-61.4, 7.9, -947.5), Vector3(-64.6, 5.0, -957)],
+	"around_slabs": [12.5, Vector3(74, 14.9, -1081), Vector3(78, 16.6, -1086.5), Vector3(100, 16.0, -1089)],
+	"around_gutter": [12.5, Vector3(-57, 5.2, -880), Vector3(-66.5, 6.6, -883), Vector3(-64.6, 5.0, -893)],
+	"around_drain": [12.5, Vector3(-57, 5.2, -890), Vector3(-66.8, 6.5, -944.2), Vector3(-64.0, 5.0, -947.2)],
+	"around_drain2": [12.5, Vector3(-57, 5.2, -890), Vector3(-73.2, 6.5, -944.2), Vector3(-76.0, 5.0, -947.2)],
+	"around_ramp": [12.5, Vector3(-57, 5.2, -935), Vector3(-66.8, 6.7, -956.8), Vector3(-63.2, 5.0, -953.4)],
+	"around_roots": [12.5, Vector3(909, 34.3, 60), Vector3(906.4, 34.75, 45), Vector3(907.2, 34.2, 50)],
+	"around_brick": [12.5, Vector3(-57, 5.2, -905), Vector3(-62.4, 6.5, -887), Vector3(-63.0, 5.1, -890)],
+	"around_lane": [12.5, Vector3(-57, 5.2, -890), Vector3(-68, 7.4, -880), Vector3(-69, 5.0, -900)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 
