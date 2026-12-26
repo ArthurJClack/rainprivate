@@ -28,6 +28,7 @@ var _sea: MeshInstance3D
 var _hills: MeshInstance3D
 var _dome: MeshInstance3D
 var _clouds: ShaderMaterial
+var under := 0.0                   # 1 in a storm drain
 var _drift := Vector2.ZERO
 var _due := 0.0
 var _plain: Weather = null         # a day or a night without weather, for flying about
@@ -151,6 +152,14 @@ static func _at_sun(y: float) -> Array:
 	return [(a[1] as Color).lerp(b[1], k), (a[2] as Color).lerp(b[2], k), (a[3] as Color).lerp(b[3], k), lerpf(a[4], b[4], k)]
 
 
+## In a storm drain (k = 1) nothing of the sky is left: src/view/sewer_view.gd.
+func shut(k: float) -> void:
+	if k != under:
+		under = k
+		_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG if k < 0.5 else Environment.REFLECTION_SOURCE_DISABLED
+		_due = 0.0
+
+
 func _paint(w: Weather) -> void:
 	var cloud: float = w.values.cloud
 	var rain: float = w.values.rain
@@ -170,6 +179,7 @@ func _paint(w: Weather) -> void:
 	if _sun.basis.z.angle_to(aim.z) > SUN_STEP:
 		_sun.basis = aim
 	_sun.light_energy = float(c[3]) * (1.0 - 0.86 * closed) * (1.0 - 0.9 * fog)
+	_sun.light_energy *= 1.0 - under
 	_sun.light_color = c[2]
 	_sun.shadow_enabled = _sun.light_energy > 0.03
 	_sun.shadow_opacity = 1.0 - 0.35 * closed
@@ -184,7 +194,7 @@ func _paint(w: Weather) -> void:
 	_env.fog_sky_affect = smoothstep(0.3, 0.95, fog)
 	# The glow of the city keeps unlit walls readable at night.
 	_env.ambient_light_sky_contribution = day
-	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day)      # a gray sky lights every side
+	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day) * lerpf(1.0, 0.075, under)      # a gray sky lights every side
 	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.35 * closed, day) * float(Settings.value("video/brightness"))
 	Mats.set_night(1.0 - smoothstep(0.12, 0.8, w.bright))
 	Mats.set_hour(w.hour())

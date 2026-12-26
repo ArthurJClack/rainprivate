@@ -122,7 +122,8 @@ func bake() -> void:
 		src.places.blocks.append([snappedf(float(t[0]), 0.01), snappedf(float(t[2]), 0.01), 0.25])
 		_street_tree(t)
 	for l: Dictionary in src.ladders:
-		_ladder(l)
+		if not l.has("lid"):          # those are down there: src/view/sewer_view.gd
+			_ladder(l)
 	src.places.ladders = src.ladders
 	var scenes := Scenes.new(src)
 	scenes.run(_dressed)
