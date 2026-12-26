@@ -391,6 +391,7 @@ func _ready() -> void:
 		eyes.cameras = cameras
 		world.add_child(eyes)
 	rain.world = world
+	rain.fleet = fleet
 	world.add_child(rain)
 	rooms.world = world
 	world.add_child(rooms)

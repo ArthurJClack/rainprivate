@@ -5,6 +5,7 @@ render_mode cull_disabled;
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
 
+global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying vec3 wp;
 uniform float sway = 1.0;
@@ -29,6 +30,10 @@ void vertex() {
 	VERTEX.xz += vec2(sin(TIME * 1.1 + seed * 6.28), cos(TIME * 0.9 + seed * 9.0)) * k * k * sway * (4.0 + wind * 0.55);
 	// In a storm the crowns lean away from it and whip.
 	VERTEX.xz += air.xy * k * k * sway * wind * (0.10 + 0.05 * sin(TIME * 2.9 + seed * 17.0) + 0.03 * sin(TIME * 6.1 + seed * 5.0 + VERTEX.y * 0.6));
+	if (UV.x > 0.5 && air.w > 0.05) {   // every drop that hits a spray makes it nod
+		float t = TIME * 2.6 + seed * 31.0 + dot(leaf_at, vec3(3.1, 5.3, 4.7));
+		VERTEX.y -= pow(max(1.0 - fract(t) * 1.6, 0.0), 2.0) * abs(sin(fract(t) * 19.0)) * 0.035 * air.w * step(0.45, h21(vec2(floor(t), seed)));
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -87,8 +92,11 @@ void fragment() {
 	}
 	ALBEDO = own * shade * mix(1.0, 0.55 + 0.95 * tuft, card ? 0.0 : green) * mix(vec3(0.75, 0.85, 0.8), vec3(1.35, 1.15, 0.85), seed);
 	ALBEDO = mix(ALBEDO, SNOW, step(-0.5, indoors) * snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.15;
+	// Wet leaves are darker and have a shine to them, wet bark is nearly black.
+	float wet = wetness * smoothstep(-0.6, 0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + 0.3);
+	ALBEDO *= 1.0 - wet * mix(0.45, 0.20, max(green, float(card)));
+	ROUGHNESS = mix(0.95, 0.42 + 0.3 * tuft, wet * max(green, float(card)));
+	SPECULAR = mix(0.15, 0.32, wet);
 	if (!FRONT_FACING && !card) {
 		NORMAL = -NORMAL;
 	}

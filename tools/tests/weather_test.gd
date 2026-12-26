@@ -138,7 +138,7 @@ func _sun() -> void:
 	for n: String in loops:
 		var b: PackedByteArray = loops[n]
 		seams = seams and absi(b.decode_s16(0) - b.decode_s16(b.size() - 2)) < 14000
-	check(loops.size() == 3 and seams, "three loops that join up, made in %d ms" % (Time.get_ticks_msec() - t0))
+	check(loops.size() == RainSound.LOOPS.size() and seams, "loops that join up, made in %d ms" % (Time.get_ticks_msec() - t0))
 	note("sounds made in %d ms" % (Time.get_ticks_msec() - t0))
 	var noon := Weather.sun_at(13.0)
 	check(noon.y > 0.6 and noon.z > 0.5 and absf(noon.x) < 0.01, "at noon it stands in the south")
@@ -260,7 +260,7 @@ func _play() -> void:
 	await _until(func() -> bool: return play.rain.sound._task < 0, 10.0)
 	await _wait(1.5)
 	var heard: Dictionary = play.rain.sound.levels
-	check(float(heard.rain) + float(heard.roof) > 0.8, "one hears it (%s)" % [heard])
+	check(float(heard.rain) + float(heard.roof) + float(heard.soft) > 0.8, "one hears it (%s)" % [heard])
 	# Tires on wet and on dry.
 	var grips: Array[float] = []
 	var r: Cars.Row = null
@@ -281,6 +281,16 @@ func _play() -> void:
 				var f := float(Surfaces.get_def(r.car.wheels[0].surface).wet_factor)
 				check(grips[1] < grips[0] * (f + 0.12) and grips[1] > grips[0] * (f - 0.2), "wet grip as in the table: %.2f of dry, table %.2f" % [grips[1] / grips[0], f])
 	check(grips.size() == 2, "a car stood there both times")
+	# It drums on that car, and what is under a roof stays dry: shaders read both from the same map.
+	me.put(Vector3(-78.0, 5.3, 170.0))
+	await _until(func() -> bool: return play.rain._hits.any(func(h: Array) -> bool: return float(h[2]) < 1.0), 8.0)
+	var on: Array = play.rain._hits.filter(func(h: Array) -> bool: return float(h[2]) < 1.0)
+	check(not on.is_empty() and on.all(func(h: Array) -> bool: return (h[1] as Vector3).y > -0.5), "drops burst on the cars (%d at once)" % on.size())
+	var same := true
+	for k in 32 * 32:
+		same = same and play.rain._cells[k * 2] == play.rain._heights[k]
+	check(same, "the map shaders read says the same as ours")
+	check(RenderingServer.global_shader_parameter_get_list().has(&"overhead"), "and they all have it")
 	# Night comes by the clock.
 	w.hold(-1.0)
 	Clock.game_s = (floorf(Clock.game_s / Days.DAY) + 1.0) * Days.DAY + 1.0 * Days.H

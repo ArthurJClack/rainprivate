@@ -9,6 +9,7 @@ shader_type spatial;
 #include "res://src/render/materials.gdshaderinc"
 #include "res://src/render/lamp_mirror.gdshaderinc"
 #include "res://src/render/street_marks.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
 
 global uniform float wetness;
 global uniform float pools;
@@ -308,21 +309,50 @@ void fragment() {
 		c = mix(c, vec3(0.30, 0.31, 0.30), gutter * near * smoothstep(0.66, 0.85, ripple) * 0.5 * run);
 	}
 
-	float wet = wetness * (loose ? 0.4 : 1.0);
-	float puddle = max(low * smoothstep(0.0, 0.3, pools), gutter * 0.85);
+	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float open = wetness > 0.03 ? open_sky(here, CAMERA_POSITION_WORLD, air.xy) : 1.0;
+	float wet = wetness * (loose ? 0.4 : 1.0) * mix(0.12, 1.0, open);
+	float puddle = max(low * smoothstep(0.0, 0.3, pools) * mix(0.25, 1.0, open), gutter * 0.85);
+	// Water fills the hollows between the stones first: there it shines, their tops stay dull.
+	float film = wet * smoothstep(0.75, 0.30, grain - 0.35 * air.w * open) * (loose ? 0.5 : 1.0) * (1.0 - metal);
+	vec2 rings = vec2(0.0);
+	float falling = air.w * open;
+	if (falling > 0.02 && d < 22.0 && max(puddle, film) > 0.1) {
+		rings = rain_rings(spot, TIME, falling) * fade(d, 9.0, 22.0);
+	}
 	c *= 1.0 - 0.35 * wet;
-	rough = mix(mix(rough, 0.45, metal), 0.55, wet);
+	rough = mix(mix(mix(rough, 0.45, metal), 0.55, wet), 0.32, film);
+	m.bump *= 1.0 - 0.7 * film;
 	c = mix(c, c * 0.5, puddle);
 	// Snow: two lanes of it driven flat and gray.
 	float white = snowed(vec3(spot.x, high, spot.y), 1.0);
 	float tracks = exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.28, 2.0));
 	c = mix(c, snow_at(vec3(spot.x, high, spot.y), d) * mix(0.95, 0.48, tracks), white * mix(1.0, 0.8, tracks));
 	puddle *= 1.0 - white;
+	rings *= 1.0 - white;
 	rough = mix(rough, 0.8, white);
 	ALBEDO = c;
-	ROUGHNESS = mix(rough, 0.07 + 0.16 * air.w, puddle);          // rain breaks the mirror
-	SPECULAR = mix(mix(0.35, 0.5, wet), 0.27, puddle);          // more, and an overcast sky turns every puddle white
+	ROUGHNESS = mix(rough, 0.05 + 0.18 * falling * smoothstep(6.0, 22.0, d), puddle);          // rain breaks the mirror: up close one sees its rings
+	SPECULAR = mix(mix(0.35, 0.36, wet), 0.30, puddle);          // more, and an overcast sky turns every puddle white
 	AO = m.ao;
-	EMISSION = lamp_mirror((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, m.bump * 0.05 * (1.0 - puddle), air.w);
+	if (built.r < 0.5 && max(wet, puddle) > 0.15 && d < 160.0) {
+		// Puddles in a street show its houses, not only the sky: where the ray that bounces off meets the fronts, it is dark.
+		vec2 ax = dFdx(spot);
+		vec2 ay = dFdy(spot);
+		float det = ax.x * ay.y - ax.y * ay.x;
+		det = abs(det) < 1e-9 ? 1e-9 : det;
+		vec2 to_right = vec2(ay.y * dFdx(x) - ax.y * dFdy(x), ax.x * dFdy(x) - ay.x * dFdx(x)) / det;
+		vec2 to_far = vec2(ay.y * dFdx(s) - ax.y * dFdy(s), ax.x * dFdy(s) - ay.x * dFdx(s)) / det;
+		vec3 r = reflect(normalize(here - CAMERA_POSITION_WORLD), normalize(vec3(rings.x * 0.10, 1.0, rings.y * 0.10)));
+		float out_ = dot(r.xz, to_right);
+		float far = (half_w + 4.0 - x * sign(out_)) / max(abs(out_), 0.02);
+		float at = s + far * dot(r.xz, to_far);
+		float house = floor(at / 13.0);
+		float tall = 6.5 + 9.0 * h21(vec2(house, sign(out_) + 5.0 + floor(built.b * 97.0)));
+		float up = r.y * far;
+		SPECULAR *= 1.0 - mix(0.55, 0.62, puddle) * smoothstep(tall + 0.5 + far * 0.04, tall - 0.5 - far * 0.04, up) * fade(far, 30.0, 90.0);
+	}
+	EMISSION = lamp_mirror(here, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, mix(m.bump * 0.05, rings * 0.05, puddle), falling);
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);
+	NORMAL = bumped(NORMAL, rings * 0.20 * max(puddle, film * 0.35), VERTEX, spot, 1.0);
 }
