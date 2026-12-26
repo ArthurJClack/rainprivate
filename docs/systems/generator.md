@@ -27,7 +27,8 @@ they are, and the salt: how many times they were made up again because somebody 
 
 ## Dogs
 Whoever has a dog takes it along on a walk from home and back: a bit in `Residents.looks`. src/view/dogs.gd keeps it at heel on a leash
-and lets it run when something happens to its person. src/view/dog_mesh.gd: six breeds, the police dog is one of them.
+and lets it run when something happens to its person. src/view/dog_mesh.gd: thirteen breeds (a row each in `KINDS`), the police dog is one of them; coats, spots and tufts, and legs that
+bend (`DogMesh.bend(leg, swing, fold)`). Standing about they sniff, sit, look round and look up at their person (`Dogs._mood`).
 
 ## Numbers
 8,000 people in under 3 s on worker threads (test). The city has 3,000 of them (data/pop/templates.json `most`): that is what

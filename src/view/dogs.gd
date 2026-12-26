@@ -1,5 +1,6 @@
 extends Node3D
 ## Dogs out with whoever they live with: at their side on a leash, and gone home on their own when something happens.
+## In between they sniff at the ground, sit down, look about and look up at whoever holds the leash.
 ## They bark at runners, at a gun in somebody's hand and at each other, each as much as it is that sort of dog, and come over
 ## to be petted. Nothing but looks: the host only says who has one along (a bit of src/pop/residents.gd looks()) and who pets
 ## it. Which dog it is comes from the number of the person, like everything else about them. Child of the floating origin;
@@ -12,6 +13,8 @@ const RUNS := 6.5                  # m/s, when it bolts
 const MINDS := 9.0                 # m to what it barks at
 const HURRY := 4.3                 # m/s from which somebody runs
 const RATE := 22050
+
+enum Mood { NONE, SNIFF, SIT, LOOK, UP }
 
 class Dog:
 	var node: Node3D
@@ -29,6 +32,14 @@ class Dog:
 	var bark := 0.0                # s until the next one
 	var hop := 0.0                 # 1 .. 0 after each
 	var bored := 0.0               # s it has had enough of another dog
+	var head: Node3D
+	var tail: Node3D
+	var tongue: Node3D
+	var stance := Vector2(0.46, 0.47)   # how high its hips are, how far apart front and back
+	var turn := Vector2.ZERO       # the head: up, left
+	var sit := 0.0                 # 0 .. 1
+	var warm := 0.0                # 0 .. 1, pants above a half
+	var wag := 0.0
 
 var all: Dictionary = {}           # person id -> Dog
 var folk: Dictionary = {}          # person id -> [local position, m/s, a gun in hand]: who else is about, a frame old
@@ -134,6 +145,10 @@ func show_one(id: int, at: Vector3, yaw: float, vel: Vector3, hand: Vector3, del
 			d.cross = 0.8 + 2.2 * d.wild
 			face = foe
 			gap = (at + ((foe - at) * Vector3(1, 0, 1)).normalized() * 1.15 - d.at) * Vector3(1, 0, 1)
+	var mood := _mood(id) if speed < 0.3 and face == Vector3.INF else Mood.NONE
+	if mood == Mood.SIT and gap.length() < 1.6 or d.sit > 0.4 and speed < 0.3 and face == Vector3.INF:
+		gap = Vector3.ZERO             # up again before it goes anywhere
+	d.sit = move_toward(d.sit, float(mood == Mood.SIT), delta * 2.6)
 	var go := gap * minf(delta * 3.5, 1.0) + vel * delta * 0.55 * float(speed > 0.3)
 	if gap.length() < 0.12 and speed < 0.3:
 		go = Vector3.ZERO
@@ -141,9 +156,10 @@ func show_one(id: int, at: Vector3, yaw: float, vel: Vector3, hand: Vector3, del
 	if face != Vector3.INF:
 		d.yaw = lerp_angle(d.yaw, atan2(d.at.x - face.x, d.at.z - face.z), 1.0 - exp(-9.0 * delta))
 	_speak(d, delta, not hand_on.is_empty())
+	_pose(d, id, mood, at, not hand_on.is_empty(), delta)
 	d.leash.visible = hand != Vector3.INF
 	if d.leash.visible:
-		var neck := d.at + Basis(Vector3.UP, d.yaw) * Vector3(0, 0.66, -0.31) * d.size
+		var neck := to_local(d.head.to_global(Vector3(0, 0.09, -0.08)))
 		_string(d.leash, hand, neck)
 
 
@@ -169,7 +185,52 @@ func finish(delta: float, there: Callable) -> void:
 			d.node.queue_free()
 			all.erase(id)
 			continue
+		d.sit = 0.0
 		_step(d, d.way * RUNS * delta, d.at.y, delta)
+		d.tail.rotation = Vector3(1.1, 0, 0)       # tucked in
+		d.head.rotation = Vector3(-0.35, 0, 0)
+
+
+## What it is up to while nobody goes anywhere: something else every few seconds, each dog in its own time.
+func _mood(id: int) -> Mood:
+	var h := hash(Vector2i(id, int(_time / 5.5 + fposmod(id * 0.37, 1.0)))) % 100
+	return Mood.SNIFF if h < 38 else Mood.SIT if h < 68 else Mood.LOOK if h < 84 else Mood.UP
+
+
+## Head, tail, tongue, and sitting: the back goes down, the front legs stay straight, the hind ones fold up under it.
+func _pose(d: Dog, id: int, mood: Mood, owner_at: Vector3, happy: bool, delta: float) -> void:
+	var s := smoothstep(0.0, 1.0, d.sit)
+	var lean := asin(clampf(0.70 * d.stance.x / d.stance.y, 0.0, 0.8)) * s
+	if s > 0.0:
+		var drop := d.stance.x - (d.stance.x * cos(lean) + d.stance.y * 0.457 * sin(lean))
+		d.node.rotation.x += lean
+		d.node.position.y += drop * d.size
+		for k in 4:                    # behind, the thigh lies forward and the shin comes back under it
+			DogMesh.bend(d.legs[k], d.legs[k].rotation.x - lean if k < 2 else 1.38 * s - lean, 0.0 if k < 2 else -2.55 * s)
+	var look := Vector2(0.0, 0.10 * sin(_time * 0.9 + id))
+	var quick := 5.0
+	if happy:
+		look = Vector2(0.28 + 0.06 * sin(_time * 5.0), 0.25 * sin(_time * 1.7))
+	elif d.cross > 0.0:
+		look = Vector2(0.10 + 0.35 * d.hop, 0.0)
+		quick = 20.0
+	else:
+		match mood:
+			Mood.SNIFF: look = Vector2(-1.25 + 0.07 * sin(_time * 13.0), 0.45 * sin(_time * 1.3 + id))
+			Mood.LOOK, Mood.SIT: look = Vector2(0.05, 0.85 * sin(_time * 0.55 + id) * absf(sin(_time * 0.8 + id * 2.0)))
+			Mood.UP:                   # what now?
+				var there := Basis(Vector3.UP, -d.yaw) * (owner_at - d.at)
+				look = Vector2(0.45, clampf(atan2(-there.x, -there.z), -1.1, 1.1))
+	d.turn = d.turn.lerp(look, 1.0 - exp(-quick * delta))
+	d.head.rotation = Vector3(d.turn.x - lean * 0.75, d.turn.y, 0.0)
+	var amp := 0.75 if happy else 0.12 if d.cross > 0.0 else 0.5 if mood == Mood.UP else 0.10 if mood == Mood.SNIFF or mood == Mood.SIT else 0.26
+	d.wag += delta * (19.0 if happy or d.cross > 0.0 else 12.0 if mood == Mood.UP else 7.0)
+	d.tail.rotation = d.tail.rotation.lerp(Vector3(-0.35 if happy or d.cross > 0.0 else 0.5 * s, 0, 0), 1.0 - exp(-6.0 * delta))
+	d.tail.rotation.y = sin(d.wag) * amp
+	d.warm = clampf(d.warm + delta * (0.5 if happy else 0.04 if mood == Mood.NONE else -0.03), 0.0, 1.0)
+	d.tongue.visible = d.warm > 0.5 and d.cross <= 0.0 and mood != Mood.SNIFF
+	if d.tongue.visible:
+		d.tongue.rotation.x = 0.10 * sin(_time * 17.0)
 
 
 ## Barks while it is cross, and the whole back end wags when somebody is nice to it.
@@ -255,16 +316,23 @@ func _step(d: Dog, go: Vector3, y: float, delta: float) -> void:
 	d.node.rotation = Vector3(sin(d.step) * 0.11 * run, d.yaw, 0.02 * trot * sin(d.step))
 	for k in 4:                        # a trot goes crosswise, a gallop in pairs
 		var p := lerpf(0.0 if k == 0 or k == 3 else PI, 0.0 if k < 2 else 2.6, run)
-		d.legs[k].rotation.x = sin(d.step + p) * lerpf(0.42, 0.95, run) * trot
+		var lift := maxf(cos(d.step + p), 0.0) * trot
+		DogMesh.bend(d.legs[k], sin(d.step + p) * lerpf(0.42, 0.95, run) * trot, lift * (-1.1 if k < 2 else 0.7))
 
 
 func _make(id: int) -> Dog:
 	var d := Dog.new()
 	var r := Outfit.Gen.dice("dog", Outfit.number_of(id))
-	d.size = r.randf_range(0.5, 1.0)
+	var kind: Dictionary = DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()]
+	d.size = r.randf_range(float(kind.size[0]), float(kind.size[1]))
 	d.wild = Outfit.Gen.dice("bark", Outfit.number_of(id)).randf()
 	var fur: Color = FURS[r.randi() % FURS.size()]
-	d.node = DogMesh.build(DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()], fur, FURS[r.randi() % FURS.size()], false, d.legs)
+	var other: Color = FURS[(FURS.find(fur) + 1 + r.randi() % (FURS.size() - 1)) % FURS.size()]
+	d.node = DogMesh.build(kind, fur, other, false, d.legs, r.randi() & 0xffff)
+	d.head = d.node.get_node(^"Head")
+	d.tail = d.node.get_node(^"Tail")
+	d.tongue = d.head.get_node(^"Tongue")
+	d.stance = DogMesh.stance(kind)
 	d.node.scale = Vector3.ONE * d.size
 	add_child(d.node)
 	d.leash = MeshInstance3D.new()
