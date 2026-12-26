@@ -3,12 +3,14 @@ extends RefCounted
 ## places.json. The same on every machine. World coordinates; yaw is the way a person there faces.
 
 const CELL := 16.0
+const CHAIR := 1000                # numbers from here on are chairs in rooms that are there just now: src/economy/cards.gd
 
 var data: Dictionary = {}
 var ladders: Array = []            # {x, y, z, top, yaw}
 var seats: Array = []              # {x, y, z, yaw, kind?: "lean"}
 var taken := Callable()            # (seat) -> does someone sit there who isn't a player? From src/view/play.gd
 var gone := Callable()             # (number) -> was this thing moved or broken? From src/props/props.gd
+var chairs: Dictionary = {}        # number -> {x, y, z, yaw, up: where one stands when getting up, busy}
 var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
 
 
@@ -65,7 +67,28 @@ func ladder(p: Vector3, reach: float = 1.0) -> int:
 
 
 func seat(p: Vector3, reach: float = 1.3) -> int:
+	for i: int in chairs:
+		var c: Dictionary = chairs[i]
+		if not bool(c.busy) and absf(p.y - float(c.y)) < 0.8 and Vector2(p.x - float(c.x), p.z - float(c.z)).length() < minf(reach, 0.95):
+			return _closest(p, reach)
 	return _find(p, false, reach)
+
+
+func _closest(p: Vector3, reach: float) -> int:
+	var best := -1
+	var least := reach
+	for i: int in chairs:
+		var c: Dictionary = chairs[i]
+		var d := Vector2(p.x - float(c.x), p.z - float(c.z)).length()
+		if not bool(c.busy) and absf(p.y - float(c.y)) < 0.8 and d < least:
+			least = d
+			best = i
+	return best
+
+
+## What is known of that seat, {} when it isn't there (any more).
+func row(i: int) -> Dictionary:
+	return seats[i] if i >= 0 and i < seats.size() else chairs.get(i, {})
 
 
 func _find(p: Vector3, is_ladder: bool, reach: float) -> int:

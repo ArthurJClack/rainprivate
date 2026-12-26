@@ -35,6 +35,7 @@
 	"bullet": {"grave": 3, "like": 0, "days": 2, "loud": 0, "scare": 0},
 	"armored": {"grave": 4, "like": -0.6, "days": 9, "loud": 0, "scare": 0},
 	"dyed": {"grave": 3, "like": -0.3, "days": 3, "loud": 18, "scare": 0},
+	"cheating": {"grave": 1, "like": -0.8, "days": 9, "loud": 0, "scare": 0},
 	"shoplifting": {"grave": 2, "like": -0.5, "days": 4, "loud": 0, "scare": 0},
 	"trespass": {"grave": 2, "like": -0.3, "days": 3, "loud": 0, "scare": 0},
 	"tampering": {"grave": 2, "like": -0.2, "days": 2, "loud": 0, "scare": 0},

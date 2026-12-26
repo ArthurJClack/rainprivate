@@ -50,6 +50,7 @@ const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
 const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
 const DESKS := 50                  # and from here to there desks upstairs in a shop
+const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -90,6 +91,7 @@ class Life:
 	var fright := Vector3.ZERO     # where that was
 	var seat := -1
 	var nook: Array = []           # [door, which place in there (-1 = behind the counter, from BEDS on a bed)] in a room one can walk into
+	var booked: Array = []         # [door, place in there] somebody keeps for them: a chair at a card table
 	var pose := 0                  # in there: 1 sits, 2 lies
 	var prowl := 0                 # out of bed because of a noise: 1 on the way to the front door, 2 looks round there, 3 on the way back
 	# What src/pop/minds.gd has them do:
@@ -440,6 +442,8 @@ func _arrive(l: Life) -> void:
 			l.pose = 2 if int(l.nook[1]) >= BEDS else 1
 			if l.pose == 2:
 				l.at.y += 0.62
+		elif int(l.nook[1]) >= TABLES:
+			l.pose = 1
 		if s.act == Days.Act.WORK:
 			if int(l.nook[1]) >= DESKS:
 				l.pose = 1
@@ -524,8 +528,42 @@ func hire(l: Life, point: int, to: Vector3, face: Vector3, until: float, gesture
 	return s
 
 
+## To a chair at a card table until then: they sit there at once when nobody could see them come, else they walk over. false:
+## they can't.
+func deal_in(l: Life, door: int, k: int, until: float, unseen: bool) -> bool:
+	var n := l.k + int(l.mode != M.WALK)
+	if not rooms.has(door) or l.mode == M.OUT and not l.nook.is_empty() and int(l.nook[0]) == door:
+		return false
+	l.booked = [door, TABLES + k]
+	if not summon(l, door, Vector3.ZERO, Vector3.ZERO, until, Days.Act.BAR):
+		l.booked = []
+		return false
+	if unseen and (l.mode == M.IN or _away(l.at) > UNSEEN):
+		_way_out(l)
+		l.nook = []
+		_leave_seat(l)
+		_work(l, -1)
+		l.k = n
+		l.off_k = -1
+		l.due = 0
+		_vanish(l)
+		_arrive(l)
+	return true
+
+
+## Are they on their way to a chair kept for them, or in it? Their day may have taken another turn since: then it is free again.
+static func keeps(l: Life) -> bool:
+	if l.booked.is_empty():
+		return false
+	for k in range(l.k, mini(l.k + 2, l.plan.size())):
+		if l.plan[k].act == Days.Act.BAR and l.plan[k].place == int(l.booked[0]) and (k == l.k or l.plan[l.k].until <= Clock.game_s):
+			return true
+	l.booked = []
+	return false
+
+
 ## Somewhere else until then, for a reason of their own: a step in their day that wasn't planned. false: they can't.
-func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bool:
+func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float, act: int = Days.Act.VIGIL) -> bool:
 	if not l.mode in [M.IN, M.OUT, M.WALK] or l.fled or l.held > 0.0 or l.scared > 0.0 or l.plan.is_empty() or l.plan[l.k].act == Days.Act.WORK:
 		return false
 	for k in range(l.k, l.plan.size()):
@@ -533,7 +571,7 @@ func summon(l: Life, point: int, to: Vector3, face: Vector3, until: float) -> bo
 			return false
 	var here := l.plan[l.k]
 	var go := Days.Step.new()
-	go.act = Days.Act.VIGIL
+	go.act = act as Days.Act
 	go.place = point
 	go.to = to
 	go.face = face
@@ -662,6 +700,11 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 	if not rooms.has(s.place) or s.act == Days.Act.HOME and (l.one.unit > (1 if rooms[s.place].row.has("climb") else 0) or not rooms[s.place].row.has("beds")):
 		return                         # upstairs
 	var row: Dictionary = rooms[s.place].row
+	if not l.booked.is_empty() and s.act == Days.Act.BAR:
+		if int(l.booked[0]) == s.place and (int(l.booked[1]) - TABLES) / 4 < (row.get("tables", []) as Array).size():
+			l.nook = l.booked.duplicate()
+			return
+		l.booked = []
 	if s.act == Days.Act.WORK and not row.has("clerk"):
 		return
 	var free := [-1] if s.act == Days.Act.WORK else range((row.browse as Array).size())
@@ -688,6 +731,8 @@ func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
 	if int(l.nook[1]) >= BEDS:
 		return row.beds[int(l.nook[1]) - BEDS]
+	if int(l.nook[1]) >= TABLES:
+		return row.tables[(int(l.nook[1]) - TABLES) / 4].sits[(int(l.nook[1]) - TABLES) % 4]
 	if int(l.nook[1]) >= DESKS:
 		return row.staff[int(l.nook[1]) - DESKS]
 	if int(l.nook[1]) == -2:

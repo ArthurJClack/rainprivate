@@ -99,6 +99,7 @@ var dye: Node = null               # src/economy/dye.gd
 var cases: Node = null             # src/crime/cases.gd: glass cases
 var jail: Node = null              # src/pop/jail.gd: the desk in the jail
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
+var cards: Node = null             # src/economy/cards.gd: money that lies on a card table
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
 var minds: Minds
@@ -470,6 +471,9 @@ func near(b: Body, p: Place) -> int:
 	var drum: int = washers.near(b, p) if washers != null else 0
 	if drum != 0:
 		return drum
+	var pot: int = cards.near(b, p) if cards != null else 0
+	if pot != 0:
+		return pot
 	var best := 0
 	var least := 1.15
 	var list: Array = p.room.row.get("shelves", _none)
@@ -497,6 +501,8 @@ func handle(p: Place, w: int) -> Vector3:
 		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		return washers.where(p, w - int(washers.FIRST)) if w - int(washers.FIRST) < (washers.of(p) as Array).size() else p.room.at
+	if cards != null and w >= cards.FIRST and not (p.room.row.get("tables", _none) as Array).is_empty():
+		return cards.where(p, w - int(cards.FIRST))
 	if cases != null and w >= cases.FIRST:
 		return cases.where(p, w - int(cases.FIRST)) if w - int(cases.FIRST) < (cases.of(p) as Array).size() else p.room.at
 	return p.room.spot(p.room.row.shelves[w - What.SHELF]) if w - What.SHELF < (p.room.row.get("shelves", _none) as Array).size() else p.room.at
@@ -507,6 +513,8 @@ func word(b: Body, p: Place, w: int) -> String:
 		return ward.word(b, p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		return washers.word(b, p, w - int(washers.FIRST))
+	if cards != null and w >= cards.FIRST and not (p.room.row.get("tables", _none) as Array).is_empty():
+		return cards.word(p, w - int(cards.FIRST))
 	if cases != null and w >= cases.FIRST:
 		return cases.word(b, p, w - int(cases.FIRST))
 	if b == players.mine() and not mine.is_empty():
@@ -584,6 +592,9 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		washers.use(peer, b, p, w - int(washers.FIRST))
+		return
+	if cards != null and w >= cards.FIRST and not (p.room.row.get("tables", _none) as Array).is_empty():
+		cards.use(peer, b, p, w - int(cards.FIRST))
 		return
 	if cases != null and w >= cases.FIRST:
 		cases.use(peer, b, p, w - int(cases.FIRST))
@@ -1082,7 +1093,7 @@ func _staff_only(p: Place) -> void:
 			continue
 		if guard == null and b.arms.armed():
 			guard = _guard(p)
-		var back := p.room.behind(b.at())
+		var back: bool = p.room.behind(b.at()) and not (cards != null and cards.lets_in(peer, p))
 		var armed := guard != null and b.arms.armed()
 		if b.health <= 0.0 or not back and not armed or owned(b, p):
 			p.told.erase(peer)

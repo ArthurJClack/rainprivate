@@ -5,6 +5,7 @@
 	"finds": {
 		"food": {"label": "FOOD AND COFFEE", "uses": ["cafe"], "words": []},
 		"bar": {"label": "BARS", "uses": ["bar"], "words": []},
+		"cards": {"label": "CARD GAMES TODAY", "uses": ["bar"], "words": [], "cards": true},
 		"clothes": {"label": "CLOTHES", "uses": ["shop"], "words": ["OUTFITTERS", "TAILOR", "SHOES", "SEWING", "SUPPLY", "HARDWARE"]},
 		"grocer": {"label": "GROCERIES", "uses": ["shop"], "words": ["GROCERY", "CORNER", "LIQUOR"]},
 		"hospital": {"label": "HOSPITALS", "uses": ["shop"], "words": ["HOSPITAL"]}, "jail": {"label": "THE JAIL", "uses": ["shop"], "words": ["JAIL"]}, "pharmacy": {"label": "PHARMACIES", "uses": ["shop"], "words": ["PHARMACY"]},

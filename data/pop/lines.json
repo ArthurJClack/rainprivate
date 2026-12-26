@@ -129,6 +129,12 @@
 	"thief": ["Hey! You didn't pay for that!", "Stop! Thief!", "Get back here with that!", "That's not yours!"],
 	"pay_first": ["The register is over here.", "You going to pay for that?", "I can ring you up here."],
 	"staff_only": ["Hey, that's staff only back there.", "You can't be back here.", "Customers stay out front, please."],
+	"cards_win": ["Come to me.", "Thank you kindly.", "That's rent.", "Read them and weep.", "I'll take that.", "Didn't even need the last one."],
+	"cards_lose": ["Every single time.", "You had that? You had THAT?", "I need another drink.", "That was my car payment.", "Unbelievable.", "I knew it. I knew it and I paid anyway."],
+	"cards_raise": ["Let's make it interesting.", "More.", "You don't have it.", "Costs you to see it."],
+	"cards_fold": ["Not for me.", "Take it.", "I'm out.", "You can have that one."],
+	"cards_broke": ["That's me done.", "I'm cleaned out.", "Goodnight, everybody. Goodnight, wallet."],
+	"cards_caught": ["What's that in your sleeve?", "Hey! Show me your hands!", "That card was gone already!", "Cheat! We've got a cheat here!"],
 	"put_away": ["Put that thing away or leave.", "No guns in here. Out.", "Easy. Put it away."],
 	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."]
 }

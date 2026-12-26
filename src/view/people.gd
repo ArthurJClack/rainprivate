@@ -230,7 +230,7 @@ static func look_of(b: Body, at: Vector3) -> Dictionary:
 	return {"at": at, "yaw": b.yaw, "look_yaw": b.look_yaw, "pitch": b.look_pitch, "vel": b.velocity, "mode": b.mode, "stance": b.stance, "aiming": b.aiming,
 		"high": b.way_high, "stun": b.stun > 0.0, "gesture": Players.doing(b), "kick": b.strike / Body.KICK_FOR, "way": maxf(b.way_t, 0.0) if b.drags == 0 and not Players.snacks(b) else Players.which(b) / 255.0, "under": b.at().y < Body.FLOAT - 0.35,
 		"gun": _shown(b.arms.gun()), "kit": b.arms.kit() if b.arms.cur != 0 else PackedByteArray(), "arms": b.arms, "back": b.back, "back_kit": _on_back(b, b.back), "back_two": b.back_two, "back_two_kit": _on_back(b, b.back_two), "hip": b.hip, "raised": b.arms.raised > 0.0, "loading": b.arms.loading > 0.0, "carry": b.arms_full(),
-		"lean": b.mode == Body.Mode.REST and String((b.spots.seats[b.spot] as Dictionary).get("kind", "")) == "lean"}
+		"lean": b.mode == Body.Mode.REST and String(b.spots.row(b.spot).get("kind", "")) == "lean"}
 
 
 static func _on_back(b: Body, gun: String) -> PackedByteArray:

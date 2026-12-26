@@ -8,6 +8,7 @@ extends RefCounted
 ##   beds    like browse: where they sleep. In a home, browse is where they sit
 ##   lamps   boxes like the others, but they can be switched off
 ##   loot    [[x, y, z, row of data/interiors/loot.json], ...]
+##   tables  [{at, sits: [{at, face, way}, x 4]}, ...] card tables people can play at
 ##   panel   [x, y, z, face] of the alarm
 ##   pal     which palette of kits.json it has, over = what its windows upstairs show (_seen)
 ##   look    a number that tells two layouts apart
@@ -59,6 +60,7 @@ const LOOT := 9                    # places worth a look, more or less
 const LEAF := 1.16                 # an opening for data/doors.json `staff_door`, `room_door`
 const PASS := 1.5                  # m wide, the hall to the back door
 const PASS_H := 2.6
+const TABLES := 4                  # card tables in one house people play at: src/economy/cards.gd
 const CASES := 22                  # glass cases in one shop at most: src/crime/holdup.gd WHATS
 const DRUMS := 60                  # machines in one laundry at most: src/economy/washers.gd
 const RISE := 0.18                 # m, a step of its stairs at most,
@@ -221,7 +223,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
 	_low = []
-	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
+	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": [], "tables": []}
 	if _kit.get("dim", false):
 		_out.dim = true
 	_out.staff = []
@@ -829,15 +831,15 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 	var deep := 0.0
 	while cols.size() < int(_kit.get("cols", 99)):
 		var p := String(_kit.lead) if cols.is_empty() and _kit.has("lead") else _pick(list)
-		var s := _size(p)
+		var s := _span(p)
 		if u + s.z > u1:
 			p = ""
 			for q: String in list:
-				if u + _size(q).z <= u1:
+				if u + _span(q).z <= u1:
 					p = q
 			if p == "":
 				break
-			s = _size(p)
+			s = _span(p)
 		cols.append([p, u, s])
 		u += s.z + AISLE
 		deep = s.z
@@ -855,11 +857,40 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 			_put(p, at, z - s.x * 0.5, "r")
 			if seats:
 				_seats(p, at, z - s.x * 0.5)
+			elif p == "card_table":
+				_seats(p, at, z - s.x * 0.5)
+				_players(at, z - s.x * 0.5, s.z * 0.5 + 0.2)
 			z -= step
 		if k > 0:
 			var gap := at - s.z * 0.5 - AISLE * 0.5 - spare * 0.5
 			if -FRONT - 1.8 > z1 and _out.browse.size() < 10 and p != "desk" and cols[k - 1][0] != "desk":
 				_out.browse.append({"at": [snappedf(gap * _m, 0.01), -FRONT - 1.4], "face": _face("r" if _r.randf() < 0.5 else "l"), "way": [[snappedf(gap * _m, 0.01), -0.9]]})
+
+
+## Room for a piece in the middle of a shop, with the chairs that stand to both sides of it.
+func _span(p: String) -> Vector3:
+	return _size(p) + (Vector3(0, 0, float(ROUND[p][0]) + float(ROUND[p][1])) if p == "card_table" else Vector3.ZERO)
+
+
+## The four chairs of a card table: [u, z, faces]. src/economy/cards.gd has the same order.
+func chairs_of(u: float, z: float) -> Array:
+	var s := _size("card_table")
+	var out: Array = []
+	for side: float in [-1.0, 1.0]:
+		for k: float in [-0.34, 0.34]:
+			out.append([u + side * (s.z * 0.5 + 0.24), z + s.x * k, "r" if side < 0.0 else "l"])
+	return out
+
+
+## A card table in the shop itself, and how one gets to each chair. aisle: m from its middle to where one walks past it.
+func _players(u: float, z: float, aisle: float) -> void:
+	if _out.tables.size() >= TABLES:
+		return
+	var sits: Array = []
+	for c: Array in chairs_of(u, z):
+		var past := snappedf((u + signf(float(c[0]) - u) * aisle) * _m, 0.01)
+		sits.append({"at": [snappedf(float(c[0]) * _m, 0.01), snappedf(float(c[1]), 0.01)], "face": _face(c[2]), "way": [[past, -0.9], [past, snappedf(float(c[1]), 0.01)]]})
+	_out.tables.append({"at": [snappedf(u * _m, 0.01), snappedf(z, 0.01)], "sits": sits})
 
 
 ## The chairs that belong to a table standing with its long side to the aisle.
@@ -1108,11 +1139,14 @@ func _settle(suite: Suite, name_: String, low: Dictionary, names: Array, use: St
 	if lost > 0:
 		push_warning("%d rooms nobody gets to: %s of a %s, %s" % [lost, name_, low.kind, seed_])
 	var to: Array = way.map(func(p: Array) -> Array: return [snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[2]), 0.01) if p.size() > 2 else 0.0, snappedf(float(p[1]), 0.01)])
-	for s: Array in suite.seats:
+	var place := func(s: Array) -> Dictionary:
 		var all: Array = to.map(func(p: Array) -> Array: return p if float(p[1]) != 0.0 or float(p[2]) < -_d else [p[0], p[2]])
 		for p: Vector2 in s[3]:
 			all.append([snappedf(p.x, 0.01), lift, snappedf(p.y, 0.01)])
-		_out.staff.append({"at": [snappedf(float(s[0]) * _m, 0.01), snappedf(float(s[1]), 0.01)], "face": _face(s[2]), "way": all})
+		return {"at": [snappedf(float(s[0]) * _m, 0.01), snappedf(float(s[1]), 0.01)], "face": _face(s[2]), "way": all}
+	_out.staff.append_array(suite.seats.map(place))
+	for g: Array in suite.games:
+		_out.tables.append({"at": [snappedf(float(g[0]) * _m, 0.01), snappedf(float(g[1]), 0.01)], "sits": (g[2] as Array).map(place)})
 	_out.browse.clear()                    # customers stay at the front
 	if use != "bar":                       # no price tags on these walls
 		_out.kind = "offices"
@@ -1290,7 +1324,7 @@ func _upstairs(seed_: int) -> void:
 func _new_floor(h: float, r: Array) -> void:
 	_h = h
 	_out = {"kind": _out.kind, "size": [_w, h, _d], "at": [minf(float(r[0]) * _m, float(r[1]) * _m), maxf(float(r[0]) * _m, float(r[1]) * _m), r[2], r[3]]}
-	for k: String in ["boxes", "solids", "doors", "lights", "browse", "loot", "beds", "staff", "lamps", "shelves", "cases", "drums"]:
+	for k: String in ["boxes", "solids", "doors", "lights", "browse", "loot", "beds", "staff", "lamps", "shelves", "cases", "drums", "tables"]:
 		_out[k] = []
 
 
@@ -1363,12 +1397,15 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 			b[1] = snappedf(float(b[1]) + lift, 0.001)
 	for d: Array in up.doors:
 		d.append(lift)
-	for k: String in ["browse", "beds", "staff"]:
-		for b: Dictionary in up[k]:
-			b.at = [b.at[0], lift, b.at[1]]
-			b.floor = int(signf(lift))
-	for k: String in ["solids", "lamps", "loot", "doors", "browse", "beds", "staff"]:
+	var spots: Array = up.browse + up.beds + up.staff + up.tables
+	for t: Dictionary in up.tables:
+		spots.append_array(t.sits)
+	for b: Dictionary in spots:
+		b.at = [b.at[0], lift, b.at[1]]
+		b.floor = int(signf(lift))
+	for k: String in ["solids", "lamps", "loot", "doors", "browse", "beds", "staff", "tables"]:
 		(_out[k] as Array).append_array(up[k])
+	(_out.tables as Array).resize(mini(_out.tables.size(), TABLES))
 
 
 ## No more lights than a mesh takes: the two closest to each other become one in the middle.

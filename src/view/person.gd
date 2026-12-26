@@ -1691,10 +1691,17 @@ const TOOLS := {                   # what a gesture has in its hands: [size, mid
 	"stick0": [[Vector3(0.016, 0.016, 0.40), Vector3(0, 0, -0.16), Color(0.62, 0.45, 0.25)]],
 	"stick1": [[Vector3(0.016, 0.016, 0.40), Vector3(0, 0, -0.16), Color(0.62, 0.45, 0.25)]],
 	"bite": [[Vector3(0.06, 0.055, 0.16), Vector3(0, 0.01, 0), Color(0.66, 0.42, 0.18)], [Vector3(0.032, 0.035, 0.18), Vector3(0, 0.034, 0), Color(0.45, 0.12, 0.06)], [Vector3(0.068, 0.05, 0.09), Vector3(0, -0.004, 0.04), Color(0.85, 0.84, 0.80)]],
-	"cup": [[Vector3(0.07, 0.115, 0.07), Vector3(0, 0.03, 0), Color(0.86, 0.85, 0.80)], [Vector3(0.076, 0.045, 0.076), Vector3(0, 0.025, 0), Color(0.33, 0.20, 0.10)], [Vector3(0.076, 0.014, 0.076), Vector3(0, 0.093, 0), Color(0.05, 0.05, 0.05)]]}
+	"cup": [[Vector3(0.07, 0.115, 0.07), Vector3(0, 0.03, 0), Color(0.86, 0.85, 0.80)], [Vector3(0.076, 0.045, 0.076), Vector3(0, 0.025, 0), Color(0.33, 0.20, 0.10)], [Vector3(0.076, 0.014, 0.076), Vector3(0, 0.093, 0), Color(0.05, 0.05, 0.05)]],
+	"two_cards": [[Vector3(0.07, 0.002, 0.1), Vector3(-0.018, 0, 0), Color(0.09, 0.2, 0.27)], [Vector3(0.07, 0.002, 0.1), Vector3(0.018, 0.002, 0.004), Color(0.09, 0.2, 0.27)], [Vector3(0.074, 0.0015, 0.104), Vector3(0.018, 0, 0.004), Color(0.86, 0.85, 0.80)]]}
 static var _shapes: Dictionary = {}
 var _tools: Dictionary = {}        # name -> MeshInstance3D
 var _used: Dictionary = {}         # those of them in use in this frame
+
+
+## A hand on the table in front of them. in_: m nearer to the middle, up: m over the felt.
+func _on_felt(side: int, in_: float, up: float = 0.0) -> void:
+	var s := -1.0 if side == 0 else 1.0
+	_arm(side, _at[B.HIPS] + Vector3(s * (0.17 - in_), 0.275 + up, -0.40), Vector3(s, -0.6, 0.3))
 
 
 ## One of TOOLS there, for as long as it is asked for.
@@ -1871,6 +1878,26 @@ func _gesture(g: int, yaw: float, pitch: float) -> void:
 			var to := (_at[B.ARM_R] + Vector3(0.0, -0.27, -0.30)).lerp(_at[B.HEAD] + _g[B.HEAD] * Vector3(0.06, -0.07, -0.19), up)
 			_arm(1, to, Vector3(0.8, -1, 0.1))
 			_tool("bite" if g == MORE + 11 else "cup", _at[B.HAND_R] + _g[B.FORE_R] * Vector3(0, -0.10, -0.045), Basis(Vector3.RIGHT, 0.5 * up if g == MORE + 12 else 0.0))
+		MORE + 20:                     # at a card table: both hands on the felt
+			_on_felt(0, 0.0)
+			_on_felt(1, 0.0)
+		MORE + 21:                     # a look at what one has: the corners up
+			_on_felt(0, 0.06)
+			_on_felt(1, 0.04, 0.02)
+			_tool("two_cards", _at[B.HIPS] + Vector3(0.0, 0.265, -0.44), Basis(Vector3.RIGHT, 0.55 + 0.06 * sin(_time * 1.1)))
+		MORE + 22:                     # a hand at the neck
+			_on_felt(0, 0.0)
+			_arm(1, _at[B.HEAD] + _g[B.HEAD] * Vector3(0.09, -0.12 + 0.012 * sin(_time * 4.0), 0.06), Vector3(1, -0.4, -0.2))
+		MORE + 23:                     # fingers that won't lie still
+			_on_felt(0, 0.0)
+			_on_felt(1, 0.0, 0.02 * maxf(sin(_time * 13.0), 0.0) + 0.012 * maxf(sin(_time * 21.0 + 1.0), 0.0))
+		MORE + 24:                     # something goes to the middle
+			var push := sin(clampf((_time - _since) / 0.75, 0.0, 1.0) * PI)
+			_on_felt(0, 0.0)
+			_arm(1, _at[B.HIPS] + Vector3(0.13 - 0.06 * push, 0.27 + 0.03 * push, -0.40 - 0.2 * push), Vector3(0.8, -0.7, 0.3))
+		MORE + 25:                     # two knocks: nothing from me
+			_on_felt(0, 0.0)
+			_on_felt(1, 0.0, 0.07 * absf(sin(clampf((_time - _since) / 0.3, 0.0, 1.0) * TAU)))
 		MORE + HAULS:                  # somebody under the arms
 			for side in 2:
 				var s := -1.0 if side == 0 else 1.0

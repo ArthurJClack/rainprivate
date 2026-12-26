@@ -883,12 +883,14 @@ func _inner_doors() -> void:
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var row := Plan.make(todo[i].of)
 		made[i] = row.doors
-		looks[i] = {"pal": row.pal, "kind": row.kind, "over": row.get("over", [])}
+		looks[i] = {"pal": row.pal, "kind": row.kind, "tables": (row.tables as Array).size(), "over": row.get("over", [])}
 		if row.has("camera"):
 			looks[i].camera = row.camera, todo.size(), -1, true, "plans")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for i in todo.size():
 		var room: Dictionary = todo[i]
+		if int(looks[i].tables) > 0:
+			room.of.tables = looks[i].tables
 		_painted(_late[i], room.of, looks[i])
 		if (looks[i] as Dictionary).has("camera"):
 			room.camera = looks[i].camera
