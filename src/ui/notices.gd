@@ -36,6 +36,13 @@ func event(what: String, sum: int) -> void:
 		_add(n, n.text)
 
 
+## Only into LATELY.
+func remember(what: String, sum: int) -> void:
+	var n := Symbols.event(what, sum)
+	if not n.is_empty():
+		_note(n.text)
+
+
 func icon(name_: String, tone := "plain") -> void:
 	_add({"icon": name_, "tone": tone, "label": "", "big": false}, "")
 
@@ -45,9 +52,7 @@ func shown() -> Array:
 
 
 func _add(n: Dictionary, text: String) -> void:
-	if text != "" and (lately.is_empty() or lately[0] != text):
-		lately.push_front(text)
-		lately.resize(mini(lately.size(), KEPT))
+	_note(text)
 	for o: Dictionary in _up:              # the same again: it only stays longer
 		if o.icon == n.icon and n.icon != "":
 			o.label = n.label
@@ -60,6 +65,12 @@ func _add(n: Dictionary, text: String) -> void:
 	_up.append(n)
 	if _up.size() > MOST:
 		_up.pop_front()
+
+
+func _note(text: String) -> void:
+	if text != "" and (lately.is_empty() or lately[0] != text):
+		lately.push_front(text)
+		lately.resize(mini(lately.size(), KEPT))
 
 
 func _process(delta: float) -> void:

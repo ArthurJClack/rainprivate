@@ -28,6 +28,9 @@ func _ready() -> void:
 
 
 func note(what: String, sum: int) -> void:
+	if what == "arrested":             # that has the whole screen: busted.gd
+		notices.remember(what, sum)
+		return
 	notices.event("bribed" if what == "paid" else what, sum)
 
 

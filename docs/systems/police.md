@@ -99,8 +99,13 @@ Cars behind the first one keep off its bumper. A car left so far behind that it 
 **Online**: `strips` when they change (every machine flattens the tires of the cars it simulates), `air` 24 bytes and `hound` 17 bytes at 10 Hz while there is one.
 
 In a car that is wanted, everyone in it has the heat. Losing them: out of sight and out of
-the search area for 14, 24 or 38 s, or 70 to 170 s of hiding inside it. **Arrest**: close to an officer for 2.2 s, then the station door, a fine from the cash
-on you and no guns. They only shoot at someone who points a gun or just fired one, or at heat 3.
+the search area for 14, 24 or 38 s, or 70 to 170 s of hiding inside it. **Arrest**: close to an officer for 2.2 s, then it is over: BUSTED. They only shoot at someone who points a gun or just fired one, or at heat 3.
+
+**Busted** (`police._arrest`, src/ui/busted.gd): the attempt is over, the save isn't. A fine, all the cash on you, guns, bags and stolen things are gone; bank and
+stash stay. `JAIL` (5 s) later one stands outside the station, well again. The screen is only the player's own, the world goes on for everybody else: gray, the word and what
+it cost, dark, and light again once the ground at the station is there. `noted` says `arrested` ($) and `out` (degrees, which way to look). In between nothing hurts them
+(`Wounds.safe`). It settles things with **every** agency: open cases that fit them end, warrants on file are gone (`Book.absolve`), also what was called in meanwhile
+(`_clean`). Priors stay with the agency that caught them. The first hour goes on from its last step (story.md). Pictures: `tools/shots/busted.tscn`.
 
 **Online**: `wanted` goes to each player at 2 Hz (12 bytes: heat, in sight, cuffs, search ring), `heat_changed` is an event on the host. Patrol cars,
 officers and lights travel like every other car and person (person numbers 0x1000000 to 0x2000000).

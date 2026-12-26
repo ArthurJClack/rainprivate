@@ -14,6 +14,7 @@ var health := FULL
 var worst := FULL                  # healing by itself stops here
 var bleeding := 0.0                # health a second
 var bad: Dictionary = {}           # zone -> times hit
+var safe := false                  # in cuffs: nothing hurts them until they are out again
 var _since := 99.0
 var _bleed_left := 0.0
 var _lately := 0.0                 # health lost in the last blow, which may be nine pellets
@@ -31,6 +32,8 @@ static func harm(zone: int, energy: float) -> float:
 
 ## window: s in which hits count as one blow.
 func hurt(zone: int, amount: float, window: float = 0.2) -> float:
+	if safe:
+		return 0.0
 	var z: String = Targets.ZONES[zone]
 	bad[z] = int(bad.get(z, 0)) + 1
 	health = maxf(health - amount, 0.0)

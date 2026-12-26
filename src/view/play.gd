@@ -708,8 +708,12 @@ func _ready() -> void:
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)
-		police.noted.connect(func(what: String, _sum: int) -> void:
-			if what == "pull":
+		police.noted.connect(hud.busted.note)
+		police.noted.connect(func(what: String, sum: int) -> void:
+			if what == "out":          # with the door behind us
+				controls.yaw = deg_to_rad(sum)
+				controls.pitch = 0.0
+			elif what == "pull":
 				_hailed = Clock.tick_count + 45 * Clock.TICK_HZ
 				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
@@ -986,7 +990,8 @@ func _dress(me: Body) -> void:
 	var w := hud.wardrobe
 	_work_on_guns(me)
 	_shop(me)
-	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible)
+	hud.busted.standing = players._stands(me)
+	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible or hud.busted.on())
 	if w.visible:
 		w.money = minds.money if minds != null else 0
 		if clothes.place(me) != w.place or hud.pause.visible:

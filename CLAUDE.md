@@ -82,6 +82,7 @@ Phase 2: 2.1 the whole city, map `halloway` (docs/systems/city.md; tests `city_b
 A dash for every car and a GPS: a new car needs a row in data/dashes.json (docs/systems/dash.md; test `dash`).
 Jewelers with glass cases to smash, and dye packs in stolen money (docs/systems/jewelers.md; test `jeweler`; `Cases.of(p)`, `clothes.paint(id, how)`, `play.dye.luck = 0.0` where a test counts money).
 A hospital one can walk into: who we hurt lies in it, the desk patches us up, one wakes up outside it (docs/systems/lifecycle.md; test `ward`; `residents.lay(l, door, k)`, `combat.wakes`, `Residents.SLEEP`).
+BUSTED: an arrest ends the attempt with a screen of its own and settles every warrant (docs/systems/police.md; test `police_v0` part `caught`; `police._clean`, `Wounds.safe`, src/ui/busted.gd; pictures `busted.tscn`).
 A jail one can walk into: people in its cells, bail, keys to break them out, one's guns back after an arrest (docs/systems/lifecycle.md; test `jail`; `jail.place`, `lifecycle.locked`, `police.searched`).
 Card games for real money at every card table, with bluffs, tells and a card up the sleeve (docs/systems/cards.md; test `cards`; `Cards.on(id, over, k, day)`, `row.tables` in the plan of a room).
 The manager's own safe behind a picture in offices upstairs, in basements and back rooms (docs/systems/store_security.md; test `strongbox`; `Strongbox.spot(room)`, `Strongbox.holds(id, kind, tier, n)`).
