@@ -438,7 +438,7 @@ func _way_down(z: float) -> bool:
 	return false
 
 
-## Steps from the promenade to the sand, driftwood on it, and the floating docks: src/world/docks.gd moves those.
+## Steps from the promenade to the sand and the floating docks: src/world/docks.gd moves those. The driftwood is in data/water/moored.json.
 func _cove() -> void:
 	var c: Dictionary = d.cove
 	var x := float(d.shore) - 0.7
@@ -451,16 +451,6 @@ func _cove() -> void:
 		_box("concrete", Vector3(0.34, 1.6, 4.0), Vector3(x - 0.3 * i - 0.15, y - 0.8, z), Color(0.85, 0.84, 0.8))
 	for k: float in [-1.0, 1.0]:
 		_box("concrete", Vector3(0.3 * steps + 0.4, 2.6, 0.3), Vector3(x - 0.15 * steps, top - 1.7, z + k * 2.15), Color(0.8, 0.8, 0.76))
-	var r := RandomNumberGenerator.new()
-	r.seed = Rng.mix(int(d.seed), "driftwood")
-	for i in 16:                       # where the highest water leaves it, and a few further down
-		var out := r.randf_range(1.5, 9.0) if i < 12 else r.randf_range(12.0, 24.0)
-		var at := Vector3(float(d.shore) - out, 0.0, float(c.z) + r.randf_range(-1.0, 1.0) * (float(c.half) - 6.0))
-		if absf(at.z - z) < 4.0:
-			continue
-		var fat := r.randf_range(0.22, 0.6)
-		at.y = _beach(at.x, at.z) + fat * 0.3
-		_box("planks", Vector3(r.randf_range(2.0, 7.0), fat, fat), at, Color(1.5, 1.45, 1.35), Basis(Vector3.UP, PI * 0.5 + r.randf_range(-0.5, 0.5)))
 	for k: Dictionary in d.docks:      # what holds the floats in place, and lets them go up and down
 		var from := float(k.x)
 		var n := int(float(k.long) / 11.0) + 1
@@ -469,8 +459,7 @@ func _cove() -> void:
 				var p := Vector3(from - 2.0 - i * 11.0, -2.6, float(k.z) + side * (float(k.wide) * 0.5 + 0.28))
 				if side > 0.0 and (k.fingers as Array).any(func(f: Array) -> bool: return absf(float(f[0]) - p.x) < 1.4):
 					p.x += 2.0
-				_box("planks", Vector3(0.36, 13.6, 0.36), p, Color(1.0, 0.95, 0.85))
-				_box("paint", Vector3(0.42, 0.12, 0.42), p + Vector3.UP * 6.84, Color(0.5, 0.5, 0.47))
+				_box("pile", Vector3(0.38, 13.6, 0.38), p, Color(0.17, 0.13, 0.095))
 	s.places.docks = d.docks
 
 
@@ -507,8 +496,7 @@ func _launch_ramps() -> void:
 			var top := PIER_Y - (x - at - 1.5) / slope
 			for k: float in [-1.0, 1.0]:
 				var high := maxf(top + 1.0, 3.4)
-				_box("planks", Vector3(0.34, high + 9.0, 0.34), Vector3(at, (high - 9.0) * 0.5, z + k * (wide * 0.5 + 0.2)), Color(1.0, 0.95, 0.85))
-				_box("paint", Vector3(0.4, 0.12, 0.4), Vector3(at, high + 0.06, z + k * (wide * 0.5 + 0.2)), Color(0.5, 0.5, 0.47))
+				_box("pile", Vector3(0.36, high + 9.0, 0.36), Vector3(at, (high - 9.0) * 0.5, z + k * (wide * 0.5 + 0.2)), Color(0.17, 0.13, 0.095))
 				if k > 0.0 and top < 1.8:      # a board with a stripe for every half meter
 					for s_ in 8:
 						_box("paint", Vector3(0.05, 0.25, 0.3), Vector3(at + 0.2, high - 0.3 - s_ * 0.25, z + k * (wide * 0.5 + 0.2)), Color(0.86, 0.86, 0.82) if s_ % 2 == 0 else Color(0.6, 0.08, 0.05))

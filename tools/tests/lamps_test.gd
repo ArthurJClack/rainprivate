@@ -158,7 +158,7 @@ func _roofs() -> void:
 	check(missing.is_empty(), "every kind is up there somewhere (%s)" % ", ".join(missing))
 	for k: String in Roofs.table:
 		if not k.begins_with("_"):
-			check(not Rooftops.pieces_of(Roofs.table[k]).is_empty(), "%s can be drawn" % k)
+			check(not Rooftops.pieces_of(Roofs.table[k]).is_empty() or Rooftops.Kit.count("roofs", k) > 0, "%s can be drawn" % k)
 	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/building_styles.json"))
 	for s: String in styles:
 		if not s.begins_with("_"):

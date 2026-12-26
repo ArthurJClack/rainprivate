@@ -5,6 +5,7 @@ extends Node3D
 const Origin := preload("res://src/world/origin.gd")
 const Jail := preload("res://src/pop/jail.gd")
 const Locks := preload("res://src/view/locks_view.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Cost := preload("res://src/core/cost.gd")
 const HIGH := 1.98
 const WIDE := 0.78
@@ -126,8 +127,9 @@ func _process(delta: float) -> void:
 		_going.clear()
 	elif near and doors.is_empty():
 		for _i in (r.row.get("beds", []) as Array).size():
-			var d := MeshInstance3D.new()
-			d.mesh = _mesh
+			var d: Node3D = Kit.node("furniture", "cell_door", 0, {}, false, Vector2(7, 18), FAR) if Kit.count("furniture", "cell_door") > 0 else MeshInstance3D.new()
+			if d is MeshInstance3D:
+				(d as MeshInstance3D).mesh = _mesh
 			add_child(d)
 			doors.append(d)
 		_hang()

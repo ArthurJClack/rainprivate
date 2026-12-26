@@ -96,7 +96,7 @@ static func of(p: Vault.Place) -> Array:
 	return p.room.row.get("cases", [])
 
 
-## The trays of case k: [[name, $, look, color], ...]. The same everywhere until they are new again.
+## The trays of case k: [[name, $, look, color, model], ...]. The same everywhere until they are new again.
 func goods(p: Vault.Place, k: int) -> Array:
 	var list: Array = (table().goods as Dictionary).get(p.kind, table().goods.pawn)
 	var sum := 0.0
@@ -111,7 +111,7 @@ func goods(p: Vault.Place, k: int) -> Array:
 			roll -= float(g[0])
 			if roll <= 0.0:
 				var worth := roundi(lerpf(float(g[2]), float(g[3]), float(h / 1000 % 1000) / 1000.0) / 10.0) * 10
-				out.append([String(g[1]), worth, String(g[4]), g[5]])
+				out.append([String(g[1]), worth, String(g[4]), g[5], g[6] if g.size() > 6 else []])
 				break
 	return out
 

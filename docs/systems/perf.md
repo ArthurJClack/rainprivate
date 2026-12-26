@@ -14,6 +14,10 @@ graphics card it can't judge frame rate or draws and says so; it still checks th
 `godot --path . res://tools/perf/weigh.tscn -- [place ...]` says what a frame is made of: triangles on screen and in the sun's shadows, and
 which things they belong to, heaviest first. Counts, not milliseconds, so it works without a graphics card. The whole city is about 2.2 million.
 
+`godot --path . res://tools/perf/count.tscn -- [halloway] [parts] [things] [at=mill]` counts draws and triangles at the places of `places.gd` (rooms,
+shop streets, yards), all round, and with `parts` what each view adds. Run it on two builds to compare them where there is no graphics card. Give each
+its own XDG_DATA_HOME; a street varies by up to a tenth from run to run. `places.tscn` is the same with real frame rates, for a real card.
+
 `godot --headless --path . res://tools/perf/around.tscn -- [northgate downtown hill] [secs=20]` stands in a place in the city and says what each
 system costs the main thread there. Run two builds one after the other: frames differ by a tenth from run to run, single systems by less.
 
@@ -24,6 +28,10 @@ system costs the main thread there. Run two builds one after the other: frames d
 - Props and rooftop units (`things.gd`, `rooftops_view.gd`) keep a tight box round what they draw, so a kind that is all behind us is left
   out, of the shadows too. A `MultiMesh` with parts that move gets a huge `custom_aabb` of its own (`EVERYWHERE`) besides the node's: without
   it the engine goes over every instance whenever one changes. Write to one only what differs from what is there.
+- Every list of a kind of props is a draw: a model has one per look and level. The last level is one list for all looks (`Kind.last`), tinted to
+  match, models end at 90 times their size (`SPECK`), and the second level throws a shadow only if it is over 2.2 m tall.
+- A room is its walls, its lamps and `src/render/kit_room.gd`: furniture in squares of 3.6 m, one mesh each with the room's colors baked in, all of
+  it in one mesh from across the street, and single models only within 3 m. Its shadow comes from the boxes, up to 14 m away.
 - What stands still is looked at in turns: a kind of props when the eye has gone 8 m, parked cars every eighth frame (`fleet._due`), traffic
   lights within 650 m only.
 - Nothing that runs every frame may walk through `cars.about`: downtown that is 1,400 cars. Boats have a list of their own

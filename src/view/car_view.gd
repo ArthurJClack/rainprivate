@@ -2,6 +2,8 @@ extends Node3D
 ## One car close by: doors, wheels, dials, lamps, headlight beams. src/view/fleet.gd says which cars get one and moves it.
 ## Reads the car and its row, writes nothing back.
 
+const Kit := preload("res://src/render/kit_models.gd")
+const CLOSE := Vector2(5.0, 14.0)   # m, where what is inside gives way to its second and third level of detail
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -23,12 +25,12 @@ var car: Car
 var beam: SpotLight3D = null
 var _parts: Dictionary
 var _paint := ShaderMaterial.new()
-var _wheels: Array[MeshInstance3D] = []
+var _wheels: Array[Node3D] = []
 var _doors: Array[Node3D] = []
 var _panes: Array = []             # the window of each door,
 var down: Dictionary = {}          #   door -> frame somebody last leaned out of it
 var _open := PackedFloat32Array()
-var _rim: MeshInstance3D
+var _rim: Node3D
 var _lids: Dictionary = {}         # Dents.Part -> the piece
 var _hung: Array = []              # [material, where it sits, is it glass] of everything that dents
 var _color := -1
@@ -81,9 +83,27 @@ func setup(p_row: Cars.Row) -> void:
 		_doors.append(hinge)
 	_open.resize(_doors.size())
 	for i in 4:
-		_wheels.append(_piece(_parts.wheels[i / 2], _plain, self))
-	_rim = _piece(_parts.rim.mesh, _plain, self)
+		var wheel := wheel_of(row.model, i / 2)
+		if wheel != null:
+			add_child(wheel)
+		_wheels.append(wheel if wheel != null else _piece(_parts.wheels[i / 2], _plain, self))
+	if Kit.count("cabins", row.model) > 0:
+		var cabin := Kit.node("cabins", row.model, 0, {}, false, CLOSE)
+		Lamplight.touch(cabin)
+		add_child(cabin)
+	if Kit.count("rims", row.model) > 0:
+		_rim = Kit.node("rims", row.model, 0, {}, false, CLOSE)
+		Lamplight.touch(_rim)
+		add_child(_rim)
+	else:
+		_rim = _piece(_parts.rim.mesh, _plain, self)
 	_rim.position = _parts.rim.at
+
+
+## A wheel of that car, axle: 0 front, 1 rear. null: there is no model of it.
+static func wheel_of(model: String, axle: int) -> Node3D:
+	var looks := Kit.count("wheels", model)
+	return Kit.node("wheels", model, mini(axle, looks - 1), {}, true, CLOSE) if looks > 0 else null
 
 
 ## src/view/car_life_view.gd: how dark the glass is, what it drove through, and whom it hit.

@@ -8,6 +8,7 @@ const Props := preload("res://src/props/props.gd")
 const Things := preload("res://src/view/things.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const STEP := Vector3(0.70, 0.36, 0.46)
 
 var fleet: Fleet
@@ -35,6 +36,19 @@ func update() -> void:
 		(_put[id][2] as Node3D).visible = r.windows & Cars.BOOT != 0 or not Models.row(r.model).shape.has("deck") or Loads.in_the_open(r.model) or Models.row(r.model).shape.has("cargo")
 
 
+## [[mesh, material], ...]
+static func _case(thing: String) -> Array:
+	var out: Array = []
+	var model := Kit.prop(thing, Props.rows[thing])
+	if Kit.count(model[0], model[1]) > 0:
+		for s: Array in Kit.meshes(model[0], model[1], 0)[1]:
+			out.append([s[0], Kit.material(s[1], Color.WHITE, true)])
+	else:
+		for p: Array in Things.pieces_of(Props.rows[thing]):
+			out.append([p[0], Things._material(p[1])])
+	return out
+
+
 func _pile(id: int, list: Array) -> Node3D:
 	var n := Node3D.new()
 	var model := (fleet.cars.rows[id] as Cars.Row).model
@@ -54,7 +68,7 @@ func _pile(id: int, list: Array) -> Node3D:
 	for i in list.size():
 		var goods := String(list[i][0])
 		if not _meshes.has(goods):
-			_meshes[goods] = Things.pieces_of(Props.rows[Loads.row_of(goods).case])
+			_meshes[goods] = _case(String(Loads.row_of(goods).case))
 		var level := i / (deep * 2)
 		if level > (3 if van else (1 if bed else 0)):
 			break
@@ -63,7 +77,7 @@ func _pile(id: int, list: Array) -> Node3D:
 		for p: Array in _meshes[goods]:
 			var m := MeshInstance3D.new()
 			m.mesh = p[0]
-			m.material_override = Things._material(p[1])
+			m.material_override = p[1]
 			m.position = at
 			m.scale = Vector3.ONE * (1.0 if bed or van else 0.86)
 			n.add_child(m)

@@ -23,7 +23,7 @@ Which kinds a building may have is `roofs` in data/building_styles.json. The die
 - `src/render/roof.gdshader`: all six kinds. `UV2` = (kind + 0.9 * age, seed). `COLOR` on a flat roof = (half width / 64, half depth / 64, drains / 16, tint),
   on a slope = tint, with the slope / 16 in alpha.
 - `src/bake/buildings.gd`: `_roof`, `_parapet` (outer face, inner face, metal cap), `_gable`, `_clutter`.
-- `data/rooftops.json`: 17 kinds of things, made of the same parts as data/props.json; `_on` = which roof gets how many.
+- `data/rooftops.json`: 23 kinds of things, made of the same parts as data/props.json; `_on` = which roof gets how many.
 - `src/view/rooftops_view.gd`: one MultiMesh per kind and material, filled with what is around the camera in 64 m cells.
 
 They are in `places.roofs` as `[kind, x, y, z, yaw]`, about 25,600 in the city. They are no props: they can't be knocked over, only stood on and
@@ -32,7 +32,11 @@ skylights light up from below at night; red beacons blink on the tall ones.
 
 ## Adding one
 
-A row in data/rooftops.json, and its name in `_on`. A finished model can replace the boxes of a kind at `pieces_of(row)` in rooftops_view.gd.
+A row in data/rooftops.json, and its name in `_on`. The boxes are what one sees from afar.
+
+Within 46 m, and if one isn't more than 5 m below it, a kind with the same name in assets/roofs is drawn as that model instead
+(tools/blender/models/roofs.py, two levels of detail; which look depends on where it stands). What turns or glows still comes from the row,
+so a model has to fit around it. `tank_wood` and `stair_house` have no boxes: they dress what `_clutter` builds. Pictures: `rooftops.tscn`.
 Raise `VERSION` in src/bake/baker.gd when the bake changes.
 
 Test: `lamps` (its last part). Pictures: `roofs.tscn`.

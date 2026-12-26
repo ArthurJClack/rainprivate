@@ -8,6 +8,7 @@ const Pockets := preload("res://src/crime/pockets.gd")
 const Locks := preload("res://src/view/locks_view.gd")
 const GunView := preload("res://src/view/gun_view.gd")
 const Things := preload("res://src/view/things.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Cost := preload("res://src/core/cost.gd")
 const DARK := Color(0.05, 0.055, 0.06)
 const STEEL := Color(0.22, 0.24, 0.25)
@@ -152,9 +153,10 @@ func _build(p: Vault.Place, looks: Array) -> void:
 	if p.room.row.has("safe"):
 		var g: Array = p.room.row.safe
 		var front := _front(n, g, float(p.room.row.get("safe_face", 0.0)))
-		o.hinge = _put_door(front, p.safe)
+		var look := _look(p.room.row, g)
+		o.hinge = _put_door(front, p.safe, look)
 		if p.safe != Vault.S.SHUT:
-			_put(front, "full" if p.full else "none")
+			_put(front, "full" if p.full else "none", look)
 		if p.safe == Vault.S.BLOWN:    # black, and the floor looks like it
 			for k in 9:
 				var a := k * 2.4
@@ -172,9 +174,10 @@ func _build(p: Vault.Place, looks: Array) -> void:
 		if loot[i][3] == "safe" and (loot[i] as Array).size() > 4:
 			var front := _front(n, loot[i], float(loot[i][4]))
 			var open := int(looks[5]) & (1 << i) != 0
-			_put_door(front, Vault.S.OPEN if open else Vault.S.SHUT)
+			var look := _look(p.room.row, loot[i])
+			_put_door(front, Vault.S.OPEN if open else Vault.S.SHUT, look)
 			if open:
-				_put(front, "none")
+				_put(front, "none", look)
 	if p.cut and vault.wired(p):
 		var w := Vault.Plan.wires(p.room.back)
 		var box := Node3D.new()
@@ -198,11 +201,23 @@ func _front(n: Node3D, g: Array, face: float) -> Node3D:
 	return front
 
 
-static func _put_door(front: Node3D, how: int) -> Node3D:
+## Which of the safes of data/models.json stands there: the door has to match.
+static func _look(row: Dictionary, g: Array) -> int:
+	var best := 0
+	var near := 1.0
+	for m: Array in row.get("models", []):
+		var d := Vector2(float(m[2][0]) - float(g[0]), float(m[2][2]) - float(g[2])).length()
+		if String(m[0]) == "safe" and d < near:
+			near = d
+			best = int(m[1])
+	return best
+
+
+static func _put_door(front: Node3D, how: int, look: int = 0) -> Node3D:
 	var hinge := Node3D.new()
 	hinge.position = Vector3(-DOOR * 0.5, 0.01, 0.0)
 	front.add_child(hinge)
-	_put(hinge, "door")
+	_put(hinge, "door", look)
 	if how == Vault.S.OPEN:
 		hinge.rotation.y = -SWING
 	elif how == Vault.S.BLOWN:         # off one hinge
@@ -210,7 +225,13 @@ static func _put_door(front: Node3D, how: int) -> Node3D:
 	return hinge
 
 
-static func _put(to: Node3D, what: String) -> void:
+const MODELS := {"door": "safe_door", "full": "safe_full", "none": "safe_bare"}      # data/models.json; parts of safe.json where there is none
+
+static func _put(to: Node3D, what: String, look: int = 0) -> void:
+	var n := Kit.count("furniture", String(MODELS.get(what, "")))
+	if n > 0:
+		to.add_child(Kit.node("furniture", MODELS[what], look % n, {}, false, Vector2(5, 12)))
+		return
 	if _parts.is_empty():
 		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/safe.json"))
 		for k: String in ["door", "full", "none", "soot"]:

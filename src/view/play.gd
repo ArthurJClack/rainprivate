@@ -43,6 +43,8 @@ const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Moored := preload("res://src/world/moored.gd")
+const MooredView := preload("res://src/view/moored_view.gd")
 const Boats := preload("res://src/world/boats.gd")
 const BoatsView := preload("res://src/view/boats_view.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
@@ -271,6 +273,8 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var moored: Moored = null          # boats at the piers
+var harbor := MooredView.new()
 var boats: Boats = null
 var bridges: Drawbridge = null
 var tow: Tow = null
@@ -323,6 +327,8 @@ func _ready() -> void:
 	cars.hit.connect(_crash)
 	add_child(sea)
 	sea.show_docks(world, docks)
+	harbor.setup(moored)
+	add_child(harbor)
 	if not Boats.fleet.is_empty():
 		var view := BoatsView.new()
 		view.world = world
@@ -867,6 +873,7 @@ func _process(delta: float) -> void:
 	skiffs.update(delta, cam.global_position)
 	angling.update(delta, cam.global_position)
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
+	harbor.show_boats(get_viewport().get_camera_3d().global_position)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
@@ -1077,6 +1084,7 @@ func _stir() -> void:
 
 ## Rain and snow, but none in the car we sit in.
 func _shower(delta: float, me: Body, riding: bool, first: bool) -> void:
+	People.Person.rain = weather.values.rain
 	var eye := get_viewport().get_camera_3d().position
 	if riding and not Cars.Models.boat((cars.rows[me.ride] as Cars.Row).model):
 		var r: Cars.Row = cars.rows[me.ride]

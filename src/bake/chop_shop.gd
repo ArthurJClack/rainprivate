@@ -26,7 +26,10 @@ static func make(b: Object) -> void:
 	b.src.places.get_or_add("service", []).append({"kind": "chop", "id": "lowtide", "brand": p.name, "lamps": lamps,
 		"x0": home.x - 1.5, "x1": home.x + 10.0, "z0": home.z - 9.2, "z1": home.z + 4.0, "y": home.y})
 	for x: Array in t.props:
-		b.src.places.props.append([x[0], snappedf(home.x + float(x[1]), 0.001), home.y, snappedf(home.z + float(x[2]), 0.001), x[3], 0.0, 0.0])          # flat under their light
+		var row: Array = [x[0], snappedf(home.x + float(x[1]), 0.001), snappedf(home.y + (float(x[4]) if x.size() > 4 else 0.0), 0.001), snappedf(home.z + float(x[2]), 0.001), x[3]]
+		if x[0] in ["firebarrel", "worklight"]:
+			row.append_array([0.0, 0.0])                # flat under their light
+		b.src.places.props.append(row)
 
 
 static func _v(a: Array) -> Vector3:

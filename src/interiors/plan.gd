@@ -19,6 +19,8 @@ extends RefCounted
 ##   staff   like browse: the desks in there somebody works at
 ##   ways    {name: [[x, y, z], ...]}: how one gets there from the front door of a shop
 ##   back    [x, from z, to z] of the hall from the back room to the back door, for places that have one
+##   models  [[id, which one of them, foot, turn, folder, scale], ...] drawn instead of the boxes with a sixth entry; colors: what a, b,
+##           cloth and wood are in here (assets/furniture/, docs/systems/models.md)
 ##   shelves [[x, y, z], ...] where customers reach for things, camera, guard: src/crime/store_security.gd
 ##
 ## Shops: an aisle along the front, from it one down every gap between the shelves and one behind the counter, which leads on
@@ -26,6 +28,7 @@ extends RefCounted
 ## everything can be reached by construction; interiors_test walks through all of them anyway.
 
 const Rules := preload("res://src/crime/store_rules.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Decor := preload("res://src/interiors/decor.gd")
 const Suite := preload("res://src/interiors/suite.gd")
 const Inn := preload("res://src/interiors/inn.gd")
@@ -244,7 +247,8 @@ func _make(of: Dictionary) -> Dictionary:
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
 	_low = []
-	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": [], "tables": []}
+	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": [], "tables": [],
+		"models": [], "colors": {"a": _pal[1], "b": _pal[2], "cloth": _pal[3], "wood": _pal[4]}}
 	if _kit.get("dim", false):
 		_out.dim = true
 	_out.staff = []
@@ -643,6 +647,7 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 	var b := Basis(Vector3.UP, turn)
 	var goods: Array = _kits.goods[row.get("goods", "mixed")]
 	var swap := faces == "r" or faces == "l"
+	var first := (_out.boxes as Array).size()
 	for x: Array in row.boxes:
 		var size := Vector3(x[1][0], x[1][1], x[1][2])
 		var at := b * Vector3(x[2][0], x[2][1], x[2][2])
@@ -651,6 +656,17 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		_box(x[0], size, Vector3(u + at.x, at.y, z + at.z), _color(x[3], goods), float(x[4]) if x.size() > 4 else 0.0)
 	if row.has("pendant") and _kit.get("dim", false):
 		_pendant(row.pendant, u, z, b, swap)
+	var looks: Dictionary = row
+	if row.has("drum") and _out.kind == "laundry":      # its wash is seen turning: src/view/washers_view.gd
+		looks = {"model": {"of": "furniture/washer_open"}}
+	var dice := hash([_look, piece, snappedf(u, 0.1), snappedf(z, 0.1)])
+	if (looks.get("model", {}) as Dictionary).get("same", false):      # one kind in the whole shop
+		dice = hash([_out.kind, _w, _d])
+	var model := Kit.piece(piece, looks, dice, Vector3(u * _m, 0.0, z), turn * (_m if swap else 1.0))
+	if not model.is_empty():           # drawn as a model, and its boxes (they have a sixth entry) only where there are none
+		for k in range(first, (_out.boxes as Array).size()):
+			(_out.boxes[k] as Array).append(true)
+		_out.models.append(model)
 	var s := _size(piece)
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") and not row.has("stand") else s.y          # what one lies on, not the board behind it
@@ -1437,8 +1453,8 @@ func _upstairs(seed_: int) -> void:
 ## From here on everything goes into a new _out, as if it lay at 0. r = [u0, u1, z0, z1] of it.
 func _new_floor(h: float, r: Array) -> void:
 	_h = h
-	_out = {"kind": _out.kind, "size": [_w, h, _d], "at": [minf(float(r[0]) * _m, float(r[1]) * _m), maxf(float(r[0]) * _m, float(r[1]) * _m), r[2], r[3]]}
-	for k: String in ["boxes", "solids", "doors", "lights", "browse", "loot", "beds", "staff", "lamps", "shelves", "cases", "drums", "tables"]:
+	_out = {"kind": _out.kind, "colors": _out.colors, "size": [_w, h, _d], "at": [minf(float(r[0]) * _m, float(r[1]) * _m), maxf(float(r[0]) * _m, float(r[1]) * _m), r[2], r[3]]}
+	for k: String in ["boxes", "solids", "doors", "lights", "browse", "loot", "beds", "staff", "lamps", "shelves", "cases", "drums", "tables", "models"]:
 		_out[k] = []
 
 
@@ -1517,6 +1533,9 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 	for k: String in ["lights", "loot"]:
 		for b: Array in up[k]:
 			b[1] = snappedf(float(b[1]) + lift, 0.001)
+	for m: Array in up.models:
+		m[2] = [m[2][0], float(m[2][1]) + lift, m[2][2]]
+	part.models = up.models
 	for d: Array in up.doors:
 		d.append(lift)
 	var spots: Array = up.browse + up.beds + up.staff + up.tables

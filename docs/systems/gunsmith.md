@@ -20,6 +20,8 @@ the two, the finer one can aim. `zero`: the angle that brings the bullet back to
 **The renderer**: with GL Compatibility a SubViewport's picture is sRGB already. The scope reads it without `source_color`, makes it linear itself,
 and an unshaded ALBEDO is taken as sRGB again.
 
+**Looks**: what has a model in `assets/guns` wears it, the rest its boxes (docs/systems/models.md). The boxes stay the measure for both.
+
 **Up close.** `src/render/gun.gdshader` draws steel, polymer and wood by where on the gun they are: brushed grain, finish that wears through on the slanted edges,
 grips shiny from hands. It fades out within 3 m. Cases leave our own gun at `gun_rig.port()` and bounce on the ground. `gun_rig.heat` fills with every shot and
 fades in about 14 s; above 0.3 the barrel smokes (looks only).

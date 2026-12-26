@@ -1,10 +1,13 @@
 extends RefCounted
 ## Guns on screen, built from the boxes, tubes, rings and rails of data/gunsmith.json (or data/guns.json for what can't be
 ## worked on): the grip at the origin, the muzzle toward -z. `of()` is all of it in one mesh, for hands across the street,
-## the ground and the back. `rig()` is the same with its moving parts and its glass apart, for our own hands and the bench.
+## the ground and the back. What has a model (assets/guns/<gun or part>, <part>__<what it moves with>; tools/blender/models/guns.py)
+## wears that instead of its boxes. `rig()` is the same with its moving parts and its glass apart, for our own hands and the bench.
 
 const Guns := preload("res://src/combat/guns.gd")
 const Kit := preload("res://src/combat/kit.gd")
+const Models := preload("res://src/render/kit_models.gd")
+const MOVING := ["", "slide", "bolt", "charge", "pump", "mag", "trigger", "hammer", "cylinder"]
 ## linear color, roughness, metal
 const STUFF := {"steel": [Color(0.020, 0.021, 0.024), 0.42, 0.55], "dark": [Color(0.006, 0.006, 0.007), 0.62, 0.2], "bright": [Color(0.22, 0.22, 0.23), 0.3, 0.8], "polymer": [Color(0.013, 0.013, 0.014), 0.78, 0.0],
 	"rubber": [Color(0.007, 0.007, 0.007), 0.95, 0.0], "wood": [Color(0.075, 0.030, 0.012), 0.5, 0.0], "brass": [Color(0.42, 0.24, 0.06), 0.35, 0.8], "glass": [Color(0.03, 0.02, 0.06), 0.06, 0.0], "red": [Color(0.24, 0.025, 0.015), 0.5, 0.25],
@@ -26,25 +29,84 @@ static func _boxes(id: String, kit: PackedByteArray) -> Array:
 	return (Guns.row(id).parts as Array).map(func(b: Array) -> Array: return ["", Vector3.ZERO, b])
 
 
-static func of(id: String, kit: PackedByteArray = PackedByteArray()) -> ArrayMesh:
-	var key := [id, kit]
+## The models: [slot, offset, model, what it moves with], and which slots ("" = the gun itself) they stand in for.
+static func _models(id: String, kit: PackedByteArray) -> Array:
+	var out: Array = []
+	var done: Dictionary = {}
+	if not Kit.has(id):
+		return [out, done]
+	for slot: String in [""] + Array(Kit.SLOTS) + ["front"]:
+		if slot != "" and Kit.slot(id, "sight" if slot == "front" else slot).is_empty():
+			continue
+		var name := id if slot == "" else Kit.part_in(id, kit, "sight" if slot == "front" else slot)
+		if slot == "front":
+			if Models.count("guns", name + "__front") > 0:
+				out.append([slot, Kit.spot(id, kit, slot), name + "__front", ""])
+				done[slot] = true
+			continue
+		for moves: String in MOVING:
+			var file := name + ("__" + moves if moves != "" else "")
+			if Models.count("guns", file) > 0:
+				out.append([slot, Kit.spot(id, kit, slot) if slot != "" else Vector3.ZERO, file, moves])
+				done[slot] = true
+	return [out, done]
+
+
+static func of(id: String, kit: PackedByteArray = PackedByteArray(), near: bool = false) -> ArrayMesh:
+	var key := [id, kit, near]
 	if not _made.has(key):
 		if _made.size() > MOST:
 			_made.clear()
-		_made[key] = _sew(_boxes(id, kit), SIDES / 2)
+		var m := _models(id, kit)
+		_made[key] = _join(m[0], _boxes(id, kit).filter(func(b: Array) -> bool: return not (m[1] as Dictionary).has(b[0])), SIDES / 2, 0 if near else 1)
 	return _made[key]
 
 
 ## name -> mesh: "" for what stays put, then what moves by itself; with `apart`, one for each slot instead.
 static func rig(id: String, kit: PackedByteArray, apart: bool = false) -> Dictionary:
+	var models: Dictionary = {}
 	var by: Dictionary = {}
+	var m := _models(id, kit)
+	for p: Array in m[0]:
+		var k := String(p[0] if apart else p[3])
+		(models.get_or_add(k, []) as Array).append(p)
+		by.get_or_add(k, [])
 	for b: Array in _boxes(id, kit):
+		if (m[1] as Dictionary).has(b[0]):
+			continue
 		var row: Array = b[2]
-		by.get_or_add(String(b[0]) if apart else (String(row[5]) if row.size() > 5 else ""), []).append(b)
+		(by.get_or_add(String(b[0]) if apart else (String(row[5]) if row.size() > 5 else ""), []) as Array).append(b)
 	var out := {}
 	for k: String in by:
-		out[k] = _sew(by[k], SIDES)
+		out[k] = _join(models.get(k, []), by[k], SIDES, 0)
 	return out
+
+
+## One part by itself, its zero at the origin. Null where it has no shape.
+static func part(name: String) -> ArrayMesh:
+	var models: Array = []
+	for moves: String in MOVING:
+		var file := name + ("__" + moves if moves != "" else "")
+		if Models.count("guns", file) > 0:
+			models.append(["", Vector3.ZERO, file, moves])
+	var boxes: Array = (Kit.parts[name] as Dictionary).get("parts", []) if models.is_empty() else []
+	if models.is_empty() and boxes.is_empty():
+		return null
+	return _join(models, boxes.map(func(b: Array) -> Array: return ["", Vector3.ZERO, b]), SIDES, 0)
+
+
+## The models of a list in one surface, and one more for each stuff its boxes are made of.
+static func _join(models: Array, boxes: Array, sides: int, level: int) -> ArrayMesh:
+	var mesh := _sew(boxes, sides)
+	if models.is_empty():
+		return mesh
+	var t := SurfaceTool.new()
+	for p: Array in models:
+		for s: Array in Models.meshes("guns", String(p[2]), 0)[level]:
+			t.append_from(s[0], 0, Transform3D(Basis(), p[1]))
+	t.commit(mesh)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, Models.material(""))
+	return mesh
 
 
 static func _sew(boxes: Array, sides: int) -> ArrayMesh:

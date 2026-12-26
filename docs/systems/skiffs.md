@@ -29,3 +29,5 @@ Who else is out there, the Coastal Patrol among them: [afloat.md](afloat.md).
 On trailers and down the ramp: [towing.md](towing.md).
 
 **Not yet**: cars on boats. Gas: a pump at every dock ([carlife.md](carlife.md)). Rods: [fishing.md](fishing.md).
+
+Close by, a boat is fitted out with models of `assets/helm` (`tools/blender/models/helm.py`): engines, propellers, seats, levers, screens, lines, fenders, oars. `_fit()` in `src/view/boat_mesh.gd` says which and where; without the model, or from far away, the old boxes are drawn. The hull, glass, dials and wheel stay drawn by the game.

@@ -448,9 +448,8 @@ func _draw_tiles(k: float, a: float) -> void:
 func _thumb(id: String) -> SubViewport:
 	if _thumbs.has(id):
 		return _thumbs[id]
-	var p: Dictionary = Kit.parts[id]
-	var boxes: Array = (p.get("parts", []) as Array).map(func(b: Array) -> Array: return ["", Vector3.ZERO, b])
-	if boxes.is_empty():
+	var shape := GunMesh.part(id)
+	if shape == null:
 		_thumbs[id] = null
 		return null
 	var v := SubViewport.new()
@@ -462,7 +461,7 @@ func _thumb(id: String) -> SubViewport:
 	(v.get_child(0) as WorldEnvironment).environment.tonemap_exposure = 4.0
 	(v.get_child(0) as WorldEnvironment).environment.background_color = Color(0.03, 0.035, 0.04)
 	var m := MeshInstance3D.new()
-	m.mesh = GunMesh._sew(boxes, GunMesh.SIDES)
+	m.mesh = shape
 	v.add_child(m)
 	var box := m.mesh.get_aabb()
 	var cam := Camera3D.new()
