@@ -166,6 +166,8 @@ static func pieces_of(row: Dictionary, plain: bool = false, rough: bool = false)
 			m.add(StringName(p[0]), Merge.Class.PROPS, a, Transform3D(turn, Props._vec(p[2])))
 			continue
 		m.box(StringName(p[0]), Merge.Class.PROPS, Props._vec(p[1]), Transform3D(turn, Props._vec(p[2])), Color(float(c[0]), float(c[1]), float(c[2])), Vector2(float(p[4]) if p.size() > 4 else 0.0, 0.0))
+		if String(p[0]) == "planks":
+			m.grain(&"planks", Merge.Class.PROPS, size)
 	for part: Dictionary in m.commit():
 		for s: Array in part.surfaces:
 			var mesh := ArrayMesh.new()
