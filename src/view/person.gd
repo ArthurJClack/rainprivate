@@ -439,6 +439,8 @@ func pose(delta: float, look: Dictionary) -> void:
 		var up := (float(look.eye) if look.has("eye") else 1.64 - 0.62 * _low) - 0.58
 		for side in 2:
 			_arm(side, Vector3(-0.21 if side == 0 else 0.21, up, -0.42), Vector3(-0.6 if side == 0 else 0.6, -0.7, 0.4))
+	elif look.has("rod") and not bool(look.stun) and mode in [Body.Mode.GROUND, Body.Mode.RIDE]:
+		_angles(look.rod)
 	elif gun != "" and free:
 		_weapon(delta, look, wrapf(float(look.look_yaw) - yaw, -PI, PI), stance == Body.Stance.PRONE)
 	elif burns and free and stance != Body.Stance.PRONE:
@@ -1504,6 +1506,16 @@ func bone(b: int) -> Transform3D:
 
 
 ## Where a hand is, in our own space. side: 0 left.
+## A fishing rod in the right hand, the left at the reel. x: what src/world/fishing.gd shares of the line.
+func _angles(x: Array) -> void:
+	var fights := int(x[2]) == 2
+	var up := 0.10 * float(x[3]) if fights else 0.14 if int(x[2]) == 3 else 0.0
+	var at := _at[B.ARM_R] + Vector3(-0.07, -0.24 + up, -0.30 + up * 0.5)
+	_arm(1, at, Vector3(0.8, -1, 0.2))
+	var turn := _time * (9.0 if fights else 0.0)
+	_arm(0, at + Vector3(-0.10, 0.12, -0.17) + Vector3(0.0, cos(turn), sin(turn)) * (0.045 if fights else 0.0), Vector3(-0.8, -1, 0.1))
+
+
 func hand_at(side: int) -> Vector3:
 	return _at[B.HAND_L if side == 0 else B.HAND_R] + Vector3(0, -0.10, 0)
 

@@ -88,6 +88,8 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const Fishing := preload("res://src/world/fishing.gd")
+const FishingView := preload("res://src/view/fishing_view.gd")
 const SkiffsView := preload("res://src/view/skiffs_view.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
@@ -233,7 +235,12 @@ var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
 var washers: Node = null           # the machines in a laundry
-var fishing: Node = null           # rods and lines
+var fishing: Fishing = null        # rods, lines and what bites
+var angling := FishingView.new()   # and how that looks
+var _cast := Vector3.INF           # where a line would land
+var _bait := -1                    # the stand with rods and bait we are at
+var _reels := false
+var _looks_t := 0.0
 var firms: Node = null             # shops players own
 var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops
@@ -341,6 +348,14 @@ func _ready() -> void:
 	skiffs.sea = sea
 	skiffs.fx = tire_fx
 	world.add_child(skiffs)
+	angling.world = world
+	angling.sea = sea
+	angling.steps = steps
+	angling.skiffs = skiffs
+	world.add_child(angling)
+	if fishing != null:
+		fishing.noted.connect(hud.story.note)
+		angling.watch(fishing)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -397,6 +412,7 @@ func _ready() -> void:
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
+	angling.people = people
 	people.fleet = fleet
 	people.world = world
 	people.players = players
@@ -757,6 +773,7 @@ func _process(delta: float) -> void:
 		_choose(me)
 	_pick_from_board(me)
 	_over_the_side(me)
+	_fish(me, delta)
 	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
@@ -815,6 +832,7 @@ func _process(delta: float) -> void:
 	sky.follow(cam.position)
 	_stir()
 	skiffs.update(delta, cam.global_position)
+	angling.update(delta, cam.global_position)
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
@@ -1625,6 +1643,64 @@ func _over_the_side(me: Body) -> void:
 		Net.calls.send(&"haul_in", _floats, 1)
 
 
+## A line in the water: cast, strike, reel. And the stand at the dock.
+func _fish(me: Body, delta: float) -> void:
+	_bait = -1
+	if fishing == null:
+		return
+	var mine: Array = fishing.seen.get(Net.my_peer(), [])
+	hud.rod.tell(mine if mine.size() > 3 and int(mine[2]) == Fishing.S.FIGHT else [])
+	if not mine.is_empty():
+		_cast = Vector3.INF
+		var held := Controls.held("use") and not controls.phone
+		if int(mine[2]) == Fishing.S.FIGHT:
+			if held != _reels:
+				_reels = held
+				Net.calls.send(&"fish_reel", held, 1)
+		elif Controls.hit("use") and not controls.phone:
+			_reels = true              # until we see that we let go
+			Net.calls.send(&"fish_use", 0.0, 1)
+		return
+	_looks_t -= delta
+	if controls.phone or hud.wardrobe.visible or _floats >= 0 or _answers.size() > 0:
+		_cast = Vector3.INF
+		return
+	_bait = fishing.at_stand(me)
+	if _bait >= 0:
+		_cast = Vector3.INF
+		if Controls.hit("use"):
+			Net.calls.send(&"fish_shop", 0, 1)
+		return
+	if _looks_t <= 0.0:                # a few rays, a few times a second
+		_looks_t = 0.2
+		var free := fishing.has_rod(me) and (me.mode == Body.Mode.RIDE or _near == 0 and _prompt() == "")
+		_cast = fishing.spot(me, controls.yaw) if free else Vector3.INF
+	if _cast != Vector3.INF and Controls.hit("use"):
+		Net.calls.send(&"fish_use", controls.yaw, 1)
+
+
+func _fish_prompts(list: Array) -> void:
+	if fishing == null:
+		return
+	var mine: Array = fishing.seen.get(Net.my_peer(), [])
+	if not mine.is_empty():
+		match int(mine[2]):
+			Fishing.S.WAIT:
+				list.append({"act": "use", "text": "LINE IN", "hold": false, "at": Vector2.INF})
+			Fishing.S.BITE:
+				list.append({"act": "use", "text": "STRIKE", "hold": false, "at": Vector2.INF})
+			Fishing.S.FIGHT:
+				list.append({"act": "use", "text": "REEL IT IN", "hold": true, "at": Vector2.INF})
+	elif _bait >= 0:
+		var fish: Array = fishing.mine.get("fish", [])
+		if not fish.is_empty():
+			list.append({"act": "use", "text": "SELL YOUR FISH, $%d" % Fishing.worth(fish), "hold": false, "at": Vector2.INF})
+		elif not bool(fishing.mine.get("rod", false)):
+			list.append({"act": "use", "text": "BUY A ROD, $%d" % int(Fishing.table.rod), "hold": false, "at": Vector2.INF})
+	elif _cast != Vector3.INF:
+		list.append({"act": "use", "text": "CAST A LINE", "hold": false, "at": Vector2.INF})
+
+
 func _side_prompts(list: Array, me: Body) -> void:
 	var r := loads.overboard.boat_of(me) if loads != null else null
 	if r == null:
@@ -1885,6 +1961,7 @@ func _tell_car(delta: float, me: Body) -> void:
 	if fares != null:
 		_fare_prompts(list, me)
 	_side_prompts(list, me)
+	_fish_prompts(list)
 	if _stand != null:
 		_stand_prompts(list)
 	for i in _answers.size():

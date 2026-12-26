@@ -112,7 +112,7 @@ func spot(b: Body, yaw: float) -> Vector3:
 		var r: Cars.Row = cars.rows.get(b.ride)
 		if r == null or not Models.boat(r.model) or b.way_t < 1.0 or b.way_high or r.vel.length() > 0.9 or Models.row(r.model).shape.has("police"):
 			return Vector3.INF
-	elif b.mode != Body.Mode.GROUND or b.velocity.length() > 0.5 or at.y > Sea.level + 7.0 or b.aboard != 0:
+	elif b.mode != Body.Mode.GROUND or b.arms.armed() or b.velocity.length() > 0.5 or at.y > Sea.level + 7.0 or b.aboard != 0:
 		return Vector3.INF
 	var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	for m: float in table.cast:
@@ -313,14 +313,14 @@ func _fight(l: Line, b: Body, dt: float, dice: RandomNumberGenerator) -> void:
 		l.runs = not l.runs
 		l.turn = dice.randf_range(0.8, 2.1) if l.runs else dice.randf_range(1.0, 2.4) * (1.0 + l.tired)
 		if l.runs:
-			l.tired = minf(l.tired + 0.12, 0.6)
+			l.tired = minf(l.tired + 0.075, 0.55)
 	var pull := strong * (1.0 if l.runs else 0.28) * (1.0 - l.tired)
 	if l.held:
-		l.far -= float(table.reel) * (1.0 - 0.6 * minf(pull, 1.0)) * dt
-		l.pull += (pull * 0.8 - 0.21) * dt
+		l.far -= float(table.reel) * (1.0 - 0.85 * minf(pull, 1.0)) * dt
+		l.pull += (pull * 1.75 - 0.24) * dt
 		l.slack = 0.0
 	else:
-		l.far += pull * 1.7 * dt
+		l.far += pull * 3.4 * dt
 		l.pull -= 0.75 * dt
 		l.slack = l.slack + dt if l.pull <= 0.0 else 0.0
 	l.pull = clampf(l.pull, 0.0, 1.0)
@@ -353,11 +353,9 @@ func _lands(l: Line) -> void:
 		return
 	(k.fish as Array).append([l.fish, l.lb])
 	k.n = int(k.n) + 1
-	var record := l.lb > float((k.best as Dictionary).get(l.fish, 0.0))
-	if record:
+	if l.lb > float((k.best as Dictionary).get(l.fish, 0.0)):
 		k.best[l.fish] = l.lb
 	_note(l.peer, "CAUGHT %s, %.1f LB" % [row.name, l.lb])
-	Events.post(&"fish_caught", [l.peer, l.fish, l.lb])
 	_tell(l.peer)
 
 

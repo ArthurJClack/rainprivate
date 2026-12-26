@@ -287,7 +287,7 @@ func _ask(s: Stop, what: Array) -> void:
 
 
 func _free(u: RefCounted, s: Stop, sum: int, note: String) -> void:
-	if s.why == "catch" and note == "ticket" and police.flotilla.fishing != null:
+	if s.why == "catch" and note != "paid" and police.flotilla.fishing != null:
 		police.flotilla.fishing.take(s.peer)
 	sum = mini(sum, Wallet.has(s.peer))
 	if sum > 0:

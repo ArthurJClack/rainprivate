@@ -4,6 +4,7 @@ extends Node3D
 
 const Sea := preload("res://src/world/sea.gd")
 const SeaSound := preload("res://src/view/sea_sound.gd")
+const Rods := preload("res://src/view/rods.gd")
 const Docks := preload("res://src/world/docks.gd")
 const Mats := preload("res://src/view/materials.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -142,6 +143,7 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 			_box(deck, "planks", Vector3(s.x, 0.09, s.z), (x[1] as Vector3) + Vector3.UP * (s.y * 0.5 - 0.045), Color(1.25, 1.1, 0.9))
 			_box(deck, "concrete", s - Vector3(0.12, 0.1, 0.12), (x[1] as Vector3) - Vector3.UP * 0.05, Color(0.55, 0.55, 0.52))
 		_pump(deck, d.pump)
+		_stall(deck, d.stall)
 		var long := float(d.row.gangway)
 		var way := Node3D.new()
 		_box(way, "planks", Vector3(long, 0.08, 1.42), Vector3(-long * 0.5, -0.04, 0), Color(1.1, 1.0, 0.85))
@@ -175,6 +177,42 @@ func _pump(deck: Node3D, at: Vector3) -> void:
 		_box(deck, "paint", Vector3(0.05, 0.13, 0.13), at + Vector3(s.x * 0.5 + 0.0, 0.52 + cos(a) * 0.23, sin(a) * 0.17), dark)
 	_box(deck, "paint", Vector3(0.15, 0.42, 0.15), at + Vector3(-s.x * 0.5 - 0.14, 0.27, 0.02), red)
 	_box(deck, "paint", Vector3(0.07, 0.08, 0.07), at + Vector3(-s.x * 0.5 - 0.14, 0.52, 0.02), dark)
+
+
+## The bait stand: a counter with a scale, tubs on ice, and rods for sale in a rack behind.
+func _stall(deck: Node3D, at: Vector3) -> void:
+	var s := Docks.STALL
+	var white := Color(0.60, 0.62, 0.60)
+	var blue := Color(0.03, 0.12, 0.20)
+	var steel := Color(0.36, 0.38, 0.39)
+	_box(deck, "paint", Vector3(s.x, 0.05, s.z), at + Vector3.UP * (s.y - 0.025), steel)
+	_box(deck, "paint", Vector3(s.x - 0.08, s.y - 0.08, s.z - 0.08), at + Vector3.UP * (s.y * 0.5 - 0.01), blue)
+	for k in 5:                        # boards in front
+		_box(deck, "paint", Vector3(0.012, s.y - 0.16, 0.012), at + Vector3(-0.56 + k * 0.28, s.y * 0.5, -s.z * 0.5 + 0.036), Color(0.02, 0.07, 0.12))
+	_box(deck, "paint", Vector3(0.62, 0.2, 0.36), at + Vector3(0.40, s.y + 0.1, 0.03), white)      # a tub of herring
+	_box(deck, "paint", Vector3(0.54, 0.02, 0.28), at + Vector3(0.40, s.y + 0.185, 0.03), Color(0.70, 0.76, 0.78))
+	for k in 5:
+		_box(deck, "paint", Vector3(0.05, 0.035, 0.21), at + Vector3(0.20 + k * 0.1, s.y + 0.21, 0.02 + 0.02 * (k % 2)), Color(0.20, 0.26, 0.30))
+	_box(deck, "paint", Vector3(0.24, 0.07, 0.24), at + Vector3(-0.18, s.y + 0.035, 0.0), Color(0.42, 0.035, 0.025))      # the scale
+	_box(deck, "paint", Vector3(0.30, 0.015, 0.28), at + Vector3(-0.18, s.y + 0.09, 0.0), steel)
+	_box(deck, "paint", Vector3(0.05, 0.36, 0.05), at + Vector3(-0.18, s.y + 0.2, 0.15), steel)
+	_box(deck, "paint", Vector3(0.20, 0.13, 0.04), at + Vector3(-0.18, s.y + 0.38, 0.13), white)
+	_box(deck, "paint", Vector3(0.14, 0.06, 0.01), at + Vector3(-0.18, s.y + 0.39, 0.106), Color(0.02, 0.05, 0.03))
+	for k in 3:                        # a stack of bait boxes
+		_box(deck, "paint", Vector3(0.18, 0.055, 0.14), at + Vector3(-0.56 + 0.01 * k, s.y + 0.03 + k * 0.06, 0.04), [Color(0.55, 0.42, 0.05), Color(0.08, 0.28, 0.14), Color(0.55, 0.42, 0.05)][k])
+	for y: float in [0.45, 1.25]:
+		_box(deck, "paint", Vector3(s.x * 0.8, 0.05, 0.05), at + Vector3(0.0, y, s.z * 0.5 + 0.03), Color(0.16, 0.10, 0.05))
+	for k in 4:
+		var rod := MeshInstance3D.new()
+		rod.mesh = Rods._pole()
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.45
+		rod.material_override = m
+		rod.position = at + Vector3(-0.45 + k * 0.3, 0.12, s.z * 0.5 + 0.05)
+		rod.rotation = Vector3(0.0, 0.4 * k, 0.03 * (k - 1.5))
+		rod.visibility_range_end = 60.0
+		deck.add_child(rod)
 
 
 static func _box(into: Node3D, mat: String, size: Vector3, at: Vector3, color: Color) -> void:

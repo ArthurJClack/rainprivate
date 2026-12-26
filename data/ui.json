@@ -322,6 +322,8 @@
 		"GET OFF": 3,
 		"MORE": 3,
 		"SLING": 4,
+		"CAST A LINE": 4,
+		"LINE IN": 3,
 		"THROW": 4,
 		"FIRST GEAR": 4,
 		"REVERSE": 3,
