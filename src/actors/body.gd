@@ -1216,7 +1216,7 @@ func _grab_ladder(asked: bool) -> bool:
 		return false
 	var l: Dictionary = spots.ladders[i]
 	var into := Vector3(-sin(float(l.yaw)), 0.0, -cos(float(l.yaw)))
-	if not asked and into.dot(forward()) < 0.6:
+	if not asked and (into.dot(forward()) < 0.6 or l.has("lid") and at().y > float(l.top) - 1.2):      # nobody walks into a manhole
 		return false
 	spot = i
 	mode = Mode.LADDER

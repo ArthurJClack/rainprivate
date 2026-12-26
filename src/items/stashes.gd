@@ -17,6 +17,7 @@ const Rooms := preload("res://src/crime/rooms.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
+const Sewers := preload("res://src/world/sewers.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/items/stashes.json"
 const REACH := 1.35
@@ -24,6 +25,7 @@ const SHOWN := 45.0                # m at which a spot is looked up
 const DIG := 1 << 30               # what near() says for a new hole
 const GRAVE := 1 << 27             # and for a hole that somebody dead goes into
 const WALL := 1 << 28              # and for a wall: this + the building's number
+const BELOW := 1 << 24             # added to WALL for those in the storm drains
 const FLOOR := 1 << 29             # and for a floor: this + the door's number
 const EVERY := 3                   # ticks
 
@@ -101,6 +103,20 @@ func _find_walls(places: Dictionary) -> void:
 			if free:
 				(_walls.get_or_add(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0)), []) as Array).append([WALL + i, at, out, String(table.walls[p.style]), "w_" + String(p.id)])
 				break
+
+
+## A loose brick here and there in the storm drains: one for every other manhole, somewhere in its block.
+func below(rows: Array) -> void:
+	var n := 0
+	for r: Dictionary in rows:
+		for k in (r.lids as Array).size():
+			n += 1
+			var h := hash([int(float(r.x) * 10.0), k, "brick"])
+			if h % 2 == 0:
+				continue
+			var side := 1.0 if h / 2 % 2 == 0 else -1.0
+			var at := Vector3(float(r.x) + side * Sewers.HALF, float(r.y) - 2.0, float(r.lids[k][0]) + float(h / 4 % 34) - 17.0)      # the look starts 3 m over it: under the roof
+			(_walls.get_or_add(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0)), []) as Array).append([WALL + BELOW + n, at, Vector3(-side, 0, 0), "brick", "d_%d_%d" % [int(float(r.x) * 10.0), int(float(r.lids[k][0]))]])
 
 
 func _ready() -> void:

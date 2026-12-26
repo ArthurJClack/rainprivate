@@ -309,6 +309,14 @@ func reopen(f: Dictionary, at: Vector3, now: float) -> Case:
 	return c
 
 
+## Another agency caught them, and that settles it here too: nothing open any more. The file itself stays.
+func absolve(looks: Dictionary) -> void:
+	for f: Dictionary in files:
+		if int(f.warrant) > 0 and Dossier.fits(f, looks, {}) >= Dossier.SURE:
+			f.warrant = 0
+			f.crimes = []
+
+
 ## Everything this agency had against somebody is dealt with: they were caught. How often that makes it.
 func forget(looks: Dictionary, game_s: float) -> int:
 	var f := file_of(looks, {})

@@ -19,6 +19,7 @@ the bar, sliders, switches, arrows and keys for the main and the pause menu (pic
 | bottom left / middle | `minimap.gd`, `car_hud.gd` | the map: no words, on foot only while it is needed, at the wheel the car's GPS; the dash of the car (both dash.md). `rect()` of each keeps the others off it. |
 | bottom, middle | `story_hud.gd`, `radio_hud.gd` | what people say; what to do, for 6 s; the radio in words only with `hud/radio_words` |
 | bottom right | `prompts.gd` | buttons, with a dot at the thing out there; hints (`hints.gd`) are buttons here too |
+| all of it | `busted.gd` | after an arrest: the word, what it cost, dark until we are out. Hides the rest, and shows with the HUD off too. |
 | all of it | `big_map.gd` | M: the whole map with names; fire sets our mark, aim takes it away, wheel zooms. Names make room for each other: districts, then streets, then shops, and what finds no place waits until one zooms in. The world and our feet go on. |
 
 **Symbols** are rows in `data/icons.json`, drawn by `icons.gd` (`draw`, `ring`). All on one sheet: `res://tools/shots/icons.tscn`.
