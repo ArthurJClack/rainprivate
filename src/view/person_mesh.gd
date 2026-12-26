@@ -77,7 +77,7 @@ func _trunk(k: float, pad: float, hem: float, rolls: bool) -> Array:
 	if hem < 0.86:                     # the skirt of a coat goes with both legs
 		for y: float in [hem, lerpf(hem, 0.9, 0.5), 0.88]:
 			var low := (0.95 - y) / 0.45
-			out.append([Vector3(0, y, 0), 0.176 * k * _hips + g + 0.040 * low, 0.124 * k + g + 0.034 * low, B.HIPS, -1, 0.92 * clampf(low * 1.6, 0.0, 1.0)])
+			out.append([Vector3(0, y, 0), 0.176 * k * _hips + g + 0.040 * low, 0.126 * k * lerpf(1.0, _hips, 0.8) + g + 0.034 * low, B.HIPS, -1, 0.92 * clampf(low * 3.0, 0.0, 1.0)])
 	else:
 		out.append([Vector3(0, hem, 0), 0.176 * k * _hips + g, 0.126 * k * lerpf(1.0, _belly, 0.4) + g, B.HIPS, -1, 0.35])
 	var round_ := maxf(_belly - 1.0, 0.0)      # a belly hangs in front
@@ -192,7 +192,7 @@ func _build(o: Dictionary) -> ArrayMesh:
 		if on.size() > 1 and (bool(t[3]) or bool(cut.get("vee", false))):
 			_pat = on[-2][2]
 			_front(rings, on[-2][1], bool(cut.get("vee", false)), 0.88)
-			if skirt:                      # what is under it ends at the belt
+			if skirt and not bool(cut.get("vee", false)):      # what is under it ends at the belt
 				_pat = 0
 				_front(rings, seat, false, 0.0, 0.88)
 		if bool(cut.get("hood", false)):
@@ -277,9 +277,27 @@ func _leg(x: float, leg: int, k: float, cut: String, c: Color, skin: Color) -> v
 		_tube(rings)
 		return
 	rings.append([Vector3(x * 0.098, 0.56, 0), 0.064 + g, 0.068 + g, leg, leg + 1, 0.15, c])
+	var striped := _pat == 2             # on pants they run down the side
+	if striped:
+		_pat = 0
 	_tube(rings + _with(shin, c))
+	if striped:
+		_piping((rings + shin).slice(1, -1), signf(x), Color(0.55, 0.54, 0.51, 0.8) if c.get_luminance() < 0.3 else Color(0.02, 0.02, 0.03, 0.8))
 	if cut == "cargo":
 		_tube(_with([[Vector3(x * 0.172, 0.60, 0.0), 0.006, 0.02, leg, leg, 0.0], [Vector3(x * 0.176, 0.605, 0.0), 0.022, 0.056, leg, leg, 0.0], [Vector3(x * 0.178, 0.73, 0.0), 0.020, 0.056, leg, leg, 0.0], [Vector3(x * 0.176, 0.735, 0.0), 0.006, 0.02, leg, leg, 0.0]], _dark(c).lerp(c, 0.5)), 6)
+
+
+## Two stripes down the outside of a leg.
+func _piping(rings: Array, side: float, c: Color) -> void:
+	for z: float in [-0.011, 0.011]:
+		var base := _v.size()
+		for r: Array in rings:
+			for w: float in [-0.007, 0.007]:
+				var out := float(r[1]) * sqrt(1.0 - pow((z + w) / float(r[2]), 2.0)) + 0.0025
+				_vertex((r[0] as Vector3) + Vector3(side * out, 0.0, z + w), Vector3(side, 0, 0), c, Vector2(w, (r[0] as Vector3).y), r[3], r[4], r[5])
+		for k in rings.size() - 1:
+			var p := base + k * 2
+			_i.append_array([p, p + 1, p + 2, p + 1, p + 3, p + 2] if side < 0.0 else [p, p + 2, p + 1, p + 1, p + 2, p + 3])
 
 
 ## In front of the eyes. The mosaic leaves out what dark ones cover (person.gd).
@@ -442,6 +460,9 @@ func _tube(rings: Array, sides: int = 0) -> void:
 	var up := (rings[rings.size() - 1][0] as Vector3).y > (rings[0][0] as Vector3).y
 	var base := _v.size()
 	var run := 0.0
+	var girth := 0.0                       # one for all rings, from the middle of the front: else checks and stripes lean where it narrows
+	for ring: Array in rings:
+		girth = maxf(girth, 6.0 * float(ring[1]))
 	for r in rings.size():
 		var ring: Array = rings[r]
 		var mid: Vector3 = ring[0]
@@ -460,7 +481,7 @@ func _tube(rings: Array, sides: int = 0) -> void:
 				other = B.THIGH_L if out.x < 0.0 else B.THIGH_R
 				share *= smoothstep(0.0, 0.35, absf(out.x))
 			_vertex(mid + Vector3(out.x * float(ring[1]), 0, out.z * float(ring[2])), (Vector3(out.x / float(ring[1]), 0, out.z / float(ring[2])).normalized() * rise + Vector3.UP * tilt * (1.0 if up else -1.0)).normalized(),
-				ring[6], Vector2(float(i) / sides * 6.0 * float(ring[1]), run), int(ring[3]), other, share)
+				ring[6], Vector2((float(i) / sides - 0.75) * girth + 0.5, run), int(ring[3]), other, share)
 	for r in rings.size() - 1:
 		for i in sides:
 			var p := base + r * (sides + 1) + i

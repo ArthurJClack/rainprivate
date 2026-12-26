@@ -11,7 +11,7 @@ const Person := preload("res://src/view/person.gd")
 const Outfit := preload("res://src/clothing/outfit.gd")
 const SkyView := preload("res://src/view/sky.gd")
 ## One of each: [base, mid, outer, armor, legs, feet, head, eyes, hands, extra], piece or [piece, color, pattern].
-const SETS := [["tee", "", "", "", "jeans", "sneakers"], ["tank", "", "", "", "shorts", "sneakers", "cap"], ["thermal", "flannel", "", "", "jeans", "work_boots", "beanie"], ["tee", "hoodie", "", "", "cargos", "sneakers", "", "glasses"],
+const SETS := [["tee", "", "", "", "track_pants", "sneakers"], ["tank", "", "", "", "shorts", "sneakers", "cap"], ["thermal", "flannel", "", "", "jeans", "work_boots", "beanie"], ["tee", "hoodie", "", "", "cargos", "sneakers", "", "glasses"],
 	["undershirt", "sweater", "", "", "slacks", "dress_shoes", "", "sunglasses"], ["tee", "polo", "", "", ["cargos", "olive", "camo"], "trail_shoes", "bucket_hat"], ["tee", "hoodie", "rain_shell", "", "rain_pants", "rain_boots"], ["thermal", "", "puffer", "", "jeans", "work_boots", "beanie", "", "", "scarf"],
 	["ringer", "", "denim_jacket", "", "jeans", "sneakers", "", "", "", "chain"], ["tee", "", "leather_jacket", "", "jeans", "work_boots", "", "sunglasses", "leather_gloves"], ["undershirt", "", "trench", "", "slacks", "dress_shoes", "felt_hat"], ["undershirt", "cardigan", "wool_coat", "", "slacks", "dress_shoes", "", "glasses", "", "scarf"],
 	["undershirt", "", ["blazer", "gray", "check"], "", "slacks", "dress_shoes"], ["thermal", "overshirt", "hi_vis", "", "work_pants", "work_boots", "hard_hat", "", "work_gloves"], ["thermal", "", "duster", "", "work_pants", "work_boots", "felt_hat"], ["tee", "", "", "plate_carrier", "cargos", "work_boots", "cap", "sunglasses", "leather_gloves"]]
