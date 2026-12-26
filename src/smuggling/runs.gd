@@ -1,9 +1,14 @@
 extends Node
-## Smuggling jobs: a skipper on the pier who has cases, a buyer somewhere uphill with a van to put them in, and the money.
-## Data: data/smuggling.json. The host decides everything; a player is sent the offers, and the job they are part of.
+## Smuggling jobs: suppliers who have cases, the skipper on the pier first, a buyer somewhere with a van to put them in, and the
+## money. Data: data/smuggling.json. The host decides everything; a player is sent the offers, and the job they are part of.
 ##
-## The skipper and the buyers are bodies like any other (players.strays) while a player is around: they can be shot, and then
-## there is no work for a while, or nobody who pays.
+## Suppliers and buyers are bodies like any other (players.strays) while a player is around: they can be shot, and then there is
+## no work for a while, or nobody who pays.
+##
+## Every run makes a supplier trust whoever did it (`trust`, levels in the data). From the first level on they sell cases one can
+## take wherever the price is good (src/smuggling/market.gd), and send one on to the next supplier. Two more kinds of run have no
+## supplier behind them, `own` in the row: a sale (goods "", as many of anything as one has) and an order, what a buyer asked for
+## after the last run, which pays more for each in a row.
 
 const Loads := preload("res://src/smuggling/loads.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -16,24 +21,28 @@ const Wallet := preload("res://src/economy/wallet.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Bank := preload("res://src/economy/bank.gd")
 const Cash := preload("res://src/economy/cash.gd")
+const Market := preload("res://src/smuggling/market.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/smuggling.json"
 const FIRST := 0x2000000           # person numbers from here to twice that; the first is the skipper
 const AROUND := 120.0              # m from a player within which they have a body
 const HIDDEN := 85.0               # m from everyone where a van may come and go
 const NEAR := 2.8                  # m to talk
+const FIRST_ONE := "skipper"       # the supplier everybody knows
 const DT := 1.0 / 60.0
 
 signal told()                      # any machine: `job` or `offers` changed
 signal settled(peers: Array)       # host: the buyer paid them
 signal noted(what: String, sum: int)      # any machine: done, short, over
+signal met(peer: int, sid: String)        # host: somebody sent them on to that supplier
 
 class Contact:
 	var id := 0
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var body: Body = null
-	var run: Dictionary = {}       # {}: the skipper
+	var run: Dictionary = {}       # {}: a supplier
+	var sid := ""                  # which one
 	var said: Array = []
 	var leaves := false            # to their van
 	var quiet := 0.0               # s until they say the next thing
@@ -45,14 +54,24 @@ var cars: Cars
 var town: Town
 var loads: Loads
 var police: Node = null            # src/police/police.gd, or null
-var job: Dictionary = {}           # our own: {goods, n, pay, drop, x, y, z, done, due, aboard, state}
-var offers: Array = []             # [[goods, n, $ in all, drop], ...]
+var market := Market.new()
+var suppliers: Dictionary = {}     # id -> its row, those on this map
+var job: Dictionary = {}           # our own: {goods, n, pay, drop, x, y, z, done, due, aboard, state, own, till}
+var offers: Array = []             # the skipper's: [[goods, n, $ in all, drop], ...]
+var work: Dictionary = {}          # the other suppliers' we know: id -> the same
+var trust: Dictionary = {}         # our own: supplier we know -> runs they count
+var shelf: Dictionary = {}         # what they would sell us: id -> [[goods, cases, $], ...]
+var order: Dictionary = {}         # our own, until we take it: {goods, n, pay, drop, till, streak}
+var page := ""                     # "buy" while we look at that
+
 var by_role := false               # how our crew splits
 var runs: Array = []               # host: {id, goods, n, pay, drop, taker, hands, done, due, van, spot, role}
 var contacts: Dictionary = {}      # host: person id -> Contact
 var dice: RandomNumberGenerator
 var _state: Dictionary = {}
 var _sent: Dictionary = {}         # peer -> what they were told last
+var _told_market: Array = []       # and about prices, all of them
+var _told_at := 0.0
 var _spots: Array = []
 
 
@@ -68,6 +87,7 @@ static func id_of(run: int) -> int:
 static func prepare() -> void:
 	if table.is_empty():
 		table = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+		Market.prepare()
 
 
 func setup(p_town: Town, p_loads: Loads, parking: Array) -> void:
@@ -77,6 +97,50 @@ func setup(p_town: Town, p_loads: Loads, parking: Array) -> void:
 	players = town.players
 	loads = p_loads
 	_spots = parking
+	suppliers = {FIRST_ONE: table.pickup}
+	for sid: String in table.suppliers:
+		if here(table.suppliers[sid]):
+			suppliers[sid] = table.suppliers[sid]
+	for sid: String in suppliers:
+		for g: String in suppliers[sid].goods:
+			market.from[g] = Vector2(float(suppliers[sid].x), float(suppliers[sid].z))
+	for r: String in Market.table.regions:
+		var at: Array = (table.drops as Array).filter(func(d: Dictionary) -> bool: return d.in == r and here(d))
+		if not at.is_empty():
+			var sum := Vector2.ZERO
+			for d: Dictionary in at:
+				sum += Vector2(float(d.x), float(d.z))
+			market.where[r] = sum / at.size()
+
+
+## Is that row for this map?
+static func here(row: Dictionary) -> bool:
+	return String(row.get("map", Game.map)) == Game.map
+
+
+## Whose goods those are, "" on this map: nobody's.
+func source(g: String) -> String:
+	for sid: String in suppliers:
+		if (suppliers[sid].goods as Array).has(g):
+			return sid
+	return ""
+
+
+## Any machine: something of theirs costs a good deal less than usual.
+func cheap(sid: String) -> bool:
+	return (suppliers[sid].goods as Array).any(func(g: String) -> bool: return float(market.costs.get(g, 1.0)) < 0.85)
+
+
+static func number_of(sid: String) -> int:
+	return 0 if sid == FIRST_ONE else FIRST - 1 - (table.suppliers as Dictionary).keys().find(sid)
+
+
+static func level(points: float) -> int:
+	var n := 0
+	for i in (table.levels as Array).size():
+		if points + 0.001 >= float(table.levels[i]):
+			n = i
+	return n
 
 
 func _ready() -> void:
@@ -88,6 +152,14 @@ func _ready() -> void:
 		loads.closed.clear()
 		for car: int in x[3]:
 			loads.closed[car] = true
+		work = x[4]
+		trust = x[5]
+		shelf = x[6]
+		order = x[7]
+		told.emit())
+	Net.calls.on(&"market", func(_from: int, x: Array) -> void:
+		if not Net.is_host():          # it is the host's own table there
+			market.unpack(x)
 		told.emit())
 	Net.calls.on(&"job_note", func(_from: int, x: Array) -> void: noted.emit(String(x[0]), int(x[1])))
 	Net.calls.on(&"job_do", _asked, true)
@@ -96,15 +168,17 @@ func _ready() -> void:
 	dice = Game.state.rng.stream("smuggling")
 	_state = Game.state.smuggling
 	runs = _state.get_or_add("runs", [])
-	var p: Dictionary = table.pickup
-	if Clock.game_s >= float(_state.get("skipper", 0.0)):
-		_contact(0, Vector3(p.x, p.y, p.z), float(p.yaw), {})
+	market.open(_state.get_or_add("market", {}), dice)
+	for sid: String in suppliers:
+		if Clock.game_s >= _back(sid):
+			_stand(sid)
 	for r: Dictionary in runs:
 		_man(r)
 	loads.stowed.connect(_stowed)
 	loads.taken.connect(_taken)
 	loads.lost.connect(_lost)
 	Clock.tick.connect(_tick)
+	Net.player_ready.connect(_welcome)
 	_restock(true)
 
 
@@ -112,6 +186,9 @@ func _exit_tree() -> void:
 	Net.calls.off(&"job")
 	if Clock.tick.is_connected(_tick):
 		Clock.tick.disconnect(_tick)
+	if Net.player_ready.is_connected(_welcome):
+		Net.player_ready.disconnect(_welcome)
+	Net.calls.off(&"market")
 	Net.calls.off(&"job_note")
 	Net.calls.off(&"job_do")
 	for c: Contact in contacts.values():
@@ -128,6 +205,37 @@ func _contact(run: int, at: Vector3, yaw: float, r: Dictionary) -> Contact:
 	c.run = r
 	contacts[c.id] = c
 	return c
+
+
+func _stand(sid: String) -> Contact:
+	var p: Dictionary = suppliers[sid]
+	var c := _contact(number_of(sid), Vector3(p.x, p.y, p.z), float(p.yaw), {})
+	c.sid = sid
+	return c
+
+
+## Host: from when on there is somebody at that supplier's again, game s.
+func _back(sid: String) -> float:
+	return float(_state.get("skipper", 0.0)) if sid == FIRST_ONE else float((_state.get_or_add("gone", {}) as Dictionary).get(sid, 0.0))
+
+
+func _leave_until(sid: String, until: float) -> void:
+	if sid == FIRST_ONE:
+		_state["skipper"] = until
+	else:
+		(_state.get_or_add("gone", {}) as Dictionary)[sid] = until
+
+
+## Host: what that supplier has to move.
+func _work(sid: String) -> Array:
+	return _state.get("offers", []) if sid == FIRST_ONE else (_state.get_or_add("work", {}) as Dictionary).get(sid, [])
+
+
+func _set_work(sid: String, list: Array) -> void:
+	if sid == FIRST_ONE:
+		_state["offers"] = list
+	else:
+		(_state.get_or_add("work", {}) as Dictionary)[sid] = list
 
 
 func _off(at: Vector3) -> float:
@@ -173,7 +281,8 @@ func say(c: Contact, what: String, wait: float = 2.5) -> void:
 	if c == null or c.body == null or c.quiet > 0.0 and wait > 0.0:
 		return
 	c.quiet = wait
-	var list: Array = table.lines[what]
+	var own: Dictionary = (suppliers[c.sid] as Dictionary).get("lines", {}) if c.sid != "" else {}
+	var list: Array = own.get(what, table.lines[what])
 	var text := String(list[randi() % list.size()])
 	Net.calls.send(&"line", [c.id, text, 1.6 + text.length() * 0.055])
 
@@ -183,7 +292,19 @@ func alive(c: Contact) -> bool:
 
 
 func skipper() -> Contact:
-	return contacts.get(id_of(0))
+	return supplier(FIRST_ONE)
+
+
+func supplier(sid: String) -> Contact:
+	return contacts.get(id_of(number_of(sid)))
+
+
+## Any machine: which supplier that person is, "" for a buyer.
+func sid_of(id: int) -> String:
+	for sid: String in suppliers:
+		if id_of(number_of(sid)) == id:
+			return sid
+	return ""
 
 
 func _physics_process(_delta: float) -> void:
@@ -232,59 +353,78 @@ func _physics_process(_delta: float) -> void:
 # ----------------------------------------------------------------------------------------------------------------- the pier
 ## New cases, when nobody looks.
 func _restock(first: bool = false) -> void:
-	var p: Dictionary = table.pickup
+	for sid: String in suppliers:
+		_refill(sid, first)
+
+
+func _refill(sid: String, first: bool) -> void:
+	var p: Dictionary = suppliers[sid]
 	var at := Vector3(p.x, p.y, p.z)
 	if not first and _off(at) < AROUND:
 		return
-	if Clock.game_s < float(_state.get("skipper", 0.0)):
+	if Clock.game_s < _back(sid):
 		return
-	var c := skipper()
+	var c := supplier(sid)
 	if not alive(c) or c == null:
 		if c != null:
 			_away(c)
-		_contact(0, at, float(p.yaw), {})
+		_stand(sid)
 	var stacks: Array = p.stock
+	var busy := {} if first else _leftovers(p)
 	var k := 0
-	for g: String in Loads.rows:
-		var have := 0
-		for l: Loads.Load in loads.all.values():
-			have += int(l.goods == g and bool(l.rec.stock))
+	for g: String in p.goods:
+		var have := _stock(g).size()
 		var want := int(Loads.rows[g].stock)
-		if have > 0 and have < want:
-			for l: Loads.Load in loads.all.values().filter(func(o: Loads.Load) -> bool: return o.goods == g and bool(o.rec.stock)):
+		if have > 0 and have < want and not busy.has(g):
+			for l: Loads.Load in _stock(g):
 				loads.destroy(l, "tidied")
 			have = 0
 		var high := float(loads.props.rows[Loads.rows[g].case].box[0][1]) + 0.01
 		for n in want:
 			var s: Array = stacks[(k + n / 2) % stacks.size()]
-			if have == 0:
+			if have == 0 and not busy.has(g):
 				var l := loads.make(g, Vector3(float(s[0]), float(p.y) + 0.01 + (n % 2) * high, float(s[1])), PI * 0.5 + dice.randf_range(-0.08, 0.08))
 				if l != null:
 					l.rec.stock = true
 		k += ceili(want / 2.0)
-	_offer()
+	_offer(sid)
 
 
-## What there is to do, new every time.
-func _offer() -> void:
+## Cases that still stand there and are the supplier's.
+func _stock(g: String) -> Array:
+	return loads.all.values().filter(func(l: Loads.Load) -> bool: return l.goods == g and bool(l.rec.stock))
+
+
+## What somebody left standing where the new ones go: of a job that is still on it stays, and nothing new comes. The rest goes.
+func _leftovers(p: Dictionary) -> Dictionary:
+	var busy := {}
+	for l: Loads.Load in loads.all.values():
+		if not (p.goods as Array).has(l.goods) or bool(l.rec.stock) or int(l.rec.car) != 0 or Loads.hidden(l) or loads._hands.values().has(l.n):
+			continue
+		if not (p.stock as Array).any(func(s: Array) -> bool: return Vector2(float(s[0]), float(s[1])).distance_to(Vector2(loads.place(l).x, loads.place(l).z)) < 1.2):
+			continue
+		if runs.any(func(r: Dictionary) -> bool: return int(r.id) == int(l.rec.run)):
+			busy[l.goods] = true
+		else:
+			loads.destroy(l, "tidied")
+	return busy
+
+
+## What there is to do for them, new every time.
+func _offer(sid: String = FIRST_ONE) -> void:
 	var list: Array = []
-	var p: Dictionary = table.pickup
-	var free := range((table.drops as Array).size())
+	var free := range((table.drops as Array).size()).filter(func(i: int) -> bool: return here(table.drops[i]))
 	for r: Dictionary in runs:
 		free.erase(int(r.drop))
-	for g: String in Loads.rows:
-		var have := 0
-		for l: Loads.Load in loads.all.values():
-			have += int(l.goods == g and bool(l.rec.stock))
+	for g: String in suppliers[sid].goods:
+		var have := _stock(g).size()
 		var row: Dictionary = Loads.rows[g]
 		if have < int(row.job[0]) or free.is_empty():
 			continue
 		var n := mini(dice.randi_range(int(row.job[0]), int(row.job[1])), have)
 		var drop: int = free[dice.randi() % free.size()]
-		var d: Dictionary = table.drops[drop]
-		var km := Vector2(float(d.x) - float(p.x), float(d.z) - float(p.z)).length() / 1000.0
-		list.append([g, n, roundi(float(row.pay) * n * (1.0 + km * float(table.per_km)) / 5.0) * 5, drop])
-	_state["offers"] = list
+		list.append([g, n, roundi(market.price(String(table.drops[drop].in), g) * n / 5.0) * 5, drop])
+	_set_work(sid, list)
 
 
 ## This one on top of the list, and a skipper to ask, for a first job: src/story/intro.gd. Asked again and again.
@@ -343,18 +483,44 @@ func _send_van(r: Dictionary) -> void:
 # ------------------------------------------------------------------------------------------------------------ what we ask
 ## What there is to pick from in front of one of them, on every machine: [text, ...].
 func options(id: int) -> Array:
+	return _choices(id).map(func(x: Array) -> String: return x[0])
+
+
+## The same with what each of them means to the host.
+func _choices(id: int) -> Array:
 	var out: Array = []
-	if id == id_of(0):
-		if not job.is_empty():
-			return ["GIVE UP THE JOB"]
-		for o: Array in offers:
-			var down := stake(int(o[2]))
-			out.append("%d %s TO %s, $%d%s" % [int(o[1]), String(Loads.rows[o[0]].name), String(table.drops[int(o[3])].name), int(o[2]), ", $%d DOWN" % down if down > 0 else ""])
-		if Net.players.size() > 1 and not offers.is_empty():
-			out.append("CREW SPLIT: %s" % ("WHOEVER TAKES IT GETS MORE" if by_role else "EVEN"))
-	elif not job.is_empty() and int(job.done) > 0:
-		out.append("THAT'S ALL I'VE GOT ($%d)" % int(job.due))
+	var sid := sid_of(id)
+	if sid == "":
+		if not job.is_empty() and int(job.done) > 0:
+			out.append(["THAT'S ALL I'VE GOT ($%d)" % int(job.due), 0])
+		return out
+	if sid != FIRST_ONE and not trust.has(sid):
+		return out                     # nobody sent us
+	if page == "buy":
+		for x: Array in shelf.get(sid, []):
+			out.append(["%d %s FOR $%d" % [int(x[1]), String(Loads.rows[x[0]].name), int(x[2])], ["buy", x[0]]])
+		out.append(["BACK", "root"])
+		return out
+	var up := level(float(trust.get(sid, 0.0)))
+	if not job.is_empty():
+		out.append(["GIVE UP THE JOB", 0])
+	else:
+		var list: Array = offers if sid == FIRST_ONE else work.get(sid, [])
+		for i in list.size():
+			var o: Array = list[i]
+			var pay := worth(int(o[2]), up)
+			var down := stake(pay) if up < int(table.free) else 0
+			out.append(["%d %s TO %s, $%d%s" % [int(o[1]), String(Loads.rows[o[0]].name), String(table.drops[int(o[3])].name), pay, ", $%d DOWN" % down if down > 0 else ""], i])
+		if Net.players.size() > 1 and not list.is_empty():
+			out.append(["CREW SPLIT: %s" % ("WHOEVER TAKES IT GETS MORE" if by_role else "EVEN"), list.size()])
+	if not (shelf.get(sid, []) as Array).is_empty():
+		out.append(["BUY SOME FOR MYSELF", "buy"])
 	return out
+
+
+## What a job pays somebody they trust that much.
+static func worth(pay: int, up: int) -> int:
+	return roundi(pay * (1.0 + float(table.bonus) * up) / 5.0) * 5 if up > 0 else pay
 
 
 ## What the skipper wants to see first for a job that pays that much. It comes back with the pay.
@@ -363,35 +529,55 @@ static func stake(pay: int) -> int:
 	return roundi(pay * float(row.share) / float(row.round)) * int(row.round) if pay >= int(row.from) else 0
 
 
-func ask(id: int, i: int) -> void:
-	Net.calls.send(&"job_do", [id, i])
+## i: which of the options, below 0 = hello. True: there is more to say.
+func ask(id: int, i: int) -> bool:
+	var list := _choices(id)
+	var what: Variant = list[i][1] if i >= 0 and i < list.size() else i
+	if i < 0:
+		page = ""
+	if what is String:
+		page = what if what == "buy" else ""
+		return true
+	Net.calls.send(&"job_do", [id, what])
+	return what is Array
 
 
 func _asked(peer: int, x: Variant) -> void:
-	if not x is Array or (x as Array).size() != 2 or not x[0] is int or not x[1] is int or not players.bodies.has(peer):
+	if not x is Array or (x as Array).size() != 2 or not x[0] is int or not players.bodies.has(peer):
+		return
+	var buys: bool = x[1] is Array and (x[1] as Array).size() == 2 and x[1][0] is String and x[1][0] == "buy" and x[1][1] is String
+	if not x[1] is int and not buys:
 		return
 	var c: Contact = contacts.get(x[0])
 	var b: Body = players.bodies[peer]
 	if c == null or c.body == null or not alive(c) or b.at().distance_to(c.body.at()) > NEAR + 1.0 or b.health <= 0.0:
 		return
-	var i := int(x[1])
+	var i := int(x[1]) if not buys else -1
 	var key := Wallet.key_of(peer)
 	var mine := _of(key)
 	c.quiet = 0.0
-	if c.run.is_empty():
-		var list: Array = _state.get("offers", [])
+	if c.run.is_empty() and not knows(key, c.sid):
+		say(c, "who")
+	elif buys:
+		if c.run.is_empty():
+			_buy(peer, c, x[1][1])
+	elif c.run.is_empty():
+		var list := _work(c.sid)
+		var up := level_of(key, c.sid)
 		if i < 0:
 			say(c, "busy" if not mine.is_empty() else ("hello" if not list.is_empty() else "none"))
 		elif not mine.is_empty():
 			if i == 0:
 				_drop(mine, "over")
 		elif i < list.size():
-			var down := stake(int(list[i][2]))
+			var o: Array = (list[i] as Array).duplicate()
+			o[2] = worth(int(o[2]), up)
+			var down := stake(int(o[2])) if up < int(table.free) else 0
 			if down > 0 and not Wallet.pay(peer, down, &"stake"):
 				say(c, "broke")
 				_note(peer, "broke", down)
 				return
-			_take(peer, list[i])
+			_take(peer, o)
 			_of(key)["stake"] = down
 			say(c, "take")
 		elif i == list.size():
@@ -415,8 +601,9 @@ func _take(peer: int, o: Array) -> void:
 	_state["next"] = id + 1
 	var r := {"id": id, "goods": o[0], "n": int(o[1]), "pay": int(o[2]), "drop": int(o[3]), "taker": key, "hands": {key: 0}, "done": 0, "due": 0.0, "van": 0, "role": bool((_state.get_or_add("role", {}) as Dictionary).get(key, false))}
 	runs.append(r)
+	r.from = source(o[0])
 	var left := int(o[1])
-	var stock: Array = loads.all.values().filter(func(l: Loads.Load) -> bool: return l.goods == o[0] and bool(l.rec.stock))
+	var stock := _stock(o[0])
 	stock.sort_custom(func(a: Loads.Load, b: Loads.Load) -> bool: return loads.place(a).y > loads.place(b).y)      # the top ones first
 	for l: Loads.Load in stock:
 		if left > 0:
@@ -424,8 +611,169 @@ func _take(peer: int, o: Array) -> void:
 			l.rec.stock = false
 			l.rec.run = id
 			l.rec.made = Clock.game_s
-	_offer()
+	_offer(r.from)
 	_send_van(r)
+
+
+# ----------------------------------------------------------------------------------------------------- trust, and runs of one's own
+## Host: how many runs that supplier counts for them.
+func _trust(key: String) -> Dictionary:
+	return (_state.get_or_add("trust", {}) as Dictionary).get_or_add(key, {})
+
+
+func level_of(key: String, sid: String) -> int:
+	return level(float(_trust(key).get(sid, 0.0)))
+
+
+## Has anybody sent them there?
+func knows(key: String, sid: String) -> bool:
+	return sid == FIRST_ONE or suppliers.has(sid) and level_of(key, String(suppliers[sid].after)) > 0
+
+
+func _credit(peer: int, sid: String, by: float) -> void:
+	var key := Wallet.key_of(peer)
+	if not suppliers.has(sid) or not knows(key, sid):
+		return
+	var was := level_of(key, sid)
+	_trust(key)[sid] = float(_trust(key).get(sid, 0.0)) + by
+	if level_of(key, sid) == was:
+		return
+	_note(peer, "trust", 0)
+	if was == 0:
+		for next: String in suppliers:
+			if String(suppliers[next].get("after", "")) == sid:
+				met.emit(peer, next)
+
+
+## Host: cases they would sell that player, [[goods, cases, $], ...].
+func _shelf(key: String, sid: String) -> Array:
+	var out: Array = []
+	var up := level_of(key, sid)
+	if up > 0 and alive(supplier(sid)):
+		for g: String in suppliers[sid].goods:
+			var n := int(Loads.rows[g].job[0])
+			if _stock(g).size() >= n:
+				out.append([g, n, market.cost(g, up) * n])
+	return out
+
+
+func _buy(peer: int, c: Contact, g: String) -> void:
+	var key := Wallet.key_of(peer)
+	var lot := _shelf(key, c.sid).filter(func(x: Array) -> bool: return x[0] == g)
+	if lot.is_empty():
+		say(c, "empty")
+		return
+	if not Wallet.pay(peer, int(lot[0][2]), &"goods"):
+		say(c, "poor")
+		return
+	var stock := _stock(g)
+	stock.sort_custom(func(a: Loads.Load, b: Loads.Load) -> bool: return loads.place(a).y > loads.place(b).y)
+	for l: Loads.Load in stock.slice(0, int(lot[0][1])):
+		l.rec.stock = false
+		l.rec.by = key
+		l.rec.made = Clock.game_s
+	say(c, "buy")
+	_credit(peer, c.sid, 0.25)
+	_offer(c.sid)
+
+
+## Host: a buyer in that neighborhood who takes whatever they have. False: not now.
+func meet(peer: int, region: String) -> bool:
+	if not market.where.has(region) or not _of(Wallet.key_of(peer)).is_empty() or not players.bodies.has(peer):
+		return false
+	var at := (players.bodies[peer] as Body).at()
+	var best := -1
+	var far := -1.0
+	for i in (table.drops as Array).size():
+		var d: Dictionary = table.drops[i]
+		if d.in != region or not here(d) or runs.any(func(r: Dictionary) -> bool: return int(r.drop) == i):
+			continue
+		# Not where they stand: nobody drives up while somebody watches.
+		var off := minf(Vector2(float(d.x) - at.x, float(d.z) - at.z).length(), 250.0) + dice.randf() * 20.0
+		if off > far:
+			far = off
+			best = i
+	if best < 0:
+		return false
+	_own(peer, {"goods": "", "n": 0, "pay": 0, "drop": best})
+	return true
+
+
+func _own(peer: int, o: Dictionary) -> void:
+	var key := Wallet.key_of(peer)
+	var id := int(_state.get("next", 1))
+	_state["next"] = id + 1
+	var r := {"id": id, "taker": key, "hands": {key: 0}, "done": 0, "due": 0.0, "van": 0, "role": false, "own": true}
+	r.merge(o)
+	runs.append(r)
+	_send_van(r)
+
+
+## Host: they give up whatever they are on. From the phone.
+func give_up(peer: int) -> void:
+	var r := _of(Wallet.key_of(peer))
+	if not r.is_empty() and int(r.done) == 0:
+		if float(r.get("till", 0.0)) > 0.0:
+			_orders(Wallet.key_of(peer)).streak = 0
+		_drop(r, "over")
+
+
+## Host: {streak, next: game s from which somebody asks again, open: {goods, n, pay, drop, till, streak} or {}}.
+func _orders(key: String) -> Dictionary:
+	return (_state.get_or_add("orders", {}) as Dictionary).get_or_add(key, {"streak": 0, "next": 0.0, "open": {}})
+
+
+## Host: a buyer who wants something they can get. last: where the last one stood.
+func _want(peer: int, last: int = -1) -> void:
+	var key := Wallet.key_of(peer)
+	var o := _orders(key)
+	var row: Dictionary = Market.table.orders
+	var goods: Array = []
+	for sid: String in suppliers:
+		if knows(key, sid) and level_of(key, sid) > 0:
+			goods.append_array(suppliers[sid].goods)
+	var drops := range((table.drops as Array).size()).filter(func(i: int) -> bool: return here(table.drops[i]) and (last < 0 or table.drops[i].in != table.drops[last].in))
+	for r: Dictionary in runs:
+		drops.erase(int(r.drop))
+	if goods.is_empty() or drops.is_empty():
+		return
+	var g: String = goods[dice.randi() % goods.size()]
+	var drop: int = drops[dice.randi() % drops.size()]
+	var streak := mini(int(o.streak), int(row.most))
+	var n := dice.randi_range(int(Loads.rows[g].job[0]), int(Loads.rows[g].job[1]))
+	o.open = {"goods": g, "n": n, "drop": drop, "till": Clock.game_s + float(row.hours) * 3600.0, "streak": streak,
+		"pay": roundi(market.price(String(table.drops[drop].in), g) * n * (float(row.by) + float(row.streak) * streak) / 5.0) * 5}
+
+
+## Host: they said yes to it.
+func take_order(peer: int) -> bool:
+	var key := Wallet.key_of(peer)
+	var o: Dictionary = _orders(key).open
+	if o.is_empty() or not _of(key).is_empty() or Clock.game_s > float(o.till):
+		return false
+	if runs.any(func(r: Dictionary) -> bool: return int(r.drop) == int(o.drop)):
+		return false                   # somebody else's van stands there just now
+	_orders(key).open = {}
+	_own(peer, {"goods": o.goods, "n": int(o.n), "pay": int(o.pay), "drop": int(o.drop), "till": float(o.till)})
+	return true
+
+
+## Host: one that ran out makes room, and after a while somebody else asks.
+func _ask_around() -> void:
+	for peer: int in players.bodies:
+		var key := Wallet.key_of(peer)
+		var o := _orders(key)
+		if not (o.open as Dictionary).is_empty() and Clock.game_s > float(o.open.till):
+			o.open = {}
+			o.next = Clock.game_s + float(Market.table.orders.again) * 3600.0
+		if (o.open as Dictionary).is_empty() and _of(key).is_empty() and Clock.game_s > float(o.next) and level_of(key, FIRST_ONE) > 0:
+			_want(peer)
+
+
+## The cases somebody on a run of their own has with them that count for it.
+func _with(r: Dictionary) -> Array:
+	return loads.all.values().filter(func(l: Loads.Load) -> bool: return Loads.rows.has(l.goods) and (r.goods == "" or l.goods == r.goods) and not bool(l.rec.stock) \
+		and (r.hands as Dictionary).has(String(l.rec.by)) and int(l.rec.car) != int(r.van) and (int(l.rec.car) != 0 or loads._hands.values().has(l.n)))
 
 
 # --------------------------------------------------------------------------------------------------------- cases on the move
@@ -447,8 +795,10 @@ func _taken(l: Loads.Load, peer: int) -> void:
 	if bool(l.rec.stock):              # nobody gave them that
 		l.rec.stock = false
 		l.rec.made = Clock.game_s
-		say(skipper(), "theft", 0.0)
-		_offer()
+		var sid := source(l.goods)
+		if sid != "":
+			say(supplier(sid), "theft", 0.0)
+			_offer(sid)
 		return
 	for r: Dictionary in runs:
 		if int(r.id) == int(l.rec.run) and _of(key).is_empty():
@@ -471,17 +821,29 @@ func _stowed(l: Loads.Load, car: int, peer: int) -> void:
 		if r.hands.has(key):
 			r.hands[key] = int(r.hands[key]) + 1
 		var q := Loads.quality(l)
-		var ours := int(l.rec.run) == int(r.id)
-		r.due = float(r.due) + (float(r.pay) / int(r.n) if ours else float(Loads.rows[l.goods].pay) * float(table.stray)) * q
+		var region := String(table.drops[int(r.drop)].in)
+		var sale: bool = r.goods == ""
+		var ours: bool = int(l.rec.run) == int(r.id) or r.get("own", false) and l.goods == r.goods and int(r.done) < int(r.n) or sale
+		var full := float(market.price(region, l.goods)) * (1.0 if sale else float(table.stray))
+		if ours and not sale:
+			full = float(r.pay) / int(r.n)
+			if float(r.get("till", 0.0)) != 0.0 and Clock.game_s > float(r.till):      # below 0: it was too late for the one before
+				full *= float(Market.table.orders.late)
+				_orders(String(r.taker)).streak = 0
+				r.till = -1.0
+		r.due = float(r.due) + full * q
+		market.sold(region, l.goods)
 		if ours:
 			r.done = int(r.done) + 1
 		say(c, "off" if Loads.fresh(l) < 0.7 else ("rough" if q < 0.75 else "one"), 0.8)
-		if int(r.done) >= int(r.n):
+		if int(r.done) >= int(r.n) and not sale:
 			_settle(c, peer)
 		return
 
 
-func _lost(l: Loads.Load, _why: String) -> void:
+func _lost(l: Loads.Load, why: String) -> void:
+	if why == "seized":
+		market.seized(l.goods)
 	for r: Dictionary in runs.duplicate():
 		if int(r.id) == int(l.rec.run) and int(r.done) == 0 and not loads.all.values().any(func(o: Loads.Load) -> bool: return int(o.rec.run) == int(r.id)):
 			_drop(r, "over")           # nothing left to bring
@@ -493,13 +855,13 @@ func _settle(c: Contact, peer: int) -> void:
 		say(c, "heat", 0.0)
 		return
 	var sum := roundi(float(r.due))
-	var here: Array = []               # who gets something
+	var got: Array = []                # who gets something
 	for p: int in players.bodies:
 		if (r.hands as Dictionary).has(Wallet.key_of(p)):
-			here.append(p)
-	var parts := share(sum, here, r)
+			got.append(p)
+	var parts := share(sum, got, r)
 	if int(r.get("stake", 0)) > 0:         # to whoever put it down
-		var by := here.filter(func(p: int) -> bool: return Wallet.key_of(p) == String(r.taker))
+		var by := got.filter(func(p: int) -> bool: return Wallet.key_of(p) == String(r.taker))
 		if by.is_empty():
 			Bank.book(String(r.taker), int(r.stake), "Your stake back")
 		else:
@@ -508,9 +870,19 @@ func _settle(c: Contact, peer: int) -> void:
 		var part: int = parts[p]
 		Wallet.change(p, part, &"smuggling")
 		_note(p, "paid", part)
-	settled.emit(here)
-	say(c, "paid" if int(r.done) >= int(r.n) else "short", 0.0)
+	var all: bool = int(r.done) >= int(r.n)
+	say(c, "paid" if all else "short", 0.0)
 	runs.erase(r)
+	if float(r.get("till", 0.0)) > 0.0:
+		var o := _orders(String(r.taker))
+		o.streak = int(o.streak) + 1 if all else 0
+	for p: int in got:
+		if r.goods != "":
+			_credit(p, source(r.goods), (1.0 if all else 0.5) * (0.5 if r.get("own", false) else 1.0))
+		var o := _orders(Wallet.key_of(p))
+		if (o.open as Dictionary).is_empty() and level_of(Wallet.key_of(p), FIRST_ONE) > 0:
+			_want(p, int(r.drop))
+	settled.emit(got)
 	c.leaves = true
 
 
@@ -559,7 +931,28 @@ func _tick(_dt: float) -> void:
 			_inform(peer)
 	if Clock.tick_count % 300 == 11:
 		_restock()
+	if Clock.tick_count % 60 == 27:
+		market.step()
+		_ask_around()
+		_tell_market()
 	Cost.end(&"smuggling", t0)
+
+
+## Prices go out when they changed, not more often than need be; what is going on goes out at once.
+func _tell_market() -> void:
+	var x := market.pack()
+	var soon: bool = _told_market.is_empty() or _told_market[1] != x[1]
+	if x == _told_market or not soon and Clock.play_s - _told_at < float(Market.table.told):
+		return
+	_told_market = x.duplicate(true)
+	_told_at = Clock.play_s
+	for peer: int in players.bodies:
+		if peer == Net.my_peer() or Net.is_ready(peer):
+			Net.calls.send(&"market", x, peer)
+
+
+func _welcome(peer: int) -> void:
+	Net.calls.send(&"market", market.pack(), peer)
 
 
 func _mind(c: Contact) -> void:
@@ -572,8 +965,9 @@ func _mind(c: Contact) -> void:
 		return
 	if not alive(c):
 		if c.run.is_empty():
-			_state["skipper"] = maxf(float(_state.get("skipper", 0.0)), Clock.game_s + float(table.pickup.restock) * 3600.0) if not c.leaves else float(_state["skipper"])
-			_state["offers"] = []
+			if not c.leaves:
+				_leave_until(c.sid, maxf(_back(c.sid), Clock.game_s + float(suppliers[c.sid].restock) * 3600.0))
+			_set_work(c.sid, [])
 			c.leaves = true
 		elif runs.has(c.run):
 			_drop(c.run, "dead")
@@ -602,7 +996,7 @@ func _mind(c: Contact) -> void:
 	if d > AROUND + 25.0:
 		_away(c)
 	elif d < 5.0 and c.quiet < -25.0:
-		say(c, "buyer" if not c.run.is_empty() else ("hello" if not (_state.get("offers", []) as Array).is_empty() else "none"))
+		say(c, "buyer" if not c.run.is_empty() else ("hello" if not _work(c.sid).is_empty() else "none"))
 
 
 ## A buyer nobody sees any more, and the van with them.
@@ -660,21 +1054,46 @@ func _inform(peer: int) -> void:
 		var aboard := 0
 		var left := 0
 		var worst := 1.0
-		for l: Loads.Load in loads.all.values():
-			if int(l.rec.run) == int(r.id) and int(l.rec.car) != int(r.van):
-				left += 1
-				aboard += int(int(l.rec.car) != 0)
+		var pay := int(r.pay)
+		var n := int(r.n)
+		var from := source(r.goods)
+		if r.get("own", false):
+			var list := _with(r)
+			aboard = list.size()
+			for l: Loads.Load in list:
 				worst = minf(worst, Loads.quality(l))
-		var p: Dictionary = table.pickup
+				if r.goods == "":
+					pay += roundi(market.price(String(table.drops[int(r.drop)].in), l.goods) * Loads.quality(l))
+			if r.goods == "":
+				n = int(r.done) + aboard
+			else:
+				aboard = mini(aboard, n - int(r.done))
+			left = n - int(r.done)
+		else:
+			for l: Loads.Load in loads.all.values():
+				if int(l.rec.run) == int(r.id) and int(l.rec.car) != int(r.van):
+					left += 1
+					aboard += int(int(l.rec.car) != 0)
+					worst = minf(worst, Loads.quality(l))
+		var p: Dictionary = suppliers.get(from, table.pickup)
 		var c: Contact = contacts.get(id_of(int(r.id)))
 		var at := c.at if c != null else Vector3(float(table.drops[int(r.drop)].x), 20.0, float(table.drops[int(r.drop)].z))
-		out = {"goods": r.goods, "n": r.n, "pay": r.pay, "drop": r.drop, "x": at.x, "y": at.y, "z": at.z, "done": r.done, "due": roundi(float(r.due)), "aboard": aboard, "left": left, "state": snappedf(worst, 0.05),
-			"px": p.x, "py": p.y, "pz": p.z}
+		out = {"goods": r.goods, "n": n, "pay": pay, "drop": r.drop, "x": at.x, "y": at.y, "z": at.z, "done": r.done, "due": roundi(float(r.due)), "aboard": aboard, "left": left, "state": snappedf(worst, 0.05),
+			"px": p.x, "py": p.y, "pz": p.z, "own": bool(r.get("own", false)), "till": float(r.get("till", 0.0))}
 	var vans: Array = []
 	for o: Dictionary in runs:
 		if int(o.van) != 0:
 			vans.append(int(o.van))
-	var now := [out, _state.get("offers", []), bool((_state.get_or_add("role", {}) as Dictionary).get(key, false)), vans]
+	var work_ := {}
+	var trust_ := {}
+	var shelf_ := {}
+	for sid: String in suppliers:
+		if knows(key, sid):
+			trust_[sid] = float(_trust(key).get(sid, 0.0))
+			shelf_[sid] = _shelf(key, sid)
+			if sid != FIRST_ONE:
+				work_[sid] = _work(sid)
+	var now := [out, _state.get("offers", []), bool((_state.get_or_add("role", {}) as Dictionary).get(key, false)), vans, work_, trust_, shelf_, _orders(key).open]
 	if _sent.get(peer) != now:
 		_sent[peer] = now.duplicate(true)
 		Net.calls.send(&"job", now, peer)

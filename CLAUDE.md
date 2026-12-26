@@ -48,6 +48,7 @@ Phase 1: 1.1 the waterfront, 1.2 buildings (docs/systems/waterfront.md), 1.3 on 
 1.10 what they notice, remember and say (docs/systems/minds.md; E in front of someone).
 1.11 the police: calls, patrols, chases, arrests (docs/systems/police.md).
 1.12 smuggling: loads, a job from the pier, traffic stops (docs/systems/smuggling.md).
+Suppliers one after the other, prices that move, cases of one's own, orders (docs/systems/smuggling.md; test `market`; `runs.market.price(region, good)`, `runs.knows(key, sid)`; pictures `suppliers.tscn`).
 1.13 the corner store and robbing it (docs/systems/holdup.md).
 1.14 HUD, minimap, big map, police radio (docs/systems/hud.md).
 1.15 weather, wet roads, day and night, rain on everything it lands on (docs/systems/weather.md; `open_sky()` in src/render/drops.gdshaderinc). 
