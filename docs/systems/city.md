@@ -30,7 +30,7 @@ bake, and what most tests play in.
 The two bridges to the port open for ships (`src/world/drawbridge.gd`, places.json `bridges`, test `bridges`, pictures `bridges.tscn`). An edge
 with `span` [x, z, r] has no road there: the two moving halves lie in the gap. The host rings the bell every 4 to 9 minutes, the arms come down,
 `traffic.close()` holds the lanes, and it waits up to a minute for whoever is still on it. Everybody works out the tilt from the tick it began.
-What lies around a house on a lawn (paths, hedges, fences, beds, sheds, laundry) is `src/bake/garden.gd`, by the house's own seed. Mailboxes and what stands in the back are rows of `props.json` with models of `tools/blender/models/yards.py`; `MORE` in garden.gd lists the extras, trunks are kept clear. A lot with
+What lies around a house on a lawn (paths, hedges, fences, beds, sheds, laundry) is `src/bake/garden.gd`, by the house's own seed. Mailboxes and what stands in the back are rows of `props.json` with models of `tools/blender/models/yards.py`; `MORE` in garden.gd lists the extras, trunks are kept clear. The kinds of trees are `KEYS` in `src/bake/structure_bake.gd` (`CONIFERS`, `CROWNS`, a dead snag); a cell has one kind of conifer and one of broad-leaved tree, since each kind more is one more thing to draw. A lot with
 `through` has a ramp over its back and gets no backyard. Power poles: `city.gd _wires()`, clear of the ramps; they break and their wires fall (docs/systems/props.md).
 
 Tests: `city_bake` (every lane, sidewalk, door and ladder, everything connected, the same bake twice, a change that writes only its own cells,
@@ -46,5 +46,6 @@ Four trees in `src/bake/structure_bake.gd`: a fir, and by `CROWNS` a round maple
 `foliage.gdshader` cuts them out, turns some orange, red or yellow, and never shows one edge-on. The seed of a tree is where it stands, or UV2.y where
 it was merged. Pictures of all of them: `res://tools/shots/trees.tscn`, needs no world (`-- far` for the ones far
 away). Those are a few skirts or one lump with shared corners: every cell and tile keeps its own copy, and the city has a budget on disk.
+The ground is forest floor only under trees (`_meadows`), everything else green is grass. `trees` in halloway.json: woods of `n` trees or `groves` of a few each.
 Where grass turns into woods, sand or mud the edge wanders (`STRAY` in ground_grid.gd); paved ground and fields stay straight.
 A lot with a freeway ramp over its back (`lot.through`, squares in `_slips`) has nothing behind the house. Alleys don't count: the test says how many are bare.

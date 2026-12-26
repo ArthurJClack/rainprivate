@@ -148,17 +148,45 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 			m.position = x[1]
 			m.rotation.y = PI          # one stands on the side toward -z
 			deck.add_child(m)
+		for x: Array in d.boxes:
+			_edge(deck, x[0], x[1], d.boxes)
 		var long := float(d.row.gangway)
 		var way := Node3D.new()
-		_box(way, "planks", Vector3(long, 0.08, 1.42), Vector3(-long * 0.5, -0.04, 0), Color(1.1, 1.0, 0.85))
-		for k: float in [-0.75, 0.75]:
-			for y: float in [0.5, 1.0]:
-				_box(way, "paint", Vector3(long, 0.05, 0.05), Vector3(-long * 0.5, y, k), Color(0.32, 0.34, 0.34))
-			for i in int(long / 1.8) + 1:
-				_box(way, "paint", Vector3(0.05, 1.0, 0.05), Vector3(-minf(i * 1.8 + 0.05, long - 0.05), 0.5, k), Color(0.32, 0.34, 0.34))
+		var many := maxi(roundi(long / 1.55), 1)
+		for i in many:
+			var part := Rods.Kit.node("fishing", "gangway", 1 if i == 1 else 0, {}, true, Vector2(12, 34), 170.0)
+			part.position.x = -(i + 0.5) * long / many
+			part.scale.x = long / many / 1.55
+			way.add_child(part)
+		var foot := Rods.Kit.node("fishing", "gangway_foot", 0, {}, true, Vector2(8, 20), 60.0)
+		foot.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-long, 0.0, 0.0))
+		way.add_child(foot)
 		world.add_child(deck)
 		world.add_child(way)
 		_docks.append([d, deck, way])
+
+
+## Along the sides of a float: 3 m at a time, not where another float is joined to it.
+static func _edge(deck: Node3D, size: Vector3, mid: Vector3, boxes: Array) -> void:
+	for side in 4:
+		var out := Basis(Vector3.UP, side * PI * 0.5)
+		var along := size.x if side % 2 == 0 else size.z
+		var off := (size.z if side % 2 == 0 else size.x) * 0.5
+		var many := maxi(roundi(along / 3.0), 1)
+		if along < 2.5 or (side == 1 and mid.z == 0.0):      # the short end of a finger; where the gangway comes down
+			continue
+		for i in many:
+			var at := mid + Vector3.UP * size.y * 0.5 + out * Vector3((i + 0.5) * along / many - along * 0.5, 0.0, off)
+			var joined := false
+			for b: Array in boxes:
+				var gap := ((at - (b[1] as Vector3)).abs() - (b[0] as Vector3) * 0.5)
+				joined = joined or (b[1] != mid and gap.x < along / many * 0.4 * absf(out.x.x) + 0.05 and gap.z < along / many * 0.4 * absf(out.x.z) + 0.05)
+			if joined:
+				continue
+			var n := posmod(hash(Vector3i(at * 10.0)), Rods.Kit.count("fishing", "dock_side"))
+			var m := Rods.Kit.node("fishing", "dock_side", n, {}, true, Vector2(9, 28), 150.0)
+			m.transform = Transform3D(out * Basis.from_scale(Vector3(along / many / 3.0, 1.0, 1.0)), at)
+			deck.add_child(m)
 
 
 static func _box(into: Node3D, mat: String, size: Vector3, at: Vector3, color: Color) -> void:

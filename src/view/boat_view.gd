@@ -7,13 +7,14 @@ const Boat := preload("res://src/vehicles/boat/boat.gd")
 const Rods := preload("res://src/view/rods.gd")
 const SWEEP := 0.52                  # rad an oar goes ahead and back
 
-var _motors: Array[MeshInstance3D] = []
-var _props: Array[MeshInstance3D] = []
-var _oars: Array[MeshInstance3D] = []
-var _fenders: MeshInstance3D = null
+var _motors: Array[Node3D] = []
+var _props: Array[Node3D] = []
+var _oars: Array[Node3D] = []
+var _fenders: Node3D = null
 var _bilge: MeshInstance3D           # the water that stands in it
 var _rods: Rods = null
 var _turn_ := 0.0
+var _tilt := 0.0                       # rad the engines are up: on a trailer they would scrape
 var _spin := 0.0
 
 
@@ -32,19 +33,29 @@ func setup(p_row: Cars.Row) -> void:
 	if _parts.has("glass"):
 		_window(_parts.glass, Vector3.ZERO, self)
 	for at: Vector3 in _parts.motors:
-		var m := _piece(_parts.outboard, _paint, self)
+		var size := Vector3.ONE * float(_parts.size)
+		var which := 0 if size.x < 0.85 else 1 if size.x < 1.1 else 2
+		var m: Node3D = _fit("motor", which, Transform3D(Basis.from_scale(size), Vector3.ZERO), self, true) if Kit.count("helm", "motor") > 0 else _piece(_parts.outboard, _paint, self)
 		m.position = at
 		_motors.append(m)
-		var p := _piece(_parts.prop, _paint, m)
+		var p: Node3D = _fit("screw", mini(which, 1), Transform3D(Basis.from_scale(size), Vector3.ZERO), m, true) if Kit.count("helm", "screw") > 0 else _piece(_parts.prop, _paint, m)
 		p.position = _parts.shaft
 		_props.append(p)
 	if _parts.has("oar"):
 		for i in 2:
-			_oars.append(_piece(_parts.oar, _paint, self))
+			_oars.append(_fit("oar", hash(row.id), Transform3D(), self, true) if Kit.count("helm", "oar") > 0 else _piece(_parts.oar, _paint, self))
 	if _parts.has("rim"):
 		_rim = _piece(_parts.rim.mesh, _paint, self)
 		_rim.position = _parts.rim.at
-	_fenders = _piece(_parts.fenders, _paint, self)
+	for f: Array in _parts.fitted:
+		_fit(f[0], f[1], f[2], self)
+	if _parts.fenders != null:
+		_fenders = _piece(_parts.fenders, _paint, self)
+	else:
+		_fenders = Node3D.new()
+		add_child(_fenders)
+		for at: Transform3D in _parts.beside:
+			_fit("fender", 1 if _parts.has("oar") else 0, at, _fenders)
 	if Models.row(row.model).has("says"):
 		_write(String(Models.row(row.model).says))
 	elif String(Models.row(row.model).kind) != "gofast":
@@ -60,6 +71,22 @@ func setup(p_row: Cars.Row) -> void:
 	_bilge.material_override = wet
 	_bilge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_bilge)
+
+
+## One of assets/helm. moves: in a node of its own, that somebody turns. What is small goes sooner.
+func _fit(what: String, n: int, at: Transform3D, into: Node3D, moves: bool = false) -> Node3D:
+	var many := Kit.count("helm", what)
+	var tall := Kit.box("helm", what, n % many).get_longest_axis_size()
+	var near := Vector2(3.0, 9.0) + Vector2(4.0, 11.0) * minf(tall, 1.0)
+	var m: Node3D = Kit.node("helm", what, n % many, {"a": Models.color(row.model, row.color)}, true, near, 0.0 if moves or tall > 0.5 else 45.0, tall > 0.3)
+	m.transform = at
+	if not moves:
+		into.add_child(m)
+		return m
+	var hub := Node3D.new()
+	hub.add_child(m)
+	into.add_child(hub)
+	return hub
 
 
 ## Along both sides, aft of the slashes.
@@ -111,13 +138,14 @@ func update(delta: float, eye: Vector3, _doors_: PackedFloat32Array, night: bool
 	_beam(on if not b.oars() else 0)
 	if _rods != null:
 		_rods.update(delta, b, row.npc, Vector2(row.vel.x, row.vel.z).length(), eye, time)
+	_tilt = move_toward(_tilt, 0.85 if row.pulled != null and row.pulled.t > 0.6 else 0.0, delta * 0.7)
 	_turn_ = lerpf(_turn_, clampf(car.steer_input, -1.0, 1.0), 1.0 - exp(-9.0 * delta))
 	if not _motors.is_empty():
 		_spin = fposmod(_spin + b.screw * 55.0 * delta, TAU)
 		var kick := 0.02 * absf(b.screw)      # it digs in and pushes itself up a little
 		var hum := sin(time * 71.0) * 0.004 if flags & F.RUNNING else 0.0
 		for i in _motors.size():
-			_motors[i].basis = Basis(Vector3.UP, _turn_ * Boat.TURN) * Basis(Vector3.RIGHT, -0.03 - kick + hum)
+			_motors[i].basis = Basis(Vector3.UP, _turn_ * Boat.TURN) * Basis(Vector3.RIGHT, -0.03 - kick + hum - _tilt)
 			_props[i].basis = Basis(Vector3.BACK, _spin * (1.0 if i % 2 == 0 else -1.0))
 	for i in _oars.size():
 		_oars[i].transform = oar(i)

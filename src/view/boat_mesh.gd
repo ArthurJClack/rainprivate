@@ -6,6 +6,7 @@ extends "res://src/view/bike_mesh.gd"
 ## Worked out in m above the keel, minus z forward. t runs along the hull, 0 the bow .. 1 the stern.
 
 const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Fitted := preload("res://src/render/kit_models.gd")      # assets/helm: what it is fitted out with, close by
 const WOOD := Color(0.16, 0.075, 0.03)
 const WORN := Color(0.23, 0.13, 0.065)
 const GEL := Color(0.44, 0.44, 0.41)
@@ -27,10 +28,11 @@ var n0 := -2.0                       # z of the bow
 var n1 := 2.0                        #   and of the stern
 var deck_t := 0.0                    # as far back as the foredeck goes
 var wood := false
+var fitted: Array = []               # [id in assets/helm, which one, where]
 var skin := 0.05                     # m the side is thick at the rail
 
 
-## {body, glass, outboard, prop, oar, fenders (each or none), rim, motors: [where], shaft: the propeller from there,
+## {body, glass, outboard, prop, oar, fenders (each or none), fitted: [[id in assets/helm, which one, where]], beside: where fenders hang, rim, motors: [where], shaft: the propeller from there,
 ## locks: [left, right], size}; points in the boat's own space.
 static func boat_of(id_: String) -> Dictionary:
 	if not _boats_.has(id_):
@@ -80,6 +82,14 @@ static func hangs(n: int) -> Array:
 	for i in n:
 		out.append((i - (n - 1) * 0.5) * 0.66)
 	return out
+
+
+## One of the models of assets/helm, at a point in m above the keel. False: not there, or too far off to bother; draw it by hand.
+func _fit(what: String, n: int, at: Vector3, turn: Basis = Basis()) -> bool:
+	if low or Fitted.count("helm", what) == 0:
+		return false
+	fitted.append([what, n % Fitted.count("helm", what), Transform3D(turn, at - Vector3(0, ride, 0))])
+	return true
 
 
 func _lines(id_: String) -> void:
@@ -134,6 +144,8 @@ func _make_boat(id_: String) -> Dictionary:
 		out.rim = {"mesh": _rim(float(rim[2])), "at": rim[0], "tilt": rim[1]}
 	if not low:
 		out.fenders = _fenders_out()
+		out.beside = _beside()
+		out.fitted = fitted
 	return out
 
 
@@ -323,11 +335,13 @@ func _fittings(t: SurfaceTool) -> void:
 		for u: float in [0.2, 0.93]:
 			for k: float in [-1.0, 1.0]:
 				var at := Vector3(k * (_w(u) - skin * 0.5), _top_at(u), _z(u))
+				if _fit("cleat", 0, at):
+					continue
 				_bar(t, [at + Vector3(0, 0.032, -0.08), at + Vector3(0, 0.036, 0.0), at + Vector3(0, 0.032, 0.08)], 0.010, CHROME, METAL, 0.25)
 				for z: float in [-0.028, 0.028]:
 					_bar(t, [at + Vector3(0, 0.0, z), at + Vector3(0, 0.034, z)], 0.009, CHROME, METAL, 0.25)
 		var coil := Vector3(0.0, _top_at(deck_t * 0.8) + 0.03, _z(deck_t * 0.82)) if deck_t < 0.3 and not wood else Vector3(0.12, float(o.floor) + 0.03, _z(0.22))
-		for i in 3:                      # the line for the dock, coiled up
+		for i in 3 if not _fit("line", 1 if kind == "skiff" else 0, coil - Vector3(0, 0.022, 0)) else 0:      # the line for the dock, coiled up
 			var loop: Array = []
 			for j in 13:
 				var a := TAU * j / 12.0 + i
@@ -361,10 +375,13 @@ func _rower(t: SurfaceTool) -> void:
 		return
 	for k: float in [-1.0, 1.0]:
 		var at := _oarlock(k)
+		if _fit("oarlock", 0, at, Basis(Vector3.UP, 0.0 if k > 0.0 else PI)):
+			continue
 		_box(t, Vector3(0.05, 0.03, 0.17), at + Vector3(-k * 0.01, -0.045, 0), WOOD * 1.9, PLAIN, 0.5)
 		_bar(t, [at + Vector3(0, -0.04, 0), at + Vector3(0, -0.02, 0)], 0.009, CHROME * 0.6, METAL, 0.4)
 		_bar(t, [at + Vector3(0, 0.035, -0.035), at + Vector3(0, -0.02, -0.028), at + Vector3(0, -0.03, 0), at + Vector3(0, -0.02, 0.028), at + Vector3(0, 0.035, 0.035)], 0.007, CHROME * 0.6, METAL, 0.4)
-	_drum(t, Vector3(-0.22, float(o.floor) + 0.10, _z(0.88)), 0.085, 0.11, Color(0.50, 0.17, 0.015), PLAIN, 0.6)      # what one bails with
+	if not _fit("bailer", 0, Vector3(-0.22, float(o.floor) + 0.012, _z(0.88))):
+		_drum(t, Vector3(-0.22, float(o.floor) + 0.10, _z(0.88)), 0.085, 0.11, Color(0.50, 0.17, 0.015), PLAIN, 0.6)      # what one bails with
 	_box(t, Vector3(0.30, 0.02, 0.05), Vector3(0, float(o.floor) + 0.03, float(o.seats[0][1]) - 0.62), WOOD, PLAIN, 0.7)      # to brace the feet on
 
 
@@ -385,6 +402,8 @@ func _cluster_at(t: SurfaceTool, hub: Vector3, shell: Color, what: float) -> Vec
 
 
 func _throttle(t: SurfaceTool, at: Vector3, n: int) -> void:
+	if _fit("throttle", n - 1, at):
+		return
 	_box(t, Vector3(0.05 + 0.05 * n, 0.07, 0.13), at, BLACK, PLAIN, 0.4, Basis(), 0.3)
 	for i in n:
 		var x := (i - (n - 1) * 0.5) * 0.045
@@ -393,6 +412,8 @@ func _throttle(t: SurfaceTool, at: Vector3, n: int) -> void:
 
 
 func _pad(t: SurfaceTool, at: Vector3, wide: float, floor_: float, cover: Color, back: float = 0.42) -> void:
+	if _fit("bench", 0, at) if wide > 1.0 else _fit("seat", {"runabout": 0, "gofast": 1}.get(kind, 2), at):
+		return
 	_box(t, Vector3(wide * 0.8, at.y - floor_ - 0.08, 0.36), Vector3(at.x, (at.y + floor_) * 0.5 - 0.04, at.z), GEL * 0.8 if kind != "gofast" else BLACK, PLAIN, 0.5)
 	_box(t, Vector3(wide, 0.11, 0.46), at + Vector3(0, -0.055, -0.01), cover, PLAIN, 0.6, Basis(Vector3.RIGHT, 0.06), 0.3)
 	if back > 0.0:
@@ -406,6 +427,8 @@ func _workboat(t: SurfaceTool, g: SurfaceTool) -> void:
 	for p: Array in [o.seats[0], o.seats[2]]:
 		_plank(t, float(p[1]), float(p[2]), 0.32, 0.05, TIN * 0.85)
 		for k: float in [-1.0, 1.0]:
+			if _fit("thwart", 0, Vector3(k * 0.40, float(p[2]), float(p[1])), Basis(Vector3.UP, 0.0 if k * float(p[1]) > 0.0 else PI)):
+				continue
 			_box(t, Vector3(0.45, 0.04, 0.30), Vector3(k * 0.40, float(p[2]) + 0.0, float(p[1])), Color(0.05, 0.065, 0.055), PLAIN, 0.85, Basis(), 0.3)
 	var hub := Vector3(float(o.helm[0]), float(o.helm[1]), float(o.helm[2]))
 	_box(t, Vector3(0.52, hub.y - f - 0.04, 0.30), Vector3(hub.x, (hub.y + f) * 0.5 - 0.02, hub.z - 0.32), Color.WHITE, PAINT, 0.5, Basis(), 0.08)
@@ -419,10 +442,13 @@ func _workboat(t: SurfaceTool, g: SurfaceTool) -> void:
 	if low:
 		return
 	# A gas tank with its hose, a net, a crab trap lashed down up front.
-	_box(t, Vector3(0.52, 0.24, 0.30), Vector3(-0.42, f + 0.13, n1 - 0.30), Color(0.42, 0.02, 0.012), PLAIN, 0.45, Basis(), 0.25)
-	_drum(t, Vector3(-0.42, f + 0.27, n1 - 0.30), 0.028, 0.05, BLACK, PLAIN, 0.5)
+	if not _fit("gas_tank", hash(id), Vector3(-0.42, f + 0.012, n1 - 0.30)):
+		_box(t, Vector3(0.52, 0.24, 0.30), Vector3(-0.42, f + 0.13, n1 - 0.30), Color(0.42, 0.02, 0.012), PLAIN, 0.45, Basis(), 0.25)
+		_drum(t, Vector3(-0.42, f + 0.27, n1 - 0.30), 0.028, 0.05, BLACK, PLAIN, 0.5)
 	_bar(t, [Vector3(-0.30, f + 0.26, n1 - 0.28), Vector3(-0.1, f + 0.10, n1 - 0.20), Vector3(0.0, f + 0.35, n1 - 0.09), Vector3(0, float(s.belt), n1 - 0.02)], 0.010, BLACK, PLAIN, 0.7)
 	var pot := Vector3(0, f + 0.19, _z(0.25))
+	if _fit("crab_pot", 1, pot - Vector3(0, 0.03, 0), Basis(Vector3.UP, 0.5)):
+		return
 	for y: float in [-0.13, 0.0, 0.13]:
 		var loop: Array = []
 		for j in 11:
@@ -480,7 +506,8 @@ func _runabout(t: SurfaceTool, g: SurfaceTool) -> void:
 	_pad(t, Vector3(0, q[2], q[1]), 1.70, f, HIDE, 0.38)
 	if low:
 		return
-	_box(t, Vector3(1.0, 0.03, 0.36), Vector3(0, ride + 0.14, n1 + 0.14), GEL * 0.8, PLAIN, 0.6)      # a step to climb out of the water on
+	if not _fit("swim_step", 0, Vector3(0, ride + 0.14, n1 + 0.17)):
+		_box(t, Vector3(1.0, 0.03, 0.36), Vector3(0, ride + 0.14, n1 + 0.14), GEL * 0.8, PLAIN, 0.6)      # a step to climb out of the water on
 	_box(t, Vector3(0.42, 0.012, 0.9), Vector3(0, f + 0.008, 0.2), Color(0.06, 0.09, 0.12), PLAIN, 0.95)
 
 
@@ -506,12 +533,13 @@ func _gofast(t: SurfaceTool, g: SurfaceTool) -> void:
 	_bar(t, head_, 0.012, BLACK, PLAIN, 0.5)
 	_bar(t, foot, 0.012, BLACK, PLAIN, 0.5)
 	_cluster_at(t, hub, Color(0.035, 0.036, 0.038), PLAIN)
-	_box(t, Vector3(0.36, 0.22, 0.03), Vector3(-0.02, y + 0.12, z + 0.02), BLACK, PLAIN, 0.3, Basis(Vector3.RIGHT, -0.4))      # the chart screen
+	if not _fit("plotter", 0, Vector3(-0.02, y + 0.17, z + 0.05), Basis(Vector3.RIGHT, -0.3)):
+		_box(t, Vector3(0.36, 0.22, 0.03), Vector3(-0.02, y + 0.12, z + 0.02), BLACK, PLAIN, 0.3, Basis(Vector3.RIGHT, -0.4))      # the chart screen
 	_throttle(t, Vector3(hub.x + 0.38, hub.y - 0.06, hub.z - 0.06), 3)
 	for i in 4:
 		var p: Array = o.seats[i]
 		_pad(t, Vector3(p[0], p[2], p[1]), 0.56, f, Color(0.045, 0.045, 0.048), 0.46)
-		if not low:
+		if not low and Fitted.count("helm", "seat") == 0:
 			for k: float in [-1.0, 1.0]:
 				_box(t, Vector3(0.07, 0.34, 0.28), Vector3(float(p[0]) + k * 0.27, float(p[2]) + 0.18, float(p[1]) + 0.16), Color(0.03, 0.03, 0.032), PLAIN, 0.6, Basis(Vector3.RIGHT, 0.16), 0.35)
 	if low:
@@ -534,8 +562,10 @@ func _patrol(t: SurfaceTool, g: SurfaceTool) -> void:
 	_box(t, Vector3(w * 2.04, 0.05, 0.72), Vector3(0, y + 0.03, z - 0.02), BLACK * 2.2, PLAIN, 0.75)
 	_cluster_at(t, hub, BLACK, PLAIN)
 	_throttle(t, Vector3(hub.x + 0.36, hub.y - 0.06, hub.z - 0.04), 2)
-	_box(t, Vector3(0.38, 0.25, 0.04), Vector3(-0.10, y + 0.20, z + 0.06), BLACK, PLAIN, 0.3, Basis(Vector3.RIGHT, -0.35))      # the chart screen
-	_box(t, Vector3(0.22, 0.10, 0.12), Vector3(-0.52, y + 0.10, z + 0.05), BLACK, PLAIN, 0.4)      # and the radio
+	if not _fit("plotter", 1, Vector3(-0.10, y + 0.20, z + 0.08), Basis(Vector3.RIGHT, -0.2)):
+		_box(t, Vector3(0.38, 0.25, 0.04), Vector3(-0.10, y + 0.20, z + 0.06), BLACK, PLAIN, 0.3, Basis(Vector3.RIGHT, -0.35))      # the chart screen
+	if not _fit("vhf", 0, Vector3(-0.54, y + 0.10, z + 0.11)):
+		_box(t, Vector3(0.22, 0.10, 0.12), Vector3(-0.52, y + 0.10, z + 0.05), BLACK, PLAIN, 0.4)      # and the radio
 	# The house: four posts, glass in front and beside, a roof over it.
 	var top := float(s.height) - 0.10
 	var z0 := float(s.roof[0])
@@ -563,9 +593,11 @@ func _patrol(t: SurfaceTool, g: SurfaceTool) -> void:
 	_box(t, Vector3(1.20, 0.035, 0.22), Vector3(0, top + 0.09, lz), BLACK, PLAIN, 0.5)
 	for k: float in [-1.0, 1.0]:
 		_box(t, Vector3(0.44, 0.095, 0.26), Vector3(k * 0.38, top + 0.15, lz), Color(0.30, 0.008, 0.006) if k < 0.0 else Color(0.008, 0.02, 0.34), PLAIN, 0.12)
-	_drum(t, Vector3(0, top + 0.19, z1 - 0.42), 0.27, 0.20, GEL * 1.25, PLAIN, 0.35)
-	_box(t, Vector3(0.10, 0.10, 0.06), Vector3(-0.62, top + 0.12, z0 + 0.12), BLACK, PLAIN, 0.4)
-	_drum(t, Vector3(-0.62, top + 0.23, z0 + 0.12), 0.085, 0.15, CHROME, METAL, 0.25)
+	if not _fit("radome", 0, Vector3(0, top + 0.07, z1 - 0.42)):
+		_drum(t, Vector3(0, top + 0.19, z1 - 0.42), 0.27, 0.20, GEL * 1.25, PLAIN, 0.35)
+	if not _fit("searchlight", 0, Vector3(-0.62, top + 0.06, z0 + 0.12)):
+		_box(t, Vector3(0.10, 0.10, 0.06), Vector3(-0.62, top + 0.12, z0 + 0.12), BLACK, PLAIN, 0.4)
+		_drum(t, Vector3(-0.62, top + 0.23, z0 + 0.12), 0.085, 0.15, CHROME, METAL, 0.25)
 	for i in 4:
 		var p: Array = o.seats[i]
 		_pad(t, Vector3(p[0], p[2], p[1]), 0.54, f, Color(0.03, 0.04, 0.055), 0.52)
@@ -584,7 +616,7 @@ func _patrol(t: SurfaceTool, g: SurfaceTool) -> void:
 		_bar(t, [Vector3(k * w * 0.75, top + 0.05, z1 - 0.12), Vector3(k * w * 0.78, top + 1.35, z1 + 0.06)], 0.007, GEL, PLAIN, 0.4)
 		_bar(t, [Vector3(k * (_w(0.05) - 0.03), _top_at(0.05), _z(0.05)), Vector3(k * (_w(0.08) - 0.05), _top_at(0.08) + 0.34, _z(0.08)), Vector3(k * (_w(0.22) - 0.06), _top_at(0.22) + 0.34, _z(0.22)), Vector3(k * (_w(0.34) - 0.05), _top_at(0.34) + 0.20, _z(0.34)), Vector3(k * (_w(0.37) - 0.05), _top_at(0.37), _z(0.37))], 0.015, CHROME, METAL, 0.25)
 		_bar(t, [Vector3(k * (_w(0.15) - 0.05), _top_at(0.15), _z(0.15)), Vector3(k * (_w(0.15) - 0.06), _top_at(0.15) + 0.34, _z(0.15))], 0.011, CHROME, METAL, 0.25)
-		for i in 7:                      # a life ring on the wheelhouse, one each side
+		for i in 7 if not _fit("life_ring", 0, Vector3(k * (w + 0.05), y + 0.36, z1 - 0.56), Basis(Vector3.UP, 0.0 if k > 0.0 else PI)) else 0:      # a life ring on the wheelhouse, one each side
 			var a := TAU * i / 7.0
 			var b := TAU * (i + 1) / 7.0
 			var c := Vector3(k * (w + 0.05), y + 0.36, z1 - 0.56)
@@ -654,8 +686,19 @@ func _oar() -> ArrayMesh:
 	return _made(t)
 
 
+## Where a fender's middle is, its line toward the boat.
+func _beside() -> Array:
+	var out: Array = []
+	for k: float in [-1.0, 1.0]:
+		for u: float in [0.40, 0.82]:
+			out.append(Transform3D(Basis(Vector3.UP, 0.0 if k > 0.0 else PI), Vector3(k * (_w(u) + 0.062), _top_at(u) - 0.30 - ride, _z(u))))
+	return out
+
+
 ## What hangs over the side at a dock.
 func _fenders_out() -> ArrayMesh:
+	if Fitted.count("helm", "fender") > 0:
+		return null
 	var t := _new_tool()
 	for k: float in [-1.0, 1.0]:
 		for u: float in [0.40, 0.82]:

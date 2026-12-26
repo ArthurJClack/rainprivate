@@ -101,6 +101,10 @@ func _ready() -> void:
 		combat.helmet = _crash
 		if residents != null:
 			_dress_them()
+			residents.settled.connect(func(l: Residents.Life) -> void:
+				if _hangs_up(l):
+					_dress_one(l, 0))
+			residents.steps_out.connect(func(l: Residents.Life) -> void: _dress_one(l, _asks()))
 
 
 func _exit_tree() -> void:
@@ -701,18 +705,44 @@ func _share(id: int) -> void:
 			Net.calls.send(&"soil", [id, b, c], p)
 
 
+## What the weather asks for, as it stands in `kits`.
+func _asks() -> int:
+	return cold(weather) << 4 | int(weather != null and float(weather.values.rain) > 0.1) << 6
+
+
+func _kit_for(l: Residents.Life, now: int) -> int:
+	var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
+	return KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
+
+
+## Somewhere they stay: the coat comes off. In a shop it stays on.
+static func _hangs_up(l: Residents.Life) -> bool:
+	return not l.nook.is_empty() and not l.plan.is_empty() and l.plan[l.k].act in [Residents.Days.Act.HOME, Residents.Days.Act.WORK, Residents.Days.Act.CAFE, Residents.Days.Act.BAR]
+
+
+## A coat goes on or off. now: 0 = none needed, or _asks().
+func _dress_one(l: Residents.Life, now: int) -> void:
+	var id := l.one.id
+	if not kits.has(id) or int(kits[id]) & 0x70 == now:
+		return
+	var k := _kit_for(l, now)
+	_kit(id, k)
+	for p: int in players.bodies:
+		if p != Net.my_peer() and Net.is_ready(p):
+			Net.calls.send(&"kits", PackedInt64Array([id, k]), p)
+
+
 ## Whoever is indoors and out of everybody's sight puts on what the weather asks for.
 func _dress_them() -> void:
 	var news := PackedInt64Array()
-	var now := cold(weather) << 4 | int(weather != null and float(weather.values.rain) > 0.1) << 6
+	var now := _asks()
 	var there: Dictionary = {}
 	for l: Residents.Life in residents.lives:
 		var id := l.one.id
 		there[id] = true
 		if kits.has(id) and (residents.out.has(id) and (l.tier != Residents.Tier.ABSTRACT or l.mode != Residents.M.IN) or int(kits[id]) & 0x70 == now):
 			continue
-		var use := String(residents.walks.doors[l.one.work].use) if l.one.work >= 0 else ""
-		var k := KITS.find(Outfit.kit_of(l.one.title, use, l.one.pay)) | now | Outfit.Gen.bits_of(l.one.age, l.one.salt) << 8
+		var k := _kit_for(l, 0 if residents.out.has(id) and _hangs_up(l) else now)
 		_kit(id, k)
 		news.append_array([id, k])
 	for id: int in kits.keys():

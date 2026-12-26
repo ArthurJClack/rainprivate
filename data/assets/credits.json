@@ -9,6 +9,7 @@
 	"assets/items": {"author": "project", "source": "tools/blender/models/", "license": "own"},
 	"assets/signs": {"author": "project", "source": "tools/blender/models/signs.py", "license": "own"},
 	"assets/boats": {"author": "project", "source": "tools/blender/models/boats.py", "license": "own"},
+	"assets/helm": {"author": "project", "source": "tools/blender/models/helm.py", "license": "own"},
 	"assets/cabins": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
 	"assets/rims": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},
 	"assets/wheels": {"author": "project", "source": "tools/blender/models/wheels.py", "license": "own"},

@@ -30,7 +30,8 @@ var _trees: Array = []
 func _init(g: Grid, cells: Dictionary) -> void:
 	grid = g
 	_cells = cells
-	_trees = [_conifer(), _broadleaf(0), _broadleaf(1), _broadleaf(2)]
+	for k in KEYS.size():
+		_trees.append(tree_of(k))
 
 
 func _merger(x: float, z: float) -> Merge:
@@ -139,8 +140,7 @@ func tree(t: Array, index: int, full: bool) -> bool:
 	var s := float(t[3])
 	var turn := fposmod(index * 2.399, TAU)
 	var xf := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(s, s * (0.9 + 0.25 * fposmod(index * 0.618, 1.0)), s)), Vector3(x, grid.height(x, z) - 0.15, z) - o)
-	if k == 1:
-		k += kind_at(x, z)
+	k = k + kind_at(x, z) if k == 1 else conifer_at(x, z, index)
 	_merger(x, z).copy(KEYS[k] if full else StringName(KEYS[k] + "_low"), Merge.Class.ALWAYS, _trees[k][0 if full else 1], xf)
 	return true
 
@@ -157,34 +157,111 @@ static func _soft() -> Array:
 
 ## [near parts, far parts], each [[material, arrays]]. A tree at scale 1 is about 13 m tall. Crowns are pictures of tufts
 ## (assets/effects/leaves.png) stuck on a dark core, lit as if the whole crown were one round thing.
-static func _conifer() -> Array:
+## CONIFERS: 0 a fir, 1 a cedar whose boughs hang to the ground round a trunk with a wide foot, 2 a hemlock, thin, with a top that nods.
+## boughs: [lowest m, highest m, longest, shortest, rows, how far their tips hang (of their length), how wide].
+const CONIFERS := [
+	{"bark": Color(0.10, 0.075, 0.05), "foot": 0.22, "core": 0.72, "low": Color(0.075, 0.145, 0.07), "high": Color(0.12, 0.21, 0.09), "nod": 0.0,
+		"boughs": [1.9, 11.6, 3.1, 0.9, 12, 0.33, 0.62], "skirts": [[0.9, 6.0, 3.0], [4.0, 9.4, 2.15], [7.6, 13.2, 1.3]]},
+	{"bark": Color(0.135, 0.10, 0.075), "foot": 0.46, "core": 0.80, "low": Color(0.095, 0.165, 0.055), "high": Color(0.135, 0.215, 0.07), "nod": 0.0,
+		"boughs": [1.5, 11.8, 3.3, 0.65, 13, 0.66, 0.56], "skirts": [[0.4, 6.4, 3.0], [3.6, 9.8, 2.0], [7.6, 13.0, 1.05]]},
+	{"bark": Color(0.115, 0.095, 0.075), "foot": 0.20, "core": 0.50, "low": Color(0.085, 0.165, 0.085), "high": Color(0.145, 0.245, 0.115), "nod": 1.0,
+		"boughs": [2.6, 11.9, 2.6, 0.7, 12, 0.46, 0.50], "skirts": [[1.6, 6.6, 2.5], [4.6, 9.8, 1.75], [8.0, 13.0, 1.05]]}]
+
+
+static func _conifer(which: int = 0) -> Array:
+	var look: Dictionary = CONIFERS[which]
+	var b: Array = look.boughs
+	var bark: Color = look.bark
+	var foot := float(look.foot)
 	var near := Merge.new()
-	_cone(near, 0.0, 2.6, 0.22, 0.16, 5, Color(0.10, 0.075, 0.05))
-	_cone(near, 2.4, 12.8, 0.17, 0.02, 5, Color(0.09, 0.07, 0.05))
-	_cone(near, 2.6, 12.0, 0.72, 0.0, 6, Color(0.026, 0.050, 0.026))
+	if which == 1:                         # it spreads into the ground, in folds
+		for k in 7:
+			var a := TAU * k / 7.0 + 0.3 * (k % 2)
+			_limb(near, Vector3(cos(a) * foot * 1.35, -0.3, sin(a) * foot * 1.35), Vector3(cos(a) * 0.12, 1.9 + 0.3 * (k % 3), sin(a) * 0.12), 0.15, bark * (0.85 + 0.1 * (k % 3)))
+	_cone(near, 0.0, 2.6, foot, 0.16 if which != 1 else 0.21, 5 if which != 1 else 8, bark)
+	_cone(near, 2.4, 12.8 - 0.8 * float(look.nod), 0.17 if which != 1 else 0.20, 0.02, 5, bark * 0.93)
+	_cone(near, 2.6, 12.0 - 0.6 * float(look.nod), float(look.core), 0.0, 6, Color(0.026, 0.050, 0.026))
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 71
-	for k in 12:
-		var t := k / 11.0
-		var y := lerpf(1.9, 11.6, t)
-		var r := lerpf(3.1, 0.9, pow(t, 0.9))
-		var c := Color(0.075, 0.145, 0.07).lerp(Color(0.12, 0.21, 0.09), t)
+	dice.seed = 71 + which
+	var rows := int(b[4])
+	for k in rows:
+		var t := k / float(rows - 1)
+		var y := lerpf(float(b[0]), float(b[1]), t)
+		var r := lerpf(float(b[2]), float(b[3]), pow(t, 0.9)) * (1.0 if which != 2 else dice.randf_range(0.82, 1.12))
+		var c := (look.low as Color).lerp(look.high, t)
 		var n := 7 if k < 7 else 6
 		for i in n:
 			var a := TAU * (i + k * 0.41) / n + dice.randf_range(-0.2, 0.2)
 			var out := Vector3(cos(a), 0, sin(a))
-			var tip := out * r * dice.randf_range(0.85, 1.12) + Vector3.UP * (y - r * dice.randf_range(0.22, 0.45))
+			var hang := float(b[5])
+			var tip := out * r * dice.randf_range(0.85, 1.12) + Vector3.UP * maxf(y - r * dice.randf_range(hang * 0.67, hang * 1.36), 0.15)
 			var roll := dice.randf_range(0.3, 0.75) * (1.0 if i % 2 == 0 else -1.0)
 			var side := Vector3(-sin(a), 0, cos(a)) * cos(roll) + Vector3.UP * sin(roll)
-			_card(near, out * 0.1 + Vector3.UP * (y + 0.35), tip, side * r * 0.62, 1, c * dice.randf_range(0.8, 1.2))
+			_card(near, out * 0.1 + Vector3.UP * (y + 0.35), tip, side * r * float(b[6]), 1, c * dice.randf_range(0.8, 1.2))
 	for i in 3:                            # the top
 		var a := TAU * i / 3.0
-		_card(near, Vector3.UP * 10.9, Vector3.UP * 13.4, Vector3(cos(a), 0, sin(a)) * 0.55, 1, Color(0.12, 0.21, 0.09))
+		_card(near, Vector3.UP * 10.9, Vector3(0.85, -0.5, 0.3) * float(look.nod) + Vector3.UP * 13.4, Vector3(cos(a), 0, sin(a)) * 0.55, 1, look.high)
 	var far := Merge.new()
-	_cone(far, 0.0, 2.6, 0.24, 0.2, 3, Color(0.10, 0.075, 0.05))
-	for skirt: Array in [[0.9, 6.0, 3.0], [4.0, 9.4, 2.15], [7.6, 13.2, 1.3]]:
-		_skirt(far, skirt[0], skirt[1], skirt[2], Color(0.068, 0.13, 0.063) * (0.85 + 0.03 * float(skirt[0])))
+	_cone(far, 0.0, 2.6, foot * 1.1, 0.2, 3, bark)
+	for skirt: Array in look.skirts:
+		_skirt(far, skirt[0], skirt[1], skirt[2], (look.low as Color) * 0.9 * (0.85 + 0.03 * float(skirt[0])))
 	return [_parts(near, 3.0), _weld(_parts(far, 3.0, true))]
+
+
+## A dead one: gray, broken off, stubs of branches, holes that woodpeckers made, shelves of fungus.
+static func _snag() -> Array:
+	const GRAY := Color(0.27, 0.25, 0.22)
+	var near := Merge.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 404
+	var y := 0.0
+	var thick := 0.34
+	for step: Array in [[0.7, 0.27], [2.6, 0.235], [5.0, 0.20], [7.4, 0.165]]:
+		_cone(near, y, step[0], thick, step[1], 8, GRAY * (0.9 + 0.04 * y))
+		y = step[0]
+		thick = step[1]
+	for k in 5:                            # splinters where it broke
+		var a := TAU * k / 5.0
+		var foot := Vector3(cos(a), 0, sin(a)) * 0.10 + Vector3.UP * 7.2
+		_limb(near, foot, foot + Vector3(cos(a) * 0.05, dice.randf_range(0.5, 1.5), sin(a) * 0.05), 0.075, Color(0.30, 0.24, 0.17))
+	for k in 17:
+		var a := k * 2.39996
+		var h := 1.6 + k * 0.35
+		var out := Vector3(cos(a), 0, sin(a))
+		var long := dice.randf_range(0.25, 0.7) if k % 4 != 1 else dice.randf_range(1.1, 2.0)
+		var tip := out * (0.18 + long) + Vector3.UP * (h + long * dice.randf_range(-0.35, 0.25))
+		_limb(near, out * 0.1 + Vector3.UP * h, tip, 0.030 + long * 0.016, GRAY * 0.9)
+		if long > 1.0:
+			_limb(near, tip * 0.6 + (out * 0.1 + Vector3.UP * h) * 0.4, tip + Vector3(-out.z, 0.35, out.x) * 0.4, 0.020, GRAY * 0.85)
+	for hole: Array in [[3.3, 0.4, 0.07], [3.85, 0.7, 0.05], [5.6, 3.6, 0.075], [4.4, 2.2, 0.05]]:
+		_disc(near, _on_snag(hole[0], hole[1]), hole[1], hole[2], Color(0.012, 0.010, 0.008))
+	for k in 6:                            # fungus
+		var a := 1.2 + 0.35 * (k % 3)
+		var at := _on_snag(0.9 + k * 0.27, a) + Vector3(cos(a), 0, sin(a)) * 0.01
+		var side := Vector3(-sin(a), 0, cos(a))
+		var w := 0.15 - 0.012 * k
+		var out := Vector3(cos(a), 0, sin(a)) * w
+		var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+		near.quad(&"foliage", Merge.Class.ALWAYS, [at + side * w, at + side * w * 0.6 + out, at - side * w * 0.6 + out, at - side * w] as Array[Vector3], none, Color(0.46, 0.33, 0.19))
+		near.quad(&"foliage", Merge.Class.ALWAYS, [at - side * w + Vector3.DOWN * 0.07, at - side * w * 0.6 + out, at + side * w * 0.6 + out, at + side * w + Vector3.DOWN * 0.07] as Array[Vector3], none, Color(0.55, 0.50, 0.40))
+	var far := Merge.new()
+	_cone(far, 0.0, 7.4, 0.30, 0.17, 4, GRAY)
+	_cone(far, 7.3, 8.5, 0.14, 0.0, 3, GRAY)
+	return [_parts(near), _weld(_parts(far))]
+
+
+static func _on_snag(y: float, a: float) -> Vector3:
+	return Vector3(cos(a), 0, sin(a)) * lerpf(0.262, 0.165, clampf((y - 0.7) / 6.7, 0.0, 1.0)) + Vector3.UP * y
+
+
+static func _disc(m: Merge, at: Vector3, yaw: float, r: float, c: Color) -> void:
+	var side := Vector3(-sin(yaw), 0, cos(yaw))
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	for k in 8:
+		var a := TAU * k / 8.0
+		var b := TAU * (k + 1) / 8.0
+		var out := Vector3(cos(yaw), 0, sin(yaw)) * 0.012
+		m.tri(&"foliage", Merge.Class.ALWAYS, [at + out, at + out + (side * cos(b) + Vector3.UP * sin(b) * 1.3) * r, at + out + (side * cos(a) + Vector3.UP * sin(a) * 1.3) * r] as Array[Vector3], none, c)
 
 
 ## Fir branches from far away: a cone whose rim is a star, its points hanging.
@@ -199,14 +276,23 @@ static func _skirt(m: Merge, y0: float, y1: float, r: float, c: Color) -> void:
 		m.tri(&"foliage", Merge.Class.ALWAYS, [rim[(k + 1) % rim.size()], Vector3.UP * y1, rim[k]] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], c * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)))
 
 
-## Broad-leaved ones: 0 a round maple, 1 a tall narrow one, 2 a birch one can see through.
+## Broad-leaved ones: 0 a round maple, 1 a tall narrow one, 2 a birch one can see through, 3 a madrona, red and crooked, green all
+## winter, 4 an alder, a few gray stems out of one foot. stems: [from, to, thick] in place of one straight trunk.
 const CROWNS := [
 	{"bark": Color(0.17, 0.15, 0.12), "leaf": Color(0.15, 0.225, 0.065), "mid": 5.3, "cards": 15, "core": 0.62,
 		"balls": [[Vector3(0.1, 6.7, -0.1), 2.1], [Vector3(1.5, 5.5, 0.6), 1.75], [Vector3(-1.3, 5.8, -1.0), 1.8], [Vector3(-0.4, 5.1, 1.5), 1.55], [Vector3(0.9, 5.0, -1.5), 1.3]]},
 	{"bark": Color(0.13, 0.12, 0.10), "leaf": Color(0.10, 0.185, 0.06), "mid": 5.8, "cards": 14, "core": 0.6,
 		"balls": [[Vector3(0.1, 8.3, 0.0), 1.25], [Vector3(-0.2, 6.9, 0.2), 1.6], [Vector3(0.25, 5.4, -0.15), 1.75], [Vector3(-0.1, 4.0, 0.1), 1.45]]},
 	{"bark": Color(0.62, 0.60, 0.55), "leaf": Color(0.20, 0.26, 0.07), "mid": 5.8, "cards": 11, "core": 0.0,
-		"balls": [[Vector3(0.2, 7.8, 0.1), 1.35], [Vector3(-0.8, 6.5, 0.5), 1.3], [Vector3(0.9, 6.1, -0.5), 1.3], [Vector3(-0.3, 5.0, -0.9), 1.25], [Vector3(0.4, 4.6, 1.0), 1.15]]}]
+		"balls": [[Vector3(0.2, 7.8, 0.1), 1.35], [Vector3(-0.8, 6.5, 0.5), 1.3], [Vector3(0.9, 6.1, -0.5), 1.3], [Vector3(-0.3, 5.0, -0.9), 1.25], [Vector3(0.4, 4.6, 1.0), 1.15]]},
+	{"bark": Color(0.27, 0.105, 0.050), "leaf": Color(0.085, 0.165, 0.060), "mid": 5.4, "cards": 13, "core": 0.42, "green": true, "far": Vector3(2.7, 2.3, 2.5),
+		"stems": [[Vector3(0, -0.2, 0), Vector3(0.45, 1.7, 0.15), 0.25], [Vector3(0.42, 1.6, 0.14), Vector3(0.2, 3.6, 0.75), 0.17], [Vector3(0.44, 1.65, 0.15), Vector3(1.7, 3.4, -0.5), 0.14],
+			[Vector3(0.24, 3.4, 0.7), Vector3(-1.2, 5.4, 0.9), 0.11], [Vector3(0.22, 3.4, 0.7), Vector3(0.7, 6.4, 1.5), 0.10], [Vector3(1.6, 3.3, -0.45), Vector3(2.0, 5.6, -0.6), 0.09], [Vector3(1.2, 2.8, -0.25), Vector3(0.0, 5.6, -1.4), 0.08], [Vector3(0.44, 1.8, 0.15), Vector3(-0.8, 2.9, -0.5), 0.05]],
+		"balls": [[Vector3(-1.2, 5.6, 0.9), 1.35], [Vector3(0.7, 6.7, 1.5), 1.4], [Vector3(2.0, 5.9, -0.6), 1.45], [Vector3(0.0, 6.0, -1.4), 1.4], [Vector3(0.4, 7.2, 0.1), 1.2]]},
+	{"bark": Color(0.53, 0.54, 0.47), "leaf": Color(0.125, 0.205, 0.062), "mid": 6.0, "cards": 11, "core": 0.0, "far": Vector3(2.2, 3.1, 2.1),
+		"stems": [[Vector3(0, -0.2, 0), Vector3(0.75, 7.6, 0.2), 0.17], [Vector3(-0.08, -0.2, 0.1), Vector3(-1.0, 6.8, 0.8), 0.14], [Vector3(0, -0.2, -0.1), Vector3(-0.1, 6.6, -1.2), 0.13],
+			[Vector3(0.45, 4.6, 0.12), Vector3(1.6, 6.2, -0.2), 0.05], [Vector3(-0.6, 4.2, 0.5), Vector3(-1.7, 5.4, 0.2), 0.045]],
+		"balls": [[Vector3(0.75, 8.0, 0.2), 1.4], [Vector3(-1.0, 7.0, 0.8), 1.35], [Vector3(-0.1, 6.8, -1.2), 1.3], [Vector3(1.5, 6.2, -0.2), 1.15], [Vector3(-1.5, 5.3, 0.2), 1.05], [Vector3(0.3, 5.2, 0.9), 1.1]]}]
 
 
 static func _broadleaf(which: int) -> Array:
@@ -216,7 +302,12 @@ static func _broadleaf(which: int) -> Array:
 	dice.seed = 31 + which
 	var bark: Color = look.bark
 	var thin := 0.55 if which == 2 else 1.0
-	_cone(near, 0.0, 4.0 if which != 2 else 7.0, 0.26 * thin, 0.18 * thin if which != 2 else 0.04, 6, bark)
+	var stems: Array = look.get("stems", [])
+	var turns := 0.0 if look.get("green", false) else 1.0
+	for t: Array in stems:
+		_limb(near, t[0], t[1], t[2], bark, 7 if float(t[2]) > 0.1 else 4)
+	if stems.is_empty():
+		_cone(near, 0.0, 4.0 if which != 2 else 7.0, 0.26 * thin, 0.18 * thin if which != 2 else 0.04, 6, bark)
 	if which == 2:                         # black marks round a white trunk
 		for k in 7:
 			var y := 0.5 + k * 0.62
@@ -225,7 +316,7 @@ static func _broadleaf(which: int) -> Array:
 		var at: Vector3 = ball[0]
 		var r: float = ball[1]
 		var from := Vector3(0, clampf(at.y - 2.6, 2.2, 4.0), 0)
-		if Vector2(at.x, at.z).length() > 0.3:      # a limb up into it
+		if stems.is_empty() and Vector2(at.x, at.z).length() > 0.3:      # a limb up into it
 			_limb(near, from, at, 0.09 * thin, bark * 0.9)
 		if float(look.core) > 0.0:
 			_blob(near, at, r * float(look.core), (look.leaf as Color) * 0.42)
@@ -241,16 +332,17 @@ static func _broadleaf(which: int) -> Array:
 			var size := r * dice.randf_range(0.62, 0.82) * (1.0 if which != 2 else 0.9)
 			var p := at + d * r * 0.72
 			var c := (look.leaf as Color) * lerpf(0.62, 1.12, (up + 1.0) * 0.5) * dice.randf_range(0.88, 1.12)
-			_card(near, p - v * size, p + v * size, u * size, 0, c, 1.0)
+			_card(near, p - v * size, p + v * size, u * size, 0, c, turns)
 	var far := Merge.new()
 	var leaf := (look.leaf as Color) * 1.05
 	_cone(far, 0.0, 4.4, 0.24 * thin, 0.2 * thin, 3, bark)
-	_crown(far, Vector3(0.0, 6.1, 0.0) if which == 0 else Vector3(0.0, 6.3, 0.0), Vector3(3.0, 2.7, 2.9) if which == 0 else Vector3(1.85, 3.3, 1.75), leaf, which)
+	var wide: Vector3 = look.get("far", Vector3(3.0, 2.7, 2.9) if which == 0 else Vector3(1.85, 3.3, 1.75))
+	_crown(far, Vector3(0.0, 6.1, 0.0) if which == 0 else Vector3(0.0, 6.3, 0.0), wide, leaf, which, turns)
 	return [_parts(near, float(look.mid)), _weld(_parts(far, float(look.mid), true))]
 
 
 ## Leaves from far away: one lump, wider and narrower by turns, darker underneath.
-static func _crown(m: Merge, at: Vector3, half: Vector3, c: Color, salt: int) -> void:
+static func _crown(m: Merge, at: Vector3, half: Vector3, c: Color, salt: int, turns := 1.0) -> void:
 	const SIDES := 5
 	const RINGS := 4
 	var point := func(i: int, j: int) -> Vector3:
@@ -266,9 +358,9 @@ static func _crown(m: Merge, at: Vector3, half: Vector3, c: Color, salt: int) ->
 			var low: Array = [point.call(i, j), point.call(i + 1, j)]
 			var high: Array = [point.call(i, j + 1), point.call(i + 1, j + 1)]
 			if j > 0:
-				m.tri(&"foliage", Merge.Class.ALWAYS, [low[1], high[1 - o] if o == 1 else high[1], low[0]] as Array[Vector3], none, shade, Vector2(1.0, 0.0))
+				m.tri(&"foliage", Merge.Class.ALWAYS, [low[1], high[1 - o] if o == 1 else high[1], low[0]] as Array[Vector3], none, shade, Vector2(turns, 0.0))
 			if j < RINGS - 1:
-				m.tri(&"foliage", Merge.Class.ALWAYS, [high[1], high[0], low[1] if o == 1 else low[0]] as Array[Vector3], none, shade, Vector2(1.0, 0.0))
+				m.tri(&"foliage", Merge.Class.ALWAYS, [high[1], high[0], low[1] if o == 1 else low[0]] as Array[Vector3], none, shade, Vector2(turns, 0.0))
 
 
 ## A picture from the sheet of leaves between two points. cell: 0 a tuft, 1 a spray of fir with its stem at `from`.
@@ -360,15 +452,15 @@ static func _blob(m: Merge, at: Vector3, r: float, c: Color) -> void:
 				m.quad(&"foliage", Merge.Class.ALWAYS, p, none, shade)
 
 
-static func _limb(m: Merge, from: Vector3, to: Vector3, thick: float, c: Color) -> void:
+static func _limb(m: Merge, from: Vector3, to: Vector3, thick: float, c: Color, sides: int = 3) -> void:
 	var along := (to - from).normalized()
 	var u := along.cross(Vector3.UP).normalized()
 	var v := along.cross(u)
 	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-	for k in 3:
-		var a := (u * cos(k * TAU / 3.0) + v * sin(k * TAU / 3.0)) * thick
-		var b := (u * cos((k + 1) * TAU / 3.0) + v * sin((k + 1) * TAU / 3.0)) * thick
-		m.quad(&"foliage", Merge.Class.ALWAYS, [from + a, to + a * 0.4, to + b * 0.4, from + b] as Array[Vector3], none, c * (0.8 + 0.2 * k))
+	for k in sides:
+		var a := (u * cos(k * TAU / sides) + v * sin(k * TAU / sides)) * thick
+		var b := (u * cos((k + 1) * TAU / sides) + v * sin((k + 1) * TAU / sides)) * thick
+		m.quad(&"foliage", Merge.Class.ALWAYS, [from + a, to + a * 0.4, to + b * 0.4, from + b] as Array[Vector3], none, c * (0.8 + 0.4 * absf(k * 2.0 / sides - 1.0)))
 
 
 static func _cone(m: Merge, y0: float, y1: float, r0: float, r1: float, sides: int, c: Color, turn: float = 0.0, turns := 0.0) -> void:
@@ -385,7 +477,24 @@ static func _cone(m: Merge, y0: float, y1: float, r0: float, r1: float, sides: i
 			m.quad(&"foliage", Merge.Class.ALWAYS, p, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], shade, Vector2(turns, 0.0))
 
 
-const KEYS := [&"conifer", &"broadleaf", &"broadleaf_tall", &"birch"]
+const KEYS := [&"conifer", &"broadleaf", &"broadleaf_tall", &"birch", &"madrona", &"alder", &"cedar", &"hemlock", &"snag"]
+
+
+## [near parts, far parts] of KEYS[kind].
+static func tree_of(kind: int) -> Array:
+	if kind == 0:
+		return _conifer()
+	if kind <= CROWNS.size():
+		return _broadleaf(kind - 1)
+	return _conifer(kind - CROWNS.size()) if kind < KEYS.size() - 1 else _snag()
+
+
+## Which conifer: one kind to a patch of wood, as each kind more is one more thing to draw. In some of them a dead one here and there.
+static func conifer_at(x: float, z: float, index: int) -> int:
+	var here := fposmod(sin(floorf(x / Cells.SIZE) * 39.346 + floorf(z / Cells.SIZE) * 11.135) * 437.585, 1.0)
+	if fposmod(here * 7.0, 1.0) < 0.4 and fposmod(index * 0.7548777, 1.0) < 0.04:
+		return KEYS.size() - 1
+	return 0 if here < 0.5 else CROWNS.size() + (1 if here < 0.78 else 2)
 
 
 ## Which of the broad-leaved ones grows here: a street or a patch of wood has one kind.
@@ -396,7 +505,8 @@ static func kind_at(x: float, z: float) -> int:
 ## Near parts of a tree, for whoever plants one outside the tree list. 0 conifer, 1 and on the broad-leaved ones (KEYS).
 static func tree_parts(kind: int) -> Array:
 	if _shared.is_empty():
-		_shared = [_conifer()[0], _broadleaf(0)[0], _broadleaf(1)[0], _broadleaf(2)[0]]
+		for k in KEYS.size():
+			_shared.append(tree_of(k)[0])
 	return _shared[kind]
 
 

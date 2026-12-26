@@ -97,7 +97,9 @@ func bake() -> void:
 	for b: Dictionary in src.boxes:
 		var xf: Transform3D = b.xf
 		_at(xf.origin)
-		if full or b.cls == C.ALWAYS:
+		if b.mat == "pile":
+			_pile(b.size, xf.origin - _o, b.color)
+		elif full or b.cls == C.ALWAYS:
 			_m.box(StringName(b.mat), b.cls, b.size, xf.translated(-_o), b.color, b.info)
 	for g: Dictionary in src.signs:
 		_at(g.at)
@@ -116,6 +118,38 @@ func bake() -> void:
 	var scenes := Scenes.new(src)
 	scenes.run(_dressed)
 	Grime.new(self, scenes).run(_dressed)
+
+
+## A round pile that stands in the sea: iron bands, a cone on top, and what the tide left on it. at: its middle.
+func _pile(size: Vector3, at: Vector3, c: Color) -> void:
+	var sides := 11 if full else 5
+	var r := size.x * 0.5
+	var top := at.y + size.y * 0.5
+	var y := maxf(at.y - size.y * 0.5, -4.0)
+	var lean := fposmod(at.x * 0.37 + at.z * 0.71, 1.0) * TAU
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var ring := func(k: int, h: float, wide: float) -> Vector3:
+		var a := lean + TAU * k / sides
+		return Vector3(at.x, h, at.z) + Vector3(cos(a), 0.0, sin(a)) * wide
+	# [up to, how wide, color]: below the water, slime and mussels, barnacles, wood; the bands sit on it
+	var parts: Array = [[-1.4, 1.02, Color(0.045, 0.055, 0.035)], [0.35, 1.13, Color(0.055, 0.052, 0.050)], [1.0, 1.07, Color(0.31, 0.29, 0.25)], [1.6, 1.0, c * 0.55], [top - 0.62, 1.0, c]]
+	if full:
+		parts += [[top - 0.56, 1.045, Color(0.13, 0.065, 0.035)], [top - 0.20, 1.0, c * 1.1], [top - 0.14, 1.045, Color(0.13, 0.065, 0.035)]]
+	parts.append([top, 1.0, c * 1.2])
+	for part: Array in parts:
+		var to := float(part[0])
+		if to <= y:
+			continue
+		for k in sides:
+			var w := r * float(part[1])
+			_m.quad(&"foliage", C.ALWAYS, [ring.call(k + 1, y, w), ring.call(k + 1, to, w), ring.call(k, to, w), ring.call(k, y, w)] as Array[Vector3], none, (part[2] as Color) * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)))
+		y = to
+	var white := Color(0.62, 0.62, 0.58)
+	for k in sides:
+		_m.quad(&"paint", C.ALWAYS, [ring.call(k + 1, top - 0.05, r * 1.09), ring.call(k + 1, top + 0.03, r * 1.09), ring.call(k, top + 0.03, r * 1.09), ring.call(k, top - 0.05, r * 1.09)] as Array[Vector3], none, white * 0.85)
+		_m.tri(&"paint", C.ALWAYS, [ring.call(k + 1, top + 0.03, r * 1.09), Vector3(at.x, top + 0.22, at.z), ring.call(k, top + 0.03, r * 1.09)] as Array[Vector3], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] as Array[Vector2], white)
+	if full:
+		_m.block(size, Transform3D(Basis(), at), Merge.Kind.WOOD)
 
 
 ## Everything from here on goes into the cell that holds this point.
@@ -280,9 +314,10 @@ func _wall_with_door(mid: Vector3, n: Vector3, w: float, bands: Array, wall: Str
 			_wall(mid, n, w, q[2], q[3], b[4], wall, seed_v, b[2], b[3], C.ALWAYS, q[0], q[1])
 
 
-## A box in facade material: ledges, pilasters, chimneys. `at` is its middle.
-func _trim(size: Vector3, xf: Transform3D, tint: Color, seed_v: float, cls: int = C.BUILDINGS, wall: String = "concrete") -> void:
-	_m.box(&"facade", cls, size, xf, Color(tint, PLAIN), Vector2(float(WALL[wall]), seed_v))
+## A box in facade material: ledges, pilasters, chimneys. `at` is its middle. on: where on the wall that is (m along it, m up), for
+## a piece of a wall that has to match the pieces round it.
+func _trim(size: Vector3, xf: Transform3D, tint: Color, seed_v: float, cls: int = C.BUILDINGS, wall: String = "concrete", on: Vector2 = Vector2.ZERO) -> void:
+	_m.box(&"facade", cls, size, xf, Color(tint, PLAIN), Vector2(float(WALL[wall]), seed_v), Merge.SIDES, on)
 
 
 func _paint(size: Vector3, xf: Transform3D, c: Color, cls: int = C.PROPS) -> void:
@@ -848,7 +883,8 @@ func _rear(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, tint
 	var x0 := maxf(x - DOOR_WALL, -w)
 	var x1 := minf(x + DOOR_WALL, w)
 	for q: Array in [[x0, x - DOOR * 0.5, -0.42, 2.75], [x + DOOR * 0.5, x1, -0.42, 2.75], [x - DOOR * 0.5, x + DOOR * 0.5, 2.12, 2.75], [x - DOOR * 0.5, x + DOOR * 0.5, -0.42, 0.0]]:
-		_trim(Vector3(float(q[1]) - float(q[0]), float(q[3]) - float(q[2]), 0.2), xf.translated_local(Vector3((float(q[0]) + float(q[1])) * 0.5, (float(q[2]) + float(q[3])) * 0.5, -0.1)), tint, seed_v, C.ALWAYS, String(s.wall))
+		_trim(Vector3(float(q[1]) - float(q[0]), float(q[3]) - float(q[2]), 0.2), xf.translated_local(Vector3((float(q[0]) + float(q[1])) * 0.5, (float(q[2]) + float(q[3])) * 0.5, -0.1)), tint, seed_v, C.ALWAYS, String(s.wall),
+			Vector2((float(q[0]) + float(q[1])) * 0.5, (float(q[2]) + float(q[3])) * 0.5 + y))
 	var frame := Color(0.045, 0.05, 0.05)
 	_paint(Vector3(DOOR + 0.2, 0.1, 0.12), xf.translated_local(Vector3(x, 2.17, 0.02)), frame)
 	for k: float in [-1.0, 1.0]:
@@ -891,7 +927,7 @@ func _holed(xf: Transform3D, w: float, y0: float, y1: float, gaps: Array) -> voi
 	gaps.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var solid := func(x0: float, x1: float, a: float, b: float) -> void:
 		if x1 - x0 > 0.01 and b - a > 0.01:
-			_trim(Vector3(x1 - x0, b - a, 0.2), xf.translated_local(Vector3((x0 + x1) * 0.5, (a + b) * 0.5, -0.1)), _tone[0], _tone[2], C.ALWAYS, _tone[1])
+			_trim(Vector3(x1 - x0, b - a, 0.2), xf.translated_local(Vector3((x0 + x1) * 0.5, (a + b) * 0.5, -0.1)), _tone[0], _tone[2], C.ALWAYS, _tone[1], Vector2((x0 + x1) * 0.5, (a + b) * 0.5 - y0))
 	var x := -w
 	for g: Array in gaps:
 		solid.call(x, float(g[0]), y0, y1)
@@ -914,7 +950,7 @@ func _room(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, tint: Co
 	gaps.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var solid := func(x0: float, x1: float, y0: float, y1: float) -> void:
 		if x1 - x0 > 0.01 and y1 - y0 > 0.01:
-			_trim(Vector3(x1 - x0, y1 - y0, 0.2), xf.translated_local(Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -0.1)), tint.darkened(0.12), seed_v, C.ALWAYS, wall)
+			_trim(Vector3(x1 - x0, y1 - y0, 0.2), xf.translated_local(Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -0.1)), tint.darkened(0.12), seed_v, C.ALWAYS, wall, Vector2((x0 + x1) * 0.5, (y0 + y1) * 0.5))
 	var x := -w
 	for g: Array in gaps:
 		solid.call(x, float(g[0]), 0.0, gh)
@@ -1025,9 +1061,11 @@ func _lobby(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, rec: Di
 		_paint(Vector3(0.14, gh - 0.9, 0.2), Transform3D(turn, mid + right * pw * 0.5 + Vector3.UP * (gh - 0.9) * 0.5 + n * 0.1), IRON * 4.0)
 	for k: float in [-0.62, 0.62] if panes > 0 else []:
 		_door(at + right * k + n * 0.08, n, 1.1, 2.4, IRON * 4.0, true, p, rec, k < 0.0)
-	_hang("lobby_canopy", at + Vector3.UP * 3.02, n)
-	_m.block(Vector3(5.0, 0.22, 1.9), Transform3D(turn, at + Vector3.UP * 3.1 + n * 0.95))
-	_glow(Vector3(4.4, 0.04, 1.4), Transform3D(turn, at + Vector3.UP * 2.98 + n * 0.95), Color(1.0, 0.85, 0.65), 2.5)
+	# Low and short enough that whoever walks up to it still reads the sign over it.
+	var low := 2.5 if not rooms.is_empty() else 2.75
+	_hang("lobby_canopy", at + Vector3.UP * (low + 0.04), n)
+	_m.block(Vector3(5.0, 0.22, 1.5), Transform3D(turn, at + Vector3.UP * (low + 0.12) + n * 0.75))
+	_glow(Vector3(4.4, 0.04, 1.1), Transform3D(turn, at + Vector3.UP * low + n * 0.75), Color(1.0, 0.85, 0.65), 2.5)
 
 
 func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerator, p: Dictionary, rec: Dictionary, trim: Color, rooms: Dictionary) -> void:

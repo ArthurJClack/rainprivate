@@ -1,15 +1,17 @@
 {
-	"_schema": "What traffic brings along (src/traffic/hauls.gd). cars: for a row of data/cars.json: trailer = share of them that pull one, load = share with things tied down in the bed, bike = share with a bike in it. trailers = how often each one is seen (a row of data/trailers.json). car = share of trailers with a flat deck that carry a car, cars_on = which ones. cargo = what is tied down in open beds, as sets that belong together: often = how often, things = kinds of data/props.json. most = things in one bed. pool = how many of each kind there are for all of traffic; what fell off lies in the street until nobody has been near for a while. busy = most trailers at once.",
+	"_schema": "What traffic brings along (src/traffic/hauls.gd). cars: for a row of data/cars.json: trailer = share of them that pull one, load = share with things tied down in the bed, bike = share with a bike in it. trailers = how often each one is seen (a row of data/trailers.json). car = share of trailers with a flat deck that carry a car, cars_on = which ones. boat, boats_on = the same for trailers with a cradle. cargo = what is tied down in open beds, as sets that belong together: often = how often, things = kinds of data/props.json. most = things in one bed. pool = how many of each kind there are for all of traffic; what fell off lies in the street until nobody has been near for a while. busy = most trailers at once.",
 	"cars": {
 		"timberline": {"trailer": 0.34, "load": 0.5, "bike": 0.14},
 		"packmule": {"trailer": 0.14},
 		"overlook": {"trailer": 0.16},
 		"estate22": {"trailer": 0.08}
 	},
-	"trailers": {"landing": 4, "lunchbox": 3, "stowaway": 2, "dovetail": 2.5},
+	"trailers": {"landing": 4, "lunchbox": 3, "stowaway": 2, "dovetail": 2.5, "slipway": 2.5},
 	"busy": 14,
 	"car": 0.75,
 	"cars_on": ["plover", "wren", "kite", "vandal", "sleet", "raijin", "sorano160", "lumen"],
+	"boat": 0.85,
+	"boats_on": ["sculpin", "mudhen", "mudhen", "kittiwake"],
 	"most": 5,
 	"cargo": [
 		{"often": 4, "things": ["pallet", "crate", "crate", "crate"]},

@@ -17,6 +17,7 @@ const LIT := 24.0                  # m from the camera
 const MOST := 3                    # rooms with real lamps
 const SEEN := 60.0                 # m, for what stands in a room made by hand: one sees all of it through the windows
 
+const SHY := 0.03                  # m: walls and ceilings end this far behind the face of the front, or their ends flicker through it
 var world: Origin
 var inside: Interiors
 var burglary: Burglary = null
@@ -103,7 +104,13 @@ static func _surfaces(boxes: Array) -> Array:
 	var m := Merge.new()
 	for b: Array in boxes:
 		var c: Array = b[3]
-		m.box(StringName(b[0]), Merge.Class.PROPS, Vector3(b[1][0], b[1][1], b[1][2]), Transform3D(Basis(), Vector3(b[2][0], b[2][1], b[2][2])), Color(c[0], c[1], c[2]), Vector2(float(b[4]), 0.0))
+		var size := Vector3(b[1][0], b[1][1], b[1][2])
+		var at := Vector3(b[2][0], b[2][1], b[2][2])
+		var out := at.z + size.z * 0.5 + SHY
+		if out > 0.0 and out < SHY * 2.0 and size.z > 0.2:
+			size.z -= out
+			at.z -= out * 0.5
+		m.box(StringName(b[0]), Merge.Class.PROPS, size, Transform3D(Basis(), at), Color(c[0], c[1], c[2]), Vector2(float(b[4]), 0.0))
 	return m.commit()
 
 

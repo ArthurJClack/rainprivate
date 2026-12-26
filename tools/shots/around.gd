@@ -11,6 +11,7 @@ const SHOTS := {
 	"around_mill": [12.5, Vector3(-57, 5.4, -1010), Vector3(-54, 8.0, -1000), Vector3(-40, 6.5, -1060)],
 	"around_northgate": [12.5, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 	"around_woods": [15.0, Vector3(416.6, 39.2, 100), Vector3(405, 52.0, 100), Vector3(620, 62.0, 190)],
+	"around_trees": [14.0, Vector3(416.6, 39.2, 100), Vector3(430, 44.0, 112), Vector3(520, 48.0, 190)],
 	"around_porch": [22.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_hill": [16.0, Vector3(909, 34.3, 60), Vector3(912, 37.0, 70), Vector3(893, 34.0, 0)],
 	"around_gables": [15.0, Vector3(909, 34.3, 60), Vector3(903, 39.0, 84), Vector3(890, 38.5, 60)],
@@ -74,7 +75,7 @@ func _go() -> void:
 		await get_tree().create_timer(6.0).timeout
 		get_viewport().disable_3d = false
 		Engine.time_scale = 0.02
-		for i in 4:
+		for i in 14:
 			cam.look_at_from_position(play.world.from_world(o[2].x, o[2].y, o[2].z), play.world.from_world(o[3].x, o[3].y, o[3].z))
 			cam.make_current()
 			await RenderingServer.frame_post_draw

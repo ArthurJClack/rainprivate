@@ -8,6 +8,7 @@ const Interest := preload("res://src/net/interest.gd")
 const Ids := preload("res://src/core/ids.gd")
 const PORT := 27577
 const Rpc := preload("res://src/net/rpc.gd")
+const ClockSync := preload("res://src/net/clock_sync.gd")
 const DIR := "user://tests/net"
 const COUNT := 1000
 const HALF := 640.0                # they live in a square of 1.28 km
@@ -39,6 +40,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
 		_unit()
+		_guesses()
 		await _host()
 		done("NET")
 	else:
@@ -104,6 +106,38 @@ func _unit() -> void:
 		c.read(h.write(2, t, 1000))
 		h.acknowledge(2, c.report().decode_u32(0), c.report().decode_u32(4))
 	check(c.ids() == [one] and c.position(one, t) == PackedFloat64Array([-11999.5, -3.25, 12000.0]), "moving across the map swaps what is heard about")
+
+
+## A client's guess at the host's tick, with made-up trips: `there` s to the host, `back` s home again.
+func _guesses() -> void:
+	var c := ClockSync.new()
+	var lost := 1000.0                 # the host's tick when our own watch says 0
+	var trip := func(there: float, back: float) -> void:
+		var t := ClockSync.now()
+		c.pong(t - there - back, lost + (t - back) * Clock.TICK_HZ)
+	var off := func() -> float: return c.best() - (lost + ClockSync.now() * Clock.TICK_HZ)
+	trip.call(0.9, 0.04)
+	trip.call(0.04, 0.9)
+	check(absf(off.call()) < 0.1, "two trips that both waited, one each way, say enough together (%.2f ticks off)" % off.call())
+	for k in 8:
+		trip.call(0.04, 0.04)
+	check(absf(off.call()) < 0.1, "quick ones too (%.2f)" % off.call())
+	lost -= 33.0                       # it stood still for a second
+	trip.call(0.09, 0.05)
+	check(absf(off.call()) < 1.0, "a host that lost a second is believed at its first word (%.2f)" % off.call())
+	# Working that off: never back, never a leap.
+	var was := [Clock.tick_count, Clock.rate]
+	Clock.jump(roundi(c.best() - Clock.tick_count))
+	c.synced = true
+	Clock.jump(20)
+	var at := Clock.tick_count
+	c.steer()
+	check(Clock.tick_count == at and Clock.rate < 0.7 and Clock.rate > 0.5, "20 ticks ahead: slower, not back (rate %.2f)" % Clock.rate)
+	Clock.jump(-20)
+	c.steer()
+	check(absf(Clock.rate - 1.0) <= 0.05, "and close by nobody notices (rate %.2f)" % Clock.rate)
+	Clock.jump(int(was[0]) - Clock.tick_count)
+	Clock.rate = was[1]
 
 
 func _beat() -> void:

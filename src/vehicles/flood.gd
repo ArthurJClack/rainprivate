@@ -10,6 +10,7 @@ const Body := preload("res://src/actors/body.gd")
 const FILLS := 34.0                # s with everything shut
 const OPEN := 3.0                  # times faster for every open window or door
 const LIFT := Vector2(2.7, 0.4)    # against its weight: sealed, and full
+const SINKS := 0.3                 # a trailer without walls: steel and tires
 const G := 9.8
 
 var full: Dictionary = {}          # car -> 0 dry .. 1 full
@@ -34,7 +35,7 @@ func step(r: Cars.Row, offset_x: float, offset_z: float, dt: float, bodies: Dict
 		return
 	var s: Dictionary = Models.row(r.model).shape
 	var had := float(full.get(r.id, 0.0))
-	var lift := lerpf(LIFT.x, LIFT.y, had)
+	var lift := lerpf(LIFT.x, LIFT.y, had) if not Models.trailer(r.model) or s.has("cargo") else SINKS
 	var under := 0.0
 	c.wake()
 	for k in 4:

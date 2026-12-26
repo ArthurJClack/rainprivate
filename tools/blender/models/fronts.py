@@ -401,14 +401,14 @@ def dock_door_small(k, n):
 def lobby_canopy(k, n):
     """Over the doors of an office or a hotel, its underside at 0: 0 steel and rods, 1 bronze with a scalloped edge, 2 glass."""
     m = (STEEL.of("4a4e52"), Mat("steel", "7a5630"), IRON)[n]
-    w, d = 5.0, 1.9
+    w, d = 5.0, 1.5
     if n < 2:
         k.box((w, .16, d), (0, .10, d / 2), m, bevel=.012)
         k.box((w + .10, .05, d + .05), (0, .205, d / 2 + .02), m.shade(1.15), bevel=.010)
         k.box((w + .06, .03, d + .03), (0, .02, d / 2 + .01), m.shade(1.15), bevel=.008)
         k.box((w - .3, .012, d - .3), (0, .001, d / 2), WHITE.shade(.6), bevel=.003)
         for i in range(8):                            # lights set in the soffit
-            x, z = -w / 2 + .62 + (i % 4) * (w - 1.24) / 3, (.5, 1.4)[i // 4]
+            x, z = -w / 2 + .62 + (i % 4) * (w - 1.24) / 3, (.4, 1.1)[i // 4]
             k.cyl(.085, .018, (x, -.008, z), CHROME, sides=18, bevel=.004, fine=2)
     else:
         for i in range(6):
@@ -418,7 +418,7 @@ def lobby_canopy(k, n):
             k.box((w + .05, .13, .06), (0, .10, z), m, bevel=.006)
         k.box((w, .014, d - .02), (0, .165, d / 2), GLASS, bevel=0)
         for i in range(20):                           # spiders that hold it
-            k.cyl(.025, .02, (-w / 2 + (i // 4) * w / 5 + (.08 if i < 18 else -.08), .180, .25 + (i % 4) * .46), CHROME, sides=10, bevel=.003, fine=2)
+            k.cyl(.025, .02, (-w / 2 + (i // 4) * w / 5 + (.08 if i < 18 else -.08), .180, .18 + (i % 4) * .38), CHROME, sides=10, bevel=.003, fine=2)
     if n == 1:
         for i in range(25):
             k.lathe([(0, -.012), (.095, -.012), (.095, .012), (0, .012)], (-w / 2 + .10 + i * .20, .02, d + .005), m.shade(.9), (90, 0, 0), sides=14)

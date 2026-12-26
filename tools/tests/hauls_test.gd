@@ -84,6 +84,7 @@ func _send(m: float, trailer: String, model: String = "timberline") -> Cars.Row:
 
 
 func _mix() -> void:
+	var before: int = cars.towing.links.size()      # the boat that stands by the ramp
 	town.set_busy(1.0)
 	var many := {}
 	var tied := 0
@@ -109,7 +110,7 @@ func _mix() -> void:
 	var tops: int = town.hauls.mine.size()
 	town.set_busy(0.0)
 	await get_tree().create_timer(2.5).timeout
-	check(tops > 0 and town.hauls.mine.is_empty() and play.props.ties.on.is_empty() and cars.towing.links.is_empty(), "all of it leaves with the traffic (%d, %d, %d)" % [town.hauls.mine.size(), play.props.ties.on.size(), cars.towing.links.size()])
+	check(tops > 0 and town.hauls.mine.is_empty() and play.props.ties.on.is_empty() and cars.towing.links.size() == before, "all of it leaves with the traffic (%d, %d, %d)" % [town.hauls.mine.size(), play.props.ties.on.size(), cars.towing.links.size() - before])
 	var back := 0
 	for i in range(play.props.pool, play.props.list.size()):
 		back += int(not play.props.moved.has(i))

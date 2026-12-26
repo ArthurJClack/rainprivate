@@ -14,7 +14,9 @@ GodotSteam addon is in addons/ (not tried yet: the addon isn't in the repository
   the handler checks it. Clients can't send what isn't marked, nor more than 40 a second.
   From 400 bytes on the host packs them (zstd): mostly what somebody is told in the second they join.
 - `Net.quick`: the same calls, unreliable and bytes only, for things that are worthless when late (a player's commands). 70 a second.
-- `net/clock_sync.gd`: clients run on the host's tick, usually within one. `Net.clock.view_delay()` is how far back to draw others.
+- `net/clock_sync.gd`: clients run on the host's tick, usually within one. Each answer to a ping says how early and how late the host can be; the last twelve
+  together say it well, and when two can't both be right the host lost time and the old ones go. Up to 40 ticks off are worked off by
+  running slower or faster, never by a leap. `best()` is the guess, `host_tick()` glides after it. `Net.clock.view_delay()` is how far back to draw others.
 - `net/meter.gd`: bandwidth by section, on F3. The budget is 64 kbit/s a client (twice that in the 12 s after joining, or moving traffic waits behind the parked cars), saved up to a peak of 256.
 
 Joining: HELLO, WELCOME (world, seed, map key, clock), the client loads the map (bakes it first if needed), READY, then every section.

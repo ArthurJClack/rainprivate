@@ -67,7 +67,8 @@ void fragment() {
 	// Bark, up close: ridges that run up a brown trunk, fine marks across a pale one.
 	float high = max(own.r, max(own.g, own.b));
 	float dist = length(VERTEX);
-	if (!card && green < 0.5 && dist < 26.0 && high > 0.05 && high - min(own.r, own.b) < high * 0.5) {
+	bool red = own.r > 0.17 && own.b < own.r * 0.3;      // a madrona's: it peels in sheets, and is smooth and yellow green under them
+	if (!card && green < 0.5 && dist < 26.0 && high > 0.05 && (red || high - min(own.r, own.b) < high * 0.5)) {
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 side = (INV_VIEW_MATRIX * vec4(normalize(cross(dx, dy)), 0.0)).xyz;
@@ -76,7 +77,13 @@ void fragment() {
 		float up = leaf_at.y;
 		float bump;
 		float tone;
-		if (high > 0.4) {
+		if (red) {
+			float sheet = vnoise(vec2(round_ * 9.0 + seed * 11.0, up * 1.5)) * 0.65 + vnoise(vec2(round_ * 19.0, up * 7.0)) * 0.35;
+			float curl = smoothstep(0.47, 0.50, sheet);
+			ALBEDO = mix(vec3(0.27, 0.235, 0.115), ALBEDO, mix(1.0, curl, 1.0 - smoothstep(12.0, 26.0, dist)));
+			tone = mix(1.0, 0.45, smoothstep(0.03, 0.0, abs(sheet - 0.485))) * mix(0.88, 1.1, vnoise(vec2(round_ * 40.0, up * 5.0)));
+			bump = 0.006 * curl;
+		} else if (high > 0.4) {
 			float ring = vnoise(vec2(round_ * 7.0 + seed * 40.0, up * 46.0));
 			float peel = vnoise(vec2(round_ * 11.0, up * 5.0 + seed * 9.0));
 			tone = mix(1.04, 0.42, smoothstep(0.70, 0.84, ring)) * mix(0.86, 1.08, peel);

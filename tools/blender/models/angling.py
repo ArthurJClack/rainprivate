@@ -650,3 +650,105 @@ def dock_pump(k, n):
     k.pop()
     for i in range((6, 0, 0)[k.lod]):
         k.lathe([(.004 + .010 * k.r.random(), 0), (.002, .0016)], (k.r.uniform(-.02, .27), 1.4801, k.r.uniform(-.15, .15)), Mat("ceramic", "eeeee6"), sides=8, squash=(1, k.r.uniform(.6, 1.8)))
+
+
+# ------------------------------------------------------------------------------------------------- what a dock is made of
+@model("fishing", "dock_side", 4)
+def dock_side(k, n):
+    """3 m of a float's edge: the walked on top is y 0, the edge x along, +z out over the water. A timber along the top on blocks,
+    a fender board, tubs that carry it, what grows there. 1 has a tire, 2 a cleat with somebody's line, 3 a new board."""
+    q = k.r
+    old = [WOOD.of("6a5f50", wear=.9), WOOD.of("5f574c", wear=.9), WOOD.of("6f6658", wear=.9), WOOD.of("645a4c", wear=.9)][n]
+    for i in range(4):                                       # planks that end here, none quite alike
+        k.box((.74, .032, .12), (-1.125 + i * .75, .002, -.055 + q.uniform(-.008, .012)), old.shade(q.uniform(.85, 1.2)), bevel=.004)
+    for x in (-1.2, 0, 1.2):                                 # the rail and what holds it off the deck
+        k.box((.30, .075, .125), (x, .055, -.09), old.shade(.8), bevel=.006)
+        k.bolt((x, .222, -.09), .013, ZINC)
+    k.box((3.0, .125, .125), (0, .155, -.09), (old if n != 3 else RAW.of("b08a58")).shade(1.05), bevel=.012)
+    k.box((3.0, .20, .050), (0, -.115, .028), old.shade(.92), bevel=.008)
+    k.box((3.0, .045, .075), (0, -.115, .070), Mat("rubber", "1b1d1f"), bevel=.018)
+    for i in range(7):
+        k.bolt((-1.35 + i * .45, -.055, .055), .009, ZINC, (90, 0, 0))
+    for s in (-1, 1):                                        # the tubs, plastic, ribbed
+        k.box((1.38, .30, .10), (s * .75, -.37, -.045), PLASTIC.of("23272a"), bevel=.03)
+        for i in range(6):
+            k.box((.045, .27, .02), (s * .75 + (i - 2.5) * .21, -.37, .012), PLASTIC.of("2c3134"), bevel=.008, fine=1)
+    k.box((.10, .32, .014), (0, -.24, .062), Mat("rust", "8a7a6a"), bevel=.003)
+    green = Mat("fabric", "2c4420", wear=0)
+    k.box((2.96, .055, .012), (0, -.385, .024), green, bevel=0, fine=1)
+    for i in range((44, 16, 0)[k.lod]):                      # weed at the water, mussels under the board
+        x, l = q.uniform(-1.45, 1.45), q.uniform(.05, .15)
+        k.add([(x - .02, -.37, .032), (x + .02, -.37, .032), (x + q.uniform(-.03, .03), -.37 - l, .055)], [(0, 2, 1), (0, 1, 2)], Mat("leaf", ("3a5a24", "4a5a1e", "2f4a2a")[i % 3], wear=0))
+    for i in range((40, 0, 0)[k.lod]):
+        x = -.4 + q.gauss(0, .5) if n % 2 else .7 + q.gauss(0, .35)
+        k.ball(1, (max(min(x, 1.45), -1.45), -.255 - q.uniform(0, .10), .040), Mat("ceramic", ("22262e", "2c3038", "1a1c22")[i % 3]), 6, squash=(.012, .021, .010), turn=(0, 0, q.uniform(-50, 50)))
+    if n == 1:
+        k.lathe([(.17, -.075), (.27, -.080), (.315, -.050), (.32, 0), (.315, .050), (.27, .080), (.17, .075), (.20, .050), (.215, 0), (.20, -.050), (.17, -.075)], (.55, -.16, .165), RUBBER, (90, 0, 0), sides=28)
+        for i in range((22, 11, 0)[k.lod]):
+            a = TAU * i / (22, 11, 1)[k.lod]
+            k.box((.030, .020, .13), (.55 + math.cos(a) * .318, -.16 + math.sin(a) * .318, .165), RUBBER, (0, 0, math.degrees(a) + 90), bevel=.004)
+        for s in (-1, 1):
+            k.tube([(.55 + s * .09, .10, .165), (.55 + s * .10, .20, .06), (.55 + s * .08, .225, -.09), (.55 + s * .08, .10, -.16)], .011, FABRIC.of("b8a888"), 7)
+    elif n == 2:
+        for s in (-1, 1):
+            k.box((.035, .055, .06), (.5 + s * .055, .245, -.09), ZINC, bevel=.006)
+        k.tube([(.30, .285, -.09), (.38, .278, -.09), (.62, .278, -.09), (.70, .285, -.09)], [.012, .019, .019, .012], ZINC, 10)
+        rope = FABRIC.of("3a6a9a")
+        k.tube([(.44, .25, -.05), (.60, .30, -.13), (.40, .305, -.05), (.61, .312, -.12), (.42, .27, -.13), (.36, .22, -.02), (.30, .02, .10), (.20, -.45, .16)], .010, rope, 7)
+        for i in range(5):
+            r = .15 - i * .024
+            k.tube([(.05 + math.cos(a) * r, .030 + .001 * i, -.33 + math.sin(a) * r) for a in [TAU * j / 18 for j in range(18)]], .010, rope.shade(.9 + i * .05), 6, close=True, fine=1)
+    elif n == 3:
+        k.cyl(.075, .30, (-.7, -.10, .135), Mat("vinyl", "d8d8d2"), sides=16, bevel=.03)
+        for y in (.05, -.25):
+            k.ball(.075, (-.7, y, .135), Mat("vinyl", "d8d8d2"), 14, squash=(1, .5, 1))
+        k.tube([(-.7, .08, .135), (-.7, .18, .02), (-.7, .225, -.09)], .008, FABRIC.of("d0c8b0"), 6)
+        for i in range(6):                                   # gulls were here
+            k.cyl(q.uniform(.012, .03), .002, (q.uniform(-1.3, 1.3), .2185, -.09 + q.uniform(-.03, .03)), Mat("paper", "dcdcd4", wear=0), sides=8, fine=1)
+
+
+@model("fishing", "gangway", 2)
+def gangway(k, n):
+    """1.55 m of an aluminum gangway, 1.42 wide, along x, its deck at y 0. 0 plain, 1 with a life ring or a notice on it."""
+    al = STEEL.of("a9b0b2")
+    l = 1.55
+    for s in (-1, 1):
+        z = s * .75
+        k.box((l, .13, .055), (0, -.065, z), al.shade(.92), bevel=.006)
+        k.cyl(.025, l, (0, 1.0, z), al, (0, 0, 90), sides=12)
+        k.cyl(.017, l, (0, .52, z), al, (0, 0, 90), sides=10)
+        k.cyl(.021, 1.0, (-l / 2 + .03, .50, z), al, sides=10)
+        a = math.degrees(math.atan2(.96, l - .06))
+        k.cyl(.013, math.hypot(.96, l - .06), (.03, .49, z), al.shade(.9), (0, 0, 90 - a if s > 0 else a - 90), sides=8)
+        k.box((l, .10, .012), (0, .06, s * .712), al, bevel=.002)
+        for y in (.04, .52, .97):
+            k.box((.065, .055, .010), (-l / 2 + .045, y, s * .775), al.shade(1.08), bevel=.003, fine=1)
+            k.bolt((-l / 2 + .045, y, s * .782), .007, ZINC, (90 * s, 0, 0))
+    k.box((l, .020, 1.40), (0, -.022, 0), al.shade(.55), bevel=0)
+    m = (15, 8, 5)[k.lod]
+    for i in range(m):                                       # planks of metal with a tread on them
+        k.box((l / m - .010, .016, 1.40), (-l / 2 + l / m * (i + .5), -.006, 0), al.shade(.80 + .06 * (i % 3)), bevel=.003)
+    for i in range(5):
+        k.box((.030, .022, 1.36), (-l / 2 + .16 + i * .31, .008, 0), Mat("grip", "3a3d3e"), bevel=.004, fine=2)
+    for x in (-.5, .3):
+        k.box((.06, .09, 1.44), (x, -.085, 0), al.shade(.75), bevel=.004, fine=1)
+    if n == 1:
+        k.box((.44, .30, .010), (.05, .76, .775), WHITE, bevel=.003)
+        k.box((.44, .07, .003), (.05, .875, .7815), PAINT.of("1f5a7a", wear=0), bevel=0)
+        k.text("PORT HALLOWAY", .034, (.05, .876, .784), WHITE, font=SANS, depth=0, fine=1)
+        k.text("STEEP AT\nLOW TIDE", .058, (.05, .735, .782), BLACK, font=HEAVY, depth=0, fine=1)
+
+
+@model("fishing", "gangway_foot", 1)
+def gangway_foot(k, n):
+    """Where it rolls back and forth on the float: rollers and a hinged plate, off to +x."""
+    al = STEEL.of("a9b0b2")
+    k.push((0, 0, 0), (0, 0, -7))
+    k.box((.56, .012, 1.36), (.28, .0, 0), al.shade(.85), bevel=.003)
+    for i in range(9):
+        k.box((.44, .006, .022), (.28, .008, (i - 4) * .145), Mat("vinyl", "d8b020"), bevel=.001, fine=1)
+    k.pop()
+    k.cyl(.016, 1.40, (0, -.005, 0), ZINC, (90, 0, 0), sides=10)
+    for s in (-1, 1):
+        k.cyl(.065, .06, (-.10, -.145, s * .62), PLASTIC.of("d8d4c8"), (90, 0, 0), sides=18, bevel=.008)
+        k.box((.05, .16, .012), (-.10, -.09, s * .665), ZINC, bevel=.003)

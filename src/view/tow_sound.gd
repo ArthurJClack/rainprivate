@@ -132,7 +132,7 @@ func _reel(eye: Vector3) -> void:
 			continue
 		keep[a.id] = true
 		if not _winch.has(a.id):
-			_winch[a.id] = _to.add(Voices.Kind.GEAR, a.car, Vector3(0, 0.3, float(Models.row(a.model).shape.bed[0])), 2.0, 5000.0, 0.8, 0.5)
+			_winch[a.id] = _to.add(Voices.Kind.GEAR, a.car, Vector3(0, 0.3, float((Models.row(a.model).shape.get("bed", [0.0]) as Array)[0])), 2.0, 5000.0, 0.8, 0.5)
 		var turns := 13.0 if l.way > 0.0 else 9.0
 		var v: Voices.Voice = _winch[a.id]
 		v.put(PackedFloat32Array([turns * 24.0, turns, 0.8 if l.way > 0.0 else -0.3, 0.7, turns * 41.0, turns, 0.0]))

@@ -68,6 +68,10 @@ func update(delta: float, eye: Vector3) -> void:
 				keep[l.what] = true
 				_tie_down(_rope(l), fa, fb, sa, sb)
 			continue
+		if Models.boat(b.model):
+			keep[l.what] = true
+			_hold_boat(_rope(l), fa, fb, sa, b.model, l.t >= 1.0)
+			continue
 		var from: Vector3
 		var to: Vector3
 		var slack := 0.0
@@ -145,10 +149,24 @@ func _rope(l: Towing.Link) -> ImmediateMesh:
 	if not _ropes.has(l.what):
 		var m := MeshInstance3D.new()
 		m.mesh = ImmediateMesh.new()
-		m.material_override = _webbing if l.kind == Towing.STRAP or Models.bike((cars.rows[l.what] as Cars.Row).model) else _wire
+		m.material_override = _webbing if l.kind == Towing.STRAP or Models.bare((cars.rows[l.what] as Cars.Row).model) else _wire
 		add_child(m)
 		_ropes[l.what] = m
 	return (_ropes[l.what] as MeshInstance3D).mesh
+
+
+## A boat on a cradle: the winch's strap to the eye in its bow, and once it rests two over the stern.
+func _hold_boat(m: ImmediateMesh, fa: Transform3D, fb: Transform3D, sa: Dictionary, boat: String, rests: bool) -> void:
+	var row := Models.row(boat)
+	var sb: Dictionary = row.shape
+	var ride := float(sa.ride)
+	var post := fa * Vector3(0, float(sa.cradle.high) + 0.42 - ride, float(sa.cradle.post) + 0.1)
+	_draw_rope(m, post, fb * Vector3(0, lerpf(float(sb.ride), float(row.boat.bow), 0.3) - float(sb.ride), float(sb.nose) + 0.12), 0.0, 0.024, 0.0)
+	if rests:
+		var back := fa.affine_inverse()
+		for k: float in [-1.0, 1.0]:
+			var from := fb * Vector3(k * float(sb.width) * 0.34, float(sb.tail) - float(sb.ride) - 0.05, float(sb.back) + 0.02)
+			_draw_rope(m, from, fa * Vector3(k * 0.42, float(sa.cradle.high) - 0.16 - ride, minf((back * from).z - 0.1, float(sa.back) - 0.1)), 0.0, 0.02, 0.0, false)
 
 
 ## A bike in a bed: a strap from the bars and one from the seat down to either side.

@@ -33,4 +33,17 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
 - **Online**: the host owns the links (`tow`, `tow_cut`, `tow_off`). Whoever drives simulates the whole train and sends every piece of it; for everyone else a hitched trailer is set onto the ball.
 - **Save**: section `cars`, key `tow` of a row.
 
-**Not yet**: trailer lights that need a plug, scales, boats.
+## Boats on trailers
+
+Two trailers have a `cradle` in `data/trailers.json`: `slipway` for boats to 20 feet, `longslip` for the big one. The numbers are in `boat` of `data/vehicles/towing.json`.
+Test: `slips` (parts: `-- only rows stands launch winch out sizes sinks police birdie traffic guest`). Pictures: `slips.tscn`.
+
+- **The ramp** (`ramps` in `data/districts/waterfront.json`, `_launch_ramps()` in `src/bake/waterfront.gd`, `places.ramps`): out from the quay between Pier 36 and the dock south of it, down to under the
+  lowest water. How far one has to back down is up to the tide. Two trailers stand beside it in a new city, one with a boat on it (`Cars._leave_slips`). The big map has its name.
+- **On and off** are the same link as a car on a flat bed (`DECK`), so mass, save and network come for free. E at the winch post at the front: `LET IT FLOAT` once there is `deep` of the boat's draft over the ground
+  at the trailer's tail, `WINCH ... UP` with a boat within `reach` behind. The ground is where the trailer's own wheels say it is (`_water`), so it works on any slope and beach, not only here.
+- A trailer that goes under lets its boat go by itself (`_swims`). Without walls it sinks (`flood.gd`). On land the water runs out of the hull and the outboards are tilted up.
+- **Nobody rides** in a boat on a trailer. Cases can stay in it: an officer who stops the truck sees them, and looks into everything it pulls (`Stops._behind`).
+- **Traffic** brings some along (`boat`, `boats_on` in `data/traffic/hauls.json`), Birdie buys what comes on a trailer (`garage.brought`).
+
+**Not yet**: trailer lights that need a plug, scales.

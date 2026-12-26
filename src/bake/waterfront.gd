@@ -47,6 +47,7 @@ func _make(name: String) -> MapSource:
 	_viaduct()
 	_piers()
 	_cove()
+	_launch_ramps()
 	_stairs()
 	_furniture()
 	_parking()
@@ -55,6 +56,8 @@ func _make(name: String) -> MapSource:
 	for p: Dictionary in d.piers:
 		s.places.land.append([float(d.shore) - 0.6 - float(p.length), float(p.z) - float(p.half), float(d.shore), float(p.z) + float(p.half)])
 	s.places.land.append([-493.0, 128.7, -421.0, 151.3])             # the ferry
+	for p: Dictionary in s.places.get("ramps", []):
+		s.places.land.append([float(p.end), float(p.z) - float(p.half), float(d.shore), float(p.z) + float(p.half)])
 	s.places.spawns = [{"name": "ferry", "x": -226.0, "y": PIER_Y, "z": 118.0, "yaw": -2.2}, {"name": "market", "x": -226.0, "y": PIER_Y, "z": -118.0, "yaw": -1.0}]
 	return s
 
@@ -395,7 +398,12 @@ func _quay() -> void:
 	while z < end:
 		var w := minf(16.0, end - z)
 		_box("concrete", Vector3(1.4, 14.0, w), Vector3(x, PIER_Y - 7.0, z + w * 0.5), Color(0.8, 0.8, 0.76))
-		_box("concrete", Vector3(0.5, 0.18, w), Vector3(x - 0.45, PIER_Y + 0.09, z + w * 0.5), Color(0.9, 0.9, 0.86))
+		var from := z
+		for p: Dictionary in d.ramps:      # the curb along the edge stops where one drives down
+			if float(p.z) > z and float(p.z) < z + w:
+				_edge(x, from, float(p.z) - float(p.half))
+				from = float(p.z) + float(p.half)
+		_edge(x, from, z + w)
 		z += w
 	# A railing wherever there is no pier, and a ladder out of the water every so often.
 	z = -end
@@ -413,8 +421,15 @@ func _quay() -> void:
 		k += 1
 
 
-## Where the railing leaves a gap: the stairs to the beach and the gangway of the floating dock.
+func _edge(x: float, from: float, to: float) -> void:
+	_box("concrete", Vector3(0.5, 0.18, to - from), Vector3(x - 0.45, PIER_Y + 0.09, (from + to) * 0.5), Color(0.9, 0.9, 0.86))
+
+
+## Where the railing leaves a gap: the stairs to the beach, the gangway of the floating dock, and the ramps.
 func _way_down(z: float) -> bool:
+	for p: Dictionary in d.ramps:
+		if absf(z - float(p.z)) < float(p.half) + 1.4:
+			return true
 	if absf(z - float(d.cove.stairs)) < 2.6:
 		return true
 	for k: Dictionary in d.docks:
@@ -444,9 +459,50 @@ func _cove() -> void:
 				var p := Vector3(from - 2.0 - i * 11.0, -2.6, float(k.z) + side * (float(k.wide) * 0.5 + 0.28))
 				if side > 0.0 and (k.fingers as Array).any(func(f: Array) -> bool: return absf(float(f[0]) - p.x) < 1.4):
 					p.x += 2.0
-				_box("planks", Vector3(0.36, 13.6, 0.36), p, Color(1.0, 0.95, 0.85))
-				_box("paint", Vector3(0.42, 0.12, 0.42), p + Vector3.UP * 6.84, Color(0.5, 0.5, 0.47))
+				_box("pile", Vector3(0.38, 13.6, 0.38), p, Color(0.17, 0.13, 0.095))
 	s.places.docks = d.docks
+
+
+## Where one backs a trailer into the water: concrete slabs on piles, green up to where the tide goes, a timber on both
+## sides so nobody drives off, and boards that tell how deep it is. Its top lies on one line, but for the first few meters.
+func _launch_ramps() -> void:
+	for p: Dictionary in d.ramps:
+		var x := float(d.shore) - 0.7
+		var z := float(p.z)
+		var wide := float(p.half) * 2.0
+		var slope := float(p.slope)
+		var y := PIER_Y
+		var line: Array = [Vector2(x, y), Vector2(x - 3.0, y - 1.5 / slope)]      # half as steep where a car tips over the edge
+		while (line[-1] as Vector2).y > float(p.low) + 0.05:
+			var last: Vector2 = line[-1]
+			var next := 1.75 if last.y > 1.8 else -1.95 if last.y > -1.9 else float(p.low)      # the dry part, the tide's, what is always wet
+			var run := minf((last.y - next) * slope, 14.0)
+			line.append(last + Vector2(-run, -run / slope))
+		for i in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var long := a.distance_to(b)
+			var turn := Basis(Vector3.BACK, atan2(a.y - b.y, a.x - b.x))
+			var mid := Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, z)
+			var wet := mid.y < 1.8
+			var tone := Color(0.78, 0.78, 0.74) if not wet else Color(0.40, 0.44, 0.33) if mid.y > -1.9 else Color(0.28, 0.32, 0.25)
+			_box("concrete", Vector3(long + 0.02, 0.5, wide), mid - turn.y * 0.25, tone, turn)
+			for k: float in [-1.0, 1.0]:
+				_box("planks", Vector3(long, 0.24, 0.24), mid + turn.y * 0.11 + Vector3(0, 0, k * (wide * 0.5 - 0.12)), Color(1.0, 0.95, 0.85) if not wet else Color(0.55, 0.6, 0.45), turn)
+		var end := (line[-1] as Vector2).x
+		var at := x - 7.0
+		var n := 0
+		while at > end:
+			var top := PIER_Y - (x - at - 1.5) / slope
+			for k: float in [-1.0, 1.0]:
+				var high := maxf(top + 1.0, 3.4)
+				_box("pile", Vector3(0.36, high + 9.0, 0.36), Vector3(at, (high - 9.0) * 0.5, z + k * (wide * 0.5 + 0.2)), Color(0.17, 0.13, 0.095))
+				if k > 0.0 and top < 1.8:      # a board with a stripe for every half meter
+					for s_ in 8:
+						_box("paint", Vector3(0.05, 0.25, 0.3), Vector3(at + 0.2, high - 0.3 - s_ * 0.25, z + k * (wide * 0.5 + 0.2)), Color(0.86, 0.86, 0.82) if s_ % 2 == 0 else Color(0.6, 0.08, 0.05))
+			at -= 11.0
+			n += 1
+		s.places.get_or_add("ramps", []).append({"x": x, "z": z, "half": p.half, "slope": slope, "end": end, "low": p.low, "high": PIER_Y})
 
 
 func _on_pier(z: float) -> bool:

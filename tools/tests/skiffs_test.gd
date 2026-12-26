@@ -304,7 +304,7 @@ func _leave(r: Cars.Row) -> void:
 
 
 func _moored() -> void:
-	var all: Array = play.cars.rows.values().filter(func(r: Cars.Row) -> bool: return Models.boat(r.model) and not r.npc)
+	var all: Array = play.cars.rows.values().filter(func(r: Cars.Row) -> bool: return Models.boat(r.model) and not r.npc and r.pulled == null)
 	check(all.size() >= 5, "%d boats lie at the docks" % all.size())
 	var kinds := {}
 	var out := 0

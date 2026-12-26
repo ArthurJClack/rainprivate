@@ -169,8 +169,8 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 const SIDES: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
 
-## A closed box, `size` across, centered on the transform's origin. sides: only these of it, for what sits against a wall.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, sides: Array[Vector3] = SIDES) -> void:
+## A closed box, `size` across, centered on the transform's origin. sides: only these of it, for what sits against a wall. on: its picture starts that far along.
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, sides: Array[Vector3] = SIDES, on: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
 	for n: Vector3 in sides:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
@@ -180,6 +180,9 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		var t := absf(u.dot(h))
 		var p: Array[Vector3] = [xf * (mid - r * w - u * t), xf * (mid - r * w + u * t), xf * (mid + r * w + u * t), xf * (mid + r * w - u * t)]
 		var uv: Array[Vector2] = [Vector2(-w, -t), Vector2(-w, t), Vector2(w, t), Vector2(w, -t)]
+		if on != Vector2.ZERO and n.y == 0.0:
+			for i in 4:
+				uv[i] += Vector2(on.x if n.z > 0.0 else 0.0, on.y)
 		quad(material, cls, p, uv, color, uv2)
 
 

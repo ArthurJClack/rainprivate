@@ -1399,6 +1399,7 @@ func _trees() -> void:
 func _woods() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = Rng.mix(int(d.seed), "woods")
+	var green := [Surfaces.index("grass"), Surfaces.index("forest_floor")]
 	for n in 2600:                     # Hollow Hill's west side; its flat top is a park and keeps its view
 		var x := r.randf_range(434.0, 744.0)
 		var z := r.randf_range(-690.0, 690.0)
@@ -1407,8 +1408,41 @@ func _woods() -> void:
 			continue
 		_tree(x, z, r)
 	for w: Dictionary in c.trees:
+		if w.has("groves"):
+			for n in int(w.groves):
+				var x := r.randf_range(float(w.rect[0]), float(w.rect[2]))
+				var z := r.randf_range(float(w.rect[1]), float(w.rect[3]))
+				for k in r.randi_range(2, 8):
+					var a := r.randf() * TAU
+					var off := 9.0 * sqrt(r.randf())
+					if s.splat_at(x + cos(a) * off, z + sin(a) * off) in green:
+						_tree(x + cos(a) * off, z + sin(a) * off, r)
+			continue
 		for n in int(w.n):
 			_tree(r.randf_range(float(w.rect[0]), float(w.rect[2])), r.randf_range(float(w.rect[1]), float(w.rect[3])), r)
+	_meadows()
+
+
+## Needles and brown leaves lie under trees. Wherever none ended up, grass grows.
+func _meadows() -> void:
+	var shade := PackedByteArray()
+	shade.resize(s.splat.size())
+	for t: Array in s.trees:
+		var reach := 5.0 + 3.5 * float(t[3])
+		var i0 := floori((float(t[0]) - s.x0) / CELL)
+		var j0 := floori((float(t[2]) - s.z0) / CELL)
+		var n := ceili(reach / CELL)
+		for j in range(maxi(j0 - n, 0), mini(j0 + n + 2, s.nz)):
+			for i in range(maxi(i0 - n, 0), mini(i0 + n + 2, s.nx)):
+				if Vector2(s.x0 + i * CELL - float(t[0]), s.z0 + j * CELL - float(t[2])).length() < reach:
+					shade[j * s.nx + i] = 1
+	var woods := Surfaces.index("forest_floor")
+	var grass := Surfaces.index("grass")
+	var k := s.splat.find(woods)
+	while k >= 0:
+		if shade[k] == 0:
+			s.splat[k] = grass
+		k = s.splat.find(woods, k + 1)
 
 
 func _tree(x: float, z: float, r: RandomNumberGenerator) -> void:
