@@ -4,6 +4,8 @@ extends Node
 ## which take minutes to warm up; a worn out one goes out when it is hot, cools down and starts over. A sensor that fails leaves its
 ## lamp on, all day. A bullet puts one out: people see less there, until the city has been by.
 ##
+## A wooden power pole that is down leaves the lamps round it without power until it stands again.
+##
 ## Nothing about this is sent or saved but the broken ones (`DARK` of src/props/props.gd): the rest follows from where a lamp stands,
 ## the light and the clock, the same on every machine. docs/systems/lamps.md
 
@@ -28,7 +30,11 @@ const HEAD := 0.45                 # m around it a bullet counts
 const RANGE := 90.0
 const FIXED_AT := 10.0             # o'clock: the city has been round the dark ones by then
 const UNSEEN := 150.0              # m, unless somebody is there
+const OUT := 62.0                  # m round a power pole that is down there is no light
+const POLES := 24                  # looked at each tick, one after the other
 const STEP := 7.0                  # m along a shot between two looks around
+
+signal power(lamps: Array)         # these lost it or have it again
 
 class Lamp:
 	var i := 0                     # its number in props
@@ -42,6 +48,10 @@ var props: Props
 var combat: Combat
 var weather: Weather = null
 var all: Dictionary = {}           # number -> Lamp
+var out: Dictionary = {}           # lamps without power -> true
+var _wooden := PackedInt32Array()  # the power poles, numbers in props
+var _down: Dictionary = {}         # those that are down
+var _turn := 0
 var _round := 0                    # which morning the city was last here
 
 
@@ -52,21 +62,57 @@ func setup(p_props: Props, p_combat: Combat, p_weather: Weather) -> void:
 	for i in props.list.size():
 		if is_lamp(props.list[i][0]):
 			all[i] = made(i, props.home[i].origin)
+		elif String(props.list[i][0]).begins_with("powerpole"):
+			_wooden.append(i)
+	check_poles(_wooden)
 
 
 func _ready() -> void:
 	if combat != null:
 		combat.shot.connect(_shot)
+	props.changed.connect(func(i: int) -> void:
+		if String(props.list[i][0]).begins_with("powerpole"):
+			check_poles([i]))
 	_round = morning_of(Clock.game_s)
 	Clock.tick.connect(_tick)
 
 
 func _tick(_dt: float) -> void:
+	if not _wooden.is_empty():         # for what the host said, and for those that were put up again
+		_turn = _turn + POLES if _turn + POLES < _wooden.size() else 0
+		check_poles(_wooden.slice(_turn, _turn + POLES))
 	if Clock.tick_count % 300 != 17 or not Net.is_host():
 		return
 	var today := morning_of(Clock.game_s)
 	if today > _round and mend():
 		_round = today
+
+
+## Off its bolts, or so far over that it might as well be.
+func is_down(i: int) -> bool:
+	return props.flags(i) & Props.F.LOOSE != 0 or props.lean(i) > 0.75
+
+
+## Which of these poles are down by now, and which lamps does that leave dark?
+func check_poles(some: PackedInt32Array) -> void:
+	var news := false
+	for i: int in some:
+		if is_down(i) != _down.has(i):
+			news = true
+			if _down.has(i):
+				_down.erase(i)
+			else:
+				_down[i] = true
+	if not news:
+		return
+	var was := out
+	out = {}
+	for i: int in _down:
+		var at := props.home[i].origin
+		for n: int in props.about(at, OUT):
+			if all.has(n) and props.home[n].origin.distance_to(at) < OUT:
+				out[n] = true
+	power.emit(was.keys().filter(func(n: int) -> bool: return not out.has(n)) + out.keys().filter(func(n: int) -> bool: return not was.has(n)))
 
 
 static func morning_of(game_s: float) -> int:
@@ -150,9 +196,9 @@ static func restless(l: Lamp) -> bool:
 	return l.fault == Fault.CYCLES or l.fault == Fault.FLICKERS
 
 
-## 0 .. 1, now: also 0 for one that lies in the street or was shot out.
+## 0 .. 1, now: also 0 for one that lies in the street, was shot out or has no power.
 func now(i: int) -> float:
-	if props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) != 0 or props.lean(i) > Poles.DARK:
+	if out.has(i) or props.flags(i) & (Props.F.LOOSE | Props.F.BROKEN | Props.F.AWAY | Props.F.DARK) != 0 or props.lean(i) > Poles.DARK:
 		return 0.0
 	return level(all[i], weather.bright if weather != null else 1.0, morning(), seconds())
 

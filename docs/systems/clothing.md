@@ -15,7 +15,7 @@ dressed for. They change when it does, but only indoors where nobody sees it.
 
 ## Data: `data/clothing/`
 - `pieces.json`: every piece. `n` is its number for good. `warm`, `rain`, `hides` (cm of gun), `stops`, `grip`, `quiet`, `price`, `tags`.
-- `colors.json`, `kits.json` (who wears what, how often), `shops.json` (which shop has which tags and at what price).
+- `colors.json`, `kits.json` (who wears what, how often; a new kit also goes at the end of `KITS` in clothes.gd, 16 at most), `shops.json` (which shop has which tags and at what price).
 A new piece is a row. A new shape is an entry in `person_mesh.gd` CUTS.
 
 ## What it does

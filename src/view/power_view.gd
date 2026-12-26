@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## What hangs between the wooden poles ("powerpole" in data/props.json): the poles are props that crack and fall, the wires
 ## follow from where their tops are, on every machine for itself. Close together they sag, too far apart they part and hang
-## down from both sides, sparking for a while. The street lamps round a pole that is down have no power.
+## down from both sides, sparking for a while. What that does to the street lamps is in src/world/lamps.gd.
 ## Child of the floating origin.
 
 const Props := preload("res://src/props/props.gd")
@@ -18,7 +18,6 @@ const SPANS := 72                  # drawn at once
 const REACH := 440.0               # m
 const GIVES := 1.6                 # m a wire is pulled longer before it parts
 const LIVE := 22.0                 # s until somebody at the power company sees it
-const OUT := 62.0                  # m round a pole that is down
 const STUMPS := 24
 const COLOR := Color(0.012, 0.012, 0.013)
 
@@ -88,7 +87,7 @@ func _ready() -> void:
 	world.shifted.connect(func(_by_: Vector3) -> void:
 		position = Vector3.ZERO
 		_from = Vector2.INF
-		_lights())
+		_ends())
 	_stumps.transform_format = MultiMesh.TRANSFORM_3D
 	_stumps.mesh = _stump()
 	_stumps.instance_count = STUMPS
@@ -101,7 +100,7 @@ func _ready() -> void:
 	for i: int in _by:
 		if _is_down(i):
 			_down[i] = true
-	_lights()
+	_ends()
 
 
 ## Off its bolts, or so far over that it might as well be.
@@ -124,7 +123,7 @@ func update(delta: float, eye: Vector3) -> void:
 		var k: int = _down.keys()[Engine.get_process_frames() % _down.size()]
 		if not _is_down(k):
 			_down.erase(k)
-			_lights()
+			_ends()
 	for i: int in props.stirring:
 		for s: Span in _by.get(i, []):
 			if s.slot >= 0:
@@ -195,7 +194,7 @@ func _hang(s: Span) -> void:
 			else:
 				_down[i] = true
 				_blown(i)
-			_lights()
+			_ends()
 
 
 ## Half a wire: down from its insulator, and what is left of it along the ground.
@@ -265,14 +264,8 @@ func _blown(i: int) -> void:
 		guns.sound.say("boom", at, 2.0, 40.0, 1.9)
 
 
-## Which street lamps have no power.
-func _lights() -> void:
-	var dark := {}
-	for i: int in _down:
-		for n: int in props.about(props.home[i].origin, OUT):
-			if props.rows[props.list[n][0]].has("pool") and props.home[n].origin.distance_to(props.home[i].origin) < OUT:
-				dark[n] = true
-	things.unplug(dark)
+## What is left of the poles that broke off.
+func _ends() -> void:
 	var n := 0
 	for i: int in _down:
 		if n < STUMPS and props.flags(i) & Props.F.LOOSE != 0:

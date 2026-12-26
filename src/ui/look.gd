@@ -13,6 +13,7 @@ const STAYS := 5.0                 # s something stays after it changed
 const FADE := 0.25                 # s to come or go
 const EDGE := 30.0                 # from the edge of the picture
 const FONT := preload("res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf")
+const CAP := 0.70                 # how tall its capitals are, of its size
 const SMALL := ["a", "an", "the", "at", "in", "on", "of", "to", "and", "for", "with", "or", "from"]
 
 
@@ -34,6 +35,42 @@ static func write(c: CanvasItem, t: String, at: Vector2, h: float, col: Color, s
 	c.draw_string(FONT, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h), col)
 
 
+## In menus: `cap` is how tall a capital is, `at` its upper left corner, `track` the room between letters in shares of that.
+static func put(c: CanvasItem, t: String, at: Vector2, cap: float, col: Color, track := 0.0) -> void:
+	if track == 0.0:
+		c.draw_string(FONT, at + Vector2(0, cap), t, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cap / CAP), col)
+		return
+	for i in t.length():
+		c.draw_string(FONT, at + Vector2(0, cap), t[i], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cap / CAP), col)
+		at.x += FONT.get_string_size(t[i], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cap / CAP)).x + cap * track
+
+
+static func wide_of(t: String, cap: float) -> float:
+	return FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cap / CAP)).x
+
+
+## Cut off with dots where it gets too long.
+static func fit(t: String, cap: float, most: float) -> String:
+	if wide_of(t, cap) <= most:
+		return t
+	while t.length() > 1 and wide_of(t + "...", cap) > most:
+		t = t.left(-1)
+	return t.strip_edges() + "..."
+
+
+static func wrap(t: String, cap: float, most: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for w in t.split(" ", false):
+		var next := w if line == "" else line + " " + w
+		if line != "" and wide_of(next, cap) > most:
+			out.append(line)
+			next = w
+		line = next
+	out.append(line)
+	return out
+
+
 ## The game's texts are capitals. On a button: Every Word Like This; from five words on, only the first.
 static func words(t: String) -> String:
 	if t != t.to_upper():
@@ -49,7 +86,7 @@ static func words(t: String) -> String:
 	for i in range(2, list.size()):    # 1st and Juniper: streets keep their capital
 		if list[i - 1] == "and" and list[i - 2][0].is_valid_int():
 			list[i] = list[i].capitalize()
-	return " ".join(list).replace(" i ", " I ").replace(" id", " ID").replace("Gps", "GPS").replace("Hud", "HUD")
+	return " ".join(list).replace(" i ", " I ").replace(" id", " ID").replace("Gps", "GPS").replace("Hud", "HUD").replace("Ps2", "PS2").replace("Vsync", "VSync")
 
 
 ## One step toward being there or not.

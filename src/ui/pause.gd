@@ -1,14 +1,15 @@
 extends Control
 ## Esc: messages, how things work, and the way out. The world goes on meanwhile, it belongs to everyone in it.
 
-const VFont := preload("res://src/ui/vfont.gd")
+const Rows := preload("res://src/ui/menu_rows.gd")
 const Look := preload("res://src/ui/look.gd")
 const Hints := preload("res://src/ui/hints.gd")
 const Options := preload("res://src/ui/options.gd")
 const Notices := preload("res://src/ui/notices.gd")
 const StoryHud := preload("res://src/ui/story_hud.gd")
 const Cost := preload("res://src/core/cost.gd")
-const ROW := 32.0
+const ROW := 34.0
+const LINE := 24.0
 const MOST := 13                   # rows at once; longer pages scroll
 
 signal skip()
@@ -22,6 +23,7 @@ var skips := false                 # still in the first hour
 var page := "main"
 var pick := 0
 var _asks := ""                    # the action that waits for its new key
+var _held := ""                    # the slider the mouse has hold of
 
 
 func _ready() -> void:
@@ -120,10 +122,18 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed(&"ui_accept"):
 		choose()
 	elif e is InputEventMouseMotion and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or e is InputEventMouseButton and e.is_pressed():
-		var i := floori(((e as InputEventMouse).position.y - _top() + 8 * _k()) / (ROW * _k())) + _first()
-		if i >= 0 and i < rows().size():
+		var i := floori(((e as InputEventMouse).position.y - _top() + 9 * _k()) / (ROW * _k())) + _first()
+		var x := (e as InputEventMouse).position.x
+		if e is InputEventMouseMotion and (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT == 0:
+			_held = ""
+		if _held != "":
+			Rows.slide(_held, x, _values(), _k())
+		elif i >= 0 and i < rows().size():
 			pick = i
-			if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			var id := String(rows()[pick][0])
+			if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and Rows.slide(id, x, _values(), _k()):
+				_held = id
+			elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				choose()
 	else:
 		return
@@ -142,7 +152,7 @@ func _k() -> float:
 
 func _text() -> Array:
 	if page == "main" and story.goal != "" and skips:
-		return [["", story.goal]]
+		return [["", Look.words(story.goal)]]
 	if page == "lately":
 		return notices.lately.map(func(t: String) -> Array: return ["", t]) if not notices.lately.is_empty() else [["", "Nothing yet."]]
 	if page == "messages":
@@ -157,7 +167,7 @@ func _text() -> Array:
 	if Hints.pages.has(page):
 		var out: Array = []
 		for l: String in hints.lines(page) + (Hints.pages[page].lines as Array).map(Hints.spell):
-			out.append(["", l])
+			out.append(["", Look.words(l)])
 		return out
 	return []
 
@@ -167,14 +177,19 @@ func _wrapped() -> Array:
 	for t: Array in _text():
 		if String(t[0]) != "":
 			out.append([String(t[0]), true])
-		for l in VFont.wrap(String(t[1]), 13 * _k(), minf(size.x * 0.62, 760 * _k())):
+		for l in Look.wrap(String(t[1]), 13 * _k(), minf(size.x * 0.62, 700 * _k())):
 			out.append([l, false])
 		out.append(["", false])
 	return out
 
 
 func _top() -> float:
-	return (190.0 + _wrapped().size() * 21.0) * _k()
+	return (190.0 + _wrapped().size() * LINE) * _k()
+
+
+## Where the values stand.
+func _values() -> float:
+	return 476.0 * _k()
 
 
 func _draw() -> void:
@@ -193,20 +208,26 @@ func _draw() -> void:
 		title = Options.title(page)
 	elif Hints.pages.has(page):
 		title = String(Hints.pages[page].title)
-	VFont.draw(self, Vector2(x, 110 * k), title, 30 * k, Look.INK, 3 * k, 3 * k)
-	var y := 180.0 * k
+	Look.put(self, title, Vector2(x, 108 * k), 34 * k, Look.INK, 0.06)
+	draw_rect(Rect2(x, 156 * k, 44 * k, 3 * k), Look.GO)
+	var y := 182.0 * k
 	for l: Array in _wrapped():
-		VFont.draw(self, Vector2(x, y), String(l[0]), 13 * k, Look.GO if bool(l[1]) else Look.INK, 1.5 * k)
-		y += 21.0 * k
+		Look.put(self, String(l[0]), Vector2(x, y), 13 * k, Look.GO if bool(l[1]) else Look.INK)
+		y += LINE * k
 	var list := rows()
 	for i in range(_first(), mini(_first() + MOST, list.size())):
 		var hot := i == pick
 		var at := _top() + (i - _first()) * ROW * k
-		VFont.draw(self, Vector2(x + (12 * k if hot else 0.0), at), String(list[i][1]), 17 * k, Look.GO if hot else Look.INK, 2 * k)
 		var id := String(list[i][0])
-		if id.contains("/") or id.begins_with("key:"):
-			VFont.draw(self, Vector2(x + 380 * k, at), Options.value_text(id) if _asks != id else "PRESS A KEY", 17 * k, Look.GO if hot else Color(Look.INK, 0.65), 2 * k)
-	VFont.draw(self, Vector2(x, size.y - 48 * k), Options.hint(String(list[pick][0])), 10 * k, Color(Look.INK, 0.6), 1.2 * k)
-	if page == "main":
-		VFont.draw(self, Vector2(x, size.y - 48 * k), "THE CITY GOES ON WHILE YOU ARE IN HERE.", 10 * k, Color(Look.INK, 0.6), 1.2 * k)
+		var valued := id.contains("/") or id.begins_with("key:")
+		if hot:
+			Rows.bar(self, Rect2(x - 16 * k, at + (8.0 - ROW * 0.5) * k, (_values() - x + (Rows.WIDE + 90.0) * k) if valued else 420.0 * k, ROW * k), k)
+		Look.put(self, Look.words(String(list[i][1])), Vector2(x, at), 16 * k, Look.GO if hot else Look.INK)
+		if valued:
+			Rows.value(self, id, Vector2(_values(), at), 16 * k, hot, k, _asks == id)
+	if list.size() > MOST:             # how far down the page one is
+		draw_rect(Rect2(x - 24 * k, _top() - 8 * k, 2 * k, MOST * ROW * k), Color(1, 1, 1, 0.10))
+		draw_rect(Rect2(x - 24 * k, _top() - 8 * k + MOST * ROW * k * _first() / list.size(), 2 * k, MOST * ROW * k * MOST / list.size()), Color(1, 1, 1, 0.45))
+	var hint := "The city goes on while you are in here." if page == "main" else Options.hint(String(list[pick][0]))
+	Look.put(self, hint, Vector2(x, size.y - 50 * k), 12 * k, Color(Look.INK, 0.65))
 	Cost.end(&"menu", t0)

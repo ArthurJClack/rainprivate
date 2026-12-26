@@ -26,7 +26,7 @@ the rest stays rigid. Shots, bats and bumps make it swing. Test: `poles`. Pictur
 **Wooden power poles** (`powerpole`, `powerpole_can` with a transformer; `snaps` in their `bend`) lean a little, then break clean off and come down
 toward the car. `city.gd _wires()` places them; the sixth number of their row is 1 if wires go to the pole before it in the list. The wires are only
 drawn: `src/view/power_view.gd` hangs them from where the tops are on every machine for itself, 5 a span, as long as they were built. More than 1.6 m
-too far and they part, spark for 22 s and lie in the street. The lamps within 62 m of a pole that is down are dark (`things.unplug`), and a city
+too far and they part, spark for 22 s and lie in the street. The lamps within 62 m of a pole that is down are dark, for the eyes of people too (`Lamps.out` in src/world/lamps.gd), and a city
 crew puts it up again like a sign. Test: `poles`. Pictures: `tools/shots/wires.tscn`.
 
 **Nobody gets stuck**: standing still, a heavy thing is part of the street (layer 1); once it moves, people pass through it. Light things are kicked aside.
