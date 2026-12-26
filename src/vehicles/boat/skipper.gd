@@ -86,6 +86,8 @@ func drive(c: Car, dt: float) -> void:
 	want *= _slow
 	var off := atan2(-ahead.cross(way).y, ahead.dot(way))      # + = to the right
 	want *= lerpf(1.0, 0.45, smoothstep(0.5, 2.2, absf(off)))
+	if prey == null and reach < 5.0 and (to - at).length() < 24.0:
+		want = minf(want, lerpf(want, 0.4, smoothstep(0.35, 1.0, absf(off))))      # turns on the spot, or it goes round and round it
 	var turn := clampf(off * 1.7 + c.angular_velocity.y * 0.7, -1.0, 1.0) if want > 0.3 else 0.0
 	_steer = move_toward(_steer, turn, dt * 3.5)
 	c.steer_input = _steer

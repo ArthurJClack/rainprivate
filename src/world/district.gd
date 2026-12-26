@@ -67,12 +67,13 @@ const Cases := preload("res://src/crime/cases.gd")
 const Dye := preload("res://src/economy/dye.gd")
 const Ward := preload("res://src/pop/ward.gd")
 const Jail := preload("res://src/pop/jail.gd")
+const Fishing := preload("res://src/world/fishing.gd")
 const Washers := preload("res://src/economy/washers.gd")
 const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -104,6 +105,7 @@ var tempers: Tempers = null        # what makes them angry, and what they do the
 var minds: Minds = null            # what they notice and say
 var police: Police = null
 var afloat: Afloat = null
+var fishing: Fishing = null        # rods, lines and what bites
 var lifecycle: Lifecycle = null    # hospital, jail, the dead and whoever comes after them
 var lamps: Lamps = null             # the street lamps: which are on
 var cameras: Cameras = null         # who watches the streets
@@ -245,8 +247,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			afloat.setup(cars, players, combat, minds)
 			afloat.weather = weather
 			to.add_child(afloat)
+			fishing = Fishing.new()
+			fishing.setup(players, cars, combat)
+			to.add_child(fishing)
 			if Net.is_host():
 				police.flotilla.setup(police, afloat)
+				police.flotilla.fishing = fishing
 			to.add_child(police)
 			left.found.connect(func(n: int) -> void:
 				if left.things[n].k == "body":
@@ -285,6 +291,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			garage.setup(town, theft, loads, combat)
 			to.add_child(garage)
 			police.loads = loads
+			police.flotilla.watch(loads)
 			life = CarLife.new()
 			life.setup(cars, players)
 			life.loads = loads

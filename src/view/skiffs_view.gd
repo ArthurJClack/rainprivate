@@ -197,6 +197,16 @@ func splash(r: Cars.Row, dv: float) -> void:
 		_spray(at, r.vel * 0.5 + xf.basis.x * e * _dice.randf_range(1.5, 1.5 + dv) + Vector3.UP * _dice.randf_range(0.6, 0.8 + dv * 0.55), 1.3)
 
 
+## Something heavy goes in: a ring of drops, and one jet from the middle a moment later. at: local.
+func plunge(at: Vector3) -> void:
+	for i in 14:
+		var a := TAU * i / 14.0
+		var out := Vector3(cos(a), 0, sin(a))
+		_spray(at + out * 0.3, out * _dice.randf_range(0.9, 1.7) + Vector3.UP * _dice.randf_range(1.4, 2.6), 1.1)
+	for i in 5:
+		_spray(at, Vector3(_dice.randf_range(-0.3, 0.3), _dice.randf_range(2.6, 3.9), _dice.randf_range(-0.3, 0.3)), 1.4)
+
+
 ## The foam behind them: the wash in the middle, and the two arms that run out from the stern. What is far off is drawn more
 ## seldom and coarser: a harbor full of boats must not cost more than the one beside us.
 func _draw(eye: Vector3) -> void:

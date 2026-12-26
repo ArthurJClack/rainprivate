@@ -88,6 +88,8 @@ const Interiors := preload("res://src/interiors/interiors.gd")
 const InteriorView := preload("res://src/view/interior_view.gd")
 const Weather := preload("res://src/world/weather.gd")
 const Rain := preload("res://src/view/rain.gd")
+const Fishing := preload("res://src/world/fishing.gd")
+const FishingView := preload("res://src/view/fishing_view.gd")
 const SkiffsView := preload("res://src/view/skiffs_view.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Steps := preload("res://src/view/steps.gd")
@@ -234,6 +236,12 @@ var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
 var washers: Node = null           # the machines in a laundry
+var fishing: Fishing = null        # rods, lines and what bites
+var angling := FishingView.new()   # and how that looks
+var _cast := Vector3.INF           # where a line would land
+var _bait := -1                    # the stand with rods and bait we are at
+var _reels := false
+var _looks_t := 0.0
 var firms: Node = null             # shops players own
 var dye: Node = null               # packs of dye in stolen money
 var vault: Node = null             # safes, wires and shelves in shops
@@ -244,6 +252,8 @@ var weather := Weather.new()
 var rain := Rain.new()
 var steps := Steps.new()
 var cries := Cries.new()
+var _hailed := -1                  # tick until which somebody wants us to stop
+var _floats := -1                  # the case in the water beside our boat, its number in props.gd
 var skiffs := SkiffsView.new()     # wakes, spray, dry insides
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
@@ -341,6 +351,14 @@ func _ready() -> void:
 	skiffs.sea = sea
 	skiffs.fx = tire_fx
 	world.add_child(skiffs)
+	angling.world = world
+	angling.sea = sea
+	angling.steps = steps
+	angling.skiffs = skiffs
+	world.add_child(angling)
+	if fishing != null:
+		fishing.noted.connect(hud.story.note)
+		angling.watch(fishing)
 	beacons = Beacons.new()
 	beacons.world = world
 	beacons.fleet = fleet
@@ -397,6 +415,7 @@ func _ready() -> void:
 	cargo.fleet = fleet
 	cargo.loads = loads
 	people = People.new()
+	angling.people = people
 	people.fleet = fleet
 	people.world = world
 	people.players = players
@@ -619,6 +638,11 @@ func _ready() -> void:
 	lookout.crew = crew
 	lookout.theft = theft
 	hud.cargo.loads = loads
+	if loads != null:
+		loads.overboard.splash.connect(func(at: Vector3) -> void:
+			var here := world.from_world(at.x, at.y, at.z)
+			steps._play("splash", here, 1.0, 0.62)
+			skiffs.plunge(here))
 	if phone != null:
 		phone.crew = crew
 		phone.lookout = lookout
@@ -651,6 +675,7 @@ func _ready() -> void:
 		police.noted.connect(police_hud.note)
 		police.noted.connect(func(what: String, _sum: int) -> void:
 			if what == "pull":
+				_hailed = Clock.tick_count + 45 * Clock.TICK_HZ
 				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
 	if cameras != null and DisplayServer.get_name() != "headless":
@@ -750,6 +775,8 @@ func _process(delta: float) -> void:
 	else:
 		_choose(me)
 	_pick_from_board(me)
+	_over_the_side(me)
+	_fish(me, delta)
 	sky.show_weather(weather, delta)
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
@@ -808,6 +835,7 @@ func _process(delta: float) -> void:
 	sky.follow(cam.position)
 	_stir()
 	skiffs.update(delta, cam.global_position)
+	angling.update(delta, cam.global_position)
 	sea.show_sea(get_viewport().get_camera_3d().global_transform, world.offset_x, world.offset_z, weather.daylight, delta)
 	_shower(delta, me, riding, first)
 	tire_fx.update(delta, get_viewport().get_camera_3d())
@@ -1617,6 +1645,92 @@ func _blow(at: Vector3, normal: Vector3, material: String, what: String, bullet:
 			cars.bodywork.shot(at, bullet.vel)
 
 
+## Cases over the side of a boat, and out of the water again.
+func _over_the_side(me: Body) -> void:
+	_floats = -1
+	if loads == null or controls.phone or me.mode != Body.Mode.RIDE:
+		return
+	var r := loads.overboard.boat_of(me)
+	if r == null:
+		return
+	_floats = loads.overboard.beside(r)
+	if loads.overboard.has(r) and Controls.hit("overboard"):
+		Net.calls.send(&"overboard", 0, 1)
+	elif _floats >= 0 and Controls.hit("use") and me.wire <= 0.0:
+		Net.calls.send(&"haul_in", _floats, 1)
+
+
+## A line in the water: cast, strike, reel. And the stand at the dock.
+func _fish(me: Body, delta: float) -> void:
+	_bait = -1
+	if fishing == null:
+		return
+	var mine: Array = fishing.seen.get(Net.my_peer(), [])
+	hud.rod.tell(mine if mine.size() > 3 and int(mine[2]) == Fishing.S.FIGHT else [])
+	if not mine.is_empty():
+		_cast = Vector3.INF
+		var held := Controls.held("use") and not controls.phone
+		if int(mine[2]) == Fishing.S.FIGHT:
+			if held != _reels:
+				_reels = held
+				Net.calls.send(&"fish_reel", held, 1)
+		elif Controls.hit("use") and not controls.phone:
+			_reels = true              # until we see that we let go
+			Net.calls.send(&"fish_use", 0.0, 1)
+		return
+	_looks_t -= delta
+	if controls.phone or hud.wardrobe.visible or _floats >= 0 or _answers.size() > 0:
+		_cast = Vector3.INF
+		return
+	_bait = fishing.at_stand(me)
+	if _bait >= 0:
+		_cast = Vector3.INF
+		if Controls.hit("use"):
+			Net.calls.send(&"fish_shop", 0, 1)
+		return
+	if _looks_t <= 0.0:                # a few rays, a few times a second
+		_looks_t = 0.2
+		var free := fishing.has_rod(me) and (me.mode == Body.Mode.RIDE or _near == 0 and _prompt() == "")
+		_cast = fishing.spot(me, controls.yaw) if free else Vector3.INF
+	if _cast != Vector3.INF and Controls.hit("use"):
+		Net.calls.send(&"fish_use", controls.yaw, 1)
+
+
+func _fish_prompts(list: Array) -> void:
+	if fishing == null:
+		return
+	var mine: Array = fishing.seen.get(Net.my_peer(), [])
+	if not mine.is_empty():
+		match int(mine[2]):
+			Fishing.S.WAIT:
+				list.append({"act": "use", "text": "LINE IN", "hold": false, "at": Vector2.INF})
+			Fishing.S.BITE:
+				list.append({"act": "use", "text": "STRIKE", "hold": false, "at": Vector2.INF})
+			Fishing.S.FIGHT:
+				list.append({"act": "use", "text": "REEL IT IN", "hold": true, "at": Vector2.INF})
+	elif _bait >= 0:
+		var fish: Array = fishing.mine.get("fish", [])
+		if not fish.is_empty():
+			list.append({"act": "use", "text": "SELL YOUR FISH, $%d" % Fishing.worth(fish), "hold": false, "at": Vector2.INF})
+		elif not bool(fishing.mine.get("rod", false)):
+			list.append({"act": "use", "text": "BUY A ROD, $%d" % int(Fishing.table.rod), "hold": false, "at": Vector2.INF})
+	elif _cast != Vector3.INF:
+		list.append({"act": "use", "text": "CAST A LINE", "hold": false, "at": Vector2.INF})
+
+
+func _side_prompts(list: Array, me: Body) -> void:
+	var r := loads.overboard.boat_of(me) if loads != null else null
+	if r == null:
+		return
+	if _floats >= 0:
+		var p: Vector3 = loads.props.middle(_floats + 1)
+		var at := world.from_world(p.x, p.y + 0.2, p.z)
+		list.append({"act": "use" if loads.fits_in(loads._goods(_floats + 1), r.id) else "", "text": loads.overboard.word(r, _floats), "hold": false, "at": cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF})
+	# Only when it matters: somebody is after us, or we ask what there is to do.
+	if loads.overboard.has(r) and (Controls.held("wheel") or police != null and (not police.window.is_empty() or int(police.me.heat) > 0 or Clock.tick_count < _hailed)):
+		list.append({"act": "overboard", "text": "THROW A CASE OVERBOARD", "hold": false, "at": Vector2.INF})
+
+
 ## A counter, a car wash, a glovebox: the numbers pick from what it says there.
 func _pick_from_board(me: Body) -> void:
 	if life == null:
@@ -1863,6 +1977,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	if fares != null:
 		_fare_prompts(list, me)
+	_side_prompts(list, me)
+	_fish_prompts(list)
 	if _stand != null:
 		_stand_prompts(list)
 	for i in _answers.size():
@@ -2001,7 +2117,7 @@ func _quick_at(what: String, at: Vector3) -> Vector3:
 			return garage.place() if garage != null else Vector3.INF
 		"gas":
 			var r := cars.mine()
-			var s: Dictionary = life.nearest("charge" if r != null and not (Cars.Models.row(r.model).get("electric", []) as Array).is_empty() else "gas", at) if life != null else {}
+			var s: Dictionary = life.nearest("charge" if r != null and not (Cars.Models.row(r.model).get("electric", []) as Array).is_empty() else "dock" if r != null and Cars.Models.boat(r.model) else "gas", at) if life != null else {}
 			return Vector3((float(s.x0) + float(s.x1)) * 0.5, at.y, (float(s.z0) + float(s.z1)) * 0.5) if not s.is_empty() else Vector3.INF
 	return Vector3.INF
 
