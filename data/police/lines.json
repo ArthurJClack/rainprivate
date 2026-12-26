@@ -4,6 +4,8 @@
 	"stop_sea": ["Coastal Patrol! Cut your engine!", "Coastal Patrol. Slow down and stop.", "You in the boat! Engine off, stay where you are!"],
 	"gun_sea": ["Drop the gun! Hands up, both of them!", "Put it in the water! Now!"],
 	"cuff_sea": ["Don't move. We're coming alongside.", "Hands on your head. Stay seated."],
+	"dumped": ["They're dumping it! Over the side!", "I saw that! That box is ours now!", "Stop throwing things in the water!"],
+	"fished": ["Got it. Bag it and tag it.", "One case, soaking wet.", "Easy, it's heavy. Got it."],
 	"swim": ["Stay there, we'll pull you out.", "Swim over here. Slowly.", "It's a long way to shore. Come here."],
 	"gun_away": ["Hey! Put that thing away!", "You with the rifle! Hold it right there.", "That doesn't belong on the street. Stay where you are."],
 	"gun": ["Drop it! Drop the gun!", "Gun! Get down!", "Put it down, now!"],

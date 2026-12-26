@@ -131,6 +131,7 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 			var s: Vector3 = x[0]
 			_box(deck, "planks", Vector3(s.x, 0.09, s.z), (x[1] as Vector3) + Vector3.UP * (s.y * 0.5 - 0.045), Color(1.25, 1.1, 0.9))
 			_box(deck, "concrete", s - Vector3(0.12, 0.1, 0.12), (x[1] as Vector3) - Vector3.UP * 0.05, Color(0.55, 0.55, 0.52))
+		_pump(deck, d.pump)
 		var long := float(d.row.gangway)
 		var way := Node3D.new()
 		_box(way, "planks", Vector3(long, 0.08, 1.42), Vector3(-long * 0.5, -0.04, 0), Color(1.1, 1.0, 0.85))
@@ -142,6 +143,28 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 		world.add_child(deck)
 		world.add_child(way)
 		_docks.append([d, deck, way])
+
+
+## A gas pump for boats: a white box with a red top, a screen, the nozzle and a coil of hose, and a fire extinguisher beside it.
+func _pump(deck: Node3D, at: Vector3) -> void:
+	var red := Color(0.42, 0.035, 0.025)
+	var dark := Color(0.03, 0.03, 0.03)
+	var s := Docks.PUMP
+	_box(deck, "paint", Vector3(s.x, 0.06, s.z), at + Vector3.UP * 0.03, dark)
+	_box(deck, "paint", Vector3(s.x - 0.06, 1.12, s.z - 0.08), at + Vector3.UP * 0.62, Color(0.62, 0.64, 0.62))
+	_box(deck, "paint", Vector3(s.x, 0.3, s.z), at + Vector3.UP * 1.33, red)
+	_box(deck, "paint", Vector3(s.x - 0.14, 0.2, 0.02), at + Vector3(0, 1.33, -s.z * 0.5 - 0.005), Color(0.7, 0.72, 0.7))
+	_box(deck, "paint", Vector3(s.x - 0.05, 0.05, 0.01), at + Vector3(0, 0.95, -s.z * 0.5 + 0.036), red)
+	_box(deck, "paint", Vector3(0.36, 0.17, 0.02), at + Vector3(-0.02, 1.06, -s.z * 0.5 + 0.035), dark)
+	for k in 3:                        # the buttons
+		_box(deck, "paint", Vector3(0.07, 0.05, 0.02), at + Vector3(-0.12 + k * 0.1, 0.87, -s.z * 0.5 + 0.03), Color(0.25, 0.27, 0.27))
+	_box(deck, "paint", Vector3(0.06, 0.2, 0.09), at + Vector3(s.x * 0.5 + 0.01, 0.98, -0.05), dark)
+	_box(deck, "paint", Vector3(0.05, 0.05, 0.2), at + Vector3(s.x * 0.5 + 0.02, 1.08, -0.1), dark)
+	for k in 8:                        # the hose, hung up in a ring
+		var a := TAU * k / 8.0
+		_box(deck, "paint", Vector3(0.05, 0.13, 0.13), at + Vector3(s.x * 0.5 + 0.0, 0.52 + cos(a) * 0.23, sin(a) * 0.17), dark)
+	_box(deck, "paint", Vector3(0.15, 0.42, 0.15), at + Vector3(-s.x * 0.5 - 0.14, 0.27, 0.02), red)
+	_box(deck, "paint", Vector3(0.07, 0.08, 0.07), at + Vector3(-s.x * 0.5 - 0.14, 0.52, 0.02), dark)
 
 
 static func _box(into: Node3D, mat: String, size: Vector3, at: Vector3, color: Color) -> void:

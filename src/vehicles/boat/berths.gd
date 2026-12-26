@@ -5,6 +5,9 @@ extends RefCounted
 const GAP := 0.14                  # m between a hull and the dock: the fenders
 const PILES := 0.62                # m the piles take on the side of a dock without fingers
 
+const PUMP_IN := 0.34                # m from the edge of the dock to the middle of a pump
+const PUMP_OFF := 0.78               # m from there to where one stands
+
 
 ## [{x, z, side: which way from here to the dock, on: "finger" or "dock", long: m of it, dock}]; x and z of the dock's edge.
 static func all(docks: Array) -> Array:
@@ -18,6 +21,19 @@ static func all(docks: Array) -> Array:
 		if (d.fingers as Array).is_empty():
 			for k: float in [0.22, 0.52, 0.82]:
 				out.append({"x": float(d.x) - float(d.long) * k, "z": edge + PILES, "side": 1.0, "on": "dock", "long": float(d.long) * 0.3, "dock": n})
+	return out
+
+
+## The gas pumps on them: [{x, z: where one stands, yaw, high: m over the sea}, ...], the pump itself PUMP_OFF ahead of that. In
+## between the berths, at the edge the boats are on.
+static func pumps(docks: Array) -> Array:
+	var out: Array = []
+	for d: Dictionary in docks:
+		var z := float(d.z) + float(d.wide) * 0.5 - PUMP_IN - PUMP_OFF
+		var x := float(d.x) - float(d.long) * 0.37
+		if (d.fingers as Array).size() > 1:
+			x = (float(d.fingers[0][0]) + float(d.fingers[1][0])) * 0.5
+		out.append({"x": x, "z": z, "yaw": PI, "high": float(d.high)})
 	return out
 
 

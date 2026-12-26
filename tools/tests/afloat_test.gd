@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## Everybody else on the water (docs/systems/afloat.md): skippers who steer, other people's boats, and the Coastal Patrol:
 ## its rounds, its stops, what it does with somebody who runs, swims or shoots. The last part looks at it as a guest.
-## `-- only <part ...>` runs just those: steer meet taxi land crowd fish guns sinks thief rounds stop papers search chase outrun swim ashore shoot board guest.
+## `-- only <part ...>` runs just those: steer meet taxi land crowd fish guns sinks thief rounds stop papers search dump unseen haul gas chase outrun swim ashore shoot board guest.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -16,6 +16,7 @@ const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const Players := preload("res://src/actors/players.gd")
 const Strays := preload("res://src/pop/strays.gd")
+const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Days := preload("res://src/pop/days.gd")
 const Sea := preload("res://src/world/sea.gd")
@@ -58,7 +59,7 @@ func _go() -> void:
 	me.put(Vector3(-262.0, 1.3, 70.0))
 	await _until(func() -> bool: return Streamer.idle() and play.players._stands(me), 25.0)
 	for p: Array in [["steer", _steer], ["meet", _meet], ["taxi", _taxi], ["land", _land], ["crowd", _crowd], ["fish", _fish], ["guns", _guns], ["sinks", _sinks], ["thief", _thief],
-			["rounds", _rounds], ["stop", _stop], ["papers", _papers], ["search", _search], ["chase", _chase], ["outrun", _outrun], ["swim", _swim], ["ashore", _ashore], ["shoot", _shoot], ["board", _board], ["guest", _guest_sees]]:
+			["rounds", _rounds], ["stop", _stop], ["papers", _papers], ["search", _search], ["dump", _dump], ["unseen", _unseen], ["haul", _haul], ["gas", _gas], ["chase", _chase], ["outrun", _outrun], ["swim", _swim], ["ashore", _ashore], ["shoot", _shoot], ["board", _board], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			await _tidy()
 			await (p[1] as Callable).call()
@@ -455,6 +456,127 @@ func _search() -> void:
 	await _until(func() -> bool: return me.at().x > -250.0, 8.0)
 	check(me.at().x > -250.0, "to the city's cells (%.0f)" % me.at().x)
 	police.stops.mood = -1.0
+
+
+## With them close enough to see it: no questions, a chase, and one of them stops for the case.
+func _dump() -> void:
+	var r := await _own("kittiwake", HERE)
+	var l: Object = play.loads.make("pistols", me.at(), 0.0)
+	play.loads.put_in(l, r.id)
+	var u := await _patrol(HERE + Vector3(55, 0, 30), 0.0)
+	police.stops.begin(u, 1, r, "check")
+	await _wait(0.6)
+	cmd.yaw = PI * 0.5                 # over the left side
+	await _wait(0.1)
+	Net.calls.send(&"overboard", 0, 1)
+	await _wait(1.6)
+	var at: Vector3 = play.loads.place(l)
+	var side := (r.xf().affine_inverse() * at).x
+	check(int(l.rec.car) == 0 and not play.loads.manifest.has(r.id) and side < -0.8, "it is out, over the side we looked at (%.1f m)" % side)
+	check(at.y > -0.8 and at.y < 0.3, "and floats (%.2f m)" % at.y)
+	check(u.case != null and u.case.what == "gunrunning" and u.stop == null and int(police.flotilla.said.get("dumped", 0)) > 0, "they saw that: %s" % [u.case.what if u.case != null else "-"])
+	drive.throttle = 1.0               # and off we go
+	for i in 15:
+		await _until(func() -> bool: return not play.loads.all.has(l.id), 2.0)
+		if play.loads.all.has(l.id) and u.row != null:
+			var h: Skipper = u.helm
+			note("%.1f m, %.1f m/s, stay %s there %s to %s speed %.1f, in it %s" % [u.row.at.distance_to(play.loads.place(l)), u.row.vel.length(), h.stay, h.there, h.to, h.speed, u.row.xf().affine_inverse() * play.loads.place(l)])
+	note("level %d, state %d, %s, %s m from it, ours %.0f" % [u.case.level if u.case != null else -1, u.state, police.flotilla._hook, u.row.at.distance_to(play.loads.place(l)) if u.row != null and play.loads.all.has(l.id) else -1.0, u.row.at.distance_to(r.at) if u.row != null else -1.0])
+	check(not play.loads.all.has(l.id) and int(police.flotilla.said.get("fished", 0)) > 0, "they fish it out")
+	var d := u.row.at.distance_to(r.at) if u.row != null else 0.0
+	check(d > 60.0, "which gets us %.0f m" % d)
+	drive.throttle = 0.0
+
+
+## Nobody saw it: a search finds nothing, but what lies in the water they take along.
+func _unseen() -> void:
+	var r := await _own("kittiwake", HERE)
+	var l: Object = play.loads.make("smokes", me.at(), 0.0)
+	play.loads.put_in(l, r.id)
+	var u := await _patrol(HERE + Vector3(-60, 0, 330), 0.0)
+	Net.calls.send(&"overboard", 0, 1)
+	await _wait(1.0)
+	check(not play.loads.manifest.has(r.id) and u.case == null and u.force.book.cases.is_empty(), "%.0f m off nobody sees it" % u.row.at.distance_to(r.at))
+	var was := float(l.rec.cond)
+	await _wait(5.0)
+	check(float(l.rec.cond) < was - 0.01, "smokes don't like the water (%.2f to %.2f)" % [was, float(l.rec.cond)])
+	u.row.car.global_position += Vector3(30, 0, -290)
+	u.ask = 0.0
+	await _until(func() -> bool: return not play.loads.all.has(l.id), 40.0)
+	check(not play.loads.all.has(l.id) and u.case == null, "they come across it, and it could be anybody's")
+
+
+## Thrown out and hauled in again.
+func _haul() -> void:
+	var r := await _own("mudhen", HERE)
+	for g: String in ["geoduck", "pistols"]:
+		play.loads.put_in(play.loads.make(g, me.at(), 0.0), r.id)
+	for i in 3:
+		Net.calls.send(&"overboard", 0, 1)
+		await _wait(0.7)
+	check(not play.loads.manifest.has(r.id), "both are out")
+	var n: int = play.loads.overboard.beside(r)
+	for l: Object in play.loads.all.values():
+		if l.goods in ["geoduck", "pistols"] and int(l.rec.car) == 0 and play.loads.place(l).distance_to(r.at) < 80.0:
+			note("%s at %s, wet %s, %.1f m/s" % [l.goods, r.xf().affine_inverse() * play.loads.place(l), play.loads.overboard.wet(l.n), r.vel.length()])
+	check(n >= 0 and play.loads.overboard.word(r, n) == "HAUL IT IN", "one is within reach")
+	var list: Array = []
+	play._side_prompts(list, me)
+	check(list.size() == 1 and list[0].act == "use", "and there is a button for it %s" % [list])
+	for i in 2:
+		await _until(func() -> bool: return play.loads.overboard.beside(r) >= 0, 6.0)
+		Net.calls.send(&"haul_in", play.loads.overboard.beside(r), 1)
+		await _wait(0.8)
+	check((play.loads.manifest.get(r.id, []) as Array).size() == 2, "both are in again")
+	r.car.linear_velocity = Vector3(0, 0, -9)
+	Net.calls.send(&"overboard", 0, 1)
+	await _wait(0.4)
+	check(play.loads.overboard.beside(r) < 0, "not at speed")
+	for l: Object in play.loads.all.values():
+		if l.goods in ["geoduck", "pistols"] and (int(l.rec.car) == r.id or play.loads.place(l).distance_to(r.at) < 80.0):
+			play.loads.destroy(l, "tidied")
+
+
+## The pump at the dock.
+func _gas() -> void:
+	var dock := -1
+	for i in play.life.sites.size():
+		if play.life.sites[i].kind == "dock" and dock < 0:
+			dock = i
+	check(dock >= 0, "there is a pump")
+	var p: Dictionary = play.life.sites[dock].pumps[0]
+	for r: Cars.Row in play.cars.rows.values():
+		if Models.boat(r.model) and Vector2(r.at.x - float(p.x), r.at.z - float(p.z)).length() < 14.0:
+			play.cars.remove(r.id)
+	var b: Dictionary = Cars.Berths.all(play.players.spots.data.docks)[0]
+	var lie := Cars.Berths.lay(b, Models.row("kittiwake").shape)
+	var r: Cars.Row = play.cars.add("kittiwake", 0, lie[0], lie[1])
+	r.sec = 0
+	me.put(Vector3(float(p.x), float(p.y) + 0.1, float(p.z)))
+	cmd.yaw = PI
+	await _until(func() -> bool: return r.car != null and me.mode == Body.Mode.GROUND, 8.0)
+	await _wait(0.6)
+	r.car.fuel_l = 20.0
+	await _wait(0.3)
+	check(absf(me.at().y - float(p.y)) < 0.35 and Vector2(me.at().x - float(p.x), me.at().z - float(p.z)).length() < 0.4, "we stand in front of it (%s, %s)" % [me.at(), p])
+	check(me.prompt().begins_with("FILL UP THE"), "'%s'" % me.prompt())
+	Wallet.change(1, 200, &"test")
+	var had := Wallet.has(1)
+	cmd.buttons = Cmd.B.USE
+	await _wait(0.15)
+	cmd.buttons = 0
+	await _wait(3.0)
+	check(r.car.fuel_l > 25.0 and not play.life.pumping.is_empty(), "it runs (%.1f l, %s)" % [r.car.fuel_l, play.life.pumping])
+	check(me.prompt().begins_with("STOP AT $"), "'%s'" % me.prompt())
+	for i in 2:
+		cmd.buttons = Cmd.B.USE
+		await _wait(0.15)
+		cmd.buttons = 0
+		await _wait(0.6)
+	check(play.life.pumping.is_empty() and Wallet.has(1) < had, "and is paid for ($%d left)" % Wallet.has(1))
+	r.car.fuel_l = r.car.fuel_tank
+	await _wait(0.2)
+	check(not me.prompt().begins_with("FILL"), "nothing for a full tank")
 
 
 ## Somebody who doesn't stop, in a boat that is slower than theirs.

@@ -117,6 +117,8 @@
 		["CRACK*", "Crack Safe"],
 		["NO ROOM IN *", "", "box"],
 		["PUT IN *", "Load"],
+		["THROW A CASE OVERBOARD", "Dump Case"],
+		["HAUL IT IN", "Haul In"],
 		["LEAVE YOUR CASH", "Store Cash"],
 		["BURY *", "Bury"],
 		["DIGGING*", "Dig"],

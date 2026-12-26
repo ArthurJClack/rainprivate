@@ -285,6 +285,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			garage.setup(town, theft, loads, combat)
 			to.add_child(garage)
 			police.loads = loads
+			police.flotilla.watch(loads)
 			life = CarLife.new()
 			life.setup(cars, players)
 			life.loads = loads
