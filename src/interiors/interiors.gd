@@ -144,12 +144,12 @@ func _add(r: Rooms.Room, row: Dictionary) -> void:
 	var stuff := _body(root, "wood")
 	for i in (row.solids as Array).size():
 		var s: Array = row.solids[i]
-		var c := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(s[0][0], s[0][1], s[0][2])
-		c.shape = box
-		c.position = Vector3(s[1][0], s[1][1], s[1][2])
-		(walls if minf(box.size.x, minf(box.size.y, box.size.z)) < 0.13 else stuff).add_child(c)
+		var b := walls if minf(box.size.x, minf(box.size.y, box.size.z)) < 0.13 else stuff
+		var o := b.create_shape_owner(b)       # no nodes: there are hundreds of them, and that takes half as long
+		b.shape_owner_set_transform(o, Transform3D(Basis(), Vector3(s[1][0], s[1][1], s[1][2])))
+		b.shape_owner_add_shape(o, box)
 	world.add_child(root)
 	live[r] = root
 	if residents != null:

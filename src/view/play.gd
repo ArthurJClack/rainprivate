@@ -550,6 +550,7 @@ func _ready() -> void:
 		view.inside = interiors
 		view.burglary = burglary
 		world.add_child(view)
+		people.hides = view.hides
 	if vault != null:
 		var safes := VaultView.new()
 		safes.world = world

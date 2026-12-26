@@ -49,8 +49,10 @@ class Room:
 		var d := at.distance_to(p)
 		return d if back.is_empty() else minf(d, spot([float(back[0]), float(back[2])]).distance_to(p))
 
-	## The back room of a shop, or the hall behind it: no place for customers.
+	## The back room of a shop, or the hall behind it, or all there is upstairs: no place for customers.
 	func behind(p: Vector3) -> bool:
+		if of.get("use", "") != "apartments" and row.has("top") and holds(p) and p.y - at.y > float(row.size[1]) - 0.3:
+			return true
 		return holds(p) and (Basis(Vector3.UP, -yaw) * (p - at)).z < float(row.get("back_at", -99.0)) - 0.25
 
 static var rows: Dictionary = {}

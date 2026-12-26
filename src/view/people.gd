@@ -33,6 +33,8 @@ var trying := PackedByteArray()    # what our own player holds up in front of a 
 var mates: Dictionary = {}         # car -> who sits beside whoever drives it: src/story/intro.gd
 var marks: Dictionary = {}         # person id -> a limp, a cast: src/pop/lifecycle.gd
 var world: Origin
+var hides := Callable()            # (at in the world) -> nobody could see them there: src/view/interior_view.gd
+var _hidden: Dictionary = {}       # id -> what it said last
 var players: Players
 var fleet: Fleet = null            # the cars, for whoever sits in one
 var first := {}                    # what else our own body has to know in first person: {first, eye, scoped}
@@ -102,6 +104,7 @@ func update(delta: float) -> void:
 		(shown[id] as Person).soil(s[0], s[1], s[2], s[3], s[4])
 	for id: int in crowd.finish():
 		_at.erase(id)
+		_hidden.erase(id)
 	Cost.end(&"people", t0)
 
 
@@ -252,6 +255,13 @@ func _other(id: int, tick: float, delta: float) -> void:
 	var x := Game.people.extra(id)
 	if x.size() != Players.LOOKS:
 		return
+	if hides.is_valid():               # on a floor over us with nothing but walls round it
+		if _hidden.size() > 600:       # whoever is hidden is never drawn, so nothing says when they are gone
+			_hidden.clear()
+		if not _hidden.has(id) or (id + Engine.get_process_frames()) % 12 == 0:
+			_hidden[id] = hides.call(Vector3(p[0], p[1], p[2]))
+		if _hidden[id]:
+			return
 	var to := world.from_world(p[0], p[1], p[2])
 	var yaw := x[0] / 256.0 * TAU
 	var on := Boats.deck_at(Vector3(p[0], p[1], p[2]), tick)

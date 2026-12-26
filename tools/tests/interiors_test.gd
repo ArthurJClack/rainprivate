@@ -67,7 +67,7 @@ func _go() -> void:
 		notes.append(t)
 		note("told: " + t))
 	play.minds.said.connect(func(_id: int, text: String, _s: float) -> void: lines.append(text))
-	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["looks", _looks], ["upstairs", _upstairs], ["guest", _guest_sees]]:
+	for p: Array in [["floors", _floors], ["shop", _shop], ["home", _home], ["pick", _pick], ["alarm", _alarm], ["wakes", _wakes], ["looks", _looks], ["upstairs", _upstairs], ["over", _over_shop], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -80,6 +80,7 @@ func _go() -> void:
 # ---------------------------------------------------------------------------------------------------------------- the plans
 func _plans() -> void:
 	var tall := 0
+	var shops_up := 0
 	Plan.prepare()
 	if not Baker.up_to_date("halloway"):
 		check(Baker.new().run("halloway") == OK, "the city bakes")
@@ -102,12 +103,15 @@ func _plans() -> void:
 		if row.has("climb"):
 			tall += 1
 			m.append_array(misses(row, of, 1).map(func(x: String) -> String: return "upstairs: " + x))
-			if not (row.beds as Array).any(func(b: Dictionary) -> bool: return b.has("floor")) or (row.beds as Array).all(func(b: Dictionary) -> bool: return b.has("floor")):
+			if row.kind != "home":
+				shops_up += 1
+				m.append_array(_stairs_up(row))
+			elif not (row.beds as Array).any(func(b: Dictionary) -> bool: return b.has("floor")) or (row.beds as Array).all(func(b: Dictionary) -> bool: return b.has("floor")):
 				m.append("no bed on every floor")
 		if not m.is_empty():
 			bad.append([rooms[i].id, row.kind, m])
 	note("%s, %.1f ms at most, %d with an upstairs" % [kinds, slow, tall])
-	check(tall > 0, "some homes go up")
+	check(tall > 0 and shops_up > 40, "homes go up, and %d shops and offices" % shops_up)
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
 	var a := Plan.make(rooms[7].of)
 	check(a == Plan.make(rooms[7].of), "the same door, the same rooms")
@@ -159,7 +163,7 @@ static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
 				var x := (i + 0.5) * S - float(row.size[0]) * 0.5
 				if x > float(row.hole[0]) and x < float(row.hole[1]) and -(j + 0.5) * S < float(row.hole[2]) and -(j + 0.5) * S > float(row.hole[3]):
 					g[j * nx + i] = 1
-		var there: Array = (row.browse as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way
+		var there: Array = row.rise if row.has("rise") else (row.browse as Array).filter(func(b: Dictionary) -> bool: return b.has("floor"))[0].way
 		st = cell.call(there[-1])
 	if g[st.y * nx + st.x] == 1:
 		return ["door blocked"]
@@ -182,7 +186,7 @@ static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
 					return true
 		return false
 	var miss := []
-	if row.has("clerk") and not near.call(row.clerk.at, 0.1):
+	if floor_ == 0 and row.has("clerk") and not near.call(row.clerk.at, 0.1):
 		miss.append("clerk")
 	for b: Dictionary in row.browse:
 		if int(b.get("floor", 0)) == floor_ and not near.call(b.at, 0.1 if row.kind != "home" else 1.6):
@@ -196,6 +200,10 @@ static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
 		for w: Array in h.way:
 			if absf((float(w[1]) if w.size() > 2 else 0.0) - up) < 0.05 and not near.call(w, 0.15):
 				miss.append("way")
+	for h: Dictionary in row.get("staff", []):
+		for w: Array in h.way:
+			if absf((float(w[1]) if w.size() > 2 else 0.0) - up) < 0.05 and not near.call(w, 0.15):
+				miss.append("way to a desk")
 	if floor_ == 0 and not near.call([row.panel[0], row.panel[2]], 0.8):
 		miss.append("panel")
 	for d: Array in row.doors:
@@ -206,6 +214,28 @@ static func misses(row: Dictionary, of: Dictionary, floor_: int = 0) -> Array:
 		if not near.call([a.x + n.x, a.y + n.y], 0.15) or not near.call([a.x - n.x, a.y - n.y], 0.15):
 			miss.append("door")
 	return miss
+
+
+## The stairs of a shop: every step there, none higher than one can walk, nothing standing on them.
+static func _stairs_up(row: Dictionary) -> Array:
+	var foot: Array = row.rise[6]
+	var top: Array = row.rise[7]
+	var y := 0.0
+	var n := ceili(absf(float(top[0]) - float(foot[0])) / 0.05)
+	for i in n + 6:
+		var x := lerpf(float(foot[0]), float(top[0]), float(i) / n)
+		var high := 0.0
+		for s: Array in row.solids:
+			if absf(float(s[1][0]) - x) <= float(s[0][0]) * 0.5 + 0.03 and absf(float(s[1][2]) - float(foot[2])) <= float(s[0][2]) * 0.5:
+				var under := float(s[1][1]) - float(s[0][1]) * 0.5
+				if under < y + 0.5:
+					high = maxf(high, float(s[1][1]) + float(s[0][1]) * 0.5)
+				elif under < y + 1.95:
+					return ["something over the stairs at %.2f" % x]
+		if high > y + 0.21 or high < y - 0.01:
+			return ["a step from %.2f to %.2f" % [y, high]]
+		y = high
+	return [] if absf(y - float(row.climb)) < 0.02 else ["stairs that end at %.2f" % y]
 
 
 # ------------------------------------------------------------------------------------------------------------------ for real
@@ -290,7 +320,7 @@ func _floors() -> void:
 			for z: float in [-0.1, -0.5, -0.95]:
 				var at := r.spot([x * w, 0.0, z * d])
 				var hit: Dictionary = play.combat._wall(at + Vector3.UP * 0.25, at + Vector3.DOWN * 1.0)
-				if hit.is_empty() or absf((hit.at as Vector3).y - at.y) > 0.03:
+				if hit.is_empty() or absf((hit.at as Vector3).y - at.y) > 0.03 and not _is_ours(r, at, (hit.at as Vector3).y - at.y):
 					hits.append([x, z, (hit.at as Vector3).y - at.y if not hit.is_empty() else INF])
 				# Anything of the ground that sticks out of the floor would stop a ray from above first.
 				hit = play.combat._wall(at + Vector3.UP * (float(r.row.size[1]) - 0.1), at + Vector3.UP * 0.05)
@@ -581,6 +611,65 @@ func _looks() -> void:
 	cmd.stance = Body.Stance.STAND
 
 
+## On foot along those points, through the doors on the way. Returns what went wrong.
+func _walk(r: Rooms.Room, way: Array) -> String:
+	var lost := ""
+	for w: Array in way:
+		var to := r.spot(w)
+		var t := 0.0
+		while Vector2(to.x - me.at().x, to.z - me.at().z).length() > 0.3 and t < 9.0:
+			var d := to - me.at()
+			cmd.yaw = atan2(-d.x, -d.z)
+			cmd.aim_yaw = cmd.yaw
+			cmd.move = Vector2(0, 0.6)
+			await _wait(0.03)
+			t += 0.03
+			for n: int in play.doors.around(me.at(), 1.2):
+				if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
+					doors.use(n, me.at())
+		cmd.move = Vector2.ZERO
+		if absf(me.at().y - to.y) > 0.55 or t >= 9.0:
+			lost = "at %s, wanted %s after %.1f s" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t]
+			break
+	return lost
+
+
+## Over an office: up from the back room, somebody at a desk up there, and what they think of us.
+func _over_shop() -> void:
+	_hour(13.0)
+	cmd.stance = Body.Stance.STAND
+	var tall := _kind("offices").filter(func(q: Rooms.Room) -> bool: return Plan.climb(q.of) > 0.0)
+	check(not tall.is_empty(), "%d of %d offices go up" % [tall.size(), _kind("offices").size()])
+	if tall.is_empty():
+		return
+	var r: Rooms.Room = tall[0]
+	await _to(r, float(r.of.door), 1.0)
+	_live(r, -1)
+	doors.picked(r.leaf)
+	await _to(r, float(r.of.door), -0.9)
+	check((r.row.staff as Array).size() > 1, "%d desks up there" % (r.row.staff as Array).size())
+	var way: Array = (r.row.staff[0].way as Array).slice(1)
+	var lost := await _walk(r, way)
+	check(lost == "", "from the front door up to a desk on foot: " + lost)
+	check(r.holds(me.at()) and inside.at(me.at()) == r and r.behind(me.at()), "still in the same place, where customers have no business")
+	check(not r.behind(r.spot([float(r.of.door), 0.1, -1.0])) and r.behind(r.spot([way[-1][0], float(r.row.climb) + 0.1, -2.0])), "the back is what lies behind the staff door or over the stairs")
+	way.reverse()
+	lost = await _walk(r, way.slice(1))
+	check(lost == "", "and down again: " + lost)
+	_live(r, -1)                       # whoever really works here has come back from lunch by now
+	var two: Array = [folk.lives[5], folk.lives[6]]
+	for l: Residents.Life in two:
+		l.one.job = {}
+		_send(l, r.door, Days.Act.WORK)
+	await _wait(0.6)
+	check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
+	check(two[1].pose == 1 and two[1].at.y > r.at.y + float(r.row.climb) - 0.1, "upstairs, sitting")
+	two[1].plan[0].until = Clock.game_s
+	await _until(func() -> bool: return two[1].mode == M.WALK and two[1].at.y < r.at.y + 0.4 and r.holds(two[1].at), 25.0)
+	check(two[1].mode == M.WALK and two[1].at.y < r.at.y + 0.4, "after work they come down the stairs (%s)" % [Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)])
+	_live(r, -1)
+
+
 ## Up the stairs on foot and down again, and somebody who lives up there: in bed, awake, at the front door.
 func _upstairs() -> void:
 	_hour(3.0)
@@ -600,24 +689,7 @@ func _upstairs() -> void:
 		var way: Array = (beds[0].way as Array).duplicate()
 		if back:
 			way.reverse()
-		var lost := ""
-		for w: Array in way:
-			var to := r.spot(w)
-			var t := 0.0
-			while Vector2(to.x - me.at().x, to.z - me.at().z).length() > 0.3 and t < 6.0:
-				var d := to - me.at()
-				cmd.yaw = atan2(-d.x, -d.z)
-				cmd.aim_yaw = cmd.yaw
-				cmd.move = Vector2(0, 0.6)
-				await _wait(0.03)
-				t += 0.03
-				for n: int in play.doors.around(me.at(), 1.2):
-					if n != r.leaf and absf(doors.list[n].goal) < 0.3 and absf(doors.list[n].at.y - me.at().y) < 1.0 and doors.list[n].at.distance_to(to) < 1.3:   # not through the wall
-						doors.use(n, me.at())
-			cmd.move = Vector2.ZERO
-			if absf(me.at().y - to.y) > 0.55 or t >= 6.0:
-				lost = "at %s, wanted %s after %.1f s" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t]
-				break
+		var lost := await _walk(r, way)
 		check(lost == "", "%s the stairs on foot: %s" % ["down" if back else "up", lost])
 		check(r.holds(me.at()) and inside.at(me.at()) == r, "still in the same home")
 	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(float(r.of.door), 0.3, 5.0))

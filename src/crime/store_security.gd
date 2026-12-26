@@ -1024,7 +1024,7 @@ func _customers() -> void:
 
 ## Works there: behind the counter, or in uniform.
 func _staff(l: Life, p: Place) -> bool:
-	return not l.nook.is_empty() and int(l.nook[0]) == p.room.door and int(l.nook[1]) < 0
+	return not l.nook.is_empty() and int(l.nook[0]) == p.room.door and (int(l.nook[1]) < 0 or int(l.nook[1]) >= Residents.DESKS and int(l.nook[1]) < Residents.BEDS)
 
 
 ## Out of the door, and not paid for.
