@@ -312,6 +312,7 @@ func _sinks() -> void:
 	me.put(HERE + Vector3(30, -1, 0))
 	var b := await _boater("tour", "mudhen", HERE)
 	var r := b.row
+	b.helm.stay = true                 # or they are far off by the time it goes down
 	(r.car as Boat).holes = 9
 	await _until(func() -> bool: return not water.list.has(b), 40.0)
 	check(not water.list.has(b) and not r.npc, "they are out before it goes down")
