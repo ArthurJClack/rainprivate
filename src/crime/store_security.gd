@@ -100,6 +100,7 @@ var strong: Node = null            # src/crime/strongbox.gd: the little safe beh
 var cases: Node = null             # src/crime/cases.gd: glass cases
 var jail: Node = null              # src/pop/jail.gd: the desk in the jail
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
+var inn: Node = null               # src/economy/inn.gd: rooms for the night
 var cards: Node = null             # src/economy/cards.gd: money that lies on a card table
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
@@ -461,6 +462,9 @@ func near(b: Body, p: Place) -> int:
 		return What.PAY
 	if theirs and int(firms.near(b, p)) != 0:
 		return What.BOOKS
+	var stay: int = inn.near(b, p) if inn != null and p.kind == inn.KIND else 0
+	if stay != 0:
+		return stay
 	var case: int = cases.near(b, p) if cases != null else 0
 	if case != 0:
 		return case
@@ -501,6 +505,8 @@ func handle(p: Place, w: int) -> Vector3:
 		What.JAIL: return jail.where(players.mine())
 		What.BOX: return strong.where(p)
 		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
+	if inn != null and w >= inn.FIRST and p.kind == inn.KIND:
+		return inn.where(p, w)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.where(p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
@@ -513,6 +519,8 @@ func handle(p: Place, w: int) -> Vector3:
 
 
 func word(b: Body, p: Place, w: int) -> String:
+	if inn != null and w >= inn.FIRST and p.kind == inn.KIND:
+		return inn.word(p, w)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		return ward.word(b, p)
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
@@ -596,6 +604,9 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		ward.use(peer, b, p)
+		return
+	if inn != null and w >= inn.FIRST and p.kind == inn.KIND:
+		inn.use(peer, b, p, w)
 		return
 	if washers != null and w >= washers.FIRST and p.kind == "laundry":
 		washers.use(peer, b, p, w - int(washers.FIRST))

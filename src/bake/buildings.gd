@@ -348,7 +348,7 @@ static func _behind(p: Dictionary, body: Dictionary) -> Dictionary:
 	out.h = snappedf(minf(float(_styles[p.style].ground_h) - float(out.up) - 0.15, 4.2 if p.use == "warehouse" else 3.4), 0.01)
 	if float(out.w) < 4.6 or float(out.deep) < 4.8:
 		return {}
-	if int(p.floors) > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
+	if int(p.floors) > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices", "hotel"]:
 		out.top = snappedf(_tall(p) - float(out.up), 0.01)
 	if p.use != "apartments" and float(out.up) == 0.0 and float(out.deep) >= 8.5 and float(body.deep) - float(out.deep) > 2.0:
 		var side := 1.0 if (int(p.seed) >> 3) % 2 == 0 else -1.0

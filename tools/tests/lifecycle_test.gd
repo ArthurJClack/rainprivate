@@ -224,7 +224,7 @@ func _grief() -> void:
 		if x.one.slot < folk.folk.locals and x.mode != M.GONE and x.one.work >= 0 and String(folk.walks.doors[x.one.work].use) in ["shop", "cafe", "bar"] and folk._away(folk.walks.door(x.one.work)) > 200.0 \
 				and (l == null or x.one.knows.size() > l.one.knows.size()):
 			l = x
-	var friends: Array = l.one.knows.duplicate()
+	var friends: Array = l.one.knows.filter(func(k: int) -> bool: return folk.lives[k].mode != M.GONE)      # whoever is in town
 	var place := folk.walks.door(l.one.work) + Vector3(4, 0, 2)
 	l.at = place
 	var witness := folk.lives[int(friends[0])]
@@ -339,9 +339,8 @@ func _visit() -> void:
 	check(v.size() >= 10 and v.size() <= folk.lives.size() - folk.folk.locals, "%d people are visiting" % v.size())
 	check(v.all(func(l: Residents.Life) -> bool: return l.one.work < 0 and l.one.home >= 0), "they don't work here")
 	var l: Residents.Life = v[0]
-	var o: Residents.Life = v.filter(func(x: Residents.Life) -> bool: return x != l and x.mode == M.IN)[0]
+	var others: Array = v.filter(func(x: Residents.Life) -> bool: return x != l).map(func(x: Residents.Life) -> Array: return [x, x.one.id])
 	var id := l.one.id
-	var other := o.one.id
 	minds.memory.add(l.one.slot, {"what": "chat", "who": "p1", "desc": {}, "car": {}, "by_ear": false, "x": 0.0, "z": 0.0, "at": Clock.game_s, "sure": 1.0})
 	minds.said_to.emit(1, l, "chat")
 	check(not folk.folk.visits(l.one.slot) and l.one.title == "new in town" and l.one.id == id, "one we talk to stays for good")
@@ -355,8 +354,8 @@ func _visit() -> void:
 		_turn()
 		_turn()
 	check(l.one.id == id and l.mode != M.GONE and minds.memory.of(l.one.slot).any(func(r: Dictionary) -> bool: return r.who == "p1"), "two days later they are still here and know us")
-	note("%s %s turn %d day %d plan day %d close %s rolled %d" % [M.keys()[o.mode], o.one.title, o.one.turn, Clock.day(), o.day, folk.close.has(o.one.id), life._rolled])
-	check(o.mode == M.GONE or o.one.id != other, "the others have moved on")
+	others = others.filter(func(x: Array) -> bool: return not folk.close.has(x[1]))      # nobody disappears before our eyes
+	check(others.size() > 3 and others.all(func(x: Array) -> bool: return x[0].mode == M.GONE or x[0].one.id != x[1]), "the %d others we don't see have moved on" % others.size())
 	var again := Folk.new(folk.walks, Game.state.rng.world_seed, Game.state.people.get("turns", {}), Game.state.people.stayed)
 	check(again.all[l.one.slot].id == id and again.all[l.one.slot].name == l.one.name and again.all[l.one.slot].home == l.one.home, "and after loading the world")
 	var most := 0

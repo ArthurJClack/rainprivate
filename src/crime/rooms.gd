@@ -34,6 +34,10 @@ class Room:
 	func floor_at(z: float) -> float:
 		return 0.0 if back.is_empty() or z > float(back[1]) else Plan.level(float(back[1]) - float(back[2]), float(back[3]), float(back[1]) - z)
 
+	## And back: from the world to its own meters.
+	func spot_of(p: Vector3) -> Vector3:
+		return Basis(Vector3.UP, -yaw) * (p - at)
+
 	func yaw_of(place: Dictionary) -> float:
 		return yaw + float(place.face)
 
@@ -52,8 +56,15 @@ class Room:
 		var d := at.distance_to(p)
 		return d if back.is_empty() else minf(d, spot([float(back[0]), float(back[2])]).distance_to(p))
 
+	## In the back room, or further along the hall from the back door: where one stands who came that way.
+	func in_back(p: Vector3) -> bool:
+		return holds(p) and spot_of(p).z < float(row.get("back_at", -99.0)) - 0.25
+
 	## The back room of a shop, what is behind it, or all there is upstairs and downstairs: no place for customers.
 	func behind(p: Vector3) -> bool:
+		if row.has("inn") and p.y > at.y - 1.0:           # guests go up past the desk, only the safe is behind a wall
+			var wall := float(row.get("staffed", 0.0))
+			return wall != 0.0 and holds(p) and p.y - at.y < float(row.size[1]) - 0.3 and spot_of(p).z < float(row.back_at) - 0.25 and spot_of(p).x * signf(wall) > absf(wall)
 		if of.get("use", "") != "apartments" and (p.y - at.y > float(row.size[1]) - 0.3 or p.y - at.y < -1.0):
 			return holds(p)
 		return holds(p) and (Basis(Vector3.UP, -yaw) * (p - at)).z < float(row.get("back_at", -99.0)) - 0.25

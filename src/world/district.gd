@@ -70,12 +70,13 @@ const Ward := preload("res://src/pop/ward.gd")
 const Jail := preload("res://src/pop/jail.gd")
 const Fishing := preload("res://src/world/fishing.gd")
 const Cards := preload("res://src/economy/cards.gd")
+const Inn := preload("res://src/economy/inn.gd")
 const Washers := preload("res://src/economy/washers.gd")
 const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -138,6 +139,7 @@ var strongbox: Strongbox = null    # the little safes behind pictures
 var cases: Cases = null            # glass cases, and what is in them
 var ward: Ward = null              # hospitals: who lies in them, and the desk
 var jail: Jail = null              # who sits in the cells, bail, one's things
+var inn: Inn = null                # rooms for the night in hotels
 var cards: Cards = null            # card games in bars
 var washers: Washers = null        # the machines in a laundry, and its books
 var firms: Firms = null            # shops players own
@@ -427,6 +429,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		cards = Cards.new()
 		cards.vault = vault
 		to.add_child(cards)
+		if burglary != null:
+			inn = Inn.new()
+			inn.setup(vault)
+			for part: String in ["pockets", "clothes", "combat"]:
+				inn.set(part, get(part))
+			to.add_child(inn)
 	if vault != null and burglary != null and pockets != null and phone != null:
 		firms = Firms.new()
 		for part: String in ["vault", "burglary", "pockets", "phone"]:

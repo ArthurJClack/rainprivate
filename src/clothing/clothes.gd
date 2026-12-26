@@ -589,6 +589,12 @@ func rested(peer: int) -> void:
 	_wash(Players.id_of(peer), [0.0, 0.0, 0.0, 0.0, 0.0])
 
 
+## Host: washed, in a bath. What is torn stays torn.
+func scrub(peer: int) -> void:
+	var s: PackedFloat32Array = soiled.get(Players.id_of(peer), PackedFloat32Array([0, 0, 0, 0, 0]))
+	_wash(Players.id_of(peer), range(5).map(func(k: int) -> float: return s[k] if k == TORN else 0.0))
+
+
 # --------------------------------------------------------------------------------------------------------------- what the day does
 func _hurt(id: int, _zone: int, at: Vector3, by: int, took: float, _health: float, sure: bool) -> void:
 	if not sure or took <= 0.0 or Players.is_city(id) and residents != null and not residents.has(id):

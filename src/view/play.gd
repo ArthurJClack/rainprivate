@@ -76,6 +76,7 @@ const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
+const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
@@ -235,6 +236,7 @@ var _grabs := 0.0                  # s the button was held over a musician's cas
 var _cab := 0                      # one we could wave down
 var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
+var inn: Node = null               # hotel rooms
 var strongbox: Node = null         # little safes behind pictures
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
@@ -570,6 +572,11 @@ func _ready() -> void:
 		glass.cases = cases
 		glass.guns = guns
 		world.add_child(glass)
+		if inn != null:
+			var plates := InnView.new()
+			plates.world = world
+			plates.inn = inn
+			world.add_child(plates)
 		var art := StrongboxView.new()
 		art.world = world
 		art.strongbox = strongbox

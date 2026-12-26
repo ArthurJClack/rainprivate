@@ -286,7 +286,7 @@ func _quiet() -> void:
 			await _put(p.room.spot([p.room.back[0], p.room.back[2] - 0.75]))
 		check(await _pick(p), "%d pins, and it is open" % int(p.row.pins))
 		await _walk_in(p)
-		check(p.room.behind(me.at()) and (Basis(Vector3.UP, -p.room.yaw) * (me.at() - p.room.at)).z > float(p.room.back[1]), "along the hall into the back room (%s)" % [Basis(Vector3.UP, -p.room.yaw) * (me.at() - p.room.at)])
+		check(p.room.in_back(me.at()) and (Basis(Vector3.UP, -p.room.yaw) * (me.at() - p.room.at)).z > float(p.room.back[1]), "along the hall into the back room (%s)" % [Basis(Vector3.UP, -p.room.yaw) * (me.at() - p.room.at)])
 		var s := burg.state(p.room)
 		if tier != 2 and vault.alarmed(p.room):
 			check(s.alarm == A.COUNTS and s.t > 8.0, "it counts, %.0f s left" % s.t)
