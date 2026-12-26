@@ -64,6 +64,8 @@ func _alone(at: Vector3) -> bool:
 
 
 func look() -> void:
+	if Game.state == null:             # the world is closing round us
+		return
 	var left: Array = []
 	var idle := 0
 	var sunk: Array[int] = []

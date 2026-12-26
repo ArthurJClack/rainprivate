@@ -10,8 +10,10 @@ extends RefCounted
 ##   loot    [[x, y, z, row of data/interiors/loot.json], ...]
 ##   panel   [x, y, z, face] of the alarm
 ##   look    a number that tells two layouts apart
-##   climb   m the floor upstairs lies over this one, for homes that have one. What is up there is in the same lists; beds and seats
-##           have floor = 1 and three numbers for a place, `upper` are the boxes one draws for it, `top` is where its ceiling is, hole [x0, x1, z0, z1] what the stairs come up through
+##   climb   m the floor upstairs lies over this one, for those that have one. What is up there is in the same lists; beds and seats
+##           have floor = 1 and three numbers for a place, `upper` are the boxes one draws for it, `high` the lamps' light up there,
+##           `top` is where its ceiling is, hole [x0, x1, z0, z1] what the stairs come up through
+##   staff   like browse: the desks upstairs somebody works at. rise [[x, y, z], ...] is the way up from a shop's back room
 ##   back    [x, from z, to z] of the hall from the back room to the back door, for places that have one
 ##   shelves [[x, y, z], ...] where customers reach for things, camera, guard: src/crime/store_security.gd
 ##
@@ -39,6 +41,12 @@ const LOW := 3.4                   # m the light of a lamp over a table reaches
 const STAIRS_W := 2.24             # m wide, both flights
 const ENTRY := 1.3                 #   of which this much is floor on both levels
 const TREAD := 0.26
+const FLIGHT := 1.0                # m wide, the stairs in the back room of a shop
+const FOOT := 0.95                 #   and the floor before them and after them
+const STORE := 2.6                 # m deep, that back room
+const PASSING := 0.85              # m past the furniture up there
+# What stands round a table: [on its left, on its right, before and behind it], in m.
+const ROUND := {"desk": [0.0, 0.6, 0.0], "table_small": [0.0, 0.0, 0.5], "meeting": [0.55, 0.55, 0.0], "card_table": [0.45, 0.45, 0.0]}
 const LOOT := 9                    # places worth a look, more or less
 const LEAF := 1.16                 # an opening for data/doors.json `staff_door`, `room_door`
 const PASS := 1.5                  # m wide, the hall to the back door
@@ -121,9 +129,22 @@ static func make(of: Dictionary) -> Dictionary:
 ## m up to the rooms upstairs, 0 where there are none: too small, or no room under the roof (of.top).
 static func climb(of: Dictionary) -> float:
 	var up := snappedf(float(of.h) + SLAB, 0.01)
-	if String(of.use) != "apartments" or float(of.get("top", 0.0)) < up + UP_H + 0.15 or float(of.w) - WALL * 2.0 - HALL < 5.0 or float(of.deep) < 3.5 + WALL * 2.0 + WELL + 0.02:
+	if float(of.get("top", 0.0)) < up + UP_H + 0.15:
 		return 0.0
-	return up
+	if String(of.use) == "apartments":
+		return up if float(of.w) - WALL * 2.0 - HALL >= 5.0 and float(of.deep) >= 3.5 + WALL * 2.0 + WELL + 0.02 else 0.0
+	# A shop needs a back room as long as the stairs, the safe and the back door together.
+	return up if float(of.deep) >= 8.5 and float(of.w) >= _flight(up) + FOOT * 2.0 + 3.3 else 0.0
+
+
+## How long straight stairs that go up that far are. The last step is the floor.
+static func _flight(up: float) -> float:
+	return (ceili(up / 0.19) - 1) * TREAD
+
+
+## Do places like that have a floor upstairs that belongs to them, if the building is tall enough?
+static func goes_up(use: String, name: String) -> bool:
+	return use == "apartments" or use in ["shop", "cafe", "bar", "offices"] and not kit(kind_of(use, name)).get("flat", false)
 
 
 func _make(of: Dictionary) -> Dictionary:
@@ -159,7 +180,10 @@ func _make(of: Dictionary) -> Dictionary:
 		_out.loot = _reached(door * _m)
 	_bulbs()
 	if _climb > 0.0:
-		_upstairs(int(of.seed))
+		if kind == "home":
+			_upstairs(int(of.seed))
+		else:
+			_over(int(of.seed), String(of.use), door * _m)
 	var drop := func(l: Array) -> bool: return l[3] in ["crate", "table", "files", "desk", "drawer"]
 	while _out.loot.size() > (LOOT if _climb == 0.0 else LOOT + 4) and (_out.loot as Array).any(drop):          # nobody searches forty boxes
 		var k := _r.randi() % (_out.loot as Array).size()
@@ -191,6 +215,7 @@ func _bulbs() -> void:
 	var many := mini(_low.size(), EIGHT - (_out.lights as Array).size())
 	for k in many:
 		_out.lights.append(_low[int(float(k) * _low.size() / many)])
+	_low = []
 	var bulbs: Array = []
 	for i in range((_out.lamps as Array).size() - 1, -1, -1):
 		bulbs.append(_out.boxes[_out.lamps[i]])
@@ -601,7 +626,7 @@ func _lamps(u0: float, u1: float, z0: float, z1: float, most: int) -> void:
 func _shop() -> void:
 	var left := -_w * 0.5 + WALL
 	var right := _w * 0.5 - WALL
-	var store := 2.6 if _d >= 8.5 else 0.0
+	var store := STORE if _d >= 8.5 else 0.0
 	var back := -(_d - WALL - store)
 	var behind := String(_kit.behind)
 	var bd := _size(behind).z
@@ -667,6 +692,8 @@ func _shop() -> void:
 	_out.panel = [snappedf((lane + LEAF * 0.5 + 0.22) * _m, 0.01), 1.45, back + 0.03, 0.0]
 	if store > 0.0:
 		_across(back - WALL * 0.5, left, right, [[lane, LEAF, "staff_door"]])
+		if _m < 0.0:                   # hung on the side of the wall, or it stands in the way to the stairs when it is open
+			_out.doors[-1] = ["staff_door", snappedf(-(lane - LEAF * 0.5), 0.001) - 0.01, back - WALL * 0.5, PI]
 		var stuff: Array = ["safe"] if _kit.has("till") else ["file_cabinet"]
 		stuff.append_array(_mix(["cartons", "shelf_wall", "crates", "file_cabinet"], ["workbench", "washer"], _w))
 		var keep: Array = []
@@ -676,6 +703,9 @@ func _shop() -> void:
 			if left + _size(stuff[0]).x + 0.05 > u_ - 0.72:       # that one has to fit in
 				_line([stuff.pop_front()], u_ + 0.75, right, -_d + WALL, "f")
 				keep[0][1] = u_ + 0.8 + 0.9
+		if _climb > 0.0:
+			keep.append(_steps(left, right, keep))
+			keep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		_line(stuff, left + (0.0 if _r.randf() < 0.5 or not keep.is_empty() else 1.2), right, -_d + WALL, "f", keep)
 		_lamps(left, right, back, -_d, 1)
 	elif _kit.has("till"):             # under the counter
@@ -719,17 +749,169 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 		while z - s.x > z1:
 			_put(p, at, z - s.x * 0.5, "r")
 			if seats:
-				var chair := "stool" if _out.kind == "bar" else "chair"
-				if p == "table_small":
-					_put(chair, at, z + 0.24, "b")
-					_put(chair, at, z - s.x - 0.24, "f")
-				else:
-					_put(chair, at + s.z * 0.5 + 0.2, z - s.x * 0.5, "l")
+				_seats(p, at, z - s.x * 0.5)
 			z -= step
 		if k > 0:
 			var gap := at - s.z * 0.5 - AISLE * 0.5 - spare * 0.5
 			if -FRONT - 1.8 > z1 and _out.browse.size() < 10 and p != "desk" and cols[k - 1][0] != "desk":
 				_out.browse.append({"at": [snappedf(gap * _m, 0.01), -FRONT - 1.4], "face": _face("r" if _r.randf() < 0.5 else "l"), "way": [[snappedf(gap * _m, 0.01), -0.9]]})
+
+
+## The chairs that belong to a table standing with its long side to the aisle.
+func _seats(p: String, u: float, z: float) -> void:
+	var s := _size(p)
+	var chair := "stool" if _out.kind == "bar" else "chair"
+	match p:
+		"table_small":
+			_put(chair, u, z + s.x * 0.5 + 0.24, "b")
+			_put(chair, u, z - s.x * 0.5 - 0.24, "f")
+		"desk":
+			_put(chair, u + s.z * 0.5 + 0.2, z, "l")
+		"meeting", "card_table":
+			for side: float in [-1.0, 1.0]:
+				for k: float in [-0.34, 0.34]:
+					_put(chair, u + side * (s.z * 0.5 + 0.22), z + s.x * k, "r" if side < 0.0 else "l")
+
+
+# --------------------------------------------------------------------------------------------------- upstairs from a shop
+## Straight stairs along the back wall of the back room. Returns [from, to] of that wall where nothing else can stand.
+func _steps(left: float, right: float, keep: Array) -> Array:
+	var run := _flight(_climb)
+	var back := -_d + WALL
+	var s0 := right - FOOT - run
+	if not keep.is_empty() and float(keep[0][0]) > 0.0:        # the back door is on that side
+		s0 = float(keep[0][0]) - 0.05 - FOOT - run
+	var n := ceili(_climb / 0.19)
+	var rise := _climb / n
+	var z := back + FLIGHT * 0.5
+	var iron: Array = _kits.colors.dark
+	for i in n - 1:
+		var u := s0 + (i + 0.5) * TREAD
+		var y := rise * (i + 1)
+		_box("inner", Vector3(TREAD, y - 0.04, FLIGHT), Vector3(u, (y - 0.04) * 0.5, z), _paper[0], _paper[1])
+		_box("planks", Vector3(TREAD + 0.02, 0.04, FLIGHT + 0.03), Vector3(u - 0.01, y - 0.02, z + 0.015), [0.62, 0.5, 0.38])
+		_box("paint", Vector3(0.035, 0.012, FLIGHT - 0.02), Vector3(u - TREAD * 0.5 + 0.01, y + 0.002, z), [0.5, 0.36, 0.03] if i == 0 or i == n - 2 else iron)
+		_out.solids.append([[TREAD, y, FLIGHT], [snappedf(u * _m, 0.001), y * 0.5, z]])
+		_rail(Vector3(u, y, back + FLIGHT - 0.03), TREAD, true, i % 4 == 1)
+	_box("inner", Vector3(0.04, _climb - rise, FLIGHT), Vector3(s0 + run + 0.02, (_climb - rise) * 0.5, z), _paper[0], _paper[1], true)
+	_halls = {"hole": [s0, s0 + run, back + FLIGHT, back], "s0": s0, "s1": s0 + run}
+	return [s0 - FOOT, s0 + run + 0.05]
+
+
+## A bit of iron rail `long` m along u, or along z.
+func _rail(at: Vector3, long: float, along_u: bool, post: bool) -> void:
+	var iron: Array = _kits.colors.dark
+	var bar := Vector3(long, 0.045, 0.045) if along_u else Vector3(0.045, 0.045, long)
+	_box("paint", bar, at + Vector3.UP * 0.96, iron)
+	_box("paint", bar * Vector3(1, 0.6, 1), at + Vector3.UP * 0.5, iron)
+	if post:
+		_box("paint", Vector3(0.04, 0.96, 0.04), at + Vector3.UP * 0.48, iron)
+	_out.solids.append([[bar.x, 0.98, bar.z], [snappedf(at.x * _m, 0.001), at.y + 0.49, at.z]])
+
+
+## What a shop has upstairs: a passage over the back room, from it a door into every room along the front. Which rooms:
+## `over` in data/interiors/kits.json, what stands in them: `rooms`.
+func _over(seed_: int, use: String, door: float) -> void:
+	var low := _out
+	var h := _halls
+	_open_floor()
+	var left := -_w * 0.5 + WALL
+	var right := _w * 0.5 - WALL
+	var back := float(low.back_at)
+	var front := -IN - WALL
+	var s0: float = h.s0
+	var s1: float = h.s1
+	var rail := -_d + WALL + FLIGHT + 0.03
+	var posts := ceili((s1 - s0) / 1.2)
+	for k in posts:
+		_rail(Vector3(s0 + (k + 0.5) * (s1 - s0) / posts, 0.0, rail), (s1 - s0) / posts, true, true)
+	_rail(Vector3(s0 - 0.03, 0.0, rail - FLIGHT * 0.5), FLIGHT, false, true)
+	var walk := (back - WALL + rail) * 0.5     # the middle of the passage
+	var stair := -_d + WALL + FLIGHT * 0.5
+	_way = [[door, -0.9], [low.lane, -0.9], [low.lane, back + 0.6], [low.lane, back - WALL - 0.75], [s0 - 0.5, walk], [s0 - 0.5, stair], [s0, stair, 0.0], [s1, stair, _climb], [s1 + 0.5, stair, _climb], [s1 + 0.5, walk, _climb]]
+	var up_way: Array = _way.duplicate()
+	var plan: Array = _kits.over[use]
+	var n := clampi(roundi((right - left) / 5.4), 1, plan.size())
+	var wide := (right - left - WALL * (n - 1)) / n
+	var gaps: Array = []
+	var turn := _r.randi() % n             # the same rooms, but not always in that order
+	for i in n:
+		var u0 := left + (wide + WALL) * i
+		var u := u0 + wide * 0.5
+		gaps.append([u, LEAF, "room_door"])
+		_way = up_way + [[u, walk, _climb], [u, back + 0.7, _climb]]
+		_room_over(_kits.rooms[plan[(i + turn) % n]], u0, u0 + wide, front, back)
+		if i < n - 1:
+			_along(u0 + wide + WALL * 0.5, front, back, [])
+	_across(back - WALL * 0.5, left, right, gaps)
+	_line(_mix(_kits.rooms.passage.walls, [], s0 - left), left + 0.02, s0 - 0.35, -_d + WALL, "f")
+	_lamps((left + right) * 0.5 - 1.2, (left + right) * 0.5 + 1.2, back - WALL, rail, 1)
+	_out.browse.clear()                    # customers stay downstairs
+	if use != "bar":                       # no price tags on these walls
+		_out.kind = "offices"
+	_close_floor(low, seed_)
+	low.rise = up_way.map(func(p: Array) -> Array: return [snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[2]), 0.01) if p.size() > 2 else 0.0, snappedf(float(p[1]), 0.01)])
+
+
+## One of those rooms, u0 < u1, z0 (the front) > z1 (the door is in the middle of that side).
+func _room_over(row: Dictionary, u0: float, u1: float, z0: float, z1: float) -> void:
+	var sides: Array = [[], []]
+	var long := z0 - z1 - 1.0
+	var had := [0.0, 0.0]
+	var first := _r.randi() % 2
+	for p: String in row.get("set", []):
+		var k := first if float(had[first]) + _size(p).x + 0.06 <= long * (0.6 if had[1 - first] < long * 0.4 else 1.0) else 1 - first
+		sides[k].append(p)
+		had[k] += _size(p).x + 0.06
+	var deep := [0.0, 0.0]
+	for k in 2:
+		if long - float(had[k]) > 0.5:
+			sides[k].append_array(_mix(row.walls, [], long - float(had[k])))
+		for p: String in sides[k]:
+			deep[k] = maxf(deep[k], _size(p).z)
+	_line(sides[0], z1 + 0.5, z0 - 0.4, u0, "r")
+	_line(sides[1], z1 + 0.5, z0 - 0.4, u1, "l")
+	# In the middle: as many as fit with a way round each of them.
+	var a := u0 + float(deep[0]) + PASSING
+	var b := u1 - float(deep[1]) - PASSING
+	var most := int(row.get("most", 99))
+	var door_ := (u0 + u1) * 0.5           # its leaf stands open into the room: 1.2 m of it stay clear, and a way past that
+	var list: Array = row.get("middle", [])
+	var under := 0.0                       # what stands below the windows, low enough for them
+	if row.has("front"):
+		_line(_mix(row.front, [], (b - a) * 0.6), a, b, z0, "b")
+		for p: String in row.front:
+			under = maxf(under, _size(p).z)
+	var fits := list.filter(func(p: String) -> bool: return _size(p).z + float((ROUND.get(p, [0.0, 0.0, 0.0]) as Array)[0]) + float((ROUND.get(p, [0.0, 0.0, 0.0]) as Array)[1]) <= b - a)
+	if not fits.is_empty():
+		var p := _pick(fits)
+		var s := _size(p)
+		var r: Array = ROUND.get(p, [0.0, 0.0, 0.0])
+		var across := s.z + float(r[0]) + float(r[1])
+		var cols := maxi(floori((b - a + PASSING) / (across + PASSING)), 1)
+		var along := s.x + float(r[2]) * 2.0
+		var gap := float(row.get("gap", 0.9))
+		var from := z0 - 1.25 - under
+		var rows := maxi(floori((from - z1 - 2.1 + gap) / (along + gap)), 0)
+		if rows > most:                        # the desk of whoever runs the place faces the door
+			rows = most
+		for i in cols:
+			for j in rows:
+				var u := a + ((b - a) - (cols * (across + PASSING) - PASSING)) * 0.5 + i * (across + PASSING) + float(r[0]) + s.z * 0.5
+				var z := from - along * 0.5 - j * (along + gap)
+				_put(p, u, z, "r")
+				_seats(p, u, z)
+				if p == "desk" and row.get("staffed", false) and (_out.staff as Array).size() < 6:
+					var aisle := u + s.z * 0.5 + 0.6 + PASSING * 0.5
+					_staff(u + s.z * 0.5 + 0.2, z, [[door_, z1 + 1.55, _climb], [aisle, z1 + 1.55, _climb], [aisle, z, _climb]])
+	_lamps(u0, u1, z0, z1, 1)
+
+
+func _staff(u: float, z: float, on: Array) -> void:
+	var way: Array = []
+	for p: Array in _way + on:
+		way.append([snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[2]), 0.01), snappedf(float(p[1]), 0.01)] if p.size() > 2 else [snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[1]), 0.01)])
+	_out.staff.append({"at": [snappedf(u * _m, 0.01), snappedf(z, 0.01)], "face": _face("l"), "way": way})
 
 
 # ---------------------------------------------------------------------------------------------------------------- homes
@@ -879,13 +1061,30 @@ func _stairs(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	_out.lights.append([snappedf((far - side * 0.5) * _m, 0.01), half + 1.8, snappedf(zl - 0.4, 0.01)])
 
 
-## The floor above: its own living room over the first one, the same hall, the same walls to either side. Made as if it lay at 0, then lifted.
+## The floor above: its own living room over the first one, the same hall, the same walls to either side.
 func _upstairs(seed_: int) -> void:
 	var low := _out
 	var h := _halls
-	var hole: Array = h.hole
+	_open_floor()
+	var a := float(h.a)
+	var way: Array = [[h.door, -1.0], [h.hall, -a + 0.6]] + (h.way as Array)
+	_way = way + [[h.hall, -a + 0.6, _climb]]
+	var out_l := -_w * 0.5 + WALL
+	_living(out_l, -out_l, -a, h.hall, false)
+	_front_wall(h.hall, a, out_l, -out_l)
+	_extra(way + [[h.hall, -a + 0.6, _climb]])
+	_box("glow", Vector3(HALL - 0.5, 0.006, _d - a - 0.8), Vector3(h.hall, 0.008, (-a + float(h.back)) * 0.5), _pal[_r.randi_range(1, 3)])
+	_rooms(h.hall, a, h.left, h.right, h.back, h.two, h.kinds, way)
+	if _out.lights.size() < 5:
+		_lamps(float(h.hall) - 0.6, float(h.hall) + 0.6, -a, h.back, 1)
+	_close_floor(low, seed_)
+
+
+## Floor, ceiling, outer walls and windows of an upper floor. From here on everything goes into a new _out, as if it lay at 0.
+func _open_floor() -> void:
+	var hole: Array = _halls.hole
 	_h = UP_H
-	_out = {"kind": "home", "size": [_w, UP_H, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
+	_out = {"kind": _out.kind, "size": [_w, UP_H, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "staff": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
 	for r: Array in [[-_w * 0.5, _w * 0.5, 0.0, hole[2]], [-_w * 0.5, _w * 0.5, hole[3], -_d], [-_w * 0.5, hole[0], hole[2], hole[3]], [hole[1], _w * 0.5, hole[2], hole[3]]]:
 		var size := Vector3(float(r[1]) - float(r[0]), 0.0, float(r[2]) - float(r[3]))
 		if size.x < 0.02 or size.z < 0.02:
@@ -899,26 +1098,30 @@ func _upstairs(seed_: int) -> void:
 		_wall(Vector3(_w, _h, WALL), Vector3(0, _h * 0.5, -IN - WALL * 0.5 if k > 0.0 else -_d + 0.06))
 	var n := maxi(floori((_w - 1.2) / 2.3), 1)
 	var cloth: Array = _pal[_r.randi_range(1, 3)]
-	for k in n:                        # windows to the street, the curtains drawn
+	for k in n:                        # windows to the street, the curtains drawn, in a shop the blinds down
 		var u := -_w * 0.5 + (_w) * (k + 0.5) / n
+		(_halls.get_or_add("windows", []) as Array).append(u)
+		if _out.kind != "home":
+			_box("glow", Vector3(1.4, 1.5, 0.02), Vector3(u, 1.45, -IN - WALL - 0.012), [0.62, 0.66, 0.7], 0.35)
+			for j in 9:
+				_box("paint", Vector3(1.44, 0.13, 0.03), Vector3(u, 0.8 + 0.165 * j, -IN - WALL - 0.045), [0.5, 0.48, 0.42])
+			_box("paint", Vector3(1.5, 0.07, 0.07), Vector3(u, 2.22, -IN - WALL - 0.05), [0.42, 0.4, 0.36])
+			continue
 		_box("paint", Vector3(1.5, 0.05, 0.1), Vector3(u, 2.25, -IN - 0.18), [0.2, 0.15, 0.1])
 		for j in 5:
 			_box("paint", Vector3(0.27, 1.55, 0.05 + 0.03 * (j % 2)), Vector3(u - 0.54 + 0.27 * j, 1.45, -IN - 0.16 - 0.01 * (j % 2)), [float(cloth[0]) * (0.9 + 0.1 * (j % 2)), float(cloth[1]) * (0.9 + 0.1 * (j % 2)), float(cloth[2]) * (0.9 + 0.1 * (j % 2))])
-	var a := float(h.a)
-	var way: Array = [[h.door, -1.0], [h.hall, -a + 0.6]] + (h.way as Array)
-	_way = way + [[h.hall, -a + 0.6, _climb]]
-	var out_l := -_w * 0.5 + WALL
-	_living(out_l, -out_l, -a, h.hall, false)
-	_front_wall(h.hall, a, out_l, -out_l)
-	_extra(way + [[h.hall, -a + 0.6, _climb]])
-	_box("glow", Vector3(HALL - 0.5, 0.006, _d - a - 0.8), Vector3(h.hall, 0.008, (-a + float(h.back)) * 0.5), _pal[_r.randi_range(1, 3)])
-	_rooms(h.hall, a, h.left, h.right, h.back, h.two, h.kinds, way)
-	if _out.lights.size() < 5:
-		_lamps(float(h.hall) - 0.6, float(h.hall) + 0.6, -a, h.back, 1)
-	# Nothing to be put down where there is no floor.
+
+
+## It goes on top of the floor `low`.
+func _close_floor(low: Dictionary, seed_: int) -> void:
+	var hole: Array = _halls.hole
+	# Nothing to be put down where there is no floor, or hung up before a window.
+	var had := (_out.solids as Array).size()
+	for u: float in _halls.windows:
+		_out.solids.append([[1.6, 1.7, 0.3], [u * _m, 1.45, -IN - WALL - 0.1]])
 	_out.solids.append([[float(hole[1]) - float(hole[0]), 1.0, float(hole[2]) - float(hole[3])], [(float(hole[0]) + float(hole[1])) * 0.5 * _m, 0.5, (float(hole[2]) + float(hole[3])) * 0.5]])
 	Decor.add(_out, seed_ + 1, _color, _kits.goods[_kit.get("shelf_goods", "mixed")])
-	_out.solids.pop_back()
+	(_out.solids as Array).resize(had)
 	_bulbs()
 	var up := _out
 	_out = low
@@ -935,11 +1138,13 @@ func _upstairs(seed_: int) -> void:
 			b[1] = float(b[1]) + _climb
 	for d: Array in up.doors:
 		d.append(_climb)
-	for k: String in ["browse", "beds"]:
+	_out.high = up.lights
+	_out.staff = []
+	for k: String in ["browse", "beds", "staff"]:
 		for b: Dictionary in up[k]:
 			b.at = [b.at[0], _climb, b.at[1]]
 			b.floor = 1
-	for k: String in ["solids", "lamps", "lights", "loot", "doors", "browse", "beds"]:
+	for k: String in ["solids", "lamps", "loot", "doors", "browse", "beds", "staff"]:
 		(_out[k] as Array).append_array(up[k])
 
 

@@ -27,7 +27,7 @@ var _beep: AudioStreamPlayer3D
 var _bark: AudioStreamPlayer3D
 var _wail: AudioStreamWAV
 var _time := 0.0
-var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps}
+var _shown: Dictionary = {}        # Room -> {node, bulbs, lamps, upper, high (the lamps up there)}
 var _jobs: Dictionary = {}         # Room -> [task, box]
 var _since := 0.0
 
@@ -138,14 +138,17 @@ func _process(delta: float) -> void:
 			var box: Dictionary = _jobs[r][1]
 			_jobs.erase(r)
 			var n := Node3D.new()
+			var up: MeshInstance3D = null
 			n.add_child(_mesh(box.room))
 			if not (box.upper as Array).is_empty():      # apart: a mesh takes only so many lamps
-				n.add_child(_mesh(box.upper))
+				up = _mesh(box.upper)
+				up.visible = false
+				n.add_child(up)
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
 			add_child(n)
-			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": []}
+			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "upper": up, "high": []}
 			_stand(r)
 			break                      # one a frame
 	_time += delta
@@ -162,7 +165,7 @@ func _process(delta: float) -> void:
 static func _off(r: Rooms.Room, eye: Vector3) -> float:
 	var p := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
 	var size: Array = r.row.size
-	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(size[1])), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
+	var o := Vector3(maxf(absf(p.x) - float(size[0]) * 0.5, 0.0), maxf(maxf(-p.y, p.y - float(r.row.get("top", size[1]))), 0.0), maxf(maxf(p.z, -p.z - float(size[2])), 0.0))
 	return o.length()
 
 
@@ -174,6 +177,8 @@ func _light() -> void:
 	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
 	var close: Array = []
 	for r: Rooms.Room in _shown:
+		if _shown[r].upper != null:    # behind curtains: there is nothing of it to be seen from outside
+			(_shown[r].upper as Node3D).visible = _in(r, eye)
 		var on := inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
 		var d := _off(r, eye)
@@ -185,24 +190,44 @@ func _light() -> void:
 		keep[close[k][1]] = true
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
-		if keep.has(r) and (here.lamps as Array).is_empty():
-			var dim := bool(r.row.get("dim", false))
-			for p: Array in r.row.lights:
-				var l := OmniLight3D.new()
-				l.position = Vector3(p[0], p[1], p[2])
-				var low := p.size() > 3      # over one table
-				l.omni_range = float(p[3]) if low else 9.0
-				l.omni_attenuation = 0.9
-				l.light_energy = 2.6 if low else 1.9 if dim else 2.4
-				l.light_color = Color(1.0, 0.8, 0.58) if dim else Color(1.0, 0.94, 0.84)
-				l.light_specular = 0.1
-				l.shadow_enabled = false
-				(here.node as Node).add_child(l)
-				(here.lamps as Array).append(l)
-		elif not keep.has(r) and not (here.lamps as Array).is_empty():
-			for l: Node in here.lamps:
-				l.queue_free()
-			(here.lamps as Array).clear()
+		_lamps(r, here.lamps, r.row.lights, keep.has(r))
+		if r.row.has("high"):          # up there they only matter to whoever is on the stairs or past them
+			_lamps(r, here.high, r.row.high, keep.has(r) and _in(r, eye) and eye.y - r.at.y > 2.2)
+
+
+## Is that upstairs somewhere where we aren't inside?
+func hides(at: Vector3) -> bool:
+	for r: Rooms.Room in _shown:
+		var here: Dictionary = _shown[r]
+		if here.upper != null and not (here.upper as Node3D).visible and at.y - r.at.y > float(r.row.size[1]) and at.distance_squared_to(r.at) < 800.0 and r.holds(at):
+			return true
+	return false
+
+
+static func _in(r: Rooms.Room, eye: Vector3) -> bool:
+	var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
+	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -float(r.row.size[2]) - 0.5 and l.y > -1.0 and l.y < float(r.row.top) + 0.5
+
+
+func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:
+	if on and there.is_empty():
+		var dim := bool(r.row.get("dim", false))
+		for p: Array in places:
+			var l := OmniLight3D.new()
+			l.position = Vector3(p[0], p[1], p[2])
+			var low := p.size() > 3      # over one table
+			l.omni_range = float(p[3]) if low else 9.0
+			l.omni_attenuation = 0.9
+			l.light_energy = 2.6 if low else 1.9 if dim else 2.4
+			l.light_color = Color(1.0, 0.8, 0.58) if dim else Color(1.0, 0.94, 0.84)
+			l.light_specular = 0.1
+			l.shadow_enabled = false
+			(_shown[r].node as Node).add_child(l)
+			there.append(l)
+	elif not on:
+		for l: Node in there:
+			l.queue_free()
+		there.clear()
 
 
 ## Its alarm and its dog.
