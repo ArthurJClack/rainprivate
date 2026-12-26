@@ -16,11 +16,9 @@ uniform float dye = 0.0;                 // red, from a pack between stolen bill
 uniform vec2 wounds[7];                  // by zone: how bad 0 .. 1, how high up they are, m in the rest pose
 varying vec2 hurt;
 varying float high;
-varying vec3 rest;
 varying flat float pat;
 
 void vertex() {
-	rest = VERTEX;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	pat = UV2.x;
 	hurt = wounds[clamp(int(UV2.y * 0.5), 0, 6)];
@@ -67,7 +65,7 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	if (pat > 0.5) c = pattern(c, UV, cloth);
 	float weave = cloth * fade(d, 0.8, 3.0);
-	float folds = vnoise(rest.xy * vec2(22.0, 9.0) + rest.z * 14.0);
+	float folds = vnoise(vec2(UV.x * 22.0, high * 9.0));      // on the cloth, not in the air: VERTEX has the pose in it
 	float thread = vnoise(UV * 420.0) * 0.5 + 0.5 * step(0.5, fract((UV.x + UV.y) * 160.0));
 	c *= (0.82 + 0.30 * mix(0.5, folds, cloth)) * mix(1.0, 0.8 + 0.4 * thread, weave * 0.6);
 	// Black cloth is a dark gray, and the nap of it catches light along the edges: without both, people in black are holes.
@@ -82,7 +80,7 @@ void fragment() {
 	}
 	if (dye > 0.01) {                    // a cloud of it: from the chest out, thick in the middle, dust and drops at the edge
 		float cloud = vnoise(UV * 6.0 + 2.0) * 0.45 + vnoise(UV * 31.0) * 0.35 + vnoise(UV * 160.0) * 0.2;
-		float near = 1.0 - smoothstep(0.15, 0.95, abs(rest.y - 1.12));
+		float near = 1.0 - smoothstep(0.15, 0.95, abs(high - 1.12));
 		c = mix(c, vec3(0.42, 0.006, 0.075) * (0.7 + 0.5 * cloud), smoothstep(1.05 - dye * (0.45 + 0.45 * near), 1.22 - dye * (0.45 + 0.45 * near), cloud + 0.25 * near) * 0.95);
 	}
 	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
@@ -105,7 +103,7 @@ void fragment() {
 	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp - 0.4 * fresh;
 	SPECULAR = 0.25;
 	if (cloth < 0.6 && air.w > 0.02 && d < 9.0) {      // skin, leather and rubber: it runs off and leaves a shine
-		vec2 water = running(rest.xy * 2.5 + rest.z, TIME, air.w);
+		vec2 water = running(vec2(UV.x, high) * 2.5, TIME, air.w);
 		float slick = smoothstep(0.05, 0.5, air.w) * open_sky(wp, CAMERA_POSITION_WORLD, air.xy) * (1.0 - cloth) * fade(d, 5.0, 9.0);
 		ROUGHNESS = mix(ROUGHNESS, 0.26 - 0.14 * water.y, slick * (0.6 + 0.4 * water.x));
 		SPECULAR = mix(SPECULAR, 0.42, slick);

@@ -228,6 +228,7 @@ void fragment() {
 		// cracks: thin lines where a warped noise crosses its middle
 		float cr = vnoise(UV * 0.9 + vnoise(UV * 2.6) * 1.4);
 		float crack = slabs ? 0.0 : (1.0 - smoothstep(0.0, 0.018 + px * 0.25, abs(cr - 0.5))) * near;
+		crack *= smoothstep(0.42, 0.62, vnoise(UV * 0.55 + 23.0));      // pieces of it: whole, they are loops nobody has seen in a street
 		c = mix(c, c * 0.35, crack * (0.25 + 0.75 * age) * (built.r < 0.5 ? 0.35 : 1.0));
 		if (even < 0.5) {
 			float worn = look < 0.5 || look > 3.5 ? 0.3 : (look < 1.5 ? 0.6 : 1.0);
@@ -347,10 +348,12 @@ void fragment() {
 		float out_ = dot(r.xz, to_right);
 		float far = (half_w + 4.0 - x * sign(out_)) / max(abs(out_), 0.02);
 		float at = s + far * dot(r.xz, to_far);
+		// One roof runs into the next: a step between two houses would stand in the street as a hard edge.
 		float house = floor(at / 13.0);
-		float tall = 6.5 + 9.0 * h21(vec2(house, sign(out_) + 5.0 + floor(built.b * 97.0)));
+		float row = sign(out_) + 5.0 + floor(built.b * 97.0);
+		float tall = 8.0 + 5.0 * mix(h21(vec2(house, row)), h21(vec2(house + 1.0, row)), smoothstep(0.15, 0.85, fract(at / 13.0)));
 		float up = r.y * far;
-		SPECULAR *= 1.0 - mix(0.55, 0.62, puddle) * smoothstep(tall + 0.5 + far * 0.04, tall - 0.5 - far * 0.04, up) * fade(far, 30.0, 90.0);
+		SPECULAR *= 1.0 - mix(0.55, 0.62, puddle) * smoothstep(tall + 1.0 + far * 0.10, tall - 1.0 - far * 0.10, up) * fade(far, 15.0, 70.0);
 	}
 	EMISSION = lamp_mirror(here, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, mix(m.bump * 0.05, rings * 0.05, puddle), falling);
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);

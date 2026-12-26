@@ -77,9 +77,9 @@ func _trunk(k: float, pad: float, hem: float, rolls: bool) -> Array:
 	if hem < 0.86:                     # the skirt of a coat goes with both legs
 		for y: float in [hem, lerpf(hem, 0.9, 0.5), 0.88]:
 			var low := (0.95 - y) / 0.45
-			out.append([Vector3(0, y, 0), 0.176 * k * _hips + g + 0.040 * low, 0.124 * k + g + 0.034 * low, B.HIPS, -1, 0.55 * clampf(low, 0.0, 1.0)])
+			out.append([Vector3(0, y, 0), 0.176 * k * _hips + g + 0.040 * low, 0.124 * k + g + 0.034 * low, B.HIPS, -1, 0.92 * clampf(low * 1.6, 0.0, 1.0)])
 	else:
-		out.append([Vector3(0, hem, 0), 0.176 * k * _hips + g, 0.126 * k * lerpf(1.0, _belly, 0.4) + g, B.HIPS, B.SPINE, 0.2])
+		out.append([Vector3(0, hem, 0), 0.176 * k * _hips + g, 0.126 * k * lerpf(1.0, _belly, 0.4) + g, B.HIPS, -1, 0.35])
 	var round_ := maxf(_belly - 1.0, 0.0)      # a belly hangs in front
 	out.append_array([[Vector3(0, maxf(0.985, hem + 0.01), -0.05 * round_), 0.171 * k * _hips + g, 0.121 * k * lerpf(1.0, _belly, 0.7) + g, B.SPINE, B.HIPS, 0.5],
 		[Vector3(0, 1.13, -0.11 * round_), 0.166 * k * lerpf(1.0, _belly, 0.6) + g, 0.116 * k * _belly + g, B.SPINE, B.CHEST, 0.3],
@@ -101,17 +101,17 @@ func _trunk(k: float, pad: float, hem: float, rolls: bool) -> Array:
 
 
 ## A strip down the front, a hair outside of `rings`: what an open jacket shows. vee: narrower the lower, only above the belt.
-func _front(rings: Array, c: Color, vee: bool) -> void:
+func _front(rings: Array, c: Color, vee: bool, low: float = 0.0, top: float = 1.5) -> void:
 	var base := _v.size()
 	var n := 0
 	for r: Array in rings:
 		var y := (r[0] as Vector3).y
-		if vee and y < 1.1 or y > 1.5:
+		if vee and y < 1.1 or y > top + 0.001 or y < low - 0.001:
 			continue
 		var w := 0.05 if not vee else lerpf(0.004, 0.062, clampf((y - 1.1) / 0.36, 0.0, 1.0))
 		for x: float in [-w, 0.0, w]:
 			var z := -(float(r[2]) + 0.0035) * sqrt(maxf(1.0 - pow(x / float(r[1]), 2.0), 0.0))
-			_vertex(Vector3(x, y, (r[0] as Vector3).z + z), Vector3(x * 3.0, 0, -1).normalized(), c, Vector2(x + 0.5, y), r[3], maxi(int(r[4]), 0), float(r[5]) if int(r[4]) >= 0 else 0.0)
+			_vertex(Vector3(x, y, (r[0] as Vector3).z + z), Vector3(x * 3.0, 0, -1).normalized(), c, Vector2(x + 0.5, y), r[3], int(r[4]) if int(r[4]) >= 0 else (B.THIGH_L if x < 0.0 else B.THIGH_R), float(r[5]) * (1.0 if int(r[4]) >= 0 else smoothstep(0.0, 0.35, absf(x) / float(r[1]))))
 		n += 1
 	for r in n - 1:
 		for i in 2:
@@ -140,8 +140,8 @@ func _dark(c: Color) -> Color:
 func _sleeve(x: float, arm: int, pad: float, long: bool, c: Color, cuff: Color) -> void:
 	var g := pad
 	var rings := [
-		[Vector3(x * 0.135, 1.478, 0.004), 0.012, 0.03, B.CHEST, arm, 0.2, c], [Vector3(x * 0.158, 1.468, 0.002), 0.036 + g * 0.5, 0.052 + g * 0.5, B.CHEST, arm, 0.4, c],
-		[Vector3(x * 0.18, 1.438, 0), 0.052 + g, 0.064 + g, arm, B.CHEST, 0.35, c], [Vector3(x * 0.198, 1.38, 0), 0.058 + g, 0.066 + g, arm, arm, 0.0, c]]
+		[Vector3(x * 0.140, 1.468, 0.005), 0.012, 0.03, B.CHEST, arm, 0.2, c], [Vector3(x * 0.160, 1.456, 0.003), 0.034 + g * 0.5, 0.052 + g * 0.5, B.CHEST, arm, 0.4, c],
+		[Vector3(x * 0.181, 1.426, 0), 0.049 + g, 0.063 + g, arm, B.CHEST, 0.35, c], [Vector3(x * 0.198, 1.38, 0), 0.058 + g, 0.066 + g, arm, arm, 0.0, c]]
 	if long:
 		rings.append_array([[Vector3(x * 0.2, 1.2, 0), 0.049 + g, 0.053 + g, arm, arm + 1, 0.15, c],
 			[Vector3(x * 0.2, 1.14, 0), 0.047 + g, 0.051 + g, arm, arm + 1, 0.5, c], [Vector3(x * 0.2, 1.08, 0), 0.046 + g, 0.05 + g, arm + 1, arm, 0.15, c],
@@ -182,7 +182,7 @@ func _build(o: Dictionary) -> ArrayMesh:
 		var body := _with(rings, c)
 		if bool(cut.get("band", false)):
 			body = _with([[Vector3(0, float(cut.hem) + 0.045, 0), 0.172 * k * _hips + float(cut.pad), 0.122 * k * lerpf(1.0, _belly, 0.5) + float(cut.pad), B.HIPS, B.SPINE, 0.4]], _dark(c)) + body.slice(1)
-			body.push_front(_with([[Vector3(0, float(cut.hem), 0), 0.176 * k * _hips + float(cut.pad), 0.126 * k * lerpf(1.0, _belly, 0.4) + float(cut.pad), B.HIPS, B.SPINE, 0.2]], _dark(c))[0])
+			body.push_front(_with([[Vector3(0, float(cut.hem), 0), 0.176 * k * _hips + float(cut.pad), 0.126 * k * lerpf(1.0, _belly, 0.4) + float(cut.pad), B.HIPS, -1, 0.35]], _dark(c))[0])
 		var inside := _with([[rings[0][0] + Vector3(0, 0.03 if skirt else 0.0, 0), float(rings[0][1]) - 0.03, float(rings[0][2]) - 0.03, B.HIPS, rings[0][4], rings[0][5]]], _dark(c))
 		var collar := float(cut.get("collar", 0.0))
 		var neck := [[Vector3(0, 1.512, 0.012), 0.070, 0.070, B.CHEST, B.NECK, 0.4, _dark(c)], [Vector3(0, 1.500, 0.012), 0.056, 0.058, B.CHEST, B.NECK, 0.4, _dark(c)]]
@@ -191,7 +191,10 @@ func _build(o: Dictionary) -> ArrayMesh:
 		_tube(inside + body + neck)
 		if on.size() > 1 and (bool(t[3]) or bool(cut.get("vee", false))):
 			_pat = on[-2][2]
-			_front(rings, on[-2][1], bool(cut.get("vee", false)))
+			_front(rings, on[-2][1], bool(cut.get("vee", false)), 0.88)
+			if skirt:                      # what is under it ends at the belt
+				_pat = 0
+				_front(rings, seat, false, 0.0, 0.88)
 		if bool(cut.get("hood", false)):
 			_pat = 0
 			_tube(_with([[Vector3(0, 1.40, 0.10), 0.03, 0.012, B.CHEST, B.CHEST, 0.0], [Vector3(0, 1.45, 0.095), 0.088, 0.038, B.CHEST, B.CHEST, 0.0],

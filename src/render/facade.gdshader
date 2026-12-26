@@ -8,6 +8,7 @@ shader_type spatial;
 #include "res://src/render/drops.gdshaderinc"
 #include "res://src/render/rain_glass.gdshaderinc"
 #include "res://src/render/window_rooms.gdshaderinc"
+#include "res://src/render/siding.gdshaderinc"
 
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
@@ -158,6 +159,9 @@ void fragment() {
 
 	// Which material: siding, brick, concrete, metal, logs, shop fronts are plaster, roofs are shingles.
 	Mat m = with_grain(mat_at(style, UV + vec2(floor(info.y) * 0.75, 0.0)), style, UV, d);
+	if (style < 0.5) {
+		m = siding(m, UV, info.y, d);
+	}
 	c *= m.color * (style > 5.5 ? 2.6 : 1.4);
 	rough = m.rough;
 	spec = style > 2.5 && style < 3.5 ? 0.45 : 0.25;

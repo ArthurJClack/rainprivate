@@ -20,6 +20,8 @@ two ends out of sight, so traffic (1.6) can circulate.
 front door or a ladder; read it through `src/actors/spots.gd`. The corner store has a real inside
 (docs/systems/holdup.md, `places.rooms`); the other interiors are package 2.6: until then their door is only a place.
 
+Wooden houses (style 0) are dressed by `src/render/siding.gdshaderinc`: the seed picks laps, cedar shingles, boards with battens or old peeling boards, and how well it is kept. Pictures `around_siding`, `around_shingles`.
+
 Materials: `facade` (walls), `paint` (solid metal, signs, frames), `glow` (the same shader, but nothing bumps into it), `pool` (lamplight on the
 ground, night only, no real lights). `UV2.y >= 1` on paint or glow makes a shop window with a room worked out behind the glass.
 
