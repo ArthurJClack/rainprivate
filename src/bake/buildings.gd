@@ -501,18 +501,20 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 			var out := half if k % 2 == 0 else w
 			if float(s.pitch) == 0.0:
 				var turn := Basis(Vector3.UP.cross(d), Vector3.UP, d)
-				_parapet(mid + d * out + Vector3.UP * h, d, along, tint.darkened(0.1), seed_v, wall)
+				_parapet(mid + d * out + Vector3.UP * h, d, along, tint.darkened(0.1), seed_v, wall, half if k % 2 == 1 else w)
 
 
 ## What stands up around a flat roof: outside, inside and the metal over it, which src/render/facade.gdshader draws.
-func _parapet(at: Vector3, d: Vector3, along: float, tint: Color, seed_v: float, wall: String) -> void:
+## outside: half of what one sees from the street, which goes round the corner even where the rest makes room for the next side.
+func _parapet(at: Vector3, d: Vector3, along: float, tint: Color, seed_v: float, wall: String, outside: float) -> void:
 	const DEEP := 0.3
 	var right := Vector3.UP.cross(d)
 	var up := Vector3.UP * PARAPET
 	var info := Vector2(float(WALL[wall]), seed_v)
 	for k in 3:
-		var a := at + right * -along
-		var b := at + right * along
+		var long := outside if k == 0 else along
+		var a := at + right * -long
+		var b := at + right * long
 		var p: Array[Vector3] = [a, a + up, b + up, b]
 		var y0 := 0.0
 		var y1 := PARAPET
@@ -521,7 +523,7 @@ func _parapet(at: Vector3, d: Vector3, along: float, tint: Color, seed_v: float,
 		elif k == 2:
 			p = [a + up, a + up - d * DEEP, b + up - d * DEEP, b + up]
 			y0 = PARAPET - 0.02
-		_m.quad(&"facade", C.ALWAYS, p, [Vector2(-along, y0), Vector2(-along, y1), Vector2(along, y1), Vector2(along, y0)] as Array[Vector2], Color(tint, PARAPET_IN if k == 1 else PARAPET_OUT), info)
+		_m.quad(&"facade", C.ALWAYS, p, [Vector2(-long, y0), Vector2(-long, y1), Vector2(long, y1), Vector2(long, y0)] as Array[Vector2], Color(tint, PARAPET_IN if k == 1 else PARAPET_OUT), info)
 
 
 ## A flat one. What the numbers mean: src/render/roof.gdshader.
