@@ -14,6 +14,7 @@ var _fenders: MeshInstance3D = null
 var _bilge: MeshInstance3D           # the water that stands in it
 var _rods: Rods = null
 var _turn_ := 0.0
+var _tilt := 0.0                       # rad the engines are up: on a trailer they would scrape
 var _spin := 0.0
 
 
@@ -111,13 +112,14 @@ func update(delta: float, eye: Vector3, _doors_: PackedFloat32Array, night: bool
 	_beam(on if not b.oars() else 0)
 	if _rods != null:
 		_rods.update(delta, b, row.npc, Vector2(row.vel.x, row.vel.z).length(), eye, time)
+	_tilt = move_toward(_tilt, 0.85 if row.pulled != null and row.pulled.t > 0.6 else 0.0, delta * 0.7)
 	_turn_ = lerpf(_turn_, clampf(car.steer_input, -1.0, 1.0), 1.0 - exp(-9.0 * delta))
 	if not _motors.is_empty():
 		_spin = fposmod(_spin + b.screw * 55.0 * delta, TAU)
 		var kick := 0.02 * absf(b.screw)      # it digs in and pushes itself up a little
 		var hum := sin(time * 71.0) * 0.004 if flags & F.RUNNING else 0.0
 		for i in _motors.size():
-			_motors[i].basis = Basis(Vector3.UP, _turn_ * Boat.TURN) * Basis(Vector3.RIGHT, -0.03 - kick + hum)
+			_motors[i].basis = Basis(Vector3.UP, _turn_ * Boat.TURN) * Basis(Vector3.RIGHT, -0.03 - kick + hum - _tilt)
 			_props[i].basis = Basis(Vector3.BACK, _spin * (1.0 if i % 2 == 0 else -1.0))
 	for i in _oars.size():
 		_oars[i].transform = oar(i)

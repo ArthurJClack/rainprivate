@@ -234,6 +234,9 @@ func _open() -> void:
 	if not bool(st.props.get("boats", false)):
 		st.props["boats"] = true
 		_moor_boats()
+	if not bool(st.props.get("slips", false)):
+		st.props["slips"] = true
+		_leave_slips()
 
 
 func _park() -> void:
@@ -325,6 +328,21 @@ func _moor_boats() -> void:
 		for n in int(Models.row(id).boat.stands) - lie.filter(func(r: Row) -> bool: return r.model == id).size():
 			if not free.is_empty():
 				moor(id, free.pop_at(rng.randi() % free.size()), rng)
+
+
+## Beside every ramp two trailers for boats, a short one with a boat on it and a long one. Somebody's afternoon.
+func _leave_slips() -> void:
+	var rng := Game.state.rng.stream("boats")
+	for p: Dictionary in players.spots.data.get("ramps", []):
+		var y := float(p.high)
+		var a := add("slipway", rng.randi() % 16, Vector3(-223.8, y, float(p.z) + 12.0), 0.0)
+		add("longslip", rng.randi() % 16, Vector3(-228.6, y, float(p.z) + 14.5), 0.0)
+		var b := add("mudhen", rng.randi() % 16, a.at, 0.0)
+		b.sec = Lock.COLD | Lock.TRIED
+		var l := Towing.Link.new()
+		l.what = b.id
+		towing.seat_on(l, a, b)
+		towing.link(l)
 
 
 ## Host: a boat in that berth. A motor wants a key, or wires; oars are oars.

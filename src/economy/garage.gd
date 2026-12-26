@@ -138,7 +138,7 @@ func brought(peer: int) -> Cars.Row:
 	var least := float(table.place.reach)
 	var at := place()
 	for r: Cars.Row in cars.near_:
-		if r.trip != null or r.npc or Models.trailer(r.model) or Models.boat(r.model) or not _came_with(r) or r.vel.length() > 0.8 or r.theft.get("mine", Wallet.key_of(peer)) != Wallet.key_of(peer) or Models.row(r.model).shape.has("police") or loads.closed.has(r.id) or _down.has(r):
+		if r.trip != null or r.npc or Models.trailer(r.model) or Models.boat(r.model) and r.pulled == null or not _came_with(r) or r.vel.length() > 0.8 or r.theft.get("mine", Wallet.key_of(peer)) != Wallet.key_of(peer) or Models.row(r.model).shape.has("police") or loads.closed.has(r.id) or _down.has(r):
 			continue
 		var d := r.at.distance_to(at)
 		if _towed(r) and d < float(table.place.reach):
@@ -379,7 +379,7 @@ func _take_away(r: Cars.Row) -> void:
 	if r.decked != 0:
 		cars.towing.cut(r.decked)
 	if r.pulled != null:
-		if r.pulled.kind == Cars.Towing.DECK and not Models.bike(r.model) and cars.towing.clear_behind(r):
+		if r.pulled.kind == Cars.Towing.DECK and not Models.bare(r.model) and cars.towing.clear_behind(r):
 			cars.towing.lower(r.id)    # down the ramp first
 			r.theft.erase("mine")
 			r.used = -1.0

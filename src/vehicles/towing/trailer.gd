@@ -58,7 +58,7 @@ func _hull() -> void:
 		made.append(what)
 		return cs
 	var long := z1 - z0
-	add.call(Vector3(wide * 0.8, 0.14, long * 0.96), Vector3(0, floor_ - 0.07, (z0 + z1) * 0.5), "sheet_metal")
+	add.call(Vector3(wide * (0.8 if not row.shape.has("cradle") else 0.5), 0.14, long * 0.96), Vector3(0, floor_ - 0.07, (z0 + z1) * 0.5), "sheet_metal")
 	if row.shape.has("cargo"):
 		add.call(Vector3(wide * 0.86, wall, long), Vector3(0, floor_ + wall * 0.5, (z0 + z1) * 0.5), "sheet_metal")
 	elif wall > 0.0:
