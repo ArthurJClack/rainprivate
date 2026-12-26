@@ -99,7 +99,7 @@ func update(delta: float, eye: Vector3) -> void:
 			continue
 		if not _on.has(peer):
 			_on[peer] = _new()
-		_one(_on[peer], who, fishing.seen[peer], delta, eye)
+		_one(peer, _on[peer], who, fishing.seen[peer], delta, eye)
 	Cost.end(&"fishing_view", t0)
 
 
@@ -118,6 +118,7 @@ func _new() -> Shown:
 	s.line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.line.extra_cull_margin = 40.0
 	s.fish = _mesh(null, plain)
+	s.fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # so thin, it would only shade itself
 	s.click = AudioStreamPlayer3D.new()
 	s.click.stream = _ratchet
 	s.click.unit_size = 2.5
@@ -135,7 +136,7 @@ func _mesh(m: Mesh, mat: Material) -> MeshInstance3D:
 
 
 ## x: what src/world/fishing.gd shares of it.
-func _one(s: Shown, who: Person, x: Array, delta: float, eye: Vector3) -> void:
+func _one(peer: int, s: Shown, who: Person, x: Array, delta: float, eye: Vector3) -> void:
 	var state := int(x[2])
 	var to := Vector3(x[0], 0.0, x[1])
 	s.at = to if s.at == Vector3.INF else s.at.lerp(to, 1.0 - exp(-9.0 * delta))
@@ -151,6 +152,8 @@ func _one(s: Shown, who: Person, x: Array, delta: float, eye: Vector3) -> void:
 		lift = 0.95 + 0.06 * sin(_time * 9.0) * float(x[3])
 	elif state == Fishing.S.UP:
 		lift = 1.12
+	if peer == Net.my_peer() and bool(people.first.get("first", false)):      # low enough to have it in view
+		lift *= 0.62
 	var way := (flat * cos(lift) + Vector3.UP * sin(lift)).normalized()
 	var side := flat.cross(Vector3.UP).normalized()
 	var basis_ := Basis(side, way, side.cross(way))
@@ -179,7 +182,7 @@ func _one(s: Shown, who: Person, x: Array, delta: float, eye: Vector3) -> void:
 		s.up += delta
 		var row: Dictionary = Fishing.table.fish[s.what]
 		var big := pow(clampf(float(x[6]) / float(row.lb[1]), 0.02, 1.0), 1.0 / 3.0)
-		end = tip + Vector3.DOWN * lerpf(1.5, 0.75, smoothstep(0.0, 0.7, s.up))
+		end = tip + Vector3.DOWN * lerpf(2.3, 1.35, smoothstep(0.0, 0.7, s.up))
 		var flap := sin(_time * 21.0) * 0.35 * exp(-s.up * 0.9) if float(row.price) > 0.0 else 0.0
 		s.fish.transform = Transform3D(Basis(Vector3.UP, _time * 0.7 + flap).scaled(Vector3.ONE * big), end)
 	_string(s.line.mesh as ImmediateMesh, tip, end, 0.0 if state == Fishing.S.FIGHT or state == Fishing.S.UP else 0.16, eye)

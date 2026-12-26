@@ -26,4 +26,4 @@ buys for fishing. They lie at the floating docks. To everything that doesn't car
 
 Who else is out there, the Coastal Patrol among them: [afloat.md](afloat.md).
 
-**Not yet**: boats on trailers, buying fuel at a dock, fishing oneself.
+**Not yet**: boats on trailers, cars on boats. Gas: a pump at every dock ([carlife.md](carlife.md)). Rods: [fishing.md](fishing.md).

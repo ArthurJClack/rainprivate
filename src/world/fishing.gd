@@ -336,7 +336,7 @@ func _fight(l: Line, b: Body, dt: float, dice: RandomNumberGenerator) -> void:
 	# The float comes in with it, to and fro.
 	var at := b.at()
 	var to := Vector3(l.at.x - at.x, 0.0, l.at.z - at.z).normalized()
-	to = to.rotated(Vector3.UP, sin(l.t * 1.3) * 0.25 * pull * dt * 6.0)
+	to = to.rotated(Vector3.UP, sin(l.t * 1.3) * 0.5 * pull * dt)
 	l.at = Vector3(at.x, 0.0, at.z) + to * maxf(l.far, 1.6)
 	if l.far <= 2.0:
 		l.s = S.UP

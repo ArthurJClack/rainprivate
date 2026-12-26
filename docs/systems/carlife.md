@@ -29,3 +29,6 @@ Fuel is in the car's own state (`fuel_l`); nothing else asks how it got there.
 **Online**: the host owns `Row.life`, hoses, cables and money. Whoever drives a car pours its own fuel in (`life_fill`). What is impounded follows the name on the money, so everyone has their own.
 
 **Not yet**: the tow truck isn't seen at work, nobody stands at the counters, residents don't fill up or drive electric cars, trailers and work trucks (3.14).
+
+**At the docks**: every floating dock has a pump (`Berths.pumps`, kind `dock` in `sites`) that fills boats only, dearer than in town. It goes
+up and down with the tide. Test: `afloat` part `gas`.

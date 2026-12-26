@@ -28,3 +28,7 @@ it changes. Nothing needs a player on the host.
 **Not yet**: plates and wanted cars (2.14), hidden compartments, more suppliers and prices that move (Phase 2), dogs (4.14).
 
 A case can also be sold from under the counter of a shop of one's own: [firms.md](firms.md).
+
+**Overboard** (src/smuggling/overboard.gd): X in a boat throws the last case over the side one looks at, as long as there is somebody to
+hide it from (or one holds the wheel of choices open). It floats, drifts and can be hauled in from a boat that lies beside it. Salt water
+is bad for some goods: `soak` in data/goods.json is what it takes of their worth. Test: `afloat` parts `dump unseen haul`.

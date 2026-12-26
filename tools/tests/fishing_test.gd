@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## Fishing (docs/systems/fishing.md): the stand at the dock, a cast from the edge and from a boat, the bite, the strike, the fight
 ## and all the ways to lose one, a full cooler, more than the day's limit. `-- only <part ...>` runs just those:
-## stand cast early miss fight snap slack walk odds boat bag full limit.
+## stand cast early miss fight snap slack walk odds boat bag full limit guest.
 
 const Baker := preload("res://src/bake/baker.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -15,6 +15,7 @@ const Wallet := preload("res://src/economy/wallet.gd")
 const Days := preload("res://src/pop/days.gd")
 const Sea := preload("res://src/world/sea.gd")
 const S := Fishing.S
+const OUT := "user://tests/fishing.json"
 const HERE := Vector3(-600.0, 0.0, 330.0)
 
 var play: Node
@@ -28,7 +29,7 @@ var way := 0.0
 
 
 func _ready() -> void:
-	_go.call_deferred()
+	(_guest if OS.get_cmdline_user_args().has("joins") else _go).call_deferred()
 
 
 func _go() -> void:
@@ -55,7 +56,7 @@ func _go() -> void:
 	me.put(Vector3(-262.0, 1.3, 70.0))
 	await _until(func() -> bool: return Streamer.idle() and play.players._stands(me), 25.0)
 	await _wait(1.0)
-	for p: Array in [["stand", _stand], ["cast", _cast], ["early", _early], ["miss", _miss], ["fight", _fight], ["snap", _snap], ["slack", _slack], ["walk", _walk], ["odds", _odds], ["boat", _boat], ["bag", _bag], ["full", _full], ["limit", _limit]]:
+	for p: Array in [["stand", _stand], ["cast", _cast], ["early", _early], ["miss", _miss], ["fight", _fight], ["snap", _snap], ["slack", _slack], ["walk", _walk], ["odds", _odds], ["boat", _boat], ["bag", _bag], ["full", _full], ["limit", _limit], ["guest", _guest_sees]]:
 		if parts.is_empty() or parts.has(p[0]):
 			fishing._off(1)
 			fishing.luck = "coho"
@@ -68,13 +69,15 @@ func _go() -> void:
 
 
 func _ashore() -> void:
-	if me.mode == Body.Mode.GROUND and me.at().x > -400.0:
-		return
-	me.put(Vector3(-262.0, 1.3, 70.0))
-	for r: Cars.Row in play.cars.boats.values():
+	var out := me.mode != Body.Mode.GROUND or me.at().x < -400.0
+	if out:
+		me.put(Vector3(-262.0, 1.3, 70.0))
+	for r: Cars.Row in play.cars.boats.values():      # the last run's too: they are in the save
 		if r.at.distance_to(HERE) < 200.0:
 			r.pilot = null
 			play.cars.remove(r.id)
+	if not out:
+		return
 	await _until(func() -> bool: return Streamer.idle() and play.players._stands(me), 25.0)
 	await _wait(1.0)
 
@@ -393,3 +396,79 @@ func _limit() -> void:
 	check(Wallet.has(1) < had, "and it costs (%d)" % (had - Wallet.has(1)))
 	police.stops.mood = -1.0
 	police.amnesty()
+
+
+# --------------------------------------------------------------------------------------------------------------- two players
+func _guest_sees() -> void:
+	await _edge()
+	DirAccess.make_dir_recursive_absolute("user://tests")
+	DirAccess.remove_absolute(OUT)
+	check(Game.host() == OK, "it can be hosted")
+	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/fishing_test.tscn", "--", "joins", str(way)])
+	await _until(func() -> bool: return play.players.bodies.has(2), 25.0)
+	check(play.players.bodies.has(2), "the guest has a body here")
+	if play.players.bodies.has(2):
+		await _wait(0.5)
+		fishing._of(2).rod = true
+		fishing._tell(2)
+		(play.players.bodies[2] as Body).put(stood + Vector3(0.8, 0.05, 0.0))
+		fishing.luck = "perch"
+		Net.calls.send(&"fish_use", way, 1)
+		await _until(func() -> bool: return fishing.lines.has(2), 30.0)
+		check(fishing.lines.has(2) and fishing.lines.has(1), "two lines are out")
+		if fishing.lines.has(2):
+			var l: Fishing.Line = fishing.lines[2]
+			await _wait(1.0)
+			check(play.angling._on.size() == 2, "and drawn here")
+			l.t = 0.05
+			await _until(func() -> bool: return l.s == S.FIGHT, 4.0)
+			check(l.s == S.FIGHT, "it can strike in time from far away")
+			(fishing.lines[1] as Fishing.Line).t = 99.0
+			await _until(func() -> bool: return FileAccess.file_exists(OUT), 60.0)
+			await _wait(0.3)
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
+			check(d is Dictionary and bool(d.got) and int(d.lines) == 2 and int(d.drawn) == 2, "it got its fish and saw our line: %s" % [d])
+			check((fishing._of(2).fish as Array).size() == 1, "which is in its cooler here")
+	OS.kill(pid)
+
+
+func _guest() -> void:
+	get_tree().current_scene = null
+	Engine.max_fps = 60
+	Net.sim_lag = 0.075
+	Net.sim_loss = 0.02
+	way = float(OS.get_cmdline_user_args()[1])
+	Net.join("127.0.0.1")
+	await _until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.name == &"Play", 15.0)
+	play = get_tree().current_scene
+	cmd.yaw = way
+	play.players.read_input = func() -> Cmd: return cmd
+	me = play.players.mine()
+	fishing = play.fishing
+	await _until(func() -> bool: return bool(fishing.mine.get("rod", false)) and Streamer.running(), 25.0)
+	await _wait(2.5)
+	var out := {"got": false, "lines": 0, "drawn": 0}
+	Net.calls.send(&"fish_use", way, 1)
+	await _until(func() -> bool: return fishing.seen.has(2), 5.0)
+	await _wait(0.8)
+	out.lines = fishing.seen.size()
+	out.drawn = play.angling._on.size()
+	await _until(func() -> bool: return fishing.seen.has(2) and int(fishing.seen[2][2]) == S.BITE, 10.0)
+	await _wait(0.45)                 # as fast as anybody
+	Net.calls.send(&"fish_use", 0.0, 1)
+	var holds := [true]
+	await _until(func() -> bool:
+		if not fishing.seen.has(2):
+			return true
+		var hold := float(fishing.seen[2][3]) < 0.55
+		if hold != holds[0]:
+			holds[0] = hold
+			Net.calls.send(&"fish_reel", hold, 1)
+		return int(fishing.seen[2][2]) == S.UP, 40.0)
+	await _wait(0.3)
+	out.got = (fishing.mine.fish as Array).size() == 1
+	var f := FileAccess.open(OUT, FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	await _wait(1.0)
+	get_tree().quit()

@@ -28,6 +28,9 @@ place that moves.
   sea (`_sea` in data/police/window.json and lines.json).
 - **Chases**: alongside, from heat 3 on they lean on the boat and shoot. The Shearwater does 29 m/s: a Kittiwake doesn't get away from it, a Nocturne does.
   A boat that has stopped, or a swimmer, is caught without anybody leaving their boat.
+- **Cases in the water** (src/smuggling/overboard.gd): what goes over the side while they can see it is a crime of its own: no more
+  questions, a chase, and they stop to hook the case out if nothing better is ahead. Unseen, nobody knows whose it was.
+- **Fish**: more than the day's six and they want a look (`catch`), keep them all and write a ticket.
 - **Ashore**: they wait off the docks and tell the city, whose cars never follow anybody into the water.
 - Their boat can be taken. They mind.
 
@@ -35,4 +38,4 @@ place that moves.
 `afloat` (its parts are listed on top; three lanes of a few parts each are quicker than all in a row). Pictures: `afloat.tscn`.
 
 ## Not yet
-Cases thrown overboard, moorings of their own, boats that tow others.
+Moorings of their own, boats that tow others.
