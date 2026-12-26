@@ -33,7 +33,7 @@ const NEAR := 140.0                # m from a player within which officers get o
 const WATCH := 6                   # ticks between two looks of the same pair of eyes
 const FAR := 75.0                  # m from everyone where nobody misses a body
 const LET_GO := 15                 # steps without a hand on them before cuffs count for nothing
-const JAIL := 3.0                  # s between the cuffs and the station's door
+const JAIL := 5.0                  # s between the cuffs and the station's door: BUSTED, then dark (src/ui/busted.gd)
 const Clothes := preload("res://src/clothing/clothes.gd")
 const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
@@ -51,7 +51,7 @@ signal heard(who: String, text: String)      # any machine: over the radio, for 
 signal lost_one(id: int, at: Vector3, force: Force)      # host: an officer is dead
 signal searched(id: int, guns: Array, level: int)      # host: what was on somebody they have just arrested
 signal freed(id: int)              # host: out of the station
-signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, down, lost
+signal noted(what: String, sum: int)      # any machine: something happened to our own player: arrested, out (of the station), down, lost
 
 class Unit:
 	var id := 0                    # the car
@@ -701,20 +701,38 @@ func _arrest(id: int, b: Body, f: Force) -> void:
 		for r: Cars.Row in cars.near_:
 			if c != null and loads.manifest.has(r.id) and r.at.distance_to(b.at()) < 30.0 and c.car == {"model": r.model, "color": r.color}:
 				stops.seize(r.id)
+	if combat.wounds.has(id):
+		var w: Combat.Wounds = combat.wounds[id]
+		w.mend()
+		w.safe = true
 	b.fall(Vector3.ZERO, JAIL + 1.0)
 	_jail[id] = JAIL
 	_out_of[id] = f.n
 	_note(id, "arrested", sum)
-	_gone(id, f)
+	_clean(id)
 
 
-## Out of every case: caught, down, or left the game. by: who caught them; the others keep what they have on file.
-func _gone(id: int, by: Force = null) -> void:
+## Caught is caught: no agency wants anything from them any more, not for what it has on file either.
+func _clean(id: int) -> void:
+	_gone(id)
+	var looks := Minds.worn(id).duplicate()
+	looks.face = int(Clothes.look(id).says.face)      # a mask comes off in there
+	for c in cases():
+		if c.suspects.is_empty() and Book.fits(c.desc, c.car, looks, {}) >= Book.FIT:
+			c.why = "caught"
+			_end(c, false)
+	for f in forces:
+		f.book.absolve(looks)
+	_tell_heat()
+
+
+## Out of every case: caught, down, or left the game.
+func _gone(id: int) -> void:
 	_cuff.erase(id)
 	for c in cases():
 		if c.suspects.erase(id) and c.suspects.is_empty():
 			c.why = "caught"
-			_end(c, by != null and c.force != by.n)
+			_end(c, false)
 	_tell_heat()
 
 
@@ -969,6 +987,8 @@ func _wanted(_from: int, b: PackedByteArray) -> void:
 
 ## The door of the station closes behind them.
 func _let_out(id: int) -> void:
+	if combat.wounds.has(id):
+		(combat.wounds[id] as Combat.Wounds).safe = false
 	var b := _body(id)
 	if b == null:
 		return
@@ -980,9 +1000,11 @@ func _let_out(id: int) -> void:
 		f = forces[0]
 	_out_of.erase(id)
 	b.put((f.door if f.door != Vector3.INF else b.at()) + Vector3.UP * 0.1)
-	b.yaw = f.door_yaw
+	b.yaw = wrapf(f.door_yaw + PI, -PI, PI)      # with the door behind them
 	if combat.wounds.has(id):
 		(combat.wounds[id] as Combat.Wounds).mend()
+	_clean(id)                         # whoever called it in while they were inside is too late
+	_note(id, "out", roundi(rad_to_deg(b.yaw)))      # which way they look then
 	freed.emit(id)
 
 
