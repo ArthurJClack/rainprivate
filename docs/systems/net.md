@@ -22,6 +22,10 @@ GodotSteam addon is in addons/ (not tried yet: the addon isn't in the repository
 Joining: HELLO, WELCOME (world, seed, map key, clock), the client loads the map (bakes it first if needed), READY, then every section.
 A client's `Game.state.remote` is true: nothing gets saved and no ids get minted there.
 
+Somebody who loads a city answers nothing for ten seconds or more. ENet takes that for the length of the line and would send a lost packet again only
+after as long as that, while everything behind it waits (it was 29 s). So a line whose resend time is over `RESEND` gets pings until it is back down
+(`_settle`), and a client's READY counts only then, `SETTLE` s later at most. The test `stall` loses a packet on purpose.
+
 Testing: `Net.sim_lag` and `Net.sim_loss` fake a bad line. `Movers.audit` hashes what a client should see every second and compares.
 net_test runs that with 1,000 entities (`RS_NET_S=120` for longer), join_test goes through the menu's way in with a second process.
 
