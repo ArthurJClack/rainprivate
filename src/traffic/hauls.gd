@@ -97,6 +97,10 @@ func hitch(r: Cars.Row, t: Traffic.Trip, model: String) -> Cars.Row:
 	if shape.has("flat") and kg + CAR_KG < rated and rng.randf() < float(table().car):
 		var on := (table().cars_on as Array).filter(func(m: String) -> bool: return _fits(m, model))
 		carry(b, on[rng.randi() % on.size()])
+	elif shape.has("cradle"):
+		var on := (table().boats_on as Array).filter(func(m: String) -> bool: return kg + float(Models.row(m).boat.gross) < rated)
+		if not on.is_empty() and rng.randf() < float(table().boat):
+			carry(b, on[rng.randi() % on.size()])
 	elif shape.has("bed"):
 		fill(b)
 	return b

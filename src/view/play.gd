@@ -667,6 +667,8 @@ func _ready() -> void:
 		lookout.life = life
 	if garage != null:
 		hud.big.add_shop(String(Garage.table.place.name), garage.place())
+	for p: Dictionary in players.spots.data.get("ramps", []):
+		hud.big.add_shop("BOAT RAMP", Vector3(float(p.x), 0.0, float(p.z)))
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)

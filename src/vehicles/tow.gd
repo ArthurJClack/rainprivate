@@ -70,7 +70,7 @@ func look() -> void:
 	var boats := {}
 	for r: Cars.Row in cars.rows.values():
 		if Cars.Models.boat(r.model):
-			if r.npc or r.pilot != null:   # somebody else's, and only passing by
+			if r.npc or r.pilot != null or r.pulled != null and r.used < 0.0:   # somebody else's, and only passing by
 				continue
 			if r.riders.has(0) and int(r.riders[0]) != Cars.NPC:
 				cars.adopt(r)

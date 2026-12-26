@@ -114,6 +114,8 @@ func _keep_dry(close: Array) -> void:
 
 
 func _run(delta: float, r: Cars.Row, xf: Transform3D, away: float) -> void:
+	if r.pulled != null:                 # on a trailer
+		return
 	var row := Models.row(r.model)
 	var s: Dictionary = row.shape
 	var v := Vector3(r.vel.x, 0.0, r.vel.z)

@@ -352,6 +352,28 @@ func _follow(u: RefCounted, s: Stop, r: Cars.Row, d: float, v: float, dt: float)
 # ------------------------------------------------------------------------------------------------------ at the window
 ## 0 .. 1: how likely an officer beside this car notices what is in there.
 func notices(r: Cars.Row) -> float:
+	var most := _smells(r)
+	for o in _behind(r.id):
+		most = maxf(most, _smells(o))
+	return most
+
+
+## What it pulls, and what stands on that: boats and trailers with somebody's cases in them.
+func _behind(car: int) -> Array:
+	var out: Array = []
+	var r: Cars.Row = police.cars.rows.get(car)
+	for n in Cars.Towing.MOST:
+		if r == null:
+			break
+		if police.cars.rows.has(r.decked):
+			out.append(police.cars.rows[r.decked])
+		r = police.cars.rows.get(r.tows)
+		if r != null:
+			out.append(r)
+	return out
+
+
+func _smells(r: Cars.Row) -> float:
 	if police.loads == null or not police.loads.manifest.has(r.id) and not police.loads.bodies.has(r.id):
 		return 0.0
 	if Loads.in_the_open(r.model):
@@ -364,6 +386,10 @@ func notices(r: Cars.Row) -> float:
 
 ## Is there anything in it they would take?
 func _holds(car: int) -> bool:
+	return _has(car) or _behind(car).any(func(o: Cars.Row) -> bool: return _has(o.id))
+
+
+func _has(car: int) -> bool:
 	if police.loads == null:
 		return false
 	return police.loads.bodies.has(car) or not police.loads.aboard(car).is_empty() or police.loads.bags_in(car).any(func(l: Loads.Load) -> bool: return not Loads.Bags.worst(l.rec.stacks).is_empty())
@@ -371,6 +397,15 @@ func _holds(car: int) -> bool:
 
 ## Everything in that car is evidence from now on. What it was for, or "" if there was nothing.
 func seize(car: int) -> String:
+	var what := ""
+	for o: Cars.Row in _behind(car):
+		if _has(o.id):
+			what = _seize(o.id)
+	var own := _seize(car)
+	return own if own != "" else what
+
+
+func _seize(car: int) -> String:
 	var worst := 0
 	var what := ""
 	var r: Cars.Row = police.cars.rows.get(car)

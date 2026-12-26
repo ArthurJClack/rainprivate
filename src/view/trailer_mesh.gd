@@ -58,6 +58,7 @@ func _make_trailer(id_: String) -> Dictionary:
 		"hauler": _hauler(t)
 		"utility": _utility(t)
 		"box": _box_body(t)
+		"cradle": _cradle(t)
 	_fenders(t)
 	_lights(t)
 	var cup: Array = tr.coupler
@@ -74,7 +75,7 @@ func _drawbar(t: SurfaceTool) -> void:
 	var y := float(tr.coupler[1])
 	for k: float in [-1.0, 1.0]:
 		var a := Vector3(k * 0.06, y, c + 0.24)
-		var b := Vector3(k * half * 0.62, deck - 0.1, z0 + 0.04)
+		var b := Vector3(k * half * (0.62 if kind != "cradle" else 0.5), deck - 0.1, z0 + 0.04)
 		var d := b - a
 		var turn := Basis.looking_at(d.normalized())
 		_box(t, Vector3(0.055, 0.11, d.length()), (a + b) * 0.5, BLACK, PAINT if kind != "box" else PLAIN, 0.45, turn)
@@ -180,6 +181,52 @@ func _utility(t: SurfaceTool) -> void:
 		_box(t, Vector3(x * 1.95, 0.012 if i % 7 != 0 else 0.035, 0.012 if i % 7 != 0 else 0.035), Vector3(0, deck + 0.03 + i * 0.138, z1 + 0.045 - i * 0.007), BLACK, PLAIN, 0.5)
 
 
+## For a boat: a frame that is mostly gaps, bunks with carpet on them, rollers under the keel, a winch on a post, and two
+## white poles at the back to steer by once the rest of it is under water.
+func _cradle(t: SurfaceTool) -> void:
+	var c: Dictionary = s.cradle
+	var high := float(c.high)
+	var x := half * 0.5
+	var steel := CHROME * 0.55
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.07, 0.13, z1 - z0), Vector3(k * x, deck - 0.1, (z0 + z1) * 0.5), Color.WHITE, PAINT, 0.4)
+		var from := z0 + 0.9
+		var lean := Basis(Vector3.BACK, k * 0.42)
+		_box(t, Vector3(0.17, 0.05, z1 - from), Vector3(k * x * 1.02, high + 0.075, (from + z1) * 0.5), Color(0.10, 0.11, 0.13), PLAIN, 1.0, lean)      # carpet
+		var n := 1 if low else 4
+		for i in n + 1:
+			var z := lerpf(from + 0.15, z1 - 0.15, float(i) / n)
+			_box(t, Vector3(0.05, high - deck + 0.12, 0.06), Vector3(k * x, (high + deck) * 0.5 - 0.01, z), steel, METAL, 0.45)
+		_box(t, Vector3(0.06, 0.06, 0.5), Vector3(k * half * 0.82, deck - 0.08, z1 - 0.3), steel, METAL, 0.45)
+		_box(t, Vector3(half * 0.4, 0.07, 0.07), Vector3(k * half * 0.68, deck - 0.1, z1 - 0.1), steel, METAL, 0.45)
+		_bar(t, [Vector3(k * half * 0.88, deck - 0.1, z1 - 0.1), Vector3(k * half * 0.88, deck + 1.35, z1 - 0.1)], 0.03, Color(0.82, 0.82, 0.79), PLAIN, 0.5)
+		if not low:
+			_bar(t, [Vector3(k * half * 0.88, deck + 1.36, z1 - 0.1), Vector3(k * half * 0.88, deck + 1.42, z1 - 0.1)], 0.034, RED, PLAIN, 0.4)
+			for z in [z0 + 0.6, 0.0]:      # reflectors
+				_box(t, Vector3(0.012, 0.05, 0.09), Vector3(k * (x + 0.042), deck - 0.1, z), AMBER, PLAIN, 0.2)
+	var m := 2 if low else 5
+	for i in m:
+		var z := lerpf(z0 + 0.5, z1 - 0.35, float(i) / (m - 1))
+		_box(t, Vector3(x * 2.0, 0.08, 0.06), Vector3(0, deck - 0.12, z), Color.WHITE, PAINT, 0.45)
+		if not low:                    # the rollers in the middle
+			for k: float in [-1.0, 1.0]:
+				_box(t, Vector3(0.012, high - deck + 0.13, 0.09), Vector3(k * 0.075, (high + deck) * 0.5 - 0.06, z), steel, METAL, 0.45)
+			_bar(t, [Vector3(-0.065, high - 0.045, z), Vector3(0.065, high - 0.045, z)], 0.045, Color(0.05, 0.05, 0.055), PLAIN, 0.8)
+	var p := float(c.post)
+	var foot := float(tr.coupler[1])
+	var top := high + 0.46
+	_box(t, Vector3(0.09, top - foot, 0.09), Vector3(0, (top + foot) * 0.5, p), Color.WHITE, PAINT, 0.4)
+	_box(t, Vector3(0.05, 0.05, 0.62), Vector3(0, (top + foot) * 0.5 - 0.02, p - 0.22), steel, METAL, 0.45, Basis(Vector3.RIGHT, -0.85))
+	_box(t, Vector3(0.05, 0.13, 0.2), Vector3(0, top - 0.02, p + 0.12), steel, METAL, 0.45)
+	_bar(t, [Vector3(-0.055, top - 0.16, p + 0.2), Vector3(0.055, top - 0.16, p + 0.2)], 0.05, Color(0.05, 0.05, 0.055), PLAIN, 0.8)      # what the bow leans on
+	if low:
+		return
+	for k: float in [-1.0, 1.0]:       # the winch: two cheeks, a drum with yellow strap, a crank
+		_box(t, Vector3(0.012, 0.15, 0.16), Vector3(k * 0.06, top + 0.05, p), steel, METAL, 0.4)
+	_bar(t, [Vector3(-0.052, top + 0.06, p), Vector3(0.052, top + 0.06, p)], 0.05, Color(0.75, 0.42, 0.05), PLAIN, 0.8)
+	_bar(t, [Vector3(0.066, top + 0.06, p), Vector3(0.11, top + 0.06, p), Vector3(0.12, top + 0.2, p - 0.1), Vector3(0.2, top + 0.2, p - 0.1)], 0.009, CHROME * 0.7, METAL, 0.35)
+
+
 ## A closed box: skins, corner trim, two doors with their rods, a side door, a vent.
 func _box_body(t: SurfaceTool) -> void:
 	var w := half * 0.86
@@ -232,7 +279,7 @@ func _fenders(t: SurfaceTool) -> void:
 			var b: Vector2 = pts[i + 1]
 			var out := Vector3(0, b.x - a.x, a.y - b.y).normalized()
 			var p := [Vector3(x - w * 0.5, a.y, a.x), Vector3(x + w * 0.5, a.y, a.x), Vector3(x + w * 0.5, b.y, b.x), Vector3(x - w * 0.5, b.y, b.x)]
-			_quad(t, p[0], p[1], p[2], p[3], out, CHROME * 0.32 if kind == "hauler" else BLACK, METAL if kind == "hauler" else PLAIN, 0.5)
+			_quad(t, p[0], p[1], p[2], p[3], out, CHROME * 0.32 if kind in ["hauler", "cradle"] else BLACK, METAL if kind in ["hauler", "cradle"] else PLAIN, 0.5)
 			_quad(t, p[0], p[1], p[2], p[3], -out, BLACK, PLAIN, 0.9)
 		if not low:
 			_box(t, Vector3(0.05, 0.03, 0.14), Vector3(x + k * w * 0.5, top - 0.05, 0), AMBER, HEAD, 0.2)

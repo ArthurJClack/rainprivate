@@ -5,7 +5,8 @@ extends RefCounted
 ##   STRAP   from the ball of one car to either end of another: it only pulls, it can snap
 ##   RAIL    a trailer behind a car that is on rails itself: no physics, its wheels follow the hitch. BALL as soon as that
 ##           car comes off them (src/traffic/hauls.gd)
-##   DECK    winched up on a flat bed: no physics of its own any more, it stands where the truck is and weighs on it
+##   DECK    winched up on a flat bed: no physics of its own any more, it stands where the truck is and weighs on it. The same
+##           for a boat on a cradle, which goes on and off where there is water
 ##
 ## A train of them belongs to whoever drives the first one: that machine works all of it out (cars.gd ours(), driver()).
 ## The host keeps the list of links and says every change of it; everybody knows them all.
@@ -16,6 +17,8 @@ const Players := preload("res://src/actors/players.gd")
 const Trailer := preload("res://src/vehicles/towing/trailer.gd")
 const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Sea := preload("res://src/world/sea.gd")
 
 enum { BALL, STRAP, DECK, RAIL }
 enum Do { HITCH = 40, UNHITCH, TIE, UNTIE, WINCH, LOWER, STOW }
@@ -495,7 +498,7 @@ func _on_strap(l: Link, a: Object, b: Object, dt: float) -> void:
 
 
 ## Where on the deck it is after `t` of its way, in the truck's space: along the ground to the foot of it, then up.
-static func place(l: Link, hop: float = 0.0) -> Transform3D:
+static func place(l: Link, hop: float = 0.0, tip: float = 0.14) -> Transform3D:
 	var first := maxf(l.from.origin.distance_to(l.foot.origin), 0.05)
 	var then := maxf(l.foot.origin.distance_to(l.seat.origin), 0.1)
 	var m := l.t * (first + then)
@@ -503,7 +506,7 @@ static func place(l: Link, hop: float = 0.0) -> Transform3D:
 		return l.from.interpolate_with(l.foot, m / first)
 	var k := minf((m - first) / then, 1.0)
 	var at := l.foot.interpolate_with(l.seat, k)
-	at.basis = Basis(Vector3.RIGHT, 0.14 * sin(k * PI)) * at.basis
+	at.basis = Basis(Vector3.RIGHT, tip * sin(k * PI)) * at.basis
 	at.origin.y += hop * sin(k * PI)   # over the tailgate
 	return at
 
@@ -513,7 +516,8 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 		var m := maxf(l.from.origin.distance_to(l.foot.origin) + l.foot.origin.distance_to(l.seat.origin), 0.5)
 		l.t = clampf(l.t + l.way * dt * float(Pull.table().winch.speed) / m, 0.0, 1.0)
 	a.ramp = l.way < 0.0 or l.t < 1.0
-	var at := place(l, 0.35 if not Models.row(a.model).shape.has("flat") else 0.0)
+	var on_water := Models.boat(b.model)
+	var at := place(l, 0.35 if not Models.row(a.model).shape.has("flat") and not on_water else 0.0, 0.04 if on_water else 0.14)
 	var on: Transform3D = a.xf() * at
 	b.at = on.origin
 	b.q = on.basis.get_rotation_quaternion()
@@ -522,7 +526,7 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 	b.moved = 0.0
 	b.far = false
 	if a.car != null:
-		var up := smoothstep(0.0, 1.0, (at.origin.y - l.foot.origin.y) / maxf(l.seat.origin.y - l.foot.origin.y, 0.1))
+		var up := smoothstep(0.0, 1.0, (at.origin.y - l.foot.origin.y) / maxf(l.seat.origin.y - l.foot.origin.y, 0.1)) if not on_water else smoothstep(0.4, 1.0, l.t)      # the water carries it until then
 		_burden(a.car, (b.car.mass if b.car != null else 1400.0) * up, at.origin + Vector3.UP * 0.15, (b.car.inertia if b.car != null else Vector3(1800, 2000, 450)) * up)
 	if a.car != null and b.car != null:
 		if not b.car.freeze:
@@ -534,8 +538,51 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 		b.car.transform = a.car.transform * at
 		b.car.speed = 0.0
 		b.car.follow(0.0)
-	if l.way < 0.0 and l.t <= 0.0 and Net.is_host():
+	if on_water and b.car != null:
+		_ashore(b, dt)
+	if Net.is_host() and (l.way < 0.0 and l.t <= 0.0 or on_water and l.t >= 1.0 and _swims(b)):
 		cut(l.what)
+
+
+## A boat on a trailer: nothing of it runs, and what water there is in it goes out through the plug.
+func _ashore(b: Object, dt: float) -> void:
+	var c: Boat = b.car as Boat
+	c.tied = false
+	c.adrift = 0.0
+	c.driven = false
+	c.drivetrain.running = false
+	c.screw = 0.0
+	c.under = 0.0
+	c.planing = 0.0
+	if Net.is_host():
+		c.fill = maxf(c.fill - dt / 25.0, 0.0)
+
+
+## The trailer went down under it, truck and all: then it swims.
+func _swims(b: Object) -> bool:
+	return Sea.height(b.at.x, b.at.z) > b.at.y + 0.7
+
+
+## m of water over the ground at the tail of that trailer. The ground is where its wheels say it is: no map knows the ramps.
+func _water(a: Object, behind: float = 0.0) -> float:
+	var s: Dictionary = Models.row(a.model).shape
+	var p: Vector3 = a.xf() * Vector3(0, -float(s.ride), float(s.back) + behind)
+	return Sea.height(p.x, p.z) - p.y
+
+
+func _deep_enough(a: Object, b: Object) -> bool:
+	return b.car is Boat and _water(a) > (b.car as Boat).draws() * float(Pull.table().boat.deep)
+
+
+## Where it is once it swims, `out` m behind the trailer's tail, in the trailer's space.
+func _afloat(a: Object, b: Object, out: float) -> Transform3D:
+	var s: Dictionary = Models.row(a.model).shape
+	var own: Dictionary = Models.row(b.model).shape
+	var way := Basis(Vector3.UP, atan2(Basis(a.q).z.x, Basis(a.q).z.z))
+	var p: Vector3 = a.xf() * Vector3(0, 0, float(s.back) + out - float(own.nose))
+	var low: float = (b.car as Boat).draws() if b.car is Boat else float(own.ride)
+	p.y = Sea.height(p.x, p.z) + float(own.ride) - low
+	return a.xf().affine_inverse() * Transform3D(way, p)
 
 
 ## The weight of what stands on it, how hard that is to turn (own: by itself, kg m2), and springs that were made for it.
@@ -600,7 +647,8 @@ func offer(b: Body) -> Dictionary:
 			best[0] = d
 			best[1] = {"do": what, "car": id, "text": text, "at": p, "s": s}
 	for r in cars.near_:
-		if r.at.distance_squared_to(at) > 90.0 or not _still(r):
+		var boat := Models.boat(r.model)
+		if r.at.distance_squared_to(at) > (90.0 if not boat else 500.0) or not _still(r):
 			continue
 		var shape: Dictionary = Models.row(r.model).shape
 		var l: Link = r.pulled
@@ -614,7 +662,11 @@ func offer(b: Body) -> Dictionary:
 					for p: Vector3 in [r.xf() * Pull.hook(shape, l.end), a.xf() * Pull.hook(Models.row(a.model).shape, 1.0)]:
 						try.call(Do.UNTIE, r.id, p, "TAKE THE STRAP OFF", float(work.unstrap))
 				DECK:
-					if l.way >= 0.0 and l.t >= 1.0:
+					if boat and l.way >= 0.0 and l.t >= 1.0:
+						var deep := _deep_enough(a, r)
+						for p: Vector3 in _spots(a):
+							try.call(Do.LOWER, r.id, p, "LET IT FLOAT" if deep else "TOO SHALLOW", float(work.lower) if deep else 0.0)
+					elif l.way >= 0.0 and l.t >= 1.0:
 						var room := _clear(a, r, l)
 						for p: Vector3 in _spots(a):
 							try.call(Do.LOWER, r.id, p, "LET IT DOWN" if room else "NO ROOM BEHIND IT", float(work.lower) if room else 0.0)
@@ -630,7 +682,14 @@ func offer(b: Body) -> Dictionary:
 				else:
 					try.call(Do.HITCH, r.id, cup, "HITCH IT TO THE " + _name(a), float(work.hitch))
 			continue
-		if not r.riders.is_empty() or Models.boat(r.model):
+		if not r.riders.is_empty():
+			continue
+		if boat:
+			var under = _cradle_near(r)
+			if under != null:
+				var ready := _water(under) > 0.12
+				for p: Vector3 in _spots(under):
+					try.call(Do.WINCH, r.id, p, "WINCH THE %s UP" % _name(r) if ready else "TOO SHALLOW", float(work.winch) if ready else 0.0)
 			continue
 		if Models.bike(r.model):
 			if _bed_near(r) != null:
@@ -681,6 +740,28 @@ func _deck_near(r: Object) -> Object:
 		if back > -0.6 and back < float(t.reach) and absf(l.x) < float(t.aside) and absf(l.y) < 1.6 and absf(Basis(a.q).z.dot(Basis(r.q).z)) > cos(float(t.rad)):
 			return a
 	return null
+
+
+## The trailer that boat lies behind, if it is one for boats as long and as heavy as that.
+func _cradle_near(r: Object) -> Object:
+	var own: Dictionary = Models.row(r.model).shape
+	var t: Dictionary = Pull.table().boat
+	var best: Object = null
+	var least := float(t.reach)
+	for a in cars.near_:
+		var s: Dictionary = Models.row(a.model).shape
+		if not s.has("cradle") or a.decked != 0 or not _still(a) or float(own.back) - float(own.nose) > float(s.cradle.longest):
+			continue
+		var row: Dictionary = Models.row(a.model).trailer
+		if r.car.mass > float(row.gross) - float(row.mass):
+			continue
+		var l: Vector3 = a.xf().affine_inverse() * r.at
+		var way: Vector3 = Basis(a.q).inverse() * Basis(r.q).z
+		var gap := l.z - float(s.back) - lerpf(float(own.width) * 0.5, -float(own.nose), absf(way.z))
+		if gap > -3.0 and gap < least and absf(l.x) < float(t.aside):
+			least = gap
+			best = a
+	return best
 
 
 ## The pickup or trailer that bike stands behind or beside the tail of.
@@ -763,6 +844,10 @@ static func floor_of(s: Dictionary) -> float:
 func _spots(a: Object) -> Array:
 	var s: Dictionary = Models.row(a.model).shape
 	var out: Array = []
+	if s.has("cradle"):                # the winch at the front, where one's feet stay nearly dry
+		for k: float in [-1.0, 1.0]:
+			out.append(a.xf() * Vector3(k * 0.75, 0.9 - float(s.ride), float(s.cradle.post)))
+		return out
 	for k: float in [-1.0, 1.0]:
 		out.append(a.xf() * Vector3(k * (float(s.width) * 0.5 + 0.25), 0.9 - float(s.ride), lerpf(float(s.bed[0]), float(s.bed[1]), 0.6)))
 	out.append(a.xf() * Vector3(0, 0.9 - float(s.ride), float(s.back) + 0.35))
@@ -846,7 +931,7 @@ func done(b: Body, what: int, id: int) -> bool:
 			cars.touched.emit(r, "tow", b)
 			return not Models.row(tie.by.model).has("works")
 		Do.WINCH:
-			var a = _bed_near(r) if Models.bike(r.model) else _deck_near(r)
+			var a = _bed_near(r) if Models.bike(r.model) else _cradle_near(r) if Models.boat(r.model) else _deck_near(r)
 			if a == null or links.has(id):
 				return false
 			_load(l, a, r)
@@ -856,6 +941,7 @@ func done(b: Body, what: int, id: int) -> bool:
 		Do.LOWER:
 			if links.has(id) and (links[id] as Link).kind == DECK:
 				lower(id)
+				return false
 	return false
 
 
@@ -874,6 +960,12 @@ func _load(l: Link, a: Object, r: Object) -> void:
 	l.kind = DECK
 	l.by = a.id
 	l.from = a.xf().affine_inverse() * r.xf()
+	if Models.boat(r.model):           # bow first, always: whoever holds the rope turns it round
+		l.foot = _afloat(a, r, -1.2)
+		l.seat = rest_on(a.model, r.model)
+		l.t = 0.0
+		l.way = 1.0
+		return
 	var turned: bool = l.from.basis.z.z < 0.0
 	var way := Basis(Vector3.UP, PI) if turned else Basis()
 	var mid := (float(own.nose) + float(own.back)) * 0.5 * (-1.0 if turned else 1.0)
@@ -884,11 +976,24 @@ func _load(l: Link, a: Object, r: Object) -> void:
 	l.way = 1.0
 
 
+## Where a boat rests on a cradle, in the trailer's space: its weight a little ahead of the wheels.
+static func rest_on(trailer: String, boat: String) -> Transform3D:
+	var s: Dictionary = Models.row(trailer).shape
+	var own: Dictionary = Models.row(boat).shape
+	return Transform3D(Basis(), Vector3(0, float(s.cradle.high) + float(own.ride) - float(s.ride), maxf(float(s.cradle.post) + 0.25 - float(own.nose), -0.95)))
+
+
 ## Host: down it comes again, straight behind.
 func lower(id: int) -> void:
 	var l: Link = links[id]
-	l.from = l.foot
-	l.from.origin.z += 0.6
+	var a = cars.rows.get(l.by)
+	var b = cars.rows.get(id)
+	if a != null and b != null and Models.boat(b.model):      # the tide isn't where it was
+		l.foot = _afloat(a, b, -1.2)
+		l.from = _afloat(a, b, 1.0)
+	else:
+		l.from = l.foot
+		l.from.origin.z += 0.6
 	l.t = 1.0
 	l.way = -1.0
 	link(l)
