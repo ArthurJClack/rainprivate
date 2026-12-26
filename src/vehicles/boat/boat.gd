@@ -113,7 +113,7 @@ func _hull() -> void:
 	one.shape = hull
 	one.set_meta(&"new", pts)
 	add_child(one)
-	set_meta(&"shapes", ["wood" if oars() else ("sheet_metal" if String(row.kind) == "skiff" else "plastic")])
+	set_meta(&"shapes", ["wood" if oars() else ("sheet_metal" if String(row.kind) == "skiff" else "polymer")])
 	set_meta(&"guards", [])
 
 

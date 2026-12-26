@@ -697,7 +697,12 @@ func _guest_sees() -> void:
 	var u := await _patrol(HERE + Vector3(0, 0, -60), 0.0)
 	u.row.windows |= 64
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/afloat_test.tscn", "--", "joins", str(b.row.id), str(u.id)])
-	await _until(func() -> bool: return play.players.bodies.has(2), 25.0)
+	var round_ := func() -> void:      # close by all the time, however long the other game takes to start
+		b.helm.there = false
+		b.helm.to = HERE + Vector3(-60, 0, 0).rotated(Vector3.UP, Time.get_ticks_msec() * 0.0004)
+	await _until(func() -> bool:
+		round_.call()
+		return play.players.bodies.has(2), 25.0)
 	check(play.players.bodies.has(2), "the guest has a body here")
 	if play.players.bodies.has(2):
 		await _wait(0.5)
@@ -705,9 +710,7 @@ func _guest_sees() -> void:
 		var t0 := Time.get_ticks_msec()
 		while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 60_000:
 			await get_tree().physics_frame
-			if b.helm.there or b.helm.to.distance_to(HERE) > 130.0:
-				b.helm.there = false
-				b.helm.to = HERE + Vector3(-60, 0, 0).rotated(Vector3.UP, Time.get_ticks_msec() * 0.0004)
+			round_.call()
 			u.helm.stay = true
 			u.ask = 30.0
 			u.row.windows |= 64
@@ -738,10 +741,16 @@ func _guest() -> void:
 	if a != null and b != null:
 		await _until(func() -> bool: return a.car != null and b.car != null, 10.0)
 		await _wait(3.0)
+		if a.car == null:
+			out.gone = [-1, me.at(), a.at, cars.rows.get(ids[0]) == a]
+		await _until(func() -> bool: return a.car != null, 10.0)
 		var last := Vector3(a.car.position.x + play.world.offset_x, 0, a.car.position.z + play.world.offset_z)
 		out.jump = 0.0
 		for i in 400:
 			await get_tree().physics_frame
+			if a.car == null:          # out of our reach
+				out.gone = [i, me.at(), a.at, cars.rows.get(ids[0]) == a]
+				break
 			var on := Vector3(a.car.position.x + play.world.offset_x, 0, a.car.position.z + play.world.offset_z)
 			out.jump = maxf(out.jump, on.distance_to(last))
 			last = on
