@@ -31,6 +31,7 @@ const SLACK := 8.0                 # m past a border before someone changes back
 const EVERY := 5                   # ticks between two moves of a light one
 const LOOKS_ROUND := 6.0           # s
 const RUN := 5.4                   # m/s, scared
+const PATIENCE := 75               # ticks they wait for somebody who stands in their way
 const HEAR := 55.0                 # m a shot sends people running
 const CLOSES := 450                # ticks without anyone at work before the sign turns
 const TALK := 6                    # gestures nobody else makes: src/view/person.gd
@@ -75,6 +76,7 @@ class Life:
 	var aside := 0.0               # m right of the line, stepping round someone
 	var want := 0.0
 	var slow := 1.0
+	var blocked := 0               # the tick somebody began to stand right in their way
 	var due := 0                   # not 0: stands there until the thinker has found the way with this number
 	var head := PackedVector3Array()       # how that begins: out of a door
 	var tomorrow: Array[Days.Step] = []    # the plan for day + 1, once it is made
@@ -1188,6 +1190,8 @@ func _walk(l: Life, dt: float) -> void:
 	var a := l.pts[l.i]
 	var b := l.pts[l.i + 1]
 	var long := maxf(a.distance_to(b), 0.001)
+	if l.tier != Tier.REAL:
+		l.slow = 1.0
 	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.prowl != 0:                   # in socks, in the dark
@@ -1320,9 +1324,17 @@ func _mind(l: Life) -> void:
 		var by := who - l.at
 		var ahead := by.dot(dir)
 		var off := by.dot(right)
-		if ahead > 0.1 and absf(off) < 0.7:
+		if ahead > 0.1 and absf(off) < 0.7 and absf(by.y) < 1.5:
 			goal = l.aside + (off - 0.85 if off > 0.0 else off + 0.85)
 			slow = 0.25 if ahead < 0.95 else 0.7
+			if ahead < 0.8 and absf(off) < 0.45:       # not through them, and not forever either
+				if l.blocked == 0:
+					l.blocked = Clock.tick_count
+				slow = 0.0 if Clock.tick_count - l.blocked < PATIENCE else 0.25
+		if ahead < 0.0 or absf(off) > 0.6:
+			l.blocked = 0
+	else:
+		l.blocked = 0
 	l.want = clampf(goal, -1.0, 1.0)
 	l.slow = slow
 

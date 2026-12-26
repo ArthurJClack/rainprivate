@@ -183,6 +183,17 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		quad(material, cls, p, uv, color, uv2)
 
 
+## The box that was just put down is a board: if it stands, the grain runs up it. No two show the same piece of wood.
+func grain(material: StringName, cls: int, size: Vector3) -> void:
+	if size.y <= maxf(size.x, size.z):
+		return
+	var s := slot(material, cls)
+	var uv: PackedVector2Array = s.u
+	for i in range(uv.size() - 24, uv.size()):
+		uv[i] = Vector2(uv[i].y + uv.size() * 0.37, uv[i].x + uv.size() * 0.083)
+	s.u = uv
+
+
 ## An invisible box to bump into, for things drawn as copies.
 func block(size: Vector3, xf: Transform3D, kind: int = Kind.SHEET_METAL) -> void:
 	var h := size * 0.5
