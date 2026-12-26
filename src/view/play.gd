@@ -43,6 +43,8 @@ const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Sewers := preload("res://src/world/sewers.gd")
+const SewerView := preload("res://src/view/sewer_view.gd")
 const Moored := preload("res://src/world/moored.gd")
 const MooredView := preload("res://src/view/moored_view.gd")
 const Boats := preload("res://src/world/boats.gd")
@@ -273,6 +275,8 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var sewers: Sewers = null
+var below: SewerView = null            # null: no drains under this map
 var moored: Moored = null          # boats at the piers
 var harbor := MooredView.new()
 var boats: Boats = null
@@ -329,6 +333,12 @@ func _ready() -> void:
 	sea.show_docks(world, docks)
 	harbor.setup(moored)
 	add_child(harbor)
+	if not sewers.list.is_empty():
+		below = SewerView.new()
+		below.world = world
+		below.sewers = sewers
+		below.players = players
+		world.add_child(below)
 	if not Boats.fleet.is_empty():
 		var view := BoatsView.new()
 		view.world = world
@@ -873,6 +883,9 @@ func _process(delta: float) -> void:
 	own.show_head(cam.blend < 0.6)
 	_hands(delta, me, own, first)
 	sky.follow(cam.position)
+	if below != null:
+		below.update(delta, weather, get_viewport().get_camera_3d())
+		sky.shut(below.under)
 	_stir()
 	skiffs.update(delta, cam.global_position)
 	angling.update(delta, cam.global_position)
@@ -882,7 +895,7 @@ func _process(delta: float) -> void:
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	cries.update(delta, cam.global_position)
-	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model), town != null)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model) or below != null and below.under > 0.0, town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
