@@ -4,6 +4,7 @@
     <id>_2.glb.gz    the blade that sticks out from the wall towards +z, read from both sides
 """
 import math
+import os
 
 from kit import CARD, CAST, CHROME, GLASS, PAINT, PLASTIC, RAW, STEEL, WOOD, ZINC, Mat, glow
 from . import model
@@ -11,6 +12,13 @@ from . import model
 F = "C:/Windows/Fonts/"
 FONT = {"slab": F + "cambriab.ttf", "serif": F + "georgiab.ttf", "old": F + "palab.ttf", "fat": F + "ariblk.ttf", "tall": F + "impact.ttf", "round": F + "trebucbd.ttf", "script": F + "segoescb.ttf", "hand": F + "segoeprb.ttf",
         "ital": F + "georgiaz.ttf", "wide": F + "verdanab.ttf", "plain": F + "bahnschrift.ttf", "caps": F + "constanb.ttf", "swash": F + "palabi.ttf", "comic": F + "comicbd.ttf"}
+# The typefaces of data/sign_letters.json, for the chains: SIGN_FONTS is a folder with their .ttf files (tools/sign_letters.py says which).
+# Where there is no Windows they stand in for its own.
+OPEN = os.environ.get("SIGN_FONTS", "") + "/"
+FONT.update({"o_fat": OPEN + "BowlbyOneSC-Regular.ttf", "o_round": OPEN + "Righteous-Regular.ttf", "o_lob": OPEN + "Lobster-Regular.ttf", "o_soft": OPEN + "Pacifico-Regular.ttf", "o_black": OPEN + "ArchivoBlack-Regular.ttf",
+             "o_tall": OPEN + "BebasNeue-Regular.ttf", "o_slab": OPEN + "AlfaSlabOne-Regular.ttf", "o_block": OPEN + "Bungee-Regular.ttf", "o_oleo": OPEN + "OleoScript-Bold.ttf", "o_rye": OPEN + "Rye-Regular.ttf", "o_race": OPEN + "BlackOpsOne-Regular.ttf"})
+if not os.path.exists(F):
+    FONT.update({"slab": FONT["o_slab"], "plain": FONT["o_black"], "serif": FONT["o_slab"], "fat": FONT["o_black"], "tall": FONT["o_tall"], "wide": FONT["o_black"], "round": FONT["o_round"], "script": FONT["o_oleo"]})
 GOLD = Mat("ceramic", "c8963a")
 IRON = PAINT.of("1f2122")
 TAU = math.tau
@@ -113,6 +121,10 @@ def stroke(k, pts, z, r, color, ghost=None, power=2.2, close=False):
 
 # --------------------------------------------------------------------------------------------------------------- pictures
 # Each in a square 1 wide: [(filled, points, which color)], front one last. Colors: 0 main, 1 second, 2 dark, 3 white.
+def outline_box(x0, y0, x1, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
 def star(n, r0, r1, turn=90, x=0, y=0):
     return [(x + math.cos(math.radians(turn + i * 180 / n)) * (r0 if i % 2 == 0 else r1), y + math.sin(math.radians(turn + i * 180 / n)) * (r0 if i % 2 == 0 else r1)) for i in range(n * 2)]
 
@@ -177,6 +189,23 @@ PICTURES = {
     "cedar_federal": [(1, ci(0, 0, .49, n=28), 0), (1, ci(0, 0, .43, n=28), 2), (1, fir(0, -.30, .64, .62), 0)],
     "northlight": [(1, star(4, .50, .10), 0), (1, star(4, .30, .09, 45), 1), (1, ci(0, 0, .07, n=12), 3)],
     "tern_and_vale": [(0, [(0, .40), (0, -.36)], 0), (0, sm([(-.36, .24), (0, .32), (.36, .24)], 4), 0), (1, [(-.18, -.36), (.18, -.36), (.14, -.44), (-.14, -.44)], 0), (1, ci(0, .42, .05, n=10), 0)] + [(0, [(s * .36, .24), (s * .36 - .13, -.06)], 0) for s in (-1, 1)] + [(0, [(s * .36, .24), (s * .36 + .13, -.06)], 0) for s in (-1, 1)] + [(1, [(s * .36 - .15, -.06)] + ci(s * .36, -.06, .15, 180, 360, 8, .7) + [(s * .36 + .15, -.06)], 0) for s in (-1, 1)],
+    # the chains
+    "jiffy_owl": [(1, sm(mir([(0, .30), (.18, .34), (.40, .47), (.42, .10), (.36, -.24), (0, -.46)]), 3, True), 0), (1, ci(-.19, .12, .17), 3), (1, ci(.19, .12, .17), 3), (1, ci(-.16, .12, .075, n=12), 2), (1, ci(.16, .12, .075, n=12), 2), (1, [(-.07, .0), (.07, .0), (0, -.16)], 1)] + [(0, sm([(x - .07, y), (x, y - .06), (x + .07, y)], 3), 3) for x, y in ((-.12, -.22), (.12, -.22), (0, -.31))],
+    "dapper_donut": [(1, ci(0, -.10, .37, n=28), 1), (1, ci(0, -.09, .32, n=26), 0), (1, ci(0, -.10, .12, n=16), 2), (1, [(-.34, .22), (.34, .22), (.34, .28), (-.34, .28)], 2), (1, [(-.20, .28), (.20, .28), (.22, .50), (-.22, .50)], 2), (1, [(-.205, .30), (.205, .30), (.21, .35), (-.21, .35)], 0)] + [(0, [(math.cos(a) * .22 - .025, -.10 + math.sin(a) * .22), (math.cos(a) * .22 + .025, -.09 + math.sin(a) * .22 + .02)], 3) for a in (.2, 1.1, 2.2, 3.3, 4.2, 5.4)],
+    "big_wedge": [(1, [(-.44, .26), (.44, .26), (0, -.48)], 0), (1, sm([(-.48, .24), (-.44, .40), (0, .48), (.44, .40), (.48, .24), (0, .32)], 4, True), 1), (1, ci(-.15, .12, .09, n=14), 2), (1, ci(.17, .10, .09, n=14), 2), (1, ci(.01, -.14, .08, n=14), 2), (0, sm([(-.02, .24), (.03, .17), (.0, .10)], 3), 3)],
+    "burly_burger": [(1, ci(0, .06, .44, 0, 180, 16, .86) + [(-.44, .04), (.44, .04)], 0), (1, sm([(-.46, .02), (-.30, -.08), (-.14, .0), (.02, -.09), (.18, .0), (.32, -.08), (.46, .02), (.44, .07), (-.44, .07)], 3, True), 1), (1, [(-.43, -.07), (.43, -.07), (.43, -.21), (-.43, -.21)], 2), (1, [(-.42, -.23), (.42, -.23), (.36, -.40), (-.36, -.40)], 0)] + [(0, [(x, y), (x + .05, y + .02)], 3) for x, y in ((-.24, .22), (-.05, .32), (.14, .24), (.02, .16), (.27, .14))],
+    "yardstick": [(1, sm([(-.48, -.02), (-.40, .20), (0, .26), (.40, .20), (.48, -.02)], 4), 0), (1, sm([(-.48, -.03), (-.28, -.11), (-.08, -.03), (.12, -.11), (.30, -.03), (.48, -.05), (.47, .02), (-.47, .02)], 3, True), 1), (1, [(-.47, -.12), (.47, -.12), (.40, -.26), (-.40, -.26)], 0)] + [(0, [(-.44 + i * .11, -.34), (-.44 + i * .11, -.34 - (.12 if i % 4 == 0 else .07))], 3) for i in range(9)],
+    "pillworth": [(1, ci(0, 0, .48, n=30), 1), (1, [(math.cos(q) * x - math.sin(q) * y, math.sin(q) * x + math.cos(q) * y) for q in (.7,) for x, y in ci(.17, 0, .16, -90, 90, 9) + [(0, .16), (0, -.16)]], 0), (1, [(math.cos(q) * x - math.sin(q) * y, math.sin(q) * x + math.cos(q) * y) for q in (.7,) for x, y in [(0, -.16), (0, .16)] + ci(-.17, 0, .16, 90, 270, 9)], 3)],
+    "foothills": [(1, [(-.20, .46), (.16, .46), (.15, .06), (.40, -.08), (.46, -.26), (-.24, -.26)], 0), (1, [(-.26, -.27), (.48, -.27), (.48, -.38), (-.26, -.38)], 2)] + [(1, [(-.25 + i * .15, -.38), (-.16 + i * .15, -.38), (-.17 + i * .15, -.44), (-.24 + i * .15, -.44)], 2) for i in range(5)] + [(0, [(-.02, y), (.15, y - .04)], 3) for y in (.36, .24, .12)] + [(1, [(-.50, -.44), (-.36, -.10), (-.26, -.30), (-.26, -.44)], 1)],
+    "circuit_barn": [(1, [(-.44, -.44), (.44, -.44), (.44, .10), (.26, .38), (0, .50), (-.26, .38), (-.44, .10)], 0), (1, [(-.24, -.42), (.24, -.42), (.24, .08), (-.24, .08)], 2), (0, [(0, .08), (0, -.10), (-.14, -.10), (-.14, -.28)], 1), (0, [(0, -.10), (.14, -.10), (.14, -.28)], 1), (1, ci(-.14, -.30, .04, n=10), 1), (1, ci(.14, -.30, .04, n=10), 1), (0, [(-.44, .10), (-.26, .38), (0, .50), (.26, .38), (.44, .10)], 3), (1, [(.04, .40), (-.09, .22), (.0, .22), (-.04, .11), (.10, .28), (.01, .28)], 3)],
+    "critter_depot": [(1, sm(mir([(0, .06), (.18, .02), (.30, -.20), (.22, -.40), (0, -.33)]), 4, True), 0), (1, ci(-.36, .02, .11, n=14, sq=1.3), 0), (1, ci(.36, .02, .11, n=14, sq=1.3), 0), (1, ci(-.14, .28, .12, n=14, sq=1.35), 0), (1, ci(.14, .28, .12, n=14, sq=1.35), 0), (1, sm(mir([(0, -.12), (.07, -.05), (.14, -.12), (.0, -.28)]), 3, True), 1)],
+    "mattress_barge": [(1, [(-.50, -.08), (.50, -.08), (.38, -.34), (-.38, -.34)], 0), (1, outline_box(-.36, .02, .36, .16), 3), (1, outline_box(-.36, -.06, .36, .0), 1), (1, sm([(-.34, .17), (-.30, .28), (-.14, .28), (-.10, .17)], 3), 3), (0, wave(-.42, .03, 3), 1), (0, [(.04, .50), (.18, .50), (.04, .34), (.18, .34)], 1), (0, [(.26, .40), (.36, .40), (.26, .28), (.36, .28)], 1)],
+    "cork_barn": [(1, sm([(-.26, -.46), (-.34, 0), (-.26, .30)], 4) + sm([(.26, .30), (.34, 0), (.26, -.46)], 4), 0), (0, [(-.30, .16), (.30, .16)], 2), (0, [(-.31, -.30), (.31, -.30)], 2), (1, ci(0, -.07, .13, n=16), 1), (1, [(-.09, .30), (.09, .30), (.11, .48), (-.11, .48)], 1), (0, sm([(0, -.02), (.05, -.10), (-.04, -.13)], 3), 3)],
+    "penguin_hut": [(1, ci(0, .02, .44, n=28, sq=1.06), 2), (1, sm(mir([(0, .20), (.10, .26), (.25, .22), (.28, .0), (.20, -.30), (0, -.40)]), 3, True), 3), (1, ci(-.12, .13, .045, n=10), 2), (1, ci(.12, .13, .045, n=10), 2), (1, [(-.09, .05), (.09, .05), (0, -.08)], 0), (1, [(-.36, .32), (.36, .32), (.30, .42), (0, .52), (-.30, .42)], 1), (1, ci(0, .50, .06, n=10), 3)],
+    "noodle_comet": [(1, ci(.12, .10, .34, n=24), 0), (1, ci(.12, .10, .25, n=20), 2), (0, sm([(-.04, .12), (.06, .20), (.16, .10), (.28, .18)], 4), 3), (0, sm([(-.04, .02), (.06, .10), (.16, .0), (.28, .08)], 4), 3)] + [(0, sm([(.0 - i * .03, -.22 + i * .13), (-.22, -.32 + i * .11), (-.34, -.28 + i * .10), (-.50, -.44 + i * .12)], 4), 1) for i in range(3)] + [(1, star(4, .10, .03, 90, -.30, .34), 3)],
+    "drydock_inn": [(0, ci(0, .30, .13, n=16), 0), (0, [(0, .17), (0, -.46)], 0), (0, [(0, -.30), (.18, -.30), (.18, -.44)], 0), (0, [(0, -.16), (.12, -.16)], 0), (1, sm([(.22, .46), (.40, .42), (.46, .22), (.36, .06), (.44, .30), (.34, .42)], 3, True), 1), (0, wave(-.52, .02, 3, .34), 1)],
+    "patch_and_go": [(1, [(-.17, -.48), (.17, -.48), (.17, -.17), (.48, -.17), (.48, .17), (.17, .17), (.17, .48), (-.17, .48), (-.17, .17), (-.48, .17), (-.48, -.17), (-.17, -.17)], 0), (0, [(-.40, .0), (-.14, .0), (-.06, .22), (.06, -.22), (.14, .0), (.26, .0)], 3), (1, [(.22, .10), (.42, .0), (.22, -.10)], 3)],
+    "rowdys": [(1, SHIELD, 0), (1, [(x * .84, y * .84) for x, y in SHIELD], 2), (1, [(-.22, .16), (.12, .16), (.10, -.26), (-.20, -.26)], 1), (0, sm([(.12, .08), (.26, .06), (.24, -.14), (.11, -.18)], 4), 1), (1, sm([(-.26, .14), (-.24, .26), (-.10, .24), (-.04, .30), (.08, .24), (.16, .24), (.14, .14)], 3, True), 3)],
 }
 
 
@@ -316,6 +345,23 @@ SIGNS = {
     "cedar_federal": ("metal", ["CEDAR FEDERAL"], "serif", ["2f6a44", "6aa07a", "f0ece0", "ffffff"], "e8e4d8", "rect", "picture"),
     "northlight": ("channel", ["NORTHLIGHT MUTUAL"], "plain", ["c0d8f0", "6a9ad0", "0e1420", "ffffff"], "1a2434", "rect", "picture"),
     "tern_and_vale": ("metal", ["Tern & Vale", "ATTORNEYS AT LAW"], "old", ["b8903c", "8a6a24", "1a1a18", "f4ecd8"], "1c1f1e", "scoop", "picture"),
+    # the chains: cabinets lit from inside and cut letters, the same all over town
+    "jiffy_owl": ("cabinet", ["JIFFY OWL"], "o_fat", ["e8622a", "f2b431", "2a1a3e", "fff6e0"], "3b2358", "round", "picture"),
+    "dapper_donut": ("cabinet", ["Dapper Donut"], "o_lob", ["d8407a", "b8783a", "2a1620", "fff4ea"], "fbe4d4", "pill", "picture"),
+    "big_wedge": ("cabinet", ["BIG WEDGE PIZZA"], "o_block", ["ffc83a", "c8782a", "8a1a14", "fff2d8"], "a8241a", "point", "picture"),
+    "burly_burger": ("bulbs", ["BURLY BURGER"], "o_slab", ["d8923a", "4a8a34", "3a1c10", "fff0d0"], "7a1c16", "crown", "picture"),
+    "yardstick": ("cabinet", ["YARDSTICK SUBS"], "o_race", ["e0a83a", "3a9a4a", "14301c", "fff8e0"], "12552e", "rect", "picture"),
+    "pillworth": ("channel", ["Pillworth", "PHARMACY"], "o_round", ["e8443a", "d8f0ea", "0c3a3a", "ffffff"], "106a66", "rect", "picture"),
+    "foothills": ("channel", ["FOOTHILLS SHOES"], "o_black", ["f0a040", "8ac0d8", "20180f", "ffffff"], "2a3a44", "rect", "picture"),
+    "circuit_barn": ("channel", ["CIRCUIT BARN"], "o_race", ["e83a30", "5ae0ff", "101418", "ffffff"], "14181e", "rect", "picture"),
+    "critter_depot": ("cabinet", ["Critter Depot"], "o_round", ["ff8a2a", "3a78c8", "1a2a40", "ffffff"], "1f4f8f", "round", "picture"),
+    "mattress_barge": ("cabinet", ["MATTRESS BARGE"], "o_tall", ["2a4a9a", "3aa0d8", "14203c", "ffffff"], "ffe23a", "rect", "picture"),
+    "cork_barn": ("board", ["CORK BARN LIQUOR"], "o_rye", ["b8864a", "e8d0a0", "2a1810", "f4e6c4"], "5a2018", "arch", "picture"),
+    "penguin_hut": ("cabinet", ["Penguin Hut"], "o_soft", ["ff8a30", "e84a5a", "182840", "ffffff"], "bfe8f8", "round", "picture"),
+    "noodle_comet": ("neon", ["NOODLE COMET"], "", ["ff6a3a", "5ad8ff", "141018", "fff0c0"], "1a1430", "oval", "picture"),
+    "drydock_inn": ("neon", ["DRYDOCK INN"], "", ["60e0c0", "ffc85a", "0e1818", "ffffff"], "10282c", "crown", "picture"),
+    "patch_and_go": ("channel", ["Patch & Go", "URGENT CARE"], "o_round", ["e8403a", "f0f8ff", "14304a", "ffffff"], "1c5a8a", "rect", "picture"),
+    "rowdys": ("bulbs", ["ROWDY'S ALE HOUSE"], "o_slab", ["e8b84a", "e8a030", "1c2618", "fff4d8"], "24442a", "scoop", "picture"),
 }
 
 
@@ -496,7 +542,9 @@ def blade(k, name):
     label = lines[0].split()[-1] if len(lines[0]) > 11 else lines[0]
     label = {"mariner_hotel": "HOTEL", "evergreen_tow": "TOWING", "smokes": "SMOKES", "fogline": "RECORDS", "pawnbroker": "PAWN", "tackle": "BAIT & TACKLE", "suds": "LAUNDRY", "second_cup": "COFFEE", "drizzle": "COFFEE", "moss_books": "BOOKS", "chowder": "Chowder",
              "hardware": "TOOLS & TWINE", "net_loft": "SUPPLY", "cannery_row": "COLDWATER", "halberd": "FREIGHT", "osprey": "COLD STORAGE", "rope_works": "ROPE & NET", "northlight": "NORTHLIGHT", "tern_and_vale": "Law Office", "cedar_federal": "CEDAR FEDERAL",
-             "county_sheriff": "SHERIFF", "state_patrol": "PATROL", "otter": "OTTER WASH", "raincheck": "RAINCHECK", "brinehouse": "BRINEHOUSE", "ridgeline": "RIDGELINE"}.get(name, label)
+             "county_sheriff": "SHERIFF", "state_patrol": "PATROL", "otter": "OTTER WASH", "raincheck": "RAINCHECK", "brinehouse": "BRINEHOUSE", "ridgeline": "RIDGELINE", "jiffy_owl": "OPEN 24 HRS", "dapper_donut": "DONUTS", "big_wedge": "BY THE SLICE", "burly_burger": "BURGERS", "yardstick": "SUBS",
+             "pillworth": "PHARMACY", "foothills": "SHOES", "circuit_barn": "RADIO & TV", "critter_depot": "PETS", "mattress_barge": "BEDS", "cork_barn": "LIQUOR", "penguin_hut": "ICE CREAM", "noodle_comet": "NOODLES", "drydock_inn": "VACANCY",
+             "patch_and_go": "CLINIC", "rowdys": "BEER"}.get(name, label)
     round_ = name in ("gannet", "volta", "net_loft", "fogline", "cedar_federal", "drizzle", "suds", "low_tide", "otter", "second_cup", "northlight", "the_bilge")
     cz = .10 + .45
     top = .16

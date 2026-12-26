@@ -4,6 +4,7 @@ extends RefCounted
 ## says which room is behind which window. docs/systems/windows.md
 ##   program() what is behind the windows of a building, code_*() how that is written into a wall, pane() into a shop window
 
+const Trades := preload("res://src/core/trades.gd")
 const TABLE := "res://data/interiors/window_rooms.json"
 const INDEX := "res://data/interiors/window_index.json"
 const KITS := "res://data/interiors/kits.json"
@@ -52,6 +53,7 @@ static func id_of(set_: String) -> int:
 ## The number of the program for a lot: how it is used, what its sign says, whether it is an old hall with big windows.
 static func program(use: String, name: String, loft: bool) -> int:
 	var rows: Dictionary = table().programs.rows
+	var says := Trades.words(name).to_upper()
 	var i := 0
 	if loft and use == "apartments":
 		return rows.keys().find("lofts")
@@ -61,7 +63,7 @@ static func program(use: String, name: String, loft: bool) -> int:
 			if not row.has("words"):
 				return i
 			for w: String in row.words:
-				if name.to_upper().contains(w):
+				if says.contains(w):
 					return i
 		i += 1
 	return 0

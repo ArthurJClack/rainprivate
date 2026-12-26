@@ -82,6 +82,7 @@ const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
+const BrandSigns := preload("res://src/view/brand_signs.gd")
 const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
 const CardsView := preload("res://src/view/cards_view.gd")
@@ -150,6 +151,7 @@ var players: Players
 var people: People
 var controls := Controls.new()
 var cam := Eyes.new()
+var brand_signs: BrandSigns = null
 var hud := Hud.new()
 var combat: Combat
 var smith: Smith = null            # work on guns
@@ -629,6 +631,13 @@ func _ready() -> void:
 		boards.firms = firms
 		boards.name = "OwnSigns"
 		world.add_child(boards)
+	if DisplayServer.get_name() != "headless" and not (players.spots.data.get("signs", []) as Array).is_empty():
+		brand_signs = BrandSigns.new()
+		brand_signs.world = world
+		brand_signs.firms = firms
+		brand_signs.setup(players.spots.data.signs)
+		brand_signs.name = "BrandSigns"
+		world.add_child(brand_signs)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -829,6 +838,8 @@ func _process(delta: float) -> void:
 	fleet.rain = weather.values.rain
 	if town != null:
 		signals.update(cam.position)
+	if brand_signs != null:
+		brand_signs.update(cam.global_position)
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	tows.update(delta, cam.global_position)

@@ -33,7 +33,7 @@ shines, color = tint, its alpha = light that gets there. Material names say what
 | boats | -z, y = 0 is the water (the kayak and the wreck: the ground) | `src/view/moored_view.gd`, from data/water/moored.json |
 | cabins | -z, the car's own zero | `src/view/car_view.gd`, by the car's id. The dials are drawn by `src/view/car_mesh.gd` in the opening left for them |
 | rims | faces the driver, hub at the origin | same, the steering wheel |
-| signs | +z, middle of the back at the origin | nobody yet: `<brand>` goes over the shop front, `<brand>_2` hangs out from the wall and is read from both sides |
+| signs | +z, middle of the back at the origin | `src/view/brand_signs.gd`: `<brand>` goes over the shop front, `<brand>_2` hangs out from the wall and is read from both sides |
 | guns | -z, the grip at the origin; a part has its zero where data/gunsmith.json puts it | `src/view/gun_mesh.gd`: `<gun>`, `<part>`, and `<gun>__slide` and so on for what moves by itself (slide, bolt, charge, pump, mag, trigger, hammer, cylinder), `<sight>__front` for the second half of one |
 
 A prop whose versions differ in shape is one id each, since each has its own box: `tires`, `tires__stack`. `tools/blender/prop_rows.py`

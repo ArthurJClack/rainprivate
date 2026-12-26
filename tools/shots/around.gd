@@ -38,6 +38,12 @@ const SHOTS := {
 	"around_roots": [12.5, Vector3(909, 34.3, 60), Vector3(906.4, 34.75, 45), Vector3(907.2, 34.2, 50)],
 	"around_brick": [12.5, Vector3(-57, 5.2, -905), Vector3(-62.4, 6.5, -887), Vector3(-63.0, 5.1, -890)],
 	"around_lane": [12.5, Vector3(-57, 5.2, -890), Vector3(-68, 7.4, -880), Vector3(-69, 5.0, -900)],
+	"around_signs": [12.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_night": [21.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_chains": [12.5, Vector3(-166, 4.7, 44), Vector3(-171, 6.2, 47), Vector3(-156, 7.6, 40)],
+	"around_signs_east": [12.5, Vector3(49, 13.6, 322), Vector3(53, 15.2, 324), Vector3(40.4, 16.6, 308)],
+	"around_signs_pizza": [21.5, Vector3(-69, 5.6, 356), Vector3(-73, 7.0, 358), Vector3(-60.4, 8.4, 342)],
+	"around_signs_far": [12.5, Vector3(-69, 5.6, 680), Vector3(-74, 9.0, 690), Vector3(-62, 8.0, 600)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 

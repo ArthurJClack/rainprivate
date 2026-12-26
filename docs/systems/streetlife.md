@@ -10,7 +10,19 @@ Change a formula in both places.
 
 **Signs** (`src/bake/sign_kit.gd`, `data/signs.json`): 24 styles (script neon, bulbs, blades, painted boards, arches, roof letters...), a picture from
 `icon_for`, one of 18 typefaces. A brand always gets the same style. The outlines in `data/sign_letters.json` come from open fonts through
-`tools/sign_letters.py` (licenses in docs/licenses/sign_fonts.txt). Pictures: `signs.tscn`.
+`tools/sign_letters.py` (licenses in docs/licenses/sign_fonts.txt). Pictures: `signs.tscn` (`-- fine`, `-- models`), `around.tscn -- around_signs`.
+
+What is baked is the plain sign for afar. Within 42 m `src/view/brand_signs.gd` puts a finer one there (`Signs.fine`: tubes on pins, screws,
+raceways, transformers), made on a thread, one shown a frame, a single draw each. Brands with a model in `assets/signs/` show that within
+130 m. `painted.gdshader` hides the baked one: `UV2.y` is `Signs.gives_way`, `UV` is how far it is to the middle of the sign, `signs_near` is
+where the camera is. Rows for all this are in `places.signs`.
+
+**Names** (test `names`): 936 names in `data/trade_names.json` by use and trade, each used once a map. Ids and room kinds still come from the trade
+that is drawn first, so a new name never moves a shop. Names don't say what is sold, so whoever reads a sign asks `src/core/trades.gd`:
+`Trades.words(name)` is the trade, `untold(name)` what a tagline should add, `both(name)` is for searching.
+
+**Chains**: a brand in `data/brands.json` with `chain: {trade, share}` takes that share of the shops of its trade, never two within 150 m.
+A new one needs that row and a sign in `tools/blender/models/signs.py`. `one: {use: trade}` = there is one of it, further lots get another name.
 
 **Little scenes** (`data/scenes.json`, `src/bake/scenes.gd`): what people leave in front of buildings, along the curb and in the alley: soda machines, a camp,
 a couch nobody wants, a dug up corner. A scene is a row of props with places. Everything in it is a real prop (docs/systems/props.md): it can be

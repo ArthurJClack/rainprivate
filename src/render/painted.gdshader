@@ -10,7 +10,10 @@ shader_type spatial;
 // UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
 // -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it,
 // -8 the iron round a street tree.
+// UV2.y between 0 and 0.5 is a shop's sign: UV = m from here to its middle. It hides all at once when the camera is near enough
+// for src/view/brand_signs.gd to draw a better one: 0.15 the same with more to it, 0.35 a model.
 uniform float night = 0.0;
+global uniform vec4 signs_near;        // x and z of the camera, m to the one and the other kind
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying vec3 at;
@@ -25,6 +28,9 @@ void vertex() {
 	out_of_wall = NORMAL;
 	info = UV2;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (UV2.y > 0.05 && UV2.y < 0.5 && distance(wp.xz + UV, signs_near.xy) < (UV2.y > 0.25 ? signs_near.w : signs_near.z)) {
+		VERTEX = vec3(0.0);            // all of it in one point: nothing to draw
+	}
 }
 
 void fragment() {

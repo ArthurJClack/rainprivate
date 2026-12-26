@@ -33,6 +33,7 @@ const Decor := preload("res://src/interiors/decor.gd")
 const Suite := preload("res://src/interiors/suite.gd")
 const Inn := preload("res://src/interiors/inn.gd")
 const Rng := preload("res://src/core/rng.gd")
+const Trades := preload("res://src/core/trades.gd")
 const PIECES := "res://data/interiors/pieces.json"
 const KITS := "res://data/interiors/kits.json"
 const WALL := 0.12
@@ -112,6 +113,7 @@ static func prepare() -> void:
 ## What kind of place that is, by its sign.
 static func kind_of(use: String, name: String) -> String:
 	prepare()
+	var says := Trades.words(name).to_upper()
 	var rest := ""
 	for k: String in _kits.kinds:
 		var row: Dictionary = _kits.kinds[k]
@@ -121,7 +123,7 @@ static func kind_of(use: String, name: String) -> String:
 			rest = k if rest == "" else rest
 			continue
 		for w: String in row.words:
-			if name.to_upper().contains(w):
+			if says.contains(w):
 				return k
 	return rest
 

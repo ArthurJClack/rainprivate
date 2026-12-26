@@ -5,6 +5,7 @@ extends RefCounted
 const MapSource := preload("res://src/bake/map_source.gd")
 const Rng := preload("res://src/core/rng.gd")
 const Graph := preload("res://src/roads/graph.gd")
+const Trades := preload("res://src/core/trades.gd")
 const TABLE := "res://data/scenes.json"
 const CELL := 4.0
 const PAD_CELL := 64.0
@@ -108,8 +109,9 @@ func _along(lot: Dictionary, on: String, rows: Array, r: RandomNumberGenerator) 
 		base += n * (float(lot.set_back) + float(lot.walk) - 0.6)
 		out = -n
 	var right := Vector3.UP.cross(out)
+	var says := Trades.words(String(lot.name))
 	var fits := rows.filter(func(s: Dictionary) -> bool:
-		return (not s.has("use") or lot.p.use in s.use) and (not s.has("words") or (s.words as Array).any(func(x: String) -> bool: return String(lot.name).contains(x))))
+		return (not s.has("use") or lot.p.use in s.use) and (not s.has("words") or (s.words as Array).any(func(x: String) -> bool: return says.contains(x))))
 	var sum := 0.0
 	for s: Dictionary in fits:
 		sum += float(s.often)

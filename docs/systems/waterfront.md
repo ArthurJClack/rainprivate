@@ -10,7 +10,7 @@ so there is no layout file to edit by hand:
 - `src/bake/buildings.gd` turns lots into buildings. A lot is `{id, x0, x1, z0, z1, y, face, use, style, floors, seed, corner, brand, coarse}`.
 - `data/building_styles.json`: walls, windows, colors, street floor, cornices, fire escapes. A new style is a new row. The window layouts at
   the top are baked by number and have to match `LAYOUTS` in `src/render/facade.gdshader`: only append.
-- `data/brands.json`: who rents a lot. When those run out, a sign is made from the words under `_made_up`.
+- `data/brands.json`: who rents a lot. When those run out, it is a branch of a chain or a name from `data/trade_names.json` (streetlife.md, Names).
 
 Roads got new edge keys for this (all optional, listed in `src/roads/graph.gd`): `oneway`, `walk` (sidewalk width), `trim_a` / `trim_b`, and
 the decks `portal` and `pier`. The viaduct's lower deck runs north, the upper one south, on at Alder and off at Yew. Its `portal` edges join the

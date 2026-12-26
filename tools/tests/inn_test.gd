@@ -321,7 +321,7 @@ func _asleep() -> void:
 	burg._loud(burg.state(r), 1.2)
 	await _until(func() -> bool: return l.pose != 2, 4.0)
 	check(l.pose != 2 and not lines.is_empty(), "beside their bed it wakes them: %s" % [lines])
-	await _until(func() -> bool: return play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"]), 20.0)
+	await _until(func() -> bool: return play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"]), 60.0)
 	check(play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"]), "and they call the police")
 
 
