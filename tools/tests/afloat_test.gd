@@ -126,12 +126,18 @@ func _own(model: String, at: Vector3, yaw: float = 0.0) -> Cars.Row:
 	r.sec = 0
 	me.put(at + Vector3(4.0, -1.0, 0))
 	await _until(func() -> bool: return r.car != null and me.mode == Body.Mode.SWIM, 8.0)
-	me.put(r.xf() * (Models.seats(model)[0].out as Vector3) + Vector3.DOWN * 0.7)
-	await _wait(1.5)
+	for i in 3:                        # something may drift through there
+		me.put(r.xf() * (Models.seats(model)[0].out as Vector3) + Vector3.DOWN * 0.7)
+		me.velocity = Vector3.ZERO
+		await _wait(1.0)
+		if not play.cars.door_near(me.at()).is_empty():
+			break
 	cmd.buttons = Cmd.B.ENTER
 	await _wait(0.15)
 	cmd.buttons = 0
 	await _until(func() -> bool: return play.cars.mine() == r and me.way_t >= 1.0, 6.0)
+	if play.cars.mine() != r:
+		note("mode %d at %s, boat %s, %s, prompt '%s', health %.0f stun %.1f" % [me.mode, me.at(), r.at, play.cars.door_near(me.at()), me.prompt(), me.health, me.stun])
 	check(play.cars.mine() == r, "we are at the helm of the %s" % model)
 	return r
 
