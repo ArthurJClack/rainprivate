@@ -19,7 +19,7 @@ var _next := 0.0
 var _glide := 0.0                  # host_tick() minus local seconds * 30
 var _glid := 0.0                   # when that was
 var _gliding := false
-var _met := false                  # one answer came
+var _took: Array[float] = []       # s, how long they were on their way
 var _trips: Array = []             # [least, most] the host's tick minus local seconds * 30 can be
 
 
@@ -48,11 +48,18 @@ func pong(sent: float, host_tick: float) -> void:
 	_trips.append([least, most])
 	if _trips.size() > KEEP:
 		_trips.pop_front()
-	if not _met:
-		rtt = trip
-		_met = true
-	jitter = lerpf(jitter, absf(trip - rtt), 0.2)
-	rtt = lerpf(rtt, trip, 0.2)
+	# The middle one of the last few, and how much longer the slow ones took. One that sat through a loading screen says
+	# nothing about the line, and would have everybody shown late for seconds.
+	_took.append(trip)
+	if _took.size() > KEEP:
+		_took.pop_front()
+	var by := _took.duplicate()
+	by.sort()
+	var mid: float = by[(by.size() - 1) / 2]
+	var slow: float = by[int((by.size() - 1) * 0.7)]
+	var k := 0.2 if synced else 1.0
+	rtt = lerpf(rtt, mid, k)
+	jitter = lerpf(jitter, slow - mid, k)
 
 
 ## What the last few trips make the host's tick right now, with its fraction. Our own until the first answer.

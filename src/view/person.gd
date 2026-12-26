@@ -210,7 +210,7 @@ func dress(o: Dictionary) -> void:
 		hold.add_child(n)
 		_over.append(n)
 	if locks:
-		var n := Kit.node("hair", cut, absi(hash(int(o.get("seed", 0)) * 11 + 5)) % Kit.count("hair", cut), {"a": Color(o.hair, 1.0)}, true, Vector2(2.6, 7.0))
+		var n := Kit.node("hair", cut, absi(hash(int(o.get("seed", 0)) * 11 + 5)) % Kit.count("hair", cut), {"a": Color(o.hair, 1.0)}, true, Vector2(2.6, 6.0), 0.0, false)
 		n.visible = not headless
 		hold.add_child(n)
 		_over.append(n)

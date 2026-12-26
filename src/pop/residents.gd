@@ -48,6 +48,7 @@ const MOURN := 15 | 6 << 4         # hands folded, eyes down
 const DRUM := 15 | 10 << 4         # sitting, two sticks on a row of buckets
 const SLEEP := 15 | 13 << 4        # in bed, on their back
 const UNSEEN := 130.0              # m from a player at which nobody notices somebody who wasn't there before
+const DESKS := 50                  # and from here to there desks upstairs in a shop
 const BEDS := 100                  # places in a room from here on are beds
 
 enum Tier { REAL, LIGHT, ABSTRACT }
@@ -438,6 +439,8 @@ func _arrive(l: Life) -> void:
 			if l.pose == 2:
 				l.at.y += 0.62
 		if s.act == Days.Act.WORK:
+			if int(l.nook[1]) >= DESKS:
+				l.pose = 1
 			_work(l, s.place)
 		elif s.act != Days.Act.HOME and not open.has(s.place) and Clock.tick_count > 60 and l.k < l.plan.size() - 1:
 			s.until = Clock.game_s
@@ -660,6 +663,8 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 	if s.act == Days.Act.WORK and not row.has("clerk"):
 		return
 	var free := [-1] if s.act == Days.Act.WORK else range((row.browse as Array).size())
+	if s.act == Days.Act.WORK:         # behind the counter first: that is who opens up
+		free.append_array(range(DESKS, DESKS + (row.get("staff", []) as Array).size()))
 	if s.act == Days.Act.WORK and guards(l):
 		if not row.has("guard"):
 			return
@@ -671,6 +676,8 @@ func _find_nook(l: Life, s: Days.Step) -> void:
 	for o in lives:
 		if not o.nook.is_empty() and int(o.nook[0]) == s.place:
 			free.erase(int(o.nook[1]))
+	if s.act == Days.Act.WORK and free.has(-1):
+		free = [-1]
 	if not free.is_empty():
 		l.nook = [s.place, free[(l.one.slot + l.k) % free.size()]]
 
@@ -679,6 +686,8 @@ func _nook_of(l: Life) -> Dictionary:
 	var row: Dictionary = rooms[l.nook[0]].row
 	if int(l.nook[1]) >= BEDS:
 		return row.beds[int(l.nook[1]) - BEDS]
+	if int(l.nook[1]) >= DESKS:
+		return row.staff[int(l.nook[1]) - DESKS]
 	if int(l.nook[1]) == -2:
 		return row.guard
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]

@@ -1,7 +1,7 @@
 # Behind the front doors, and burglary (2.6)
 
 Every front door in the city can be opened: about 2,200 rooms, each with its own address, and nearly none on disk. Homes in apartment buildings
-that are wide and deep enough have the floor above too (see below); every other room is a ground floor.
+that are wide and deep enough have the floor above too, and so do most shops and offices (see below); every other room is a ground floor.
 
 - `src/interiors/plan.gd` works a room out from its address (use, name, width, depth, height, seed): static, no nodes, no Game, the same on every
   machine, about 8 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
@@ -28,7 +28,7 @@ that are wide and deep enough have the floor above too (see below); every other 
 
 **Online**: rooms aren't sent, everyone works out the same. The host sends what changes: doors, alarms, what is taken, dogs.
 
-**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs guest`). Pictures: `res://tools/shots/inside.tscn`.
+**Test**: `python tools/run_tests.py interiors` (parts: `-- only plans floors shop home pick alarm wakes looks upstairs over guest`). Pictures: `res://tools/shots/inside.tscn` (`over_...` = upstairs from a shop).
 
 **Shops** have more to break into: docs/systems/store_security.md.
 
@@ -42,7 +42,15 @@ that are wide and deep enough have the floor above too (see below); every other 
 - Things to find count from the floor one stands on: nothing is reached through a ceiling.
 - Unit 1 lives upstairs, unit 0 below, and everybody looks for a bed on their own floor. Somebody upstairs who hears a burglar comes down the stairs.
 
-**Not yet**: upper floors in shops, offices and houses that aren't apartments; a third floor.
+### Over a shop
+- 500 of the 603 shops, bars, cafes and offices of the city have a floor upstairs: straight stairs along the back wall of the back room (`_steps`), a
+  passage over that room (`_over`), and off it two to four rooms along the front (`_room_over`). Jail and hospital don't (`flat` in kits.json).
+- Which rooms: `over` in data/interiors/kits.json by the use of the lot, what stands in them: `rooms`. A new kind of room needs no code.
+- `row.rise` is the way up from the front door. `row.staff` are the desks up there: whoever comes to work after the counter is taken sits at
+  one (`Residents.DESKS`), and leaves by the stairs. They tell strangers that this is no place for customers (`Room.behind`).
+- Rooms upstairs are drawn only for somebody inside the building, their lamps shine only for somebody on the stairs or past them.
+
+**Not yet**: upper floors in hotels, warehouses and houses that aren't apartments; a third floor.
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.

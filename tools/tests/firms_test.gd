@@ -216,6 +216,25 @@ func _signs_() -> void:
 	var boards: Node3D = play.world.get_node("OwnSigns")
 	await _until(func() -> bool: return boards.up.has(p.i), 4.0)
 	check(boards.up.has(p.i), "and it hangs over the door")
+	# Wherever the old name could be read: a box of ours round all of it.
+	var many := 0
+	var bare: Array[String] = []
+	for q: Vault.Place in play.vault.all:
+		var h: Dictionary = q.room.of.get("hung", {})
+		var spots: Array[AABB] = []
+		if h.has("blade"):
+			spots.append(AABB(Vector3(float(h.blade[0]) - 0.13, float(h.blade[1]), 0.27), Vector3(0.26, float(h.blade[2]), 0.9)))
+		if h.has("roof"):
+			spots.append(AABB(Vector3(-float(h.roof[1]) * 0.5, float(h.roof[0]) + 0.72, float(h.roof[3]) + 0.02), Vector3(float(h.roof[1]), float(h.roof[2]), 0.2)))
+		if spots.is_empty():
+			continue
+		var n: Node3D = boards._make(q, ["RUSTY GULL", 1, 1])
+		for old_: AABB in spots:
+			many += 1
+			if not n.get_children().any(func(x: MeshInstance3D) -> bool: return x.mesh is BoxMesh and (x.transform * x.mesh.get_aabb()).encloses(old_)):
+				bare.append(q.id)
+		n.free()
+	check(many > 0 and bare.is_empty(), "nor can the old name be read over the sidewalk or on a roof (%d of them, bare: %s)" % [many, bare])
 	var s: Array = (firms.signs[p.i] as Array).duplicate()
 	play.phone.ask("swapline", "shop_paint", [p.i, 1])
 	await _wait(0.4)

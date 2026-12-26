@@ -15,6 +15,11 @@ const SHOTS := {
 	"inside_bar": ["bar", 0, 21.0, [0.0, -1.2], 0.6], "inside_diner": ["diner", 0, 14.0, [0.0, -1.2], 0.6], "inside_laundry": ["laundry", 0, 14.0, [0.0, -1.2], -0.6],
 	"inside_hotel": ["hotel", 0, 21.0, [0.0, -1.2], 0.6], "inside_office": ["offices", 0, 14.0, [0.0, -1.2], 0.6], "inside_warehouse": ["warehouse", 0, 14.0, [0.0, -1.2], 0.6],
 	"inside_home": ["home", 3, 20.0, [0.0, -1.2], 0.5], "inside_home2": ["home", 40, 20.0, [0.0, -1.0], -0.5], "inside_night": ["home", 3, 2.0, [0.0, -1.2], 0.5], "inside_bed": ["home", 3, 2.0, "bed", 0.0], "inside_looks": ["home", 3, 2.0, "looks", 0.0],
+	"over_stairs": ["up shop", 0, 14.0, ["rise", 3], 0.25], "over_top": ["up shop", 0, 14.0, ["rise", 9], 0.0], "over_hall": ["up shop", 0, 14.0, ["rise", 8], 1.4],
+	"over_a": ["up shop", 0, 14.0, ["door", 0], 0.0], "over_b": ["up shop", 0, 14.0, ["door", 1], 0.0], "over_c": ["up shop", 0, 14.0, ["door", 2], 0.0], "over_d": ["up shop", 0, 14.0, ["door", 3], 0.0],
+	"over_office_a": ["up offices", 0, 14.0, ["door", 0], 0.0], "over_office_b": ["up offices", 0, 14.0, ["door", 1], 0.0], "over_office_c": ["up offices", 0, 14.0, ["door", 2], 0.0],
+	"over_bar_a": ["up bar", 0, 21.0, ["door", 0], 0.0], "over_bar_b": ["up bar", 0, 21.0, ["door", 1], 0.0], "over_bar_c": ["up bar", 0, 21.0, ["door", 2], 0.0], "over_bar_d": ["up bar", 0, 21.0, ["door", 3], 0.0],
+	"over_street": ["up shop", 0, 14.0, [2.0, 8.0], 0.0],
 	"inside_stairs": ["tall", 0, 20.0, 2, 0.0], "inside_landing": ["tall", 0, 20.0, 7, 0.0], "inside_upstairs": ["tall", 0, 20.0, 12, 0.35], "inside_up_bed": ["tall", 0, 20.0, -1, 0.5], "inside_up_hall": ["tall", 1, 20.0, 11, 0.0]}
 
 var play: Node
@@ -44,7 +49,7 @@ func _go() -> void:
 		if not want.is_empty() and not want.has(s):
 			continue
 		var x: Array = SHOTS[s]
-		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.climb(r.of) > 0.0 if x[0] == "tall" else Plan.kind_of(r.of.use, r.of.name) == x[0])
+		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool: return Plan.climb(r.of) > 0.0 and String(r.of.use) == (String(x[0]).substr(3) if x[0] != "tall" else "apartments") if x[0] == "tall" or String(x[0]).begins_with("up ") else Plan.kind_of(r.of.use, r.of.name) == x[0])
 		if of_kind.is_empty():
 			print("none: ", x[0])
 			continue
@@ -90,6 +95,18 @@ func _go() -> void:
 			spot = r.spot([way[0], 0.1, way[1]])
 			var to := r.spot(bed.at) - spot
 			turn = atan2(-to.x, -to.z) - r.yaw
+		elif x[3][0] is String and x[3][0] == "rise":        # on the way up from a shop's back room
+			var rise: Array = r.row.rise
+			spot = r.spot(rise[int(x[3][1])]) + Vector3.UP * 0.1
+			var to := r.spot(rise[mini(int(x[3][1]) + 2, 7)]) - spot
+			turn += atan2(-to.x, -to.z) - r.yaw
+			_put(r, Days.Act.WORK)
+		elif x[3][0] is String:        # through one of the doors up there
+			var ways: Array = (r.row.doors as Array).filter(func(d: Array) -> bool: return d.size() > 4)
+			var d: Array = ways[int(x[3][1]) % ways.size()]
+			spot = r.spot([float(d[1]) + 0.57, float(d[4]) + 0.1, float(d[2]) + 0.55])
+			turn += PI
+			_put(r, Days.Act.WORK)
 		else:
 			spot = r.spot([float(r.of.door) + float(x[3][0]), 0.1, x[3][1]])
 			_put(r, Days.Act.HOME if x[0] == "home" else Days.Act.WORK)

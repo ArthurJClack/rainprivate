@@ -70,10 +70,12 @@ func _host() -> void:
 	var carried := false
 	var t0 := Time.get_ticks_msec()
 	var sent := false
+	var still := 0                     # steps they have stood: put there while walking, they walk on
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 60_000:
 		await get_tree().physics_frame
 		carried = carried or b.holds == int(n.crate) + 1 or b.holds != 0
-		if not sent and props.moved.has(n.cone) and Time.get_ticks_msec() - t0 > 5000:
+		still = still + 1 if b.speed().length() < 0.1 else 0
+		if not sent and still > 40 and props.moved.has(n.cone) and Time.get_ticks_msec() - t0 > 5000:
 			sent = true
 			b.put(props.home[n.crate].origin + Vector3(0, 0.1, 1.0))
 	check(sent, "the guest's cone moved here too")

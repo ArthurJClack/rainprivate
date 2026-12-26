@@ -1,5 +1,5 @@
 {
-	"_schema": "How rooms are furnished (src/interiors/plan.gd). colors = names used in pieces.json, linear. palettes = [walls, a, b, cloth, wood], one is picked per room. walls = the pattern on them (see inner.gdshader), else any. gap = m between pieces in a row. goods = what the colored things on a shelf look like. kinds: words = what the sign says (first match wins, a kind without words is what is left), use = the kinds of lot, wall = pieces along the walls, rows = pieces in the middle, more = one of each if there is room, floor = its material and color, till = $ at most, at least, earned per game hour (none: nothing to rob), cols = that many rows at most, lead = what the first of them is. counter / behind = what the clerk stands at and in front of, sells = what is bought here (see loot.json).",
+	"_schema": "How rooms are furnished (src/interiors/plan.gd). colors = names used in pieces.json, linear. palettes = [walls, a, b, cloth, wood], one is picked per room. walls = the pattern on them (see inner.gdshader), else any. gap = m between pieces in a row. goods = what the colored things on a shelf look like. kinds: words = what the sign says (first match wins, a kind without words is what is left), use = the kinds of lot, wall = pieces along the walls, rows = pieces in the middle, more = one of each if there is room, floor = its material and color, till = $ at most, at least, earned per game hour (none: nothing to rob), cols = that many rows at most, lead = what the first of them is. counter / behind = what the clerk stands at and in front of, sells = what is bought here (see loot.json). flat = no floor upstairs. over = the rooms upstairs by the use of the lot, as many of them as fit; rooms: set = one of each along the walls, walls = what fills the rest, front = below the windows, middle = one of these stands in the middle in rows, at most `most` in a row, staffed = somebody works at the desks.",
 	"colors": {
 		"wood": [0.2, 0.12, 0.065],
 		"dark": [0.03, 0.033, 0.036],
@@ -32,6 +32,25 @@
 		"drinks": [[0.5, 0.05, 0.04], [0.05, 0.14, 0.42], [0.06, 0.3, 0.14], [0.62, 0.42, 0.06], [0.6, 0.56, 0.45]],
 		"music": [[0.4, 0.12, 0.04], [0.05, 0.05, 0.06], [0.45, 0.3, 0.12], [0.05, 0.12, 0.25]]
 	},
+	"over": {
+		"shop": ["stock", "office", "break", "stock"],
+		"cafe": ["stock", "office", "break", "dry"],
+		"bar": ["cards", "office", "cellar", "lounge"],
+		"offices": ["desks", "meet", "boss", "desks"]
+	},
+	"rooms": {
+		"passage": {"walls": ["file_cabinet", "cartons", "water_cooler", "coats", "plant"]},
+		"stock": {"set": ["workbench"], "front": ["cartons", "crates"], "walls": ["shelf_wall", "cartons", "shelf_wall", "crates"], "middle": ["pallet_load", "gondola"], "most": 3},
+		"dry": {"set": ["fridge"], "front": ["cartons", "crates"], "walls": ["dish_shelf", "cartons", "crates"], "middle": ["pallet_load"], "most": 2},
+		"cellar": {"set": ["fridge", "workbench"], "front": ["crates", "cartons"], "walls": ["bottles", "crates", "cartons"], "middle": ["crates", "pallet_load"], "most": 3},
+		"office": {"set": ["file_cabinet", "sofa", "plant", "water_cooler", "coats", "copier", "file_cabinet", "whiteboard"], "front": ["bookcase_low", "chairs_row"], "walls": ["bookcase", "file_cabinet", "bookcase_low"], "middle": ["desk"], "most": 2, "gap": 1.4, "staffed": true},
+		"boss": {"set": ["file_cabinet", "sofa", "plant", "armchair", "fish_tank", "coats", "file_cabinet", "tv"], "front": ["bookcase_low"], "walls": ["bookcase", "bookcase_low"], "middle": ["desk"], "most": 1, "staffed": true},
+		"break": {"set": ["kitchen", "fridge", "sofa", "coats", "tv", "water_cooler", "plant", "armchair"], "front": ["armchair", "table_small"], "walls": ["chairs_row", "bookcase_low", "magazines"], "middle": ["table_small"], "most": 3},
+		"desks": {"set": ["copier", "water_cooler", "file_cabinet", "server", "coats", "whiteboard", "plant"], "front": ["chairs_row", "bookcase_low"], "walls": ["file_cabinet", "bookcase", "bookcase_low"], "middle": ["desk"], "gap": 1.1, "staffed": true},
+		"meet": {"set": ["whiteboard", "plant", "water_cooler", "tv"], "front": ["bookcase_low", "plant"], "walls": ["bookcase_low", "chairs_row"], "middle": ["meeting"], "most": 2, "gap": 1.4},
+		"cards": {"set": ["back_bar", "juke"], "walls": ["chairs_row", "bottles"], "middle": ["card_table"], "most": 2, "gap": 1.2},
+		"lounge": {"set": ["sofa", "tv", "armchair", "juke", "plant", "sofa"], "front": ["armchair", "sofa"], "walls": ["bookcase_low", "chairs_row"], "middle": ["table_small"], "most": 2}
+	},
 	"kinds": {
 		"grocer": {"words": ["GROCERY", "CORNER"], "use": ["shop"], "wall": ["cooler", "cooler", "shelf_wall"], "rows": ["gondola"], "more": ["cartons", "magazines", "ice_case"], "floor": ["concrete", [0.95, 0.93, 0.88]], "till": [420, 60, 45], "counter": "counter", "behind": "shelf_wall"},
 		"books": {"words": ["BOOKS"], "use": ["shop"], "wall": ["bookcase"], "rows": ["bookcase_low", "table_goods"], "more": ["armchair", "lamp_floor", "plant"], "floor": ["planks", [1.3, 1.05, 0.8]], "till": [210, 30, 18], "counter": "counter", "behind": "bookcase"},
@@ -54,8 +73,8 @@
 		"tattoo": {"words": ["TATTOO"], "use": ["shop"], "wall": ["flash_wall", "tattoo_chair"], "rows": ["tattoo_chair"], "more": ["sofa", "magazines", "juke"], "floor": ["concrete", [0.4, 0.38, 0.38]], "till": [480, 60, 30], "counter": "glass_case", "behind": "flash_wall", "gap": 1.0},
 		"gym": {"words": ["GYM", "BOXING"], "use": ["shop"], "wall": ["weights", "treadmill"], "rows": ["bench_press", "treadmill"], "more": ["water_cooler", "chairs_row"], "floor": ["concrete", [0.35, 0.35, 0.37]], "till": [260, 30, 16], "counter": "reception", "behind": "shelf_wall", "gap": 0.9},
 		"furniture": {"words": ["FURNITURE"], "use": ["shop"], "wall": ["sofa", "dresser", "bookcase", "wardrobe", "dish_shelf"], "rows": ["sofa", "table_dining", "coffee_table"], "more": ["lamp_floor", "piano", "armchair"], "floor": ["planks", [1.2, 0.95, 0.75]], "till": [380, 60, 24], "counter": "desk", "behind": "file_cabinet", "gap": 0.9},
-		"jail": {"words": ["JAIL"], "use": ["shop"], "wall": ["cell"], "rows": ["chairs_row"], "more": [], "floor": ["concrete", [0.62, 0.64, 0.6]], "till": [60, 15, 3], "counter": "reception", "behind": "file_cabinet", "walls": 3, "cols": 1, "gap": 0.7},
-		"hospital": {"words": ["HOSPITAL"], "use": ["shop"], "wall": ["ward_bed"], "lead": "chairs_row", "rows": ["ward_bed"], "more": ["gurney", "crash_cart", "linen_cart", "wheelchair", "walkers"], "floor": ["concrete", [0.92, 1.02, 1.02]], "till": [90, 20, 6], "counter": "reception", "behind": "medicine", "walls": 3, "cols": 3, "gap": 0.0, "shelf_loot": "pills"},
+		"jail": {"flat": true, "words": ["JAIL"], "use": ["shop"], "wall": ["cell"], "rows": ["chairs_row"], "more": [], "floor": ["concrete", [0.62, 0.64, 0.6]], "till": [60, 15, 3], "counter": "reception", "behind": "file_cabinet", "walls": 3, "cols": 1, "gap": 0.7},
+		"hospital": {"flat": true, "words": ["HOSPITAL"], "use": ["shop"], "wall": ["ward_bed"], "lead": "chairs_row", "rows": ["ward_bed"], "more": ["gurney", "crash_cart", "linen_cart", "wheelchair", "walkers"], "floor": ["concrete", [0.92, 1.02, 1.02]], "till": [90, 20, 6], "counter": "reception", "behind": "medicine", "walls": 3, "cols": 3, "gap": 0.0, "shelf_loot": "pills"},
 		"clinic": {"words": ["CLINIC", "DENTIST"], "use": ["shop"], "wall": ["medicine", "chairs_row"], "rows": ["exam_table"], "more": ["water_cooler", "plant", "magazines"], "floor": ["concrete", [1.0, 1.02, 1.0]], "till": [240, 40, 18], "counter": "reception", "behind": "medicine", "walls": 3, "gap": 1.1, "shelf_loot": "pills"},
 		"gallery": {"words": ["GALLERY"], "use": ["shop"], "wall": ["canvas"], "rows": ["glass_case"], "more": ["plant", "canvas"], "floor": ["planks", [1.6, 1.35, 1.1]], "till": [260, 40, 14], "counter": "desk", "behind": "bookcase", "cols": 1, "gap": 1.6},
 		"fishmarket": {"words": ["FISH"], "use": ["shop"], "wall": ["cooler", "fish_ice"], "rows": ["fish_ice"], "more": ["crates", "tank_wall"], "floor": ["concrete", [0.65, 0.7, 0.72]], "till": [420, 60, 34], "counter": "fish_ice", "behind": "cooler", "walls": 3},

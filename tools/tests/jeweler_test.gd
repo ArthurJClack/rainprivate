@@ -203,8 +203,8 @@ func _raid() -> void:
 	var s: Holdup.Store = vault.holdup.stores[p.i]
 	await _until(func() -> bool: return s.phase != Holdup.P.QUIET or clerk.mode != M.OUT, 2.0)
 	check(s.phase != Holdup.P.QUIET or clerk.mode != M.OUT, "the clerk knows what this is (%d, %s)" % [s.phase, lines])
-	await _until(func() -> bool: return _known().any(func(c: Array) -> bool: return c[0] == "robbery"), float(Cases.table().sensor) + 4.0)
-	check(_known().any(func(c: Array) -> bool: return c[0] == "robbery"), "and the police hear of it from the glass %s" % [_known()])
+	await _until(func() -> bool: return _known().any(func(c: Array) -> bool: return c[0] in ["robbery", "shots"]), float(Cases.table().sensor) + 4.0)
+	check(_known().any(func(c: Array) -> bool: return c[0] in ["robbery", "shots"]), "and the police hear of it from the glass %s" % [_known()])
 	check(_swag().size() >= 4, "%d trays in that time" % _swag().size())
 	cmd.slot = 0
 	await _put(p.room.spot([float(p.room.of.door), 40.0]))

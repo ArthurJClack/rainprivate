@@ -122,6 +122,13 @@ func _guesses() -> void:
 	for k in 8:
 		trip.call(0.04, 0.04)
 	check(absf(off.call()) < 0.1, "quick ones too (%.2f)" % off.call())
+	c.synced = true
+	trip.call(0.9, 0.9)
+	check(c.rtt < 0.1 and c.view_delay(0.066) < 0.1, "a few slow ones say nothing about the line (%.0f ms, shown %.0f ms late)" % [c.rtt * 1000.0, c.view_delay(0.066) * 1000.0])
+	for k in 12:
+		trip.call(0.04, 0.04 + 0.08 * (k % 2))
+	check(c.jitter > 0.05, "but a shaky one counts (%.0f ms)" % (c.jitter * 1000.0))
+	c.synced = false
 	lost -= 33.0                       # it stood still for a second
 	trip.call(0.09, 0.05)
 	check(absf(off.call()) < 1.0, "a host that lost a second is believed at its first word (%.2f)" % off.call())

@@ -46,6 +46,11 @@ func _go() -> void:
 		Game.close_world()
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("hung"):
+		await _hung(cmd, me, firms)
+		Game.close_world()
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("signs"):
 		await _signs(cmd, me, firms)
 		Game.close_world()
@@ -162,6 +167,30 @@ func _signs(cmd: Cmd, me: Body, firms: Firms) -> void:
 		await _wait(2.0)
 		await _look_at(cmd, me, q.room.spot([-3.0, 9.0]), q.room.spot([0.0, 0.0]) + Vector3.UP * 2.6)
 		await _take("firms_sign_%d" % k)
+
+
+## The old name over the sidewalk and on the roof, before and after.
+func _hung(cmd: Cmd, me: Body, firms: Firms) -> void:
+	for kind: String in ["blade", "arrow", "roof"]:
+		var n := 0
+		for q: Vault.Place in play.vault.all:
+			var h: Dictionary = q.room.of.get("hung", {})
+			if not firms.for_sale(q) or not h.has("roof" if kind == "roof" else "blade") or kind != "roof" and int(h.blade[3]) != int(kind == "arrow"):
+				continue
+			var x := 0.0 if kind == "roof" else float(h.blade[0])
+			var y := float(h.roof[0]) if kind == "roof" else float(h.blade[1]) + float(h.blade[2]) * 0.5
+			var side := -signf(x) if x != 0.0 else 1.0
+			play.weather.hold(14.0 if n == 0 else 21.5)
+			me.put(q.room.spot([0.0, 9.0]) + Vector3.UP * 0.3)
+			await _wait(2.0)
+			for own: bool in [false, true]:
+				if own:
+					firms.signs[q.i] = [["FOG & SONS", "THE LOW WATER CLUB"][n % 2], n * 2 + 1, n + (3 if kind == "roof" else 0)]
+				await _look_at(cmd, me, q.room.spot([x + side * (7.0 if kind != "roof" else 3.0), 6.0 if kind != "roof" else 15.0]), q.room.spot([x, 0.7]) + Vector3.UP * y)
+				await _take("hung_%s_%d_%s" % [kind, n, "new" if own else "old"])
+			n += 1
+			if n == 2:
+				break
 
 
 func _look_at(cmd: Cmd, me: Body, spot: Vector3, at: Vector3) -> void:

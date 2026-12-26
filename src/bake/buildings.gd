@@ -478,7 +478,7 @@ func _lot(p: Dictionary) -> void:
 	var hall := _hall_of(src, p, body, rooms) if full else []
 	if not rooms.is_empty():
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
-		if p.use == "apartments" and floors > 1:
+		if floors > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
 			rooms.top = snappedf(h1 - float(rooms.up), 0.01)
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	if steps:
@@ -765,7 +765,9 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 		_: _stoop(at, n, w, gh, r, p, rec, trim, rooms)
 	if brand != "":
 		r.randf()                      # what used to pick the side of the blade sign: the draws after it stay the same
-		Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		var hung := Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
+		if not src.places.rooms.is_empty() and String(((src.places.rooms[-1] as Dictionary).get("of", {}) as Dictionary).get("id", "")) == String(p.id):
+			(src.places.rooms[-1] as Dictionary).of.hung = hung
 
 
 ## A row of data/props.json that belongs to a front, its own front to the street.
@@ -865,7 +867,7 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	var mid: Vector3 = out.call(Vector3.ZERO)
 	var room := {"id": p.id, "kind": "plan", "door": id, "x": mid.x, "y": mid.y, "z": mid.z, "yaw": yaw, "leaf": (src.places.gates as Array).size(), "inner": 0, "panes": f.panes, "sill": sill,
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
-	if rooms.has("top"):               # there may be a floor upstairs
+	if rooms.has("top") and Plan.goes_up(p.use, rec.get("name", "")):               # there may be a floor upstairs
 		room.of.top = rooms.top
 	if leaf == "glass_door" and p.use != "office":
 		_hang("shop_step", xf * Vector3(door_at, 0.0, 0.0), xf.basis.z)
