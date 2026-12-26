@@ -8,6 +8,9 @@ const Docks := preload("res://src/world/docks.gd")
 const Mats := preload("res://src/view/materials.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Body := preload("res://src/actors/body.gd")
+const SEA := preload("res://src/render/sea.gdshader")
+const DRY := preload("res://src/render/sea_dry.gdshader")      # the same with holes for boats: dear, see there
+const WARM := 3                    # frames
 const RINGS := 196
 const ROUND := 112
 const FIRST := 0.4                 # m
@@ -21,6 +24,7 @@ var _mat := ShaderMaterial.new()
 var _lens: MeshInstance3D
 var _lens_mat := ShaderMaterial.new()
 var _bed: ImageTexture = null
+var _seen := 0
 var _wakes: Array = []             # [x, z, m, strength], world
 var _low: AudioEffectLowPassFilter = null
 var _docks: Array = []             # [Dock, deck view, gangway view]
@@ -28,7 +32,7 @@ var _docks: Array = []             # [Dock, deck view, gangway view]
 
 func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_mat.shader = preload("res://src/render/sea.gdshader")
+	_mat.shader = DRY
 	_mat.render_priority = -20         # before glass, rain and smoke
 	_water = MeshInstance3D.new()
 	_water.mesh = _disc()
@@ -115,9 +119,15 @@ func stir(at: Vector3, wide: float, strong: float) -> void:
 
 ## Hulls it stays out of: three rows a hull of the way into its own space (y from the keel), then half width, bow, stern and
 ## waterline, then the rail at the bow and aft. src/view/skiffs_view.gd
-func hulls(n: int, rows: PackedVector4Array, sizes: PackedVector4Array, rails: PackedVector4Array) -> void:
-	_mat.set_shader_parameter("dry", n)
+func hulls(n: int, rows := PackedVector4Array(), sizes := PackedVector4Array(), rails := PackedVector4Array()) -> void:
+	if _seen < WARM:                   # both kinds are compiled while the screen is still dark, not at the first dock
+		_seen += 1
+		return
+	var by: Shader = DRY if n > 0 else SEA
+	if _mat.shader != by:
+		_mat.shader = by
 	if n > 0:
+		_mat.set_shader_parameter("dry", n)
 		_mat.set_shader_parameter("dry_in", rows)
 		_mat.set_shader_parameter("dry_size", sizes)
 		_mat.set_shader_parameter("dry_rail", rails)

@@ -15,6 +15,7 @@ const BoatMesh := preload("res://src/view/boat_mesh.gd")
 const TireFx := preload("res://src/view/tire_fx.gd")
 const Cost := preload("res://src/core/cost.gd")
 const DRY := 8                       # hulls the sea keeps out of, the nearest ones
+const INSIDE := 220.0                # m one can still see water in them from
 const FAR := 450.0                   # m a wake is seen from
 const KEEPS := 11.0                  # s foam lasts
 const EVERY := 0.09                  # s between two points of it
@@ -54,10 +55,10 @@ func update(delta: float, eye: Vector3) -> void:
 	var t0 := Cost.begin()
 	_time += delta
 	var close: Array = []
-	for id: int in fleet.cars.about:
-		var r: Cars.Row = fleet.cars.about[id]
-		if not Models.boat(r.model):
+	for id: int in fleet.cars.boats:       # never all the cars there are: this runs every frame, in the middle of town too
+		if not fleet.cars.about.has(id):
 			continue
+		var r: Cars.Row = fleet.cars.boats[id]
 		var xf := fleet.drawn(id)
 		var d := xf.origin.distance_to(eye)
 		if d < FAR:
@@ -82,6 +83,9 @@ func update(delta: float, eye: Vector3) -> void:
 
 ## Tells src/render/sea.gdshader where not to draw any water: inside these.
 func _keep_dry(close: Array) -> void:
+	if close.is_empty() or float(close[0][0]) > INSIDE:
+		sea.hulls(0)
+		return
 	var rows := PackedVector4Array()
 	var sizes := PackedVector4Array()
 	var rails := PackedVector4Array()
@@ -90,7 +94,7 @@ func _keep_dry(close: Array) -> void:
 	rails.resize(DRY)
 	var n := 0
 	for c: Array in close:
-		if n >= DRY:
+		if n >= DRY or float(c[0]) > INSIDE:
 			break
 		var r: Cars.Row = c[1]
 		if r.look.size() > 22 and r.look[22] > 235:      # full to the rail: it is all sea

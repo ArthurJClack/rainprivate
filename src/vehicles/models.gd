@@ -21,11 +21,15 @@ const WET := 210                    # and of the first boat
 const HIP := 0.24                  # m from the floor to the hips of someone sitting
 const CLEAR := {"pickup": 0.42, "suv": 0.36, "van": 0.30}      # m under the sills
 
+enum K { CAR, BIKE, TRAILER, BOAT }
+
 static var rows: Dictionary = {}
 static var _ids: PackedStringArray = []
 static var _bikes: PackedStringArray = []
 static var _trailers: PackedStringArray = []
 static var _boats: PackedStringArray = []
+static var _kind: Dictionary = {}      # model -> what it is, since everybody asks that of every car, every frame
+static var _door: Dictionary = {}
 static var _specs: Dictionary = {}
 static var _seats: Dictionary = {}
 
@@ -51,6 +55,14 @@ static func prepare() -> void:
 	wet.erase("_schema")
 	_boats = PackedStringArray(wet.keys())
 	rows.merge(wet)
+	for id: String in rows:
+		_kind[id] = K.BOAT if wet.has(id) else K.TRAILER if towed.has(id) else K.BIKE if two.has(id) else K.CAR
+
+
+static func _kind_of(id: String) -> int:
+	if _kind.is_empty():
+		prepare()
+	return _kind.get(id, K.CAR)
 
 
 ## The cars.
@@ -65,7 +77,7 @@ static func bikes() -> PackedStringArray:
 
 
 static func bike(id: String) -> bool:
-	return bikes().has(id)
+	return _kind_of(id) == K.BIKE
 
 
 static func trailers() -> PackedStringArray:
@@ -74,7 +86,7 @@ static func trailers() -> PackedStringArray:
 
 
 static func trailer(id: String) -> bool:
-	return trailers().has(id)
+	return _kind_of(id) == K.TRAILER
 
 
 static func boats() -> PackedStringArray:
@@ -83,17 +95,18 @@ static func boats() -> PackedStringArray:
 
 
 static func boat(id: String) -> bool:
-	return boats().has(id)
+	return _kind_of(id) == K.BOAT
 
 
 ## Has none of a car's doors, glass, dents and lids: a bike, a trailer or a boat.
 static func bare(id: String) -> bool:
-	return bike(id) or trailer(id) or boat(id)
+	return _kind_of(id) != K.CAR
 
 
 ## Whoever sits there sits outside: nothing between them and the rain, or a bullet.
 static func open(id: String) -> bool:
-	return bike(id) or boat(id)
+	var k := _kind_of(id)
+	return k == K.BIKE or k == K.BOAT
 
 
 ## One that is pedaled, or as good as: no key, no engine.
@@ -159,11 +172,14 @@ static func floor_of(id: String) -> float:
 
 ## The doors: {side: -1 left / 1 right, z0, z1}, all of the left side first, front to back.
 static func doors(id: String) -> Array:
+	if _door.has(id):
+		return _door[id]
 	var out: Array = []
 	var d: Array = row(id).shape.doors
 	for side: int in [-1, 1]:
 		for i in d.size() - 1:
 			out.append({"side": side, "z0": float(d[i]), "z1": float(d[i + 1])})
+	_door[id] = out
 	return out
 
 
