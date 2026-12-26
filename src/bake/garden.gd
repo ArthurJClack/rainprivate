@@ -272,6 +272,36 @@ static func _leaves(fill: Callable) -> Array:
 	return Structures._parts(m, 0.2)
 
 
+## A plant in a pot, as big as a box. UV2.x under 0: nothing falls on it in here, and it never turns.
+static func potted(m: Merge, at: Vector3, size: Vector3, c: Color) -> void:
+	var one := Merge.new()
+	var r := maxf(size.x, size.z) * 0.5
+	var low := -size.y * 0.25
+	_ball(one, Vector3(0, low, 0), r * 0.72, c * 0.9, 3.0 + at.x)
+	_tufts(one, Vector3(0, low, 0), r * 1.05, c * 1.5, 13 if r > 0.15 else 6)
+	_potted_as(m, one, Transform3D(Basis.from_scale(Vector3(1.0, size.y / maxf(r * 2.0, 0.01), 1.0)), at))
+
+
+static func _potted_as(m: Merge, one: Merge, xf: Transform3D) -> void:
+	for part: Dictionary in one.commit():
+		for s: Array in part.surfaces:
+			var w: PackedVector2Array = s[1][Mesh.ARRAY_TEX_UV2]
+			w.fill(Vector2(-1.0, 0.0))
+			s[1][Mesh.ARRAY_TEX_UV2] = w
+			m.add(StringName(s[0]), Merge.Class.PROPS, s[1], xf)
+
+
+## Cut flowers as wide as a box, the middle ones highest.
+static func bunch(m: Merge, at: Vector3, size: Vector3, c: Color) -> void:
+	var one := Merge.new()
+	for i in 12:
+		var a := i * 2.39996 + at.x * 7.0 + at.z * 3.0
+		var off := sqrt((i + 0.5) / 12.0)
+		var here := Vector3(cos(a) * off * size.x * 0.5, (0.35 - off * off * 1.3) * size.y, sin(a) * off * size.z * 0.5)
+		_flower(one, here, Vector3(cos(a) * off * 0.8, 1.0, sin(a) * off * 0.8).normalized(), c * lerpf(1.3, 2.0, fposmod(i * 0.618, 1.0)), size.x * lerpf(0.22, 0.29, fposmod(i * 0.37, 1.0)), a)
+	_potted_as(m, one, Transform3D(Basis(), at))
+
+
 ## Tufts of leaves that stick out of a ball, all round but not below.
 static func _tufts(m: Merge, at: Vector3, size: float, c: Color, n: int) -> void:
 	for i in n:

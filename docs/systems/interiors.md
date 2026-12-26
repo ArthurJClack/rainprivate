@@ -46,3 +46,6 @@ that are wide and deep enough have the floor above too (see below); every other 
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.
+
+**Light and leaves**: in a `dim` room lamps hang over every piece with a `pendant` (pieces.json), and as many of them really shine as a mesh takes (8 with the ones at the ceiling). The three rooms
+closest to the camera get real lights, measured from their walls. Boxes made of `leaves` or `flowers` become plants and bunches (`Garden.potted`, `bunch`).

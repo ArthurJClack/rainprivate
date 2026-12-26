@@ -641,7 +641,7 @@ func _front(p: Dictionary, s: Dictionary, at: Vector3, n: Vector3, w: float, gh:
 	if brand != "":
 		r.randf()                      # what used to pick the side of the blade sign: the draws after it stay the same
 		var hung := Signs.new(_m, n).hang(at, w, gh, h, ground, brand, _sign_of(brand), p.use, int(p.seed), float(s.pitch) <= 0.0)
-		if not src.places.rooms.is_empty() and String((src.places.rooms[-1] as Dictionary).of.id) == String(p.id):
+		if not src.places.rooms.is_empty() and String(((src.places.rooms[-1] as Dictionary).get("of", {}) as Dictionary).get("id", "")) == String(p.id):
 			(src.places.rooms[-1] as Dictionary).of.hung = hung
 
 

@@ -11,6 +11,7 @@ uniform float sway = 1.0;
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
 varying float turned;                  // how far into the fall this one is
 varying float seed;
+varying float indoors;                 // under 0: a plant in a pot
 varying vec3 leaf_at;                  // where on the tree, for leaves that stay where they are when it sways
 
 void vertex() {
@@ -20,7 +21,8 @@ void vertex() {
 		seed = UV2.y;
 	}
 	// It is early fall: most are green, some have begun, a few are all the way there.
-	turned = UV2.x * smoothstep(0.62, 0.97, fract(seed * 7.31));
+	turned = max(UV2.x, 0.0) * smoothstep(0.62, 0.97, fract(seed * 7.31));
+	indoors = UV2.x;
 	leaf_at = VERTEX;
 	float k = max(VERTEX.y - 2.0, 0.0) * 0.004;
 	float wind = length(air.xy);
@@ -64,7 +66,7 @@ void fragment() {
 		shade = t.r * 1.75;
 	}
 	ALBEDO = own * shade * mix(1.0, 0.55 + 0.95 * tuft, card ? 0.0 : green) * mix(vec3(0.75, 0.85, 0.8), vec3(1.35, 1.15, 0.85), seed);
-	ALBEDO = mix(ALBEDO, SNOW, snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
+	ALBEDO = mix(ALBEDO, SNOW, step(-0.5, indoors) * snowed(wp, 0.35 + 0.35 * seed + 0.3 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.8);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
 	if (!FRONT_FACING && !card) {
