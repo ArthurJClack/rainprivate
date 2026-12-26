@@ -67,6 +67,13 @@ static func girth(id_: String) -> Vector2:
 	return _girths[id_]
 
 
+## m from the middle to the side at t along it and y above the keel.
+static func beam(id_: String, t: float, y: float) -> float:
+	var m := new()
+	m._lines(id_)
+	return m._out_at(m._section(t), y)
+
+
 ## Where the outboards hang, in m from the middle: left to right.
 static func hangs(n: int) -> Array:
 	var out: Array = []
@@ -87,7 +94,7 @@ func _lines(id_: String) -> void:
 	n1 = float(s.back)
 	wood = String(o.push) == "oars"
 	skin = 0.035 if kind == "skiff" else 0.12
-	deck_t = {"sculpin": 0.07, "mudhen": 0.15, "kittiwake": 0.11, "nocturne": 0.52}.get(id, 0.12)
+	deck_t = {"sculpin": 0.07, "mudhen": 0.15, "kittiwake": 0.11, "nocturne": 0.52, "shearwater": 0.30}.get(id, 0.12)
 
 
 func _make_boat(id_: String) -> Dictionary:
@@ -101,6 +108,7 @@ func _make_boat(id_: String) -> Dictionary:
 	match kind:
 		"runabout": _runabout(t, g)
 		"gofast": _gofast(t, g)
+		"patrol": _patrol(t, g)
 		_:
 			glazed = not wood
 			if wood:
@@ -513,6 +521,93 @@ func _gofast(t: SurfaceTool, g: SurfaceTool) -> void:
 		_box(t, Vector3(0.05, 0.02, 0.08), Vector3(k * 0.34, _top_at(0.36) + 0.108, _z(0.36) + 0.24), CHROME, METAL, 0.3)
 		_bar(t, [Vector3(k * (_w(0.80) - 0.05), _top_at(0.80), _z(0.80)), Vector3(k * (_w(0.82) - 0.05), _top_at(0.82) + 0.16, _z(0.82)), Vector3(k * (_w(0.96) - 0.05), _top_at(0.96) + 0.16, _z(0.96)), Vector3(k * (_w(0.98) - 0.05), _top_at(0.98), _z(0.98))], 0.014, CHROME * 0.8, METAL, 0.3)
 	_box(t, Vector3(half * 1.5, 0.05, 0.42), Vector3(0, ride + 0.20, n1 + 0.20), Color(0.05, 0.052, 0.055), PLAIN, 0.8)
+
+
+## A wheelhouse open at the back, a rubber collar round the rail to go alongside with, everything it takes to be seen.
+func _patrol(t: SurfaceTool, g: SurfaceTool) -> void:
+	var f := float(o.floor)
+	var hub := Vector3(float(o.helm[0]), float(o.helm[1]), float(o.helm[2]))
+	var z := hub.z - 0.34
+	var y := _top_at(_t_at(z))
+	var w := _w(_t_at(z)) - 0.16
+	_box(t, Vector3(w * 2.0, y - f + 0.02, 0.50), Vector3(0, (y + f) * 0.5, z - 0.06), BLACK * 1.8, PLAIN, 0.65, Basis(), 0.05)
+	_box(t, Vector3(w * 2.04, 0.05, 0.72), Vector3(0, y + 0.03, z - 0.02), BLACK * 2.2, PLAIN, 0.75)
+	_cluster_at(t, hub, BLACK, PLAIN)
+	_throttle(t, Vector3(hub.x + 0.36, hub.y - 0.06, hub.z - 0.04), 2)
+	_box(t, Vector3(0.38, 0.25, 0.04), Vector3(-0.10, y + 0.20, z + 0.06), BLACK, PLAIN, 0.3, Basis(Vector3.RIGHT, -0.35))      # the chart screen
+	_box(t, Vector3(0.22, 0.10, 0.12), Vector3(-0.52, y + 0.10, z + 0.05), BLACK, PLAIN, 0.4)      # and the radio
+	# The house: four posts, glass in front and beside, a roof over it.
+	var top := float(s.height) - 0.10
+	var z0 := float(s.roof[0])
+	var z1 := float(s.roof[1])
+	var foot := z0 - 0.02
+	var n := z0 + 0.30
+	for k: float in [-1.0, 1.0]:
+		var a := Vector3(k * w, y + 0.05, foot)
+		var b := Vector3(k * w * 0.93, top, n)
+		var c := Vector3(k * (w + 0.03), y + 0.02, z1 - 0.62)
+		var d := Vector3(k * w * 0.93, top, z1 - 0.52)
+		_bar(t, [a, b], 0.030, BLACK, PLAIN, 0.4)
+		_bar(t, [c, d], 0.030, BLACK, PLAIN, 0.4)
+		_soft()
+		_pane(g, a, c, d, b, Vector3(k, 0.1, 0), 0, Vector2(0, 1), Vector2(1, 0))
+		_bar(t, [a.lerp(c, 0.52), b.lerp(d, 0.52)], 0.016, BLACK, PLAIN, 0.4)
+		_bar(t, [Vector3(k * w * 0.80, top + 0.05, z0 + 0.45), Vector3(k * w * 0.80, top + 0.12, z0 + 0.52), Vector3(k * w * 0.80, top + 0.12, z1 - 0.28), Vector3(k * w * 0.80, top + 0.05, z1 - 0.20)], 0.013, CHROME, METAL, 0.3)
+	_soft()
+	_pane(g, Vector3(-w, y + 0.05, foot), Vector3(w, y + 0.05, foot), Vector3(w * 0.93, top, n), Vector3(-w * 0.93, top, n), Vector3(0, 0.3, -1), 0, Vector2(0, 1), Vector2(1, 0))
+	_bar(t, [Vector3(0, y + 0.05, foot - 0.01), Vector3(0, top, n - 0.01)], 0.018, BLACK, PLAIN, 0.4)
+	_box(t, Vector3(w * 2.0 + 0.14, 0.08, z1 - z0 + 0.10), Vector3(0, top + 0.02, (z0 + z1) * 0.5 + 0.02), Color.WHITE, PAINT, 0.4, Basis(), 0.18)
+	_box(t, Vector3(w * 1.9, 0.02, z1 - z0 - 0.1), Vector3(0, top - 0.03, (z0 + z1) * 0.5), GEL * 0.6, PLAIN, 0.8)
+	# On the roof: the bar (what shines is src/view/beacons.gd's), radar, searchlight, aerials.
+	var lz := (z0 + z1) * 0.5 - 0.1
+	_box(t, Vector3(1.20, 0.035, 0.22), Vector3(0, top + 0.09, lz), BLACK, PLAIN, 0.5)
+	for k: float in [-1.0, 1.0]:
+		_box(t, Vector3(0.44, 0.095, 0.26), Vector3(k * 0.38, top + 0.15, lz), Color(0.30, 0.008, 0.006) if k < 0.0 else Color(0.008, 0.02, 0.34), PLAIN, 0.12)
+	_drum(t, Vector3(0, top + 0.19, z1 - 0.42), 0.27, 0.20, GEL * 1.25, PLAIN, 0.35)
+	_box(t, Vector3(0.10, 0.10, 0.06), Vector3(-0.62, top + 0.12, z0 + 0.12), BLACK, PLAIN, 0.4)
+	_drum(t, Vector3(-0.62, top + 0.23, z0 + 0.12), 0.085, 0.15, CHROME, METAL, 0.25)
+	for i in 4:
+		var p: Array = o.seats[i]
+		_pad(t, Vector3(p[0], p[2], p[1]), 0.54, f, Color(0.03, 0.04, 0.055), 0.52)
+	# The collar, and the slashes on the bow that say whose it is.
+	for k: float in [-1.0, 1.0]:
+		var round_: Array = []
+		for i in (6 if low else 15):
+			var u := lerpf(0.0, 0.985, pow(float(i) / (5.0 if low else 14.0), 1.35))
+			round_.append(Vector3(k * maxf(_w(u) + 0.015, 0.03), _top_at(u) - 0.10, _z(u) - (0.03 if i == 0 else 0.0)))
+		_bar(t, round_, 0.095, Color(0.045, 0.05, 0.055), PLAIN, 0.85)
+		_slash(t, k, 0.115, 0.055, Color(0.62, 0.10, 0.01))
+		_slash(t, k, 0.185, 0.016, Color(0.02, 0.10, 0.17))
+	if low:
+		return
+	for k: float in [-1.0, 1.0]:
+		_bar(t, [Vector3(k * w * 0.75, top + 0.05, z1 - 0.12), Vector3(k * w * 0.78, top + 1.35, z1 + 0.06)], 0.007, GEL, PLAIN, 0.4)
+		_bar(t, [Vector3(k * (_w(0.05) - 0.03), _top_at(0.05), _z(0.05)), Vector3(k * (_w(0.08) - 0.05), _top_at(0.08) + 0.34, _z(0.08)), Vector3(k * (_w(0.22) - 0.06), _top_at(0.22) + 0.34, _z(0.22)), Vector3(k * (_w(0.34) - 0.05), _top_at(0.34) + 0.20, _z(0.34)), Vector3(k * (_w(0.37) - 0.05), _top_at(0.37), _z(0.37))], 0.015, CHROME, METAL, 0.25)
+		_bar(t, [Vector3(k * (_w(0.15) - 0.05), _top_at(0.15), _z(0.15)), Vector3(k * (_w(0.15) - 0.06), _top_at(0.15) + 0.34, _z(0.15))], 0.011, CHROME, METAL, 0.25)
+		for i in 7:                      # a life ring on the wheelhouse, one each side
+			var a := TAU * i / 7.0
+			var b := TAU * (i + 1) / 7.0
+			var c := Vector3(k * (w + 0.05), y + 0.36, z1 - 0.56)
+			_bar(t, [c + Vector3(0, sin(a), cos(a)) * 0.20, c + Vector3(0, sin(b), cos(b)) * 0.20], 0.040, Color(0.72, 0.13, 0.01) if i % 2 == 0 else GEL * 1.3, PLAIN, 0.7)
+	_box(t, Vector3(1.10, 0.38, 0.46), Vector3(0, f + 0.19, 2.12), GEL * 0.75, PLAIN, 0.6, Basis(), 0.12)      # gear
+	_box(t, Vector3(1.14, 0.04, 0.50), Vector3(0, f + 0.40, 2.12), BLACK * 2.0, PLAIN, 0.7)
+	for k: float in [-1.0, 1.0]:         # to tow with
+		_bar(t, [Vector3(k * 0.42, f, n1 - 0.42), Vector3(k * 0.36, f + 1.02, n1 - 0.50), Vector3(0, f + 1.10, n1 - 0.52)], 0.030, CHROME * 0.9, METAL, 0.3)
+
+
+## A slanted band down the side of the bow. at, wide: along the hull, 0 .. 1.
+func _slash(t: SurfaceTool, k: float, at: float, wide: float, c: Color) -> void:
+	_soft()
+	var m := 3 if low else 6
+	for i in m:
+		var p: Array = []
+		for j: float in [i, i + 1.0]:
+			var h := j / m
+			var u := at + 0.055 * h
+			for v: float in [u, u + wide]:
+				var y := lerpf(_top_at(v) - 0.19, _keel_at(v) + (_top_at(v) - _keel_at(v)) * 0.42, h)
+				p.append(Vector3(k * (_out_at(_section(v), y) + 0.006), y, _z(v)))
+		_quad(t, p[0], p[1], p[3], p[2], Vector3(k, 0.1, -0.3), c, PLAIN, 0.4)
 
 
 # ------------------------------------------------------------------------------------------------- what moves by itself

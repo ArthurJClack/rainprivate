@@ -153,7 +153,7 @@ func _call(c: Case, u: RefCounted, what: String, at: Vector3 = Vector3.INF) -> v
 	var key := "%d %s" % [c.id, what]
 	if police.now() - float(_said.get(key, -99.0)) > 25.0:
 		_said[key] = police.now()
-		police.radio._say(c, police.radio._name(u) if u != null else "AIR 1", "radio_" + what, {"at": Streets.place(police.town.graph, at if at != Vector3.INF else c.last)})
+		police.radio._say(c, police.radio._name(u) if u != null else "AIR 1", "radio_" + what, {"at": police.radio.place(at if at != Vector3.INF else c.last)})
 
 
 func _freeway(at: Vector3) -> bool:

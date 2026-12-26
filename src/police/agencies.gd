@@ -57,6 +57,10 @@ class Force:
 	func has_turf(juris: String) -> bool:
 		return (row.turf as Array).has(juris)
 
+	## Has boats for cars, and the water for a beat: src/police/flotilla.gd.
+	func afloat() -> bool:
+		return bool(row.get("afloat", false))
+
 	## Works anywhere: never on somebody else's ground.
 	func anywhere() -> bool:
 		return bool(row.get("anywhere", false))
@@ -114,6 +118,8 @@ static func saved(save: Dictionary, table: Dictionary) -> Dictionary:
 
 ## Who polices a place: the road's own agency, and the ones around it for what lies between the roads.
 func whose(at: Vector3) -> Force:
+	if police != null and forces[-1].afloat() and police.flotilla.at_sea(at):
+		return forces[-1]
 	var on := Streets.nearest(graph, at)
 	if on.is_empty():
 		return forces[0]
@@ -181,7 +187,7 @@ func _lines(f: Force, c: Book.Case, now: float) -> void:
 	if c.out == Vector3.INF:
 		c.out = c.last
 	var past := c.last.distance_to(c.out)
-	if past > LINE and not c.told.has(there.n):
+	if (past > LINE or f.afloat()) and not c.told.has(there.n):
 		var r: Array = f.row.handoff
 		_tell(c, there, now + (police.dice.randf_range(float(r[0]), float(r[1])) if police != null else float(r[0])))
 	if not f.anywhere() and past > f.book.by_level("past", c.level):

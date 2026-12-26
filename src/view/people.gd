@@ -154,7 +154,7 @@ func _drivers() -> void:
 			fleet.sit(one, id, seat, 1.0)
 			one.look_yaw = one.yaw
 			if seat == 1 and not ours:
-				crowd.show_one(int(mates.get(id, id)), one, _outfit if mates.has(id) else _someone)
+				crowd.show_one(int(mates.get(id, id | 1 << 40)), one, _outfit if mates.has(id) else _someone)      # somebody else than who drives
 			else:
 				crowd.show_one(id if not ours else Officer.id_of(id, seat), one, _someone if not ours else _outfit)
 
@@ -205,7 +205,7 @@ func _outfit(id: int) -> Dictionary:
 		return _someone(Strays.car_of(id))
 	if Officer.is_one(id):
 		var r: Cars.Row = fleet.cars.rows.get(Officer.car_of(id)) if fleet != null else null
-		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST, WEARS[clampi(r.color, 0, 2)] if r != null else "city")
+		return Person.Outfit.uniform(Ids.number_of(id) - Officer.FIRST, "city" if r == null else ("coastal" if Cars.Models.boat(r.model) else WEARS[clampi(r.color, 0, 2)]))
 	if Cast.is_one(id) and bool(Person.Outfit._cast()[Cast.role_of(id)].get("uniform", false)):
 		return Person.Outfit.uniform(Person.Outfit.number_of(id))
 	if not trying.is_empty() and id == Players.id_of(Net.my_peer()):

@@ -307,6 +307,7 @@ const UNIFORMS := {
 	"city": [Color(0.030, 0.046, 0.105), Color(0.014, 0.018, 0.034), Color(0.020, 0.030, 0.070)],
 	"county": [Color(0.150, 0.098, 0.045), Color(0.050, 0.045, 0.030), Color(0.085, 0.055, 0.026)],
 	"state": [Color(0.120, 0.150, 0.190), Color(0.020, 0.028, 0.050), Color(0.050, 0.066, 0.095)],
+	"coastal": [Color(0.520, 0.120, 0.012), Color(0.016, 0.022, 0.040), Color(0.016, 0.026, 0.052)],      # a float coat one can be found in
 }
 
 ## The same person in a uniform.

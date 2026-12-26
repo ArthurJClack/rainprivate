@@ -8,7 +8,7 @@
 	"enough": ["Not worth it.", "Unbelievable.", "Learn to drive.", "Whatever. I'm late."],
 	"theft": ["That's my car! Hey!", "No no no. Come back!", "You have got to be kidding me.", "Somebody call the cops!"],
 	"tow": ["Yep. That's not driving home.", "Stand back, she's coming up.", "Third one today.", "Winch is hot, watch your fingers."],
-	"fix": ["Every week, same sign.", "Back up it goes.", "Somebody hates this pole.", "Lights on in a minute."],
+	"fix": ["Every week, same sign.", "Back up it goes.", "Somebody hates this pole.", "Whole block is out. Give me a minute.", "Lights on in a minute."],
 	"cop": ["You, stop. You, go. Come on, come on.", "Keep it moving.", "Eyes on me, not the light.", "Lights are out, folks. Take turns."],
 	"medic": ["Hi there. Look at me. What's your name?", "Okay, I've got you. Don't move that.", "Where does it hurt? Okay. I see it."],
 	"medic_dead": ["Nothing we can do here.", "Call it. Get the sheet.", "I'm sorry. They're gone."],

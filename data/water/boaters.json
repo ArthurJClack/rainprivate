@@ -1,0 +1,20 @@
+{
+	"_schema": "Other people's boats (src/traffic/afloat.gd). most = how many at once around one player at sea. hours = [from this hour on, share of them that is out]. from = [least, most] m from the player at which one comes into being, gone = m at which it is no more. rough = m of sea from trough to crest at which only half of them go out; kinds: weight = how often, plan = cross (from one end of the bay to the other), fish (stops somewhere for `stay` s, then somewhere else), row (small rounds near the shore) or tour (a big round). models = how often each, by id of data/boats.json. speed = share of what it can do. mate = how often somebody comes along. says = what they call out: rammed, scared, close (a boat that shot past them).",
+	"most": 6,
+	"hours": [[0, 0.17], [5, 0.5], [7, 0.85], [10, 1.0], [19, 0.7], [22, 0.34]],
+	"from": [290, 470],
+	"gone": 640,
+	"rough": 0.9,
+	"kinds": [
+		{"plan": "cross", "weight": 4, "models": {"mudhen": 3, "kittiwake": 4, "nocturne": 0.2}, "speed": [0.5, 0.75], "mate": 0.45},
+		{"plan": "fish", "weight": 4, "models": {"mudhen": 5, "kittiwake": 1.5, "sculpin": 1}, "speed": [0.45, 0.6], "stay": [90, 260], "mate": 0.5},
+		{"plan": "row", "weight": 1.5, "models": {"sculpin": 1}, "speed": [0.6, 0.85], "mate": 0.3},
+		{"plan": "tour", "weight": 2, "models": {"kittiwake": 3, "nocturne": 0.5}, "speed": [0.45, 0.85], "mate": 0.8}
+	],
+	"says": {
+		"rammed": ["Hey! Watch it!", "Are you blind?", "My boat!", "What is wrong with you?"],
+		"scared": ["Get us out of here!", "They're shooting!", "Go, go, go!"],
+		"close": ["Slow down!", "Watch your wake!", "You're scaring the fish!"],
+		"sinking": ["We're going down!", "Everybody out!"]
+	}
+}

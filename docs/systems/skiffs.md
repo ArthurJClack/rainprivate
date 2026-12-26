@@ -24,4 +24,6 @@ buys for fishing. They lie at the floating docks. To everything that doesn't car
 **Test**: `python tools/run_tests.py skiffs` (parts: `-- only rows float run turn reverse row swell sink tip moored ride wet cases shot dock guest`). Pictures: `skiffs.tscn`.
 `Sea.hold` holds the tide for pictures and stops its current as well.
 
-**Not yet**: the State Coastal Patrol out here, other people's boats under way, boats on trailers, buying fuel at a dock, fishing.
+Who else is out there, the Coastal Patrol among them: [afloat.md](afloat.md).
+
+**Not yet**: boats on trailers, buying fuel at a dock, fishing oneself.

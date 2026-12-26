@@ -22,7 +22,9 @@ def pot(k, at, s=1.0, c=CLAY, leaf="4d7a3a", bloom=None, n=14):
         h = .10 + (i * 3 % 5) * .035
         x, z = math.cos(a) * t * .17, math.sin(a) * t * .17
         k.push((x, .17 + h, z), ((i * 37 % 60) - 20, math.degrees(-a), 20))
-        k.loft([[(-u, 0, q), (0, .010, q), (u, 0, q)] for u, q in ((.004, -.055), (.032, -.015), (.030, .025), (.004, .065))], LEAF.of(leaf).shade(.8 + (i % 4) * .12), caps=False, close=False)
+        blade = [[(-u, 0, q), (0, .010, q), (u, 0, q)] for u, q in ((.004, -.055), (.032, -.015), (.030, .025), (.004, .065))]
+        for rings in (blade, blade[::-1]):            # both sides: an open loft has only one
+            k.loft(rings, LEAF.of(leaf).shade(.8 + (i % 4) * .12), caps=False, close=False)
         k.pop()
         if k.lod < 2:
             k.tube([(0, .16, 0), (x * .6, .17 + h * .6, z * .6), (x, .17 + h, z)], .003, LEAF.of(leaf).shade(.7), 3, fine=2)

@@ -8,12 +8,36 @@ shader_type spatial;
 const vec4 LAYOUTS[8] = {vec4(2.7, 3.0, 0.52, 0.68), vec4(2.4, 3.4, 0.5, 0.9), vec4(4.0, 4.0, 1.55, 1.2), vec4(2.6, 3.5, 0.85, 0.95),
 	vec4(3.2, 3.6, 1.56, 0.8), vec4(1.6, 3.8, 0.76, 1.72), vec4(3.2, 3.1, 0.95, 0.72), vec4(3.0, 3.6, 0.62, 1.05)};
 uniform float night = 0.0;             // 0 day .. 1 night: how many windows are lit
+uniform float hour = 20.0;             // of the day
 varying flat vec2 info;
 varying flat float code;
 
 void vertex() {
 	info = UV2;
 	code = COLOR.a;
+}
+
+// Is somebody in behind this window with the light on? 0 .. 1 in x; y: how white the light is; z: 1 = just a television.
+// Homes come on one by one from dusk, move from room to room and go dark between nine and one. Offices empty out by floors, the
+// cleaners light up one floor after the other, and a few floors never go dark.
+vec3 behind(vec2 id, float seed, bool office) {
+	float t = hour < 12.0 ? hour + 24.0 : hour;                  // 12 noon .. 36 noon
+	float a = h21(id * 1.7 + seed);
+	float b = h21(id * 2.3 + seed + 40.0);
+	if (office) {
+		float f = h21(vec2(id.y * 3.1, seed));
+		float g = h21(vec2(id.y * 5.7, seed + 9.0));
+		float late = step(t, 17.5 + 4.5 * a * a) * step(0.25, b);
+		float cleaners = step(18.8 + 5.5 * f, t) * step(t, 19.7 + 5.5 * f) * step(0.12, b);
+		float always = step(0.90, g) * step(0.35, b);
+		float early = step(30.3 + 1.7 * a, t) * step(0.25, b);
+		return vec3(max(max(late, cleaners), max(max(always, early), step(0.985, a))), 0.75, 0.0);
+	}
+	float on = step(16.5 + 3.5 * a, t) * step(t, b > 0.95 ? 28.5 : 21.0 + 4.0 * fract(b * 7.0)) * step(fract(a * 17.0), 0.66);
+	float room = h21(id + vec2(floor(t * 1.3 + a * 9.0), seed));      // the light goes where they go
+	on *= step(0.22, room);
+	float early = step(29.3 + 2.2 * b, t) * step(t, 31.0 + 2.2 * b) * step(fract(a * 23.0), 0.42);
+	return vec3(max(on, early), step(0.90, fract(b * 13.0)), on * step(0.88, fract(b * 29.0)));
 }
 
 void fragment() {
@@ -73,9 +97,11 @@ void fragment() {
 		c = mix(c, pane * (0.4 + 0.6 * shade), glass);
 		rough = mix(rough, 0.07, glass);
 		spec = mix(spec, 0.62, glass);
-		float share = which == 5 || which == 4 ? 0.34 : 0.45;
-		float lit = step(h21(id * 1.7 + info.y), night * share) * glass;
-		vec3 lamp = mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.92, 1.0), which == 5 || which == 4 ? 0.7 : step(0.88, fract(h * 7.0)));
+		bool office = which == 5 || which == 4 || which == 3;
+		vec3 who = behind(id, info.y, office);
+		float lit = who.x * step(0.12 + 0.3 * h, night) * glass;
+		vec3 lamp = mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.92, 1.0), who.y);
+		lamp = mix(lamp, vec3(0.30, 0.45, 0.85) * (0.45 + 0.55 * vnoise(vec2(TIME * 2.3 + h * 90.0, h * 50.0))), who.z);
 		emit = lamp * lit * (0.35 + 0.65 * fract(h * 17.0)) * (1.0 - 0.5 * curtain) * (0.7 + 0.3 * f.y / L.w);
 	} else if (windows && UV.y > 0.0) {
 		vec2 pitch = style > 4.5 && style < 5.5 ? vec2(3.4, 3.6) : vec2(2.7, 3.0);
@@ -96,14 +122,35 @@ void fragment() {
 				c = mix(vec3(0.018, 0.022, 0.026), vec3(0.20, 0.18, 0.15), curtain * 0.7);
 				rough = 0.08;
 				spec = 0.6;
-				float lit = step(h21(id * 1.7 + info.y), night * 0.55);
-				emit = mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.92, 1.0), step(0.9, fract(h * 7.0))) * lit * (0.5 + 0.8 * fract(h * 17.0)) * (1.0 - 0.5 * curtain);
+				vec3 who = behind(id, info.y, false);
+				float lit = who.x * step(0.12 + 0.3 * h, night);
+				emit = mix(mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.92, 1.0), who.y), vec3(0.30, 0.45, 0.85) * (0.45 + 0.55 * vnoise(vec2(TIME * 2.3 + h * 90.0, h * 50.0))), who.z) * lit * (0.5 + 0.8 * fract(h * 17.0)) * (1.0 - 0.5 * curtain);
 			}
 		} else if (id.y < 0.5) {
 			// a door now and then on the ground floor
 			vec2 dp = vec2(abs((fract(UV.x / pitch.x) - 0.5) * pitch.x), UV.y);
 			c = mix(c, vec3(0.10, 0.075, 0.055) + 0.05 * h21(id + 5.0), step(dp.x, 0.5) * step(dp.y, 2.1));
 		}
+	}
+	if (!windows && code > 0.92 && code < 0.985) {
+		// A parapet: a metal cap in lengths of 3 m, stains where it drips; inside, the roof's strip runs up to a bar.
+		float px = max(fwidth(UV.x), 0.003);
+		float cap = smoothstep(0.80 - px, 0.80, UV.y);
+		float drip = smoothstep(0.55, 0.85, vnoise(vec2(UV.x * 4.0 + info.y, 1.0))) * smoothstep(0.2, 0.8, UV.y);
+		c *= 1.0 - 0.45 * drip;
+		if (code < 0.955) {
+			c = mix(c, vec3(0.045), 1.0 - smoothstep(0.30, 0.30 + px, UV.y + 0.02 * vnoise(p * 3.0)));
+			c = mix(c, vec3(0.30), step(abs(UV.y - 0.31), 0.018) * fade(d, 20.0, 60.0));
+		}
+		float pick = h21(vec2(info.y, 5.0));
+		vec3 metal = pick < 0.45 ? vec3(0.27, 0.28, 0.28) : (pick < 0.75 ? vec3(0.055, 0.045, 0.036) : vec3(0.40, 0.39, 0.36));
+		metal *= 0.85 + 0.3 * vnoise(p * vec2(1.2, 6.0));
+		float joint = (1.0 - smoothstep(0.006, 0.006 + px, abs(fract(UV.x / 3.0) - 0.5) * 3.0)) * fade(d, 20.0, 80.0);
+		c = mix(c, metal * (1.0 - 0.6 * joint), cap);
+		c *= 1.0 - 0.5 * step(abs(UV.y - 0.785), 0.015) * fade(d, 15.0, 60.0);
+		rough = mix(rough, 0.42, cap);
+		spec = mix(spec, 0.5, cap);
+		flat_glass = max(flat_glass, cap);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

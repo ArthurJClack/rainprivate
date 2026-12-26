@@ -8,6 +8,7 @@
 	"buildings": {"lod0": 12000, "lod1": 3000, "lod2": 500, "density": [256, 512], "texture": 2048, "collider": true},
 	"furniture": {"packed": [75000, 25000, 5000]},
 	"items": {"packed": [5000, 1700, 1100]},
+	"roofs": {"packed": [18500, 8500, 2600]},
 	"signs": {"packed": [18000, 9000, 2300]},
 	"boats": {"packed": [21000, 7600, 5600]},
 	"cabins": {"packed": [34000, 14000, 3200]},

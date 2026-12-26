@@ -161,6 +161,7 @@ func _roads() -> void:
 		for j in st.size():
 			at[Vector2i(i, j)] = g.add_node(Vector3(float(av[i].x), float(av[i].y), float(st[j].z)))
 			g.nodes[at[Vector2i(i, j)]].signs = not _has_lights(i, j)
+			g.nodes[at[Vector2i(i, j)]].lights = _has_lights(i, j)
 	for i in av.size():
 		for j in st.size() - 1:
 			g.add_edge(at[Vector2i(i, j)], at[Vector2i(i, j + 1)], String(av[i]["class"]), _spaced(g.nodes[at[Vector2i(i, j)]].pos, g.nodes[at[Vector2i(i, j + 1)]].pos, 20.0),
@@ -661,7 +662,7 @@ func _seat(at: Vector3, yaw: float) -> void:
 func _prop(kind: String, at: Vector3, yaw: float) -> void:
 	var p: Array = [kind, snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001), snappedf(yaw, 0.001)]
 	if kind == "lamp":                 # how the ground falls away under its light, 11 m either way
-		var x := at.x - 2.1 * sin(yaw)
+		var x := at.x - 2.56 * sin(yaw)
 		p.append_array([snappedf(street_y(x - 11.0) + LIFT - at.y, 0.001), snappedf(street_y(x + 11.0) + LIFT - at.y, 0.001)])
 	s.places.props.append(p)
 
@@ -826,6 +827,8 @@ func _lights() -> void:
 			var x := float(d.avenues[i].x)
 			var z := float(d.streets[j].z)
 			var y := float(d.avenues[i].y) + LIFT
+			if not _is_lit(x, z):
+				continue               # a corner of town: nobody to wait for
 			var a := float(d.avenues[i].width) * 0.5 + 0.7
 			var b := float(d.street_width) * 0.5 + 0.7
 			# Traffic that goes north sees the one at the north-east corner, and so on round.
@@ -837,6 +840,10 @@ func _lights() -> void:
 				_prop("signal", Vector3(x + a + 0.8, y, z + b), -PI * 0.5)
 			if i < d.avenues.size() - 1:
 				_prop("signal", Vector3(x - a - 0.8, y, z - b), PI * 0.5)
+
+
+func _is_lit(x: float, z: float) -> bool:
+	return s.graph.nodes.any(func(n: Dictionary) -> bool: return not (n.signal as Dictionary).is_empty() and Vector2((n.pos as Vector3).x - x, (n.pos as Vector3).z - z).length() < 3.0)
 
 
 ## Places along the curbs of the avenues, nose the way the lane goes. Which cars stand there is src/vehicles/cars.gd's.

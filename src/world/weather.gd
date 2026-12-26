@@ -37,6 +37,7 @@ var ends := 0.0                    # game s left of this kind
 var hold_hour := -1.0              # pictures and tests: the sun stands still at this hour
 var still := false                 # nothing changes by itself
 var daylight := 1.0                # 0 night .. 1 day, whatever the clouds do
+var bright := 1.0                  # the same with clouds and fog in front of it: what a light sensor sees
 var dark := false                  # night, for lamps and eyes
 var gloomy := false                # drivers have their lights on
 var sun := Vector3.UP              # towards it, world
@@ -236,6 +237,7 @@ func _apply() -> void:
 func _shine() -> void:
 	sun = sun_at(hour())
 	daylight = smoothstep(-0.10, 0.10, sun.y)
+	bright = daylight * (1.0 - 0.25 * smoothstep(0.35, 1.0, float(values.cloud))) * (1.0 - 0.35 * float(values.fog))
 	dark = daylight < DUSK
 	gloomy = dark or daylight < 0.75 or float(values.rain) > 0.12 or float(values.fog) > 0.3
 

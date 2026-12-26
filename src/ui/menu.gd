@@ -1,7 +1,7 @@
 extends Control
-## The main menu: the stroke font over a rainy harbor. Only redraws when something changes.
+## The main menu: what there is to do, over a rainy harbor. Only redraws when something changes.
 
-const VFont := preload("res://src/ui/vfont.gd")
+const Rows := preload("res://src/ui/menu_rows.gd")
 const Look := preload("res://src/ui/look.gd")
 const Options := preload("res://src/ui/options.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -9,9 +9,7 @@ const Baker := preload("res://src/bake/baker.gd")
 const BuildCheck := preload("res://src/ui/build_check.gd")
 const Server := preload("res://src/server/server.gd")
 const Intro := preload("res://src/story/intro.gd")
-const INK := Color(0.86, 0.90, 0.90)
-const DIM := Color(0.52, 0.59, 0.61)
-const HOT := Color(1.0, 0.70, 0.34)
+const DIM := Color(0.80, 0.85, 0.86, 0.62)
 const X := 0.075                   # of the width
 const ROW := 34.0
 const MOST := 13                   # rows at once
@@ -20,14 +18,15 @@ const MAIN := [["halloway", "PORT HALLOWAY"], ["skerrow", "SKERROW ISLAND"], ["t
 const MULTI := [["host_port", "HOST PORT HALLOWAY"], ["host", "HOST SKERROW"], ["host_test", "HOST TEST CITY"], ["net/address", "JOIN"], ["net/password", "PASSWORD"], ["net/character", "CHARACTER"], ["back", "BACK"]]
 const TYPED := ["net/address", "net/password"]
 const HINTS := {
-	"halloway": "THE WHOLE CITY, ON FOOT OR BY CAR. WASD, SHIFT, SPACE OVER THINGS, C, Q COVER, E USE, F CARS, V FIRST PERSON, MOUSE SHOOTS, R RELOAD, 1-5 OR TAB GUNS, G DROP, 7-0 GESTURES, N NIGHT, M MAP, U HUD.",
-	"host_port": "THE WATERFRONT WITH UP TO 8 PLAYERS. PORT 27490, AS BELOW.",
-	"host": "UP TO 8 PLAYERS. OTHERS ON YOUR NETWORK JOIN WITH YOUR ADDRESS. OVER THE INTERNET, PORT 27490 HAS TO BE OPEN.",
-	"net/address": "TYPE THE ADDRESS OF A FRIEND'S GAME OR OF A SERVER, THEN ENTER.",
-	"net/password": "TYPE IT IF THE SERVER WANTS ONE.",
-	"net/character": "ON A SERVER YOU HAVE ROOM FOR TWO PEOPLE. EACH STAYS WHERE YOU LEFT THEM.",
-	"skerrow": "FLY OVER THE TEST ISLAND. THE FIRST TIME, IT GETS BUILT FROM ITS MAP DATA, WHICH TAKES A MOMENT.",
-	"test": "FLY OVER THE STREAMING TEST CITY. PLACEHOLDER BLOCKS, NOT THE REAL MAP."}
+	"halloway": "The whole city, on foot or at the wheel. The keys are under Options.",
+	"host_port": "The city with up to 8 players. Friends on your network join with your address. Over the internet, port 27490 has to be open.",
+	"host": "The test island with up to 8 players, on port 27490.",
+	"host_test": "The streaming test city with up to 8 players, on port 27490.",
+	"net/address": "Type the address of a friend's game or of a server, then Enter.",
+	"net/password": "Type it if the server wants one.",
+	"net/character": "On a server you have room for two people. Each stays where you left them.",
+	"skerrow": "Fly over the test island. The first time it gets built from its map data, which takes a moment.",
+	"test": "Fly over the streaming test city. Placeholder blocks, not the real map."}
 
 var page := &"main"
 var pick := 0
@@ -36,6 +35,7 @@ var _baker: Baker = null           # while a map is being built
 var _thread: Thread = null
 var _error := ""
 var _asks := ""                    # the action that waits for its new key
+var _held := ""                    # the slider the mouse has hold of
 
 
 func _ready() -> void:
@@ -90,12 +90,12 @@ func _k() -> float:
 
 
 func _row_y(i: int) -> float:
-	return (330.0 + (i - _first()) * _gap()) * _k()
+	return (338.0 + (i - _first()) * _gap()) * _k()
 
 
 ## Long pages stand closer together, and past that they scroll.
 func _gap() -> float:
-	return minf(ROW, 312.0 / mini(rows().size(), MOST))
+	return minf(ROW, 296.0 / mini(rows().size(), MOST))
 
 
 ## The row on top.
@@ -103,32 +103,51 @@ func _first() -> int:
 	return clampi(pick - MOST / 2, 0, maxi(rows().size() - MOST, 0))
 
 
+## Where the values stand.
+func _values() -> float:
+	return size.x * X + (200.0 if page == &"multi" else 330.0) * _k()
+
+
 func _draw() -> void:
 	var t0 := Cost.begin()
 	var k := _k()
 	var x := size.x * X
-	VFont.draw(self, Vector2(x, 150 * k), "RAINSHADOW", 72 * k, INK, maxf(1.0, 5 * k), 8 * k)
-	VFont.draw(self, Vector2(x, 246 * k), "STATE OF CASCARA", 14 * k, DIM, 1.0, 6 * k)
+	Look.put(self, "RAINSHADOW", Vector2(x - 4 * k, 142 * k), 78 * k, Look.INK, 0.10)
+	draw_rect(Rect2(x, 238 * k, 44 * k, 3 * k), Look.GO)
+	Look.put(self, "STATE OF CASCARA", Vector2(x + 58 * k, 233 * k), 13 * k, DIM, 0.34)
 	var r := rows()
+	var cap := minf(16.0, _gap() * 0.52) * k
 	for i in range(_first(), mini(_first() + MOST, r.size())):
-		var row: Array = r[i]
+		var id := String((r[i] as Array)[0])
 		var hot := i == pick
-		VFont.draw(self, Vector2(x + (14 * k if hot else 0.0), _row_y(i)), String(row[1]), 18 * k, HOT if hot else INK, maxf(1.0, 2 * k))
-		if String(row[0]).contains("/") or String(row[0]).begins_with("key:"):
-			VFont.draw(self, Vector2(x + (260 if page == &"multi" else 330) * k, _row_y(i)), value_text(String(row[0])) if _asks != String(row[0]) else "PRESS A KEY", 18 * k, HOT if hot else DIM, maxf(1.0, 2 * k))
+		var y := _row_y(i)
+		if hot:
+			var wide := (_values() - x + (Rows.WIDE + 90.0) * k) if id.contains("/") or id.begins_with("key:") else 330.0 * k
+			Rows.bar(self, Rect2(x - 16 * k, y + cap * 0.5 - _gap() * 0.5 * k, wide, _gap() * k), k)
+		Look.put(self, Look.words(String((r[i] as Array)[1])), Vector2(x, y), cap, Look.GO if hot else Look.INK)
+		if id.contains("/") or id.begins_with("key:"):
+			Rows.value(self, id, Vector2(_values(), y), cap, hot, k, _asks == id)
+	if r.size() > MOST:                # how far down the page one is
+		var tall := MOST * _gap() * k
+		var top := _row_y(_first()) - 8 * k
+		draw_rect(Rect2(x - 24 * k, top, 2 * k, tall), Color(1, 1, 1, 0.10))
+		draw_rect(Rect2(x - 24 * k, top + tall * _first() / r.size(), 2 * k, tall * MOST / r.size()), Color(1, 1, 1, 0.45))
 	if _baker != null or _error != "":
-		var line := _error if _baker == null else "%s  %d%%" % [_baker.stage, roundi(_baker.progress * 100.0)]
-		VFont.draw(self, Vector2(x, 292 * k), line, 12 * k, HOT)
+		var line := _error if _baker == null else Look.words(String(_baker.stage))
+		Look.put(self, line, Vector2(x, 282 * k), 13 * k, Look.GO)
+		if _baker != null:
+			draw_rect(Rect2(x, 304 * k, 330 * k, 4 * k), Color(1, 1, 1, 0.16))
+			draw_rect(Rect2(x, 304 * k, 330 * k * _baker.progress, 4 * k), Look.GO)
 	var hint := String(HINTS.get(String((r[pick] as Array)[0]), Options.hint(String((r[pick] as Array)[0]))))
-	VFont.draw(self, Vector2(x, size.y - 62 * k), hint, 10 * k, DIM)
-	VFont.draw(self, Vector2(x, size.y - 38 * k), "%s   F3 STATS   F11 FULLSCREEN" % version_text(), 10 * k, DIM)
+	Look.put(self, hint, Vector2(x, size.y - 72 * k), 12 * k, Color(Look.INK, 0.85))
+	Look.put(self, "%s     F3 Stats     F11 Fullscreen" % version_text(), Vector2(x, size.y - 40 * k), 10 * k, DIM)
 	Cost.end(&"menu", t0)
 
 
 ## The release workflow fills in the build number, so a copy run from the project has none.
 static func version_text() -> String:
 	var build := int(ProjectSettings.get_setting("application/config/build", 0))
-	return "V%s%s" % [String(ProjectSettings.get_setting("application/config/version")), " BUILD %d" % build if build > 0 else ""]
+	return "Version %s%s" % [String(ProjectSettings.get_setting("application/config/version")), ", build %d" % build if build > 0 else ""]
 
 
 static func value_text(key: String) -> String:
@@ -171,12 +190,20 @@ func _unhandled_input(e: InputEvent) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouse and _baker == null:
 		var i := floori(((e as InputEventMouse).position.y - _row_y(_first()) + 8 * _k()) / (_gap() * _k())) + _first()
-		if i < 0 or i >= rows().size() or (e as InputEventMouse).position.x > size.x * 0.55:
+		if _held == "" and (i < 0 or i >= rows().size()) or (e as InputEventMouse).position.x > size.x * 0.55:
 			return
-		if i != pick:
+		if i != pick and _held == "":
 			pick = i
 			queue_redraw()
-		if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var id := String((rows()[pick] as Array)[0])
+		if e is InputEventMouseButton and not e.is_pressed():
+			_held = ""
+		elif _held == id and Rows.slide(id, (e as InputEventMouse).position.x, _values(), _k()):
+			queue_redraw()
+		elif e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and Rows.slide(id, (e as InputEventMouse).position.x, _values(), _k()):
+			_held = id
+			queue_redraw()
+		elif e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			choose()
 
 
@@ -238,7 +265,7 @@ func _build(map: String) -> bool:
 	_baker = null
 	if err == OK and Baker.up_to_date(map):
 		return true
-	_error = "THE MAP DIDN'T BUILD: %s" % error_string(err)
+	_error = "The map didn't build: %s" % error_string(err)
 	queue_redraw()
 	return false
 
@@ -254,7 +281,7 @@ func _open(map: String, share: bool, on_foot: bool) -> void:
 
 
 func _join() -> void:
-	_error = "CONNECTING"
+	_error = "Connecting"
 	queue_redraw()
 	if Game.join(String(Settings.value("net/address"))) != OK:
 		_net_said(Net.last_error)
@@ -269,12 +296,12 @@ func _net_said(why: String) -> void:
 ## Why the line went, or what we are waiting for.
 static func words(why: String) -> String:
 	if why.begins_with("RESTART") or Game.back_to != "" and Game.line == 0:
-		return "THE WORLD IS RESTARTING. YOU GO BACK IN BY YOURSELF, ESC STOPS THAT"
+		return "The world is restarting. You go back in by yourself, Esc stops that."
 	if why.begins_with("QUEUE") or Game.line > 0:
-		return "THE WORLD IS FULL. YOU ARE NUMBER %d IN LINE, ESC GETS OUT OF IT" % maxi(Game.line, int(why))
+		return "The world is full. You are number %d in line, Esc gets you out of it." % maxi(Game.line, int(why))
 	if why.begins_with("PASSWORD"):
-		return "THIS WORLD WANTS A PASSWORD. TYPE IT ABOVE"
-	return why.to_upper()
+		return "This world wants a password. Type it below."
+	return Look.words(why)
 
 
 ## A host's map that isn't built here yet.

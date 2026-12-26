@@ -641,7 +641,7 @@ func _upstairs() -> void:
 func _guest_sees() -> void:
 	_hour(3.0)
 	play.police.amnesty()
-	var k := 0
+	var k := 2                   # the first two had their alarm go off already
 	while Plan.climb(_house(true, k).of) == 0.0:
 		k += 1
 	var r := _house(true, k)

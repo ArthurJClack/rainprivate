@@ -38,6 +38,7 @@ const Clothes := preload("res://src/clothing/clothes.gd")
 const Radio := preload("res://src/police/radio.gd")
 const Stops := preload("res://src/police/stops.gd")
 const Pursuit := preload("res://src/police/pursuit.gd")
+const Flotilla := preload("res://src/police/flotilla.gd")
 const AtWindow := preload("res://src/police/window.gd")
 const Case := Book.Case
 const Force := Agencies.Force
@@ -73,6 +74,7 @@ class Unit:
 	var force: Force = null        # whose it is
 	var off := false               # its shift is over
 	var hold: Dictionary = {}      # where it was sent up the road, and what for: src/police/pursuit.gd
+	var helm: RefCounted = null    # who steers it, when it is a boat: src/vehicles/boat/skipper.gd
 	var post: Dictionary = {}      # the curb it watches the road from, for one that doesn't drive about
 
 ## What our own player knows about it, on every machine.
@@ -99,6 +101,7 @@ var loads: Node = null             # what is in people's cars: src/smuggling/loa
 var units: Array[Unit] = []
 var stops := Stops.new()
 var pursuit := Pursuit.new()
+var flotilla := Flotilla.new()
 var radio := Radio.new()
 var knows: Array = []              # on every machine: what each agency has on us, [[its short name, heat, [[words, does it still fit], ...], for what, what helps], ...]
 var window: Array = []             # on every machine: what we can answer the officer at our window, [[words' keys], $ of a bribe], or []
@@ -198,6 +201,10 @@ func _ready() -> void:
 			u.nr = i + 1
 			u.beat = i % (f.row.beats as Array).size()
 			units.append(u)
+			if f.afloat():
+				u.state = S.LOST
+				u.off = true           # it leaves as soon as there is water
+				continue
 			for n in 60:               # already out there when the world starts
 				if _off_shift(u):
 					break
@@ -227,6 +234,7 @@ func _exit_tree() -> void:
 	stops.police = null
 	radio.police = null
 	pursuit.leave()
+	flotilla.leave()
 	Net.quick.off(&"wanted")
 	Net.quick.off(&"air")
 	Net.quick.off(&"hound")
@@ -245,6 +253,12 @@ func _exit_tree() -> void:
 				o.police = null
 				o.unit = null
 			u.crew.clear()
+			if u.helm != null:
+				u.helm.others = Callable()
+				u.helm.prey = null
+				u.helm = null
+				if u.row != null:
+					u.row.pilot = null
 			u.row = null
 			u.case = null
 			u.force = null             # which has the calls, which have the cases, which have the units
@@ -375,7 +389,11 @@ func _tugged(r: Cars.Row) -> void:
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
 		if b.mode == Body.Mode.RIDE and b.ride == r.id:
-			_assign(u, _witness(u.force, "carjacking", Players.id_of(peer), b, r.at, 0, 0.95))
+			var c := _witness(u.force, "carjacking", Players.id_of(peer), b, r.at, 0, 0.95)
+			if u.force.afloat():       # out they go, and somebody else comes for it
+				_take(c, 3.0)
+				return
+			_assign(u, c)
 			_get_out(u)
 			return
 
@@ -436,6 +454,8 @@ func _sees(e: Array, b: Body, sure: bool) -> float:
 	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
 	if b.mode == Body.Mode.RIDE:
 		at = b.at() + Vector3.UP * 0.95
+	elif b.mode == Body.Mode.SWIM:         # a head over the water
+		at = b.at() + Vector3.UP * 1.6
 	var how := Senses.detail(eye, at, minds._light(at), Senses.air, float([1.0, 0.8, 0.55][b.stance]))
 	if not sure:
 		how *= Senses.in_view(eye, float(e[3]), at)
@@ -462,10 +482,13 @@ func _watch() -> void:
 			var b: Body = players.bodies[peer]
 			var id := Players.id_of(peer)
 			var d := b.at().distance_to(e[2])
-			if d > Senses.FAR or b.health <= 0.0 or _jail.has(id):
+			var wet: bool = u.force.afloat() and Flotilla.sails(b, cars)
+			if d > (Senses.FAR if not wet else Flotilla.RADAR) or b.health <= 0.0 or _jail.has(id):
 				continue
 			var c := u.force.book.case_of(id)
 			var how := _sees(e, b, c != null and d < 45.0)
+			if wet and how < 0.05:
+				how = flotilla.radar(e, b)
 			if how <= 0.0:
 				continue
 			if c == null:
@@ -473,7 +496,10 @@ func _watch() -> void:
 				if c != null:
 					_say(e, "gun_away" if c.what == "long_gun" and c.level == 1 else ("stop" if c.level < 3 else "gun"))
 			if c == null:
-				if o == null and u.state in [S.BEAT, S.POST]:
+				if u.force.afloat():
+					if u.state == S.BEAT:
+						flotilla.look(u, peer, b, d)
+				elif o == null and u.state in [S.BEAT, S.POST]:
 					stops.look(u, peer, b, d)
 				continue
 			_spot(c, id, b, how, d)
@@ -698,6 +724,9 @@ func _note(id: int, what: String, sum: int) -> void:
 
 func _say(e: Array, what: String) -> void:
 	var o: Officer = e[1]
+	if o != null and o.body == null and (o.unit as Unit) != null and (o.unit as Unit).force.afloat():
+		flotilla.hail(o.unit, what)
+		return
 	if o == null or o.body == null:
 		return
 	var key := "%d %s" % [o.id, what]
@@ -1206,6 +1235,9 @@ func _unit(u: Unit, dt: float) -> void:
 	u.ask -= dt
 	if u.row != null and not cars.rows.has(u.id):
 		_lose(u)
+	if u.force.afloat():
+		flotilla.run(u, dt)
+		return
 	if u.state == S.LOST:
 		if not u.post.is_empty():
 			if u.t > u.force.wait(now()) and _off(Vector3(float(u.post.x), float(u.post.y), float(u.post.z))) > 90.0:
@@ -1299,7 +1331,7 @@ func _off_rails(u: Unit) -> void:
 func _respond(u: Unit) -> void:
 	var c := u.case
 	var who := _nearest_suspect(u)
-	if who != null and who.mode == Body.Mode.RIDE:
+	if who != null and who.mode == Body.Mode.RIDE and not Flotilla.sails(who, cars):
 		var v := who.velocity.length()
 		var d := who.at().distance_to(u.row.at)
 		if d < 60.0 and (u.eyes != 0 or d < 25.0 or u.row.trip == null) and v > 2.0:
@@ -1386,6 +1418,9 @@ func _chase(u: Unit, _dt: float) -> void:
 		if b != null and _body(s) == b:
 			id = s
 	x.lead = Vector3.INF
+	if b != null and Flotilla.sails(b, cars):      # that is as far as a car goes
+		_stop(u)
+		return
 	if b != null:
 		var d := b.at().distance_to(u.row.at)
 		var v := b.velocity.length()
@@ -1417,6 +1452,9 @@ func _chase(u: Unit, _dt: float) -> void:
 
 ## Back into the traffic, on the way to wherever they are needed now.
 func _drive_on(u: Unit) -> void:
+	if u.force.afloat():
+		_go(u, S.RESPOND if u.case != null else S.BEAT)
+		return
 	u.row.npc = true
 	u.row.mate = u.crew.size() > 1 and not u.crew[1].dead and not u.crew[0].dead
 	_go(u, S.RESPOND if u.case != null else S.BEAT)
@@ -1488,7 +1526,7 @@ func _out(u: Unit) -> void:
 		return
 	# They got into a car and left?
 	var b := _nearest_suspect(u)
-	if b != null and b.mode == Body.Mode.RIDE and b.velocity.length() > 5.0 and b.at().distance_to(u.row.at) > 12.0 and u.t > 1.0:
+	if b != null and b.mode == Body.Mode.RIDE and not Flotilla.sails(b, cars) and b.velocity.length() > 5.0 and b.at().distance_to(u.row.at) > 12.0 and u.t > 1.0:
 		_go(u, S.BACK)
 		return
 	if b == null and c.state == Book.State.SEARCH and u.row.at.distance_to(c.last) > 75.0:
@@ -1596,7 +1634,7 @@ func _back(u: Unit) -> void:
 		return
 	if u.case != null:
 		var b := _nearest_suspect(u)
-		if b != null and b.mode == Body.Mode.RIDE:
+		if b != null and b.mode == Body.Mode.RIDE and not Flotilla.sails(b, cars):
 			u.row.npc = true
 			u.row.mate = not u.crew[1].dead and not u.crew[0].dead
 			_go(u, S.CHASE)
@@ -1659,11 +1697,12 @@ func _lose(u: Unit) -> void:
 			u.row.npc = false
 			u.row.mate = false
 			town.release(u.row)
-			if not town.wrecks.has(u.row):
+			if not town.wrecks.has(u.row) and not u.force.afloat():
 				town.wrecks.append(u.row)      # cleared away with the others
 	u.row = null
 	u.id = 0
 	u.chaser = null
+	u.helm = null
 	_go(u, S.LOST)
 
 

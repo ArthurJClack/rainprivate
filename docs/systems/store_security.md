@@ -23,6 +23,9 @@ Every shop can be robbed, loud or quiet. How hard that is follows from what it s
 4. **The recorder**: clear it. What a cloud camera has seen is gone for good, so cut its line or unplug it before it sees you.
 5. **The safe**: the dial (the same needle), a drill (loud, jams, can be left running), or a charge (a wall of noise, and part of the money burns).
 
+The safe one sees: the baked room holds a hollow shell, and `vault_view.gd` puts the door on it within 16 m (parts in data/interiors/safe.json: `door`, `full`, `none`, `soot`).
+It swings open once the safe is, shows money or a bare shelf, and soot after a charge.
+
 What is left behind (`Place.trace`: till, safe, shelf, wires, search) is found shortly after they open up again. Then the police hear of a burglary, with whatever the
 tape shows. A clean quiet job leaves them with nothing to go by.
 

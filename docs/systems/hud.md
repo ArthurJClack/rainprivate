@@ -5,7 +5,8 @@ wardrobe, pause). Nothing stands on screen for good. Holding the wheel button (T
 
 `src/ui/hud.gd` holds every panel. Each is a Control in `src/ui/` that is told what to show (`tell(...)`) and redraws when that changes. All sizes go
 through `look.gd`: `k()` = the picture's height / 720 x the player's text size. Also there: the colors, the letters (`write`, Barlow Semi Condensed), `words` (capitals
-to Words), `fade`. The stroke font (`vfont.gd`) is left for the menus.
+to Words), `fade`. In menus: `put` (by cap height), `fit`, `wrap`; `menu_rows.gd` draws
+the bar, sliders, switches, arrows and keys for the main and the pause menu (pictures: `menus.tscn`). The stroke font (`vfont.gd`) is left for F3 and the cars' dashes.
 
 | Where | Panel | Shows |
 |---|---|---|

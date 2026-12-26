@@ -7,15 +7,20 @@ const Vault := preload("res://src/crime/store_security.gd")
 const Pockets := preload("res://src/crime/pockets.gd")
 const Locks := preload("res://src/view/locks_view.gd")
 const GunView := preload("res://src/view/gun_view.gd")
+const Things := preload("res://src/view/things.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Cost := preload("res://src/core/cost.gd")
 const DARK := Color(0.05, 0.055, 0.06)
 const STEEL := Color(0.22, 0.24, 0.25)
-const DOOR := Vector3(0.66, 0.9, 0.05)
+const DOOR := 0.64                 # m wide
+const SWING := 1.95                # rad, open
+const SEES := 16.0                 # m to a safe whose door is worth drawing
 
 var world: Origin
 var vault: Vault
 var guns: GunView
-var _on: Dictionary = {}           # Place -> {node, looks, bit, spark}
+var _on: Dictionary = {}           # Place -> {node, looks, bit, spark, hinge}
+static var _parts: Dictionary = {} # what safes are made of (data/interiors/safe.json) -> [[mesh, material], ...]
 var _time := 0.0
 var rounds: Node = null            # src/economy/rounds.gd: the same tools on the back of a truck
 var _trucks: Dictionary = {}       # car -> {node, kind, bit, body, spark}
@@ -68,15 +73,21 @@ func _process(delta: float) -> void:
 	_time += delta
 	var drills: Vault.Place = null
 	var here := {}
+	var eye := vault.holdup.players.mine().at() if vault.holdup.players.mine() != null else Vector3.INF
 	for i in vault.holdup.active:
 		var p := vault.all[i]
-		var looks := [p.safe, p.drill >= 0.0, p.cut, p.fuse >= 0.0]
-		if looks == [Vault.S.SHUT, false, false, false]:
+		var looks := [p.safe, p.drill >= 0.0, p.cut, p.fuse >= 0.0, p.full, _taken(p)]
+		if not p.cut and vault.safe_at(p).distance_squared_to(eye) > SEES * SEES:
 			continue
 		here[p] = true
 		if not _on.has(p) or _on[p].looks != looks:
+			var was: int = _on[p].looks[0] if _on.has(p) else -1
 			_drop(p)
 			_build(p, looks)
+			if was == Vault.S.SHUT and p.safe == Vault.S.OPEN and _on[p].has("hinge"):      # we saw it happen
+				var hinge: Node3D = _on[p].hinge
+				hinge.rotation.y = 0.0
+				hinge.create_tween().tween_property(hinge, "rotation:y", -SWING, 0.9).set_trans(Tween.TRANS_SINE)
 		var o: Dictionary = _on[p]
 		if o.has("bit"):
 			(o.bit as Node3D).rotation.z += delta * (0.0 if p.jam else 60.0)
@@ -102,6 +113,11 @@ func _process(delta: float) -> void:
 			_gate.play()
 	_dial()
 	Cost.end(&"vault_view", t0)
+
+
+func _taken(p: Vault.Place) -> int:
+	var s: RefCounted = vault.burglary.state(p.room) if vault.burglary != null else null
+	return int(s.taken) if s != null else 0
 
 
 ## A click for every tenth of the way the needle goes.
@@ -136,33 +152,32 @@ func _build(p: Vault.Place, looks: Array) -> void:
 	_on[p] = o
 	if p.room.row.has("safe"):
 		var g: Array = p.room.row.safe
-		var front := Node3D.new()
-		front.rotation.y = float(p.room.row.get("safe_face", 0.0))
-		front.position = Vector3(g[0], g[1], g[2]) + front.basis * Vector3(0.0, -0.07, 0.155)
-		n.add_child(front)
+		var front := _front(n, g, float(p.room.row.get("safe_face", 0.0)))
+		var look := _look(p.room.row, g)
+		o.hinge = _put_door(front, p.safe, look)
 		if p.safe != Vault.S.SHUT:
-			Locks._box(front, Vector3(0.62, 0.86, 0.02), Vector3(0, 0, 0.0), Color(0.012, 0.012, 0.014))      # the hole
-			Locks._box(front, Vector3(0.62, 0.02, 0.03), Vector3(0, 0.0, 0.01), STEEL)
-			var hinge := Node3D.new()
-			hinge.position = Vector3(-DOOR.x * 0.5, 0, 0.05)
-			front.add_child(hinge)
-			if p.safe == Vault.S.OPEN:
-				hinge.rotation.y = -1.9
-				Locks._box(hinge, DOOR, Vector3(DOOR.x * 0.5, 0, 0), STEEL)
-				Locks._box(hinge, Vector3(0.1, 0.1, 0.05), Vector3(DOOR.x * 0.55, 0.05, 0.05), Color(0.55, 0.55, 0.52))
-				for k in 3:
-					Locks._box(hinge, Vector3(0.05, 0.03, 0.03), Vector3(DOOR.x + 0.01, -0.3 + 0.3 * k, 0), Color(0.6, 0.6, 0.58))
-			else:                      # off one hinge, black, and the floor looks like it
-				hinge.rotation = Vector3(0.12, -2.3, 0.3)
-				Locks._box(hinge, DOOR, Vector3(DOOR.x * 0.5, -0.03, 0), DARK)
-				for k in 9:
-					var a := k * 2.4
-					Locks._box(front, Vector3(0.05 + 0.03 * (k % 3), 0.03, 0.05 + 0.02 * (k % 2)), Vector3(cos(a) * (0.2 + 0.07 * k), 0.09 - float(g[1]), 0.45 + sin(a) * 0.05 * k), DARK if k % 3 else Color(0.32, 0.36, 0.3))
-				Locks._box(front, Vector3(0.95, 0.004, 0.8), Vector3(0, 0.082 - float(g[1]), 0.5), Color(0.03, 0.028, 0.026))
+			_put(front, "full" if p.full else "none", look)
+		if p.safe == Vault.S.BLOWN:    # black, and the floor looks like it
+			for k in 9:
+				var a := k * 2.4
+				Locks._box(front, Vector3(0.05 + 0.03 * (k % 3), 0.03, 0.05 + 0.02 * (k % 2)), Vector3(cos(a) * (0.2 + 0.07 * k), 0.09 - float(g[1]), 0.45 + sin(a) * 0.05 * k), DARK if k % 3 else Color(0.32, 0.36, 0.3))
+			var floor_ := Node3D.new()
+			floor_.position.y = 0.082 - float(g[1])
+			front.add_child(floor_)
+			_put(floor_, "soot")
 		if p.drill >= 0.0:
 			_put_drill(front, o)
 		if p.fuse >= 0.0:
 			_put_charge(front, o)
+	var loot: Array = p.room.row.get("loot", [])
+	for i in loot.size():              # a second one, in the shop itself: burglary.gd's
+		if loot[i][3] == "safe" and (loot[i] as Array).size() > 4:
+			var front := _front(n, loot[i], float(loot[i][4]))
+			var open := int(looks[5]) & (1 << i) != 0
+			var look := _look(p.room.row, loot[i])
+			_put_door(front, Vault.S.OPEN if open else Vault.S.SHUT, look)
+			if open:
+				_put(front, "none", look)
 	if p.cut and vault.wired(p):
 		var w := Vault.Plan.wires(p.room.back)
 		var box := Node3D.new()
@@ -175,6 +190,57 @@ func _build(p: Vault.Place, looks: Array) -> void:
 			var l := Locks._box(box, Vector3(0.012, 0.16 + 0.03 * (k % 3), 0.012), Vector3(-0.1 + 0.05 * k, -0.08 - 0.02 * (k % 2), 0.05 + 0.01 * k), [Color(0.5, 0.05, 0.03), Color(0.05, 0.2, 0.45), Color(0.55, 0.5, 0.05), Color(0.08, 0.35, 0.1), DARK][k])
 			l.rotation = Vector3(0.5, 0, 0.25 * (k - 2))
 	_stand(p)
+
+
+## The middle of a safe's front; g = where one works on it.
+func _front(n: Node3D, g: Array, face: float) -> Node3D:
+	var front := Node3D.new()
+	front.rotation.y = face
+	front.position = Vector3(g[0], g[1], g[2]) + front.basis * Vector3(0.0, -0.07, 0.155)
+	n.add_child(front)
+	return front
+
+
+## Which of the safes of data/models.json stands there: the door has to match.
+static func _look(row: Dictionary, g: Array) -> int:
+	var best := 0
+	var near := 1.0
+	for m: Array in row.get("models", []):
+		var d := Vector2(float(m[2][0]) - float(g[0]), float(m[2][2]) - float(g[2])).length()
+		if String(m[0]) == "safe" and d < near:
+			near = d
+			best = int(m[1])
+	return best
+
+
+static func _put_door(front: Node3D, how: int, look: int = 0) -> Node3D:
+	var hinge := Node3D.new()
+	hinge.position = Vector3(-DOOR * 0.5, 0.01, 0.0)
+	front.add_child(hinge)
+	_put(hinge, "door", look)
+	if how == Vault.S.OPEN:
+		hinge.rotation.y = -SWING
+	elif how == Vault.S.BLOWN:         # off one hinge
+		hinge.rotation = Vector3(0.12, -2.3, 0.22)
+	return hinge
+
+
+const MODELS := {"door": "safe_door", "full": "safe_full", "none": "safe_bare"}      # data/models.json; parts of safe.json where there is none
+
+static func _put(to: Node3D, what: String, look: int = 0) -> void:
+	var n := Kit.count("furniture", String(MODELS.get(what, "")))
+	if n > 0:
+		to.add_child(Kit.node("furniture", MODELS[what], look % n, {}, false, Vector2(5, 12)))
+		return
+	if _parts.is_empty():
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/safe.json"))
+		for k: String in ["door", "full", "none", "soot"]:
+			_parts[k] = Things.pieces_of({"parts": rows[k]})
+	for x: Array in _parts[what]:
+		var m := MeshInstance3D.new()
+		m.mesh = x[0]
+		m.material_override = Things._material(x[1])
+		to.add_child(m)
 
 
 static func _put_drill(front: Node3D, o: Dictionary) -> void:

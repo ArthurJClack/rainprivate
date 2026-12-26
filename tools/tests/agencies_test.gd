@@ -78,12 +78,14 @@ func _crime(what: String, at: Vector3, desc: Dictionary, car: Dictionary = {}, p
 
 func _turf() -> void:
 	var a := _some()
-	check(a.forces.size() == 3 and a.forces[0].key == "phpb", "city police, sheriff, State Patrol")
+	check(a.forces.size() == 4 and a.forces[0].key == "phpb" and a.forces[3].afloat(), "city police, sheriff, State Patrol, Coastal Patrol")
 	check(a.whose(CITY).key == "phpb", "downtown is the city's (%s)" % a.whose(CITY).key)
 	check(a.whose(BRIDGE).key == "csp", "Route 22 is the state's (%s)" % a.whose(BRIDGE).key)
 	check(a.whose(VALLEY).key == "hcso", "Greenvale is the county's (%s)" % a.whose(VALLEY).key)
 	check(a.whose(Vector3(60, 3.8, 1700)).key == "phpb", "the port is looked after by the city (%s)" % a.whose(Vector3(60, 3.8, 1700)).key)
 	for f in police.forces:
+		if f.afloat():
+			continue
 		check(f.door != Vector3.INF and not f.home.is_empty(), "%s has a station (%s)" % [f.row.short, f.door.round()])
 		if f.door != Vector3.INF:
 			check(f.key == "csp" or police.agencies.whose(f.door) == f, "on its own ground")
@@ -91,7 +93,7 @@ func _turf() -> void:
 		var mine := police.units.filter(func(u: Police.Unit) -> bool: return u.force == f)
 		var out := mine.filter(func(u: Police.Unit) -> bool: return u.row != null)
 		var stray := out.filter(func(u: Police.Unit) -> bool: return u.row.color != int(f.row.color))
-		check(out.size() >= mine.size() - 1 and mine.size() >= 4 and stray.is_empty(), "%s: %d of %d cars are out, in its own colors" % [f.row.short, out.size(), mine.size()])
+		check(out.size() >= mine.size() - 1 and mine.size() >= (4 if not f.afloat() else 2) and stray.is_empty(), "%s: %d of %d cars are out, in its own colors" % [f.row.short, out.size(), mine.size()])
 
 
 ## A chase from downtown over the floating bridge to the valley.

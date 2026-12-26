@@ -200,6 +200,13 @@ func fire(id: int, b: Body, s: Arms.Shot) -> void:
 	_tell(id, s.gun, from, b.aim_dir(), s.cone, seed_, 0)
 
 
+## Host: somebody without a body of their own, on a boat for one. cone: degrees.
+func fire_from(id: int, gun: String, from: Vector3, dir: Vector3, cone: float) -> void:
+	var seed_ := hash([id, Clock.tick_count, gun])
+	_loose(id, gun, Guns.row(gun), from, dir, cone, seed_, Clock.tick_count + Clock.alpha(), true, false)
+	_tell(id, gun, from, dir, cone, seed_, 0)
+
+
 func _loose(id: int, gun: String, g: Dictionary, from: Vector3, dir: Vector3, cone: float, seed_: int, seen: float, real: bool, mine: bool) -> void:
 	var rays := Guns.rays(g, dir, cone, seed_)
 	shot.emit(id, gun, from, rays, mine)

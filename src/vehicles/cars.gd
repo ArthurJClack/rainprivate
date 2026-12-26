@@ -123,6 +123,7 @@ var world: Origin
 var _level: Array[Row] = []        # put down flat, waiting for the ground under them
 var players: Players
 var rows: Dictionary = {}          # id -> Row
+var boats: Dictionary = {}         # every boat there is, wherever: a few, for whoever would have to look for them among all the cars
 var about: Dictionary = {}         # those of them that matter here and now: within WIDE of a player, or on their way
 var read_drive := Callable()       # (Car) -> what the local driver does, see Handling.drive
 var handling := Handling.new()
@@ -355,6 +356,7 @@ func take_in(r: Row) -> void:
 	r.look = trip_look(r, 0.0, 0.0, false)
 	rows[r.id] = r
 	about[r.id] = r
+	_floats(r)
 	Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, r.vel, r.look, 5.0)
 
 
@@ -376,9 +378,15 @@ func adopt(r: Row) -> void:
 		r = rows.get(r.tows)
 
 
+func _floats(r: Row) -> void:
+	if Models.boat(r.model):
+		boats[r.id] = r
+
+
 func _add(r: Row) -> void:
 	rows[r.id] = r
 	about[r.id] = r
+	_floats(r)
 	r.look = look(r)
 	if Net.is_host():
 		Game.cars.set_motion(r.id, r.at.x, r.at.y, r.at.z, Vector3.ZERO, r.look, 6.0)
@@ -423,6 +431,7 @@ func remove(id: int) -> void:
 	r.trip = null
 	rows.erase(id)
 	about.erase(id)
+	boats.erase(id)
 	bodywork.forget(id)
 	Game.cars.drop(id)
 	Game.state.entities.remove(id)
@@ -536,6 +545,7 @@ func _came(id: int) -> void:
 	_riders_of(r)
 	rows[id] = r
 	about[id] = r
+	_floats(r)
 
 
 func _went(id: int) -> void:
@@ -543,6 +553,7 @@ func _went(id: int) -> void:
 		_drop_car(rows[id])
 		rows.erase(id)
 		about.erase(id)
+		boats.erase(id)
 		bodywork.forget(id)
 
 
@@ -1303,7 +1314,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 				var over := frame * ((list[i].out as Vector3) * Vector3(-1, 1, 1))
 				d = minf(d, Vector2(over.x - at.x, over.z - at.z).length() + (0.0 if i < 2 else behind)) + (0.9 if i > 0 and behind > 1.0 else 0.0)
 				out = over if other_side(r, i) else out
-			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.4):      # out of the water too
+			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.9):      # out of the water too
 				least = d
 				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
 				if fare(r, i):

@@ -1,5 +1,5 @@
 {
-	"_schema": "Police agencies (src/police/agencies.gd), the city's first. short = on the HUD and the radio. turf = the jurisdictions of roads and lots it polices, anywhere = its cars go on after someone wherever they go. only = the maps it exists on. door = the station, a door of places.json (none: people go to the city's), board = false when its name is on the house already. car, color = a car of data/cars.json and which of its colors, uniform = a set of clothing/outfit.gd. units = patrol cars on the street, two officers each, shifts = [from this hour on, share of them that is out], crew_back = s until the station sends a new car for a lost one, budget = cars a day it can lose before that takes three times as long. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. handoff = [least, most] s until a neighbor hears over the radio that somebody went over to their turf, past = m over the line at which its own cars turn back. ceiling = the most heat it goes up to. Lists by heat, from 1: cars = how many are sent, more = how many at most once they call for backup, search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, fine = $, never more than you have, and half again for each time before. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. corrupt = 0 .. 1 how open its officers are to a bill between the papers. ladder = by heat, from 1, what it may use from there on (src/police/pursuit.gd): follow, box, pit, spikes, block, perimeter, dog, heli. policy = when it lets go: rain_off, fast_off = the most heat at which it calls a chase off in heavy rain, or at more than too_fast m/s off the freeway; pit = m/s at least, at most in town, at most on a freeway. files = game days a file is kept after the last thing in it. beats = [name, west, north, east, south] in m, one car each in turn, on their own turf's roads. post = [x, z], the nearest curb: one more car, parked there and watching the road. far = m from which it helps another agency that has nobody left. maps = by map, what is different there.",
+	"_schema": "Police agencies (src/police/agencies.gd), the city's first. short = on the HUD and the radio. turf = the jurisdictions of roads and lots it polices, anywhere = its cars go on after someone wherever they go. only = the maps it exists on. door = the station, a door of places.json (none: people go to the city's), board = false when its name is on the house already. car, color = a car of data/cars.json and which of its colors, uniform = a set of clothing/outfit.gd. units = patrol cars on the street, two officers each, shifts = [from this hour on, share of them that is out], crew_back = s until the station sends a new car for a lost one, budget = cars a day it can lose before that takes three times as long. dispatch = [least, most] s between a call and a car being sent. arrive = [least, most] s the first car may take from the call to the scene: what tests hold it to. handoff = [least, most] s until a neighbor hears over the radio that somebody went over to their turf, past = m over the line at which its own cars turn back. ceiling = the most heat it goes up to. Lists by heat, from 1: cars = how many are sent, more = how many at most once they call for backup, search = m around the last place someone was seen that they look in, lose = s out of sight outside of it until they give up, stay = s they look at all, fine = $, never more than you have, and half again for each time before. sidearm = a gun of data/guns.json, aim = degrees off at first and after a while, harm = how much of what a gun does they do to players, burst = shots, pause = s between bursts. cuff = s. stops = pulling people over: speed = m/s that is too fast in town, flee = m/s at which someone clearly isn't stopping, curious = 0 .. 1 per look at what lies in a pickup's bed, search = 0 .. 1 how often they want to see the trunk for no reason, ticket = $ by reason. corrupt = 0 .. 1 how open its officers are to a bill between the papers. ladder = by heat, from 1, what it may use from there on (src/police/pursuit.gd): follow, box, pit, spikes, block, perimeter, dog, heli. policy = when it lets go: rain_off, fast_off = the most heat at which it calls a chase off in heavy rain, or at more than too_fast m/s off the freeway; pit = m/s at least, at most in town, at most on a freeway. files = game days a file is kept after the last thing in it. beats = [name, west, north, east, south] in m, one car each in turn, on their own turf's roads. post = [x, z], the nearest curb: one more car, parked there and watching the road. far = m from which it helps another agency that has nobody left. afloat = it has boats, and all open water is its turf (src/police/flotilla.gd; it has to be the last one here): `car` is a row of data/boats.json, its beats are pieces of the bay, stops.speed is m/s nobody may go east of stops.wake (x), stops.check = 0 .. 1 per look, a stop for no reason. maps = by map, what is different there.",
 	"phpb": {
 		"name": "Port Halloway Police Bureau",
 		"short": "PHPB",
@@ -121,6 +121,77 @@
 				"far": 2500,
 				"shifts": [[0, 0.75], [6, 1.0]],
 				"beats": [["Interstate 7 north", 1300, -3560, 1500, -200], ["Interstate 7 south", 1300, 200, 1500, 2540], ["Route 22 west", 1500, -120, 3400, 120], ["Route 22 east", 3300, -120, 5100, 120]]
+			}
+		}
+	},
+	"ccp": {
+		"name": "Cascara Coastal Patrol",
+		"short": "CCP",
+		"only": ["waterfront", "halloway"],
+		"afloat": true,
+		"turf": ["water"],
+		"car": "shearwater",
+		"color": 0,
+		"uniform": "coastal",
+		"units": 1,
+		"beats": [
+			["The bay", -900, -900, -420, 900]
+		],
+		"far": 0,
+		"crew_back": 200,
+		"budget": 3,
+		"dispatch": [4, 9],
+		"arrive": [6, 200],
+		"handoff": [4, 9],
+		"past": [90, 140, 220, 300, 360, 420],
+		"ceiling": 6,
+		"ladder": [
+			["follow"],
+			[],
+			[],
+			["heli"],
+			[],
+			[]
+		],
+		"policy": {},
+		"cars": [1, 1, 1, 2, 2, 2],
+		"more": [1, 1, 2, 2, 2, 2],
+		"search": [140, 200, 260, 320, 360, 400],
+		"lose": [26, 40, 58, 74, 90, 105],
+		"stay": [80, 120, 180, 240, 280, 320],
+		"fine": [90, 240, 520, 1150, 1900, 3100],
+		"sidearm": "harbor_9",
+		"aim": [9.0, 3.4],
+		"harm": 0.4,
+		"burst": [1, 3],
+		"pause": [1.0, 2.0],
+		"cuff": 2.6,
+		"stops": {
+			"speed": 9.0,
+			"wake": -400,
+			"flee": 40.0,
+			"curious": 0.22,
+			"search": 0.24,
+			"corrupt": 0.08,
+			"check": 0.004,
+			"ticket": {
+				"wake": 110,
+				"lights": 60,
+				"no_plate": 90
+			}
+		},
+		"files": 8,
+		"maps": {
+			"halloway": {
+				"units": 2,
+				"beats": [
+					["The north bay", -900, -2600, -420, -100],
+					["The south bay", -900, -300, -420, 1450]
+				],
+				"shifts": [
+					[0, 0.5],
+					[6, 1.0]
+				]
 			}
 		}
 	}

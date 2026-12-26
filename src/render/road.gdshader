@@ -215,7 +215,7 @@ void fragment() {
 				float e = min(e2.x, e2.y) + (vnoise(mod(spot, 256.0) * 7.0) - 0.5) * 0.03;
 				float pw = max(max(fwidth(spot.x), fwidth(spot.y)), 0.01);
 				float fresh = h21(ph + 68.0);
-				c = mix(c, mix(vec3(0.022, 0.023, 0.025), vec3(0.060, 0.059, 0.056), fresh) * (0.75 + 0.6 * grain), smoothstep(0.0, 0.05 + pw, e) * 0.85);
+				c = mix(c, mix(vec3(0.038, 0.039, 0.041), vec3(0.066, 0.065, 0.062), fresh) * (0.75 + 0.6 * grain), smoothstep(0.0, 0.05 + pw, e) * 0.85);
 				seam = smoothstep(-0.05 - pw, 0.0, e) * (1.0 - smoothstep(0.05, 0.10 + pw, e));
 				c = mix(c, vec3(0.012), seam * 0.8);
 				low = max(low, step(h21(ph + 67.0), 0.35) * smoothstep(0.1, 0.5, e) * 0.35);

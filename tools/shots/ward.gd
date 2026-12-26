@@ -52,6 +52,9 @@ func _go() -> void:
 			await get_tree().process_frame
 			if r.ready and i > 20:
 				break
+		for k: int in play.residents.folk.staff[r.door]:       # whoever is on the way there would take the place at the desk
+			play.residents._vanish(play.residents.lives[k])
+			play.residents.lives[k].nook = []
 		_put(r, Days.Act.WORK, play.residents.folk.staff[r.door][0])
 		for i in 600:
 			await get_tree().process_frame
@@ -72,6 +75,10 @@ func _go() -> void:
 			spot = Vector3(l.at.x, r.at.y, l.at.z) - Basis(Vector3.UP, l.yaw).z * 2.0 + Basis(Vector3.UP, l.yaw).x * 0.7
 		elif s == "ward_desk":
 			at = ward.where(p)
+			for i in 600:              # until somebody stands behind it
+				if play.vault.staffed(p):
+					break
+				await get_tree().process_frame
 			spot = r.spot([float(r.row.register[0]) - signf(float(r.row.clerk.at[0])) * 1.05, float(r.row.register[2]) - 0.1])
 			play.combat.wounds[Players.id_of(1)].health = 55.0
 		var to := at - spot - Vector3.UP * 1.6

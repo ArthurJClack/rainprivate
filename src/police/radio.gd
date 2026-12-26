@@ -132,8 +132,8 @@ func _say(c: Book.Case, who: String, what: String, more: Dictionary = {}, all: b
 	var dir := toward(c.vel)
 	if looks == "" and text.contains("{desc}"):
 		text = String((police._lines.radio_blank as Array)[0])
-	text = text.format(more).format({"what": String((police._lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " "))),
-		"at": Streets.place(police.town.graph, c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left", "radio_cam", "radio_plate", "radio_tracker"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
+	text = text.format(more).format({"what": String((police._lines.radio_words as Dictionary).get(c.what + ("_sea" if Models.boat(String(c.car.get("model", ""))) else ""), (police._lines.radio_words as Dictionary).get(c.what, c.what.replace("_", " ")))),
+		"at": place(c.last if what in ["radio_car", "radio_foot", "radio_lost", "radio_still", "radio_handoff", "radio_left", "radio_cam", "radio_plate", "radio_tracker"] else c.at), "desc": looks, "dir": "heading " + dir if dir != "" else "standing still"})
 	var from := who if who != "" else ("DISPATCH" if c.force == 0 else "%s DISPATCH" % police.forces[c.force].row.short)
 	said.append([from, text])
 	spoke.emit(c, from, text, what)
@@ -142,6 +142,12 @@ func _say(c: Book.Case, who: String, what: String, more: Dictionary = {}, all: b
 	for peer: int in police.players.bodies:
 		if all or hears(peer, c):
 			Net.calls.send(&"radio", [from, text], peer)
+
+
+## Where that is, in words.
+func place(at: Vector3) -> String:
+	var name := Streets.place(police.town.graph, at)
+	return name if not police.flotilla.at_sea(at) or name == "" else "the water off " + name.get_slice(" and ", 0).get_slice(" near ", 0)
 
 
 func hears(peer: int, c: Book.Case) -> bool:

@@ -61,37 +61,160 @@ def desk_phone(k, at, turn=0.0):
     k.pop()
 
 
+SAFES = ["26302c", "1b1d1f", "4a4c4e", "2a3a4a"]
+
+
 @model("furniture", "safe", 4)
 def safe(k, n):
-    m = PAINT.of(["26302c", "1b1d1f", "4a4c4e", "2a3a4a"][n])
-    k.box((.80, 1.0, .62), (0, .55, -.02), m, bevel=.02)
+    """Hollow, and without its door: that is `safe_door`, which src/view/vault_view.gd hangs in it and swings open."""
+    m = PAINT.of(SAFES[n])
+    for x in (-.36, .36):
+        k.box((.08, 1.0, .62), (x, .55, -.02), m, bevel=.012)
+    k.box((.66, .055, .62), (0, .0725, -.02), m, bevel=0)
+    k.box((.66, .075, .62), (0, 1.0125, -.02), m, bevel=0)
+    k.box((.66, .90, .03), (0, .54, -.313), m, bevel=0)
     for x in (-.32, .32):
         for z in (-.24, .24):
             k.cyl(.04, .05, (x, .025, z), CAST, sides=12)
-    k.box((.72, .92, .008), (0, .55, .292), CAST, bevel=0)
-    k.box((.68, .88, .055), (0, .55, .318), m, bevel=.012)
+    for s in (-1, 1):                                 # lined, and the holes the bolts go in
+        k.box((.004, .87, .58), (s * .318, .54, -.01), CAST, bevel=0)
+        for y in (.26, .54, .82):
+            k.cyl(.021, .002, (s * .3155, y, .245), STEEL, (0, 0, 90), sides=12, fine=1)
+            k.cyl(.016, .003, (s * .3150, y, .245), BLACK, (0, 0, 90), sides=12, fine=1)
+    k.box((.632, .87, .004), (0, .54, -.296), CAST, bevel=0)
+    k.box((.632, .004, .58), (0, .102, -.01), CAST, bevel=0)
+    k.box((.632, .004, .58), (0, .973, -.01), CAST, bevel=0)
+    k.box((.632, .018, .50), (0, .54, -.045), STEEL, bevel=.002)
+    k.box((.632, .026, .006), (0, .536, .205), STEEL, bevel=.002, fine=1)
+    for s in (-1, 1):
+        k.box((.012, .02, .46), (s * .310, .521, -.045), STEEL, bevel=.002, fine=1)
+        k.box((.004, .90, .012), (s * .322, .54, .292), BLACK, bevel=0, fine=1)      # the seal round the opening
+        k.box((.64, .012, .004), (0, .54 + s * .445, .291), BLACK, bevel=0, fine=1)
     for y in (.28, .82):                              # hinges
-        k.cyl(.020, .13, (-.375, y, .325), CHROME, sides=12)
-    k.lathe([(.075, 0), (.075, .012), (.055, .020), (.048, .040), (.040, .046), (0, .046)], (.0, .70, .345), CHROME, (90, 0, 0), 32)
-    for i in range(20):
-        a = i * math.tau / 20
-        k.box((.003, .010, .002), (math.sin(a) * .064, .70 + math.cos(a) * .064, .3595), BLACK, (0, 0, -math.degrees(a)), bevel=0, fine=1)
-    if n == 2:
-        k.pane(.09, .12, (.17, .70, .3465), "keypad", shine=.2)
-    for i in range(3 if n != 1 else 5):               # the wheel
-        a = math.radians(i * 360 / (3 if n != 1 else 5) + 20)
-        k.tube([(0, .48, .39), (math.sin(a) * .10, .48 + math.cos(a) * .10, .395)], .009, CHROME, 8)
-        k.ball(.017, (math.sin(a) * .105, .48 + math.cos(a) * .105, .395), CHROME, 10)
-    k.cyl(.028, .06, (0, .48, .37), CHROME, (90, 0, 0), sides=18)
-    k.box((.16, .035, .003), (0, .88, .346), BRASS, bevel=.001)
-    k.text("GRANITE" if n % 2 else "HARBOR LOCK", .016, (0, .88, .3476), BLACK, depth=.001, fine=1)
-    if n in (0, 3):                                   # pinstripes, old money
-        for s in (-1, 1):
-            k.box((.004, .80, .001), (s * .31, .55, .346), BRASS, bevel=0, fine=2)
-            k.box((.62, .004, .001), (0, .55 + s * .40, .346), BRASS, bevel=0, fine=2)
+        k.cyl(.020, .13, (-.375, y, .312), CHROME, sides=12)
+        k.box((.05, .10, .006), (-.365, y, .293), CHROME, bevel=.002, fine=1)
     papers(k, (.12, 1.05, -.05), 4)
     if n == 1:
         shelves.box_card(k, (.34, .16, .28), (-.15, 1.05, -.05), 3, 12)
+
+
+@model("furniture", "safe_door", 4)
+def safe_door(k, n):
+    """Measured from its hinge: x to the right, y from the middle of the opening, front at z = 0."""
+    m = PAINT.of(SAFES[n])
+    c = .32
+    k.box((.68, .92, .055), (c, 0, -.0325), m, bevel=.012)
+    k.box((.61, .85, .004), (c, 0, -.0035), m, bevel=.0015, fine=1)
+    k.lathe([(.075, 0), (.075, .012), (.055, .020), (.048, .040), (.040, .046), (0, .046)], (c, .16, -.002), CHROME, (90, 0, 0), 32)
+    for i in range(50):
+        a = i * math.tau / 50
+        long = .012 if i % 5 == 0 else .006
+        k.box((.0016, long, .001), (c + math.sin(a) * .066, .16 + math.cos(a) * .066, .0150), BLACK, (0, 0, -math.degrees(a)), bevel=0, fine=2 if i % 5 else 1)
+    k.box((.006, .014, .002), (c, .245, .001), BRASS, bevel=0, fine=1)
+    if n == 2:
+        k.box((.115, .150, .016), (c + .17, .16, .006), BLACK, bevel=.005)
+        k.pane(.09, .12, (c + .17, .16, .0146), "keypad", shine=.2)
+    arms = 5 if n == 1 else 3
+    for i in range(arms):                             # the wheel
+        a = math.radians(i * 360 / arms + 20)
+        k.tube([(c, -.06, .045), (c + math.sin(a) * .10, -.06 + math.cos(a) * .10, .050)], .009, CHROME, 8)
+        k.ball(.017, (c + math.sin(a) * .105, -.06 + math.cos(a) * .105, .050), CHROME, 10)
+    k.lathe([(.045, 0), (.045, .006), (.028, .010), (.028, .055), (.020, .062), (0, .062)], (c, -.06, -.002), CHROME, (90, 0, 0), 24)
+    k.box((.19 if n % 2 else .225, .040, .003), (c, .34, .0), BRASS, bevel=.001)
+    k.text("GRANITE" if n % 2 else "HARBOR LOCK", .017, (c, .345, .0018), BLACK, depth=.001, fine=1)
+    k.text("PORT HALLOWAY, CASCARA", .007, (c, .328, .0018), BLACK, depth=.001, fine=2)
+    if n in (0, 3):                                   # pinstripes, old money
+        for s in (-1, 1):
+            k.box((.004, .80, .001), (c + s * .29, 0, -.001), BRASS, bevel=0, fine=2)
+            k.box((.58, .004, .001), (c, s * .40, -.001), BRASS, bevel=0, fine=2)
+    # The back of it: a plate with screws, the works behind a slot, and the bolts.
+    k.box((.58, .82, .030), (c, 0, -.074), CAST, bevel=.004)
+    k.box((.50, .74, .003), (c, 0, -.0905), STEEL, bevel=.001)
+    for x in (-.23, .23):
+        for y in (-.35, -.12, .12, .35):
+            k.cyl(.006, .003, (c + x, y, -.0930), CHROME, (90, 0, 0), sides=8, fine=2)
+    k.box((.20, .16, .012), (c, .16, -.0975), BRASS, bevel=.003, fine=1)
+    k.cyl(.035, .010, (c, -.06, -.0970), CHROME, (90, 0, 0), sides=20, fine=1)
+    for y in (-.28, 0, .28):
+        k.box((.46, .022, .008), (c, y, -.0955), CHROME, bevel=.002, fine=1)
+        k.cyl(.015, .05, (c + .300, y, -.075), CHROME, (0, 0, 90), sides=14)
+        k.cyl(.015, .02, (c - .295, y, -.075), CHROME, (0, 0, 90), sides=14, fine=1)
+    k.box((.014, .62, .008), (c + .20, 0, -.1010), CHROME, bevel=.002, fine=1)
+
+
+def _strap(k, at, turn, c, band):
+    """A bundle of bills with a paper band."""
+    k.push(at, (0, turn, 0))
+    k.box((.155, .024, .066), (0, .012, 0), FABRIC.of(c), bevel=.0015)
+    for i in range(4):
+        k.box((.1555, .0006, .0665), (0, .004 + i * .005, 0), FABRIC.of("7f8a70"), bevel=0, fine=2)
+    k.box((.126, .0005, .044), (0, .0243, 0), FABRIC.of("8d9a7c"), bevel=0, fine=1)
+    k.cyl(.013, .0006, (0, .0246, 0), FABRIC.of("5f6d54"), sides=16, fine=1)
+    k.box((.032, .0252, .0675), (0, .0122, 0), FABRIC.of(band), bevel=0)
+    k.pop()
+
+
+def _paper(k, size, at, turn, c, lines=0):
+    k.push(at, (0, turn, 0))
+    k.box(size, (0, size[1] / 2, 0), FABRIC.of(c), bevel=0)
+    for i in range(lines):
+        k.box((size[0] * (.7 if i % 3 else .45), .0003, .003), (0, size[1] + .0002, -size[2] * .38 + i * size[2] * .76 / max(lines - 1, 1)), FABRIC.of("4a4a48"), bevel=0, fine=2)
+    k.pop()
+
+
+@model("furniture", "safe_full", 2)
+def safe_full(k, n):
+    """What stands in it, from the middle of the opening: the floor at -.434, the shelf at .011."""
+    r = k.r
+    low, up = -.434, .013
+    bands = ["c9b26a", "a04438", "4a6a90"]
+    for x in range(3 if n == 0 else 2):               # the money
+        for z in range(2):
+            for y in range(3 + (x + z + n) % 3):
+                _strap(k, (-.20 + x * .17, low + y * .0252, -.17 - z * .078), r.uniform(-4, 4), "6f7d60" if y % 2 else "77866a", bands[(x + z) % 3])
+    for i in range(7):                                # coins in paper rolls
+        k.cyl(.012 if i % 2 else .0105, .07, (.10 + (i % 4) * .026, low + .012 + (i // 4) * .021, -.10), FABRIC.of(["b86a4a", "5a7ab0", "4a8a5a"][i % 3]), (90, 0, 0), sides=14)
+    k.box((.20, .055, .13), (.19, low + .0275, -.36 + .13), Mat("steel", "3a4a42"), bevel=.004)      # the till's drawer money
+    k.box((.03, .012, .006), (.19, low + .040, -.162), CHROME, bevel=.002, fine=1)
+    if n == 0:
+        k.box((.25, .10, .19), (-.15, up + .05, -.18), Mat("steel", "2f3436"), bevel=.006)       # a cash box
+        k.box((.252, .003, .192), (-.15, up + .078, -.18), BLACK, bevel=0, fine=1)
+        k.tube([(-.19, up + .102, -.18), (-.185, up + .118, -.18), (-.115, up + .118, -.18), (-.11, up + .102, -.18)], .004, CHROME, 8, fine=1)
+        k.cyl(.008, .004, (-.15, up + .055, -.084), CHROME, (90, 0, 0), sides=12, fine=1)
+        for i in range(3):
+            _paper(k, (.23, .012, .30), (.15, up + i * .0125, -.20), r.uniform(-5, 5), ["b89a62", "a8875a", "c2a66e"][i])
+        _paper(k, (.20, .002, .26), (.15, up + .0378, -.20), 6, "e4e0d2", 12)
+    else:
+        for i in range(4):                            # the books, standing
+            h = r.uniform(.24, .29)
+            k.box((.030, h, .21), (-.27 + i * .034, up + h / 2, -.18), LEATHER.of(["3a2620", "24382e", "4a1f22", "23303f"][i]), bevel=.003)
+            k.box((.026, h - .012, .004), (-.27 + i * .034, up + h / 2, -.0745), LEATHER.of(["3a2620", "24382e", "4a1f22", "23303f"][i]), bevel=.001, fine=1)
+            k.box((.024, .035, .001), (-.27 + i * .034, up + h * .72, -.0722), FABRIC.of("d8c890"), bevel=0, fine=1)
+        k.box((.15, .055, .11), (.05, up + .0275, -.16), LEATHER.of("2a2430"), bevel=.008)        # somebody's ring box, and a watch
+        k.box((.152, .002, .112), (.05, up + .034, -.16), BRASS, bevel=0, fine=1)
+        k.cyl(.021, .009, (.20, up + .009, -.12), BRASS, sides=24)
+        k.cyl(.017, .001, (.20, up + .014, -.12), FABRIC.of("e8e4d8"), sides=24, fine=1)
+        for s in (-1, 1):
+            k.box((.020, .003, .075), (.20, up + .004, -.12 + s * .055), LEATHER.of("3a2418"), bevel=.001)
+        for i in range(2):
+            _paper(k, (.21, .006, .11), (.18, up + i * .0062, -.28), r.uniform(-8, 8), "d8c9a0")
+
+
+@model("furniture", "safe_bare", 2)
+def safe_bare(k, n):
+    """What nobody wanted."""
+    low, up = -.434, .013
+    _paper(k, (.14, .002, .20), (-.12, low, -.18), 14 - n * 40, "e4e0d2", 10)
+    _paper(k, (.12, .002, .17), (.08, low + .0022, -.24), -22, "c8b88a", 7)
+    _paper(k, (.21, .006, .11), (.16, up, -.20), 9, "d8c9a0")
+    k.push((.20, low, -.10), (0, 30, 0))              # a torn band, one roll of pennies
+    k.box((.034, .0006, .067), (0, .0004, 0), FABRIC.of("c9b26a"), bevel=0)
+    k.pop()
+    k.cyl(.0105, .07, (.02 + n * .1, low + .0105, -.08), FABRIC.of("b86a4a"), (90, 35, 0), sides=14)
+    for i in range(6):
+        k.cyl(.0095, .0016, (-.24 + i * .043, low + .001, -.06 - (i * 37 % 11) * .012), Mat("steel", "9a6a48" if i % 2 else "a8a8a4"), sides=14, fine=1)
+    k.box((.03, .002, .012), (-.18, up + .001, -.12), BRASS, bevel=.0005, fine=1)
+    k.tube([(-.205 + math.cos(a * .9) * .011, up + .002, -.12 + math.sin(a * .9) * .011) for a in range(8)], .0018, BRASS, 6, fine=1)
 
 
 @model("furniture", "desk", 7)

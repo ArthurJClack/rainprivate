@@ -3,7 +3,7 @@ extends RefCounted
 ## and navigation all read this one model. Static once finish() has run; what can change during play (closures) is kept
 ## apart in `closed`, owned by the host and saved.
 ##
-## node: {pos, edges: [edge index], dead_end: bool (marked on purpose), signs: true for stop signs where there would be lights, signal: {} or {groups: {edge: 0 or 1}, offset}}
+## node: {pos, edges: [edge index], dead_end: bool (marked on purpose), signs: true for stop signs where there would be lights, lights: true for lights where only three roads meet, signal: {} or {groups: {edge: 0 or 1}, offset}}
 ## edge: {a, b, cls, name, width, speed (m/s), surface, juris, deck, points: PackedVector3Array (a to b), length, lanes: [lane index]}
 ## Optional on an edge: oneway (lanes run a to b only), walk (sidewalk width, m), trim_a / trim_b (m the road mesh stops short of the node).
 ## deck: "" on the ground, bridge, pier (lies on something built), tunnel, portal (off the edge of the map and back: no mesh)
@@ -143,7 +143,7 @@ func drivable(edge: int) -> bool:
 	return not (edges[edge].lanes as Array).is_empty()
 
 
-## Signals stand where a main road or bigger meets at least three others. Edges pair up by heading into two groups.
+## Signals stand where a main road or bigger meets at least three others, or two where the map says so. Edges pair up by heading into two groups.
 func _signal(n: int) -> void:
 	var arms: Array = []
 	var big := 0
@@ -151,7 +151,7 @@ func _signal(n: int) -> void:
 		if drivable(i):
 			arms.append(i)
 			big += int(String(edges[i].cls) in ["main", "freeway"])
-	if arms.size() < 4 or big < 2 or bool(nodes[n].get("signs", false)):
+	if arms.size() < (3 if bool(nodes[n].get("lights", false)) else 4) or big < 2 or bool(nodes[n].get("signs", false)):
 		return
 	if _plans.is_empty():
 		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CONTROLS))
@@ -266,7 +266,7 @@ func to_data() -> Dictionary:
 	var ns: Array = []
 	for n in nodes:
 		var p: Vector3 = n.pos
-		ns.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001), int(n.dead_end), int(n.get("signs", false))])
+		ns.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001), int(n.dead_end), int(n.get("signs", false)) | int(n.get("lights", false)) << 1])
 	var es: Array = []
 	for e in edges:
 		var o := e.duplicate()
@@ -282,7 +282,9 @@ func to_data() -> Dictionary:
 static func from_data(d: Dictionary) -> RefCounted:
 	var g := new()
 	for n: Array in d.nodes:
-		g.nodes[g.add_node(Vector3(n[0], n[1], n[2]), bool(n[3]))].signs = bool(n[4])
+		var node: Dictionary = g.nodes[g.add_node(Vector3(n[0], n[1], n[2]), bool(n[3]))]
+		node.signs = int(n[4]) & 1 != 0
+		node.lights = int(n[4]) & 2 != 0
 	for e: Dictionary in d.edges:
 		var pts := PackedVector3Array()
 		for k in range(0, (e.points as Array).size(), 3):

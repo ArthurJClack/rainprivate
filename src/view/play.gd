@@ -3,6 +3,8 @@ extends Node3D
 ## Keys: data/controls.json. Esc goes back to the menu.
 
 const Lamplight := preload("res://src/view/lamplight.gd")
+const RooftopsView := preload("res://src/view/rooftops_view.gd")
+const PowerView := preload("res://src/view/power_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
 const Baker := preload("res://src/bake/baker.gd")
@@ -162,6 +164,7 @@ var feel := Feel.new()
 var fleet: Fleet
 var tows: TowView
 var props: Props
+var lamps: District.Lamps          # which street lamps are on
 var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
@@ -208,6 +211,8 @@ var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
 var lamplight: Lamplight
+var rooftops: RooftopsView
+var power: PowerView
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
 var speech: Speech
@@ -256,6 +261,7 @@ var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
+var afloat: Node = null             # other people's boats: src/traffic/afloat.gd
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()
@@ -456,12 +462,22 @@ func _ready() -> void:
 	things.world = world
 	tows.props = props
 	things.props = props
+	things.lamps = lamps
 	things.guns = guns
 	world.add_child(things)
+	power = PowerView.new()
+	power.world = world
+	power.props = props
+	power.things = things
+	power.guns = guns
+	world.add_child(power)
 	lamplight = Lamplight.new()
 	lamplight.world = world
 	lamplight.things = things
 	world.add_child(lamplight)
+	rooftops = RooftopsView.new()
+	rooftops.setup(world, players.spots.data.get("roofs", []))
+	world.add_child(rooftops)
 	pieces = ScrapView.new()
 	pieces.world = world
 	pieces.players = players
@@ -808,7 +824,9 @@ func _process(delta: float) -> void:
 		_look(me)
 	guns.update(delta)
 	things.update(delta, cam.position)
+	power.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
+	rooftops.update(cam.position)
 	var lit: Array = []
 	if Lamplight.shows():
 		fleet.lit(cam.position, lit)

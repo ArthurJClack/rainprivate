@@ -13,26 +13,26 @@ const ROWS := {
 	"controls": [["aim/mouse", "MOUSE SPEED"], ["aim/scoped", "MOUSE SPEED AIMING"], ["aim/invert", "MOUSE UPSIDE DOWN"], ["aim/pad", "STICK SPEED"], ["aim/pad_invert", "STICK UPSIDE DOWN"], ["aim/slowdown", "STICK SLOWS ON PEOPLE"], ["aim/magnetism", "STICK FOLLOWS PEOPLE"]],
 	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/trailer", "TRAILER HELP"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["map/voice", "SAY WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["hud/radio_words", "RADIO IN WORDS"], ["cams/share", "CREW SEES YOUR CAMERA"], ["game/blood", "BLOOD"]]}
 const HINTS := {
-	"video/edges": "TAKES THE STAIRS OUT OF SLANTED LINES. COSTS THE GRAPHICS CARD SOMETHING: TURN IT OFF FIRST IF THE GAME RUNS SLOWLY.",
-	"video/resolution": "WHAT THE GAME IS DRAWN AT BEFORE IT FILLS YOUR SCREEN.",
-	"video/fov": "HOW MUCH YOU SEE AT ONCE ON FOOT AND AT THE WHEEL.",
-	"video/sway": "HOW MUCH THE CAMERA GOES ALONG WITH STEPS, LANDINGS AND BUMPS. 0% KEEPS IT STILL.",
-	"video/vsync": "OFF: FASTER, BUT THE PICTURE CAN TEAR.",
-	"audio/city": "THE HUM OF THE STREETS, GULLS, HORNS FAR OFF, THE NIGHT.",
-	"aim/scoped": "ON TOP OF THE OTHER ONE, WHILE YOU AIM.",
-	"hud/cams": "A SMALL PICTURE FROM EVERY CAMERA THAT SEES YOU.",
-	"cams/share": "FRIENDS IN YOUR CREW MAY LOOK THROUGH YOUR BODY CAM.",
-	"driving/trailer": "BACKING UP WITH A TRAILER, STEER WHERE THE TRAILER SHOULD GO. OFF: ALL BY HAND, THE WRONG WAY ROUND.",
-	"driving/rumble": "TIRES, BUMPS AND GEARS THROUGH THE CONTROLLER WHILE YOU DRIVE.",
-	"map/turns": "ARROWS OVER THE SMALL MAP WHILE YOU DRIVE TO A MARK.",
-	"hud/show": "EVERYTHING SHOWS UP WHEN IT MATTERS AND GOES AGAIN. LESS: NO MAP, CARGO OR RADIO. NONE: NOTHING. U CHANGES IT IN THE GAME.",
-	"hud/radio_words": "ON: WHAT THE POLICE SAY ON THE RADIO IS WRITTEN OUT, NOT ONLY A SYMBOL.",
-	"hud/size": "HOW BIG THE TEXT, THE MAP AND THE PROMPTS ARE DRAWN.",
-	"game/blood": "OFF: NO SPRAY, STAINS OR WOUNDS. WITNESSES STILL NOTICE A BLOODY JACKET.",
-	"hud/north_up": "OFF: THE WAY YOU LOOK IS UP ON THE SMALL MAP.",
-	"driving/handling": "ARCADE HELPS YOU CATCH A SLIDE. SIM LEAVES IT TO YOU. THE GEARBOX IS THE CAR'S OWN EITHER WAY.",
-	"driving/auto_clutch": "WORKS THE PEDAL IN CARS WITH A STICK SHIFT. PICKING GEARS STAYS YOURS.",
-	"keys": "ENTER, THEN THE NEW KEY OR MOUSE BUTTON. BACKSPACE GIVES BACK THE OLD ONE."}
+	"video/edges": "Takes the stairs out of slanted lines. Costs the graphics card something: turn it off first if the game runs slowly.",
+	"video/resolution": "What the game is drawn at before it fills your screen.",
+	"video/fov": "How much you see at once on foot and at the wheel.",
+	"video/sway": "How much the camera goes along with steps, landings and bumps. 0% keeps it still.",
+	"video/vsync": "Off: faster, but the picture can tear.",
+	"audio/city": "The hum of the streets, gulls, horns far off, the night.",
+	"aim/scoped": "On top of the other one, while you aim.",
+	"hud/cams": "A small picture from every camera that sees you.",
+	"cams/share": "Friends in your crew may look through your body cam.",
+	"driving/trailer": "Backing up with a trailer, steer where the trailer should go. Off: all by hand, the wrong way round.",
+	"driving/rumble": "Tires, bumps and gears through the controller while you drive.",
+	"map/turns": "Arrows over the small map while you drive to a mark.",
+	"hud/show": "Everything shows up when it matters and goes again. Less: no map, cargo or radio. None: nothing. U changes it in the game.",
+	"hud/radio_words": "On: what the police say on the radio is written out, not only a symbol.",
+	"hud/size": "How big the text, the map and the prompts are drawn.",
+	"game/blood": "Off: no spray, stains or wounds. Witnesses still notice a bloody jacket.",
+	"hud/north_up": "Off: the way you look is up on the small map.",
+	"driving/handling": "Arcade helps you catch a slide. Sim leaves it to you. The gearbox is the car's own either way.",
+	"driving/auto_clutch": "Works the pedal in cars with a stick shift. Picking gears stays yours.",
+	"keys": "Enter, then the new key or mouse button. Backspace gives back the old one."}
 ## [least, most, step], for everything that isn't 0 .. 1 in tenths.
 const RANGE := {"hud/size": [Look.LEAST, Look.MOST, 0.1], "video/fov": [55.0, 95.0, 1.0], "video/brightness": [0.6, 1.6, 0.05], "video/sway": [0.0, 1.5, 0.1], "aim/mouse": [0.1, 3.0, 0.05], "aim/scoped": [0.2, 2.0, 0.05], "aim/pad": [0.3, 2.5, 0.1]}
 const CHOICES := {"video/textures": ["low", "high"], "driving/handling": ["arcade", "sim"], "video/edges": ["off", "2x", "4x"], "hud/show": ["full", "less", "none"]}
@@ -86,6 +86,23 @@ static func value_text(id: String) -> String:
 	if v is float:
 		return "%d%%" % roundi(float(v) * 100.0)
 	return String(v).to_upper()
+
+
+static func choice(id: String) -> bool:
+	return CHOICES.has(id) or id == "video/resolution"
+
+
+## How far up a number is, 0 to 1. -1: not a number.
+static func share(id: String) -> float:
+	if not id.contains("/") or id == "net/character" or not Settings.value(id) is float:
+		return -1.0
+	var r: Array = RANGE.get(id, [0.0, 1.0, 0.1])
+	return clampf((float(Settings.value(id)) - float(r[0])) / (float(r[1]) - float(r[0])), 0.0, 1.0)
+
+
+static func put_share(id: String, s: float) -> void:
+	var r: Array = RANGE.get(id, [0.0, 1.0, 0.1])
+	Settings.put(id, clampf(snappedf(lerpf(float(r[0]), float(r[1]), clampf(s, 0.0, 1.0)), float(r[2])), float(r[0]), float(r[1])))
 
 
 ## One step to the left or right.

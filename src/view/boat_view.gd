@@ -4,6 +4,7 @@ extends "res://src/view/car_view.gd"
 
 const BoatMesh := preload("res://src/view/boat_mesh.gd")
 const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Rods := preload("res://src/view/rods.gd")
 const SWEEP := 0.52                  # rad an oar goes ahead and back
 
 var _motors: Array[MeshInstance3D] = []
@@ -11,6 +12,7 @@ var _props: Array[MeshInstance3D] = []
 var _oars: Array[MeshInstance3D] = []
 var _fenders: MeshInstance3D = null
 var _bilge: MeshInstance3D           # the water that stands in it
+var _rods: Rods = null
 var _turn_ := 0.0
 var _spin := 0.0
 
@@ -43,6 +45,12 @@ func setup(p_row: Cars.Row) -> void:
 		_rim = _piece(_parts.rim.mesh, _paint, self)
 		_rim.position = _parts.rim.at
 	_fenders = _piece(_parts.fenders, _paint, self)
+	if Models.row(row.model).has("says"):
+		_write(String(Models.row(row.model).says))
+	elif String(Models.row(row.model).kind) != "gofast":
+		_rods = Rods.new()
+		add_child(_rods)
+		_rods.setup(Models.row(row.model))
 	_bilge = MeshInstance3D.new()
 	_bilge.mesh = _pool()
 	var wet := StandardMaterial3D.new()
@@ -52,6 +60,24 @@ func setup(p_row: Cars.Row) -> void:
 	_bilge.material_override = wet
 	_bilge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_bilge)
+
+
+## Along both sides, aft of the slashes.
+func _write(says: String) -> void:
+	var s: Dictionary = Models.row(row.model).shape
+	for k: float in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = says
+		l.font_size = 64
+		l.outline_size = 0
+		l.pixel_size = 0.0036
+		l.modulate = Color(0.03, 0.09, 0.14)
+		l.shaded = true
+		l.double_sided = false
+		l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+		l.rotation = Vector3(0.0, k * PI * 0.5, 0.0)
+		l.position = Vector3(k * (BoatMesh.beam(row.model, 0.62, float(s.belt) - 0.36) + 0.02), float(s.belt) - 0.36 - float(s.ride), lerpf(float(s.nose), float(s.back), 0.62))
+		add_child(l)
 
 
 ## As wide as the hull inside, flat.
@@ -83,6 +109,8 @@ func update(delta: float, eye: Vector3, _doors_: PackedFloat32Array, night: bool
 		_more = more
 		_paint.set_shader_parameter("more", more)
 	_beam(on if not b.oars() else 0)
+	if _rods != null:
+		_rods.update(delta, b, row.npc, Vector2(row.vel.x, row.vel.z).length(), eye, time)
 	_turn_ = lerpf(_turn_, clampf(car.steer_input, -1.0, 1.0), 1.0 - exp(-9.0 * delta))
 	if not _motors.is_empty():
 		_spin = fposmod(_spin + b.screw * 55.0 * delta, TAU)
