@@ -9,6 +9,7 @@ extends RefCounted
 ##   lamps   boxes like the others, but they can be switched off
 ##   loot    [[x, y, z, row of data/interiors/loot.json], ...]
 ##   panel   [x, y, z, face] of the alarm
+##   pal     which palette of kits.json it has, over = the rooms upstairs along the front of a shop, from left to right
 ##   look    a number that tells two layouts apart
 ##   climb   m the floor upstairs lies over this one, for those that have one. What is up there is in the same lists; beds and seats
 ##           have floor = 1 and three numbers for a place, `upper` are the boxes one draws for it, `high` the lamps' light up there,
@@ -162,7 +163,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_paper = [_pal[0], float(_kit.get("walls", _r.randi() % 3))]
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
 	_low = []
-	_out = {"kind": kind, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
+	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": []}
 	if _kit.get("dim", false):
 		_out.dim = true
 	_shell(of.get("back", []))
@@ -835,6 +836,9 @@ func _over(seed_: int, use: String, door: float) -> void:
 	var wide := (right - left - WALL * (n - 1)) / n
 	var gaps: Array = []
 	var turn := _r.randi() % n             # the same rooms, but not always in that order
+	low.over = range(n).map(func(i: int) -> String: return plan[(i + turn) % n])
+	if _m < 0.0:
+		low.over.reverse()
 	for i in n:
 		var u0 := left + (wide + WALL) * i
 		var u := u0 + wide * 0.5

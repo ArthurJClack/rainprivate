@@ -6,7 +6,7 @@ extends RefCounted
 ## out by src/interiors/plan.gd when somebody comes near. Its numbers are in places.rooms. The few whose rooms were made by
 ## hand (`inside`, data/interiors.json) are in there too, theirs are part of the bake.
 ##
-## facade: UV = (m along, m up), UV2 = (style + 0.5 with windows, seed), COLOR = tint, alpha = (window layout + 1) / 32
+## facade: UV = (m along, m up), UV2 = (style + 0.5 with windows + what is behind them (window_rooms.gd), seed), COLOR = tint, alpha = (window layout + 1) / 32
 ## backdrop: what is seen of a room from far away, gone up close, stops nothing
 ## paint / glow: COLOR = color, UV2.x = how much it shines at night (glow stops nothing, paint does)
 
@@ -19,6 +19,7 @@ const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
+const Windows := preload("res://src/render/window_rooms.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
 const Scenes := preload("res://src/bake/scenes.gd")
@@ -50,6 +51,11 @@ var src: MapSource
 var full: bool
 var _tone: Array = []             # [color, wall, seed] of the front being built
 var _passage: Array = []             # the one behind the rooms being built: [x, long]
+var _lives := 0                    # who is behind the windows of the building being built: Windows.program()
+var _glassy: Array = []            # its walls with windows: [Merge, where they begin in it]
+var _late_row := false             # leave that row out for now
+var _over: Dictionary = {}         # the row of windows over the front being built, if its rooms are real too
+var _late: Array = []              # what is painted behind the panes of planned rooms, and the windows over them: known once they are planned
 var _dressed: Array = []          # what scenes.gd needs to know about every building
 var _planned: Array = []          # rows of places.rooms whose inner doors are still to be hung
 var _cells: Dictionary
@@ -241,7 +247,7 @@ static func _cut(xs: Array, ys: Array) -> Array:
 # ------------------------------------------------------------------------------------------------------------ walls
 ## A wall `w` m to each side of `mid` (street level, on the wall), facing n. With a layout the windows are fitted so a
 ## whole number of them fills it, and rows start at `row0`.
-func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color, wall: String, seed_v: float, layout: String = "", row0: float = 0.0, cls: int = C.ALWAYS, from: float = -INF, to: float = INF) -> void:
+func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color, wall: String, seed_v: float, layout: String = "", row0: float = 0.0, cls: int = C.ALWAYS, from: float = -INF, to: float = INF, room: float = -1.0) -> void:
 	if y1 - y0 < 0.02 or w < 0.05 or to - from < 0.02:
 		return
 	var u0 := maxf(from, -w)
@@ -261,10 +267,23 @@ func _wall(mid: Vector3, n: Vector3, w: float, y0: float, y1: float, tint: Color
 		ux = count * pitch * 0.5
 		shift = 0.0 if count % 2 == 0 else pitch * 0.5
 		vy += float(l[1])              # row 0 would get doors
-		info.x += 0.5
+		info.x += 0.5 + (room if room >= 0.0 else Windows.code(_lives, count))
 		c.a = (_layouts.keys().find(layout) + 1) / 32.0
 	var uv: Array[Vector2] = [Vector2(shift + ux * u0 / w, y0 + vy), Vector2(shift + ux * u0 / w, y1 + vy), Vector2(shift + ux * u1 / w, y1 + vy), Vector2(shift + ux * u1 / w, y0 + vy)]
+	if layout != "" and room < 0.0:
+		_glassy.append([_m, (_m.slot(&"facade", cls).v as PackedVector3Array).size()])
 	_m.quad(&"facade", cls, p, uv, c, info)
+
+
+## Its name is known only once the walls stand: who is behind their windows depends on it.
+func _rename(lives: int) -> void:
+	for q: Array in _glassy:
+		var s := (q[0] as Merge).slot(&"facade", C.ALWAYS)
+		for i in range(int(q[1]), int(q[1]) + 4):
+			s.w[i] = (s.w[i] as Vector2) + Vector2(8.0 * (lives - _lives), 0.0)
+	_lives = lives
+	if not _over.is_empty():
+		_over.lives = lives
 
 
 ## A back wall in bands [from, to, layout, row0, tint] around the piece of it that _rear makes: x, y, where its door stands.
@@ -290,9 +309,10 @@ func _paint(size: Vector3, xf: Transform3D, c: Color, cls: int = C.PROPS) -> voi
 	_m.box(&"paint", cls, size, xf, c)
 
 
-## Glass with a made-up room behind it, lit at night if `lit`.
-func _pane(size: Vector3, xf: Transform3D, lit: bool, seed_v: float) -> void:
-	_m.box(&"glow", C.PROPS, size, xf, Color(1.0, 0.72, 0.42) if lit else Color(0.05, 0.06, 0.07), Vector2(1.0 if lit else 0.0, 1.0 + seed_v))
+## Glass with a made-up room behind it (`set_` of window_rooms.gd, in the colors `shades`), lit at night if `lit`. room: how wide and
+## tall that is. on: where in it the middle of the pane is, m from its middle and over its floor.
+func _pane(size: Vector3, xf: Transform3D, lit: bool, set_: String, shades: int, room: Vector2, on: Vector2) -> void:
+	_m.box(&"glow", C.PROPS, size, xf, Color(room.x / 32.0, room.y / 8.0, 0.0), Vector2(1.0 if lit else 0.0, Windows.pane(Windows.id_of(set_), shades, false)), on)
 
 
 func _glow(size: Vector3, xf: Transform3D, c: Color, power: float, cls: int = C.PROPS) -> void:
@@ -435,7 +455,12 @@ func _lot(p: Dictionary) -> void:
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
 		if floors > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
 			rooms.top = snappedf(h1 - float(rooms.up), 0.01)
+	_lives = Windows.program(p.use, String(_sign_of(p.brand).get("text", "")) if p.brand != "" else "", String(s.windows) == "loft")
+	_over = {}
+	_glassy.clear()
+	_late_row = full and rooms.has("top") and h1 > gh + 0.1
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
+	_late_row = false
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
 		_volume(mid + Vector3.UP * h1, n, w - inset, deep * 0.5 - inset, h - h1, 0.0, 0.0, tint, s, seed_v + 1.0, [true, true])
@@ -457,6 +482,7 @@ func _lot(p: Dictionary) -> void:
 	var brand := _brand(p, r)
 	rec.brand = brand
 	rec.name = String(_sign_of(brand).get("text", ""))
+	_rename(Windows.program(p.use, rec.name, String(s.windows) == "loft"))
 	if not p.coarse:
 		_passage = hall
 		_front(p, s, fmid, n, w, gh, h1, trim, tint, seed_v, r, brand, rec, inside, rooms)
@@ -490,7 +516,11 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 			continue
 		if gh > 0.0:
 			_wall(at, d, along, base, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
-		if windows:
+		if windows and k == 0 and _late_row:
+			var up := gh + float((_layouts[layout] as Array)[1])
+			_over = {"m": _m, "at": at, "n": d, "w": along, "y0": gh, "y1": up, "tint": tint, "wall": wall, "seed": seed_v, "layout": layout, "lives": _lives}
+			_wall(at, d, along, up, h, tint, wall, seed_v, layout, gh)
+		elif windows:
 			_wall(at, d, along, gh, h, tint, wall, seed_v, layout, gh)
 		else:
 			_wall(at, d, along, gh, h, tint.darkened(0.08), wall, seed_v)
@@ -678,12 +708,12 @@ func _shopfront(at: Vector3, n: Vector3, w: float, gh: float, s: Dictionary, r: 
 		var panes := maxi(roundi((b - a) / 2.2), 1)
 		var pw := (b - a) / panes
 		var lit := r.randf() < 0.75
-		var seed_v := float(r.randi() % 90)
+		var shades := r.randi() % 90 % 6
 		_paint(Vector3(b - a, 0.5, 0.14), Transform3D(turn, at + right * (a + b) * 0.5 + Vector3.UP * 0.25 + n * 0.07), frame)
 		_paint(Vector3(b - a, 0.14, 0.14), Transform3D(turn, at + right * (a + b) * 0.5 + Vector3.UP * 2.9 + n * 0.07), frame)
 		for k in panes:
 			var mid := at + right * (a + pw * (k + 0.5))
-			_pane(Vector3(pw - 0.1, 2.4, 0.04), Transform3D(turn, mid + Vector3.UP * 1.7 + n * 0.05), lit, seed_v)
+			_pane(Vector3(pw - 0.1, 2.4, 0.04), Transform3D(turn, mid + Vector3.UP * 1.7 + n * 0.05), lit, "shop_" + Plan.kind_of(p.use, rec.get("name", "")), shades, Vector2(w * 2.0, 3.4), Vector2(a + pw * (k + 0.5), 1.7))
 			_paint(Vector3(0.1, 2.5, 0.14), Transform3D(turn, mid + right * pw * 0.5 + Vector3.UP * 1.7 + n * 0.07), frame)
 	if r.randf() < float(s.awning):
 		_awning(at + Vector3.UP * 3.05, n, w - 0.3, [_lin("2e4a3e"), _lin("6e2f28"), _lin("2c3f55"), _lin("7a6a3e"), color * 0.35][r.randi() % 5])
@@ -711,6 +741,7 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	_holed(xf, w, -up, gh - up, gaps)
 	var bar := func(x: float, y: float, wide: float, tall: float) -> void:
 		_paint(Vector3(wide, tall, 0.1), xf.translated_local(Vector3(x, y, 0.03)), frame)
+	var looks: Array = []
 	for g: Array in gaps:
 		var x := (float(g[0]) + float(g[1])) * 0.5
 		var wide := float(g[1]) - float(g[0])
@@ -722,8 +753,10 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		if float(g[2]) > 0.0:
 			bar.call(x, float(g[2]) - 0.05, wide + 0.2, 0.1)
 		var glass := float(g[2]) > 0.0 or leaf == "glass_door"
-		_m.box(&"backdrop", C.PROPS, Vector3(wide, tall, 0.02), xf.translated_local(Vector3(x, y, -0.17)), (Color(1.0, 0.72, 0.42) if lit else Color(0.05, 0.06, 0.07)) if glass else frame, \
-			Vector2(1.0 if lit and glass else 0.0, 1.0 + float(int(p.seed) % 90) if glass else 0.0))
+		if glass:
+			looks.append([_m, Vector3(wide, tall, 0.02), xf.translated_local(Vector3(x, y, -0.17)), lit, Vector2(x, y), &"backdrop"])
+		else:
+			_m.box(&"backdrop", C.PROPS, Vector3(wide, tall, 0.02), xf.translated_local(Vector3(x, y, -0.17)), frame)
 	var out := func(q: Vector3) -> Vector3: return (xf * q + _o).snappedf(0.001)
 	for x: float in f.panes:
 		var q: Vector3 = out.call(Vector3(x, sill, -0.1))
@@ -740,6 +773,8 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
+	_late.append({"panes": looks, "over": _over})
+	_over = {}
 	return f.panes
 
 
@@ -775,10 +810,13 @@ func _inner_doors() -> void:
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var row := Plan.make(todo[i].of)
 		made[i] = row.doors
-		looks[i] = {"camera": row.camera} if row.has("camera") else {}, todo.size(), -1, true, "plans")
+		looks[i] = {"pal": row.pal, "kind": row.kind, "over": row.get("over", [])}
+		if row.has("camera"):
+			looks[i].camera = row.camera, todo.size(), -1, true, "plans")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for i in todo.size():
 		var room: Dictionary = todo[i]
+		_painted(_late[i], room.of, looks[i])
 		if (looks[i] as Dictionary).has("camera"):
 			room.camera = looks[i].camera
 		var xf := Transform3D(Basis(Vector3.UP, float(room.yaw)), Vector3(room.x, room.y, room.z))
@@ -787,6 +825,32 @@ func _inner_doors() -> void:
 		for d: Array in made[i]:
 			var q := (xf * Vector3(d[1], float(d[4]) if d.size() > 4 else 0.0, d[2])).snappedf(0.001)
 			src.places.gates.append({"kind": d[0], "x": q.x, "y": q.y, "z": q.z, "yaw": snappedf(float(room.yaw) + float(d[3]), 0.0001), "locked": false})
+
+
+## What one sees of planned rooms from the other side of the street: this kind of shop, in its colors, with the counter on its side, and
+## through the windows over it the rooms that really are up there.
+func _painted(late: Dictionary, of: Dictionary, row: Dictionary) -> void:
+	var set_ := Windows.id_of("shop_" + String(row.kind))
+	for q: Array in late.panes:
+		(q[0] as Merge).box(q[5], C.PROPS, q[1], q[2], Color(float(of.w) / 32.0, float(of.h) / 8.0, 0.0), Vector2(1.0 if q[3] else 0.0, Windows.pane(set_, int(row.pal), float(of.door) < -0.6)), q[4])
+	if (late.over as Dictionary).is_empty():
+		return
+	var o: Dictionary = late.over
+	_m = o.m
+	var count := maxi(roundi(float(o.w) * 2.0 / float((_layouts[o.layout] as Array)[0])), 1)
+	var kinds: Array = row.over
+	if kinds.is_empty() and String(row.kind) == "home" and Plan.climb(of) > 0.0:      # the living room is all along the front
+		for k in maxi(roundi(float(o.w) * 2.0 / 6.0), 1):
+			kinds.append("living")
+	if kinds.is_empty() or count > Windows.HALF * 2 or count < kinds.size():
+		_lives = o.lives
+		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0)
+		return
+	for k in kinds.size():
+		var a := roundi(float(k) * count / kinds.size())
+		var b := roundi(float(k + 1) * count / kinds.size())
+		var each := float(o.w) * 2.0 / count
+		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0, C.ALWAYS, -float(o.w) + a * each, -float(o.w) + b * each, Windows.code_one(Windows.id_of(kinds[k]), a - count / 2, b - a))
 
 
 ## The ground floor's front wall from y0 to y1 with gaps in it: [from, to, bottom, top].
@@ -905,7 +969,7 @@ func _lobby(at: Vector3, n: Vector3, w: float, gh: float, p: Dictionary, rec: Di
 		panes = 0
 	for k in panes:
 		var mid := at + right * (-w + 0.3 + pw * (k + 0.5))
-		_pane(Vector3(pw - 0.14, gh - 1.0, 0.04), Transform3D(turn, mid + Vector3.UP * (gh - 1.0) * 0.5 + n * 0.05), true, 99.0)
+		_pane(Vector3(pw - 0.14, gh - 1.0, 0.04), Transform3D(turn, mid + Vector3.UP * (gh - 1.0) * 0.5 + n * 0.05), true, "shop_" + Plan.kind_of(p.use, rec.get("name", "")), int(p.seed) % 6, Vector2(w * 2.0, gh - 0.3), Vector2(-w + 0.3 + pw * (k + 0.5), (gh - 1.0) * 0.5))
 		_paint(Vector3(0.14, gh - 0.9, 0.2), Transform3D(turn, mid + right * pw * 0.5 + Vector3.UP * (gh - 0.9) * 0.5 + n * 0.1), IRON * 4.0)
 	for k: float in [-0.62, 0.62] if panes > 0 else []:
 		_door(at + right * k + n * 0.08, n, 1.1, 2.4, IRON * 4.0, true, p, rec, k < 0.0)
@@ -941,7 +1005,13 @@ func _stoop(at: Vector3, n: Vector3, w: float, gh: float, r: RandomNumberGenerat
 	while wx < w - 0.9:
 		if absf(wx - x) > 1.7 and real.all(func(q: float) -> bool: return absf(wx - q) > 1.6):
 			_paint(Vector3(1.3, 1.6, 0.1), Transform3D(turn, at + right * wx + Vector3.UP * 1.75 + n * 0.04), trim * 0.8)
-			_glow(Vector3(1.1, 1.4, 0.04), Transform3D(turn, at + right * wx + Vector3.UP * 1.75 + n * 0.085), Color(0.09, 0.07, 0.045) if r.randf() < 0.5 else GLASS, 6.0 if r.randf() < 0.5 else 0.0)
+			var lit := maxf(r.randf(), r.randf()) < 0.7      # two numbers: whatever is drawn after this must stay what it was
+			var pane := Transform3D(turn, at + right * wx + Vector3.UP * 1.75 + n * 0.085)
+			if not rooms.is_empty() and absf(wx) < float(rooms.w) * 0.5 - 0.6:      # the same home as behind the windows one can climb through
+				(_late.back().panes as Array).append([_m, Vector3(1.1, 1.4, 0.04), pane, lit, Vector2(wx, 1.75 - float(rooms.up)), &"glow"])
+			else:
+				var k := absi(int(p.seed) + roundi(wx / 2.3))
+				_pane(Vector3(1.1, 1.4, 0.04), pane, lit, ["living_small", "bedroom", "kitchen", "study", "living_small"][k % 5], k % 8, Vector2(3.4, 2.7), Vector2(0.0, 1.45))
 		wx += 2.3
 
 
