@@ -1777,7 +1777,7 @@ func _on_felt(side: int, in_: float, up: float = 0.0) -> void:
 
 ## One of TOOLS there, for as long as it is asked for.
 func _tool(what: String, at: Vector3, turn: Basis) -> void:
-	if not _tools.has(what) and Kit.count("items", String(HELD[what][0])) > 0:
+	if not _tools.has(what) and HELD.has(what) and Kit.count("items", String(HELD[what][0])) > 0:
 		var looks: Array = HELD[what][1]
 		var one := int(looks[(int(_seed) if what != "umbrella" else brolly) % looks.size()])
 		if not Kit.has("items", HELD[what][0], one):
