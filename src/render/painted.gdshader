@@ -4,8 +4,11 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/fake_room.gdshaderinc"
 
+// UV2.y under 0 is something that does more than being painted: -1 a beacon that blinks, -2 a lamp that says itself how bright it is (COLOR),
+// -3 a fan under its grille, -4 fins and louvers, -5 grease, -6 the vanes of a turbine vent, -7 a skylight with a room under it.
 uniform float night = 0.0;
 global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying vec3 at;
 varying vec3 look;
 varying vec3 out_of_wall;
@@ -31,6 +34,52 @@ void fragment() {
 		ROUGHNESS = 0.06;
 		SPECULAR = 0.6;
 		EMISSION = c * lit;
+	} else if (info.y < -0.5) {
+		int what = int(round(-info.y));
+		float px = max(max(fwidth(UV.x), fwidth(UV.y)), 0.0005);
+		vec3 c = COLOR.rgb;
+		float gone = fade(d, 25.0, 70.0);
+		ROUGHNESS = 0.5;
+		SPECULAR = 0.4;
+		if (what == 1) {                  // 30 a minute, all of a tower's at once
+			float t = fract(TIME * 0.5);
+			EMISSION = c * info.x * mix(0.35, 1.0, night) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.42, 0.62, t));
+			ALBEDO = c * 0.3;
+		} else if (what == 2) {
+			ALBEDO = vec3(0.30, 0.30, 0.28);
+			EMISSION = c * info.x;
+			ROUGHNESS = 0.25;
+		} else if (what == 3) {
+			float r = length(UV);
+			float full = 0.40;
+			float turns = TIME * 9.0;
+			float blade = smoothstep(0.35, 0.5, abs(fract((atan(UV.y, UV.x) + turns) * 0.6366) - 0.5) * 2.0);
+			c = mix(vec3(0.012), vec3(0.11), blade * 0.55 * step(r, full * 0.92) * step(0.07, r));
+			c = mix(c, vec3(0.05), 1.0 - step(0.07, r));
+			float ring = 1.0 - smoothstep(0.003, 0.003 + px, abs(fract(r / 0.045) - 0.5) * 0.045);
+			c = mix(c, vec3(0.20), ring * 0.8 * gone * step(r, full));
+			ALBEDO = c;
+		} else if (what == 4) {
+			float f = abs(fract(UV.y / 0.045) - 0.5) * 2.0;
+			ALBEDO = c * mix(0.8, 0.35 + 0.9 * f, gone) * (0.8 + 0.4 * vnoise(UV * 2.0 + at.xz));
+		} else if (what == 5) {           // round, ragged, shiny when wet
+			float r = length(UV) + (vnoise(UV * 3.0 + 3.0) - 0.5) * 0.6;
+			if (r > 0.8 + 0.12 * vnoise(UV * 14.0)) {
+				discard;
+			}
+			ALBEDO = c;
+			ROUGHNESS = 0.25;
+		} else if (what == 6) {
+			float a = atan(out_of_wall.x, out_of_wall.z) + TIME * (0.6 + 0.35 * length(air.xy));
+			ALBEDO = c * (0.35 + 0.8 * abs(fract(a * 3.183) - 0.5) * 2.0);
+			ROUGHNESS = 0.35;
+			SPECULAR = 0.6;
+		} else {                          // milky with age, bright from below while somebody is in there
+			ALBEDO = vec3(0.42, 0.44, 0.43) * (0.75 + 0.4 * vnoise(at.xz * 3.0));
+			ROUGHNESS = 0.2;
+			SPECULAR = 0.55;
+			EMISSION = c * info.x * night * (0.7 + 0.3 * vnoise(UV * 2.0));
+		}
 	} else {
 		float shine = info.x;
 		float dirt = vnoise(at.xz * 1.7 + at.y * 2.3) * 0.6 + vnoise(vec2(at.x + at.z, at.y * 0.4) * 5.0) * 0.4;

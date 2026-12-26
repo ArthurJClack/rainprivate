@@ -53,6 +53,7 @@ const Tow := preload("res://src/vehicles/tow.gd")
 const Town := preload("res://src/traffic/town.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Cameras := preload("res://src/police/cameras.gd")
+const Lamps := preload("res://src/world/lamps.gd")
 const Clothes := preload("res://src/clothing/clothes.gd")
 const Identity := preload("res://src/identity/identity.gd")
 const Masks := preload("res://src/clothing/masks.gd")
@@ -70,7 +71,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -102,6 +103,7 @@ var tempers: Tempers = null        # what makes them angry, and what they do the
 var minds: Minds = null            # what they notice and say
 var police: Police = null
 var lifecycle: Lifecycle = null    # hospital, jail, the dead and whoever comes after them
+var lamps: Lamps = null             # the street lamps: which are on
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
 var identity: Identity = null      # who the police think somebody is
@@ -194,6 +196,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		home = Safehouse.new()
 		home.setup(players, combat, den)
 		to.add_child(home)
+	lamps = Lamps.new()
+	lamps.setup(props, combat, weather)
+	to.add_child(lamps)
 	strays = Strays.new()
 	strays.setup(world, players, cars)
 	strays.left = left
@@ -227,6 +232,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			minds = Minds.new()
 			minds.weather = weather
 			minds.setup(residents, combat, doors, places.get("props", []))
+			minds.shines = lamps.now
 			to.add_child(minds)
 			tempers = Tempers.new()
 			tempers.setup(minds)

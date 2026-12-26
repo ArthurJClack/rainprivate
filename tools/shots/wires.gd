@@ -85,7 +85,7 @@ func _go() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
-		print("shot %s at %s, leans %.0f degrees, flags %d, is %s up %.2f, %d spans near, %d lamps out" % [s, at, rad_to_deg(play.props.lean(i)), play.props.flags(i), play.props.place(i).origin - at, play.props.place(i).basis.y.y, play.power._near.size(), play.things.dark.size()])
+		print("shot %s at %s, leans %.0f degrees, flags %d, is %s up %.2f, %d spans near, %d lamps out" % [s, at, rad_to_deg(play.props.lean(i)), play.props.flags(i), play.props.place(i).origin - at, play.props.place(i).basis.y.y, play.power._near.size(), play.lamps.out.size()])
 		if r != null:
 			play.cars.remove(r.id)
 	Game.close_world()

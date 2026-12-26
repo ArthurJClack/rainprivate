@@ -108,7 +108,7 @@ func _spot(c: Cameras.Cam, d: float) -> Vector3:
 		var a := c.yaw + (k / 16.0 * TAU if c.wide >= PI else (k / 15.0 - 0.5) * c.wide * 1.5)
 		var p := Vector3(c.at.x, c.foot.y, c.at.z) + Vector3(-sin(a), 0, -cos(a)) * d
 		var g: Dictionary = play.combat._wall(p + Vector3.UP * 2.0, p + Vector3.DOWN * 5.0)
-		if g.is_empty():
+		if g.is_empty() or c.kind != K.SHOP and not c.wall and absf(float(g.at.y) - c.foot.y) > 1.5:      # not down in the water beside a pier
 			continue
 		p.y = g.at.y
 		if play.combat._wall(c.at, p + Vector3.UP * 1.45).is_empty() and play.combat._wall(p + Vector3.UP * 0.5, p + Vector3(0, 0.5, 0.4)).is_empty():

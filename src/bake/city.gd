@@ -320,6 +320,7 @@ func _grid(p: Dictionary) -> void:
 			var n := g.add_node(Vector3(float(av[i].x), float(av[i].y), float(st[j].z)))
 			at[Vector2i(i, j)] = n
 			g.nodes[n].signs = not _has_lights(i, j) or String(d.dress) != "busy" and (i + j) % 4 != 0
+			g.nodes[n].lights = not bool(g.nodes[n].signs)
 	for i in av.size():
 		for j in st.size() - 1:
 			var a: int = at[Vector2i(i, j)]

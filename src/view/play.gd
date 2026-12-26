@@ -3,6 +3,7 @@ extends Node3D
 ## Keys: data/controls.json. Esc goes back to the menu.
 
 const Lamplight := preload("res://src/view/lamplight.gd")
+const RooftopsView := preload("res://src/view/rooftops_view.gd")
 const PowerView := preload("res://src/view/power_view.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Baked := preload("res://src/world/baked_source.gd")
@@ -161,6 +162,7 @@ var feel := Feel.new()
 var fleet: Fleet
 var tows: TowView
 var props: Props
+var lamps: District.Lamps          # which street lamps are on
 var things: Things
 var scrap: Scrap                   # what came off cars
 var pieces: ScrapView
@@ -207,6 +209,7 @@ var _scan_of := 0                  # the car the phone is held on
 var _scan_t := 0.0
 var beacons: Beacons
 var lamplight: Lamplight
+var rooftops: RooftopsView
 var power: PowerView
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
@@ -452,6 +455,7 @@ func _ready() -> void:
 	things.world = world
 	tows.props = props
 	things.props = props
+	things.lamps = lamps
 	things.guns = guns
 	world.add_child(things)
 	power = PowerView.new()
@@ -464,6 +468,9 @@ func _ready() -> void:
 	lamplight.world = world
 	lamplight.things = things
 	world.add_child(lamplight)
+	rooftops = RooftopsView.new()
+	rooftops.setup(world, players.spots.data.get("roofs", []))
+	world.add_child(rooftops)
 	pieces = ScrapView.new()
 	pieces.world = world
 	pieces.players = players
@@ -811,6 +818,7 @@ func _process(delta: float) -> void:
 	things.update(delta, cam.position)
 	power.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
+	rooftops.update(cam.position)
 	var lit: Array = []
 	if Lamplight.shows():
 		fleet.lit(cam.position, lit)

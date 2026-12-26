@@ -71,7 +71,8 @@ var talk: Talk
 var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
 var busy: Dictionary = {}          # Life -> true: somebody else decides what they do (src/crime/holdup.gd)
-var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector2]
+var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector3(x, z, number in props)]
+var shines := Callable()           # number -> 0 .. 1, how bright that one is now: src/world/lamps.gd
 var victim := 0                    # person id: while `done` is told of someone hurt, who that was
 var _glances: Array[Glance] = []
 var _calls: Array[Call] = []
@@ -92,11 +93,12 @@ func setup(p_residents: Residents, p_combat: Combat, p_doors: Doors, props: Arra
 	cars = residents.cars
 	combat = p_combat
 	doors = p_doors
-	for p: Array in props:
+	for i in props.size():
+		var p: Array = props[i]
 		if String(p[0]) == "lamp":
 			var at := Vector2(float(p[1]), float(p[3]))
 			var c := Vector2i((at / 32.0).floor())
-			(lamps.get_or_add(c, []) as Array).append(at)
+			(lamps.get_or_add(c, []) as Array).append(Vector3(at.x, at.y, i))
 
 
 func _ready() -> void:
@@ -161,7 +163,9 @@ func _light(at: Vector3) -> float:
 	var c := Vector2i((Vector2(at.x, at.z) / 32.0).floor())
 	for x in range(-1, 2):
 		for y in range(-1, 2):
-			near.append_array(lamps.get(c + Vector2i(x, y), []))
+			for l: Vector3 in lamps.get(c + Vector2i(x, y), []):
+				if Vector2(l.x - at.x, l.y - at.z).length() < Senses.LAMP and (not shines.is_valid() or float(shines.call(int(l.z))) > 0.3):
+					near.append(Vector2(l.x, l.y))
 	return maxf(Senses.lit(at, near), day)
 
 

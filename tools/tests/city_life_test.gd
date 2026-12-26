@@ -98,8 +98,8 @@ func _pole(me: Body) -> void:
 	await _until(func() -> bool: return Streamer.running() and play.players._stands(me) and play.props.live.has(i), 25.0)
 	check(play.power._near.size() > 2, "%d spans of wire about" % play.power._near.size())
 	play.props.loosen(i, Vector3(12, 0, 0))
-	await _until(func() -> bool: return play.props.place(i).basis.y.y < 0.5 and not play.things.dark.is_empty(), 12.0)
-	check(play.props.place(i).basis.y.y < 0.5 and not play.things.dark.is_empty(), "one falls (%.2f), %d lamps are out" % [play.props.place(i).basis.y.y, play.things.dark.size()])
+	await _until(func() -> bool: return play.props.place(i).basis.y.y < 0.5 and not play.lamps.out.is_empty(), 12.0)
+	check(play.props.place(i).basis.y.y < 0.5 and not play.lamps.out.is_empty(), "one falls (%.2f), %d lamps are out" % [play.props.place(i).basis.y.y, play.lamps.out.size()])
 	control.look()
 	await _until(func() -> bool: return play.town.works.jobs.any(func(j: RefCounted) -> bool: return j.prop == i), 10.0)
 	var job: Array = play.town.works.jobs.filter(func(j: RefCounted) -> bool: return j.prop == i)
@@ -107,8 +107,8 @@ func _pole(me: Body) -> void:
 	me.put(play.props.home[i].origin + Vector3(0, 0.3, 700))
 	for j: RefCounted in job:
 		j.wait = 0.0
-	await _until(func() -> bool: return play.props.flags(i) == 0 and play.things.dark.is_empty(), 25.0)
-	check(play.props.flags(i) == 0 and play.things.dark.is_empty(), "it is up again and the lamps are on")
+	await _until(func() -> bool: return play.props.flags(i) == 0 and play.lamps.out.is_empty(), 25.0)
+	check(play.props.flags(i) == 0 and play.lamps.out.is_empty(), "it is up again and the lamps are on")
 
 
 ## Whoever is parked about here has all four wheels on the ground, also where it slopes.
