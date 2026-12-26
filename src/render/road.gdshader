@@ -441,7 +441,7 @@ void fragment() {
 	float film = wet * smoothstep(0.75, 0.30, grain - 0.35 * air.w * open) * (loose ? 0.5 : 1.0) * (1.0 - metal);
 	if (highway) {          // concrete is all fines: it goes dark evenly, and its crown sheds the water
 		film = mix(film, wet * 0.35, 0.75 * near);
-		puddle *= 0.7;
+		puddle = smoothstep(0.38, 0.50, puddle) * 0.7;          // a hard edge: half wet, it would shine brighter than water
 	}
 	vec2 rings = vec2(0.0);
 	float falling = air.w * open;
