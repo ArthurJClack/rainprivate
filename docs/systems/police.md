@@ -27,7 +27,7 @@ was hurt. Then all of them have face, plates, cars and the warrant.
 
 **Files**: `{n, face, looks, outfits, cars, plates, with, crimes, warrant, priors, at}`, one per suspect and agency, found by a face, a plate or five things that
 fit. A case that ends without an arrest goes in there. Whoever is recognized days later is wanted for the worst of it, one level lower. An
-arrest clears that agency's warrant and adds a prior (half again on the next fine, up to four times); the others keep theirs. Files go after `files` days.
+arrest clears every agency's warrant and adds a prior with the one that made it (half again on the next fine, up to four times). Files go after `files` days.
 
 **Shifts and budget**: fewer cars at night (`shifts`). More than `budget` cars lost in a day and new ones take three times as long.
 
