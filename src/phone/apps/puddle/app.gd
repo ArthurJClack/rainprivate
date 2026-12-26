@@ -11,13 +11,14 @@ const Radio := preload("res://src/police/radio.gd")
 const Dossier := preload("res://src/police/dossier.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Folk := preload("res://src/pop/folk.gd")
+const Gen := preload("res://src/pop/generator.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Book := preload("res://src/police/book.gd")
 
 var feed: Array = []               # ours, newest first
 var liked: Dictionary = {}         # ours: number -> true
 var _seen := 0                     # the newest number we looked at
-var _said: Array = []              # host: what was written lately, before names went into it
+var _said: Array = []              # host: what was written lately, before names went into it, oldest first
 var _later: Array = []             # host: [play s, Callable that writes it]
 var _next := 0.0                   # host: game s of the next one about nothing much
 var _wrote: Dictionary = {}        # host: what it was about -> play s
@@ -150,13 +151,36 @@ func _soon(what: Callable) -> void:
 	_later.append([Clock.play_s + _dice.randf_range(float(row.late[0]), float(row.late[1])), what])
 
 
-## Something nobody said lately.
+## Something nobody said lately, or whatever is longest ago once everything has been said.
 func _new_one(list: Array) -> String:
-	var left := list.filter(func(t: String) -> bool: return not t in _said and not _posts().any(func(p: Array) -> bool: return String(p[3]) == t))
-	var out := pick(left if not left.is_empty() else list, _dice)
+	if _said.is_empty():                       # a saved world: what is still in the feed
+		_said = _posts().map(func(p: Array) -> String: return String(p[3]))
+		_said.reverse()
+	var left := list.filter(func(t: String) -> bool: return not t in _said)
+	var out := pick(left, _dice) if not left.is_empty() else ""
+	if left.is_empty():
+		var oldest := _said.size()
+		for t: String in list:
+			var k := _said.find(t)
+			if k < oldest:
+				oldest = k
+				out = t
+	_said.erase(out)
 	_said.append(out)
-	if _said.size() > 30:
+	if _said.size() > 200:
 		_said.pop_front()
+	return out
+
+
+## What they would write about: what they do for fun, what is odd about them, the animal at home.
+func _own(one: Folk.One) -> Array:
+	var t := Gen.row("mind")
+	var out: Array = []
+	out.append_array(t.hobbies[one.mind.hobby].lines)
+	if one.mind.quirk in row.quirks:           # the rest only works said to somebody's face
+		out.append_array(t.quirks[one.mind.quirk].lines)
+	for q: String in t.pets[one.mind.pet].get("lines", []):
+		out.append(q.format({"pet": one.mind.called}))
 	return out
 
 
@@ -175,6 +199,9 @@ func _nothing_much(when: float = -1.0) -> void:
 		return
 	if k < 0.4 and one.work >= 0 and (row.job as Dictionary).has(String(doors[one.work].use)):
 		write(one.name, _new_one(row.job[String(doors[one.work].use)]), "day", Vector3.INF, when)
+		return
+	if k < 0.4 + float(row.own):
+		write(one.name, _new_one(_own(one)), "day", Vector3.INF, when)
 		return
 	for d: Array in row.day:
 		if h >= float(d[0]) and h < float(d[1]):
@@ -197,7 +224,7 @@ func second() -> void:
 		for n in 1 + _dice.randi() % 2:
 			var one := _somebody()
 			if one != null and (row.weather as Dictionary).has(_sky):
-				var text := pick(row.weather[_sky], _dice)
+				var text := _new_one(row.weather[_sky])
 				_soon(func() -> void: write(one.name, text, "weather"))
 	if phone.police != null:
 		_police()

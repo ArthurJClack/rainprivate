@@ -404,6 +404,18 @@ func _feed() -> void:
 	check(app.feed.size() >= 4, "%d posts to begin with" % app.feed.size())
 	for p: Array in app.feed.slice(0, 5):
 		note("%s %s: %s" % [p[1], p[2], p[3]])
+	var before: Array = app._posts().duplicate()
+	for i in 60:
+		app._nothing_much(12.0 * 3600.0)
+	var texts: Array = app._posts().slice(0, 40).map(func(p: Array) -> String: return p[3])
+	var near := 0
+	for i in texts.size():
+		near += int(texts.find(texts[i], i + 1) in range(i + 1, i + 9))
+	check(texts.size() == 40 and near == 0, "forty posts on one noon, the same one %d times within eight" % near)
+	for t: String in texts.slice(0, 12):
+		note(t)
+	check(not texts.any(func(t: String) -> bool: return t.contains("{")), "every name is filled in")
+	app._posts().assign(before)
 	var got := 0
 	for i in 12:
 		var l: Residents.Life = phone.residents.lives[i * 7 % phone.residents.lives.size()]
