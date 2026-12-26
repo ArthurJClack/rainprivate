@@ -301,6 +301,10 @@ func _wires() -> void:
 	things.world = world
 	things.props = props
 	things.guns = guns
+	var lamps := Things.Lamps.new()
+	lamps.setup(props, null, null)
+	add_child(lamps)
+	things.lamps = lamps
 	world.add_child(things)
 	var power := PowerView.new()
 	power.world = world
@@ -326,9 +330,12 @@ func _wires() -> void:
 	check(power.spans[0].parted != 0 and power.spans[0].sparks > 0.0 and power._stumps.visible_instance_count == 1, "the wires part and spark, a stump stays")
 	var low := power.spans[0].low
 	check(low > -0.05 and low < 0.2, "and lie on the ground (%.2f)" % low)
+	check(lamps.out.has(4) and lamps.out.size() == 1,  "and the rules know it: nobody sees by that light")
 	check(not things.stands(4) and things.stands(5), "the lamp beside it is out, the one far off isn't")
 	props.put_back(1)
+	await _steps(6)
 	for n in 4:
 		power.update(0.1, Vector3(0, 2, 30))
 	check(power.spans[0].parted == 0 and things.stands(4), "put up again, everything is as it was")
+	lamps.queue_free()
 	await _clear()
