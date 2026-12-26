@@ -297,7 +297,7 @@ func _piping(rings: Array, side: float, c: Color) -> void:
 				_vertex((r[0] as Vector3) + Vector3(side * out, 0.0, z + w), Vector3(side, 0, 0), c, Vector2(w, (r[0] as Vector3).y), r[3], r[4], r[5])
 		for k in rings.size() - 1:
 			var p := base + k * 2
-			_i.append_array([p, p + 1, p + 2, p + 1, p + 3, p + 2] if side > 0.0 else [p, p + 2, p + 1, p + 1, p + 2, p + 3])
+			_i.append_array([p, p + 1, p + 2, p + 1, p + 3, p + 2] if side < 0.0 else [p, p + 2, p + 1, p + 1, p + 2, p + 3])
 
 
 ## In front of the eyes. The mosaic leaves out what dark ones cover (person.gd).
