@@ -1,4 +1,4 @@
-# The police: three agencies that don't share notes
+# The police: four agencies that don't share notes
 
 Port Halloway Police Bureau (city and port), Halloway County Sheriff (Greenvale) and Cascara State Patrol (freeways, and anyone
 it is after, anywhere). Numbers are in `data/police/agencies.json`, what officers say in `data/police/lines.json`. All of it runs on
@@ -7,6 +7,7 @@ the host.
 | | |
 |---|---|
 | `src/police/agencies.gd` | whose ground is whose, what one tells another, the crime center |
+| `src/police/flotilla.gd` | the one with boats, the Coastal Patrol: [afloat.md](afloat.md) |
 | `src/police/book.gd` | what one agency knows: its open cases, no world needed |
 | `src/police/dossier.gd` | its file on one suspect: a plain dictionary, saved |
 | `src/police/police.gd` | the cars and officers on the street, of every agency |

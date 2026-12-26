@@ -252,6 +252,7 @@ var bridges: Drawbridge = null
 var tow: Tow = null
 var locks: LocksView = null
 var security: Security = null      # whose the parked cars are, and their locks
+var afloat: Node = null             # other people's boats: src/traffic/afloat.gd
 var town: Town = null              # null: a map without streets
 var signals: Signals
 var chase := Chase.new()

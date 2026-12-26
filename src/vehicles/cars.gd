@@ -1303,7 +1303,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 				var over := frame * ((list[i].out as Vector3) * Vector3(-1, 1, 1))
 				d = minf(d, Vector2(over.x - at.x, over.z - at.z).length() + (0.0 if i < 2 else behind)) + (0.9 if i > 0 and behind > 1.0 else 0.0)
 				out = over if other_side(r, i) else out
-			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.4):      # out of the water too
+			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.9):      # out of the water too
 				least = d
 				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
 				if fare(r, i):

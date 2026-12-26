@@ -54,7 +54,7 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 	if spared.has(peer) or b.mode != Body.Mode.RIDE or b.spot != 0 or b.way_t < 1.0 or d > 42.0 or police.now() < float(_rest.get(Players.id_of(peer), 0.0)):
 		return
 	var r: Cars.Row = police.cars.rows.get(b.ride)
-	if r == null or Models.row(r.model).shape.has("police"):
+	if r == null or Models.row(r.model).shape.has("police") or Models.boat(r.model):
 		return
 	for other: RefCounted in police.units:
 		if other.stop != null and other.stop.car == r.id:

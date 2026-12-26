@@ -39,7 +39,8 @@
 		"sculpin": {"years": [1962, 1998], "price": 650},
 		"mudhen": {"years": [1984, 2006], "price": 5200},
 		"kittiwake": {"years": [2001, 2016], "price": 23500},
-		"nocturne": {"years": [2014, 2020], "price": 148000}
+		"nocturne": {"years": [2014, 2020], "price": 148000},
+		"shearwater": {"years": [2009, 2015], "price": 0}
 	},
 	"until": [1998, 2007, 2015],
 	"dear": 30000,

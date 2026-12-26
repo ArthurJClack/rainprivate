@@ -32,6 +32,7 @@ const Rack := preload("res://src/items/gunrack.gd")
 const Tempers := preload("res://src/pop/tempers.gd")
 const Lifecycle := preload("res://src/pop/lifecycle.gd")
 const Police := preload("res://src/police/police.gd")
+const Afloat := preload("res://src/traffic/afloat.gd")
 const Bags := preload("res://src/items/bags.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
@@ -70,7 +71,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "dye", "washers", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -101,6 +102,7 @@ var rack: Rack = null              # long guns in the trunk of one's own car
 var tempers: Tempers = null        # what makes them angry, and what they do then
 var minds: Minds = null            # what they notice and say
 var police: Police = null
+var afloat: Afloat = null
 var lifecycle: Lifecycle = null    # hospital, jail, the dead and whoever comes after them
 var cameras: Cameras = null         # who watches the streets
 var masks: Masks = null
@@ -233,6 +235,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			to.add_child(tempers)
 			police = Police.new()
 			police.setup(town, residents, minds, combat)
+			afloat = Afloat.new()
+			afloat.setup(cars, players, combat, minds)
+			afloat.weather = weather
+			to.add_child(afloat)
+			if Net.is_host():
+				police.flotilla.setup(police, afloat)
 			to.add_child(police)
 			left.found.connect(func(n: int) -> void:
 				if left.things[n].k == "body":
@@ -361,6 +369,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		if story != null:
 			story.phone = phone
 	liquids = Liquids.new()
+	if afloat != null and Net.is_host():
+		liquids.boomed.connect(afloat.blast)
 	liquids.setup(world, players, combat, cars, props)
 	liquids.loads = loads
 	liquids.minds = minds
