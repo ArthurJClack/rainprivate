@@ -13,10 +13,12 @@ const MOST := 6
 
 var _p: RefCounted                 # the plan
 var _r: RandomNumberGenerator
+var _from := 201                   # the number of the first one
 var rooms: Array = []              # [{no, u: [u0, u1], z: [front, back], door: u, bed: number in the plan's beds, looks: picture for its window}]
 
 
-func _init(plan: RefCounted) -> void:
+func _init(plan: RefCounted, from: int) -> void:
+	_from = from
 	_p = plan
 	_r = plan._r
 
@@ -39,7 +41,7 @@ func cut(r: Array, way: Array, walk: float, lift: float) -> Array:
 	var order := rooms.duplicate()     # counted from the left, seen from the street
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.door) * _p._m < float(b.door) * _p._m)
 	for i in order.size():
-		order[i].no = 201 + i
+		order[i].no = _from + i
 	return gaps
 
 

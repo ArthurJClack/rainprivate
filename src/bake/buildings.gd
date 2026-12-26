@@ -54,7 +54,7 @@ var _tone: Array = []             # [color, wall, seed] of the front being built
 var _passage: Array = []             # the one behind the rooms being built: [x, long]
 var _lives := 0                    # who is behind the windows of the building being built: Windows.program()
 var _glassy: Array = []            # its walls with windows: [Merge, where they begin in it]
-var _late_row := false             # leave that row out for now
+var _late_row := 0                 # leave that many rows over the front out for now
 var _mouths: Array = []             # sides of the building with a tunnel below the pavement: 1 = right, 3 = left
 var _over: Dictionary = {}         # the row of windows over the front being built, if its rooms are real too
 var _late: Array = []              # what is painted behind the panes of planned rooms, and the windows over them: known once they are planned
@@ -601,16 +601,20 @@ func _lot(p: Dictionary) -> void:
 		var more: Dictionary = p.get("more", {})       # worked out when the ground was shaped
 		if Plan.has_more(p.use) and not more.has("up"):
 			rooms.erase("top")
+		elif more.get("up", 0) == 1:           # and nothing over that
+			rooms.top = minf(rooms.top, snappedf(Plan.climb({"use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.top}) + Plan.UP_H + 0.3, 0.01))
 		for k: String in ["below", "below_from", "rear", "links"]:
 			if more.has(k):
 				rooms[k] = more[k]
 	_lives = Windows.program(p.use, String(_sign_of(p.brand).get("text", "")) if p.brand != "" else "", String(s.windows) == "loft")
 	_over = {}
 	_glassy.clear()
-	_late_row = full and rooms.has("top") and h1 > gh + 0.1
+	_late_row = 0
+	if full and rooms.has("top") and h1 > gh + 0.1:
+		_late_row = 2 if Plan.floors({"use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.top}) == 2 else 1
 	_mouths = (rooms.get("links", []) as Array).map(func(l: Dictionary) -> int: return 1 if float(l.x) > 0.0 else 3)
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, seed_v, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
-	_late_row = false
+	_late_row = 0
 	_mouths = []
 	if steps:
 		var inset := clampf(minf(w, deep * 0.5) * 0.18, 2.0, 5.0)
@@ -671,9 +675,9 @@ func _volume(mid: Vector3, n: Vector3, w: float, half: float, h: float, gh: floa
 			continue
 		if gh > 0.0:
 			_wall(at, d, along, base if not _mouths.has(k) else -0.5, 0.0 if k == 0 and hollow else gh, tint.darkened(0.12) if k == 0 else tint, wall, seed_v)
-		if windows and k == 0 and _late_row:
-			var up := gh + float((_layouts[layout] as Array)[1])
-			_over = {"m": _m, "at": at, "n": d, "w": along, "y0": gh, "y1": up, "tint": tint, "wall": wall, "seed": seed_v, "layout": layout, "lives": _lives}
+		if windows and k == 0 and _late_row > 0:
+			var up := gh + float((_layouts[layout] as Array)[1]) * _late_row
+			_over = {"m": _m, "at": at, "n": d, "w": along, "y0": gh, "y1": up, "rows": _late_row, "tint": tint, "wall": wall, "seed": seed_v, "layout": layout, "lives": _lives}
 			_wall(at, d, along, up, h, tint, wall, seed_v, layout, gh)
 		elif windows:
 			_wall(at, d, along, gh, h, tint, wall, seed_v, layout, gh)
@@ -1100,23 +1104,26 @@ func _painted(late: Dictionary, of: Dictionary, row: Dictionary) -> void:
 	var o: Dictionary = late.over
 	_m = o.m
 	var count := maxi(roundi(float(o.w) * 2.0 / float((_layouts[o.layout] as Array)[0])), 1)
-	var kinds: Array = row.over
-	if kinds.is_empty() and String(row.kind) == "home" and Plan.climb(of) > 0.0:      # the living room is all along the front
-		var n := maxi(roundi(float(o.w) * 2.0 / 6.0), 1)
-		for k in n:
-			kinds.append(["living", -float(o.w) + float(o.w) * 2.0 * (k + 1) / n])
-	if kinds.is_empty() or count > Windows.HALF * 2 or count < kinds.size():
-		_lives = o.lives
-		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0)
-		return
-	var each := float(o.w) * 2.0 / count
-	var a := 0
-	for k in kinds.size():
-		var b := count
-		if k < kinds.size() - 1:       # each row over the front ends where its wall stands
-			b = clampi(roundi((float(kinds[k][1]) + float(o.w)) / each), a + 1, count - (kinds.size() - 1 - k))
-		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0, C.ALWAYS, -float(o.w) + a * each, -float(o.w) + b * each, Windows.code_one(Windows.id_of(kinds[k][0]), a - count / 2, b - a))
-		a = b
+	var high := (float(o.y1) - float(o.y0)) / int(o.rows)
+	for j in int(o.rows):
+		var y0 := float(o.y0) + high * j
+		var kinds: Array = row.over[j] if j < (row.over as Array).size() else []
+		if kinds.is_empty() and String(row.kind) == "home" and Plan.climb(of) > 0.0:      # the living room is all along the front
+			var n := maxi(roundi(float(o.w) * 2.0 / 6.0), 1)
+			for k in n:
+				kinds.append(["living", -float(o.w) + float(o.w) * 2.0 * (k + 1) / n])
+		if kinds.is_empty() or count > Windows.HALF * 2 or count < kinds.size():
+			_lives = o.lives
+			_wall(o.at, o.n, o.w, y0, y0 + high, o.tint, o.wall, o.seed, o.layout, o.y0)
+			continue
+		var each := float(o.w) * 2.0 / count
+		var a := 0
+		for k in kinds.size():
+			var b := count
+			if k < kinds.size() - 1:   # each row over the front ends where its wall stands
+				b = clampi(roundi((float(kinds[k][1]) + float(o.w)) / each), a + 1, count - (kinds.size() - 1 - k))
+			_wall(o.at, o.n, o.w, y0, y0 + high, o.tint, o.wall, o.seed, o.layout, o.y0, C.ALWAYS, -float(o.w) + a * each, -float(o.w) + b * each, Windows.code_one(Windows.id_of(kinds[k][0]), a - count / 2, b - a))
+			a = b
 
 
 ## The ground floor's front wall from y0 to y1 with gaps in it: [from, to, bottom, top].

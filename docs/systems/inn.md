@@ -1,7 +1,7 @@
 # Hotels
 
 Every hotel tall enough has a second floor one can walk to: past the desk, through the arch, up the stairs, along a corridor.
-Two to five rooms lie on it, each with a number, a bath, a bed or two, and a door that locks by itself.
+Two to five rooms lie on it (and as many again on the third floor, where there is one: 301 and up), each with a number, a bath, a bed or two, and a door that locks by itself.
 
 **Files**: `src/interiors/inn.gd` (cuts the floor up), `src/economy/inn.gd` (whose room is whose, the host decides),
 `src/view/inn_view.gd` (numbers, suitcases, do not disturb cards), numbers in `data/economy/inn.json`.
@@ -31,7 +31,7 @@ locks `shut` seconds later, whoever opened it. From the hall its lock can be pic
 - The hotel's own safe and desk are behind a wall of their own (`row.staffed`), so the way to the stairs is open to anybody.
 
 ## The plan
-`row.inn` = `[{no, at: [x0, x1, z0, z1], door: number in row.doors, bed: number in row.beds, bath: [x, z]}]`. It comes from
+`row.inn` = `[{no, at: [x0, x1, z0, z1], door: number in row.doors, bed: number in row.beds, bath: [x, z], y: m up}]`. It comes from
 `Plan`, so any map with a hotel in it has all this. A hotel may have a basement besides. The painted windows above show the
 rooms that are there (`hotel_room`, `hotel_twin`, `hotel_suite`).
 

@@ -125,6 +125,10 @@ func _plans() -> void:
 			note("%s %s %s" % [rooms[i].id, row.kind, m])
 	note("%s, %.1f ms at most, %d homes with an upstairs" % [kinds, slow, tall])
 	check(tall > 0 and int(more.get("up", 0)) > 80 and int(more.get("down", 0)) > 80 and int(more.get("rear", 0)) > 80 and more.size() >= 5, "shops have a floor upstairs, a basement, rooms in the back, or two of them: %s" % more)
+	var third := 0
+	for key: String in more:
+		third += int(more[key]) if key.contains("up2") else 0
+	check(third > 20, "%d go up to a third floor" % third)
 	check(bright <= 8, "%d lamps in one of those at most, a mesh takes 8" % bright)
 	check(cuts.size() > 400, "cut up in %d ways" % cuts.size())
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
@@ -192,7 +196,7 @@ static func misses(row: Dictionary, of: Dictionary, part: Dictionary = {}) -> Ar
 		var y := float(p[1]) if p.size() > 2 else 0.0
 		return absf(y - up) < 0.05 and (p.size() > 2 or part.is_empty()) and _in_part(p[-1], y, p[0], {"at": at})
 	var st: Vector2i = cell.call([of.door, -0.45])
-	var holes: Array = [part.hole] if part.get("name", "") == "up" else ((row.more as Array).filter(func(m: Dictionary) -> bool: return m.name == "down").map(func(m: Dictionary) -> Array: return m.hole) if part.is_empty() else [])
+	var holes: Array = [part.hole] if String(part.get("name", "")).begins_with("up") else ((row.more as Array).filter(func(m: Dictionary) -> bool: return m.name == "down").map(func(m: Dictionary) -> Array: return m.hole) if part.is_empty() else [])
 	for hole: Array in holes:          # no floor over the stairs
 		for j in nz:
 			for i in nx:
@@ -254,11 +258,16 @@ static func misses(row: Dictionary, of: Dictionary, part: Dictionary = {}) -> Ar
 
 ## The stairs of a shop: every step there, none higher than one can walk, nothing standing on them.
 static func _stairs_to(row: Dictionary, way: Array) -> Array:
-	var k := 0
-	while absf(float(way[k][1]) - float(way[k + 1][1])) < 0.5:
-		k += 1
-	var foot: Array = way[k] if float(way[k][1]) < float(way[k + 1][1]) else way[k + 1]
-	var top: Array = way[k + 1] if foot == way[k] else way[k]
+	var bad: Array = []
+	for k in way.size() - 1:
+		if absf(float(way[k][1]) - float(way[k + 1][1])) > 0.5:
+			bad += _flight(row, way[k], way[k + 1])
+	return bad
+
+
+static func _flight(row: Dictionary, a: Array, b: Array) -> Array:
+	var foot: Array = a if float(a[1]) < float(b[1]) else b
+	var top: Array = b if foot == a else a
 	var y := float(foot[1])
 	var n := ceili(absf(float(top[0]) - float(foot[0])) / 0.05)
 	for i in n + 6:
@@ -378,7 +387,7 @@ func _floors() -> void:
 			var r: Rooms.Room = with_[i]
 			await _to(r, float(r.of.door), 1.2)
 			for part: Dictionary in r.row.get("more", []):
-				if part.name == "up":
+				if String(part.name).begins_with("up"):      # it has the stairs in it
 					continue
 				n += 1
 				for x: float in [0.04, 0.35, 0.65, 0.96]:
@@ -698,8 +707,8 @@ func _walk(r: Rooms.Room, way: Array) -> String:
 func _over_shop() -> void:
 	_hour(13.0)
 	cmd.stance = Body.Stance.STAND
-	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a in ["up", "down", "rear"])
-	for name_: String in ["up", "down", "rear"] if only.is_empty() else only:
+	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a in ["up", "up2", "down", "rear"])
+	for name_: String in ["up", "up2", "down", "rear"] if only.is_empty() else only:
 		var r: Rooms.Room = null
 		var desk: Dictionary = {}
 		var part: Dictionary = {}
@@ -707,7 +716,7 @@ func _over_shop() -> void:
 			var row := Plan.make(q.of)
 			for m: Dictionary in row.more:
 				var there := (row.staff as Array).filter(func(b: Dictionary) -> bool: return (b.at as Array).size() > 2 and _in_part(b.at[2], b.at[1], b.at[0], m))
-				if m.name == name_ and not there.is_empty() and row.more.size() == 1:
+				if m.name == name_ and not there.is_empty() and row.more.size() == (2 if name_ == "up2" else 1):
 					r = q
 					part = m
 					desk = there[0]
@@ -742,12 +751,17 @@ func _over_shop() -> void:
 			continue
 		check(int(two[0].nook[1]) == -1 and int(two[1].nook[1]) >= Residents.DESKS, "the first one takes the counter, the next a desk: %s, %s" % [two[0].nook, two[1].nook])
 		var l_: Vector3 = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)
-		check(two[1].pose == 1 and _in_part(l_.z, l_.y, l_.x, part) and absf(l_.y - up) < 0.15, "in there, sitting (%s)" % l_)
+		var there_: Array = (r.row.more as Array).filter(func(m: Dictionary) -> bool: return _in_part(l_.z, l_.y, l_.x, m) and absf(l_.y - float(m.at[2])) < 0.15)      # any floor of it
+		check(two[1].pose == 1 and there_.size() == 1, "in there, sitting (%s)" % l_)
 		two[1].plan[0].until = Clock.game_s
 		var front := func() -> bool:
 			l_ = Basis(Vector3.UP, -r.yaw) * (two[1].at - r.at)
 			return two[1].mode == M.WALK and absf(l_.y) < 0.4 and l_.z > float(r.row.back_at)
-		await _until(front, 40.0)
+		for i in 15:                       # some houses are 22 m wide
+			await _until(front, 5.0)
+			if front.call():
+				break
+			note("%s: at %s, mode %d, point %d of %d, %s" % [name_, r.spot_of(two[1].at), two[1].mode, two[1].i, two[1].pts.size(), Array(two[1].pts.slice(two[1].i, two[1].i + 2)).map(func(q: Vector3) -> Vector3: return r.spot_of(q))])
 		check(front.call(), "after work they come out to the front (%s)" % l_)
 		_live(r, -1)
 

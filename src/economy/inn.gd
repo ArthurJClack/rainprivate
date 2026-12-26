@@ -106,7 +106,7 @@ static func room_at(r: Rooms.Room, at: Vector3) -> int:
 	var l := Basis(Vector3.UP, -r.yaw) * (at - r.at)
 	for k in all.size():
 		var q: Array = all[k].at
-		if l.x > float(q[0]) and l.x < float(q[1]) and l.z < float(q[2]) and l.z > float(q[3]):
+		if absf(l.y - float(all[k].y) - 0.8) < 1.4 and l.x > float(q[0]) and l.x < float(q[1]) and l.z < float(q[2]) and l.z > float(q[3]):
 			return k
 	return -1
 
@@ -254,7 +254,7 @@ func where(p: Vault.Place, w: int, k: int = -1) -> Vector3:
 			return r.spot([at[0], float(at[1]) + 0.6, at[2]])
 		W.BATH when k >= 0:
 			var at: Array = rooms(r)[k].bath
-			return r.spot([at[0], float(r.row.climb) + 1.1, at[1]])
+			return r.spot([at[0], float(rooms(r)[k].y) + 1.1, at[1]])
 	return r.spot(r.row.register)
 
 
