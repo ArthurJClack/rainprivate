@@ -250,7 +250,7 @@ func _together() -> void:
 	var on_me := _hits.filter(func(h: Array) -> bool: return int(h[0]) == Players.id_of(1) and int(h[3]) == Players.id_of(2)).size()
 	check(int(o.guessed) >= 8, "the guest saw itself hit a runner (%d of %d shots)" % [o.guessed, o.shots])
 	check(float(o.rtt) > 0.14, "at %.0f ms round trip" % (float(o.rtt) * 1000.0))
-	check(int(o.agreed) >= int(o.guessed) * 0.8, "and the host agreed with %d of %d" % [o.agreed, o.guessed])
+	check(int(o.agreed) >= int(o.guessed) * 0.9, "and the host agreed with %d of %d" % [o.agreed, o.guessed])
 	check(on_me >= int(o.agreed), "the host took %d hits" % on_me)
 	check(int(o.quickest) <= 1, "the mark was there on the frame of the shot (%d)" % o.quickest)
 	check(_events.shot - before >= int(o.shots) - 1, "every shot was heard here")

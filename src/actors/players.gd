@@ -21,7 +21,7 @@ const Cost := preload("res://src/core/cost.gd")
 const Replay := preload("res://src/core/replay.gd")
 const Arms := preload("res://src/combat/arms.gd")
 const BEHIND := 0.1                # s in the past that others are shown
-const REWIND := 0.3                # s the host goes back at most to judge a shot: what is shown late plus 200 ms of line
+const REWIND := 0.5                # s the host goes back at most to judge a shot: what is shown late, 200 ms of line and the wait for its turn
 
 signal fired(peer: int, shot: Arms.Shot, seen: float)      # seen: the tick of the world the shooter had on screen
 signal entered(peer: int)

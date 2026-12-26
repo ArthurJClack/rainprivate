@@ -17,7 +17,7 @@ of the energy at arrival times the zone, so a round that went through a door hur
 (`CellData.kinds`, looked up by the ray's face index); a body of its own says it with `set_meta("material", id)`.
 
 **Online**: the shooter's body fires on its own screen at once, with flash, kick, streak and a guess at the hit. The command carries where the crosshair is and the packet
-which tick was on screen. The host fires the same shot from the same command and looks at where people were at that tick, at most 300 ms back: 200 of line and the 100 that others
+which tick was on screen. The host fires the same shot from the same command and looks at where people were at that tick, at most 500 ms back: 200 of line, some waiting for its turn, and the 100 (up to 300 on a shaky line) that others
 are always shown late. `hurt` goes to everyone, reliable; the shot itself goes out unreliable and is flown again for show. The plan had a separate message per shot;
 the command stream already says it all, and nobody can claim a shot their gun couldn't fire. The spread comes from the shot's number, so both sides get the same one.
 
