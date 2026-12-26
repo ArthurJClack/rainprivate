@@ -1,0 +1,39 @@
+{
+	"_schema": "What goods go for and why that moves (src/smuggling/market.gd). regions: neighborhoods with buyers (`in` of the drops in data/smuggling.json): name, taste = good -> what they pay there next to anywhere else (1 without). near, far = more per km from where a good comes from, for the first km and for each after it. drift = 0 .. 1 how far a price wanders by itself, wave = game hours it takes to. glut = how much a whole usual job of cases takes off the price where it is sold, half = game hours until half of that is forgotten. bust = how much each case the police take makes that good rarer everywhere, rest = game hours until half of that is forgotten. least, most = where a price stops. share = what a supplier wants for a case, less off per level of trust. news: at most `at_once` things going on, the next one after `gap` game hours, each for `hours`: goods it can be about, where = regions (any one of them; [] = everywhere), by = what it does to the price there, cost = what it does to the supplier's, up = worth telling people, text with {at}. orders: a buyer who asks for more after a run: hours = to bring it, by = more than the going price, streak = more for each in a row, most = up to so many in a row, late = part of the pay after that, again = game hours until somebody else asks. tips = game hours between two notes on one phone about the news. told = s between two messages with prices.",
+	"near": 0.28, "far": 0.12,
+	"drift": 0.14, "wave": 7.0,
+	"glut": 0.24, "half": 8.0,
+	"bust": 0.07, "rest": 14.0,
+	"least": 0.4, "most": 3.2,
+	"share": 0.5, "off": 0.04,
+	"told": 8.0,
+	"regions": {
+		"piers": {"name": "The Piers", "taste": {"smokes": 0.95, "geoduck": 0.8, "spirits": 1.15, "eels": 0.85}},
+		"downtown": {"name": "Downtown", "taste": {"geoduck": 1.15, "meds": 0.95, "chips": 0.9, "pistols": 0.95}},
+		"old_mill": {"name": "Old Mill", "taste": {"spirits": 1.25, "smokes": 1.1, "pistols": 1.1, "burl": 0.8}},
+		"campus": {"name": "Tech Campus", "taste": {"chips": 1.3, "burl": 1.15, "smokes": 0.7, "pistols": 0.7}},
+		"northgate": {"name": "Northgate", "taste": {"smokes": 1.2, "meds": 1.15, "pistols": 1.1, "geoduck": 0.85}},
+		"stadiums": {"name": "Stadium District", "taste": {"spirits": 1.3, "smokes": 1.15, "eels": 0.8, "burl": 0.75}},
+		"hollow_hill": {"name": "Hollow Hill", "taste": {"eels": 1.25, "geoduck": 1.2, "burl": 1.2, "smokes": 0.75}},
+		"lakeshore": {"name": "Lakeshore", "taste": {"burl": 1.3, "eels": 1.1, "chips": 1.05, "pistols": 0.75}},
+		"greenvale": {"name": "Greenvale", "taste": {"meds": 1.1, "pistols": 1.05, "spirits": 0.7, "burl": 0.7}}
+	},
+	"news": {
+		"at_once": 2, "gap": [1.0, 3.0], "hours": [6.0, 10.0],
+		"rows": [
+			{"goods": ["smokes"], "where": ["downtown", "northgate", "old_mill", "stadiums"], "by": 1.7, "up": true, "text": "The tax office emptied every corner store around {at}. Nobody has smokes"},
+			{"goods": ["geoduck", "eels"], "where": ["downtown", "hollow_hill", "lakeshore"], "by": 1.7, "up": true, "text": "Three weddings and one fishmonger around {at}. They'll take anything that swims"},
+			{"goods": ["pistols"], "where": ["old_mill", "northgate", "downtown"], "by": 1.55, "up": true, "text": "Two crews around {at} stopped talking to each other. Both are shopping"},
+			{"goods": ["spirits"], "where": ["stadiums", "old_mill", "piers"], "by": 1.8, "up": true, "text": "Big night around {at}, and the bars ran dry"},
+			{"goods": ["burl"], "where": ["lakeshore", "campus", "hollow_hill"], "by": 1.65, "up": true, "text": "Somebody rich around {at} wants a table nobody else has"},
+			{"goods": ["meds"], "where": ["northgate", "greenvale", "downtown"], "by": 1.7, "up": true, "text": "The pharmacies around {at} raised their prices again"},
+			{"goods": ["chips"], "where": ["campus", "lakeshore"], "by": 1.6, "up": true, "text": "A server hall around {at} burned out. They pay cash and ask nothing"},
+			{"goods": ["smokes", "geoduck", "pistols", "spirits", "burl"], "where": [], "by": 1.3, "up": true, "text": "The Coastal Patrol stopped two boats. It's thin everywhere"},
+			{"goods": ["smokes", "spirits", "meds"], "where": ["downtown", "stadiums", "northgate", "old_mill"], "by": 0.6, "text": "Somebody unloaded a whole truck around {at}. Not worth the drive"},
+			{"goods": ["geoduck", "eels"], "where": ["downtown", "hollow_hill"], "by": 0.6, "text": "Half of {at} got sick on shellfish. Nobody is buying"},
+			{"goods": ["smokes", "geoduck", "spirits", "burl", "meds"], "where": [], "by": 1.0, "cost": 0.6, "up": true, "text": "Too much came in at once. Cheap at the source"}
+		]
+	},
+	"orders": {"hours": 10.0, "by": 1.3, "streak": 0.08, "most": 5, "late": 0.7, "again": 3.0},
+	"tips": 5.0
+}

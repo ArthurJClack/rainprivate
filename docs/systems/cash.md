@@ -6,7 +6,7 @@
 - **Pockets** hold $6,000. What is more goes into the bag on your back, or into a sack at your feet (`_spill`). Out of a bag
   comes only what fits.
 - **Busted**: the fine, then all the cash on you and everything you stole is evidence. What is in the bank or a stash stays.
-- **Wasted**: money and stolen things lie where you fell for five minutes (`left`, kind `money`), for whoever comes first:
+- **Dead** (LIGHTS OUT on screen, src/ui/busted.gd): money and stolen things lie where you fell for five minutes (`left`, kind `money`), for whoever comes first:
   another player, or a resident who is less honest than `lost.steals`, and then it is in *their* pocket. In deep water it is gone.
 - **Cash machines** stand beside every bank branch and some shops, hotels and bars. Where follows from the map: nothing is
   saved or sent. $800 out and $4,000 in a day per account, $3 fee anywhere but at a branch, and a machine can run empty. One

@@ -453,6 +453,9 @@ func _guest_sees() -> void:
 	l.look = l.yaw
 	minds.deed("carjacking", Players.id_of(2), b.at())
 	var t0 := Time.get_ticks_msec()
+	police.freed.connect(func(id: int) -> void:       # and a while later they are shot
+		await _wait(4.0)
+		play.combat._land(0, id, 0, play.players.bodies[2].at() + Vector3.UP, 500.0, true, false))
 	while not FileAccess.file_exists(OUT) and Time.get_ticks_msec() - t0 < 170_000:
 		await get_tree().physics_frame
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUT))
@@ -464,6 +467,7 @@ func _guest_sees() -> void:
 	check(int(x.heat) == 2 and police.heat_of(1) == 0, "the guest's heat is the guest's alone")
 	check(bool(x.lights) and int(x.officers) >= 2, "they see the lights and %d officers" % int(x.officers))
 	check(bool(x.seen) and float(x.cuff) > 0.3, "and that they are seen, and the cuffs going on (%.1f)" % float(x.cuff))
+	check(bool(x.died) and bool(x.light), "shot: LIGHTS OUT for them, and light again")
 	check(String(x.note) == "arrested" and float(x.door) < 6.0, "and get arrested like anyone (%s, %.0f m from the station)" % [x.note, x.door])
 
 
@@ -498,6 +502,11 @@ func _guest() -> void:
 	await _until(func() -> bool: return notes.has("out"), 12.0)
 	await _wait(1.0)
 	x.door = me.at().distance_to(police.forces[0].door)
+	var screen: Object = play.hud.busted
+	await _until(func() -> bool: return screen.on() and screen._kind == "died", 9.0)
+	x.died = screen.on() and screen._kind == "died"
+	await _until(func() -> bool: return not screen.visible, 15.0)
+	x.light = not screen.visible and me.health > 50.0
 	var f := FileAccess.open(OUT + ".tmp", FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))
 	f.close()

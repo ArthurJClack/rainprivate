@@ -205,6 +205,7 @@ func _roll() -> void:
 	for i in 4:
 		var w := car.wheels[i]
 		var v := _t
+		var loud := 0.9
 		v.fill(0.0)
 		if w.contact or car.freeze:
 			var sd: Dictionary = Surfaces.get_def(w.surface)
@@ -218,10 +219,14 @@ func _roll() -> void:
 			v[6] = maxf(car.wetness if family == "hard" else 0.0, clampf(w.feature_water * 20.0, 0.0, 1.0))
 			v[7] = 720.0 * (1.0 + 0.03 * (i % 2) - 0.02 * (i / 2))
 			v[8] = clampf(float(sd.rough) * 18.0, 0.0, 1.0)
+			if w.surface == "tarmac_rumble":       # it wakes up whoever nods off
+				v[7] = 210.0
+				v[8] = 1.0
+				loud = 2.2
 			v[11] = clampf(maxf(absf(w.omega * w.radius) - absf(w.v_long), 0.0) / maxf(v[1], 0.01), 0.0, 1.0) if w.driven else 0.0
 		if full:
 			_tires[i].put(v)
-			_tires[i].gain = 0.9 if v[0] > 0.3 or v[1] > 0.3 else 0.0
+			_tires[i].gain = loud if v[0] > 0.3 or v[1] > 0.3 else 0.0
 		else:
 			for k in 12:
 				most[k] = maxf(most[k], v[k])

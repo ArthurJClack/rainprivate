@@ -1,5 +1,6 @@
 extends Node
-## An arrest from the cuffs to the station's door: build/shots/busted_*.png. Names after -- take just those.
+## An arrest from the cuffs to the station's door, or dying: build/shots/busted_*.png, died_*.png. Names after -- take just those,
+## `died` instead shows dying.
 ##   godot --path . --fixed-fps 60 res://tools/shots/busted.tscn
 
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -41,14 +42,18 @@ func _go() -> void:
 	Game.state.cash[Wallet.key_of(1)] = 1240
 	for i in 20:
 		await get_tree().process_frame
-	play.police._arrest(Players.id_of(1), me, play.police.forces[0])
 	var want := OS.get_cmdline_user_args()
+	var dies := want.has("died")
+	if dies:
+		play.combat._land(0, Players.id_of(1), 0, me.at() + Vector3.UP, 500.0, true, false)
+	else:
+		play.police._arrest(Players.id_of(1), me, play.police.forces[0])
 	for s: String in SHOTS:
 		while play.hud.busted.t < float(SHOTS[s]):
 			get_viewport().disable_3d = play.hud.busted.t < float(SHOTS[s]) - 0.25
 			await get_tree().process_frame
-		if want.is_empty() or want.has(s):
-			await _take(s)
+		if want.is_empty() or want.has(s) or dies and s == "busted_word":
+			await _take(s.replace("busted", "died") if dies else s)
 	get_viewport().disable_3d = true
 	while play.hud.busted.on():
 		await get_tree().process_frame
@@ -57,7 +62,7 @@ func _go() -> void:
 		await get_tree().process_frame
 	for i in 20:
 		await get_tree().process_frame
-	await _take("busted_out")
+	await _take("died_out" if dies else "busted_out")
 	get_tree().quit()
 
 

@@ -8,6 +8,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const Notices := preload("res://src/ui/notices.gd")
 const Runs := preload("res://src/smuggling/runs.gd")
 const Loads := preload("res://src/smuggling/loads.gd")
+const Chart := preload("res://src/ui/chart.gd")
 const Cost := preload("res://src/core/cost.gd")
 const FEET := 3.28084
 const STAYS := 8.0                 # s
@@ -16,7 +17,7 @@ const CLOSE := 70.0                # m
 var runs: Runs = null
 var notices: Notices = null
 var peek := false
-var _job: Array = []               # what there is to say: [icon, cases, sold, aboard, due, pay, worth, left]
+var _job: Array = []               # what there is to say: [icon, cases, sold, aboard, due, pay, worth, left, till]
 var _mark := Vector2.INF
 var _left := 0.0
 var _show := 0.0
@@ -40,7 +41,7 @@ static func far(m: float) -> String:
 
 ## Where to now, world: the pier while there are cases left there, else the buyer.
 static func goal(job: Dictionary) -> Vector3:
-	var here := int(job.left) - int(job.aboard)
+	var here := int(job.left) - int(job.aboard) if not bool(job.get("own", false)) else int(job.goods != "" and int(job.aboard) == 0)
 	return Vector3(float(job.px), float(job.py) + 1.0, float(job.pz)) if here > 0 and int(job.done) == 0 else Vector3(float(job.x), float(job.y) + 1.6, float(job.z))
 
 
@@ -50,7 +51,7 @@ func tell(delta: float, at: Vector3, mark: Vector2) -> void:
 	var far_ := INF
 	if on:
 		var j := runs.job
-		var now := [String(Loads.rows[j.goods].get("icon", "box")), int(j.n), int(j.done), int(j.aboard), int(j.due), int(j.pay), float(j.state) < 0.8 and int(j.left) > 0, int(j.left)]
+		var now := [String((Loads.rows.get(j.goods, {}) as Dictionary).get("icon", "box")), int(j.n), int(j.done), int(j.aboard), int(j.due), int(j.pay), float(j.state) < 0.8 and int(j.left) > 0, int(j.left), float(j.get("till", 0.0))]
 		if now != _job:
 			_job = now
 			_left = STAYS
@@ -87,7 +88,14 @@ func _draw() -> void:
 			else:
 				draw_rect(r, Color(Look.LOW if gone else Look.INK, 0.7 * _show), false, 1.6 * k)
 			x += 15.0 * k
-		Look.write(self, "$%d" % (int(_job[4]) if int(_job[2]) > 0 else int(_job[5])), Vector2(x + 6.0 * k, y + 6.5 * k), 19.0 * k, Color(Look.INK, _show))
+		var sum := "$%d" % (int(_job[4]) if int(_job[2]) > 0 else int(_job[5]))
+		Look.write(self, sum, Vector2(x + 6.0 * k, y + 6.5 * k), 19.0 * k, Color(Look.INK, _show))
+		if float(_job[8]) != 0.0:          # by when: a clock, and that hour
+			var late := float(_job[8]) < Clock.game_s
+			x += (22.0 + sum.length() * 11.0) * k
+			Icons.draw(self, "clock", Vector2(x, y), 8.0 * k, Color(Look.LOW if late else Look.INK, _show))
+			if not late:
+				Look.write(self, Chart.clock(float(_job[8])).get_slice(" ", 1), Vector2(x + 13.0 * k, y + 6.0 * k), 16.0 * k, Color(Look.INK, _show))
 	if _mark_show > 0.0:
 		diamond(self, _mark, k, _mark_show)
 	Cost.end(&"hud", t0)
