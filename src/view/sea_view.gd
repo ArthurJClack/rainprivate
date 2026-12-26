@@ -4,6 +4,7 @@ extends Node3D
 
 const Sea := preload("res://src/world/sea.gd")
 const SeaSound := preload("res://src/view/sea_sound.gd")
+const Rods := preload("res://src/view/rods.gd")
 const Docks := preload("res://src/world/docks.gd")
 const Mats := preload("res://src/view/materials.gd")
 const Cost := preload("res://src/core/cost.gd")
@@ -141,6 +142,12 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 			var s: Vector3 = x[0]
 			_box(deck, "planks", Vector3(s.x, 0.09, s.z), (x[1] as Vector3) + Vector3.UP * (s.y * 0.5 - 0.045), Color(1.25, 1.1, 0.9))
 			_box(deck, "concrete", s - Vector3(0.12, 0.1, 0.12), (x[1] as Vector3) - Vector3.UP * 0.05, Color(0.55, 0.55, 0.52))
+		for x: Array in [["dock_pump", d.pump], ["bait_stand", d.stall]]:
+			var n := posmod(int(d.mid.x) + int(d.mid.z), Rods.Kit.count("fishing", x[0]))
+			var m := Rods.Kit.node("fishing", x[0], n, {}, true, Vector2(9, 24), 120.0)
+			m.position = x[1]
+			m.rotation.y = PI          # one stands on the side toward -z
+			deck.add_child(m)
 		var long := float(d.row.gangway)
 		var way := Node3D.new()
 		_box(way, "planks", Vector3(long, 0.08, 1.42), Vector3(-long * 0.5, -0.04, 0), Color(1.1, 1.0, 0.85))

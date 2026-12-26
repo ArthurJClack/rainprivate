@@ -33,6 +33,9 @@ void vertex() {
 	look = UV2.y > 7.5 || stripe > 0.5 ? 4.0 : (even > 0.5 ? 0.0 : UV2.y);
 	half_w = UV2.x;
 	built = COLOR.rgb;
+	if (stripe > 0.5) {                // paint lies a finger over the road: too little to tell them apart from afar, so it goes
+		VERTEX.y -= smoothstep(170.0, 185.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) * 0.4;
+	}
 	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + world_offset;
 }

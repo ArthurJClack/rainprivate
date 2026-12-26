@@ -2,6 +2,7 @@ extends Node3D
 ## The water of src/world/hoses.gd: drops along the way it takes, mist where it lands, the hose on the street and the hiss.
 ## Child of the floating origin; one MultiMesh for all of it.
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Origin := preload("res://src/world/origin.gd")
 const Hoses := preload("res://src/world/hoses.gd")
 const Fleet := preload("res://src/view/fleet.gd")
@@ -85,6 +86,7 @@ func _many(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = mesh is QuadMesh
 	mm.mesh = mesh
+	mm.custom_aabb = EVERYWHERE
 	mm.instance_count = n
 	mm.visible_instance_count = 0
 	var i := MultiMeshInstance3D.new()

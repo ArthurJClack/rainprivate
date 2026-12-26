@@ -68,6 +68,7 @@
 	"lights": {"key": ["L"], "pad": [12]},
 	"signal_left": {"key": ["Z"], "pad": [13]},
 	"signal_right": {"key": ["C"], "pad": [14]},
+	"overboard": {"key": ["X"], "with": {"car": 2, "seat": 2}},
 	"hazards": {"key": ["X"], "with": {"car": 14}},
 	"window": {"key": ["B"], "with": {"car": 13, "seat": 13}},
 	"engine": {"key": ["Y"], "pad": [1]},

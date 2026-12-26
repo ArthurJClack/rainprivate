@@ -5,6 +5,7 @@ extends "res://src/world/cell_source.gd"
 const Cells := preload("res://src/world/cells.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Mats := preload("res://src/view/materials.gd")
+const Fewer := preload("res://src/world/fewer_draws.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const STEP := 4.0
 
@@ -30,7 +31,7 @@ func build(coord: Vector2i, detail: int) -> Variant:
 	if d == null:
 		return null
 	var made: Array = []
-	for p: Dictionary in d.parts:
+	for p: Dictionary in (Fewer.full(d.parts) if detail == FULL else Fewer.low(d.parts)):
 		var mesh := Merge.mesh_of(p)
 		for i in mesh.get_surface_count():
 			mesh.surface_set_material(i, Mats.named(mesh.surface_get_name(i)))
@@ -42,7 +43,8 @@ func build(coord: Vector2i, detail: int) -> Variant:
 			mm.mesh = mesh
 			mm.instance_count = multi.size() / 12
 			mm.buffer = multi
-		made.append([mesh, mm, float(p.reach), float(p.margin), float(p.get("begin", 0.0))])
+		made.append([mesh, mm, float(p.reach), float(p.margin), float(p.get("begin", 0.0)), detail == FULL and not p.has("flat")])
+	d.parts = []                       # the pictures have them now
 	return {"data": d, "parts": made, "coord": coord, "ground": _ground_shape(d), "solid": _solid_shape(d)}
 
 
@@ -90,7 +92,7 @@ func place(built: Variant, detail: int) -> Node3D:
 		g.visibility_range_end = p[2]
 		g.visibility_range_end_margin = p[3]
 		g.visibility_range_begin = p[4]
-		if detail != FULL:
+		if not p[5]:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(g)
 	if detail == FULL:

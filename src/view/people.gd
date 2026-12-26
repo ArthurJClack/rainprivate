@@ -38,6 +38,7 @@ var fleet: Fleet = null            # the cars, for whoever sits in one
 var first := {}                    # what else our own body has to know in first person: {first, eye, scoped}
 var crowd := Crowd.new()
 var dogs := Dogs.new()
+var rods: Dictionary = {}          # peer -> their line, for those who fish: src/view/fishing_view.gd
 var shown: Dictionary:              # person id -> Person, those near enough to be one
 	get: return crowd.near
 var _at: Dictionary = {}           # person id -> [where, yaw, the boat that is on or null], smoothed
@@ -84,6 +85,7 @@ func update(delta: float) -> void:
 		dogs.note(my_id, look.at, me.velocity.length() if me.mode != Body.Mode.RIDE else 0.0, look.raised)
 		if dogs.pets(my_id):
 			_pets(look)
+		_fishes(look, Net.my_peer())
 		crowd.show_one(my_id, look, _outfit, true)
 		if glass != null and own() != null and own().glass == null:
 			own().glass = glass
@@ -288,12 +290,22 @@ func _other(id: int, tick: float, delta: float) -> void:
 		look.mark = marks[id]
 	if shown.has(id) and mode != Body.Mode.RIDE:
 		dogs.note(id, at, (look.vel as Vector3).length(), look.raised)
+	if not rods.is_empty() and not Players.is_city(id):
+		_fishes(look, Players.peer_of(id))
 	if dogs.pets(id):
 		_pets(look)
 	crowd.show_one(id, look, _outfit)
 	if x[4] & Players.WITH_DOG != 0 and shown.has(id):
 		var n: Person = shown[id]
 		dogs.show_one(id, at, yaw, look.vel, n.position + n.basis * n.hand_at(0), delta)
+
+
+## Both hands on a rod, not on a wheel.
+func _fishes(look: Dictionary, peer: int) -> void:
+	if rods.has(peer):
+		look.rod = rods[peer]
+		if look.has("wheel"):
+			look.wheel = {}
 
 
 ## Down to the dog, a hand on its back.

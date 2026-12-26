@@ -3,6 +3,7 @@ extends Node3D
 ## from the exhaust, steam from under a wrecked hood, sparks. Reads the cars near by (src/view/fleet.gd `near`), changes
 ## nothing. Child of the floating origin, so what lies here moves along when it shifts. docs/systems/cars.md
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Origin := preload("res://src/world/origin.gd")
 const Fleet := preload("res://src/view/fleet.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -69,6 +70,7 @@ func _field(m: MultiMesh, mesh: Mesh, n: int, mat: Material) -> void:
 	m.use_colors = true
 	m.use_custom_data = true
 	m.mesh = mesh
+	m.custom_aabb = EVERYWHERE
 	m.instance_count = n
 	m.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	var i := MultiMeshInstance3D.new()

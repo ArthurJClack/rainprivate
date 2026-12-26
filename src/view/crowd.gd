@@ -8,6 +8,7 @@ extends Node3D
 ## phase goes along both ways.
 ## Every frame: begin(), show_one() for everyone there is, finish().
 
+const EVERYWHERE := AABB(Vector3.ONE * -20000.0, Vector3.ONE * 40000.0)      # for MultiMeshes: or the engine works out their box anew each time one moves
 const Person := preload("res://src/view/person.gd")
 const Mesh_ := preload("res://src/view/person_mesh.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_many.use_custom_data = true
 	_many.use_colors = true            # without them the mesh's own colors come out as 0
 	_many.mesh = Mesh_.build_far()
+	_many.custom_aabb = EVERYWHERE
 	_many.instance_count = ROOM
 	_many.visible_instance_count = 0
 	_many.custom_aabb = AABB(Vector3(-3500, -300, -3500), Vector3(7000, 600, 7000))

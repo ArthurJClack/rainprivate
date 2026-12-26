@@ -40,7 +40,7 @@ const CHOICES := {"video/textures": ["low", "high"], "driving/handling": ["arcad
 const KEYS := [["forward", "WALK FORWARD"], ["back", "WALK BACK"], ["left", "WALK LEFT"], ["right", "WALK RIGHT"], ["sprint", "RUN"], ["walk", "WALK SLOWLY"], ["jump", "JUMP, CLIMB"], ["crouch", "CROUCH"], ["prone", "LIE DOWN"], ["cover", "COVER"], ["use", "USE, TALK"],
 	["enter", "GET IN, GET OUT"], ["fire", "SHOOT, HIT"], ["aim", "AIM"], ["reload", "RELOAD"], ["drop", "DROP, PUT DOWN"], ["holster", "GUN AWAY"], ["wheel", "GUN WHEEL"], ["shoulder", "OTHER SHOULDER"], ["view", "FIRST PERSON"], ["sling", "BAG ON THE BACK"], ["mask", "MASK"], ["outer", "JACKET, WARDROBE"],
 	["focus", "FOCUS"], ["phone", "PHONE"], ["map", "MAP"], ["hud", "HUD"], ["throttle", "GAS"], ["brake", "BRAKE"], ["steer_left", "STEER LEFT"], ["steer_right", "STEER RIGHT"], ["handbrake", "HANDBRAKE"], ["gear_up", "GEAR UP"], ["gear_down", "GEAR DOWN"], ["clutch", "CLUTCH"], ["horn", "HORN"],
-	["lights", "LIGHTS"], ["signal_left", "SIGNAL LEFT"], ["signal_right", "SIGNAL RIGHT"], ["hazards", "HAZARDS"], ["window", "WINDOW"], ["unhitch", "HITCH, UNHITCH"], ["radio", "RADIO"], ["engine", "ENGINE"], ["siren", "SIREN"], ["look_back", "LOOK BACK"]]
+	["lights", "LIGHTS"], ["signal_left", "SIGNAL LEFT"], ["signal_right", "SIGNAL RIGHT"], ["hazards", "HAZARDS"], ["window", "WINDOW"], ["unhitch", "HITCH, UNHITCH"], ["overboard", "BOX OVERBOARD"], ["radio", "RADIO"], ["engine", "ENGINE"], ["siren", "SIREN"], ["look_back", "LOOK BACK"]]
 
 
 static func has(page: String) -> bool:

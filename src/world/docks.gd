@@ -4,6 +4,9 @@ extends Node
 
 const Sea := preload("res://src/world/sea.gd")
 const Origin := preload("res://src/world/origin.gd")
+const Berths := preload("res://src/vehicles/boat/berths.gd")
+const STALL := Vector3(1.5, 0.95, 0.5)
+const PUMP := Vector3(0.62, 1.5, 0.42)      # m, the gas pump
 const QUAY := 3.74
 const DEEP := 0.5                  # m of the float
 const EDGE := -240.75              # x where a gangway starts
@@ -16,6 +19,8 @@ class Dock:
 	var y := 0.0                   # its top
 	var lean := Vector2.ZERO       # radians about x and z
 	var boxes: Array = []          # [size, place], of the deck: for the view too
+	var pump := Vector3.INF        # on the deck, where the gas pump stands
+	var stall := Vector3.INF       # and the counter with rods and bait
 
 var world: Origin
 var list: Array[Dock] = []
@@ -31,7 +36,11 @@ func setup(p_world: Origin, rows: Array) -> void:
 		d.boxes = [[Vector3(long, DEEP, float(r.wide)), Vector3(0, -DEEP * 0.5, 0)]]
 		for f: Array in r.fingers:
 			d.boxes.append([Vector3(1.6, DEEP, float(f[1])), Vector3(float(f[0]) - d.mid.x, -DEEP * 0.5, float(r.wide) * 0.5 + float(f[1]) * 0.5)])
-		d.deck = _body(d.boxes)
+		var p: Dictionary = Berths.pumps([r])[0]
+		d.pump = Vector3(float(p.x) - d.mid.x, 0.0, float(p.z) + Berths.PUMP_OFF - d.mid.z)
+		var c: Dictionary = Berths.stalls([r])[0]
+		d.stall = Vector3(float(c.x) - d.mid.x, 0.0, float(c.z) + Berths.PUMP_OFF - d.mid.z)
+		d.deck = _body(d.boxes + [[PUMP, d.pump + Vector3.UP * PUMP.y * 0.5], [STALL, d.stall + Vector3.UP * STALL.y * 0.5]])
 		d.gangway = _body([[Vector3(float(r.gangway), 0.12, 1.5), Vector3(-float(r.gangway) * 0.5, -0.06, 0)],
 			[Vector3(float(r.gangway), 1.0, 0.06), Vector3(-float(r.gangway) * 0.5, 0.5, 0.75)], [Vector3(float(r.gangway), 1.0, 0.06), Vector3(-float(r.gangway) * 0.5, 0.5, -0.75)]])
 		list.append(d)

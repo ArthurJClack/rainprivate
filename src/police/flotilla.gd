@@ -30,11 +30,17 @@ const REACH := 9.5                 # m between two boats that lie side by side, 
 const HANDS := 6.5                 # m from which a swimmer is fished out
 const SHORE := 60.0                # m they keep when somebody has gone ashore
 const SHOOTS := 62.0               # m
+const SPLASH := [170.0, 85.0]      # m from which they see something go overboard, by day and in the dark
+const HOOK := 6.0                  # m from which a case in the water is fished out
+const HOOK_FOR := 2.2              # s that takes
 
 var police: Node = null
 var water: Afloat = null           # src/traffic/afloat.gd
+var fishing: Node = null           # src/world/fishing.gd
 var docks: Array = []              # places.json
 var said: Dictionary = {}          # for tests: what was called over the water -> how often
+var _boxes: Dictionary = {}        # unit -> what they saw go into the water, or found there: ids of loads
+var _hook: Dictionary = {}         # unit -> [s at the one they are after, s with the hook on it]
 var _next: Dictionary = {}         # unit -> [s of its next shot, shots left in this burst]
 var _last: Dictionary = {}         # "car what" -> s, police.now()
 var _bumped: Dictionary = {}       # peer -> s, police.now()
@@ -50,7 +56,14 @@ func setup(p_police: Node, p_water: Afloat) -> void:
 func leave() -> void:
 	police = null
 	water = null
+	fishing = null
 	_next.clear()
+	_boxes.clear()
+	_hook.clear()
+
+
+func watch(loads: Loads) -> void:
+	loads.overboard.dumped.connect(_dumped)
 
 
 static func sails(b: Body, cars: Cars) -> bool:
@@ -173,6 +186,8 @@ func _head(u: RefCounted, to: Vector3, speed: float, reach: float = 16.0) -> voi
 # ----------------------------------------------------------------------------------------------------------- the rounds
 func _round(u: RefCounted) -> void:
 	var h: Skipper = u.helm
+	if _fishes(u):
+		return
 	if u.ask > 0.0:
 		return
 	u.ask = 1.0
@@ -232,6 +247,8 @@ func look(u: RefCounted, peer: int, b: Body, d: float) -> void:
 		why = "look"
 	elif d < 40.0 and police.identity != null and police.identity.strange.has(peer) and dice.randf() < 0.12:
 		why = "mask"
+	elif d < 45.0 and fishing != null and fishing.over(peer) and dice.randf() < 0.12:
+		why = "catch"
 	elif d < 70.0 and v > 1.0 and dice.randf() < float(a.check):
 		why = "check"
 	if why != "":
@@ -303,6 +320,87 @@ func _pull(u: RefCounted, dt: float) -> void:
 		st._goes_on(u, s, u.crew[0], b, r)
 
 
+# --------------------------------------------------------------------------------------------- what goes over the side
+## Somebody throws a case into the sea. Whoever of them sees it knows what that means, and wants it.
+func _dumped(l: Loads.Load, r: Cars.Row, peer: int) -> void:
+	if police == null or not at_sea(r.at):
+		return
+	var at: Vector3 = police.loads.place(l)
+	var dark: bool = police.minds.weather != null and police.minds.weather.dark
+	for u: RefCounted in police.units:
+		if not u.force.afloat() or u.row == null or not u.row.npc or u.row.at.distance_to(at) > float(SPLASH[1 if dark else 0]):
+			continue
+		var skip: Array[RID] = []
+		for o: Cars.Row in [u.row, r]:
+			if o.car != null:
+				skip.append(o.car.get_rid())
+		if not police.combat._wall(u.row.at + Vector3.UP * 2.6, r.at + Vector3.UP * 1.2, skip).is_empty():
+			continue
+		(_boxes.get_or_add(u, []) as Array).append(l.id)
+		var deed := ""
+		if Loads.rows.has(l.goods):
+			deed = String(Loads.rows[l.goods].deed)
+		else:
+			deed = String(Loads.Bags.worst(l.rec.stacks).get("deed", ""))
+		if deed == "":                 # somebody's laundry
+			continue
+		hail(u, "dumped", 12.0)
+		var c: Book.Case = police._witness(u.force, deed, Players.id_of(peer), police.players.bodies[peer], r.at, 0, 0.8)
+		if u.case == null:
+			if u.stop != null:
+				police.stops.over(u)
+			police._assign(u, c)
+
+
+## A case in the water that they know of or come across: over there, and up with it. true: that is what they do now.
+func _fishes(u: RefCounted, far: float = INF) -> bool:
+	if police.loads == null or u.row.car == null:
+		return false
+	var list: Array = _boxes.get_or_add(u, [])
+	if list.is_empty() and u.ask <= 0.0:                 # nobody needs to have seen who that was
+		for l: Loads.Load in police.loads.all.values():
+			if _adrift_box(l) and (police.loads.place(l) as Vector3).distance_to(u.row.at) < 55.0:
+				list.append(l.id)
+	var best: Loads.Load = null
+	var least := far
+	for id: int in list.duplicate():
+		var l: Loads.Load = police.loads.all.get(id)
+		if l == null or int(l.rec.car) != 0:
+			list.erase(id)
+			continue
+		if not _adrift_box(l):         # under a wave for a moment
+			continue
+		var d: float = (police.loads.place(l) as Vector3).distance_to(u.row.at)
+		if d < least:
+			least = d
+			best = l
+	if best == null:
+		_hook.erase(u)
+		return false
+	var n: Array = _hook.get_or_add(u, [0.0, 0.0])
+	n[0] = float(n[0]) + 1.0 / Clock.TICK_HZ
+	if float(n[0]) > 60.0:             # it got away under a pier, or somewhere like that
+		list.erase(best.id)
+		_hook.erase(u)
+		return true
+	var at: Vector3 = police.loads.place(best) * Vector3(1, 0, 1)
+	if least > HOOK:
+		_head(u, at, clampf(sqrt(maxf(least - 4.0, 0.0) * 1.6), 1.3, float(Models.row(u.row.model).boat.top)), 3.0)
+		return true
+	_still(u)
+	n[1] = float(n[1]) + 1.0 / Clock.TICK_HZ
+	if float(n[1]) >= HOOK_FOR:
+		hail(u, "fished", 20.0)
+		list.erase(best.id)
+		_hook.erase(u)
+		police.loads.destroy(best, "seized")
+	return true
+
+
+func _adrift_box(l: Loads.Load) -> bool:
+	return int(l.rec.car) == 0 and not Loads.hidden(l) and not police.loads._hands.values().has(l.n) and police.loads.overboard.wet(l.n) and at_sea(police.loads.place(l))
+
+
 # ----------------------------------------------------------------------------------------------------------- a chase
 ## Whoever of a case they have in sight or on the screen: [person, body], the closest.
 func _nearest(u: RefCounted) -> Array:
@@ -328,6 +426,8 @@ func _after(u: RefCounted, dt: float) -> void:
 	var h: Skipper = u.helm
 	var top := float(Models.row(u.row.model).boat.top)
 	var who := _nearest(u)
+	if c.level < 3 and _fishes(u, 90.0 if not who.is_empty() else INF):      # evidence first: that is a head start for somebody
+		return
 	if c.here < 0.0 and u.row.at.distance_to(c.last) < 80.0:
 		c.here = police.now()
 	if who.is_empty():

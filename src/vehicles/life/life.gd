@@ -21,6 +21,8 @@ const Gear := preload("res://src/vehicles/security/gear.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Bags := preload("res://src/items/bags.gd")
+const Sea := preload("res://src/world/sea.gd")
+const Berths := preload("res://src/vehicles/boat/berths.gd")
 const EVERY := 6                   # ticks
 const SITE := 45.0                 # m round a station within which it is looked at
 const DESK := 1.7                  # m to a counter
@@ -69,7 +71,10 @@ var _state: Dictionary = {}        # part of the save: {pockets: {}, owed: {}}, 
 func setup(p_cars: Cars, p_players: Players) -> void:
 	cars = p_cars
 	players = p_players
-	sites = players.spots.data.get("service", [])
+	sites = (players.spots.data.get("service", []) as Array).duplicate()
+	for p: Dictionary in Berths.pumps(players.spots.data.get("docks", [])):      # and the ones for boats, at the docks
+		p.y = Sea.level + float(p.high)
+		sites.append({"kind": "dock", "brand": "FUEL DOCK", "x0": float(p.x) - 1.0, "x1": float(p.x) + 1.0, "z0": float(p.z) - 1.0, "z1": float(p.z) + 1.0, "pumps": [p]})
 
 
 func _ready() -> void:
@@ -376,7 +381,7 @@ func _at_site(at: Vector3) -> Dictionary:
 		var s: Dictionary = sites[i]
 		if at.x < float(s.x0) - 2.0 or at.x > float(s.x1) + 2.0 or at.z < float(s.z0) - 2.0 or at.z > float(s.z1) + 2.0:
 			continue
-		if s.kind == "gas":
+		if s.kind == "gas" or s.kind == "dock":
 			for k in (s.pumps as Array).size():
 				var p := _vec(s.pumps[k])
 				if Vector2(p.x - at.x, p.z - at.z).length() > 1.15:
@@ -388,7 +393,7 @@ func _at_site(at: Vector3) -> Dictionary:
 				elif not mine.is_empty():
 					out.text = "PAY $%d" % ceili(float(mine.sum))
 				else:
-					var r := thirsty(p)
+					var r := thirsty(p, s.kind == "dock")
 					if r == null:
 						continue
 					out.car = r.id
@@ -427,12 +432,14 @@ static func _vec(d: Dictionary) -> Vector3:
 
 
 ## The car the hose reaches.
-func thirsty(p: Vector3) -> Cars.Row:
+func thirsty(p: Vector3, afloat: bool = false) -> Cars.Row:
 	var best: Cars.Row = null
-	var least := float(Table.of("fuel").near)
+	var least := float(Table.of("fuel").dock if afloat else Table.of("fuel").near)
 	for r: Cars.Row in cars.near_:
-		if r.trip != null or r.npc or r.vel.length() > 0.4 or Models.pedal(r.model) or Table.electric(r.model):
+		if r.trip != null or r.npc or r.vel.length() > 0.4 or Models.pedal(r.model) or Table.electric(r.model) or Models.boat(r.model) != afloat:
 			continue
+		if afloat and (float(Models.row(r.model).boat.hp) <= 0.0 or r.car != null and r.car.fuel_l > r.car.fuel_tank - 0.5):
+			continue                   # the hose is long: the next one, if this one is full
 		var d := r.at.distance_to(p)
 		if d < least:
 			least = d
@@ -671,7 +678,7 @@ func _pump(peer: int, site: int, k: int, id: int) -> void:
 
 
 func _sum(peer: int) -> float:
-	return Table.dollars(float(hoses[peer].l)) if hoses.has(peer) else 0.0
+	return Table.dollars(float(hoses[peer].l)) * (float(Table.of("fuel").marina) if sites[int(hoses[peer].site)].kind == "dock" else 1.0) if hoses.has(peer) else 0.0
 
 
 ## Host: pays for what is on the pump. false: that was too much for them.
@@ -1150,6 +1157,9 @@ func _tick(_dt: float) -> void:
 		if r.car != null and cars.ours(r) and (not r.car.asleep or r.car.driven):
 			_wear(r, dt)
 	_low(dt)
+	for s: Dictionary in sites:        # those go up and down with the tide
+		if s.kind == "dock":
+			s.pumps[0].y = Sea.level + float(s.pumps[0].high)
 	if Net.is_host() and _state.has("pockets"):
 		_run_pumps(dt)
 		_run_cables(dt)
@@ -1310,4 +1320,4 @@ func marks(me: Body) -> Array:
 	var r := cars.mine()
 	if r == null or r.car == null or Models.pedal(r.model) or share(r) > 0.3 or me == null:
 		return []
-	return sites.filter(func(s: Dictionary) -> bool: return s.kind == ("charge" if Table.electric(r.model) else "gas"))
+	return sites.filter(func(s: Dictionary) -> bool: return s.kind == ("charge" if Table.electric(r.model) else "dock" if Models.boat(r.model) else "gas"))

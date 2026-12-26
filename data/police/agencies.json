@@ -176,6 +176,7 @@
 			"check": 0.004,
 			"ticket": {
 				"wake": 110,
+				"catch": 140,
 				"lights": 60,
 				"no_plate": 90
 			}

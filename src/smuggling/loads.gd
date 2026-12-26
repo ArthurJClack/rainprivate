@@ -13,6 +13,7 @@ const Models := preload("res://src/vehicles/models.gd")
 const Ids := preload("res://src/core/ids.gd")
 const Cells := preload("res://src/world/cells.gd")
 const Bags := preload("res://src/items/bags.gd")
+const Overboard := preload("res://src/smuggling/overboard.gd")
 const Persist := preload("res://src/core/persist.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/goods.json"
@@ -42,6 +43,7 @@ var props: Props
 var cars: Cars
 var bags: Bags = null
 var left: Persist = null
+var overboard := Overboard.new()
 var all: Dictionary = {}           # host: id -> Load
 var manifest: Dictionary = {}      # car -> [[goods, cond], ...], on every machine
 var bodies: Dictionary = {}        # car -> how many dead lie in there, on every machine: src/actors/haul.gd, and
@@ -84,6 +86,8 @@ func setup(p_players: Players, p_props: Props, p_cars: Cars) -> void:
 
 func _ready() -> void:
 	add_child(bags)
+	overboard.loads = self
+	add_child(overboard)
 	props.ties.room = _room_to
 	cars.towing.full = func(car: int) -> bool: return props.ties.any(car) or manifest.has(car) and in_the_open((cars.rows[car] as Cars.Row).model)
 	props.ties.changed.connect(func(car: int) -> void: _weigh(cars.rows.get(car)))
@@ -595,6 +599,8 @@ func _tick(dt: float) -> void:
 				destroy(l, "gone")
 			elif car == 0 and not hidden(l) and props.broken(l.n):
 				destroy(l, "broken")       # in the bay
+			elif car == 0 and not hidden(l):
+				overboard.soak(l)
 		if Clock.tick_count % 300 == 7:
 			_sweep()
 	Cost.end(&"smuggling", t0)

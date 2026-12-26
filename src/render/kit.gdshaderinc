@@ -14,7 +14,17 @@ global uniform float wetness;
 varying flat vec2 info;
 varying vec3 wp;
 
+#ifdef BENDS
+uniform float bow = 0.0;                                  // m the tip is off, toward -z
+uniform float long_ = 2.3;
+#endif
+
 void vertex() {
+#ifdef BENDS
+	float along = max(VERTEX.y, 0.0) / long_;
+	VERTEX.z -= bow * along * along;
+	VERTEX.y -= abs(bow) * 0.28 * along * along;
+#endif
 	info = UV2;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
