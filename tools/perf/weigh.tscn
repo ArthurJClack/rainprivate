@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tools/perf/weigh.gd" id="1"]
 
-[node name="Places" type="Node"]
+[node name="Weigh" type="Node"]
 script = ExtResource("1")

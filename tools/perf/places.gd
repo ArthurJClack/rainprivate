@@ -12,7 +12,7 @@ const Plan := preload("res://src/interiors/plan.gd")
 ## [name, kind of place, which one, from the front door along x and z; positive z = out on the street]
 const PLACES := [["street", "grocer", 1, 0.0, 6.0], ["street2", "books", 0, 0.0, 7.0], ["grocer", "grocer", 1, 0.0, -1.2], ["books", "books", 0, 0.0, -1.2], ["bar", "bar", 0, 0.0, -1.2], ["home", "home", 3, 0.0, -1.2]]
 const OUTSIDE := {"houses": Vector3(909, 34.3, 60), "northgate": Vector3(182, 11.4, -2700), "woods": Vector3(416.6, 39.2, 100), "mill": Vector3(-57, 5.4, -1010)}
-var _blind := String(get_script().resource_path).ends_with("weigh.gd")
+var _blind := String(get_script().resource_path).ends_with("count.gd")
 const TURN := 6.0                  # s for once around
 
 
