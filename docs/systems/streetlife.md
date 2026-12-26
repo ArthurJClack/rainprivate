@@ -61,3 +61,6 @@ long they are, and how fast a driver takes one. `Humps.mark()` picks the places 
 
 Traffic slows down for them (`Ways.Piece.humps`), with its lights on it hardly does. It drives along a flat line, so the view
 (`fleet.gd`, `_feel`) lifts and tilts every car within 70 m by what is under its four corners: humps, swells and potholes. Test: `humps`.
+
+Round a street tree lies an iron grate with earth in the middle: a flat box whose UV2.y is -8, drawn by `src/render/painted.gdshader`. Nothing bumps
+into it. Bark is drawn by `src/render/foliage.gdshader` (`bark()`): brown trunks get furrows and moss, pale ones the marks of a birch.

@@ -198,8 +198,8 @@ void fragment() {
 		spec = mix(spec, 0.42, wet);
 	}
 	float white = snowed(wp, way.y);
-	ALBEDO = mix(c, SNOW, white);
+	ALBEDO = mix(c, snow_at(wp, d), white);
 	ROUGHNESS = mix(rough, 0.9, white);
 	SPECULAR = spec;
-	NORMAL = bumped(NORMAL, slope * (1.0 - white), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, mix(slope, snow_slope(wp, d) * 0.7, white), VERTEX, UV, 1.0);
 }
