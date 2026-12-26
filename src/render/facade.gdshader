@@ -5,7 +5,13 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
 #include "res://src/render/materials.gdshaderinc"
+#include "res://src/render/drops.gdshaderinc"
+#include "res://src/render/rain_glass.gdshaderinc"
 #include "res://src/render/window_rooms.gdshaderinc"
+
+global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
+varying flat vec3 way;
 
 // [m between windows, floor height, half width, half height], in the order of data/building_styles.json `_windows`
 const vec4 LAYOUTS[8] = {vec4(2.7, 3.0, 0.52, 0.68), vec4(2.4, 3.4, 0.5, 0.9), vec4(4.0, 4.0, 1.55, 1.2), vec4(2.6, 3.5, 0.85, 0.95),
@@ -26,6 +32,7 @@ void vertex() {
 	look = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	out_of_wall = NORMAL;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 // Is somebody in there with the light on? 0 .. 1 in x; y: how white the light is; z: 1 = just a television.
@@ -51,8 +58,17 @@ vec3 behind(vec2 flat_, vec2 room, float seed, bool office) {
 	return vec3(max(on, early), step(0.90, fract(b * 13.0)), on * step(room.x, 0.5) * step(0.84, fract(b * 29.0)));
 }
 
+// Rain on a window. xyz: rain_on_glass(); w: from across the street it is only a pane that swims.
+vec4 rain_here(vec2 on, float d, float t) {
+	if (wetness < 0.03 || d > 60.0) {
+		return vec4(0.0);
+	}
+	vec3 o = d < 12.0 ? rain_on_glass(on * 0.8, wetness, air.w, t, d * 0.8 + 1.0) * vec3(1.0, 1.0, fade(d, 6.0, 12.0)) : vec3(0.0);
+	return vec4(o, (vnoise(vec2(on.x * 31.0, on.y * 3.0 + t * 0.35 * air.w)) - 0.5) * wetness * fade(d, 30.0, 60.0));
+}
+
 // Everything behind the glass at f (m from the middle of the window) of window id, half_ = half its size. Color and light go to c and emit.
-void through(vec2 f, vec2 id, vec2 pitch, vec2 half_, float px, float d, vec3 tint, out vec3 c, out vec3 emit) {
+void through(vec2 f, vec2 id, vec2 pitch, vec2 half_, float px, float d, vec3 tint, vec4 drop, out vec3 c, out vec3 emit) {
 	float kind = mod(inhabited, 32.0);
 	float count = kind > 30.5 ? 0.0 : floor(inhabited / 32.0);
 	bool known = count > 0.5;
@@ -64,6 +80,8 @@ void through(vec2 f, vec2 id, vec2 pitch, vec2 half_, float px, float d, vec3 ti
 	vec3 n = normalize(out_of_wall);
 	vec3 dir = normalize(look);
 	vec3 in_dir = vec3(dir.x * n.z - dir.z * n.x, dir.y, max(-dot(dir, n), 0.02));
+	in_dir = normalize(in_dir + vec3(drop.w * 0.10 - drop.x * drop.z * 1.1, -drop.y * drop.z * 1.1, 0.0));      // every drop is a lens
+	in_dir.z = max(in_dir.z, 0.02);
 	vec4 seen = look_in(s.set, s.pick, s.mirrored, at, in_dir, size, px, d);
 
 	vec4 shine = room_shine[s.set];
@@ -163,6 +181,8 @@ void fragment() {
 		c = mix(c, vec3(much), 0.35 * (1.0 - smoothstep(0.03, 0.12, much))) * max(1.0, mix(1.0, least / max(much, 0.004), 0.75));
 	}
 
+	float pane_ = 0.0;                    // how much of this is glass
+	vec4 drop = vec4(0.0);                // the rain on it
 	if (windows && code < 0.9) {
 		// The city's buildings: a layout per style, frames with mullions, glass set back in the wall.
 		int which = clamp(int(round(code * 32.0)) - 1, 0, 7);
@@ -193,10 +213,12 @@ void fragment() {
 		float shade = smoothstep(0.0, 0.22, L.w - f.y);
 		rough = mix(rough, 0.07, glass);
 		spec = mix(spec, 0.62, glass);
+		pane_ = glass;
 		if (glass > 0.001) {
 			vec3 pane;
 			vec3 light;
-			through(f, id, L.xy, L.zw, px, d, which == 5 ? 0.35 + COLOR.rgb * 1.6 : vec3(1.0), pane, light);
+			drop = rain_here(UV, d, TIME);
+			through(f, id, L.xy, L.zw, px, d, which == 5 ? 0.35 + COLOR.rgb * 1.6 : vec3(1.0), drop, pane, light);
 			c = mix(c, pane * (0.4 + 0.6 * shade), glass);
 			emit = light * glass * (0.55 + 0.45 * shade);
 		}
@@ -216,10 +238,12 @@ void fragment() {
 			flat_glass = frame;
 			if (glass > 0.5) {
 				vec3 light;
-				through(f, id, pitch, half_size, max(fwidth(UV.x), 0.004), d, vec3(1.0), c, light);
+				drop = rain_here(UV, d, TIME);
+				through(f, id, pitch, half_size, max(fwidth(UV.x), 0.004), d, vec3(1.0), drop, c, light);
 				emit = light;
 				rough = 0.08;
 				spec = 0.6;
+				pane_ = 1.0;
 			}
 		} else if (id.y < 0.5) {
 			// a door now and then on the ground floor
@@ -247,13 +271,38 @@ void fragment() {
 		spec = mix(spec, 0.5, cap);
 		flat_glass = max(flat_glass, cap);
 	}
+	// Rain on the wall: most on the side the wind blows at, and splashed up from the ground. Brick, wood and concrete drink it and
+	// go dark, sheet metal and trim let it run.
+	vec2 run_slope = vec2(0.0);
+	if (wetness > 0.03 && style < 5.5) {
+		float wind = length(air.xy);
+		float hit = 0.42 + 0.5 * smoothstep(-0.2, 0.7, -dot(way.xz, air.xy) / max(wind, 0.5)) * smoothstep(1.0, 7.0, wind);
+		float foot = 1.0 - smoothstep(0.15, 0.75, UV.y + (vnoise(vec2(UV.x * 5.0, 3.0)) - 0.5) * 0.5);
+		vec2 water = running(p, TIME, air.w * fade(d, 10.0, 30.0));
+		float open = open_sky(wp + way * 1.3, CAMERA_POSITION_WORLD, air.xy);
+		float wet = wetness * max(smoothstep(0.75 - hit, 1.15 - hit, water.x + 0.25 * wetness), foot) * mix(0.25, 1.0, open);
+		float hard = max(flat_glass, float(style > 2.5 && style < 3.5));
+		c *= 1.0 - wet * mix(0.40, 0.10, hard) * (1.0 - pane_);
+		rough = mix(rough, mix(0.58, 0.24, hard), wet * (1.0 - pane_));
+		spec = mix(spec, 0.40, wet * (1.0 - pane_));
+		float bead_ = water.y * hit * open * (1.0 - pane_);
+		rough = mix(rough, 0.12, bead_);
+		run_slope = vec2(0.0, 0.35) * bead_;
+	}
+	// rain on the glass
+	if (pane_ > 0.01 && wetness > 0.03 && d < 60.0) {
+		vec3 o = drop.xyz;
+		run_slope = mix(vec2(drop.w * 0.16, 0.0), o.xy * 0.7, o.z) * pane_;
+		c = mix(c, c * 0.6 + vec3(0.012), o.z * pane_);
+		emit *= 1.0 + (0.7 * o.y - 0.35 * dot(o.xy, o.xy)) * o.z + drop.w * 0.30;
+	}
 	float white = snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * (1.0 - step(0.001, emit.r));
 	c = mix(c, snow_at(wp, d), white);
 	ALBEDO = c;
 	ROUGHNESS = mix(rough, 0.85, white);
 	SPECULAR = spec;
 	AO = mix(m.ao, 1.0, flat_glass);
-	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass), VERTEX, UV, 1.0);
+	NORMAL = bumped(NORMAL, m.bump * (1.0 - flat_glass) + run_slope * (1.0 - white), VERTEX, UV, 1.0);
 	// At night the whole city shines back from the clouds, warm and from everywhere: red brick has nothing blue to show the sky.
 	float gray = dot(c, vec3(0.3, 0.6, 0.1));
 	EMISSION = emit + (mix(c, vec3(gray), 0.35) + 0.012) * vec3(0.52, 0.42, 0.36) * night * (1.0 - flat_glass) * (0.75 + 0.25 * exp(-max(UV.y, 0.0) * 0.12));

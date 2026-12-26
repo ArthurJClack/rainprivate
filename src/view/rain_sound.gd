@@ -1,10 +1,10 @@
 extends Node
-## Rain in the open, rain on a roof, and wind: three loops made at start-up, no recordings yet.
+## Rain in the open, on grass and leaves, on a roof, on the sheet metal over our heads, and wind: five loops made at start-up, no recordings yet.
 
 const RATE := 22050
-const LOOPS := {"rain": 3.7, "roof": 4.3, "wind": 11.0}
+const LOOPS := {"rain": 3.7, "roof": 4.3, "wind": 11.0, "soft": 4.1, "car": 5.3}
 
-var levels := {"rain": 0.0, "roof": 0.0, "wind": 0.0}      # 0 .. 1, as heard
+var levels := {"rain": 0.0, "roof": 0.0, "wind": 0.0, "soft": 0.0, "car": 0.0}      # 0 .. 1, as heard
 var _players: Dictionary = {}
 var _out: Dictionary = {}
 var _task := -1
@@ -27,8 +27,8 @@ func _exit_tree() -> void:
 		_task = -1
 
 
-## roof: something is over our head. inside: in a car, windows and all.
-func update(delta: float, rain: float, wind: float, roof: bool, inside: bool) -> void:
+## roof: something is over our head. inside: in a car, windows and all. soft: 0 .. 1, how much round us is grass and leaves.
+func update(delta: float, rain: float, wind: float, roof: bool, inside: bool, soft: float = 0.0) -> void:
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
@@ -45,7 +45,9 @@ func update(delta: float, rain: float, wind: float, roof: bool, inside: bool) ->
 		_out.clear()
 	var loud := sqrt(clampf(rain, 0.0, 1.0))
 	var blow := smoothstep(2.0, 20.0, wind)
-	var want := {"rain": loud * (0.25 if inside else (0.4 if roof else 1.0)), "roof": loud * (0.9 if inside else (0.75 if roof else 0.0)),
+	var open := loud * (0.25 if inside else (0.4 if roof else 1.0))
+	var give := sqrt(clampf(soft, 0.0, 1.0)) * 0.8
+	var want := {"rain": open * (1.0 - give), "soft": open * give, "car": loud if inside else 0.0, "roof": 0.75 * loud if roof and not inside else 0.0,
 		"wind": blow * (0.35 if inside else (0.6 if roof else 1.0))}
 	for n: String in LOOPS:
 		levels[n] = move_toward(levels[n], want[n], delta * 1.2)
@@ -92,6 +94,25 @@ static func compose(out: Dictionary) -> void:
 					ring *= 0.990
 					phase += pitch
 					x[i] = (a - b) * 0.8 + sin(phase) * ring * 0.28
+				"soft":                # leaves and grass: no edge to it, a patter that never rings
+					a += (white - a) * 0.22
+					b += (a - b) * 0.05
+					if r.randf() < 0.004:
+						ring = r.randf_range(0.1, 0.45)
+					ring *= 0.965
+					x[i] = (a - b) * 0.8 + a * ring * 1.1
+				"car":                 # a thin roof: every drop is a tick, the big ones make the sheet hum
+					a += (white - a) * 0.30
+					b += (a - b) * 0.03
+					if r.randf() < 0.016:
+						var hard := r.randf()
+						ring = 0.15 + 0.85 * hard * hard * hard
+						pitch = r.randf_range(420.0, 1500.0) / RATE * TAU
+						phase = 0.0
+					ring *= 0.982
+					c += (ring - c) * 0.004
+					phase += pitch
+					x[i] = (a - b) * 0.34 + sin(phase) * ring * 0.42 + white * ring * ring * 0.30 + sin(float(i) / RATE * TAU * 138.0) * c * 0.35
 				"wind":                # comes and goes, whistles a little as it does
 					var t := float(i) / RATE
 					var gust := 0.55 + 0.25 * sin(t * TAU / 11.0 * 2.0) + 0.2 * sin(t * TAU / 11.0 * 5.0 + 1.0)

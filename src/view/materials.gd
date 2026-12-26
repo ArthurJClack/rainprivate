@@ -18,6 +18,7 @@ const SHADERS := {
 
 static var night_now := 0.0           # 0 day .. 1 night: how much the lamps are on
 static var _made: Dictionary = {}
+static var _rain: ShaderMaterial = null      # falling rain, which shows the light of the same lamps
 
 
 ## Main thread, before any worker asks.
@@ -72,11 +73,17 @@ static func set_hour(h: float) -> void:
 	(_made["facade"] as ShaderMaterial).set_shader_parameter("hour", h)
 
 
+static func lights(rain: ShaderMaterial) -> void:
+	_rain = rain
+
+
 ## The street lamps wet ground shows (src/render/lamp_mirror.gdshaderinc). at: xyz as drawn, w = how bright.
 ## moving: cars and traffic lights, which have a list of their own.
 static func set_lamps(at: PackedVector4Array, colors: PackedVector3Array, n: int, moving: bool = false) -> void:
-	for m: String in MIRRORS:
-		var mat := _made[m] as ShaderMaterial
+	var wants: Array = MIRRORS.map(func(m: String) -> ShaderMaterial: return _made[m])
+	if _rain != null:
+		wants.append(_rain)
+	for mat: ShaderMaterial in wants:
 		if n > 0:
 			mat.set_shader_parameter("movers" if moving else "lamps", at)
 			mat.set_shader_parameter("mover_colors" if moving else "lamp_colors", colors)

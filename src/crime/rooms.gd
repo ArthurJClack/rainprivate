@@ -39,20 +39,23 @@ class Room:
 
 	func holds(p: Vector3) -> bool:
 		var l := Basis(Vector3.UP, -yaw) * (p - at)
+		var rear: Array = of.get("rear", [])
+		if not rear.is_empty() and l.z <= -float(row.size[2]) and l.z > -float(row.size[2]) - float(rear[2]) and l.x > float(rear[0]) and l.x < float(rear[1]):
+			return l.y > -1.0 and l.y < float(row.size[1])
 		if not back.is_empty() and l.z <= float(back[1]) and l.z > float(back[2]) and absf(l.x - float(back[0])) < Plan.PASS * 0.5 + 0.1:
 			var y := l.y - floor_at(l.z)
 			return y > -1.0 and y < Plan.PASS_H
-		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 and l.y < float(row.get("top", row.size[1]))
+		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 - float(of.get("below", 0.0)) and l.y < float(row.get("top", row.size[1]))
 
 	## m from its front door or its back door, whichever is closer.
 	func off(p: Vector3) -> float:
 		var d := at.distance_to(p)
 		return d if back.is_empty() else minf(d, spot([float(back[0]), float(back[2])]).distance_to(p))
 
-	## The back room of a shop, or the hall behind it, or all there is upstairs: no place for customers.
+	## The back room of a shop, what is behind it, or all there is upstairs and downstairs: no place for customers.
 	func behind(p: Vector3) -> bool:
-		if of.get("use", "") != "apartments" and row.has("top") and holds(p) and p.y - at.y > float(row.size[1]) - 0.3:
-			return true
+		if of.get("use", "") != "apartments" and (p.y - at.y > float(row.size[1]) - 0.3 or p.y - at.y < -1.0):
+			return holds(p)
 		return holds(p) and (Basis(Vector3.UP, -yaw) * (p - at)).z < float(row.get("back_at", -99.0)) - 0.25
 
 static var rows: Dictionary = {}

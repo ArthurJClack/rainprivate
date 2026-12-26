@@ -10,7 +10,7 @@ depth, not geometry, so a tower costs the same as a wall.
   office or a meeting room between. What the sign says decides: a law firm has law offices on all floors (`words`, `own`).
 - **Hotels and hospitals** (`rooms`): one like the other in the style of the house.
 - **Places one can walk into**: the windows show that kind of shop in the color it really has (`pal` of `Plan.make`), with the counter on its side, and
-  the row over it the rooms that really are upstairs, in their places (`over`). Closer than 26 m the real room takes over.
+  the row over it the rooms that really are upstairs, in their places (`over`). A new room upstairs without a picture of its own names one that comes close: `seen` in kits.json. Closer than 26 m the real room takes over.
 - Light, curtains and blinds go by flat, room or tenant, never by window. A lit window next to another of the same room is lit too.
 
 ## How

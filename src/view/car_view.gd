@@ -5,6 +5,7 @@ extends Node3D
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
+const Underfoot := preload("res://src/world/underfoot.gd")
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
 const Dents := preload("res://src/vehicles/dents.gd")
@@ -42,6 +43,7 @@ var _dash := Vector4(-1, 0, 0, 0)
 var _cluster: Texture2D = null
 var _cluster_wide := 0.0
 var _more := Vector4(-1, 0, 0, 0)
+var _rush := Vector3(0.0, 0.0, 0.0)  # what the wind does to the drops on the glass: car_glass.gdshader
 var rain := 0.0                    # what comes down, 0 .. 1: src/view/fleet.gd
 var wiping := -1.0                 # the wipers, 0 .. TAU for once up and down; -1 parked
 var _pause := 0.0                  # s until they go again
@@ -208,6 +210,8 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 	_bend()
 	_beam(on)
 	_wipe(delta, flags & F.RUNNING != 0)
+	if d < 14.0 and Underfoot.wetness > 0.02:
+		_blow(delta)
 	for i in 4:
 		var w := car.wheels[i]
 		var side := -1.0 if i % 2 == 0 else 1.0
@@ -226,6 +230,17 @@ func update(delta: float, eye: Vector3, doors: PackedFloat32Array, night: bool, 
 		if (dash - _dash).length() > 0.002:
 			_dash = dash
 			_paint.set_shader_parameter("dials", dash)
+
+
+## Drops run down the glass, and the faster we go the more the wind takes them along.
+func _blow(delta: float) -> void:
+	var v := absf(car.speed)
+	_rush.z = smoothstep(7.0, 24.0, v)
+	_rush.x = fposmod(_rush.x + delta * (1.0 - _rush.z), 3600.0)
+	_rush.y = fposmod(_rush.y + delta * v * 0.16, 3600.0)
+	for h: Array in _hung:
+		if bool(h[2]):
+			(h[0] as ShaderMaterial).set_shader_parameter("rush", _rush)
 
 
 ## Wipers go when it rains and the engine runs, in a drizzle only now and then. They finish what they began.

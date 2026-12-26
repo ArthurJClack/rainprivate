@@ -3,7 +3,10 @@ shader_type spatial;
 // UV2.x = pattern, a place in PATTERNS of src/clothing/outfit.gd, UV2.y = part of them (Targets.Zone) * 2 + how high up, m.
 #include "res://src/render/noise.gdshaderinc"
 
+#include "res://src/render/drops.gdshaderinc"
 global uniform float wetness;
+global uniform vec4 air;               // wind to x, wind to z, haze, rain
+varying vec3 wp;
 uniform float soaks = 0.8;               // how much of it cloth shows
 uniform float soaked = 0.0;              // what they got wet with themselves
 uniform float dirt = 0.0;
@@ -18,6 +21,7 @@ varying flat float pat;
 
 void vertex() {
 	rest = VERTEX;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	pat = UV2.x;
 	hurt = wounds[clamp(int(UV2.y * 0.5), 0, 6)];
 	high = mod(UV2.y, 2.0);
@@ -100,4 +104,10 @@ void fragment() {
 	ALBEDO = c * (1.0 - 0.42 * damp);
 	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp - 0.4 * fresh;
 	SPECULAR = 0.25;
+	if (cloth < 0.6 && air.w > 0.02 && d < 9.0) {      // skin, leather and rubber: it runs off and leaves a shine
+		vec2 water = running(rest.xy * 2.5 + rest.z, TIME, air.w);
+		float slick = smoothstep(0.05, 0.5, air.w) * open_sky(wp, CAMERA_POSITION_WORLD, air.xy) * (1.0 - cloth) * fade(d, 5.0, 9.0);
+		ROUGHNESS = mix(ROUGHNESS, 0.26 - 0.14 * water.y, slick * (0.6 + 0.4 * water.x));
+		SPECULAR = mix(SPECULAR, 0.42, slick);
+	}
 }

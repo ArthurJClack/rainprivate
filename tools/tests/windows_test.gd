@@ -63,7 +63,7 @@ func _programs(t: Dictionary, kits: Dictionary) -> void:
 				check((t.rooms as Dictionary).has(room), "%s: there is a %s" % [id, room])
 	for use: String in kits.over:          # what is over shops is really there: its windows have to know it
 		for room: String in kits.over[use]:
-			check((t.rooms as Dictionary).has(room), "the %s over a %s can be seen from outside" % [room, use])
+			check((t.rooms as Dictionary).has(String((kits.rooms[room] as Dictionary).get("seen", room))), "the %s over a %s can be seen from outside" % [room, use])
 	var names: Array = rows.keys()
 	for q: Array in [["apartments", "", false, "homes"], ["apartments", "", true, "lofts"], ["hotel", "HARLAN INN", false, "hotel"], ["shop", "MERCY POINT HOSPITAL", false, "hospital"],
 			["shop", "NAKATA CLINIC", false, "clinic"], ["offices", "TERN & VALE LEGAL", false, "law"], ["offices", "PILOT TRUST", false, "bank"], ["offices", "OKAFOR BUILDING", false, "offices"],

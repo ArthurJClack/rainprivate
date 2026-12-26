@@ -348,6 +348,8 @@ static func _behind(p: Dictionary, body: Dictionary) -> Dictionary:
 	out.h = snappedf(minf(float(_styles[p.style].ground_h) - float(out.up) - 0.15, 4.2 if p.use == "warehouse" else 3.4), 0.01)
 	if float(out.w) < 4.6 or float(out.deep) < 4.8:
 		return {}
+	if int(p.floors) > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
+		out.top = snappedf(_tall(p) - float(out.up), 0.01)
 	if p.use != "apartments" and float(out.up) == 0.0 and float(out.deep) >= 8.5 and float(body.deep) - float(out.deep) > 2.0:
 		var side := 1.0 if (int(p.seed) >> 3) % 2 == 0 else -1.0
 		out.back = [snappedf(side * (float(out.w) * 0.5 - 1.35), 0.01), snappedf(float(body.deep) - 0.2 - float(out.deep), 0.01)]
@@ -382,6 +384,53 @@ static func _hall_of(source: MapSource, p: Dictionary, body: Dictionary, rooms: 
 	return out
 
 
+## What there is besides the room at the front: Plan.extras, {} for homes. A basement only where nobody sees the pit it needs.
+static func _more_of(source: MapSource, p: Dictionary, body: Dictionary, rooms: Dictionary, hall: Array) -> Dictionary:
+	if rooms.is_empty() or not Plan.has_more(p.use) or float(rooms.up) > 0.0:
+		return {}
+	var from := INF
+	var side := float(rooms.w) * 0.5
+	for x: float in [0.0, 3.0, 5.0]:
+		if _hidden(source, _rect(p, body, [-side, side, -x, -float(rooms.deep)])):
+			from = x
+			break
+	return Plan.extras({"seed": p.seed, "use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.get("top", 0.0)}, float(body.deep) - 0.2 - float(rooms.deep), float(hall[0]) if not hall.is_empty() else INF, from)
+
+
+## [x0, x1, z0, z1] in a room's own meters, on the map.
+static func _rect(p: Dictionary, body: Dictionary, r: Array) -> Rect2:
+	var side := float((p.face as Vector2).x)
+	var front := (float(p.x0) if side < 0.0 else float(p.x1)) - side * float(body.back)
+	var z := (float(p.z0) + float(p.z1)) * 0.5 + float(p.get("shift", 0.0))
+	var a := Vector2(front + side * float(r[2]), z - side * float(r[0]))
+	var b := Vector2(front + side * float(r[3]), z - side * float(r[1]))
+	return Rect2(a.min(b), (a - b).abs())
+
+
+## The ground is a grid of 4 m, so a pit reaches past what is in it. Is there paving over all of that?
+static func _hidden(source: MapSource, r: Rect2) -> bool:
+	const G := 4.0
+	var a := (r.position / G).floor() * G - Vector2(G, G)
+	var b := (r.end / G).ceil() * G + Vector2(G, G)
+	var pads := source.pads.filter(func(q: Dictionary) -> bool: return float(q.z1) > a.y and float(q.z0) < b.y and float(q.xs[-1]) > a.x and float(q.xs[0]) < b.x)
+	var x := a.x + 0.5
+	while x < b.x:
+		var z := a.y + 0.5
+		while z < b.y:
+			if not r.has_point(Vector2(x, z)) and not pads.any(func(q: Dictionary) -> bool: return z >= float(q.z0) - 0.1 and z <= float(q.z1) + 0.1 and x >= float(q.xs[0]) - 0.1 and x <= float(q.xs[-1]) + 0.1):
+				return false
+			z += 1.0
+		x += 1.0
+	return true
+
+
+## m from the street to the roof of the lower part.
+static func _tall(p: Dictionary) -> float:
+	var s: Dictionary = _styles[p.style]
+	var floors := mini(maxi(int(p.floors), 1), int(s.get("max_floors", 99)))
+	return float(s.ground_h) + ((int(s.tower) / 2 if floors > int(s.tower) else floors) - 1) * float((_layouts[s.windows] as Array)[1])
+
+
 ## Where the paving and the ground have to make way for them: [[Rect2 in x and z, floor y], ...]. Before the ground is shaped.
 static func holes(source: MapSource) -> Array:
 	_load()
@@ -399,6 +448,12 @@ static func holes(source: MapSource) -> Array:
 		var z := (float(p.z0) + float(p.z1)) * 0.5 + float(p.get("shift", 0.0))
 		if not b.is_empty():
 			out.append([Rect2(front if side < 0.0 else front - float(b.deep), z - float(b.w) * 0.5, float(b.deep), float(b.w)), float(p.y) + float(b.up)])
+			p.more = _more_of(source, p, body, b, hall)
+			if p.more.has("below"):
+				out.append([_rect(p, body, [float(b.w) * -0.5, float(b.w) * 0.5, -float(p.more.below_from), -float(b.deep)]), float(p.y) - float(p.more.below)])
+			if p.more.has("rear"):
+				var r_: Array = p.more.rear
+				out.append([_rect(p, body, [r_[0], r_[1], -float(b.deep), -float(b.deep) - float(r_[2])]), float(p.y)])
 		if not hall.is_empty():
 			var from := float(b.deep) if not b.is_empty() else float(_rooms[p.inside].size[2])
 			var wide := Plan.PASS + Plan.WALL * 2.0
@@ -453,8 +508,12 @@ func _lot(p: Dictionary) -> void:
 	var hall := _hall_of(src, p, body, rooms) if full else []
 	if not rooms.is_empty():
 		_tone = [tint.darkened(0.12), String(s.wall), seed_v]
-		if floors > 1 and p.use in ["apartments", "shop", "cafe", "bar", "offices"]:
-			rooms.top = snappedf(h1 - float(rooms.up), 0.01)
+		var more: Dictionary = p.get("more", {})       # worked out when the ground was shaped
+		if Plan.has_more(p.use) and not more.has("up"):
+			rooms.erase("top")
+		for k: String in ["below", "below_from", "rear"]:
+			if more.has(k):
+				rooms[k] = more[k]
 	_lives = Windows.program(p.use, String(_sign_of(p.brand).get("text", "")) if p.brand != "" else "", String(s.windows) == "loft")
 	_over = {}
 	_glassy.clear()
@@ -781,6 +840,9 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	if rooms.has("top") and Plan.goes_up(p.use, rec.get("name", "")):               # there may be a floor upstairs
 		room.of.top = rooms.top
+	for k: String in ["below", "below_from", "rear"]:
+		if rooms.has(k) and Plan.goes_up(p.use, rec.get("name", "")):
+			room.of[k] = rooms[k]
 	src.places.gates.append({"kind": leaf, "x": h.x, "y": h.y, "z": h.z, "yaw": snappedf(yaw, 0.0001), "locked": p.use == "apartments"})
 	src.places.rooms.append(room)
 	_planned.append(room)
@@ -851,17 +913,21 @@ func _painted(late: Dictionary, of: Dictionary, row: Dictionary) -> void:
 	var count := maxi(roundi(float(o.w) * 2.0 / float((_layouts[o.layout] as Array)[0])), 1)
 	var kinds: Array = row.over
 	if kinds.is_empty() and String(row.kind) == "home" and Plan.climb(of) > 0.0:      # the living room is all along the front
-		for k in maxi(roundi(float(o.w) * 2.0 / 6.0), 1):
-			kinds.append("living")
+		var n := maxi(roundi(float(o.w) * 2.0 / 6.0), 1)
+		for k in n:
+			kinds.append(["living", -float(o.w) + float(o.w) * 2.0 * (k + 1) / n])
 	if kinds.is_empty() or count > Windows.HALF * 2 or count < kinds.size():
 		_lives = o.lives
 		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0)
 		return
+	var each := float(o.w) * 2.0 / count
+	var a := 0
 	for k in kinds.size():
-		var a := roundi(float(k) * count / kinds.size())
-		var b := roundi(float(k + 1) * count / kinds.size())
-		var each := float(o.w) * 2.0 / count
-		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0, C.ALWAYS, -float(o.w) + a * each, -float(o.w) + b * each, Windows.code_one(Windows.id_of(kinds[k]), a - count / 2, b - a))
+		var b := count
+		if k < kinds.size() - 1:       # each row over the front ends where its wall stands
+			b = clampi(roundi((float(kinds[k][1]) + float(o.w)) / each), a + 1, count - (kinds.size() - 1 - k))
+		_wall(o.at, o.n, o.w, o.y0, o.y1, o.tint, o.wall, o.seed, o.layout, o.y0, C.ALWAYS, -float(o.w) + a * each, -float(o.w) + b * each, Windows.code_one(Windows.id_of(kinds[k][0]), a - count / 2, b - a))
+		a = b
 
 
 ## The ground floor's front wall from y0 to y1 with gaps in it: [from, to, bottom, top].
