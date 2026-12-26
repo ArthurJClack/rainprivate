@@ -68,6 +68,10 @@ func update(delta: float, eye: Vector3) -> void:
 				keep[l.what] = true
 				_tie_down(_rope(l), fa, fb, sa, sb)
 			continue
+		if l.kind == Towing.DECK and Models.boat(a.model):
+			keep[l.what] = true
+			_lash(_rope(l), fa, fb, Models.row(a.model), sb)
+			continue
 		if Models.boat(b.model):
 			keep[l.what] = true
 			_hold_boat(_rope(l), fa, fb, sa, b.model, l.t >= 1.0)
@@ -180,6 +184,22 @@ func _tie_down(m: ImmediateMesh, fa: Transform3D, fb: Transform3D, sa: Dictionar
 			var from := fb * (p + Vector3(k * 0.1, -float(sb.ride), 0))
 			var on := back * from
 			_draw_rope(m, from, fa * Vector3(k * wide, low, clampf(on.z, float(sa.bed[0]) + 0.1, float(sa.bed[1]) - 0.05)), 0.0, 0.016, 0.0, false)
+
+
+## On a boat's deck: from both ends of it down to the rings along the sides.
+func _lash(m: ImmediateMesh, fa: Transform3D, fb: Transform3D, on: Dictionary, sb: Dictionary) -> void:
+	m.clear_surfaces()
+	var low := float(on.boat.floor) - float(on.shape.ride) + 0.02
+	var ring := float(on.boat.deck.half) - 0.30
+	var back := fa.affine_inverse()
+	for e: float in [-1.0, 1.0]:
+		var hook := Pull.hook(sb, e)
+		var end := back * (fb * hook)
+		var out := signf(end.z - (back * fb.origin).z)
+		for k: float in [-1.0, 1.0]:
+			var from := back * (fb * (hook + Vector3(k * float(sb.width) * 0.24, 0.02, -e * 0.12)))
+			var to := Vector3(signf(from.x - end.x) * ring, low, clampf(end.z + out * 0.42, float(on.boat.deck.z[0]) + 0.25, float(on.boat.deck.z[1]) - 0.1))
+			_draw_rope(m, fa * from, fa * to, 0.0, 0.018, 0.0, false)
 
 
 ## A band as wide as `w` to either side, in two crossed strips so it is there from every angle.

@@ -40,7 +40,8 @@
 		"mudhen": {"years": [1984, 2006], "price": 5200},
 		"kittiwake": {"years": [2001, 2016], "price": 23500},
 		"nocturne": {"years": [2014, 2020], "price": 148000},
-		"shearwater": {"years": [2009, 2015], "price": 0}
+		"shearwater": {"years": [2009, 2015], "price": 0},
+		"guillemot": {"years": [2006, 2016], "price": 96000}
 	},
 	"until": [1998, 2007, 2015],
 	"dear": 30000,

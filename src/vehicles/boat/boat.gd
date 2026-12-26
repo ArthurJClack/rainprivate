@@ -21,6 +21,8 @@ const HOLED := 9.0                   # m/s lost at once that break the bottom
 const SWAMP := 0.12                  # a second, with water coming over the side
 const RESTS := 0.45                  # m/s under which it can be tied up
 const ANCHOR := 7.0                  # s after which the anchor goes over the side, whatever it does
+const SHUT := 1.31                   # rad a bow ramp stands up when it is closed
+const STAIR := 1.0                   # m the steps up to the helm take
 const OVER := 0.15                   # up.y under which everybody is in the water
 
 signal threw(why: String, vel: Vector3)
@@ -52,6 +54,10 @@ var _thrown := false
 var _way := 0.0                      # gear, eased: -1 .. 1
 var _lift := 0.0                     # lie(): the height it has now
 var _lean := Vector2.ZERO
+var deck: Dictionary = {}            # where a car can stand, {} = nowhere: src/vehicles/boat/decks.gd
+var ramp := SHUT                     # rad it is up from level, below 0 it reaches down
+var ground := Vector2(-1000.0, -1000.0)      # world y of what lies under the bow and the stern, where decks.gd felt any
+var _gate: CollisionShape3D = null   # what of the ramp can be stood on
 
 
 func setup_row(p_row: Dictionary, rng_seed: int = 1) -> void:
@@ -65,6 +71,7 @@ func setup_row(p_row: Dictionary, rng_seed: int = 1) -> void:
 	_side = float(s.belt)
 	_draft = float(boat.draft)
 	_area = float(boat.gross) / (DENSE * _draft)
+	deck = boat.get("deck", {})
 	drivetrain.no_start = oars()
 	drivetrain.running = false
 	drivetrain.omega_e = 0.0
@@ -72,7 +79,7 @@ func setup_row(p_row: Dictionary, rng_seed: int = 1) -> void:
 	fuel_l = fuel_tank * 0.6
 	_hull()
 	_weigh()
-	physics_material_override.friction = 0.22
+	physics_material_override.friction = 0.22 if deck.is_empty() else 0.12      # made to be run ashore
 	physics_material_override.bounce = 0.12
 
 
@@ -81,7 +88,10 @@ func oars() -> bool:
 
 
 ## Half its width at t: 0 the bow .. 1 the stern. What is seen and what keeps the water out go by the same line.
-static func plan(t: float) -> float:
+## blunt: as wide in front as behind, for a ramp.
+static func plan(t: float, blunt: bool = false) -> float:
+	if blunt:
+		return 1.0
 	return 1.0 - pow(clampf((0.52 - t) / 0.52, 0.0, 1.0), 2.3) - 0.10 * smoothstep(0.6, 1.0, t)
 
 
@@ -90,11 +100,21 @@ static func rail(p_row: Dictionary, t: float) -> float:
 	return lerpf(float(p_row.boat.bow), float(p_row.shape.belt), smoothstep(0.0, 0.6, t))
 
 
+## m the bottom lies over the keel's lowest: the bow comes up.
+static func rake(p_row: Dictionary, t: float) -> float:
+	if p_row.boat.has("deck"):
+		return float(p_row.boat.floor) * 0.72 * pow(1.0 - minf(t / 0.15, 1.0), 1.6)
+	return float(p_row.shape.ride) * 1.6 * pow(1.0 - minf(t / 0.3, 1.0), 2.0)
+
+
 func _hull() -> void:
 	for cs: Node in get_children():
 		if cs is CollisionShape3D:
 			remove_child(cs)
 			cs.free()
+	if not deck.is_empty():
+		_open_hull()
+		return
 	var s: Dictionary = row.shape
 	var pts := PackedVector3Array()
 	var long := float(s.back) - float(s.nose)
@@ -102,7 +122,7 @@ func _hull() -> void:
 	for t: float in [0.0, 0.1, 0.28, 0.6, 1.0]:
 		var w := maxf(float(s.width) * 0.5 * plan(t), 0.03)
 		var z := float(s.nose) + long * t
-		var low := ride * 1.6 * pow(1.0 - minf(t / 0.3, 1.0), 2.0)      # the bow comes up
+		var low := rake(row, t)
 		for k: float in [-1.0, 1.0]:
 			pts.append(Vector3(k * w, rail(row, t) - ride, z))
 			pts.append(Vector3(k * w * 0.72, low + ride * 0.45 - ride, z))
@@ -117,7 +137,95 @@ func _hull() -> void:
 	set_meta(&"guards", [])
 
 
-## With everybody, their cases and the water in it.
+## One a car can be driven into: a bottom, sides, a step up to where the helm stands, and the ramp, which moves.
+func _open_hull() -> void:
+	var s: Dictionary = row.shape
+	var ride := float(s.ride)
+	var half := float(s.width) * 0.5
+	var n0 := float(s.nose)
+	var n1 := float(s.back)
+	var low := float(boat.floor) - ride
+	var high := float(boat.stand) - ride
+	var z1 := float(deck.z[1])
+	var in_ := float(deck.half)
+	var list: Array = []
+	var pts := PackedVector3Array()
+	for t: float in [0.0, 0.05, 0.15, 1.0]:
+		for k: float in [-1.0, 1.0]:
+			pts.append(Vector3(k * half * 0.94, rake(row, t) - ride, lerpf(n0, n1, t)))
+			pts.append(Vector3(k * half, low, lerpf(n0, n1, t)))
+	list.append(pts)
+	for k: float in [-1.0, 1.0]:
+		for part: Array in [[0.0, 0.34], [0.34, 0.62], [0.62, 1.0]]:
+			var side := PackedVector3Array()
+			for t: float in part:
+				for x: float in [in_, half]:
+					side.append(Vector3(k * x, low - 0.1, lerpf(n0, n1, t)))
+					side.append(Vector3(k * x, rail(row, t) - ride, lerpf(n0, n1, t)))
+			list.append(side)
+	for b: Array in [[Vector3(-in_, low, z1 + STAIR), Vector3(in_, high, n1)], [Vector3(-0.92, low, z1), Vector3(in_, high, z1 + STAIR)],
+			[Vector3(-in_, high, n1 - 0.16), Vector3(in_, float(s.belt) - ride, n1)], [Vector3(-0.72, high, float(boat.helm[2]) - 0.52), Vector3(0.72, float(boat.helm[1]) - ride, float(boat.helm[2]) - 0.14)]]:
+		var a: Vector3 = b[0]
+		var c: Vector3 = b[1]
+		list.append(PackedVector3Array([a, Vector3(c.x, a.y, a.z), Vector3(a.x, c.y, a.z), Vector3(a.x, a.y, c.z), Vector3(c.x, c.y, a.z), Vector3(c.x, a.y, c.z), Vector3(a.x, c.y, c.z), c]))
+	var stairs := PackedVector3Array()   # to feet they are a slope
+	for x: float in [-in_, -0.92]:
+		stairs.append_array([Vector3(x, low, z1 - 0.16), Vector3(x, high, z1 + STAIR), Vector3(x, low, z1 + STAIR)])
+	list.append(stairs)
+	var made: Array = []
+	for at: PackedVector3Array in list:
+		var one := CollisionShape3D.new()
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = at
+		one.shape = hull
+		one.set_meta(&"new", at)
+		add_child(one)
+		made.append("sheet_metal")
+	_gate = CollisionShape3D.new()
+	var plate := ConvexPolygonShape3D.new()
+	var long := float(deck.ramp)
+	var flat := PackedVector3Array()
+	for k: float in [-1.0, 1.0]:         # its top is level with the deck, thin where it meets the ground
+		flat.append_array([Vector3(k * (in_ - 0.06), 0, 0), Vector3(k * (in_ - 0.06), -0.12, 0), Vector3(k * (in_ - 0.06), 0, -long), Vector3(k * (in_ - 0.06), -0.03, -long)])
+	plate.points = flat
+	_gate.shape = plate
+	_gate.set_meta(&"new", flat)
+	add_child(_gate)
+	made.append("sheet_metal")
+	swing(ramp)
+	set_meta(&"shapes", made)
+	set_meta(&"guards", [])
+	collision_layer = LAYER | 1          # to wheels and feet it is ground
+	_stop(low, z1, in_)
+
+
+## Where a car on the deck comes to rest: just short of the stairs, or its tail rides up them and its wheels hang in the air.
+func _stop(low: float, z1: float, wide: float) -> void:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = STOP
+	wall.collision_mask = 0
+	var one := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(wide * 2.0, 1.1, 0.12)
+	one.shape = box
+	one.position = Vector3(0, low + 0.6, z1 - 0.2)
+	wall.add_child(one)
+	add_child(wall)
+	add_collision_exception_with(wall)
+
+
+## Where the ramp hangs, its own space.
+func hinge() -> Vector3:
+	return Vector3(0, float(boat.floor) + _keel, float(deck.z[0]))
+
+
+func swing(to: float) -> void:
+	ramp = to
+	if _gate != null:
+		_gate.transform = Transform3D(Basis(Vector3.RIGHT, to), hinge())
+
+
+## With everybody, their cases, what stands on its deck and the water in it.
 func _weigh() -> void:
 	var own := _dry_mass + (fuel_l * 0.74 if not oars() else 0.0)
 	var all := own
@@ -131,6 +239,9 @@ func _weigh() -> void:
 	if cargo_kg > 0.0:
 		com = com.lerp(Vector3(cargo_at.x, minf(cargo_at.y, 0.2), lerpf(com.z, cargo_at.z, 0.5)), cargo_kg / (all + cargo_kg))
 		all += cargo_kg
+	if deck_kg > 0.0:
+		com = com.lerp(Vector3(deck_at.x * 0.6, minf(deck_at.y, 0.3), deck_at.z), deck_kg / (all + deck_kg))
+		all += deck_kg
 	if absf(all - mass) > 0.5 or not com.is_equal_approx(center_of_mass):
 		mass = all
 		center_of_mass = com
@@ -361,9 +472,25 @@ func lie(at: Vector3, dt: float) -> Transform3D:
 	var lean := Vector2(atan2(hf - hb, f.distance_to(b)), atan2(hr - hl, r.length() * 2.0)) * 0.8
 	var k := 1.0 - exp(-3.5 * dt) if dt > 0.0 else 1.0
 	_lift = lerpf(_lift, y, k)
+	if deck_kg > 0.0:                    # down by the end where the car stands
+		var long := float(s.back) - float(s.nose)
+		lean += Vector2(deck_kg * deck_at.z / (DENSE * _area * long * long / 12.0), -deck_kg * deck_at.x / (DENSE * _area * float(s.width) * float(s.width) / 12.0))
 	_lean = _lean.lerp(lean, k)
+	if not deck.is_empty():
+		return _aground(at, turn)
 	var ground := Sea.ground(at.x, at.z)
 	return Transform3D(turn * Basis.from_euler(Vector3(_lean.x, 0.0, _lean.y)), Vector3(at.x, maxf(_lift, ground - _keel + 0.05), at.z))
+
+
+## The same for one that is run ashore: each end floats, or lies on what is under it, whichever is higher.
+func _aground(at: Vector3, turn: Basis) -> Transform3D:
+	var z0 := lerpf(float(row.shape.nose), float(row.shape.back), 0.15)
+	var z1 := float(row.shape.back) * 0.95
+	var bow := maxf(_lift - z0 * tan(_lean.x), ground.x - _keel)
+	var stern := maxf(_lift - z1 * tan(_lean.x), ground.y - _keel)
+	var pitch := atan2(bow - stern, z1 - z0)
+	var held := clampf(maxf(ground.x - _keel - _lift, ground.y - _keel - _lift) * 8.0, 0.0, 1.0)      # flat on the ground it doesn't roll
+	return Transform3D(turn * Basis.from_euler(Vector3(pitch, 0.0, _lean.y * (1.0 - held))), Vector3(at.x, lerpf(bow, stern, -z0 / (z1 - z0)), at.z))
 
 
 ## m of it under water as it is loaded now.

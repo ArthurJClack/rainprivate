@@ -246,7 +246,9 @@ static func _thwarts(r: Dictionary) -> Array:
 	for p: Array in r.boat.seats:
 		var side := -1 if float(p[0]) < 0.0 or float(p[0]) == 0.0 and out.is_empty() else 1
 		var at := Vector3(float(p[0]), float(p[2]) - HIP - float(s.ride), float(p[1]))
-		out.append({"at": at, "out": Vector3(side * (float(s.width) * 0.5 + 0.5), 0.45, float(p[1])), "door": 0, "side": side, "perch": float(p[2]) - HIP - float(r.boat.floor)})
+		var stand := float(r.boat.get("stand", r.boat.floor))
+		var beside := Vector3(side * (float(s.width) * 0.5 + 0.5), 0.45, float(p[1])) if not r.boat.has("deck") else Vector3(side * 1.22, stand - float(s.ride), float(p[1]))
+		out.append({"at": at, "out": beside, "door": 0, "side": side, "perch": float(p[2]) - HIP - stand})
 	return out
 
 

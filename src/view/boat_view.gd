@@ -11,6 +11,8 @@ var _motors: Array[Node3D] = []
 var _props: Array[Node3D] = []
 var _oars: Array[Node3D] = []
 var _fenders: Node3D = null
+var _ramp: Node3D = null             # a landing craft's, and the cables that hold it
+var _cables: Array[MeshInstance3D] = []
 var _bilge: MeshInstance3D           # the water that stands in it
 var _rods: Rods = null
 var _turn_ := 0.0
@@ -44,6 +46,22 @@ func setup(p_row: Cars.Row) -> void:
 	if _parts.has("oar"):
 		for i in 2:
 			_oars.append(_fit("oar", hash(row.id), Transform3D(), self, true) if Kit.count("helm", "oar") > 0 else _piece(_parts.oar, _paint, self))
+	if _parts.has("ramp"):
+		_ramp = _piece(_parts.ramp, _paint, self)
+		_ramp.position = (car as Boat).hinge()
+		var wire := StandardMaterial3D.new()
+		wire.albedo_color = Color(0.10, 0.10, 0.10)
+		wire.metallic = 0.6
+		wire.roughness = 0.5
+		for i in 2:
+			var c := MeshInstance3D.new()
+			var rope := BoxMesh.new()
+			rope.size = Vector3(0.014, 0.014, 1.0)
+			c.mesh = rope
+			c.material_override = wire
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(c)
+			_cables.append(c)
 	if _parts.has("rim"):
 		_rim = _piece(_parts.rim.mesh, _paint, self)
 		_rim.position = _parts.rim.at
@@ -115,7 +133,7 @@ func _pool() -> ArrayMesh:
 	st.set_normal(Vector3.UP)
 	for i in 13:
 		var t := lerpf(0.06, 0.985, i / 12.0)
-		var w := maxf(float(s.width) * 0.5 * Boat.plan(t) - 0.09, 0.01)
+		var w := maxf(float(s.width) * 0.5 * Boat.plan(t, not (car as Boat).deck.is_empty()) - 0.09, 0.01)
 		for k: float in [-1.0, 1.0]:
 			st.add_vertex(Vector3(k * w, 0.0, lerpf(float(s.nose), float(s.back), t)))
 	return st.commit()
@@ -149,6 +167,12 @@ func update(delta: float, eye: Vector3, _doors_: PackedFloat32Array, night: bool
 			_props[i].basis = Basis(Vector3.BACK, _spin * (1.0 if i % 2 == 0 else -1.0))
 	for i in _oars.size():
 		_oars[i].transform = oar(i)
+	if _ramp != null:
+		_ramp.basis = Basis(Vector3.RIGHT, b.ramp)
+		for i in 2:
+			var from: Vector3 = _parts.posts[i]
+			var to := _ramp.transform * Vector3((-1.0 if i == 0 else 1.0) * (float(b.deck.half) - 0.10), 0.02, -float(b.deck.ramp) * 0.86)
+			_cables[i].transform = Transform3D(Basis.looking_at(to - from, Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, from.distance_to(to))), (from + to) * 0.5)
 	if _rim != null:
 		_rim.basis = Basis(Vector3.RIGHT, -float(_parts.rim.tilt)) * Basis(Vector3.BACK, -rim_angle())
 	_fenders.visible = b.tied and position.distance_to(eye) < 60.0

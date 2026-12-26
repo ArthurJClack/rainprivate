@@ -30,7 +30,8 @@ const PITCH_FRONT := 0.65           # share of it at the front
 const ROLL_K := 0.015               # lift lost per degree of roll
 const PNEU_TRAIL := 0.25            # of the patch length
 const LAYER := 16                   # vehicles
-const MASK := 1 | 16 | 32           # the world, cars, loose things. People stop at a car, a car doesn't at people
+const STOP := 1 << 21               # what only cars run into: the stop at the end of a boat's deck
+const MASK := 1 | 16 | 32 | STOP    # the world, cars, loose things. People stop at a car, a car doesn't at people
 
 signal warned(kind: String)
 signal impact(dv: float, local: Vector3)

@@ -7,6 +7,7 @@ extends "res://src/view/bike_mesh.gd"
 
 const Boat := preload("res://src/vehicles/boat/boat.gd")
 const Fitted := preload("res://src/render/kit_models.gd")      # assets/helm: what it is fitted out with, close by
+const Lander := preload("res://src/view/lander_mesh.gd")
 const WOOD := Color(0.16, 0.075, 0.03)
 const WORN := Color(0.23, 0.13, 0.065)
 const GEL := Color(0.44, 0.44, 0.41)
@@ -33,7 +34,7 @@ var skin := 0.05                     # m the side is thick at the rail
 
 
 ## {body, glass, outboard, prop, oar, fenders (each or none), fitted: [[id in assets/helm, which one, where]], beside: where fenders hang, rim, motors: [where], shaft: the propeller from there,
-## locks: [left, right], size}; points in the boat's own space.
+## locks: [left, right], ramp: from its hinge, posts: where its cables come from, size}; points in the boat's own space.
 static func boat_of(id_: String) -> Dictionary:
 	if not _boats_.has(id_):
 		_boats_[id_] = new()._make_boat(id_)
@@ -49,6 +50,8 @@ static func far_boat(id_: String) -> ArrayMesh:
 		all.append_from(p.body, 0, Transform3D())
 		if p.has("glass"):
 			all.append_from(p.glass, 0, Transform3D())
+		if p.has("ramp"):
+			all.append_from(p.ramp, 0, Transform3D(Basis(Vector3.RIGHT, Boat.SHUT), Vector3(0, float(m.o.floor) - m.ride, float(m.o.deck.z[0]))))
 		for at: Vector3 in p.motors:
 			all.append_from(p.outboard, 0, Transform3D(Basis(), at))
 		if p.has("oar"):
@@ -110,15 +113,20 @@ func _lines(id_: String) -> void:
 func _make_boat(id_: String) -> Dictionary:
 	_lines(id_)
 	var t := _new_tool()
-	_shell(t)
-	_foredeck(t)
-	_fittings(t)
+	if kind == "lander":
+		Lander.hull(self, t)
+		Lander.fittings(self, t)
+	else:
+		_shell(t)
+		_foredeck(t)
+		_fittings(t)
 	var g := _new_tool()
 	var glazed := true
 	match kind:
 		"runabout": _runabout(t, g)
 		"gofast": _gofast(t, g)
 		"patrol": _patrol(t, g)
+		"lander": Lander.helm(self, t, g)
 		_:
 			glazed = not wood
 			if wood:
@@ -142,6 +150,9 @@ func _make_boat(id_: String) -> Dictionary:
 			out.motors.append(Vector3(x, minf(float(s.belt) - 0.06 - ride, 0.72 * big - ride + 0.06), n1 + 0.03))      # the screw just under the keel
 		var rim := Models.rim(id)
 		out.rim = {"mesh": _rim(float(rim[2])), "at": rim[0], "tilt": rim[1]}
+	if kind == "lander":
+		out.ramp = Lander.ramp(self)
+		out.posts = [Lander.post(self, -1.0) - Vector3(0, ride, 0), Lander.post(self, 1.0) - Vector3(0, ride, 0)]
 	if not low:
 		out.fenders = _fenders_out()
 		out.beside = _beside()
@@ -159,7 +170,7 @@ func _t_at(z: float) -> float:
 
 
 func _w(t: float) -> float:
-	return maxf(half * Boat.plan(t), 0.018)
+	return maxf(half * Boat.plan(t, kind == "lander"), 0.018)
 
 
 func _top_at(t: float) -> float:
@@ -167,11 +178,13 @@ func _top_at(t: float) -> float:
 
 
 func _keel_at(t: float) -> float:
-	return ride * 1.6 * pow(1.0 - minf(t / 0.3, 1.0), 2.0)
+	return Boat.rake(r_, t)
 
 
 ## Half a section, from the keel to the rail: Vector2(m out, m up).
 func _section(t: float) -> Array:
+	if kind == "lander":
+		return Lander.section(self, t)
 	var w := _w(t)
 	var y0 := _keel_at(t)
 	var y1 := _top_at(t)

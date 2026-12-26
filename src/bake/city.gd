@@ -28,6 +28,9 @@ var _ends: Dictionary = {}         # freeway -> {in: node, out: node} at its fir
 var _none := Rect2()
 
 
+const BANK := 14.0                   # m the ground takes from beside a launch ramp to what it was
+
+
 static func make(name: String) -> MapSource:
 	return new()._make(name)
 
@@ -219,6 +222,7 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 	var quay := z > -3300.0 and z < 1470.0 or z > 1612.0 and z < 2420.0
 	var port := z > 1606.0 and z < 2420.0
 	var fields: Array = (c.farms as Array).filter(func(f: Dictionary) -> bool: return z > float(f.rect[1]) and z < float(f.rect[3]))
+	var ramps_: Array = (c.launches as Array).filter(func(p: Dictionary) -> bool: return absf(z - float(p.z)) < float(p.half) + BANK + 2.0)
 	var first: Dictionary = parts[0]
 	for i in s.nx:
 		var x := s.x0 + i * CELL
@@ -264,9 +268,44 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 				y = lerpf(y, float(w.floor) + n, smoothstep(0.0, float(w.slope), into))
 				if y < 1.3 + n * 0.8:
 					id = ids.sand if y > -1.0 else ids.mud
+		for p: Dictionary in ramps_:
+			var at := _to_water(p, x, z, y)
+			if at != y:
+				y = at
+				id = ids.dirt if absf(z - float(p.z)) < float(p.half) + 2.5 and y > 0.4 else id
 		ys[i] = y
 		kinds[i] = id
 	return [ys, kinds]
+
+
+## The ground beside a launch ramp and the way down to it: even with that, and no higher.
+func _to_water(p: Dictionary, x: float, z: float, y: float) -> float:
+	var out := (x - float(p.x)) * float(p.way)      # m past the top of the ramp
+	var road := (float(p.x) - float(p.from)) * float(p.way)
+	if out < -road or out > (float(p.y) - float(p.low)) * float(p.slope) + 1.5:
+		return y
+	var line := lerpf(float(p.y), float(p.road), clampf(-out / road, 0.0, 1.0)) if out < 0.0 else float(p.y) - maxf(out - 1.5, 0.0) / float(p.slope)
+	line -= 0.42
+	if y < line and out > 0.0:         # out there it stands on piles
+		return y
+	return lerpf(line, y, smoothstep(0.0, BANK, absf(z - float(p.z)) - float(p.half) - 2.0))
+
+
+func _launches() -> Array:
+	return super() + (c.launches as Array)
+
+
+## The ramps at the lake, and a strip of concrete from the road to each.
+func _launch_ramps() -> void:
+	super()
+	for p: Dictionary in c.launches:
+		var a := Vector3(float(p.from), float(p.road) + 0.12, float(p.z))
+		var b := Vector3(float(p.x), float(p.y), float(p.z))
+		var n := ceili(a.distance_to(b) / 9.0)
+		var turn := Basis(Vector3.BACK, atan2(b.y - a.y, b.x - a.x) if b.x > a.x else atan2(a.y - b.y, a.x - b.x))
+		for i in n:
+			var mid := a.lerp(b, (i + 0.5) / n)
+			_box("concrete", Vector3(a.distance_to(b) / n - 0.03, 0.4, float(p.half) * 2.0), mid - turn.y * 0.2, Color(0.76, 0.76, 0.72), turn)
 
 
 func _hill_top(foot: float, up: float, n: float) -> float:

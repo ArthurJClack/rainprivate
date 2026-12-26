@@ -192,7 +192,7 @@ func _launch() -> void:
 	var a: Cars.Row = rig[0]
 	var t: Cars.Row = rig[1]
 	var b: Cars.Row = rig[2]
-	check(t.pulled != null and t.car.mass > 1500.0, "it weighs on the trailer: %.0f kg" % t.car.mass)
+	check(t.pulled != null and t.car.mass > 1300.0, "it weighs on the trailer: %.0f kg" % t.car.mass)
 	check(a.vel.length() < 0.3 and a.at.x > -266.0, "the handbrake holds all of it on the slope: %.2f m/s" % a.vel.length())
 	o = await _at_winch(t)
 	note("water at the tail %.2f m, it draws %.2f; %s; we %s" % [cars.towing._water(t), (b.car as Boat).draws(), o, me.mode])

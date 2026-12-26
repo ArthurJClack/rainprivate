@@ -5,6 +5,7 @@ extends RefCounted
 const GAP := 0.14                  # m between a hull and the dock: the fenders
 const PILES := 0.62                # m the piles take on the side of a dock without fingers
 
+const Models := preload("res://src/vehicles/models.gd")
 const PUMP_IN := 0.34                # m from the edge of the dock to the middle of a pump
 const PUMP_OFF := 0.78               # m from there to where one stands
 
@@ -22,6 +23,16 @@ static func all(docks: Array) -> Array:
 			for k: float in [0.22, 0.52, 0.82]:
 				out.append({"x": float(d.x) - float(d.long) * k, "z": edge + PILES, "side": 1.0, "on": "dock", "long": float(d.long) * 0.3, "dock": n})
 	return out
+
+
+static func big(model: String) -> bool:
+	var s: Dictionary = Models.row(model).shape
+	return float(s.back) - float(s.nose) > 10.0
+
+
+## The big ones only go along the side of a dock that has no fingers.
+static func fits(model: String, b: Dictionary) -> bool:
+	return not big(model) or b.on == "dock"
 
 
 ## The gas pumps on them: [{x, z: where one stands, yaw, high: m over the sea}, ...], the pump itself PUMP_OFF ahead of that. In
