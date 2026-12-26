@@ -411,6 +411,7 @@ func _breakfast() -> void:
 	check(eats.of(l) == null and l.mode == Residents.M.IN and l.booked.is_empty(), "back in their room")
 	check(absf(play.doors.list[Inn.leaf(r, m.k)].goal) > 0.3 or play.doors.locked(Inn.leaf(r, m.k)), "by its door")
 	# The whole way once.
+	me.put(r.spot([float(r.of.door), 0.1, -1.0]))       # off the street, where cars are
 	eats.meals.clear()
 	eats._been.clear()
 	eats._next[r.door] = 0

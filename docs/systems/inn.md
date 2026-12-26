@@ -45,7 +45,7 @@ locks `shut` seconds later, whoever opened it. From the hall its lock can be pic
 - `Residents.MAID` is the place they are booked for, `residents.clean_on(l, way)` sends them on, `maids.place(l)` is where to.
 
 ## Breakfast
-- From half past six to ten (`breakfast.from`, `to`) there is a buffet in the lobby, with small tables for two before the desk.
+- From half past six to ten (`breakfast.from`, `to`) there is a buffet in the lobby, with small tables for two before the desk. The buffet, the laid tables (`breakfast_table`) and the maids' cart are models from `tools/blender/models/hotel.py`.
 - Whoever is upstairs and doesn't have to be at work comes down once a day, `every` so many seconds the next: out of their door, down the
   stairs, to the buffet, to a free chair, and back up. One or two already sit there when somebody walks in.
 - Their own key is in their pocket, so at the table it can be lifted while the room is empty. Nobody in the lobby hears what goes on upstairs.

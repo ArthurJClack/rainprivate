@@ -63,7 +63,7 @@ const TUNNEL_AT := 1.78            # m from the back of a basement to the middle
 const TUNNEL_W := 1.4              #   how wide that is
 const TUNNEL_H := 2.2              #   and how high, which has to stay under the pavement
 # What stands round a table: [on its left, on its right, before and behind it], in m.
-const ROUND := {"desk": [0.0, 0.6, 0.0], "table_small": [0.0, 0.0, 0.5], "meeting": [0.55, 0.55, 0.0], "card_table": [0.45, 0.45, 0.0]}
+const ROUND := {"desk": [0.0, 0.6, 0.0], "table_small": [0.0, 0.0, 0.5], "breakfast_table": [0.0, 0.0, 0.5], "meeting": [0.55, 0.55, 0.0], "card_table": [0.45, 0.45, 0.0]}
 const LOOT := 9                    # places worth a look, more or less
 const ARCH := 1.3                  # m, the way to the stairs of a hotel
 const LEAF := 1.16                 # an opening for data/doors.json `staff_door`, `room_door`
@@ -889,7 +889,7 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 	while cols.size() < int(_kit.get("cols", 99)):
 		var p := String(_kit.lead) if cols.is_empty() and _kit.has("lead") else _pick(list)
 		if cols.is_empty() and _inn_:
-			p = "table_small"
+			p = "breakfast_table"
 		var s := _span(p)
 		if u + s.z > u1:
 			p = ""
@@ -909,14 +909,14 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 		var p: String = cols[k][0]
 		var s: Vector3 = cols[k][2]
 		var at: float = float(cols[k][1]) + spare * (k + 0.5) + s.z * 0.5
-		var seats := p in ["table_small", "desk"]
+		var seats := p in ["table_small", "breakfast_table", "desk"]
 		var step := s.x + (1.7 if seats else (0.9 if p == "pool_table" else float(_kit.get("gap", 0.04))))
 		var z := -FRONT - 0.35 - (0.5 if seats else 0.0)
 		while z - s.x > z1:
 			_put(p, at, z - s.x * 0.5, "r")
 			if seats:
 				_seats(p, at, z - s.x * 0.5)
-				if _inn_ and p == "table_small":
+				if p == "breakfast_table":
 					_laid(at, z - s.x * 0.5)
 			elif p == "card_table":
 				_seats(p, at, z - s.x * 0.5)
@@ -956,12 +956,9 @@ func _players(u: float, z: float, aisle: float) -> void:
 
 ## Laid for two, and how those who have breakfast there get to their chairs.
 func _laid(u: float, z: float) -> void:
-	var s := _size("table_small")
+	var s := _size("breakfast_table")
 	var past := snappedf((u - s.z * 0.5 - 0.42) * _m, 0.01)
 	for k: float in [1.0, -1.0]:
-		_box("paint", Vector3(0.24, 0.014, 0.24), Vector3(u, s.y + 0.007, z + k * 0.2), _kits.colors.white)
-		_box("paint", Vector3(0.07, 0.08, 0.07), Vector3(u + 0.2, s.y + 0.04, z + k * 0.24), _kits.colors.white)
-		_box("paint", Vector3(0.012, 0.006, 0.17), Vector3(u - 0.17, s.y + 0.004, z + k * 0.2), _kits.colors.metal)
 		var at := snappedf(z + k * (s.x * 0.5 + 0.26), 0.01)
 		(_out.get_or_add("meals", []) as Array).append({"at": [snappedf(u * _m, 0.01), at], "face": _face("b" if k > 0.0 else "f"), "way": [[past, -0.9], [past, at]]})
 
@@ -971,7 +968,7 @@ func _seats(p: String, u: float, z: float) -> void:
 	var s := _size(p)
 	var chair := "stool" if _out.kind == "bar" else "chair"
 	match p:
-		"table_small":
+		"table_small", "breakfast_table":
 			_put(chair, u, z + s.x * 0.5 + 0.24, "b")
 			_put(chair, u, z - s.x * 0.5 - 0.24, "f")
 		"desk":

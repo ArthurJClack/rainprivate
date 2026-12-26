@@ -7,6 +7,7 @@ const Inn := preload("res://src/economy/inn.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Cost := preload("res://src/core/cost.gd")
 const SEES := 26.0                 # m
 const BRASS := Color(0.42, 0.33, 0.14)
@@ -59,7 +60,9 @@ func _process(_delta: float) -> void:
 		var body: Node3D = c.body
 		if not body.has_meta(&"drawn"):
 			body.set_meta(&"drawn", true)
-			body.add_child(_cart())
+			var cart := Kit.node("furniture", "maid_cart", 0, {}, false, Vector2(6, 14), SEES)
+			cart.rotation.y = PI           # its shelves to the corridor
+			body.add_child(cart)
 	for t: Variant in tags:            # it swings with its door, so it is gone while that is open
 		if is_instance_valid(t):
 			(t as Node3D).visible = absf(inn.vault.holdup.doors.list[int((t as Node).get_meta("leaf"))].angle) < 0.03
@@ -126,46 +129,6 @@ static func _drawn(m: Merge) -> MeshInstance3D:
 
 static func _box(m: Merge, size: Vector3, at: Vector3, c: Color) -> void:
 	m.box(&"paint", Merge.Class.PROPS, size, Transform3D(Basis(), at), c)
-
-
-## Clean towels on it, a sack for the others at one end, bottles, rolls, and everything else a room runs out of.
-static func _cart() -> MeshInstance3D:
-	var m := Merge.new()
-	var steel := Color(0.34, 0.35, 0.37)
-	var white := Color(0.78, 0.77, 0.73)
-	for x: float in [-0.30, 0.44]:
-		for z: float in [-0.2, 0.2]:
-			_box(m, Vector3(0.025, 0.9, 0.025), Vector3(x, 0.55, z), steel)
-			_box(m, Vector3(0.09, 0.09, 0.035), Vector3(x, 0.05, z), Color(0.04, 0.04, 0.04))
-	for y: float in [0.14, 0.46, 0.8]:
-		_box(m, Vector3(0.78, 0.025, 0.43), Vector3(0.07, y, 0), Color(0.42, 0.40, 0.36))
-	for y: float in [0.9, 0.98]:       # a rail round the top
-		for z: float in [-0.21, 0.21]:
-			_box(m, Vector3(0.76, 0.014, 0.014), Vector3(0.07, y, z), steel)
-	_box(m, Vector3(0.03, 0.03, 0.4), Vector3(0.5, 0.93, 0), steel)
-	# The sack hangs at the end, over a hoop.
-	_box(m, Vector3(0.2, 0.62, 0.38), Vector3(-0.42, 0.5, 0), Color(0.10, 0.16, 0.24))
-	_box(m, Vector3(0.22, 0.03, 0.4), Vector3(-0.42, 0.82, 0), steel)
-	_box(m, Vector3(0.16, 0.06, 0.3), Vector3(-0.42, 0.85, 0.01), white * 0.85)
-	m.box(&"paint", Merge.Class.PROPS, Vector3(0.12, 0.05, 0.2), Transform3D(Basis(Vector3(0, 1, 0.3).normalized(), 0.7), Vector3(-0.4, 0.88, -0.05)), white * 0.9)
-	# Sheets below, bath towels in the middle, small ones on top.
-	for k in 5:
-		_box(m, Vector3(0.34, 0.045, 0.36), Vector3(-0.1, 0.177 + k * 0.05, 0), white * (1.0 - 0.05 * (k % 2)))
-		_box(m, Vector3(0.32, 0.045, 0.34), Vector3(0.27, 0.177 + k * 0.05, 0), Color(0.62, 0.57, 0.46) * (1.0 - 0.06 * (k % 2)))
-	for x: float in [-0.14, 0.12, 0.35]:
-		for k in 4 if x < 0.3 else 2:
-			_box(m, Vector3(0.22, 0.055, 0.34), Vector3(x, 0.502 + k * 0.06, 0), white * (1.0 - 0.06 * (k % 2)))
-	for k in 6:                        # rolls
-		m.box(&"paint", Merge.Class.PROPS, Vector3(0.09, 0.1, 0.09), Transform3D(Basis(Vector3.UP, k * 0.4), Vector3(0.36 - 0.1 * (k % 2), 0.865, -0.12 + 0.11 * (k / 2))), white)
-	for k in 4:
-		var c: Color = [Color(0.08, 0.30, 0.45), Color(0.52, 0.36, 0.05), Color(0.10, 0.36, 0.14), Color(0.50, 0.10, 0.12)][k]
-		_box(m, Vector3(0.055, 0.15, 0.055), Vector3(-0.22 + 0.085 * k, 0.888, -0.14), c)
-		_box(m, Vector3(0.025, 0.05, 0.045), Vector3(-0.22 + 0.085 * k, 0.985, -0.145), white)
-	for k in 8:                        # little soaps
-		_box(m, Vector3(0.05, 0.02, 0.035), Vector3(-0.22 + 0.075 * (k % 4), 0.823 + 0.02 * (k / 4), 0.1), [Color(0.62, 0.36, 0.30), Color(0.40, 0.52, 0.42)][k / 4])
-	_box(m, Vector3(0.02, 1.15, 0.02), Vector3(0.49, 0.75, 0.17), Color(0.42, 0.28, 0.12))      # a broom
-	_box(m, Vector3(0.05, 0.12, 0.24), Vector3(0.49, 0.2, 0.12), Color(0.50, 0.42, 0.20))
-	return _drawn(m)
 
 
 ## On its rack, long side to the wall. wall: which way that is. Open, everything lies about.
