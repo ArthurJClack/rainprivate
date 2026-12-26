@@ -272,13 +272,13 @@
 				{"name": "Valley 8th Street", "z": 780.0}
 			],
 			"columns": [
-				{"alley": 3600.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5},
+				{"alley": 3600.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5, "homes": "suburb"},
 				{"alley": 3720.0, "lot": [26, 60], "floors": [1, 2], "styles": {"stucco_strip": 7, "wood_shop": 2}, "uses": {"shop": 7, "cafe": 2, "bar": 1, "parking": 3}, "deep": 34.0, "back": 15.0},
 				{"alley": 3840.0, "lot": [26, 60], "floors": [1, 2], "styles": {"stucco_strip": 7, "wood_shop": 2}, "uses": {"shop": 7, "cafe": 2, "bar": 1, "parking": 3}, "deep": 34.0, "back": 15.0},
-				{"alley": 3960.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5},
-				{"alley": 4080.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5},
-				{"alley": 4200.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5},
-				{"alley": 4320.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5}
+				{"alley": 3960.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5, "homes": "suburb"},
+				{"alley": 4080.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5, "homes": "suburb"},
+				{"alley": 4200.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5, "homes": "suburb"},
+				{"alley": 4320.0, "lot": [17, 26], "floors": [1, 2], "styles": {"craftsman": 9}, "uses": {"apartments": 9}, "wide": 11.5, "homes": "suburb"}
 			],
 			"open": [
 				{"block": [0, 3], "as": "clear"},

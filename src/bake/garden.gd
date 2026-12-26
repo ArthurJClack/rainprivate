@@ -26,10 +26,11 @@ var n := Vector3.ZERO
 var right := Vector3.ZERO
 var turn := Basis()
 var r := RandomNumberGenerator.new()
+var porch: Array = []              # m it reaches from the house, [from, to] along it: src/bake/homes.gd
 
 
 ## at: the middle of the house front. door: how far right of that the door is. w: half the house.
-static func make(p_b: Object, p: Dictionary, at: Vector3, p_n: Vector3, w: float, door: float) -> void:
+static func make(p_b: Object, p: Dictionary, at: Vector3, p_n: Vector3, w: float, door: float, porch: Array = [0.0, 0.0, 0.0]) -> void:
 	var s := new()
 	s.b = p_b
 	s.front = at
@@ -37,6 +38,7 @@ static func make(p_b: Object, p: Dictionary, at: Vector3, p_n: Vector3, w: float
 	s.right = Vector3.UP.cross(p_n)
 	s.turn = Basis(s.right, Vector3.UP, p_n)
 	s.r.seed = int(p.seed) ^ 0x2d9b
+	s.porch = porch
 	s._make(p, w, door)
 
 
@@ -80,8 +82,12 @@ func _make(p: Dictionary, w: float, door: float) -> void:
 	_beds(w, door, drive)
 	_mailbox(box, -(street - 0.5))
 	var house := float(p.get("deep", 13.0))
+	var wall := house
+	if p.has("home"):
+		wall = float(p.home.deep)
+		house = maxf(wall, float(p.garage.d) + 5.6 - street) if p.has("garage") else wall
 	if deep - house > 5.0 and not p.get("through", false):
-		_back(lo, hi, house, deep, tint)
+		_back(lo, hi, house, deep, tint, wall)
 
 
 ## [from, to] without the gaps, in pieces no longer than `long`.
@@ -102,7 +108,7 @@ static func _runs(lo: float, hi: float, gaps: Array, long: float) -> Array:
 
 
 func _path(door: float, street: float) -> void:
-	var from := 1.65                   # the bottom step
+	var from := 1.65 + maxf(float(porch[0]) - 0.61, 0.0)       # the bottom step
 	var k := maxi(roundi((street - from) / 0.95), 1)
 	var step := (street - from) / k
 	var tone := Color(0.74, 0.73, 0.69) * r.randf_range(0.85, 1.05)
@@ -158,20 +164,26 @@ func _beds(w: float, door: float, drive: float) -> void:
 	var gaps: Array = [[door - 1.25, door + 1.25]]
 	if drive != INF:
 		gaps.append([drive - 1.7, drive + 1.7])
+	var out := 0.62                    # before the house, or before a porch all along it
+	if float(porch[0]) > 1.0:
+		if float(porch[2]) - float(porch[1]) > w * 1.8:
+			out += float(porch[0])
+		else:
+			gaps.append([float(porch[1]) - 0.1, float(porch[2]) + 0.1])
 	var bloom := r.randi() % 6
 	for q: Array in _runs(-w + 0.1, w - 0.1, gaps, 40.0):
 		var long := float(q[1]) - float(q[0])
 		if long < 1.0:
 			continue
-		var at := _at((float(q[0]) + float(q[1])) * 0.5, -0.62)
+		var at := _at((float(q[0]) + float(q[1])) * 0.5, -out)
 		b._m.box(&"foliage", C.PROPS, Vector3(long, 0.1, 1.0), Transform3D(turn, at + Vector3.UP * 0.02), Color(0.20, 0.125, 0.08))
 		var u := float(q[0]) + r.randf_range(0.35, 0.8)
 		while u < float(q[1]) - 0.3:
 			var k := r.randf_range(0.55, 1.15)
 			var which := "bush" if bloom > 3 or r.randf() < 0.45 else "bloom%d" % bloom
-			_bush(which, u, -0.62 + r.randf_range(-0.12, 0.12), k)
+			_bush(which, u, -out + r.randf_range(-0.12, 0.12), k)
 			if r.randf() < 0.035:
-				b._hang("garden_gnome", _at(u + k * 0.45, -1.02), n)
+				b._hang("garden_gnome", _at(u + k * 0.45, -out - 0.4), n)
 			u += k * r.randf_range(0.85, 1.5)
 
 
@@ -184,7 +196,7 @@ func _mailbox(u: float, d: float) -> void:
 
 
 ## Boards round the back, open beside the house, and one thing in there.
-func _back(lo: float, hi: float, house: float, deep: float, tint: Color) -> void:
+func _back(lo: float, hi: float, house: float, deep: float, tint: Color, wall: float) -> void:
 	var end := deep - 0.4
 	if r.randf() < 0.75:
 		var tall := r.randf_range(1.5, 1.85)
@@ -203,7 +215,7 @@ func _back(lo: float, hi: float, house: float, deep: float, tint: Color) -> void
 	var room := end - house
 	var at_d := house + room * 0.6
 	var at_u := lerpf(lo, hi, r.randf_range(0.25, 0.75))
-	b._hang("hose_reel" if r.randf() < 0.6 else "rain_barrel", _at(lerpf(lo, hi, 0.5) + r.randf_range(-3.0, 3.0), house + 0.55), -n)
+	b._hang("hose_reel" if r.randf() < 0.6 else "rain_barrel", _at(r.randf_range(-3.0, 3.0), wall + 0.55), -n)
 	if room < 6.0:
 		return
 	var taken: Array = _trees(lo, hi, house, end)      # [right, away from the street, half as wide as it is] of what stands there

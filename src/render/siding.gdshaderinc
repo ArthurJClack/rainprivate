@@ -2,8 +2,11 @@
 // cedar shingles, boards with battens over the gaps. Needs noise and materials before it. at: m along the wall and up.
 const vec3 PAINTED = vec3(0.607, 0.591, 0.559);      // what layer 0 (siding) comes to on the whole
 
-Mat siding(Mat m, vec2 at, float seed, float d) {
+Mat siding(Mat m, vec2 at, float seed, float d, float dress) {
 	float kind = h21(vec2(seed, 77.0));
+	if (dress > 0.5) {                     // `dress` in data/homes.json: laps, shingles, boards
+		kind = dress < 1.5 ? kind * 0.41 : (dress < 2.5 ? 0.5 : 0.7);
+	}
 	float care = h21(vec2(seed, 78.0));
 	vec2 w = max(fwidth(at), vec2(0.0005));
 	vec3 peel = (m.color - PAINTED) * 1.15 * smoothstep(0.35, 1.0, care);      // the picture is a wall that peels all over

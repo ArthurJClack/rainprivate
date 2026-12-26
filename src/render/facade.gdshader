@@ -1,5 +1,5 @@
 shader_type spatial;
-// Every building shell in one material. UV = (m along the wall, m up), UV2 = (style, +0.5 with windows, +8 x what is behind them; seed).
+// Every building shell in one material. UV = (m along the wall, m up), UV2 = (style, +0.5 with windows, +8 x what is behind them; seed + 1000 x dress).
 // What is behind them: code() and code_one() in src/render/window_rooms.gd.
 // Styles: 0 siding, 1 brick, 2 concrete, 3 sheet metal, 4 logs, 5 shop front, 6 roof. COLOR = linear tint.
 #include "res://src/render/noise.gdshaderinc"
@@ -15,12 +15,14 @@ global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying flat vec3 way;
 
 // [m between windows, floor height, half width, half height], in the order of data/building_styles.json `_windows`
-const vec4 LAYOUTS[8] = {vec4(2.7, 3.0, 0.52, 0.68), vec4(2.4, 3.4, 0.5, 0.9), vec4(4.0, 4.0, 1.55, 1.2), vec4(2.6, 3.5, 0.85, 0.95),
-	vec4(3.2, 3.6, 1.56, 0.8), vec4(1.6, 3.8, 0.76, 1.72), vec4(3.2, 3.1, 0.95, 0.72), vec4(3.0, 3.6, 0.62, 1.05)};
+const vec4 LAYOUTS[10] = {vec4(2.7, 3.0, 0.52, 0.68), vec4(2.4, 3.4, 0.5, 0.9), vec4(4.0, 4.0, 1.55, 1.2), vec4(2.6, 3.5, 0.85, 0.95),
+	vec4(3.2, 3.6, 1.56, 0.8), vec4(1.6, 3.8, 0.76, 1.72), vec4(3.2, 3.1, 0.95, 0.72), vec4(3.0, 3.6, 0.62, 1.05),
+	vec4(2.3, 3.0, 0.42, 0.78), vec4(3.7, 3.0, 1.2, 0.62)};
 uniform float night = 0.0;             // 0 day .. 1 night: how many windows are lit
 uniform float hour = 20.0;             // of the day
 varying flat vec2 info;
 varying flat float code;
+varying flat float dress;                // how its siding is laid, 0 = by the seed
 varying flat float inhabited;          // what is behind the windows
 varying vec3 look;
 varying vec3 out_of_wall;
@@ -28,7 +30,8 @@ varying vec3 wp;
 
 void vertex() {
 	inhabited = floor(UV2.x / 8.0);
-	info = vec2(UV2.x - inhabited * 8.0, UV2.y);
+	dress = floor(UV2.y / 1000.0);
+	info = vec2(UV2.x - inhabited * 8.0, UV2.y - dress * 1000.0);
 	code = COLOR.a;
 	look = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	out_of_wall = NORMAL;
@@ -160,7 +163,7 @@ void fragment() {
 	// Which material: siding, brick, concrete, metal, logs, shop fronts are plaster, roofs are shingles.
 	Mat m = with_grain(mat_at(style, UV + vec2(floor(info.y) * 0.75, 0.0)), style, UV, d);
 	if (style < 0.5) {
-		m = siding(m, UV, info.y, d);
+		m = siding(m, UV, info.y, d, dress);
 	}
 	c *= m.color * (style > 5.5 ? 2.6 : 1.4);
 	rough = m.rough;
@@ -189,7 +192,7 @@ void fragment() {
 	vec4 drop = vec4(0.0);                // the rain on it
 	if (windows && code < 0.9) {
 		// The city's buildings: a layout per style, frames with mullions, glass set back in the wall.
-		int which = clamp(int(round(code * 32.0)) - 1, 0, 7);
+		int which = clamp(int(round(code * 32.0)) - 1, 0, 9);
 		vec4 L = LAYOUTS[which];
 		vec2 id = floor(UV / L.xy);
 		vec2 f = (fract(UV / L.xy) - 0.5) * L.xy;
@@ -204,7 +207,7 @@ void fragment() {
 		float frame = smoothstep(-px, px, edge + 0.10);
 		float glass = smoothstep(-px, px, edge);
 		// mullions: panes for lofts, a middle rail for sashes, posts for the rest
-		vec2 bar = which == 2 ? vec2(0.52, 0.6) : (which == 5 ? vec2(9.0) : (which == 4 ? vec2(1.04, 9.0) : (which == 6 ? vec2(0.95, 9.0) : vec2(9.0, L.w))));
+		vec2 bar = which == 2 ? vec2(0.52, 0.6) : (which == 5 ? vec2(9.0) : (which == 4 ? vec2(1.04, 9.0) : (which == 6 ? vec2(0.95, 9.0) : (which == 9 ? vec2(1.2, 9.0) : vec2(9.0, L.w)))));
 		vec2 g = abs(fract(f / bar + (which == 2 ? 0.5 : 0.0)) - 0.5) * bar;
 		vec2 to_bar = bar * 0.5 - g;
 		glass *= 1.0 - (1.0 - smoothstep(0.022, 0.022 + px, min(to_bar.x, to_bar.y))) * fade(d, 40.0, 140.0);

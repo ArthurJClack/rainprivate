@@ -6,6 +6,8 @@ extends "res://src/bake/waterfront.gd"
 ## The ground: inside a part it is that part's street profile, elsewhere it runs smoothly from one to the next, with a
 ## few hills. Water is dug out last.
 
+const Buildings := preload("res://src/bake/buildings.gd")
+const Homes := preload("res://src/bake/homes.gd")
 const Yards := ["parking", "gas", "charge", "wash", "impound"]
 const CITY := "res://data/districts/halloway.json"
 const LATTICE := 16.0              # m between the points the land between the parts is worked out at
@@ -809,6 +811,10 @@ func _side(col: Dictionary, side: String, block: String, at: Vector2i, x0: float
 		for key: String in ["deep", "wide", "back"]:
 			if col.has(key):
 				lot[key] = float(col[key])
+		if col.has("homes"):
+			lot.homes = col.homes
+		if Buildings._is_home(lot):    # not the same as the two before it
+			Buildings._settle(lot, s.parcels.slice(maxi(from, k - 2), k))
 		if d.get("trees", false) or col.has("back"):
 			lot.lawn = d.get("trees", false) and not col.has("back") or col.get("lawn", false)
 			_yard(lot, not String(lot.use) in Yards)
@@ -825,13 +831,20 @@ func _yard(lot: Dictionary, built: bool) -> void:
 	var back := float(lot.x0) if out > 0.0 else float(lot.x1)
 	var broad := float(lot.z1) - float(lot.z0)
 	var mid := (float(lot.z0) + float(lot.z1)) * 0.5
-	var house: bool = lot.style == "craftsman"
-	if house and lot.has("wide"):
-		var spare := broad - float(lot.wide)
+	if lot.has("home") and lot.has("wide"):
+		var home: Dictionary = lot.home
+		var spare := broad - float(home.wide)
 		if spare > 5.0:
-			lot.shift = spare * 0.5 - 1.4
-			var z := float(lot.z0) + (spare - 1.4) * 0.5
+			var end := -float(home.side)       # which side it is on: the one the door isn't, in half of them
+			if home.hedge < 0.5:
+				end = -end
+			lot.shift = -end * (spare * 0.5 - 1.4)
+			var z := mid + end * (broad * 0.5 - (spare - 1.4) * 0.5)
 			lot.drive = z
+			if home.garage and spare > 5.2 and absf(front - back) > Homes.GARAGE_AT + Homes.GARAGE_DEEP + 2.0:
+				var wall := broad * 0.5 - spare + 1.4      # of the house; it reaches from there to the neighbor's fence
+				var half := (minf(broad * 0.5 - 0.35, wall + 6.4) - wall) * 0.5
+				lot.garage = {"z": mid + end * (wall + half), "half": half, "d": Homes.GARAGE_AT, "door": z}
 			for k in 4:                # it follows the slope
 				var x := front - out * (k + 0.5) * 3.6
 				var y0 := street_y(x + 1.8)
@@ -852,6 +865,8 @@ func _yard(lot: Dictionary, built: bool) -> void:
 	if not lot.lawn:
 		return
 	var from := float(lot.get("back", 4.0)) + float(lot.get("deep", 13.0)) + 3.0
+	if lot.has("home"):
+		from = maxf(float(lot.home.back) + float(lot.home.deep), Homes.GARAGE_AT + Homes.GARAGE_DEEP if lot.has("garage") else 0.0) + 3.0
 	var room := absf(front - back) - from - 1.5
 	for a in ceili(room / 3.0):        # a ramp goes over the back of some: nothing there
 		for z: float in [float(lot.z0), (float(lot.z0) + float(lot.z1)) * 0.5, float(lot.z1)]:
