@@ -136,7 +136,7 @@ func _runs_it(r: Cars.Row) -> void:
 	if not free:
 		for c in police.cases():
 			police._end(c, false)
-	check(me.mode == Body.Mode.RIDE and loads.aboard(r.id).size() == 3 and r.riders.has(1), "we are still in the car, with three cases and a friend")
+	check(me.mode == Body.Mode.RIDE and loads.aboard(r.id).size() == 3 and r.riders.has(1), "we are still in the car, with three cases and a friend (mode %d, %d cases, riders %s)" % [me.mode, loads.aboard(r.id).size(), r.riders])
 	await _same("after the chase")
 
 

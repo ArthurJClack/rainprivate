@@ -65,7 +65,7 @@ func _at_table(p: Vault.Place, chair: int, cash: int = 1000) -> Cards.Table:
 	if t == null:
 		return null
 	await _until(func() -> bool: return t.taken() == 0, 5.0)      # who sat there last time was sent home just now
-	await _until(func() -> bool: return t.taken() >= 2, 60.0)
+	await _until(func() -> bool: return t.taken() >= 2, 120.0)      # some were asked in the last part and still have 100 m to walk
 	if chair >= 0:
 		await _sit(t, me, cmd)
 	else:
