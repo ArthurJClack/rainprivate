@@ -63,6 +63,7 @@ func _ready() -> void:
 	add_child(crowd)
 	add_child(dogs)
 	crowd.made.connect(_name)
+	crowd.umbrella = umbrella
 
 
 func own() -> Person:
@@ -325,6 +326,14 @@ static func _pets(look: Dictionary) -> void:
 		look.stance = Body.Stance.CROUCH
 		look.gesture = 15
 		look.way = 8 / 255.0
+
+
+## Which umbrella somebody has with them. Most here don't bother.
+static func umbrella(id: int) -> int:
+	var dice := absi(hash([id, "umbrella"]))
+	if not Players.is_city(id) or Officer.is_one(id) or Cast.is_one(id) or dice % 4 != 0:
+		return -1
+	return dice / 4 % 7 if dice % 3 else 0
 
 
 func _name(id: int, n: Person) -> void:

@@ -7,6 +7,7 @@ extends Node
 ## The host decides; everybody is told who stands where and what is in the case (`Stand.who`, `Stand.tips`).
 
 const Residents := preload("res://src/pop/residents.gd")
+const Graph := preload("res://src/roads/graph.gd")
 const Life := Residents.Life
 const M := Residents.M
 const Days := preload("res://src/pop/days.gd")
@@ -132,13 +133,13 @@ static func plan(places: Dictionary) -> Array[Stand]:
 		rated.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else (a[1][0] as Vector3).x + (a[1][0] as Vector3).z * 1.37 < (b[1][0] as Vector3).x + (b[1][0] as Vector3).z * 1.37)
 		lists.append([kind, n, rated])
 		most = maxi(most, n)
-	for turn in most:
+	for turn in most:                  # there are lamps in parking lots, too, but nobody walks past those
 		for l: Array in lists:
 			if turn >= int(l[1]):
 				continue
 			for r: Array in l[2]:
 				var at: Vector3 = r[1][0]
-				if out_.any(func(o: Stand) -> bool: return o.at.distance_to(at) < float(t.apart)):
+				if out_.any(func(o: Stand) -> bool: return o.at.distance_to(at) < float(t.apart)) or not Graph.on_sidewalk(Vector2(at.x, at.z), places.roads):
 					continue
 				var s := Stand.new()
 				s.n = out_.size()

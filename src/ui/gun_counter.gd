@@ -287,7 +287,7 @@ func _thumb(id: String, s: Vector2) -> SubViewport:
 	env.tonemap_exposure = 3.2
 	env.background_color = Color(0.03, 0.035, 0.04)
 	var m := MeshInstance3D.new()
-	m.mesh = GunMesh.of(id)
+	m.mesh = GunMesh.of(id, PackedByteArray(), true)
 	v.add_child(m)
 	var box := m.mesh.get_aabb()
 	var cam := Camera3D.new()

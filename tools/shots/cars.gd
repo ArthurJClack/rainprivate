@@ -4,6 +4,8 @@ extends Node3D
 
 const Models := preload("res://src/vehicles/models.gd")
 const CarMesh := preload("res://src/view/car_mesh.gd")
+const CarView := preload("res://src/view/car_view.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const SkyView := preload("res://src/view/sky.gd")
 
 
@@ -33,7 +35,17 @@ func _car(id: String, color: int, doors: bool) -> Node3D:
 		add.call(d.mesh, at, m)
 		add.call(d.glass, at, g)
 	for i in 4:
-		add.call(p.wheels[i / 2], CarMesh.wheel_at(Models.spec(id), i, 0.3), m)
+		var wheel := CarView.wheel_of(id, i / 2)
+		if wheel == null:
+			add.call(p.wheels[i / 2], CarMesh.wheel_at(Models.spec(id), i, 0.3), m)
+		else:
+			wheel.transform = CarMesh.wheel_at(Models.spec(id), i, 0.3)
+			n.add_child(wheel)
+	for lid: String in ["hood", "trunk", "front", "rear"]:
+		if p.has(lid):
+			add.call(p[lid].mesh, Transform3D(Basis(), p[lid].at), m)
+	if Kit.count("cabins", id) > 0:
+		n.add_child(Kit.node("cabins", id, 0, {}, false))
 	add.call(p.rim.mesh, Transform3D(Basis(Vector3.RIGHT, -float(p.rim.tilt)), p.rim.at), m)
 	add.call(p.glass, Transform3D(), g)
 	n.position.y = float(Models.row(id).shape.ride)
@@ -87,7 +99,7 @@ func _go() -> void:
 		a.rotation.y = -2.5
 		b.position.x = 2.6 * far_off
 		b.rotation.y = 0.55
-		cam.position = Vector3(0, 2.3, 11.5) * far_off
+		cam.position = Vector3(0, 2.0, 9.0) * far_off
 		cam.look_at(Vector3(0, 0.55, 0))
 		sky.follow(cam.position)
 		await shoot.call("car_" + id)

@@ -12,9 +12,11 @@ class Part:
 	var arrays: Array = []               # colors and the like: low, then high
 
 
-static func cut(mesh: Mesh) -> Part:
+## turn: the mesh against the post it is.
+static func cut(mesh: Mesh, turn: Basis = Basis()) -> Part:
 	var a := mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var about := Transform3D(turn, Vector3.ZERO)
+	var v: PackedVector3Array = about * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var given: Variant = a[Mesh.ARRAY_INDEX]
 	var idx: PackedInt32Array = given if given != null else PackedInt32Array(range(v.size()))
 	var low: Array = []                  # [triangle, weights of its corners]
@@ -35,7 +37,7 @@ static func cut(mesh: Mesh) -> Part:
 			for w: Vector3 in [left[0], left[k], left[k + 1]]:
 				high.append([t, w])
 	var p := Part.new()
-	var n_: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var n_: PackedVector3Array = about * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
 	for c: Array in low:
 		p.low.append(_mix3(v, idx, c))
 		p.low_n.append(_mix3(n_, idx, c).normalized())

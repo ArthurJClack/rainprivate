@@ -142,77 +142,51 @@ func show_docks(world: Node3D, docks: Docks) -> void:
 			var s: Vector3 = x[0]
 			_box(deck, "planks", Vector3(s.x, 0.09, s.z), (x[1] as Vector3) + Vector3.UP * (s.y * 0.5 - 0.045), Color(1.25, 1.1, 0.9))
 			_box(deck, "concrete", s - Vector3(0.12, 0.1, 0.12), (x[1] as Vector3) - Vector3.UP * 0.05, Color(0.55, 0.55, 0.52))
-		_pump(deck, d.pump)
-		_stall(deck, d.stall)
+		for x: Array in [["dock_pump", d.pump], ["bait_stand", d.stall]]:
+			var n := posmod(int(d.mid.x) + int(d.mid.z), Rods.Kit.count("fishing", x[0]))
+			var m := Rods.Kit.node("fishing", x[0], n, {}, true, Vector2(9, 24), 120.0)
+			m.position = x[1]
+			m.rotation.y = PI          # one stands on the side toward -z
+			deck.add_child(m)
+		for x: Array in d.boxes:
+			_edge(deck, x[0], x[1], d.boxes)
 		var long := float(d.row.gangway)
 		var way := Node3D.new()
-		_box(way, "planks", Vector3(long, 0.08, 1.42), Vector3(-long * 0.5, -0.04, 0), Color(1.1, 1.0, 0.85))
-		for k: float in [-0.75, 0.75]:
-			for y: float in [0.5, 1.0]:
-				_box(way, "paint", Vector3(long, 0.05, 0.05), Vector3(-long * 0.5, y, k), Color(0.32, 0.34, 0.34))
-			for i in int(long / 1.8) + 1:
-				_box(way, "paint", Vector3(0.05, 1.0, 0.05), Vector3(-minf(i * 1.8 + 0.05, long - 0.05), 0.5, k), Color(0.32, 0.34, 0.34))
+		var many := maxi(roundi(long / 1.55), 1)
+		for i in many:
+			var part := Rods.Kit.node("fishing", "gangway", 1 if i == 1 else 0, {}, true, Vector2(12, 34), 170.0)
+			part.position.x = -(i + 0.5) * long / many
+			part.scale.x = long / many / 1.55
+			way.add_child(part)
+		var foot := Rods.Kit.node("fishing", "gangway_foot", 0, {}, true, Vector2(8, 20), 60.0)
+		foot.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-long, 0.0, 0.0))
+		way.add_child(foot)
 		world.add_child(deck)
 		world.add_child(way)
 		_docks.append([d, deck, way])
 
 
-## A gas pump for boats: a white box with a red top, a screen, the nozzle and a coil of hose, and a fire extinguisher beside it.
-func _pump(deck: Node3D, at: Vector3) -> void:
-	var red := Color(0.42, 0.035, 0.025)
-	var dark := Color(0.03, 0.03, 0.03)
-	var s := Docks.PUMP
-	_box(deck, "paint", Vector3(s.x, 0.06, s.z), at + Vector3.UP * 0.03, dark)
-	_box(deck, "paint", Vector3(s.x - 0.06, 1.12, s.z - 0.08), at + Vector3.UP * 0.62, Color(0.62, 0.64, 0.62))
-	_box(deck, "paint", Vector3(s.x, 0.3, s.z), at + Vector3.UP * 1.33, red)
-	_box(deck, "paint", Vector3(s.x - 0.14, 0.2, 0.02), at + Vector3(0, 1.33, -s.z * 0.5 - 0.005), Color(0.7, 0.72, 0.7))
-	_box(deck, "paint", Vector3(s.x - 0.05, 0.05, 0.01), at + Vector3(0, 0.95, -s.z * 0.5 + 0.036), red)
-	_box(deck, "paint", Vector3(0.36, 0.17, 0.02), at + Vector3(-0.02, 1.06, -s.z * 0.5 + 0.035), dark)
-	for k in 3:                        # the buttons
-		_box(deck, "paint", Vector3(0.07, 0.05, 0.02), at + Vector3(-0.12 + k * 0.1, 0.87, -s.z * 0.5 + 0.03), Color(0.25, 0.27, 0.27))
-	_box(deck, "paint", Vector3(0.06, 0.2, 0.09), at + Vector3(s.x * 0.5 + 0.01, 0.98, -0.05), dark)
-	_box(deck, "paint", Vector3(0.05, 0.05, 0.2), at + Vector3(s.x * 0.5 + 0.02, 1.08, -0.1), dark)
-	for k in 8:                        # the hose, hung up in a ring
-		var a := TAU * k / 8.0
-		_box(deck, "paint", Vector3(0.05, 0.13, 0.13), at + Vector3(s.x * 0.5 + 0.0, 0.52 + cos(a) * 0.23, sin(a) * 0.17), dark)
-	_box(deck, "paint", Vector3(0.15, 0.42, 0.15), at + Vector3(-s.x * 0.5 - 0.14, 0.27, 0.02), red)
-	_box(deck, "paint", Vector3(0.07, 0.08, 0.07), at + Vector3(-s.x * 0.5 - 0.14, 0.52, 0.02), dark)
-
-
-## The bait stand: a counter with a scale, tubs on ice, and rods for sale in a rack behind.
-func _stall(deck: Node3D, at: Vector3) -> void:
-	var s := Docks.STALL
-	var white := Color(0.60, 0.62, 0.60)
-	var blue := Color(0.03, 0.12, 0.20)
-	var steel := Color(0.36, 0.38, 0.39)
-	_box(deck, "paint", Vector3(s.x, 0.05, s.z), at + Vector3.UP * (s.y - 0.025), steel)
-	_box(deck, "paint", Vector3(s.x - 0.08, s.y - 0.08, s.z - 0.08), at + Vector3.UP * (s.y * 0.5 - 0.01), blue)
-	for k in 5:                        # boards in front
-		_box(deck, "paint", Vector3(0.012, s.y - 0.16, 0.012), at + Vector3(-0.56 + k * 0.28, s.y * 0.5, -s.z * 0.5 + 0.036), Color(0.02, 0.07, 0.12))
-	_box(deck, "paint", Vector3(0.62, 0.2, 0.36), at + Vector3(0.40, s.y + 0.1, 0.03), white)      # a tub of herring
-	_box(deck, "paint", Vector3(0.54, 0.02, 0.28), at + Vector3(0.40, s.y + 0.185, 0.03), Color(0.70, 0.76, 0.78))
-	for k in 5:
-		_box(deck, "paint", Vector3(0.05, 0.035, 0.21), at + Vector3(0.20 + k * 0.1, s.y + 0.21, 0.02 + 0.02 * (k % 2)), Color(0.20, 0.26, 0.30))
-	_box(deck, "paint", Vector3(0.24, 0.07, 0.24), at + Vector3(-0.18, s.y + 0.035, 0.0), Color(0.42, 0.035, 0.025))      # the scale
-	_box(deck, "paint", Vector3(0.30, 0.015, 0.28), at + Vector3(-0.18, s.y + 0.09, 0.0), steel)
-	_box(deck, "paint", Vector3(0.05, 0.36, 0.05), at + Vector3(-0.18, s.y + 0.2, 0.15), steel)
-	_box(deck, "paint", Vector3(0.20, 0.13, 0.04), at + Vector3(-0.18, s.y + 0.38, 0.13), white)
-	_box(deck, "paint", Vector3(0.14, 0.06, 0.01), at + Vector3(-0.18, s.y + 0.39, 0.106), Color(0.02, 0.05, 0.03))
-	for k in 3:                        # a stack of bait boxes
-		_box(deck, "paint", Vector3(0.18, 0.055, 0.14), at + Vector3(-0.56 + 0.01 * k, s.y + 0.03 + k * 0.06, 0.04), [Color(0.55, 0.42, 0.05), Color(0.08, 0.28, 0.14), Color(0.55, 0.42, 0.05)][k])
-	for y: float in [0.45, 1.25]:
-		_box(deck, "paint", Vector3(s.x * 0.8, 0.05, 0.05), at + Vector3(0.0, y, s.z * 0.5 + 0.03), Color(0.16, 0.10, 0.05))
-	for k in 4:
-		var rod := MeshInstance3D.new()
-		rod.mesh = Rods._pole()
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.45
-		rod.material_override = m
-		rod.position = at + Vector3(-0.45 + k * 0.3, 0.12, s.z * 0.5 + 0.05)
-		rod.rotation = Vector3(0.0, 0.4 * k, 0.03 * (k - 1.5))
-		rod.visibility_range_end = 60.0
-		deck.add_child(rod)
+## Along the sides of a float: 3 m at a time, not where another float is joined to it.
+static func _edge(deck: Node3D, size: Vector3, mid: Vector3, boxes: Array) -> void:
+	for side in 4:
+		var out := Basis(Vector3.UP, side * PI * 0.5)
+		var along := size.x if side % 2 == 0 else size.z
+		var off := (size.z if side % 2 == 0 else size.x) * 0.5
+		var many := maxi(roundi(along / 3.0), 1)
+		if along < 2.5 or (side == 1 and mid.z == 0.0):      # the short end of a finger; where the gangway comes down
+			continue
+		for i in many:
+			var at := mid + Vector3.UP * size.y * 0.5 + out * Vector3((i + 0.5) * along / many - along * 0.5, 0.0, off)
+			var joined := false
+			for b: Array in boxes:
+				var gap := ((at - (b[1] as Vector3)).abs() - (b[0] as Vector3) * 0.5)
+				joined = joined or (b[1] != mid and gap.x < along / many * 0.4 * absf(out.x.x) + 0.05 and gap.z < along / many * 0.4 * absf(out.x.z) + 0.05)
+			if joined:
+				continue
+			var n := posmod(hash(Vector3i(at * 10.0)), Rods.Kit.count("fishing", "dock_side"))
+			var m := Rods.Kit.node("fishing", "dock_side", n, {}, true, Vector2(9, 28), 150.0)
+			m.transform = Transform3D(out * Basis.from_scale(Vector3(along / many / 3.0, 1.0, 1.0)), at)
+			deck.add_child(m)
 
 
 static func _box(into: Node3D, mat: String, size: Vector3, at: Vector3, color: Color) -> void:

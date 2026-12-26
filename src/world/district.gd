@@ -19,6 +19,7 @@ const Persist := preload("res://src/core/persist.gd")
 const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Moored := preload("res://src/world/moored.gd")
 const Boats := preload("res://src/world/boats.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const Doors := preload("res://src/doors/doors.gd")
@@ -78,7 +79,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -96,6 +97,7 @@ var jostle: Jostle = null          # people and things that run into people
 var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
+var moored := Moored.new()         # boats at the piers
 var boats := Boats.new()           # the water taxis
 var bridges := Drawbridge.new()
 var home: Safehouse = null         # null: this map has none
@@ -199,6 +201,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(doors)
 	docks.setup(world, players.spots.data.get("docks", []))
 	to.add_child(docks)
+	moored.setup(world, Game.map, docks)
+	to.add_child(moored)
 	boats.setup(world, docks, players)
 	to.add_child(boats)
 	bridges.setup(world, players.spots.data.get("bridges", []))

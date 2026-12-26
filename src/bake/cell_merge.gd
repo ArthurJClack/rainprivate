@@ -166,8 +166,11 @@ static func mesh_of(part: Dictionary) -> ArrayMesh:
 	return m
 
 
-## A closed box, `size` across, centered on the transform's origin.
-func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, on: Vector2 = Vector2.ZERO) -> void:
+const SIDES: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+
+
+## A closed box, `size` across, centered on the transform's origin. sides: only these of it, for what sits against a wall. on: its picture starts that far along.
+func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: Color, uv2: Vector2 = Vector2.ZERO, sides: Array[Vector3] = SIDES, on: Vector2 = Vector2.ZERO) -> void:
 	var h := size * 0.5
 	# A post or a beam: the grain runs along it, and no two show the same piece of wood.
 	var grain := Vector3.ZERO
@@ -178,7 +181,7 @@ func box(material: StringName, cls: int, size: Vector3, xf: Transform3D, color: 
 		if middle < most * 0.45:
 			grain[size.max_axis_index()] = 1.0
 			piece = Vector2(fposmod(xf.origin.x * 1.37 + xf.origin.y * 0.71, 7.0), fposmod(xf.origin.z * 2.13 + xf.origin.x * 0.59, 5.0))
-	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+	for n: Vector3 in sides:
 		var u := Vector3.UP if n.y == 0.0 else Vector3.FORWARD
 		var r := u.cross(n)
 		var mid := n * h

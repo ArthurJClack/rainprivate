@@ -271,6 +271,16 @@ static func _barrel_z(gun: String) -> float:
 	return float(slot(gun, "barrel").at[1])
 
 
+## Where the zero of what sits in a slot is, in the gun's space.
+static func spot(gun: String, kit: PackedByteArray, name: String) -> Vector3:
+	var s := slot(gun, "sight" if name == "front" else name)
+	match name:
+		"muzzle": return Vector3(0.0, float(guns[gun].bore), float(guns[gun].tip) - float(part(gun, kit, "barrel").get("long", 0.0)))
+		"front": return Vector3(0.0, float(s.at[0]), place(gun, kit, "front"))
+		"sight", "under", "side": return Vector3(float(s.get("x", 0.0)), float(s.at[0]) - (0.014 if name == "side" and bool(s.get("under", false)) else 0.0), place(gun, kit, name))
+	return Vector3(0.0, float(s.at[0]), float(s.at[1])) if s.has("at") else Vector3.ZERO
+
+
 ## Everything there is to draw: [[slot or "", offset, box], ...]; box as in the data.
 static func boxes(gun: String, kit: PackedByteArray) -> Array:
 	prepare()
@@ -281,16 +291,9 @@ static func boxes(gun: String, kit: PackedByteArray) -> Array:
 	var bore := float(frame.bore)
 	for name: String in SLOTS:
 		var p := part(gun, kit, name)
-		var s := slot(gun, name)
-		if s.is_empty() or (not p.has("parts") and name != "sight"):
+		if slot(gun, name).is_empty() or (not p.has("parts") and name != "sight"):
 			continue
-		var at := Vector3.ZERO
-		match name:
-			"muzzle": at = Vector3(0.0, bore, float(frame.tip) - float(part(gun, kit, "barrel").get("long", 0.0)))
-			"sight", "under", "side": at = Vector3(float(s.get("x", 0.0)), float(s.at[0]), place(gun, kit, name))
-			_: at = Vector3(0.0, float(s.at[0]), float(s.at[1])) if s.has("at") else Vector3.ZERO
-		if name == "side" and bool(s.get("under", false)):
-			at.y -= 0.014
+		var at := spot(gun, kit, name)
 		for b: Array in p.get("parts", []):
 			out.append([name, at, b])
 		if name != "sight":

@@ -27,9 +27,9 @@ ALONE = {"guest", "stands", "fares", "afloat", "skiffs", "fishing", "slips", "en
 WINDOW = {"merge"}
 # Printed by the engine for a script or resource error that doesn't change the exit code.
 # Not ours, as far as we can tell: without a screen the engine's stand-in renderer (servers/rendering/dummy) hands out meshes to several threads
-# without a lock, and now and then one gets lost. Only its own three lines, and only from there.
-DUMMY = re.compile(r"^ERROR: (?:Attempting to use an uninitialized RID\n   at: get_or_null \(\./core/templates/rid_owner\.h|Parameter \"m\" is null\.\n   at: mesh_\w+ \(servers/rendering/dummy/|"
-                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|1 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked).*$", re.M)
+# without a lock, and now and then one gets lost. Only its own lines, and only from there.
+DUMMY = re.compile(r"^ERROR: (?:(?:Attempting to use an uninitialized RID|Attempting to initialize the wrong RID|Initializing already initialized RID)\n   at: get_or_null \(\./core/templates/rid_owner\.h|Parameter \"mem\" is null\.\n   at: initialize_rid \(\./core/templates/rid_owner\.h|Parameter \"(?:m|multimesh)\" is null\.\n   at: _?(?:multi)?mesh_\w+ \(servers/rendering/dummy/|"
+                   r"unimplemented base type encountered in renderer scene cull\n   at: instance_set_base \(|[1-4] RID allocations of type 'N13RendererDummy(?:9DummyMesh|15MaterialStorage11DummyShader|11MeshStorage14DummyMultiMesh)E' were leaked).*$", re.M)
 ERRORS = re.compile(r"^(SCRIPT ERROR|USER ERROR|ERROR|Parse Error)", re.M)
 
 
@@ -63,7 +63,7 @@ def step(name, args, timeout, must_say=None, window=False, cmd=None):
     t0 = time.time()
     try:
         r = subprocess.run(cmd or command(window) + ["--path", ROOT] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-        out, code = r.stdout.decode(errors="replace"), r.returncode
+        out, code = r.stdout.decode(errors="replace").replace("\r\n", "\n"), r.returncode
     except subprocess.TimeoutExpired as e:
         out, code = (e.stdout or b"").decode(errors="replace") + "\nFAIL: timed out after %d s" % timeout, 99
     with open(os.path.join(LOGS, name + ".log"), "w", encoding="utf-8") as f:

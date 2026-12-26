@@ -321,6 +321,8 @@ static func uniform(s: int, whose: String = "city") -> Dictionary:
 	o.hat = "cap"
 	o.hat_color = u[2]
 	o.parts = {"base": ["tee", o.under, 0, false], "outer": ["jacket", u[0], 0, false], "legs": ["pants", u[1], 0, false], "feet": ["boot", o.shoes, 0, false], "head": ["cap", u[2], 0, false]}
+	var nth := UNIFORMS.keys().find(whose)
+	o.gear = [["uniform", u[0], nth], ["duty_belt", u[0], int(nth == 0 or nth == 3)]]      # src/view/gear.gd
 	return o
 
 

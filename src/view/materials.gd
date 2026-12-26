@@ -3,6 +3,7 @@ extends RefCounted
 
 const Windows := preload("res://src/render/window_rooms.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads"}
 const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
@@ -66,6 +67,7 @@ static func set_night(k: float) -> void:
 	night_now = k
 	for n: String in LIT:
 		(_made[n] as ShaderMaterial).set_shader_parameter("night", k)
+	Kit.set_night(k)
 
 
 ## h of the day: who has a light on behind their window.

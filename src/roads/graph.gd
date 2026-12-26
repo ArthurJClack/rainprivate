@@ -322,3 +322,17 @@ static func length_of(p: PackedVector3Array) -> float:
 	for i in p.size() - 1:
 		s += p[i].distance_to(p[i + 1])
 	return s
+
+
+## Is that on the sidewalk of a street? roads: as in to_data().
+static func on_sidewalk(at: Vector2, roads: Dictionary) -> bool:
+	for e: Dictionary in roads.edges:
+		var walk := float(e.get("walk", 0.0))
+		if walk <= 0.0:
+			continue
+		var a: Array = roads.nodes[int(e.a)]
+		var b: Array = roads.nodes[int(e.b)]
+		var off := at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(a[0], a[2]), Vector2(b[0], b[2]))) - float(e.width) * 0.5
+		if off > 0.0 and off < walk:
+			return true
+	return false
