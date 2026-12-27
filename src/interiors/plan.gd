@@ -30,6 +30,7 @@ extends RefCounted
 const Rules := preload("res://src/crime/store_rules.gd")
 const Kit := preload("res://src/render/kit_models.gd")
 const Decor := preload("res://src/interiors/decor.gd")
+const Lights := preload("res://src/interiors/lights.gd")
 const Suite := preload("res://src/interiors/suite.gd")
 const Inn := preload("res://src/interiors/inn.gd")
 const Walls := preload("res://src/interiors/walls.gd")
@@ -49,6 +50,7 @@ const SLAB := 0.2                  # m between the ceiling and the floor upstair
 const UP_H := 2.6                  # and how high the rooms are up there
 const WELL := 4.6                  # m deep, the room with the stairs
 const IN := 0.24                   # m, the front of the building downstairs reaches up behind the wall there
+const SHADE := 0.2                 # m, how tall the lamps over tables are
 const EIGHT := 8                   # lamps a mesh takes
 const LOW := 3.4                   # m the light of a lamp over a table reaches
 const STAIRS_W := 2.24             # m wide, both flights
@@ -90,6 +92,7 @@ var _h := 0.0
 var _pal: Array
 var _paper: Array                  # [color, style] of the walls: src/interiors/walls.gd
 var _lid := 0.0                   # style of the ceiling
+var _light: Dictionary = {}        # what hangs from it, a row of data/interiors/lights.json
 var _kit: Dictionary
 var _out: Dictionary
 var _look := 17
@@ -111,6 +114,7 @@ static func prepare() -> void:
 		Rules.prepare()
 		Decor.prepare()
 		Walls.prepare()
+		Lights.prepare()
 
 
 ## What kind of place that is, by its sign.
@@ -253,6 +257,7 @@ func _make(of: Dictionary) -> Dictionary:
 	_look = hash([kind, which, _paper[1], _m, snappedf(_w, 0.5), snappedf(_d, 0.5)])
 	_paper[1] = Walls.pick(kind, _r.seed)
 	_lid = Walls.above(kind, _r.seed)
+	_light = Lights.pick(kind, _lid, _h, _r.seed)
 	_low = []
 	_out = {"kind": kind, "pal": which, "size": [_w, _h, _d], "boxes": [], "solids": [], "doors": [], "lights": [], "browse": [], "loot": [], "beds": [], "lamps": [], "shelves": [], "cases": [], "drums": [], "tables": [],
 		"models": [], "colors": {"a": _pal[1], "b": _pal[2], "cloth": _pal[3], "wood": _pal[4]}}
@@ -312,11 +317,13 @@ func _pendant(p: Array, u: float, z: float, b: Basis, swap: bool) -> void:
 	for x: float in along:
 		var at := b * Vector3(x, 0.0, 0.0)
 		var here := Vector3(u + at.x, 0.0, z + at.z)
-		var size := Vector3(float(wide[1]), 0.12, float(wide[0])) if swap else Vector3(float(wide[0]), 0.12, float(wide[1]))
-		_box("paint", Vector3(0.02, maxf(_h - y - 0.12, 0.02), 0.02), here + Vector3.UP * (_h + y + 0.12) * 0.5, [0.03, 0.03, 0.03])
-		_box("paint", size, here + Vector3.UP * (y + 0.06), _pal[3])
+		var long := float(wide[0]) > 0.9          # one with three shades, that hangs from two cords
+		var turn := b.x * 0.45
+		for k: float in [-1.0, 1.0] if long else [0.0]:
+			_box("paint", Vector3(0.008, maxf(_h - y - SHADE, 0.02), 0.008), here + turn * k + Vector3.UP * (_h + y + SHADE) * 0.5, [0.03, 0.03, 0.03])
 		_out.lamps.append((_out.boxes as Array).size())
-		_box("glow", Vector3(size.x - 0.05, 0.02, size.z - 0.05), here + Vector3.UP * (y - 0.005), [1.0, 0.76, 0.46], 2.4)
+		_box("glow", Vector3(float(wide[1]), 0.12, float(wide[0])) if swap else Vector3(float(wide[0]), 0.12, float(wide[1])), here + Vector3.UP * (y + SHADE), [1.0, 0.76, 0.46], 2.4)
+		(_out.boxes[-1] as Array).append_array([13 if long else 12, PI * 0.5 if swap else 0.0])
 	var mid: Vector3 = Vector3(u, y - 0.12, z)
 	_low.append([snappedf(mid.x * _m, 0.01), snappedf(mid.y, 0.01), snappedf(mid.z, 0.01), LOW])
 
@@ -664,8 +671,6 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		if swap:
 			size = Vector3(size.z, size.y, size.x)
 		_box(x[0], size, Vector3(u + at.x, at.y, z + at.z), _color(x[3], goods), float(x[4]) if x.size() > 4 else 0.0)
-	if row.has("pendant") and _kit.get("dim", false):
-		_pendant(row.pendant, u, z, b, swap)
 	var looks: Dictionary = row
 	if row.has("drum") and _out.kind == "laundry":      # its wash is seen turning: src/view/washers_view.gd
 		looks = {"model": {"of": "furniture/washer_open"}}
@@ -677,6 +682,8 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		for k in range(first, (_out.boxes as Array).size()):
 			(_out.boxes[k] as Array).append(true)
 		_out.models.append(model)
+	if row.has("pendant") and _kit.get("dim", false):
+		_pendant(row.pendant, u, z, b, swap)
 	var s := _size(piece)
 	if s.y > 0.3:
 		var tall := 0.56 if row.has("sleep") and not row.has("stand") else float(row.get("table", s.y))          # what one lies on, not the board behind it
@@ -774,11 +781,15 @@ func _lamps(u0: float, u1: float, z0: float, z1: float, most: int) -> void:
 		for j in nz:
 			var u := lerpf(u0, u1, (i + 0.5) / nx)
 			var z := lerpf(z0, z1, (j + 0.5) / nz)
-			var soft: bool = _out.kind == "home" or _out.has("soft")
-			var dim: bool = _kit.get("dim", false)
-			_out.lamps.append(_out.boxes.size())
-			_box("glow", Vector3(0.5, 0.12, 0.5) if dim or soft else Vector3(minf(2.2, u1 - u0 - 0.4), 0.05, 0.26), Vector3(u, _h - 0.05, z), [1.0, 0.72, 0.42] if dim or soft else [1.0, 0.97, 0.88], 1.6 if dim else 3.0)
-			_out.lights.append([snappedf(u * _m, 0.01), _h - 0.6, snappedf(z, 0.01)])
+			_out.lights.append([snappedf(u * _m, 0.01), snappedf(_h * 0.66, 0.01), snappedf(z, 0.01)])
+	# What one sees of them: more than give light, and models (their boxes have two entries more: which look, how it is turned).
+	var row := _light if Lights.fits(_light, u1 - u0, z0 - z1) else Lights.dome()
+	for p: Array in Lights.rows(row, u0, u1, z0, z1, _m):
+		_out.lamps.append(_out.boxes.size())
+		_box("glow", Vector3(float(row.size[1 if p[2] else 0]), 0.05, float(row.size[0 if p[2] else 1])), Vector3(p[0], _h, p[1]), row.tone, 3.0)
+		(_out.boxes[-1] as Array).append_array([int(row.look), PI * 0.5 if p[2] else 0.0])
+	if not _out.has("tone"):
+		_out.tone = row.tone
 
 
 # ---------------------------------------------------------------------------------------------------------------- shops
@@ -1115,6 +1126,7 @@ func _over(seed_: int, use: String, door: float, many: int) -> void:
 		if not _inn_:
 			_paper = [below_[0], Walls.pick("over", seed_ + k)]
 			_lid = Walls.above("over", seed_ + k)
+		_light = Lights.pick("over" if not _inn_ else "hotel", _lid, UP_H, seed_)
 		_open_floor(last)
 		var posts := ceili((s1 - s0) / 1.2)
 		for i in posts:
@@ -1227,6 +1239,7 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 	if to < 0.0:                       # round the stairs that go up
 		way.append([a + 0.5, _walk(low)])
 	way += [[a - to * 0.5, stair], [a, stair, 0.0], [b, stair, -_below], [b + to * 0.5, stair, -_below], [b + to * 0.5, walk, -_below]]
+	_light = Lights.pick("below", Walls.above("below", seed_), _h, seed_)
 	var suite := Suite.new(self, _kits)
 	_across(pass_ - WALL * 0.5, left, right, suite.cut([left, right, front, pass_], "z1", _pick(["row", "split", "split", "hall", "open", "open"])))
 	var long := float(hole[0]) - (FOOT + 0.1 if to < 0.0 else 0.1) - left
@@ -1281,6 +1294,7 @@ func _behind(seed_: int, use: String, door: float, low: Dictionary) -> void:
 	var paper := _paper
 	_paper = [_paper[0], Walls.pick("rear", seed_)]
 	_lid = Walls.above("rear", seed_)
+	_light = Lights.pick("rear", _lid, _h, seed_)
 	_new_floor(_h, [u0 - WALL, u1 + WALL, z0, z1 - WALL])
 	var mid := Vector3((u0 + u1) * 0.5, 0.0, (z0 + z1 - WALL) * 0.5)
 	var size := Vector3(u1 - u0 + WALL * 2.0, _h, z0 - z1 + WALL)
@@ -1358,7 +1372,8 @@ func _home(door: float) -> void:
 				right -= wide + WALL
 		hall = (left if well < 0.0 else right) - well * (STAIRS_W + WALL + HALL * 0.5)
 	_front_wall(hall, a, -_w * 0.5 + WALL, _w * 0.5 - WALL)
-	_box("glow", Vector3(HALL - 0.5, 0.006, _d - a - 0.8), Vector3(hall, 0.008, (-a + back) * 0.5), _pal[3])
+	_inner_wall(door, hall, a, -_w * 0.5 + WALL, _w * 0.5 - WALL)
+	_runners(hall, -a, back)
 	var kinds: Array = ["bed", "bath", "kitchen", "bed"]
 	if _r.randf() < 0.5:
 		kinds = ["kitchen", "bed", "bed", "bath"]
@@ -1378,6 +1393,61 @@ func _front_wall(hall: float, a: float, left: float, right: float) -> void:
 		if float(gaps[1][0]) < hall:
 			gaps.reverse()
 	_across(-a - WALL * 0.5, left, right, gaps)
+
+
+## Where to keep out of the way on the wall between the living room and the rest: the way through it, both ends of the room.
+func _inner_wall(door: float, hall: float, a: float, left: float, right: float) -> void:
+	var r := RandomNumberGenerator.new()               # dice of its own, or every home there is would change
+	r.seed = hash([_look, snappedf(hall, 0.01), snappedf(a, 0.01), "wall"])
+	var keep: Array = [[hall - HALL * 0.5 - 0.3, hall + HALL * 0.5 + 0.3]]
+	if _halls.has("extra"):
+		var u := _extra_door(_halls.extra)
+		keep.append([u - LEAF * 0.5 - 0.3, u + LEAF * 0.5 + 0.3])
+	var sofa := 1.0 if door > (left + right) * 0.5 else -1.0         # which side of the room has it, as in _living
+	var tight := a * 0.5 - 0.15 - _size("sofa").x * 0.5 < 1.35       # no room between its end and this wall
+	var ends := [left + (1.75 if sofa > 0.0 and tight else 0.1), right - (1.75 if sofa < 0.0 and tight else 0.1)]
+	ends[0] += 1.35 if sofa < 0.0 else 0.0              # one has to get at what stands in the other corner
+	ends[1] -= 1.35 if sofa > 0.0 else 0.0
+	keep.append([left - 1.0, ends[0]])
+	keep.append([ends[1], right + 1.0])
+	keep.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+	var warm := false
+	for i in keep.size() - 1:
+		var from := float(keep[i][1])
+		var free := float(keep[i + 1][0]) - from
+		if free < 0.6:
+			continue
+		var list: Array = []
+		var long := 0.0
+		var pool: Array = ["bookcase", "dresser", "bookcase_low", "dish_shelf", "stereo", "plant", "lamp_floor", "piano", "guitars", "fish_tank", "record_bin"]
+		if free > 2.0 and not warm and r.randf() < 0.55:
+			warm = true
+			list.append("fireplace")
+			long = _size("fireplace").x
+		var most := 3 if free > 4.5 else 2
+		for k in 9:
+			var p: String = pool[r.randi() % pool.size()]
+			if list.size() < most and p not in list and long + _size(p).x + 0.35 < free * 0.92:
+				list.insert(r.randi() % (list.size() + 1), p)
+				long += _size(p).x
+		var gap := (free - long) / (list.size() + 1)
+		var u := from
+		for p: String in list:
+			var s := _size(p)
+			u += gap + s.x * 0.5
+			_put(p, u, -a + s.z * 0.5 + 0.02, "f")
+			if p == "fireplace":       # its chimney, up through the ceiling, and a picture on it
+				_box("inner", Vector3(1.3, _h - 1.2, 0.28), Vector3(u, (_h + 1.2) * 0.5, -a + 0.14), _paper[0], _paper[1], true)
+				if _h > 2.5:
+					_put("over_mantel", u, -a + 0.306, "f")
+			u += s.x * 0.5
+
+
+## Long thin rugs, one after the other.
+func _runners(hall: float, z0: float, z1: float) -> void:
+	var n := clampi(int((z0 - z1 - 0.3) / 2.9), 1, 3)
+	for i in n:
+		_put("rug_hall", hall, lerpf(z0 - 0.1, z1, (i + 0.5) / n), "r")
 
 
 func _extra_door(x: Array) -> float:
@@ -1483,8 +1553,9 @@ func _upstairs(seed_: int) -> void:
 	var out_l := -_w * 0.5 + WALL
 	_living(out_l, -out_l, -a, h.hall, false)
 	_front_wall(h.hall, a, out_l, -out_l)
+	_inner_wall(h.hall, h.hall, a, out_l, -out_l)
 	_extra(way + [[h.hall, -a + 0.6, _climb]])
-	_box("glow", Vector3(HALL - 0.5, 0.006, _d - a - 0.8), Vector3(h.hall, 0.008, (-a + float(h.back)) * 0.5), _pal[_r.randi_range(1, 3)])
+	_runners(h.hall, -a, h.back)
 	_rooms(h.hall, a, h.left, h.right, h.back, h.two, h.kinds, way)
 	if _out.lights.size() < 5:
 		_lamps(float(h.hall) - 0.6, float(h.hall) + 0.6, -a, h.back, 1)
@@ -1555,7 +1626,7 @@ func _close(name_: String, low: Dictionary, seed_: int, lift: float, hole: Array
 	var up := _out
 	_out = low
 	var at: Array = up.at
-	var part := {"name": name_, "boxes": up.boxes, "lights": up.lights, "at": [at[0], at[1], lift, lift + float(up.size[1]), at[2], at[3]]}
+	var part := {"name": name_, "boxes": up.boxes, "lights": up.lights, "tone": up.get("tone", _out.get("tone", Lights.dome().tone)), "at": [at[0], at[1], lift, lift + float(up.size[1]), at[2], at[3]]}
 	if not hole.is_empty():
 		part.hole = [minf(float(hole[0]) * _m, float(hole[1]) * _m), maxf(float(hole[0]) * _m, float(hole[1]) * _m), hole[2], hole[3]]
 	_out.more.append(part)
@@ -1618,7 +1689,7 @@ func _living(left: float, right: float, back: float, door: float, cooks: bool) -
 	_put("sofa", wall - side * 0.45, z, faces)
 	if (right - left) > 4.6:
 		_put("coffee_table", wall - side * 1.45, z, faces)
-	_box("glow", Vector3(2.2, 0.006, 2.4), Vector3(wall - side * 1.5, 0.007, z), _pal[_r.randi_range(1, 3)])
+	_put("rug_big", wall - side * 1.62, z, faces)
 	if -back > 4.4:
 		_put(_pick(["plant", "lamp_floor"]), wall - side * 0.35, z + 1.3, faces)
 	# The other side, clear of the door.
@@ -1638,6 +1709,8 @@ func _bed(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	var far := u0 if side < 0.0 else u1
 	_put(piece, far - side * (b.x * 0.5 + 0.03), z1 + b.z * 0.5 + 0.02, "f")
 	_put("nightstand", far - side * (b.x + 0.32), z1 + 0.24, "f")
+	if z0 - z1 > b.z + 0.7 and u1 - u0 > 2.4:
+		_put("rug_bed", far - side * 1.2, z1 + b.z + 0.05, "f")
 	# Along the front wall, away from the door.
 	var list: Array = [_pick(["dresser", "wardrobe"])]
 	if u1 - u0 > 3.9:

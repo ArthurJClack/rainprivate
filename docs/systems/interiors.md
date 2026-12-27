@@ -7,7 +7,8 @@ that are wide and deep enough have the floor above too, and most shops and offic
   machine, 8 to 60 ms, so always on a worker thread. `data/interiors/kits.json` has what belongs into a grocer, a bar, a home... and
   `pieces.json` every piece of furniture as boxes, with where one stands to use it and what there may be to take. A new kind of shop is a row there.
 - `src/interiors/decor.gd` adds what hangs on walls and ceilings, lies in corners and stands on the counter, from `data/interiors/decor.json`: looks only, nobody
-  bumps into it, with its own dice, so a new row never moves furniture. Every kind of room at a glance: `res://tools/shots/rooms.tscn`.
+  bumps into it, with its own dice, so a new row never moves furniture. `tall` = it needs that
+  much wall, `off` = how far from the wall it stands, `again` = so many of that row in one room (always other pictures, as long as there are any). Every kind of room at a glance: `res://tools/shots/rooms.tscn`.
 - The bake (`buildings.gd`) cuts the front open: a real door, real panes, `places.rooms` with kind "plan", inner doors in `places.gates`, and a hole
   in the ground below (`map_source.gd` `holes`). Behind the panes a picture of that kind of room in its colors (`backdrop.gdshader`, windows.md) that disappears closer than 26 m.
 - `interiors.gd` makes the rooms within 46 m of a player (host: of every player) and drops them at 54 m. It also has the keys: shops are open while
@@ -72,6 +73,11 @@ Guest rooms in hotels, 201 and up, and 301 and up where there is a third floor: 
 
 **Two things about walls**: a room is drawn 3 cm shorter at the front (`SHY` in interior_view.gd), or the ends of its walls flicker through the house front. A piece of a front wall goes
 through `_trim(..., on)` with its place on the wall, so that planks, bricks and dirt go on from the piece beside it.
+
+**Lamps**: `data/interiors/lights.json` says which fixtures a kind of room may have (`places`), how far apart they hang and how warm they are;
+`src/interiors/lights.gd` lays them out in rows, `InteriorView.fixtures` draws them (model `room_light`, `tools/blender/models/roomlights.py`), four of them really shine. Wall lamps: `sconces`.
+**Living rooms**: `_inner_wall` in plan.gd fills the wall towards the hall (fireplace with its chimney, aquarium, bookcase ...) and keeps the ways and the sofa free;
+its dice are its own. Rugs are pieces (`rug_big`, `rug_hall`, `rug_bed`).
 
 **Light and leaves**: in a `dim` room lamps hang over every piece with a `pendant` (pieces.json), and as many of them really shine as a mesh takes (8 with the ones at the ceiling). The three rooms
 closest to the camera get real lights, measured from their walls. Boxes made of `leaves` or `flowers` become plants and bunches (`Garden.potted`, `bunch`).

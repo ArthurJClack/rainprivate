@@ -163,7 +163,9 @@ func _shop(kind: String, pal: int) -> void:
 	size.z = 8.4 if not home else 4.6  # what is behind that is another room
 	room = Node3D.new()
 	room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
-	room.add_child(View._mesh(View._surfaces(row.lamps)))
+	room.add_child(View._mesh(View._surfaces(View._unmodeled(row.lamps))))
+	for lamp: Node3D in View.fixtures(row.lamps):
+		room.add_child(lamp)
 	var colors := {}
 	for c: String in row.colors:
 		colors[c] = Color(row.colors[c][0], row.colors[c][1], row.colors[c][2])

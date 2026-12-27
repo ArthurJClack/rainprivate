@@ -53,6 +53,8 @@
 	"p_signs": {"set": "prints", "layer": 4, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_screens": {"set": "prints", "layer": 5, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"p_letters": {"set": "prints", "layer": 6, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
+	"p_art": {"set": "prints", "layer": 7, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
+	"p_rugs": {"set": "prints", "layer": 8, "meters": 0.0, "density": "print", "surface": "", "wet": 0.2},
 	"poured": {"set": "roads", "layer": 5, "meters": 2.0, "density": "world", "surface": "concrete", "wet": 0.5},
 	"i_paint": {"set": "inside", "layer": 0, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},
 	"i_plaster": {"set": "inside", "layer": 1, "meters": 1.0, "density": "close", "surface": "", "wet": 0.0},

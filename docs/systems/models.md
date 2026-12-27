@@ -6,6 +6,7 @@ What stands about in the street and in rooms, what lies on shelves and the signs
     py tools/blender/build.py bench "chair.*"    just these; --jobs 3 leaves the PC something
     py tools/blender/preview.py out.jpg furniture/chair "signs/.*" --cols 6 --size 1800     a picture; --lod 2, --night, --back, --seat 1 for a car from the driver's seat
     py tools/blender/preview.py out.jpg --gun foundry_15+holo+can_rifle    a gun with parts on it
+    BLENDER=<wrapper> python3 tools/blender/build.py ...     without Blender: `pip install bpy` (Python 3.13) and a script that runs the file after `--python` with it; `k.text` needs Windows' fonts
     py tools/blender/preview.py --unpack chair   build/chair.glb, to open in any program
 
 - `tools/blender/models/*.py`: one function per thing, `@model("furniture", "chair", 6)`, called with a Kit and which of the six it is.
@@ -15,8 +16,8 @@ What stands about in the street and in rooms, what lies on shelves and the signs
 - `assets/<folder>/<id>.glb.gz`, `<id>_2.glb.gz`, ...: the versions of it. `data/models.json` lists them with triangles and size.
 - `src/render/kit_models.gd` reads them on any thread, without an import. `Kit.count(folder, id)` is 0 for what has no model.
 
-Everything wears one material, so a room full of furniture is a few draws a piece: 28 surfaces (`tools/textures/kit.py`) and seven sheets
-of print (`tools/textures/prints.py`: covers, labels, papers, signs, screens). To add a book, a label or a poster, add it there and use
+Everything wears one material, so a room full of furniture is a few draws a piece: 28 surfaces (`tools/textures/kit.py`) and nine sheets
+of print (`tools/textures/prints.py`: covers, labels, papers, signs, screens; `paintings.py`: twelve pictures `art_0..11`; `rugs.py`: `weave_0..4`, `runner_0..1`). To add a book, a label or a poster, add it there and use
 its name in `prints=` or `k.pane(..., "name")`. All of it is made up for Cascara.
 
 Vertices: UV in meters (or on the sheet), UV2.x = surface + how worn the edge is, or 64 + sheet + how glossy, UV2.y = how brightly it

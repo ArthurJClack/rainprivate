@@ -22,7 +22,7 @@ SIZE = 2048
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "materials")
 TABLE = os.path.join(ROOT, "tools", "blender", "prints.json")
-SHEETS = ["books", "books2", "goods", "papers", "signs", "screens", "letters"]      # layer numbers: only append
+SHEETS = ["books", "books2", "goods", "papers", "signs", "screens", "letters", "art", "rugs"]      # layer numbers: only append; the last two come out of paintings.py and rugs.py
 
 # back, main, second, accent
 PAL = {
@@ -1031,7 +1031,7 @@ if __name__ == "__main__":
     if os.path.exists(TABLE):
         with open(TABLE, encoding="utf-8") as f:
             table = json.load(f)
-    for s in sys.argv[1:] or SHEETS:
+    for s in sys.argv[1:] or SHEETS[:7]:
         layer = SHEETS.index(s)
         table = {k: v for k, v in table.items() if v[0] != layer}
         im = shelve(prints_of(s), layer, table)
