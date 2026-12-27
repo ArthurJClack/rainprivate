@@ -51,6 +51,11 @@ static func _block(city: Object, s: Dictionary, scenes: Array, r: RandomNumberGe
 	_scene(city, _pick(scenes, "walk", r), x, y, mid + r.randf_range(-5.0, 5.0))
 	_scene(city, _pick(scenes, "grass", r), (from + to) * 0.5, y, mid + r.randf_range(-3.0, 3.0))
 	_scene(city, _pick(scenes, "path", r), x, y, (grass + z1) * 0.5)
+	if int(floorf(z0 / BLOCK)) % int(s.lamps) == 0:
+		city._prop("lamp", Vector3(from + 0.4, y, z1 + 0.45), -PI * 0.5)
+		var lamp: Array = city.s.places.props[-1]
+		lamp[5] = 0.0                  # the quay is flat, whatever the hill behind it does
+		lamp[6] = 0.0
 	if float(s.trees) > 0.0:
 		var z := z0 + r.randf_range(1.5, 4.0)
 		while z < grass - 1.0:

@@ -299,8 +299,9 @@ func _make(of: Dictionary) -> Dictionary:
 		_shop()
 		if _kit.has("till"):
 			_guarded(of, door * _m)
-		if _kit.get("gate", false):    # what beeps, inside the door
-			_out.models.append(Kit.piece("security_gate", {}, 0, Vector3(door, 0.0, -1.32), 0.0))
+		if _kit.has("gate"):           # what beeps, or lets members in, inside the door
+			var gate := String(_kit.gate) if _kit.gate is String else "security_gate"
+			_out.models.append(Kit.piece(gate, _pieces.get(gate, {}), 0, Vector3(door, 0.0, -1.32), 0.0))
 	_out.look = _look
 	Decor.add(_out, int(of.seed), _color, _kits.goods[_kit.get("shelf_goods", "mixed")])
 	if kind != "home":                 # there they sit on things
@@ -726,6 +727,10 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		for k in range(first, (_out.boxes as Array).size()):
 			(_out.boxes[k] as Array).append(true)
 		_out.models.append(model)
+	for more: Dictionary in row.get("with", []):
+		var part := Kit.piece(piece, {"model": more}, dice + 1, Vector3(u * _m, _h if more.get("up", false) else 0.0, z), turn * (_m if swap else 1.0))
+		if not part.is_empty():
+			_out.models.append(part)
 	if row.has("pendant") and _kit.get("dim", false):
 		_pendant(row.pendant, u, z, b, swap)
 	var s := _size(piece)

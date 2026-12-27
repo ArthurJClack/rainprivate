@@ -1,9 +1,9 @@
 {
-	"_schema": "What stands along the water where the city has no piers (src/bake/shoreline.gd). stretches: z = [from, to] m along the quay, as = whose scenes, lawn = [from, to] m from the quay's edge that is grass, trees = m from one to the next (0 = none), rail = a railing at the edge. Every 40 m a path 5 m wide crosses the grass, and the rest between two paths gets one scene by the water and one on the grass. scenes: often = how often against the others, where = walk (between the edge and the grass), grass or path, things = [prop of data/props.json, m from the quay's edge, m along it from the middle, yaw in degrees (90 = facing the water), m up]. A bench can be sat on.",
+	"_schema": "What stands along the water where the city has no piers (src/bake/shoreline.gd). stretches: z = [from, to] m along the quay, as = whose scenes, lawn = [from, to] m from the quay's edge that is grass, trees = m from one to the next (0 = none), rail = a railing at the edge, lamps = one at every so many paths. Every 40 m a path 5 m wide crosses the grass, and the rest between two paths gets one scene by the water and one on the grass. scenes: often = how often against the others, where = walk (between the edge and the grass), grass or path, things = [prop of data/props.json, m from the quay's edge, m along it from the middle, yaw in degrees (90 = facing the water), m up]. A bench can be sat on.",
 	"stretches": [
-		{"z": [712.0, 1470.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 15.0, "rail": true},
-		{"z": [-1500.0, -712.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 17.0, "rail": true},
-		{"z": [-3300.0, -1500.0], "as": "works", "lawn": [12.6, 17.0], "trees": 0.0, "rail": false}
+		{"z": [712.0, 1470.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 15.0, "lamps": 1, "rail": true},
+		{"z": [-1500.0, -712.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 17.0, "lamps": 1, "rail": true},
+		{"z": [-3300.0, -1500.0], "as": "works", "lawn": [12.6, 17.0], "trees": 0.0, "lamps": 2, "rail": false}
 	],
 	"stroll": [
 		{"id": "benches", "often": 5, "where": "walk", "things": [["bench", 6.6, -5.0, 90, 0], ["bin", 6.7, -3.2, 90, 0], ["bench", 6.6, -1.4, 90, 0], ["bench", 6.6, 9.0, 90, 0]]},

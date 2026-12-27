@@ -59,7 +59,8 @@ that are wide and deep enough have the floor above too, and most shops and offic
   the kind of place it is `like` (`warehouse`). `till: true` keeps price lists and menus out of there. Pipes, conduits, paint shelves, ladders, radiators,
   stacks of old frames: tools/blender/models/backroom.py. What hospitals have where one waits: waiting.py and `lead` of `hospital`.
 - Doctors, dentists, barbers, laundries and vacuum shops: tools/blender/models/practice.py. `between` in kits.json puts a screen between one patient and
-  the next, `twice` in pieces.json makes one piece of two, back to back (`barber_pair`), `gate` stands what beeps inside the door, `one` keeps a piece from
+  the next, `twice` in pieces.json makes one piece of two, back to back (`barber_pair`), `gate` stands what beeps (or the piece it names, like the `turnstile` of gyms) inside the door,
+  `with` in pieces.json adds more models to a piece (`grill_line`: two griddles, and a hood that hangs from the ceiling with `up`), `one` keeps a piece from
   being repeated to fill a wall. A kind can go by exact signs (`names`: two clinics are dentists). One without pictures of its own for the windows says
   whose it shows (`seen`). `passage_low` and `spa` in `rooms`: what lines the passages of basements, and the hot tub under some hotels.
   Pictures: `rooms.tscn -- dentist passage_low@7`.
