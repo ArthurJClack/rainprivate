@@ -177,6 +177,8 @@ func _light(at: Vector3) -> float:
 
 ## How well someone sees a player right now, walls included. turned: they know where to look.
 func sees(l: Life, b: Body, turned: bool = false) -> float:
+	if b.hidden():
+		return 0.0
 	var eye := _where(l) + Vector3.UP * (1.62 if l.seat < 0 else 1.2)
 	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
 	var small: float = [1.0, 0.8, 0.55][b.stance]
@@ -460,7 +462,7 @@ func _notice(l: Life) -> void:
 			if along > 0.0 and (c - dir * along).length() < 0.6 + along * 0.02 and (d < 3.0 or sees(l, b) > 0.05):
 				_at_gunpoint(l, b, peer)
 				return
-		if l.gesture == Residents.HANDS or d > 16.0 or _rays >= RAYS:
+		if l.gesture == Residents.HANDS or b.hidden() or d > 16.0 or _rays >= RAYS:
 			continue
 		var how := Senses.detail(l.at, b.at(), _light(b.at()), Senses.air) * Senses.in_view(l.at, l.look, b.at())
 		if how < 0.3:

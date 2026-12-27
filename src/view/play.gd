@@ -87,6 +87,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
 const BoardView := preload("res://src/view/board_view.gd")
+const HideView := preload("res://src/view/hide_view.gd")
 const CountingView := preload("res://src/view/counting_view.gd")
 const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
@@ -259,6 +260,8 @@ var atms: AtmView = null
 var inn: Node = null               # hotel rooms
 var strongbox: Node = null         # little safes behind pictures
 var counting: Node = null          # who minds the money over a bar
+var hideouts: Node = null          # wardrobes, beds and dumpsters to hide in
+var hiding: HideView = null        #   and what one sees from in there
 var board: Node = null             # pictures of thieves by the till
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
@@ -647,6 +650,11 @@ func _ready() -> void:
 		art.strongbox = strongbox
 		art.guns = guns
 		world.add_child(art)
+		if hideouts != null:
+			hiding = HideView.new()
+			hiding.hideouts = hideouts
+			hiding.guns = guns
+			add_child(hiding)
 		if board != null:
 			var stills := BoardView.new()
 			stills.world = world
@@ -896,11 +904,13 @@ func _process(delta: float) -> void:
 	_over_the_side(me)
 	_fish(me, delta)
 	sky.show_weather(weather, delta)
+	if hiding != null:
+		controls.yaw = hiding.update(delta, me, people.shown, cam.position, Vector2(controls.yaw, controls.pitch))
 	var gun := me.arms.row()
 	var down := me.mode == Body.Mode.DOWN
 	var scope := me.arms.armed() and String((gun.get("sight", {}) as Dictionary).get("kind", "")) == "scope" and me.arms.ads > 0.0
 	var riding := controls.riding and cars.rows.has(me.ride) and me.way_t > 0.45
-	var first := (controls.first_person or scope) and not hud.wardrobe.visible and not down and (riding or not controls.riding)
+	var first := (controls.first_person or scope or me.hidden()) and not hud.wardrobe.visible and not down and (riding or not controls.riding)
 	var scoped := false                # nothing is drawn over the view any more: the glass is on the gun
 	cam.zoom = float(gun.zoom)
 	cam.ads = me.arms.ads
@@ -950,8 +960,9 @@ func _process(delta: float) -> void:
 		cam.step = own.phase()
 		cam.follow(delta, me, own.position, controls.yaw, controls.pitch, first, own.fallen())
 	_riding = riding
+	own.visible = not me.hidden()
 	own.show_head(cam.blend < 0.6)
-	_hands(delta, me, own, first)
+	_hands(delta, me, own, first and not me.hidden())
 	sky.follow(cam.position)
 	if below != null:
 		below.update(delta, weather, get_viewport().get_camera_3d())
@@ -2058,6 +2069,12 @@ func _tell_guns(delta: float, me: Body, scoped: bool, down: bool) -> void:
 	combat.ear = p
 
 
+## In rooms where somebody lives who isn't us.
+func _strange_home(me: Body) -> bool:
+	var r: Object = interiors.at(me.at()) if interiors != null else null
+	return r != null and String(r.of.get("use", "")) == "apartments"
+
+
 ## What the buttons do, each at its thing on screen, and the car around us.
 func _tell_car(delta: float, me: Body) -> void:
 	var list: Array = []
@@ -2075,6 +2092,12 @@ func _tell_car(delta: float, me: Body) -> void:
 				continue
 			c.at = cam.unproject_position(p)
 		list.append(c)
+	var nook := me.hide_near() if hideouts != null and police != null and (int(police.me.heat) > 0 or _strange_home(me)) else -1
+	if nook >= 0:
+		var h := me.spots.row(nook)
+		var p := world.from_world(float(h.x), float(h.y) + clampf(float(h.eye), 0.5, 1.2), float(h.z))
+		if not cam.is_position_behind(p):
+			list.append({"act": "cover", "text": "HIDE", "hold": false, "at": cam.unproject_position(p)})
 	if not _dip.is_empty():
 		_dip_prompts(list)
 	if _whom != 0:

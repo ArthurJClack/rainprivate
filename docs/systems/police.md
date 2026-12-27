@@ -148,3 +148,15 @@ Tests: `stops` (200 stops through the rules, one for real, a chase that ends eac
 `agencies` (turf, handoffs, the crime center, a deputy in Greenvale). Pictures: `tools/shots/police.tscn`, `agencies.tscn`, `chases.tscn`.
 
 Not here yet: swapping plates (2.14), the inside of the stations.
+
+## Hiding
+`src/crime/hideouts.gd`, numbers in data/crime/hides.json, test `hide` (`-- only count in unseen checked puffs street`), pictures `hide.tscn`
+(`-- wardrobe bed dumpster lockers laundry_cart`).
+- The cover button gets into a wardrobe or a locker, under a bed or a dust sheet, among the laundry, into a dumpster, and out again. The
+  places follow from the furniture of the rooms that are there (`row.models`) and from the props, so nothing is baked, sent or saved: a new
+  kind is a row. To the body one is a seat from `Spots.HIDE` on: `Body.hidden()`, `leave_hide()`.
+- Nobody sees whoever is in one (`police._sees`, `minds.sees`). The dog does find them.
+- Officers who search look into some of the places they pass, each once a case (`Case.hides`): `any`, more where they lost us (`near`), more in
+  the street (`open`). Whoever got in with an officer watching is found, and so is whoever is out of breath with one within 5 m: rest first.
+- From inside one looks through slats, a gap, from under a lid (src/view/hide_view.gd, src/render/hide.gdshader), and the heart goes faster
+  the closer they are.

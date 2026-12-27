@@ -319,7 +319,7 @@ static func doing(b: Body) -> int:
 
 ## In a chair at a card table, hands on the felt.
 static func _deals(b: Body) -> bool:
-	return b.mode == Body.Mode.REST and b.spot >= Body.Spots.CHAIR and b.gesture == 0
+	return b.mode == Body.Mode.REST and b.spot >= Body.Spots.CHAIR and b.spot < Body.Spots.HIDE and b.gesture == 0
 
 
 ## At something from a food cart, with a hand free for it.

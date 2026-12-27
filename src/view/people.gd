@@ -285,6 +285,8 @@ func _other(id: int, tick: float, delta: float) -> void:
 		vel = vel if vel.length() > 0.3 else Vector3.ZERO
 	var mode := x[3] & 15
 	var spot := x.decode_s16(7)
+	if mode == Body.Mode.REST and spot >= Players.Body.Spots.HIDE:
+		return                         # in a wardrobe, under a bed
 	var seats: Array = players.spots.seats
 	var guns := Players.guns_of(x)
 	var look := {"at": at, "yaw": yaw, "look_yaw": x[1] / 256.0 * TAU, "pitch": x.decode_s8(2) / 80.0,

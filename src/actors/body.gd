@@ -617,7 +617,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 		return false
 	if pressed & Cmd.B.USE and strike <= 0.0 and (_use() or _smash()):
 		return false
-	if pressed & Cmd.B.COVER and mode == Mode.GROUND and _take_cover(wish):
+	if pressed & Cmd.B.COVER and mode == Mode.GROUND and (_hide() or _take_cover(wish)):
 		return false
 	var dir := wish.normalized() if strong > 0.3 else forward()
 	if _jump < BUFFER and stance != Stance.PRONE and stun <= 0.0:
@@ -1006,7 +1006,7 @@ func _in_reach() -> int:
 ## What the use button does here, for the HUD: a word, or nothing.
 func prompt() -> String:
 	if mode == Mode.REST:
-		return "GET UP"
+		return "GET UP" if not hidden() else "GET OUT"
 	if mode == Mode.DOWN:
 		return "HOLD ON" if Tumble.could_hang(self) else ""
 	if _grabs() != 0:
@@ -1277,8 +1277,60 @@ func _ladder(c: Cmd, pressed: int) -> void:
 	put(p)
 
 
+## In a wardrobe, under a bed: nobody sees us. src/crime/hideouts.gd
+func hidden() -> bool:
+	return mode == Mode.REST and spot >= Spots.HIDE
+
+
+## A place to hide in within reach, -1 = none.
+func hide_near() -> int:
+	if spots == null or not spots.hide_near.is_valid() or mode != Mode.GROUND or stun > 0.0 or holds != 0 or drags != 0 or aiming:
+		return -1
+	return int(spots.hide_near.call(at()))
+
+
+func _hide() -> bool:
+	var i := hide_near()
+	if i < 0:
+		return false
+	var h := spots.row(i)
+	_set_stance(Stance.STAND)
+	mode = Mode.REST
+	spot = i
+	yaw = float(h.yaw)
+	velocity = Vector3.ZERO
+	put(Vector3(h.x, h.y, h.z))
+	return true
+
+
+## to: out on the side of whoever that is; INF: where there is room first.
+func leave_hide(to: Vector3 = Vector3.INF) -> void:
+	var h := spots.row(spot)
+	mode = Mode.GROUND
+	spot = -1
+	_jump = 9.0
+	if h.is_empty():
+		return
+	var outs: Array = (h.outs as Array).duplicate()
+	if to != Vector3.INF:
+		outs.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(to) < b.distance_to(to))
+	for p: Vector3 in outs:
+		if _room(p, Stance.STAND):
+			put(p)
+			return
+	put(outs[0])
+
+
 func _resting(c: Cmd, pressed: int) -> void:
 	velocity = Vector3.ZERO
+	if hidden():
+		var h := spots.row(spot)
+		if h.is_empty() or stun > 0.0 or pressed & (Cmd.B.USE | Cmd.B.JUMP | Cmd.B.COVER):
+			leave_hide()
+		else:
+			put(Vector3(h.x, h.y, h.z))        # a dumpster that is pushed takes us along
+			yaw = float(h.yaw)
+		return
 	if pressed & (Cmd.B.USE | Cmd.B.JUMP) or c.move.length() > 0.6:
 		var s := spots.row(spot)
 		mode = Mode.GROUND

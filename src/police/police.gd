@@ -106,6 +106,7 @@ var units: Array[Unit] = []
 var camps: Node = null             # src/world/stands.gd: who lives down there
 var sewers: Sewers = null
 var vault: Node = null             # src/crime/store_security.gd: whose shop it is
+var hideouts: Node = null          # src/crime/hideouts.gd: wardrobes and dumpsters they look into
 var rooms: Indoors = null          # host: how they get about in buildings
 var stops := Stops.new()
 var pursuit := Pursuit.new()
@@ -458,6 +459,8 @@ func _eyes() -> Array:
 
 ## 0 .. 1, walls included. sure: they know where to look.
 func _sees(e: Array, b: Body, sure: bool) -> float:
+	if b.hidden():
+		return 0.0
 	var eye: Vector3 = e[2]
 	var at := b.at() + Vector3.UP * (1.3 if b.stance == Body.Stance.STAND else 0.6)
 	if b.mode == Body.Mode.RIDE:
@@ -1596,6 +1599,15 @@ func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
 	o.wait = dice.randf_range(0.6, 1.8)
 	o.face = Vector3.INF
 	var first: bool = o.seat == 0 or u.crew[0].dead or u.crew[0].body == null
+	if hideouts != null and hideouts.arrived(o, c, at):
+		o.goal = at
+		return
+	var peek: Vector3 = hideouts.next(o, c, at, dice) if hideouts != null and c.den == "" and o.room == null and not o.below else Vector3.INF      # in a building: rooms.search
+	if peek != Vector3.INF:
+		o.below = false
+		o.job = Officer.Job.FOLLOW
+		o.goal = peek
+		return
 	var in_there := rooms.search(o, c, at, first) if rooms != null and c.hole.is_empty() else Vector3.INF
 	if in_there != Vector3.INF:
 		o.below = false

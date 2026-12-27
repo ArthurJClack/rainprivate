@@ -3,6 +3,7 @@ extends RefCounted
 ## places.json. The same on every machine. World coordinates; yaw is the way a person there faces.
 
 const CELL := 16.0
+const HIDE := 14000                # and from here on places to hide in: src/crime/hideouts.gd
 const CHAIR := 1000                # numbers from here on are chairs in rooms that are there just now: src/economy/cards.gd
 
 var data: Dictionary = {}
@@ -11,6 +12,8 @@ var seats: Array = []              # {x, y, z, yaw, kind?: "lean"}
 var taken := Callable()            # (seat) -> does someone sit there who isn't a player? From src/view/play.gd
 var gone := Callable()             # (number) -> was this thing moved or broken? From src/props/props.gd
 var chairs: Dictionary = {}        # number -> {x, y, z, yaw, up: where one stands when getting up, busy}
+var hides := Callable()            # (number) -> the row of a place to hide in, {} = gone
+var hide_near := Callable()        # (at) -> the number of one within reach, -1 = none
 var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
 
 
@@ -88,6 +91,8 @@ func _closest(p: Vector3, reach: float) -> int:
 
 ## What is known of that seat, {} when it isn't there (any more).
 func row(i: int) -> Dictionary:
+	if i >= HIDE:
+		return hides.call(i) if hides.is_valid() else {}
 	return seats[i] if i >= 0 and i < seats.size() else chairs.get(i, {})
 
 

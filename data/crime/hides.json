@@ -1,0 +1,16 @@
+{
+	"_schema": "Where one can hide (src/crime/hideouts.gd). rooms = by the model of a piece of furniture (assets/furniture), street = by the kind of a prop (data/props.json). size = [wide, deep] m, sides = where one gets in and out, tried in this order: f front, l left, r right, b back. eye = m over the floor one looks out at. view = what is in front of the eyes: slats, gap (under something low), lid (from below one), cloth. noise = [a sound of src/view/gun_sound.gd, dB, pitch]. check: how likely an officer who comes by looks in there. any = one they happen to pass, near = added when they saw us last within `close` m less than `fresh` s ago, open = the same for hiding places out in the street, puffing = m from which somebody who is out of breath is heard, passes = m from which they notice such a place, late = s ago they saw us right beside it: then they know.",
+	"rooms": {
+		"wardrobe": {"size": [1.2, 0.6], "sides": "f", "eye": 1.5, "view": "slats", "noise": ["wood", -12, 0.7]},
+		"lockers": {"size": [1.5, 0.45], "sides": "f", "eye": 1.55, "view": "slats", "noise": ["metal", -14, 0.8]},
+		"bed": {"size": [1.45, 2.05], "sides": "lrf", "eye": 0.2, "view": "gap", "noise": ["dirt", -14, 0.8]},
+		"bed_single": {"size": [1.0, 2.0], "sides": "lrf", "eye": 0.2, "view": "gap", "noise": ["dirt", -14, 0.9]},
+		"sheeted": {"size": [1.7, 0.95], "sides": "flr", "eye": 0.7, "view": "cloth", "noise": ["dirt", -12, 0.7]},
+		"linen_cart": {"size": [0.9, 0.56], "sides": "flr", "eye": 0.8, "view": "cloth", "noise": ["dirt", -12, 0.8]},
+		"laundry_cart": {"size": [0.89, 0.6], "sides": "flr", "eye": 0.8, "view": "cloth", "noise": ["dirt", -12, 0.75]}
+	},
+	"street": {
+		"dumpster": {"size": [1.9, 1.1], "sides": "fblr", "eye": 1.24, "view": "lid", "noise": ["metal", -8, 0.5]}
+	},
+	"check": {"any": 0.28, "near": 0.3, "open": 0.2, "close": 7.0, "fresh": 40.0, "late": 6.0, "puffing": 5.0, "passes": 5.5}
+}

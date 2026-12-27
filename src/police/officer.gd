@@ -52,6 +52,7 @@ var around := 0.0
 var knock := 0.0                   # s at a locked door
 var kick := 0.0                    #   and until the next kick
 var face := Vector3.INF            # what they keep an eye on while they wait
+var peek := 0                      # the hiding place they are about to look into: src/crime/hideouts.gd
 var sweep := 0.0                   # which way along a storm drain they look, 0 = not made up their mind
 
 

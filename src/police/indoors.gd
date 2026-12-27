@@ -429,6 +429,10 @@ func search(o: Object, c: Book.Case, at: Vector3, first: bool) -> Vector3:
 		var who := people.ask(o, c, r, at, map)
 		if who != Vector3.INF:
 			return who
+	if police.hideouts != null and room_at(at) == r:       # a wardrobe on the way
+		var peek: Vector3 = police.hideouts.next(o, c, at, police.dice)
+		if peek != Vector3.INF:
+			return peek
 	# Where they were last seen, then the closest place nobody has looked from. Another floor is far.
 	var here := r.spot_of(at) if room_at(at) == r else r.spot_of(_front(r).in)
 	if c.den_sure and c.seen >= 0.0 and not c.looked.has(-1) and r.holds(c.last):

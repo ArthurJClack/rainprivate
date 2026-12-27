@@ -53,7 +53,7 @@ func follow(delta: float, body: Body, feet: Vector3, yaw: float, pitch: float, f
 		_y = lerpf(_y, feet.y, ease_in.call(18.0))
 	var tall := body.eye()
 	if body.mode == Body.Mode.REST:
-		tall = 1.25
+		tall = 1.25 if not body.hidden() else float(body.spots.row(body.spot).get("eye", 1.2))
 	_height = lerpf(_height, tall, ease_in.call(12.0))
 	_dip = lerpf(_dip, 0.22 if body.stun > 0.0 else 0.0, ease_in.call(14.0))
 	var turn := Basis(Vector3.UP, yaw)

@@ -643,6 +643,8 @@ func _hunt(dt: float) -> void:
 			dog.still = float(dog.still) + dt if step.length() < 0.01 and b.at().distance_to(at) > 3.0 else 0.0
 		if b.at().distance_to(dog.at) < BITES and b.mode != Body.Mode.DOWN:
 			dog.rest = 4.0
+			if police.hideouts != null:
+				police.hideouts.drag_out(int(dog.id), at)      # it smells them
 			police._spot(c, int(dog.id), b)
 			police.combat.knock(int(dog.id), ((b.at() - at) * Vector3(1, 0, 1)).normalized() * 2.0 + Vector3.UP * 0.6, 0.9)
 	if Clock.tick_count % 3 == 0:
