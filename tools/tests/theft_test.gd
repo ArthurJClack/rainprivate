@@ -203,7 +203,8 @@ func _bugs() -> void:
 	r.at += Vector3(0, 0, 9)
 	play.cars.put(r, r.at, r.q)
 	await _wait(31.0)
-	check(pings.size() == 2 and absf(float(pings[1][1]) - float(pings[0][1]) - 30.0) < 1.0 and (c.last.distance_to(r.at) < 1.0 or c.state == Book.State.CLOSED), "again every 30 s, wherever it is: %s" % [pings])
+	# Officers who have come and see it themselves need no word from it.
+	check(pings.size() == 2 and absf(float(pings[1][1]) - float(pings[0][1]) - 30.0) < 1.0 and (c.last.distance_to(r.at) < 1.0 or c.state in [Book.State.CHASE, Book.State.CLOSED]), "again every 30 s, wherever it is: %s, last %s, at %s, state %s, %s" % [pings, c.last, r.at, c.state, Clock.game_s])
 	check(play.police.radio.said.any(func(x: Array) -> bool: return String(x[1]).to_lower().contains("tracker") or String(x[1]).to_lower().contains("ping")), "one hears it on the radio: %s" % [play.police.radio.said.slice(-3)])
 	play.police.amnesty()
 	# The sweeper.

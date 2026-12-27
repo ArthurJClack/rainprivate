@@ -932,7 +932,7 @@ func bumped(r: Cars.Row) -> void:
 	if who == 0:
 		return
 	_spoke[r.id] = true
-	get_tree().create_timer(2.2, true, true).timeout.connect(func() -> void:
+	Clock.after(2.2, func() -> void:
 		if is_inside_tree() and cars.rows.has(r.id) and r.npc and r.pilot != null and r.trip == null and r.vel.length() < 0.6 and players.bodies.has(who):
 			var at := (players.bodies[who] as Body).at()
 			var face := r.at + (at - r.at).normalized() * 1.0
@@ -1122,7 +1122,7 @@ func _pull_out(r: Cars.Row, tries: int) -> void:
 		r.signals = 0
 		return
 	if not town.back_on(r, way[0], way[1]):
-		get_tree().create_timer(1.0, true, true).timeout.connect(_pull_out.bind(r, tries + 1))
+		Clock.after(1.0, _pull_out.bind(r, tries + 1))
 		return
 	var t: Traffic.Trip = r.trip
 	t.v = 0.0

@@ -53,10 +53,14 @@ static func _key(name: StringName) -> int:
 
 ## to = 0: everyone (host) or the host (client). Sending to yourself calls the handler, so solo needs no special case.
 func send(name: StringName, data: Variant = null, to: int = 0) -> void:
-	if Replay.now != null:
-		Replay.now.verb(name, data)
 	assert(_handlers.has(name), "no message called %s" % name)
 	var me: int = _net.my_peer()
+	var noted := false
+	if Replay.now != null and reliable and _net.is_host() and (to == 0 or to == me) and Replay.now.asked(name, (_handlers[name] as Array)[1]):
+		if Replay.playing():
+			return                     # it is in the recording, and comes when its moment does
+		Replay.now.verb(name, data)
+		noted = true
 	if _net.is_host():
 		var bytes := PackedByteArray()
 		for peer: int in _net.players:
@@ -65,7 +69,11 @@ func send(name: StringName, data: Variant = null, to: int = 0) -> void:
 					bytes = _pack(encode(name, data))
 				_net.send_call(peer, bytes, reliable)
 		if to == 0 or to == me:
+			if noted:
+				Replay.now.saying = true   # what this sets off comes with it
 			((_handlers[name] as Array)[0] as Callable).call(me, data)
+			if noted and Replay.now != null:
+				Replay.now.saying = false
 	else:
 		_net.send_call(1, encode(name, data), reliable)
 

@@ -20,8 +20,10 @@ var game_s := START_S              # game seconds since Monday 00:00 of the firs
 var play_s := 0.0                  # real seconds this world has been played
 var paused := false
 var rate := 1.0                    # a client runs a touch fast or slow to stay on the host's tick (net/clock_sync.gd)
+var ticking := false               # inside a tick: what is sent now comes from the rules
 var dropped := 0                   # ticks skipped after stalls (shown on the F3 overlay)
 var _owed := 0.0
+var _due: Array = []                # [tick, what]: after()
 var _game_per_tick := 1.0
 
 
@@ -63,11 +65,15 @@ func advance(delta: float) -> int:
 	if Replay.now != null and not Replay.now.live:
 		return 0
 	if Replay.playing():
-		var f: Array = Replay.now.frame(0, _owed)
-		_owed = f[1]
-		for i in int(f[0]):
-			_step()
-		return f[0]
+		var ran := 0
+		while true:
+			var f: Array = Replay.now.frame(0, _owed)
+			if f.is_empty():
+				return ran
+			_owed = f[1]
+			for i in int(f[0]):
+				_step()
+			ran += int(f[0])
 	_owed += delta * rate
 	var n := 0
 	while _owed >= DT - 1e-9 and n < MAX_TICKS:
@@ -88,12 +94,16 @@ func _step() -> void:
 	tick_count += 1
 	play_s += DT
 	game_s += _game_per_tick
+	ticking = true
 	Events.flush()
+	if not _due.is_empty():
+		_ring()
 	if hour() != h0 or day() != d0:
 		hour_changed.emit(hour())
 	if day() != d0:
 		day_changed.emit(day())
 	tick.emit(DT)
+	ticking = false
 
 
 ## How far the view is between the last two ticks, 0..1.
@@ -121,6 +131,20 @@ func text() -> String:
 	return "%s %02d:%02d" % [DAY_NAMES[weekday()], hour(), minute()]
 
 
+## Calls `what` that many seconds from now. For the rules, instead of a timer of the scene tree: that one goes by how long
+## the pictures took, which no replay can know.
+func after(s: float, what: Callable) -> void:
+	_due.append([tick_count + maxi(ceili(s * TICK_HZ), 1), what])
+
+
+func _ring() -> void:
+	for d: Array in _due.duplicate():
+		if int(d[0]) <= tick_count:
+			_due.erase(d)
+			if (d[1] as Callable).is_valid():
+				(d[1] as Callable).call()
+
+
 ## Skips to another tick without running the ones between: only for a client that is far off the host.
 func jump(ticks: int) -> void:
 	tick_count += ticks
@@ -130,6 +154,7 @@ func jump(ticks: int) -> void:
 func reset() -> void:
 	rate = 1.0
 	use_own_day()
+	_due.clear()
 	restore({"tick": 0, "game_s": START_S, "play_s": 0.0})
 
 

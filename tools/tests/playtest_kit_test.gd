@@ -26,7 +26,7 @@ func _go() -> void:
 	if not Baker.up_to_date("waterfront"):
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	var parts := OS.get_cmdline_user_args().slice(1)
-	for p: Array in [["session", _session], ["friends", _friends], ["keys", _keys], ["telemetry", _telemetry]]:
+	for p: Array in [["session", _session], ["errands", _errands], ["friends", _friends], ["keys", _keys], ["telemetry", _telemetry]]:
 		if parts.is_empty() or parts.has(p[0]):
 			note("--- %s" % p[0])
 			await (p[1] as Callable).call()
@@ -40,6 +40,15 @@ func _session() -> void:
 	check(r.get("stuck", [0]).is_empty(), "and it never got stuck %s" % [r.get("stuck", "")])
 	note("%.0f kB" % (FileAccess.get_file_as_bytes(DIR + "/session.replay").size() / 1024.0))
 	await _again("session", 118.0)
+
+
+## Phone, cab, jacket, mask: what menus ask for is in the recording. Played back on a machine whose threads are slow.
+func _errands() -> void:
+	var r := await _bot("errands", ["1", "0.3", _file("errands"), "errands,walk"])
+	check(r.get("errors", [0]).is_empty() and not r.goals.is_empty() and r.goals[0][2] == "ok", "a bot that writes, orders and dresses %s" % [r.get("goals", "no report")])
+	OS.set_environment("RAINSHADOW_LATE", "150")
+	await _again("errands", 17.0)
+	OS.set_environment("RAINSHADOW_LATE", "")
 
 
 ## Someone else in it, on a connection that drops things: their packets are in the replay, so it still makes the same world.

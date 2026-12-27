@@ -29,7 +29,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - Maps bake themselves from the menu; `godot --headless --path . res://tools/bake.tscn` does it by hand. Raise `VERSION` in src/bake/baker.gd when bake code changes.
 - A push to main publishes a build that players' Rainshadow.exe picks up by itself: docs/systems/release.md.
 - The test `guest` compares what the host and a friend who joined see (docs/systems/playtest.md).
-- `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, or replays split.
+- `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, wait with `Clock.after(s, what)`, never a scene tree timer, and give what a thread makes a tick to arrive at, or replays split.
 - The world server: `godot --headless --path . res://scenes/server.tscn -- --world <folder>`.
 - On screen: symbols, not words, and only while they matter; words on buttons (one to three), in speech and in menus. A new notice or a long prompt needs a row in data/ui.json (docs/systems/hud.md).
 - F3 in game: frame time, ms per system, streaming, memory.

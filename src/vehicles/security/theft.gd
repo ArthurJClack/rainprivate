@@ -531,7 +531,7 @@ func _mind_own(hour: bool) -> void:
 		if not on and r.sec & Lock.LOCKED == 0 and _off(r.at) > 3.5:
 			r.sec |= Lock.LOCKED | Lock.COLD
 			r.signals = Cars.F.LEFT | Cars.F.RIGHT
-			get_tree().create_timer(0.35).timeout.connect(func() -> void: r.signals = 0)
+			Clock.after(0.35, func() -> void: r.signals = 0)
 			cars._keep(r)
 		if hour and r.sec & Lock.LOCKED == 0 and Clock.game_s - float(r.theft.get("left", Clock.game_s)) > float(Gear.tools().locked_away) * 3600.0 and _off(r.at) > 90.0 and _dice.randf() < float(Gear.tools().risk):
 			lose(key, r)
