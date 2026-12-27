@@ -114,6 +114,8 @@ var time := 0.0                    # s, what the lights go by
 var eyes := PackedVector3Array()   # where players are
 var _on: Dictionary = {}           # piece -> its trips, the first in front
 var shut: Dictionary = {}          # piece -> m along it where a bridge is up: nobody past that
+var quays: Dictionary = {}          # piece that ends at a ferry -> how many more may turn into it: src/traffic/crossing.gd
+var sails := Callable()            # (Trip) -> bool: at the end of one of those, does it drive aboard?
 var _held: Dictionary = {}         # turn -> how many have it
 var _next_id := 1
 var _bag: Array = []
@@ -390,7 +392,7 @@ func _choose(t: Trip) -> void:
 				return
 	if t.model == BUS:               # it keeps to its street
 		for n in t.piece.next:
-			if n.way == 0:
+			if n.way == 0 and not quays.has(n.to):
 				t.turn = n
 				return
 	var sum := 0.0
@@ -405,6 +407,8 @@ func _choose(t: Trip) -> void:
 
 
 func _like(n: Ways.Piece, t: Trip) -> float:
+	if quays.has(n.to) and (int(quays[n.to]) <= 0 or t.length > 6.5 or t.trail > 0.0 or t.legs > 0.0 or t.duty != 0 or Models.fare(t.model) != ""):
+		return 0.00001
 	return (0.001 if t.legs > 0.0 and n.to.speed > SLOW or t.trail > 0.0 and n.speed < TIGHT else 1.0) * n.to.mind * (3.0 if n.way == 0 else 1.0) * (0.0001 if ways.graph.closed.has(n.to.edge) else 1.0)
 
 
@@ -481,6 +485,37 @@ func remove(t: Trip) -> void:
 	on_call.erase(t)
 	_round.erase(t)
 	left.emit(t)
+
+
+## Out of the lanes, but still on rails: somebody else says where it is until land().
+func lift(t: Trip) -> void:
+	(_on[t.piece] as Array[Trip]).erase(t)
+	for h in t.holds:
+		_held[h] -= 1
+	t.holds.clear()
+	trips.erase(t)
+	halts.erase(t)
+	trouble.erase(t)
+	_round.erase(t)
+	t.errand = {}
+	t.side = 0.0
+	t.aside = 0.0
+
+
+## And back into them. False = somebody is too close.
+func land(t: Trip, p: Ways.Piece, s: float) -> bool:
+	var list: Array[Trip] = _on[p]
+	var i := 0
+	while i < list.size() and list[i].s > s:
+		i += 1
+	if i > 0 and list[i - 1].s - list[i - 1].trail - s < (list[i - 1].length + t.length) * 0.5 + 2.0 or i < list.size() and s - list[i].s < (list[i].length + t.length) * 0.5 + 2.0:
+		return false
+	t.piece = p
+	t.s = s
+	_choose(t)
+	list.insert(i, t)
+	trips.append(t)
+	return true
 
 
 ## Back into it, from somewhere on a lane. False = there is no room.
@@ -1044,6 +1079,12 @@ func _go_on(t: Trip) -> bool:
 	var p := t.piece
 	var n: Ways.Piece = t.turn if not p.turn else p.to
 	if n == null:
+		if quays.has(p):               # to the ferry, or it waits here for the next one
+			if not bool(sails.call(t)):
+				t.s = p.length - 0.01
+				t.v = 0.0
+				_place(t, 0.0)
+			return false
 		remove(t)
 		return false
 	(_on[p] as Array[Trip]).erase(t)

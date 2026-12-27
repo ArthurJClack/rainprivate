@@ -49,7 +49,7 @@ func step(dt: float) -> void:
 			_knocks.erase(key)
 	var theirs: Array = []
 	for r in cars.near_:
-		if r.pulled != null and r.pulled.kind == 2:      # Towing.DECK: part of the truck
+		if r.pulled != null and (r.pulled.kind == 2 or r.pulled.kind == 4):      # Towing.DECK, FERRY: part of the truck, or of the boat
 			continue
 		if not cars.ours(r):
 			r.close = move_toward(r.close, 0.0, dt * 2.0)

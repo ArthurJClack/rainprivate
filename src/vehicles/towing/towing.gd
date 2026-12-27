@@ -7,6 +7,7 @@ extends RefCounted
 ##           car comes off them (src/traffic/hauls.gd)
 ##   DECK    winched up on a flat bed: no physics of its own any more, it stands where the truck is and weighs on it. The same
 ##           for a boat on a cradle, which goes on and off where there is water
+##   FERRY   on the car deck of a ferry, for as long as it sails: src/traffic/crossing.gd. by: minus its number in Boats.fleet, from 1
 ##
 ## A train of them belongs to whoever drives the first one: that machine works all of it out (cars.gd ours(), driver()).
 ## The host keeps the list of links and says every change of it; everybody knows them all.
@@ -18,9 +19,10 @@ const Trailer := preload("res://src/vehicles/towing/trailer.gd")
 const Pull := preload("res://src/vehicles/towing/pull.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Boats := preload("res://src/world/boats.gd")
 const Sea := preload("res://src/world/sea.gd")
 
-enum { BALL, STRAP, DECK, RAIL }
+enum { BALL, STRAP, DECK, RAIL, FERRY }
 enum Do { HITCH = 40, UNHITCH, TIE, UNTIE, WINCH, LOWER, STOW }
 
 const REACH := 1.15                # m to the spot where hands do it
@@ -120,7 +122,7 @@ func save_of(id: int) -> Array:
 func open(saved: Dictionary) -> void:
 	for id: int in saved:
 		var x: Array = saved[id]
-		if x.size() == 10 and int(x[0]) == id and cars.rows.has(id) and cars.rows.has(int(x[2])):
+		if x.size() == 10 and int(x[0]) == id and cars.rows.has(id) and (cars.rows.has(int(x[2])) or int(x[1]) == FERRY):
 			var l := Link.of(x)
 			if l.kind == DECK:
 				l.t = 1.0 if l.way >= 0.0 else 0.0
@@ -207,7 +209,7 @@ func _change(l: Link, kind: int) -> void:
 
 ## Host: the car in front was hit or its driver is gone, or it found the lane again. True: something changed.
 func on_terms(l: Link, a: Object) -> bool:
-	var kind := RAIL if a.trip != null else BALL
+	var kind := RAIL if a.trip != null or sails(a) else BALL
 	if l.kind == kind or l.kind != RAIL and l.kind != BALL:
 		return false
 	_change(l, kind)
@@ -226,6 +228,15 @@ func struck(b: Object) -> void:
 	if a != null and a.trip != null:
 		cars.hurt.emit(a)
 		on_terms(b.pulled, a)
+
+
+## Without any physics of its own: it is where whatever has it is.
+static func rides(r: Object) -> bool:
+	return r.pulled != null and (r.pulled.kind == DECK or r.pulled.kind == RAIL or r.pulled.kind == FERRY)
+
+
+static func sails(r: Object) -> bool:
+	return r.pulled != null and r.pulled.kind == FERRY
 
 
 ## Does it go where something on rails goes, however many of them are in between?
@@ -346,6 +357,11 @@ func step(dt: float) -> void:
 	for l: Link in links.values():
 		var a = cars.rows.get(l.by)
 		var b = cars.rows.get(l.what)
+		if l.kind == FERRY and b != null:
+			if b.pulled != l:
+				_mark(l)
+			_on_ferry(l, b)
+			continue
 		if a == null or b == null:
 			if Net.is_host():
 				cut(l.what, "gone")
@@ -542,6 +558,29 @@ func _on_deck(l: Link, a: Object, b: Object, dt: float) -> void:
 		_ashore(b, dt)
 	if Net.is_host() and (l.way < 0.0 and l.t <= 0.0 or on_water and l.t >= 1.0 and _swims(b)):
 		cut(l.what)
+
+
+## Its speed is none, as the wheels see it: who gets out steps onto a deck that goes along (src/world/boats.gd).
+func _on_ferry(l: Link, b: Object) -> void:
+	var f := Boats.of(-l.by)
+	if f == null or f.line == null:
+		if Net.is_host():
+			cut(l.what, "gone")
+		return
+	var on := f.xf * l.seat
+	b.at = on.origin
+	b.q = on.basis.get_rotation_quaternion()
+	b.vel = Vector3.ZERO
+	b.spin = Vector3.ZERO
+	b.moved = 0.0
+	b.far = false
+	if b.car != null:
+		if not b.car.freeze:
+			b.car.freeze = true
+			b.car.set_physics_process(false)
+		b.car.transform = f.hull.transform * l.seat
+		b.car.speed = 0.0
+		b.car.follow(0.0)
 
 
 ## A boat on a trailer: nothing of it runs, and what water there is in it goes out through the plug.

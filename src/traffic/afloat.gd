@@ -86,7 +86,7 @@ func others() -> Array:
 		if r.car is Boat:
 			_others.append([r.at, r.vel, (float(r.car.row.shape.back) - float(r.car.row.shape.nose)) * 0.4, r.id])
 	for t: Boats.Boat in Boats.fleet:
-		_others.append([t.xf.origin, t.vel, Boats.HALF.y, 0])
+		_others.append([t.xf.origin, t.vel, t.half.y, 0])
 	for b: Body in players.bodies.values():
 		if b.mode == Body.Mode.SWIM:
 			_others.append([b.at(), b.velocity, 0.5, 0])

@@ -59,7 +59,7 @@ Tests: `traffic_rules` (`-- only kinds hour sign dark lamps crew cop tow crash s
 
 Trailers and loads: towing.md, "Traffic".
 
-Not here yet: railway crossings (the map has no rails), the ferry lanes, alleys.
+Not here yet: railway crossings (the map has no rails), alleys. The ferry: [ferry.md](ferry.md).
 
 ## Bicycles
 A row of `models` in `data/traffic.json` that is pedaled gets legs (`Trip.legs`, m/s at most) and rides by the parked cars (`Trip.hug`).

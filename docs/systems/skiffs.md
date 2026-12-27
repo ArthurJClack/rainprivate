@@ -41,6 +41,6 @@ There is nothing to press:
 - Where one lies: `data/water/landings.json`, per map. A map gets launches from `launches` in its row (`_launches()` in `src/bake/city.gd`), Port Halloway has one on
   each side of the lake, so one can cross it without the bridge. The harbor has the ramp of [towing.md](towing.md).
 
-**Not yet**: a ferry that takes cars. Gas: a pump at every dock ([carlife.md](carlife.md)). Rods: [fishing.md](fishing.md).
+The ferry that takes cars: [ferry.md](ferry.md). Gas: a pump at every dock ([carlife.md](carlife.md)). Rods: [fishing.md](fishing.md).
 
 Close by, a boat is fitted out with models of `assets/helm` (`tools/blender/models/helm.py`): engines, propellers, seats, levers, screens, lines, fenders, oars. `_fit()` in `src/view/boat_mesh.gd` says which and where; without the model, or from far away, the old boxes are drawn. The hull, glass, dials and wheel stay drawn by the game.

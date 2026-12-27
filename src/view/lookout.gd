@@ -102,8 +102,11 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 		var c: Cars.Row = cars.rows.get(int(cab[0]))
 		var c_at: Vector3 = c.at if c != null else cab[3]
 		marks.append({"kind": "cab", "at": Vector2(c_at.x, c_at.z), "color": Color(0.95, 0.73, 0.05)})
-	for z: float in Boats.row.stops if not Boats.fleet.is_empty() else []:
+	for z: float in Boats.row.stops if not Boats.taxis().is_empty() else []:
 		marks.append({"kind": "dock", "at": Vector2(-262.0, z), "color": Look.BLUE})
+	for f in Boats.lines:
+		for l in f.ends:
+			marks.append({"kind": "dock", "at": Vector2(l.hinge.x, l.hinge.z), "color": Look.BLUE})
 	for b in Boats.fleet:
 		marks.append({"kind": "boat", "at": Vector2(b.xf.origin.x, b.xf.origin.z), "yaw": b.xf.basis.get_euler().y, "color": Look.INK})
 	if runs != null:

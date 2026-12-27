@@ -23,6 +23,7 @@ const BOXES := ["a5432f", "2f5d8a", "3d6b4f", "b8862f", "8d9396", "6b3a5a", "c46
 const CROPS := {"tulips": ["c22f3a", "e0b32e", "b0489a", "e8e2d4"], "berries": ["2f4a26", "3a5a2c"], "hay": []}
 
 var c: Dictionary                  # halloway.json
+var _quays: Array = []              # the landings of its ferries
 var parts: Array[Dictionary] = []  # {d, knots, nodes: Vector2i -> node, rect, id, made: built here}
 var _spots: Dictionary = {}        # what stands about, by HASH square
 var _road: Dictionary = {}         # RASTER squares with a road on them, or right beside one
@@ -32,6 +33,7 @@ var _ends: Dictionary = {}         # freeway -> {in: node, out: node} at its fir
 var _none := Rect2()
 
 
+const PIER_HALF := 7.6                # m, half as wide as the pier of a car ferry
 const BANK := 14.0                   # m the ground takes from beside a launch ramp to what it was
 
 
@@ -143,6 +145,7 @@ func _land() -> void:
 	var ids := {}
 	for id: String in ["concrete", "grass", "forest_floor", "sand", "mud", "dirt"]:
 		ids[id] = Surfaces.index(id)
+	_ferry_ends()                      # known before several threads ask
 	var rows := _rows(s.nz, func(j: int) -> Array: return _land_row(s.z0 + j * CELL, bumps, ids))
 	s.heights = PackedFloat32Array()
 	s.splat = PackedByteArray()
@@ -247,6 +250,7 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 	var port := z > 1606.0 and z < 2420.0
 	var fields: Array = (c.farms as Array).filter(func(f: Dictionary) -> bool: return z > float(f.rect[1]) and z < float(f.rect[3]))
 	var ramps_: Array = (c.launches as Array).filter(func(p: Dictionary) -> bool: return absf(z - float(p.z)) < float(p.half) + BANK + 2.0)
+	var piers: Array = _ferry_ends().filter(func(e: Dictionary) -> bool: return absf(z - float(e.z)) < PIER_HALF + BANK + 2.0)
 	var first: Dictionary = parts[0]
 	for i in s.nx:
 		var x := s.x0 + i * CELL
@@ -297,6 +301,11 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 			if at != y:
 				y = at
 				id = ids.dirt if absf(z - float(p.z)) < float(p.half) + 2.5 and y > 0.4 else id
+		for e: Dictionary in piers:        # the ground stays under the pier of a ferry
+			var way := signf(float(e.hinge) - float(e.shore))
+			var out := (x - float(e.shore)) * way
+			if out > -4.0 and out < absf(float(e.hinge) - float(e.shore)) + 30.0 and y > float(e.y) - 1.1:
+				y = lerpf(float(e.y) - 1.1, y, smoothstep(0.0, BANK, absf(z - float(e.z)) - PIER_HALF - 2.0))
 		ys[i] = y
 		kinds[i] = id
 	return [ys, kinds]
@@ -319,9 +328,102 @@ func _launches() -> Array:
 	return super() + (c.launches as Array)
 
 
+## Every landing there is, with the z of the street it lies at the end of.
+func _ferry_ends() -> Array:
+	if _quays.is_empty():
+		for f: Dictionary in c.get("crossings", []):
+			for e: Dictionary in f.ends:
+				var st: Array = _part(String(e.from[0])).d.streets
+				var j := int(e.from[2])
+				e.z = float(st[j if j >= 0 else st.size() + j].z)
+				_quays.append(e)
+	return _quays
+
+
+## The two landings of a car ferry (src/world/ferry.gd): a road from the last street to the water, and on along a pier.
+func _ferry_roads(f: Dictionary) -> void:
+	var g := s.graph
+	for e: Dictionary in f.ends:
+		var from := _node_of(e.from)
+		var a: Vector3 = g.nodes[from].pos
+		var y := float(e.y) + 0.06
+		var on := g.add_node(Vector3(float(e.shore), y, a.z))
+		var off := g.add_node(Vector3(float(e.hinge), y, a.z))
+		var more := {"name": f.name, "width": 8.0, "juris": String(_part(String(e.from[0])).d.get("agency", "city"))}
+		g.add_edge(from, on, "street", _spaced(a, g.nodes[on].pos, 20.0), more)
+		var over := more.duplicate()
+		over.deck = "pier"
+		g.add_edge(on, off, "street", _spaced(g.nodes[on].pos, g.nodes[off].pos, 9.0), over)
+		e.node = off
+
+
+## The piers of those, and what stands on them. Rails on both sides, a walk beside the road, a booth, a shelter with benches,
+## and piles that lead the boat in and hold it.
+func _ferry_piers() -> void:
+	for f: Dictionary in c.get("crossings", []):
+		var ends: Array = []
+		for e: Dictionary in f.ends:
+			var x0 := float(e.shore)
+			var x1 := float(e.hinge)
+			var y := float(e.y)
+			var z := float(e.z)
+			var way := signf(x1 - x0)
+			var long := absf(x1 - x0)
+			var mid := (x0 + x1) * 0.5
+			var green := Color(0.1, 0.28, 0.24)
+			_box("concrete", Vector3(long, 0.7, PIER_HALF * 2.0), Vector3(mid, y - 0.35, z), Color(0.66, 0.66, 0.63))
+			_box("concrete", Vector3(0.5, 2.6, PIER_HALF * 2.0), Vector3(x1 - way * 0.25, y - 1.7, z), Color(0.5, 0.5, 0.47))
+			_box("concrete", Vector3(12.0, 0.5, PIER_HALF * 2.0), Vector3(x0 - way * 5.9, y - 0.5, z), Color(0.6, 0.6, 0.57))
+			var out := 3.0
+			while out < long:
+				for k: float in [-1.0, -0.33, 0.33, 1.0]:
+					_box("pile", Vector3(0.7, 22.0, 0.7), Vector3(x0 + way * out, y - 11.6, z + k * (PIER_HALF - 0.6)), Color(0.17, 0.13, 0.095))
+				out += 9.0
+			for k: float in [-1.0, 1.0]:       # rails, and a curb between the road and the walk
+				var at := z + k * (PIER_HALF - 0.12)
+				for h: float in [0.45, 0.75, 1.05]:
+					_box("paint", Vector3(long, 0.08, 0.08), Vector3(mid, y + h, at), PALE)
+				var n := roundi(long / 3.0)
+				for i in n + 1:
+					_box("paint", Vector3(0.1, 1.05, 0.1), Vector3(lerpf(x0 + way * 0.1, x1 - way * 0.1, float(i) / n), y + 0.52, at), PALE)
+				_box("concrete", Vector3(long, 0.15, PIER_HALF - 4.3), Vector3(mid, y + 0.075, z + k * (4.3 + PIER_HALF) * 0.5), Color(0.74, 0.74, 0.7))
+			var right := z + way * (PIER_HALF - 1.55)      # beside the lane that goes aboard
+			var left := z - way * (PIER_HALF - 1.55)
+			var up := y + 0.15
+			_box("paint", Vector3(2.2, 2.5, 1.7), Vector3(x1 - way * 22.0, up + 1.25, right), green)      # who takes the fares sits in here
+			_box("glow", Vector3(1.5, 0.8, 1.74), Vector3(x1 - way * 22.0, up + 1.6, right), Color(0.9, 0.8, 0.55), Basis(), Merge.Class.ALWAYS, Vector2(0.7, 0))
+			_box("paint", Vector3(2.9, 0.2, 2.4), Vector3(x1 - way * 22.0, up + 2.6, right), PALE)
+			for k: float in [-1.0, 1.0]:       # a roof to wait under
+				_box("paint", Vector3(0.12, 2.5, 0.12), Vector3(x1 - way * 14.0 + k * 2.9, up + 1.25, left - way * 0.9), green)
+				_box("paint", Vector3(0.08, 2.0, 1.7), Vector3(x1 - way * 14.0 + k * 2.95, up + 1.15, left - way * 0.05), Color(0.35, 0.42, 0.42))
+			_box("paint", Vector3(6.4, 0.14, 2.5), Vector3(x1 - way * 14.0, up + 2.56, left - way * 0.1), green)
+			_box("glow", Vector3(4.6, 0.05, 0.22), Vector3(x1 - way * 14.0, up + 2.47, left - way * 0.1), Color(0.9, 0.95, 0.85), Basis(), Merge.Class.ALWAYS, Vector2(1.8, 0))
+			for k: float in [-1.4, 1.4]:
+				_seat(Vector3(x1 - way * 14.0 + k, up, left - way * 0.6), 0.0 if way < 0.0 else PI)
+			var i := 14.0                      # lamps along the walk
+			while i < long:
+				_copy("lamp_low", Vector3(x0 + way * i, up, z - way * (PIER_HALF - 0.5)), 0.0 if way > 0.0 else PI)
+				i += 24.0
+			for k: float in [-1.0, 1.0]:       # towers the span hangs on
+				_box("paint", Vector3(0.9, 9.6, 0.9), Vector3(x1 + way * 21.4, y + 1.8, z + k * 5.4), green)
+				_box("pile", Vector3(1.4, 20.0, 1.4), Vector3(x1 + way * 21.4, y - 13.0, z + k * 5.4), Color(0.17, 0.13, 0.095))
+				for n in 4:                    # and the piles the boat slides in between
+					var at := Vector3(x1 + way * (27.0 + n * 7.0), -3.0, z + k * (8.55 + n * 0.45))
+					for q in 3:
+						_box("pile", Vector3(0.55, 19.0, 0.55), at + Vector3(way * (q - 1) * 0.62, -0.3 * (q % 2), k * 0.5 * float(q != 1)), Color(0.2, 0.15, 0.11))
+					_box("planks", Vector3(1.9, 2.4, 0.18), at + Vector3(0, 6.6, -k * 0.32), Color(0.6, 0.55, 0.45))
+					_box("paint", Vector3(1.95, 0.3, 1.5), at + Vector3(0, 9.4, k * 0.3), PALE)
+			_box("paint", Vector3(0.9, 0.9, 11.7), Vector3(x1 + way * 21.4, y + 6.9, z), green)
+			_ladder(Vector3(x1 - way * 6.0, LOW, z + PIER_HALF + 0.25), y, Vector3.FORWARD)
+			_ladder(Vector3(x1 - way * 6.0, LOW, z - PIER_HALF - 0.25), y, Vector3.BACK)
+			ends.append({"name": e.name, "x": x1, "y": y, "z": z, "way": way, "node": int(e.node)})
+		s.places.get_or_add("crossings", []).append({"name": f.name, "vessels": f.vessels, "ends": ends})
+
+
 ## The ramps at the lake, and a strip of concrete from the road to each.
 func _launch_ramps() -> void:
 	super()
+	_ferry_piers()
 	for p: Dictionary in c.launches:
 		var a := Vector3(float(p.from), float(p.road) + 0.12, float(p.z))
 		var b := Vector3(float(p.x), float(p.y), float(p.z))
@@ -358,6 +460,8 @@ func _roads() -> void:
 	_freeways()
 	for l: Dictionary in c.links:
 		_link(l)
+	for f: Dictionary in c.get("crossings", []):
+		_ferry_roads(f)
 	g.finish()
 	_mark_roads()
 
@@ -1613,4 +1717,7 @@ func _sheet() -> void:
 	s.places.water = water
 	for l: Array in (s.places.land as Array).slice(1):
 		land.append(l)
+	for f: Dictionary in c.get("crossings", []):
+		for e: Dictionary in f.ends:
+			land.append([minf(float(e.shore), float(e.hinge)), float(e.z) - PIER_HALF, maxf(float(e.shore), float(e.hinge)), float(e.z) + PIER_HALF])
 	s.places.land = land
