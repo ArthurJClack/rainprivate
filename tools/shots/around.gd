@@ -1,6 +1,7 @@
 extends Node
 ## Standing about in the city with everything going on: build/shots/around_*.png. Names after -- take just those.
 ##   godot --path . res://tools/shots/around.tscn -- [name ...]
+## Any other spot: at:x:y:z:yaw[:hour[:up]], y = the ground there, yaw in degrees (0 = to -z). The eye is 2.6 m up, or `up`.
 
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -92,10 +93,18 @@ func _go() -> void:
 	cam.far = 12000.0
 	play.world.add_child(cam)
 	var want := OS.get_cmdline_user_args()
-	for s: String in SHOTS:
+	var list: Dictionary = SHOTS.duplicate()
+	for a: String in want:
+		if a.begins_with("at:"):
+			var n := a.split(":")
+			var foot := Vector3(float(n[1]), float(n[2]), float(n[3]))
+			var to := Basis(Vector3.UP, deg_to_rad(float(n[4]))) * Vector3.FORWARD
+			var up := float(n[6]) if n.size() > 6 else 2.6
+			list[a] = [float(n[5]) if n.size() > 5 else 12.5, foot + Vector3.UP * 0.3 - to * 6.0, foot + Vector3.UP * up, foot + Vector3.UP * (up * 0.75) + to * 20.0]
+	for s: String in list:
 		if not want.is_empty() and not want.has(s):
 			continue
-		var o: Array = SHOTS[s]
+		var o: Array = list[s]
 		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
 		play.weather.turn(("rain" if s.ends_with("rain") else "clear") if o.size() < 5 else String(o[4]), true)
 		var snowy := o.size() > 4 and String(o[4]) == "snow"
@@ -116,7 +125,7 @@ func _go() -> void:
 			cam.look_at_from_position(play.world.from_world(o[2].x, o[2].y, o[2].z), play.world.from_world(o[3].x, o[3].y, o[3].z))
 			cam.make_current()
 			await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
+		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s.replace(":", "_"))
 		Engine.time_scale = 1.0
 		get_viewport().disable_3d = true
 		print("%s: %d cars on the road, %d people about" % [s, play.town.traffic.trips.size(), play.residents.out.size()])

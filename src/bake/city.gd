@@ -6,6 +6,7 @@ extends "res://src/bake/waterfront.gd"
 ## The ground: inside a part it is that part's street profile, elsewhere it runs smoothly from one to the next, with a
 ## few hills. Water is dug out last.
 
+const Shoreline := preload("res://src/bake/shoreline.gd")
 const Buildings := preload("res://src/bake/buildings.gd")
 const Homes := preload("res://src/bake/homes.gd")
 const Yards := ["parking", "gas", "charge", "wash", "impound"]
@@ -1271,7 +1272,7 @@ func _quay_wall(x: float, z0: float, z1: float) -> void:
 		z += w
 		k += 1
 	if x > -300.0:                     # the promenade goes on
-		s.pads.append({"xs": [x + 0.6, -219.6], "ys": [PIER_Y, PIER_Y], "z0": z0, "z1": z1})
+		Shoreline.dress(self, x, -219.6, PIER_Y, z0, z1)
 
 
 ## Pillars under everything that is up in the air, pontoons under the floating bridge, and towers on the ones that open.
