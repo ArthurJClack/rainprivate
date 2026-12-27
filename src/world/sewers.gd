@@ -16,6 +16,7 @@ const STUB := 2.0                  # m half a chamber is long
 const ARM := 4.4                   # m from the middle to the bars in a chamber's arms
 const LAMPS := 21.0                # m from lamp to lamp
 const PIECE := 40.0                # m a view piece is long
+const PUSH := 2.4                  # m/s the water takes one along at its highest
 
 static var hold := NAN             # tests and pictures: how full the streets' puddles are taken to be, 0 to 1
 
@@ -121,6 +122,52 @@ func lid(p: Vector3, reach: float) -> Array:
 ## The middle of a manhole, on the street.
 static func hole(r: Dictionary, k: int) -> Vector3:
 	return Vector3(float(r.x) + float(r.lids[k][1]) * (HALF - 0.45), float(r.street), float(r.lids[k][0]))
+
+
+## Where one stands down there with that manhole's ladder in reach.
+static func foot(r: Dictionary, k: int) -> Vector3:
+	return Vector3(float(r.x) + float(r.lids[k][1]) * (HALF - 0.45), float(r.y), float(r.lids[k][0]))
+
+
+## The manhole closest to a point along the tunnel.
+static func near(r: Dictionary, z: float) -> int:
+	var best := 0
+	for k in (r.lids as Array).size():
+		if absf(float(r.lids[k][0]) - z) < absf(float(r.lids[best][0]) - z):
+			best = k
+	return best
+
+
+## m/s the water takes along whoever stands in the channel. A trickle doesn't; after hours of rain it runs with them.
+func push(p: Vector3) -> Vector3:
+	if list.is_empty() or p.y > 60.0:
+		return Vector3.ZERO
+	var d := depth()
+	if d < 0.12:
+		return Vector3.ZERO
+	var i := at(p)
+	if i < 0 or p.y > float(list[i].y) - 0.1 or absf(p.x - float(list[i].x)) > GUTTER:
+		return Vector3.ZERO
+	return Vector3(0, 0, PUSH * smoothstep(0.12, LOW, d))
+
+
+## Where a lamp hangs, in the world: high on one wall, after a while on the other.
+static func lamp(r: Dictionary, k: int) -> Vector3:
+	return Vector3(float(r.x) + (1.0 if k / 4 % 2 == 0 else -1.0) * 1.18, float(r.y) + 1.82, z0(r) + 6.0 + k * LAMPS)
+
+
+## 0 .. 1 like Senses.lit(), -1 where no drain is: close to a lamp that works, or in the dark between two dead ones.
+func light(p: Vector3) -> float:
+	var i := at(p)
+	if i < 0:
+		return -1.0
+	var r: Dictionary = list[i]
+	var d := absf(float(r.stops[stop(r, p.z)][0]) - p.z)
+	var k0 := roundi((p.z - 6.0 - z0(r)) / LAMPS)
+	for k in range(maxi(k0 - 1, 0), k0 + 2):
+		if burns(r, k) and lamp(r, k).z < z1(r):
+			d = minf(d, absf(lamp(r, k).z - p.z))
+	return maxf(0.03, 0.75 * (1.0 - smoothstep(4.0, 13.0, d)))
 
 
 ## m the water stands over the bottom of the channel: a trickle, or up to the walkways and over them after hours of rain.

@@ -209,6 +209,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	to.add_child(docks)
 	sewers.setup(world, players.spots.data.get("sewers", []))
 	to.add_child(sewers)
+	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Players.Body).drain = sewers)
+	for b: Players.Body in players.bodies.values():
+		b.drain = sewers
 	moored.setup(world, Game.map, docks)
 	to.add_child(moored)
 	boats.setup(world, docks, players)
@@ -257,12 +260,14 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			minds.weather = weather
 			minds.setup(residents, combat, doors, places.get("props", []))
 			minds.shines = lamps.now
+			minds.sewers = sewers
 			to.add_child(minds)
 			tempers = Tempers.new()
 			tempers.setup(minds)
 			to.add_child(tempers)
 			police = Police.new()
 			police.setup(town, residents, minds, combat)
+			police.sewers = sewers
 			afloat = Afloat.new()
 			afloat.setup(cars, players, combat, minds)
 			afloat.weather = weather
