@@ -1,0 +1,18 @@
+{
+	"_schema": "Animals about in the city (src/view/wildlife.gd, looks and sounds only: every machine has its own). odds = how often it is this one, hours = [from, to] it is out, over midnight if from > to, group = how many together, on = what it is found on (data/surfaces.json), open = m of the same kind of ground it wants to every side, wet = in the water or at its edge, shy = m somebody walking may come, walk and run = m/s, size = least and most, stay = s it stays in one place, poses = share of the stops it spends as another model, stand = share it just stands, fore, hind = [x, y, z] of the hips of its legs, tail = [x, y, z], step = m of one round of its legs, near and far = m away it turns up. A name in `one` has no legs of its own.",
+	"cat": {"odds": 5.0, "hours": [0.0, 24.0], "group": [1, 1], "on": ["concrete", "grass", "planks", "dirt", "leaves"], "shy": 2.0, "walk": 0.75, "run": 6.5, "size": [0.92, 1.12], "stay": [6.0, 22.0], "poses": {"cat_sit": 0.5, "cat_sleep": 0.25},
+		"fore": [0.030, 0.205, -0.088], "hind": [0.032, 0.210, 0.135], "tail": [0.0, 0.212, 0.180], "step": 0.34, "near": 16.0, "far": 45.0},
+	"raccoon": {"odds": 4.0, "hours": [20.0, 5.5], "group": [1, 3], "on": ["concrete", "grass", "dirt", "planks"], "shy": 4.5, "walk": 0.8, "run": 4.8, "size": [0.85, 1.12], "stay": [5.0, 16.0], "poses": {"raccoon_sit": 0.6},
+		"fore": [0.042, 0.180, -0.095], "hind": [0.050, 0.185, 0.160], "tail": [0.0, 0.205, 0.205], "step": 0.40, "near": 18.0, "far": 48.0},
+	"opossum": {"odds": 2.0, "hours": [21.0, 5.0], "group": [1, 1], "on": ["grass", "dirt", "concrete"], "shy": 2.6, "walk": 0.45, "run": 2.4, "size": [0.9, 1.1], "stay": [3.0, 9.0], "poses": {},
+		"fore": [0.034, 0.112, -0.080], "hind": [0.040, 0.114, 0.130], "tail": [0.0, 0.125, 0.180], "step": 0.24, "near": 16.0, "far": 42.0},
+	"rat": {"odds": 4.0, "hours": [19.5, 6.0], "group": [1, 4], "on": ["concrete", "planks", "dirt"], "shy": 5.0, "walk": 1.0, "run": 3.6, "size": [0.85, 1.15], "stay": [1.0, 4.0], "poses": {},
+		"fore": [0.015, 0.027, -0.045], "hind": [0.019, 0.027, 0.052], "leg": "rat_leg", "step": 0.09, "near": 12.0, "far": 30.0},
+	"deer": {"odds": 3.0, "hours": [0.0, 24.0], "group": [1, 3], "on": ["grass", "dirt", "gravel", "leaves", "forest_floor"], "open": 11.0, "shy": 15.0, "walk": 0.9, "run": 11.0, "size": [0.9, 1.05], "stay": [6.0, 20.0], "poses": {},
+		"fore": [0.072, 0.690, -0.265], "hind": [0.080, 0.700, 0.355], "tail": [0.0, 0.830, 0.440], "step": 1.35, "near": 34.0, "far": 75.0},
+	"coyote": {"odds": 1.5, "hours": [19.0, 7.0], "group": [1, 2], "on": ["grass", "dirt", "gravel", "leaves", "forest_floor", "concrete"], "open": 7.0, "shy": 13.0, "walk": 1.3, "run": 9.0, "size": [0.92, 1.08], "stay": [2.0, 7.0], "poses": {},
+		"fore": [0.050, 0.430, -0.165], "hind": [0.056, 0.440, 0.250], "tail": [0.0, 0.510, 0.300], "step": 0.85, "near": 30.0, "far": 70.0},
+	"heron": {"odds": 3.0, "hours": [5.0, 21.5], "group": [1, 1], "wet": "edge", "one": "heron", "shy": 9.0, "size": [0.94, 1.06], "near": 18.0, "far": 65.0},
+	"seal": {"odds": 3.0, "hours": [0.0, 24.0], "group": [1, 4], "wet": "beach", "one": "seal", "shy": 8.0, "run": 1.1, "size": [0.88, 1.12], "near": 20.0, "far": 70.0},
+	"seal_swim": {"odds": 5.0, "hours": [0.0, 24.0], "group": [1, 2], "wet": "deep", "one": "seal_swim", "shy": 5.0, "size": [0.92, 1.08], "stay": [6.0, 18.0], "near": 10.0, "far": 50.0}
+}

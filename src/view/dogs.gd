@@ -120,6 +120,8 @@ func _what(id: int, d: Dog) -> Vector3:
 func show_one(id: int, at: Vector3, yaw: float, vel: Vector3, hand: Vector3, delta: float) -> void:
 	var d: Dog = all.get(id)
 	if d == null:
+		if not _read(id):              # its models: some other thread is at it
+			return
 		d = _make(id)
 		d.at = at + Basis(Vector3.UP, yaw) * Vector3(-0.6, 0, -0.2)
 		d.yaw = yaw
@@ -320,15 +322,28 @@ func _step(d: Dog, go: Vector3, y: float, delta: float) -> void:
 		DogMesh.bend(d.legs[k], sin(d.step + p) * lerpf(0.42, 0.95, run) * trot, lift * (-1.1 if k < 2 else 0.7))
 
 
-func _make(id: int) -> Dog:
-	var d := Dog.new()
+## Which one is theirs: [kind, size, fur, the other color, what its coat and collar come from].
+static func _which(id: int) -> Array:
 	var r := Outfit.Gen.dice("dog", Outfit.number_of(id))
 	var kind: Dictionary = DogMesh.KINDS[r.randi() % DogMesh.KINDS.size()]
-	d.size = r.randf_range(float(kind.size[0]), float(kind.size[1]))
-	d.wild = Outfit.Gen.dice("bark", Outfit.number_of(id)).randf()
+	var size := r.randf_range(float(kind.size[0]), float(kind.size[1]))
 	var fur: Color = FURS[r.randi() % FURS.size()]
 	var other: Color = FURS[(FURS.find(fur) + 1 + r.randi() % (FURS.size() - 1)) % FURS.size()]
-	d.node = DogMesh.build(kind, fur, other, false, d.legs, r.randi() & 0xffff)
+	return [kind, size, fur, other, r.randi() & 0xffff]
+
+
+static func _read(id: int) -> bool:
+	var w := _which(id)
+	return DogMesh.read(w[0], w[4])
+
+
+func _make(id: int) -> Dog:
+	var d := Dog.new()
+	var w := _which(id)
+	var kind: Dictionary = w[0]
+	d.size = w[1]
+	d.wild = Outfit.Gen.dice("bark", Outfit.number_of(id)).randf()
+	d.node = DogMesh.build(kind, w[2], w[3], false, d.legs, w[4])
 	d.head = d.node.get_node(^"Head")
 	d.tail = d.node.get_node(^"Tail")
 	d.tongue = d.head.get_node(^"Tongue")

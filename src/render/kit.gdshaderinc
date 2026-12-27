@@ -68,6 +68,8 @@ void fragment() {
 		}
 		light *= n.w;
 	}
+	metal *= 0.35 + 0.65 * smoothstep(0.03, 0.22, max(tint.r, max(tint.g, tint.b)));      // black lacquer and dark glass shine, but not like steel
+	SPECULAR *= mix(0.4, 1.0, outside);                      // in a room there is no sky to mirror at a flat angle
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float wet = wetness * outside;
 	c *= 1.0 - 0.3 * wet * (1.0 - metal);

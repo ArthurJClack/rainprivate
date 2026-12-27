@@ -32,13 +32,14 @@ func _rows() -> void:
 	check(bad.is_empty(), "every scene is made of things there are, inside its width %s" % [bad])
 	Plan.prepare()
 	Decor.prepare()
-	var rooms: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Plan.KITS)) as Dictionary).kinds
+	var kits: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Plan.KITS))
+	var rooms: Dictionary = kits.kinds
 	var pieces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Plan.PIECES))
 	bad = []
 	for g: String in ["wall", "floor", "top", "ceiling"]:
 		for id: String in Decor._d[g]:
 			for k: String in Decor._d[g][id].get("kinds", []):
-				if not rooms.has(k):
+				if not rooms.has(k) and not kits.rooms.has(k):      # rooms upstairs, below and behind have names of their own
 					bad.append([id, k])
 	for k: String in rooms:
 		for p: String in (rooms[k].wall as Array) + (rooms[k].rows as Array) + (rooms[k].more as Array) + [rooms[k].get("counter", "desk"), rooms[k].get("behind", "desk")]:

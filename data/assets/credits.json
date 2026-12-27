@@ -10,6 +10,7 @@
 	"assets/signs": {"author": "project", "source": "tools/blender/models/signs.py", "license": "own"},
 	"assets/boats": {"author": "project", "source": "tools/blender/models/boats.py", "license": "own"},
 	"assets/gear": {"author": "project", "source": "tools/blender/models/gear.py", "license": "own"},
+	"assets/animals": {"author": "project", "source": "tools/blender/models/animals.py", "license": "own"},
 	"assets/hair": {"author": "project", "source": "tools/blender/models/hair.py", "license": "own"},
 	"assets/helm": {"author": "project", "source": "tools/blender/models/helm.py", "license": "own"},
 	"assets/cabins": {"author": "project", "source": "tools/blender/models/cabins.py", "license": "own"},

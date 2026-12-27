@@ -6,6 +6,10 @@ extends RefCounted
 ##   size [least, most], long = the back, shag = m the coat stands off in tufts
 ##   coat: plain, saddle (dark on top), patches, spots, mask (pale face and chest under a dark cap), points (tan brows, chest and feet)
 
+const Kit := preload("res://src/render/kit_models.gd")
+const COATS := 3                   # every kind has that many as models: tools/blender/models/animals.py, DOGS and COATS
+## Where the tongue of each kind starts, from the shoulders.
+const MOUTHS := [Vector3(0, 0.113, -0.410), Vector3(0, 0.112, -0.420), Vector3(0, 0.112, -0.402), Vector3(0, 0.109, -0.400), Vector3(0, 0.109, -0.394), Vector3(0, 0.111, -0.347), Vector3(0, 0.112, -0.405), Vector3(0, 0.114, -0.418), Vector3(0, 0.121, -0.403), Vector3(0, 0.114, -0.407), Vector3(0, 0.107, -0.393), Vector3(0, 0.112, -0.408), Vector3(0, 0.112, -0.398)]
 const SIDES := 12
 const FINE := 3                    # rings drawn between two of those below
 const KINDS := [
@@ -22,6 +26,8 @@ const KINDS := [
 	{"name": "mop", "size": [0.5, 0.7], "ears": "down", "tail": "flag", "nose": 0.7, "leg": 0.74, "deep": 1.2, "coat": "patches", "shag": 0.016},
 	{"name": "curly", "size": [0.5, 0.9], "ears": "down", "tail": "up", "nose": 0.95, "leg": 0.98, "deep": 1.04, "coat": "plain", "shag": 0.011},
 	{"name": "guard", "size": [0.9, 1.05], "ears": "half", "tail": "none", "nose": 0.85, "leg": 0.96, "deep": 1.15, "coat": "points"}]
+const PARTS := ["dog", "dog_head", "dog_tail", "dog_fore", "dog_fore_low", "dog_fore_paw", "dog_hind", "dog_hind_low", "dog_hind_paw"]
+const NEAR := Vector2(3.5, 11.0)   # m from which on it is simpler, and simplest
 const PALE := Color(0.50, 0.46, 0.40)
 const TAN := Color(0.21, 0.105, 0.042)
 const DARK := Color(0.025, 0.022, 0.02)
@@ -38,7 +44,60 @@ var _seed := 0
 
 ## legs: filled with the four hips, front left, front right, back left, back right. seed_v: collar and where the spots are.
 static func build(kind: Dictionary, fur: Color, other: Color, vest: bool, legs: Array, seed_v: int = 0) -> Node3D:
+	var n := KINDS.find(kind)
+	if n >= 0 and Kit.count("animals", "dog") >= KINDS.size() * COATS:
+		return _modeled(n, posmod(seed_v, COATS), vest, legs, seed_v)
 	return new()._build(kind, fur, other, vest, legs, seed_v)
+
+
+## Are the models of this one read? If not, some other thread starts on them.
+static func read(kind: Dictionary, seed_v: int) -> bool:
+	var n := KINDS.find(kind)
+	if n < 0 or Kit.count("animals", "dog") < KINDS.size() * COATS:
+		return true
+	var ok := true
+	for id: String in PARTS:
+		ok = Kit.has("animals", id, n * COATS + posmod(seed_v, COATS)) and ok
+	return Kit.has("animals", "dog_collar", n) and Kit.has("animals", "dog_tongue", 0) and ok
+
+
+## The same dog out of models: the same nodes in the same places, so it moves alike.
+static func _modeled(kind: int, coat: int, vest: bool, legs: Array, seed_v: int) -> Node3D:
+	var k: Dictionary = KINDS[kind]
+	var leg := float(k.leg)
+	var deep := float(k.deep)
+	var long := float(k.get("long", 1.0))
+	var up := Vector3(0, 0.46 * leg - 0.46, 0)
+	var look := kind * COATS + coat
+	var out := Node3D.new()
+	_part(out, "Body", "dog", look, Vector3.ZERO)
+	if vest:
+		out.add_child(Kit.node("animals", "dog_vest", kind, {}, true, NEAR, 40.0))
+	var head := _part(out, "Head", "dog_head", look, Vector3(0, 0.575, -0.215 * long) + up)
+	if not vest:
+		head.add_child(Kit.node("animals", "dog_collar", kind, {"cloth": COLLARS[seed_v / 7 % COLLARS.size()]}, true, NEAR, 25.0, false))
+	_part(head, "Tongue", "dog_tongue", 0, MOUTHS[kind], false).visible = false
+	_part(out, "Tail", "dog_tail", look, Vector3(0, 0.585, 0.305 * long) + up)
+	for i in 4:
+		var front := i < 2
+		var id := "dog_fore" if front else "dog_hind"
+		var hip := Node3D.new()
+		hip.position = Vector3((-0.068 if i % 2 == 0 else 0.068) * deep, 0.46 * leg, (-0.215 if front else 0.255) * long)
+		_part(hip, "Leg", id, look, Vector3.ZERO)
+		var joint := Vector3(0, -0.21 * leg, 0.004) if front else Vector3(0, -0.25 * leg, 0.045)
+		var low := _part(hip, "Low", id + "_low", look, joint)
+		_part(low, "Paw", id + "_paw", look, Vector3(0, -0.43 * leg, -0.010 if front else 0.022) - joint, false)
+		out.add_child(hip)
+		legs.append(hip)
+	return out
+
+
+static func _part(to: Node3D, name_: String, id: String, look: int, at: Vector3, shadow: bool = true) -> Node3D:
+	var n := Kit.node("animals", id, look, {}, true, NEAR, 0.0, shadow)
+	n.name = name_
+	n.position = at
+	to.add_child(n)
+	return n
 
 
 ## How high the hips are and how far apart front and back ones are, m at size 1.
