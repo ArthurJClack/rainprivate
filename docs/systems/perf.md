@@ -32,6 +32,9 @@ system costs the main thread there. Run two builds one after the other: frames d
   match, models end at 90 times their size (`SPECK`), and the second level throws a shadow only if it is over 2.2 m tall.
 - A room is its walls, its lamps and `src/render/kit_room.gd`: furniture in squares of 3.6 m, one mesh each with the room's colors baked in, all of
   it in one mesh from across the street, and single models only within 3 m. Its shadow comes from the boxes, up to 14 m away.
+- What moves pays for every node it is made of. A model on a person, a car or a door is one node (`Kit.node()`, src/render/kit_piece.gd), not
+  one per level and material; that took 740 nodes out of the 1,826 around Northgate. A view that draws what rarely changes keeps
+  what it last drew and compares, it doesn't build its list again (`cases_view.gd`: 0.9 ms a frame for shops nobody looked at).
 - What stands still is looked at in turns: a kind of props when the eye has gone 8 m, parked cars every eighth frame (`fleet._due`), traffic
   lights within 650 m only.
 - Nothing that runs every frame may walk through `cars.about`: downtown that is 1,400 cars. Boats have a list of their own

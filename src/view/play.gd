@@ -44,6 +44,8 @@ const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Sewers := preload("res://src/world/sewers.gd")
+const SewerView := preload("res://src/view/sewer_view.gd")
 const Moored := preload("res://src/world/moored.gd")
 const MooredView := preload("res://src/view/moored_view.gd")
 const Boats := preload("res://src/world/boats.gd")
@@ -83,6 +85,7 @@ const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
+const BrandSigns := preload("res://src/view/brand_signs.gd")
 const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
 const CardsView := preload("res://src/view/cards_view.gd")
@@ -151,7 +154,10 @@ var players: Players
 var people: People
 var controls := Controls.new()
 var cam := Eyes.new()
+var brand_signs: BrandSigns = null
 var hud := Hud.new()
+var _dead := false
+var _purse := 0                    # $ we had on us while we were still alive
 var combat: Combat
 var smith: Smith = null            # work on guns
 var grip := GunFeel.new()             # the gun in our own hands
@@ -275,6 +281,8 @@ var story: Intro = null            # the first hour
 var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
+var sewers: Sewers = null
+var below: SewerView = null            # null: no drains under this map
 var moored: Moored = null          # boats at the piers
 var harbor := MooredView.new()
 var boats: Boats = null
@@ -331,6 +339,12 @@ func _ready() -> void:
 	sea.show_docks(world, docks)
 	harbor.setup(moored)
 	add_child(harbor)
+	if not sewers.list.is_empty():
+		below = SewerView.new()
+		below.world = world
+		below.sewers = sewers
+		below.players = players
+		world.add_child(below)
 	if not Boats.fleet.is_empty():
 		var view := BoatsView.new()
 		view.world = world
@@ -641,6 +655,13 @@ func _ready() -> void:
 		boards.firms = firms
 		boards.name = "OwnSigns"
 		world.add_child(boards)
+	if DisplayServer.get_name() != "headless" and not (players.spots.data.get("signs", []) as Array).is_empty():
+		brand_signs = BrandSigns.new()
+		brand_signs.world = world
+		brand_signs.firms = firms
+		brand_signs.setup(players.spots.data.signs)
+		brand_signs.name = "BrandSigns"
+		world.add_child(brand_signs)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -720,8 +741,12 @@ func _ready() -> void:
 	if police != null:
 		police_hud.police = police
 		police.noted.connect(police_hud.note)
-		police.noted.connect(func(what: String, _sum: int) -> void:
-			if what == "pull":
+		police.noted.connect(hud.busted.note)
+		police.noted.connect(func(what: String, sum: int) -> void:
+			if what == "out":          # with the door behind us
+				controls.yaw = deg_to_rad(sum)
+				controls.pitch = 0.0
+			elif what == "pull":
 				_hailed = Clock.tick_count + 45 * Clock.TICK_HZ
 				_pulled = 6.0)
 		police.heard.connect(hud.radio.hear)
@@ -841,6 +866,8 @@ func _process(delta: float) -> void:
 	fleet.rain = weather.values.rain
 	if town != null:
 		signals.update(cam.position)
+	if brand_signs != null:
+		brand_signs.update(cam.global_position)
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	tows.update(delta, cam.global_position)
@@ -881,6 +908,9 @@ func _process(delta: float) -> void:
 	own.show_head(cam.blend < 0.6)
 	_hands(delta, me, own, first)
 	sky.follow(cam.position)
+	if below != null:
+		below.update(delta, weather, get_viewport().get_camera_3d())
+		sky.shut(below.under)
 	_stir()
 	skiffs.update(delta, cam.global_position)
 	angling.update(delta, cam.global_position)
@@ -890,7 +920,7 @@ func _process(delta: float) -> void:
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	cries.update(delta, cam.global_position)
-	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model), town != null)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model) or below != null and below.under > 0.0, town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
 		wildlife.update(delta, cam.global_position, weather, sea.sound.near)
@@ -999,7 +1029,14 @@ func _dress(me: Body) -> void:
 	var w := hud.wardrobe
 	_work_on_guns(me)
 	_shop(me)
-	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible)
+	hud.busted.standing = players._stands(me)
+	var dead := combat.is_down(Players.id_of(Net.my_peer()))
+	if dead != _dead:
+		hud.busted.note("died" if dead else "out", _purse)
+		_dead = dead
+	if not dead:
+		_purse = minds.money if minds != null else 0
+	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible or hud.busted.on())
 	if w.visible:
 		w.money = minds.money if minds != null else 0
 		if clothes.place(me) != w.place or hud.pause.visible:
@@ -1234,8 +1271,8 @@ func _converse(me: Body) -> void:
 	if Runs.is_one(_near):
 		for i in runs.options(_near).size():
 			if Controls.hit("say_%d" % (i + 1)):
-				runs.ask(_near, i)
-				_talk = 0
+				if not runs.ask(_near, i):
+					_talk = 0
 				return
 		return
 	for i in range(1, Minds.LISTED):

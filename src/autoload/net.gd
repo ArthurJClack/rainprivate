@@ -23,7 +23,7 @@ const Identity := preload("res://src/server/identity.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
-const PROTOCOL := 33               # raise it when messages change shape
+const PROTOCOL := 36               # raise it when messages change shape
 const AWAKE := 15                  # words from the world after which somebody has it loaded
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
@@ -31,6 +31,10 @@ const HELLO_FOR := 12.0            # s after joining in which it is twice that: 
 const BURST := 24000.0             # what a quiet connection may save up
 const PACKET := 1100               # bytes, under any internet path's limit
 const NOWHERE := -1                 # the link of someone whose line broke off
+const RESEND := 0.6                # s: a line that would wait longer than this to send a lost packet again is unsettled
+const PINGS := 6                   # a frame, to an unsettled line
+const SETTLE := 3.0                # s at most that somebody who has loaded waits for that
+const REST := 15.0                 # s until a line that stays slow gets pings again: it may just be long
 const HELLO_WAIT := 10.0           # s a connection may take to say who it is
 
 enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT, QUICK }
@@ -67,6 +71,8 @@ var _me := 1
 var _joined := false               # client: welcomed
 var _by_link: Dictionary = {}      # link -> number
 var _waiting: Dictionary = {}      # link -> time it connected
+var _held: Dictionary = {}         # host: link -> [since, [packets]], from READY until the line has settled
+var _rough: Dictionary = {}        # link -> since when it is unsettled
 var _credit: Dictionary = {}       # number -> bytes it may still be sent
 var _tick := 0
 var _view := Vector3.ZERO
@@ -297,6 +303,8 @@ func leave() -> void:
 	info = {}
 	_by_link.clear()
 	_waiting.clear()
+	_held.clear()
+	_rough.clear()
 	_credit.clear()
 	_late_in.clear()
 	_late_out.clear()
@@ -363,6 +371,15 @@ func send_call(peer: int, bytes: PackedByteArray, reliable: bool = true) -> void
 func _receive(link: int, bytes: PackedByteArray) -> void:
 	if bytes.is_empty():
 		return
+	if _hosting and bytes[0] == Op.READY and _by_link.has(link) and not _held.has(link) and _resend(link) > RESEND:
+		_held[link] = [ClockSync.now(), []]
+	if _held.has(link) and bytes[0] != Op.PING:
+		((_held[link] as Array)[1] as Array).append(bytes)      # before a replay writes it down: there it comes in when it counts
+		return
+	_take(link, bytes)
+
+
+func _take(link: int, bytes: PackedByteArray) -> void:
 	if Replay.now != null and _hosting:
 		Replay.now.wire(Replay.K.PACKET, link, bytes)
 	var op := bytes[0]
@@ -404,6 +421,37 @@ func _receive(link: int, bytes: PackedByteArray) -> void:
 					m.read(body.slice(1))
 				elif m != null and body.size() == 11:
 					m.check_audit(body.slice(1))
+
+
+## s after which ENet sends a lost packet again. Whoever loads a city answers after ten seconds or more; ENet takes that for
+## the length of the line, and a single lost packet then holds back everything behind it for half a minute.
+func _resend(link: int) -> float:
+	var p := multiplayer.multiplayer_peer
+	if not p is ENetMultiplayerPeer or not link in multiplayer.get_peers():
+		return 0.0
+	var line := (p as ENetMultiplayerPeer).get_peer(link)
+	if line == null or line.get_state() != ENetPacketPeer.STATE_CONNECTED:
+		return 0.0
+	return (line.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) + 4.0 * line.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)) / 1000.0
+
+
+## Every answer to a ping brings that back down. Whoever has just loaded gets the world once it is, or it would be sent into
+## the worst moment.
+func _settle(now: float) -> void:
+	for link: int in multiplayer.get_peers():
+		var slow := _resend(link) > RESEND
+		if not slow:
+			_rough.erase(link)
+		elif now - float(_rough.get_or_add(link, now)) > REST:
+			_rough.erase(link)
+		elif now - float(_rough[link]) < SETTLE:
+			for k in PINGS:
+				(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(link).ping()
+		if _held.has(link) and (not slow or now - float((_held[link] as Array)[0]) > SETTLE):
+			var all: Array = (_held[link] as Array)[1]
+			_held.erase(link)
+			for b: PackedByteArray in all:
+				_take(link, b)
 
 
 # --------------------------------------------------------------------------------------------------------- joining
@@ -513,6 +561,8 @@ func _disconnected(link: int) -> void:
 	if Replay.now != null and _hosting:
 		Replay.now.wire(Replay.K.UNLINK, link)
 	_waiting.erase(link)
+	_held.erase(link)
+	_rough.erase(link)
 	if not _by_link.has(link):
 		return
 	var n: int = _by_link[link]
@@ -574,6 +624,8 @@ func _process(_delta: float) -> void:
 	var t0 := Cost.begin()
 	var now := ClockSync.now()
 	_late(now)
+	if active and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		_settle(now)
 	if active and _hosting:
 		_host_out()
 		for link: int in _waiting.keys():

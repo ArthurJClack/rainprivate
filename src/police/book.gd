@@ -29,6 +29,7 @@ class Case:
 	var state := State.OPEN
 	var suspects: Dictionary = {}  # person id -> true
 	var last := Vector3.ZERO       # where the police think they are
+	var hole: Array = []           # [drain, manhole, down] they were seen to go through: src/police/drains.gd
 	var vel := Vector3.ZERO        # and which way they were going
 	var seen := -1.0               # s, when an officer last saw one of them, -1 never
 	var opened := 0.0              # s
@@ -307,6 +308,14 @@ func reopen(f: Dictionary, at: Vector3, now: float) -> Case:
 	f.warrant = 0
 	f.crimes = []
 	return c
+
+
+## Another agency caught them, and that settles it here too: nothing open any more. The file itself stays.
+func absolve(looks: Dictionary) -> void:
+	for f: Dictionary in files:
+		if int(f.warrant) > 0 and Dossier.fits(f, looks, {}) >= Dossier.SURE:
+			f.warrant = 0
+			f.crimes = []
 
 
 ## Everything this agency had against somebody is dealt with: they were caught. How often that makes it.

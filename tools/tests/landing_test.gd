@@ -257,6 +257,11 @@ func _walks() -> void:
 	var out := await _craft(-300.0)
 	me.put(out.xf() * Vector3(-2.7, -0.9, 2.5))
 	await _wait(1.0)
+	var low := 0
+	for i in 40:                       # on the crest and in the trough of a wave
+		await _wait(0.1)
+		low += int(int(cars.door_near(me.at()).get("id", 0)) != out.id)
+	check(low == 0, "whatever the waves do (%d of 40 out of reach)" % low)
 	o = cars.door_near(me.at())
 	check(me.mode == Body.Mode.SWIM and int(o.get("id", 0)) == out.id, "from the water one climbs in beside the helm: %s, %s, mode %d" % [o.get("seat"), out.xf().affine_inverse() * me.at(), me.mode])
 

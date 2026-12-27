@@ -105,7 +105,7 @@ func update(delta: float, eye: Vector3) -> void:
 
 func _new(peer: int) -> Shown:
 	var s := Shown.new()
-	var plain := Rods.Kit.material("", Color.WHITE, true)
+	var plain := Rods.Kit.material("", {}, true)
 	if not _bends.has(peer):           # each its own, it bends for itself
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://src/render/rod.gdshader")

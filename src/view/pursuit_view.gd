@@ -2,6 +2,7 @@ extends Node3D
 ## What a bigger chase brings along: spike strips on the road, the helicopter with its light, the police dog. Where they are
 ## comes from src/police/pursuit.gd, on every machine. Child of the floating origin.
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const DogMesh := preload("res://src/view/dog_mesh.gd")
 const RATE := 22050
@@ -218,6 +219,7 @@ func _build_heli() -> void:
 	_blink.position = Vector3(0, -1.32, 0.6)
 	_heli.add_child(_blink)
 	_lamp = SpotLight3D.new()
+	_lamp.light_cull_mask = 0xfffff & ~Lamplight.DEEP
 	_lamp.spot_angle = 5.5
 	_lamp.spot_angle_attenuation = 0.35
 	_lamp.spot_attenuation = 0.15

@@ -72,6 +72,7 @@ var weather: Weather = null         # null: a clear day
 var money := Wallet.START          # on every machine: what our own player has on them
 var busy: Dictionary = {}          # Life -> true: somebody else decides what they do (src/crime/holdup.gd)
 var lamps: Dictionary = {}         # Vector2i cell of 32 m -> [Vector3(x, z, number in props)]
+var sewers: Node = null            # src/world/sewers.gd: how dark it is down there
 var shines := Callable()           # number -> 0 .. 1, how bright that one is now: src/world/lamps.gd
 var victim := 0                    # person id: while `done` is told of someone hurt, who that was
 var _glances: Array[Glance] = []
@@ -156,6 +157,9 @@ func _where(l: Life) -> Vector3:
 
 
 func _light(at: Vector3) -> float:
+	var below: float = sewers.light(at) if sewers != null else -1.0
+	if below >= 0.0:
+		return below
 	var day := weather.daylight if weather != null else 1.0
 	if day > 0.98:
 		return 1.0

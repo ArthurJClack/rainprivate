@@ -76,6 +76,13 @@ through `_trim(..., on)` with its place on the wall, so that planks, bricks and 
 **Light and leaves**: in a `dim` room lamps hang over every piece with a `pendant` (pieces.json), and as many of them really shine as a mesh takes (8 with the ones at the ceiling). The three rooms
 closest to the camera get real lights, measured from their walls. Boxes made of `leaves` or `flowers` become plants and bunches (`Garden.potted`, `bunch`).
 
-Floors: `floor` in `data/interiors/kits.json` is `["planks", color]`, or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber or
+Walls and ceilings: `data/interiors/walls.json` has the styles (paint, plaster, five papers, paneling, wainscot, beadboard, tiles, brick, block,
+concrete; dropped and pressed tin ceilings), each with its skirting, rail and molding, and which of them a kind of place may have, also upstairs
+(`over`), in basements (`below`), behind the shop (`rear`) and in the hall to the back door (`passage`). `src/interiors/walls.gd` picks one by the
+seed of the place, without the plan's own dice, so nothing moves when a style is added. `inner.gdshader` draws them all from one texture set
+(`inside`, docs/systems/textures.md): one picture a pixel, its bumps only within 8 m. `Walls.info` tells the shader where on the wall it is; a
+new place that makes boxes of `inner` has to use it. Pictures: `rooms.tscn -- home bar@3` (@ = other dice), `inside.tscn`.
+
+Floors: `floor` in `data/interiors/kits.json` is `["planks", color]` (boards, or `"parquet"` as a third), or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber or
 carpet, drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
 `plain.gdshader` lets neither rain nor snow in. Planks: `Merge.box` runs the grain along anything long.

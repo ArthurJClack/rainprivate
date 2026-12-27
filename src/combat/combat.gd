@@ -762,7 +762,7 @@ func _care() -> void:
 		if b != null:
 			if b.landed > float(_react.fall.hurt):
 				_drop_hurts(id, b, w)
-			if b.breath <= 0.0 and (b.drowned or b.mode == Body.Mode.SWIM and b.at().y < b.water() - 1.9):
+			if not w.safe and b.breath <= 0.0 and (b.drowned or b.mode == Body.Mode.SWIM and b.at().y < b.water() - 1.9):
 				w.health -= DROWN * DT
 			b.health = w.health
 			b.legs = w.legs()

@@ -50,6 +50,10 @@ func _find() -> void:
 	me = play.players.mine()
 
 
+func _map() -> String:
+	return "waterfront"
+
+
 func _go() -> void:
 	get_tree().current_scene = null
 	Engine.max_fps = 60
@@ -57,7 +61,7 @@ func _go() -> void:
 	DirAccess.remove_absolute(OUT)
 	if not Baker.up_to_date("waterfront"):
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
-	Game.to_play("waterfront")
+	Game.to_play(_map())
 	for d: Dictionary in [Game.state.people, Game.state.cash, Game.state.police, Game.state.stores, Game.state.props, Game.state.doors, Game.state.burgled]:
 		d.clear()
 	Clock.game_s = 8.0 * Days.DAY + 12.0 * Days.H

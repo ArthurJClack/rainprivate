@@ -86,10 +86,9 @@ func _go() -> void:
 
 # ------------------------------------------------------------------------------------------------------------------ help
 func _goods() -> void:
-	check(Loads.rows.size() == 3, "three goods")
-	for g: String in Loads.rows:
+	for g: String in Runs.table.pickup.goods + Runs.table.suppliers.dell.goods:
 		var n := loads.all.values().filter(func(l: Loads.Load) -> bool: return l.goods == g and bool(l.rec.stock)).size()
-		check(n == int(Loads.rows[g].stock), "%s stand on the pier (%d)" % [g, n])
+		check(n == int(Loads.rows[g].stock), "%s stand on their pier (%d)" % [g, n])
 	var r := {"role": true, "taker": Wallet.key_of(1)}
 	check(Runs.share(301, [1], r) == {1: 301}, "alone we get all of it")
 	r.role = false
@@ -399,7 +398,8 @@ func _found() -> void:
 	await _until(func() -> bool: return notes.any(func(x: Array) -> bool: return x[0] == "arrested"), 40.0)
 	check(notes.any(func(x: Array) -> bool: return x[0] == "arrested"), "we sit still: arrested")
 	note("they said: %s" % " / ".join(lines.map(func(x: Array) -> String: return x[1])))
-	await _wait(5.0)
+	await _until(func() -> bool: return notes.any(func(x: Array) -> bool: return x[0] == "out"), 12.0)
+	await _wait(2.0)
 
 
 ## Stopped, and we would rather not.

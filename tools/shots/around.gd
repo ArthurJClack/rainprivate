@@ -23,6 +23,8 @@ const SHOTS := {
 	"around_flowers": [15.0, Vector3(182, 11.4, -2700), Vector3(178.5, 12.8, -2705), Vector3(172.5, 11.2, -2708)],
 	"around_i7": [16.0, Vector3(1330, 15.4, -249), Vector3(1345, 21.0, -249), Vector3(1410, 6.0, -420)],
 	"around_greenvale": [12.5, Vector3(3789, 7.8, 330), Vector3(3790, 11.0, 345), Vector3(3776, 8.0, 280)],
+	"around_suburb": [16.0, Vector3(3546, 6.2, -690), Vector3(3539, 10.5, -676), Vector3(3558, 7.5, -725)],
+	"around_drive": [16.0, Vector3(3546, 6.2, -690), Vector3(3546, 8.2, -688), Vector3(3558, 7.5, -704)],
 	"around_alley": [15.0, Vector3(112, 17.6, -318), Vector3(111, 20.0, -316), Vector3(112.5, 18.2, -336)],
 	"around_fire": [21.0, Vector3(-112, 4.9, -226), Vector3(-111.5, 7.2, -224), Vector3(-109, 5.6, -240)],
 	"around_curb": [12.5, Vector3(281, 30.2, -96), Vector3(280.5, 32.0, -98), Vector3(283.4, 31, -86)],
@@ -38,6 +40,34 @@ const SHOTS := {
 	"around_roots": [12.5, Vector3(909, 34.3, 60), Vector3(906.4, 34.75, 45), Vector3(907.2, 34.2, 50)],
 	"around_brick": [12.5, Vector3(-57, 5.2, -905), Vector3(-62.4, 6.5, -887), Vector3(-63.0, 5.1, -890)],
 	"around_lane": [12.5, Vector3(-57, 5.2, -890), Vector3(-68, 7.4, -880), Vector3(-69, 5.0, -900)],
+	"hwy_lanes": [15.0, Vector3(1378, 15.4, -2010), Vector3(1384, 17.2, -2000), Vector3(1386, 14.6, -1940)],
+	"hwy_wide": [15.0, Vector3(1376, 15.4, -2010), Vector3(1372, 27.0, -2030), Vector3(1400, 14.0, -1920)],
+	"hwy_exit": [15.0, Vector3(1376, 8.0, -905), Vector3(1386, 9.6, -950), Vector3(1384, 5.8, -870)],
+	"hwy_over": [16.0, Vector3(1376, 27.4, -2800), Vector3(1392, 30.0, -2803), Vector3(1398, 17.0, -2900)],
+	"hwy_float": [15.0, Vector3(2600, 5.4, 13), Vector3(2590, 7.4, 15), Vector3(2680, 5.4, 12)],
+	"hwy_deck": [15.0, Vector3(3700, 17.4, 13), Vector3(3690, 19.4, 15), Vector3(3780, 16.4, 12)],
+	"hwy_farm": [15.0, Vector3(4700, 12.8, 21), Vector3(4690, 14.6, 16), Vector3(4760, 12.4, 12)],
+	"hwy_farm2": [15.0, Vector3(4700, 12.8, 24), Vector3(4680, 22.0, 40), Vector3(4760, 12.0, 0)],
+	"hwy_sign": [15.0, Vector3(1375, 9.0, -1010), Vector3(1384, 9.4, -1000), Vector3(1387, 9.0, -950)],
+	"hwy_fork": [15.0, Vector3(1375, 9.0, -935), Vector3(1384, 9.0, -935), Vector3(1384, 5.0, -880)],
+	"hwy_wall": [15.0, Vector3(1375, 7.0, -420), Vector3(1384, 7.2, -420), Vector3(1352, 6.5, -340)],
+	"hwy_noise": [15.0, Vector3(4050, 12.0, 20), Vector3(4040, 14.0, 16), Vector3(4120, 11.6, 40)],
+	"hwy_shut": [15.0, Vector3(1390, 19.0, -2400), Vector3(1388, 19.4, -2402), Vector3(1381, 16.8, -2350)],
+	"hwy_rail": [15.0, Vector3(1375, 17.0, -2380), Vector3(1385, 18.6, -2425), Vector3(1382, 16.5, -2370)],
+	"hwy_median": [15.0, Vector3(1395, 15.4, -2000), Vector3(1396.5, 16.2, -2000), Vector3(1404, 14.6, -1960)],
+	"hwy_top": [15.0, Vector3(1375, 9.0, -1010), Vector3(1375, 40.0, -1010), Vector3(1392, 5.0, -880)],
+	"hwy_signs": [22.0, Vector3(1375, 9.0, -1010), Vector3(1384, 9.4, -1000), Vector3(1387, 9.0, -950)],
+	"hwy_feeder": [15.0, Vector3(1190, 24.0, -2800), Vector3(1180, 26.0, -2803), Vector3(1260, 24.0, -2800)],
+	"hwy_board": [15.0, Vector3(1376, 19.0, -2820), Vector3(1386, 21.0, -2830), Vector3(1366, 21.0, -2790)],
+	"hwy_field": [15.0, Vector3(4600, 14.0, 60), Vector3(4596, 15.5, 66), Vector3(4640, 14.5, 84)],
+	"hwy_night": [22.0, Vector3(1378, 15.4, -2010), Vector3(1384, 17.2, -2000), Vector3(1386, 14.6, -1940)],
+	"hwy_rain": [15.0, Vector3(1378, 15.4, -2010), Vector3(1384, 17.2, -2000), Vector3(1386, 14.6, -1940), "rain"],
+	"around_signs": [12.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_night": [21.5, Vector3(-69, 5.6, 610), Vector3(-73, 7.0, 612), Vector3(-60.4, 8.4, 592)],
+	"around_signs_chains": [12.5, Vector3(-166, 4.7, 44), Vector3(-171, 6.2, 47), Vector3(-156, 7.6, 40)],
+	"around_signs_east": [12.5, Vector3(49, 13.6, 322), Vector3(53, 15.2, 324), Vector3(40.4, 16.6, 308)],
+	"around_signs_pizza": [21.5, Vector3(-69, 5.6, 356), Vector3(-73, 7.0, 358), Vector3(-60.4, 8.4, 342)],
+	"around_signs_far": [12.5, Vector3(-69, 5.6, 680), Vector3(-74, 9.0, 690), Vector3(-62, 8.0, 600)],
 	"around_night": [22.0, Vector3(182, 11.4, -2700), Vector3(188, 15.0, -2690), Vector3(170, 11.0, -2760)],
 }
 
@@ -68,8 +98,9 @@ func _go() -> void:
 		var o: Array = SHOTS[s]
 		Clock.game_s = 9.0 * Days.DAY + float(o[0]) * Days.H
 		play.weather.turn(("rain" if s.ends_with("rain") else "clear") if o.size() < 5 else String(o[4]), true)
-		play.weather.snow_line = 800.0 if o.size() < 5 else -50.0      # as it would be high up
-		if o.size() > 4:
+		var snowy := o.size() > 4 and String(o[4]) == "snow"
+		play.weather.snow_line = -50.0 if snowy else 800.0      # as it would be high up
+		if snowy:
 			play.weather.values.cold = -50.0
 		play.weather.hold(float(o[0]))
 		var me: Body = play.players.mine()

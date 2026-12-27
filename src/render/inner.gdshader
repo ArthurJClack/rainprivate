@@ -1,45 +1,104 @@
 shader_type spatial;
-// Walls and ceilings indoors, where it never rains. COLOR = the paint. UV2.x: 0 plain, 1 striped paper, 2 panels up to the
-// hip, 3 tiles up to the shoulder; floors: 4 vinyl tiles, 5 the same in two colors, 6 small ceramic ones, 7 sealed concrete,
-// 8 rubber mats, 9 carpet tiles. The mesh stands with its floor at y = 0 (src/view/interior_view.gd).
+// Walls, ceilings and floors indoors, where it never rains. COLOR = the paint. UV2.x = a style of data/interiors/walls.json,
+// for a wall more than that, and UV2.y how big it is: `info` in src/interiors/walls.gd. Floors: 4 vinyl tiles, 5 the same in two colors, 6 small ceramic ones, 7 sealed concrete, 8 rubber mats,
+// 9 carpet tiles, 10 boards, 11 parquet.
 #include "res://src/render/noise.gdshaderinc"
+#include "res://src/render/bump.gdshaderinc"
+uniform sampler2DArray tex_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;      // a = how far the paint colors it
+uniform sampler2DArray tex_n : filter_linear_mipmap, repeat_enable;      // just the slope
+uniform vec4 looks[200];                // five for each style: src/interiors/walls.gd
 varying vec3 at;
 varying vec3 facing;
 varying flat float kind;
+varying flat vec3 reach;                // m of a wall: its middle over the floor, half its height, half its length
+varying flat float baked;               // 1: the mesh is turned and moved, what counts is the box
+varying flat vec4 look;                 // layer above, layer below or -1, m that one is high, how rough the upper one is
+varying flat vec4 upper;                // its color (r < 0: the paint) and how many m it covers
+varying flat vec4 lower;
+varying flat vec4 trim;                 // color of the moldings, m of the skirting
+varying flat vec4 rest;                 // how rough the lower one is, m of the rail on it, m under the ceiling
 
 void vertex() {
 	at = VERTEX;
 	facing = NORMAL;
-	kind = UV2.x;
+	kind = floor(UV2.x + 0.001);
+	float big = abs(UV2.y);
+	reach = vec3((UV2.x - kind) * 10.0, floor(big + 0.0005) * 0.01, fract(big + 0.0005) * 100.0);
+	baked = UV2.y < 0.0 ? 1.0 : 0.0;
+	int k = clamp(int(kind), 0, 39) * 5;
+	look = looks[k];
+	upper = looks[k + 1];
+	lower = looks[k + 2];
+	trim = looks[k + 3];
+	rest = looks[k + 4];
 }
 
 void fragment() {
 	float d = length(VERTEX);
-	float along = abs(facing.x) > 0.5 ? at.z : at.x;
 	vec3 c = COLOR.rgb;
 	float rough = 0.85;
-	if (abs(facing.y) < 0.5) {
-		float near = 1.0 - smoothstep(9.0, 22.0, d);
-		if (kind > 2.5 && at.y < 1.35) {
-			vec2 f = fract(vec2(along, at.y) / 0.15);
-			float joint = max(step(f.x, 0.05), step(f.y, 0.05)) * near;
-			c = mix(vec3(0.62, 0.66, 0.63), vec3(0.3), joint * 0.7);
-			rough = 0.25;
-		} else if (kind > 1.5 && kind < 2.5 && at.y < 1.0) {
-			float f = abs(fract(along / 0.62) - 0.5) * 0.62;
-			float line = (step(0.27, f) + step(abs(at.y - 0.22), 0.012) + step(abs(at.y - 0.82), 0.012) * step(f, 0.27)) * near;
-			c = mix(c * 0.5 + vec3(0.2, 0.19, 0.17), c * 0.35, clamp(line, 0.0, 1.0) * 0.5);
-			c = at.y > 0.95 ? c * 0.55 : c;
-		} else if (kind > 0.5 && kind < 1.5) {
-			c *= mix(1.0, 0.88 + 0.12 * step(0.5, fract(along / 0.17)), near);
+	bool slab = reach.y == 0.0 && facing.y > -0.5;      // a piece of floor, also where a step shows its edge
+	if (!slab && facing.y < 0.5) {
+		bool wall = facing.y > -0.5;
+		float y = reach.y > 0.0 ? UV.y + reach.x : 9.0;      // m over the floor
+		vec2 p = wall ? vec2(abs(facing.x) > 0.5 ? at.z * -facing.x : at.x * facing.z, -y) : at.xz;
+		p = mix(p, wall ? vec2(UV.x, -y) : UV, baked);
+		bool under = wall && look.y > -0.5 && y < look.z;
+		vec4 on = under ? lower : upper;
+		// The derivatives must not see the jump from one material to the next.
+		vec2 px = dFdx(p) / on.w;
+		vec2 py = dFdy(p) / on.w;
+		vec3 q = vec3(p / on.w, under ? look.y : look.x);
+		vec4 t = textureGrad(tex_c, q, px, py);
+		c = t.rgb * mix(vec3(1.0), on.r < 0.0 ? c : on.rgb, t.a);
+		rough = mix(0.9, under ? rest.x : look.w, t.a);
+		if (d < 8.0) {
+			vec2 slope = textureGrad(tex_n, q, px, py).rg * 2.0 - 1.0;
+			NORMAL = kit_bumped(NORMAL, slope * fade(d, 3.5, 8.0), VERTEX, p);
 		}
-		if (at.y < 0.13) {
-			c = vec3(0.34, 0.31, 0.27);
-			c *= at.y > 0.115 ? 0.6 : 1.0;
+		if (wall) {
+			float top = reach.x + reach.y - y;           // m to the ceiling
+			float lit = 1.0;
+			if (y < trim.w) {                            // the skirting, rounded on top
+				float e = trim.w - y;
+				c = trim.rgb * (0.80 + 0.22 * smoothstep(0.0, 0.010, e) - 0.16 * smoothstep(0.026, 0.020, e) * smoothstep(0.014, 0.020, e));
+				rough = 0.5;
+			} else if (under && look.z - y < rest.y) {
+				float e = (look.z - y) / rest.y;
+				c = trim.rgb * (1.12 - 0.5 * e);
+				rough = 0.4;
+			} else if (reach.x + reach.y > 2.1 && top < rest.z) {  // the molding: a cove between two beads
+				float e = top / rest.z;
+				c = trim.rgb * (0.72 + 0.34 * smoothstep(0.0, 0.7, e) - 0.30 * smoothstep(0.80, 0.86, e) * smoothstep(0.96, 0.90, e));
+				rough = 0.55;
+			} else {
+				// Hands, chairs and years, and dust above the skirting.
+				float grime = vnoise(p * vec2(1.3, 1.7) + facing.xz * 7.0);
+				lit = 0.92 + 0.11 * grime - 0.10 * (1.0 - smoothstep(trim.w, trim.w + 0.35, y)) * (0.4 + grime);
+				lit *= 1.0 - 0.25 * smoothstep(0.05, 0.0, top - rest.z);
+			}
+			// Less light finds its way into the corners.
+			if (reach.y > 0.5) {
+				float side = reach.z - abs(UV.x);
+				lit *= 1.0 - 0.16 * smoothstep(0.30, 0.0, side) * step(0.0, side) - 0.10 * smoothstep(0.40, 0.0, top);
+			}
+			c *= lit;
+		} else {
+			c *= 0.93 + 0.10 * vnoise(at.xz * 0.9);
 		}
-		// Hands, chairs and years.
-		c *= 0.93 + 0.1 * vnoise(vec2(along, at.y) * 1.3) - 0.09 * (1.0 - smoothstep(0.13, 0.5, at.y));
-	} else if (kind > 3.5 && facing.y > 0.5) {
+	} else if (kind > 9.5) {                         // boards and parquet, layers 17 and 18
+		bool laid = kind > 10.5;
+		vec2 p = mix(at.xz, UV.yx, baked);
+		float size = laid ? 1.0 : 1.5;
+		vec4 t = texture(tex_c, vec3(p / size, laid ? 18.0 : 17.0));
+		float worn = vnoise(p * 0.55 + 3.0) * 0.65 + vnoise(p * 2.1) * 0.35;
+		c = t.rgb * mix(vec3(dot(COLOR.rgb, vec3(0.34))), COLOR.rgb, 0.55) * (0.62 + 0.24 * worn);
+		rough = mix(0.80, 0.34, t.a * (1.0 - 0.6 * worn));
+		if (d < 7.0) {
+			vec2 slope = texture(tex_n, vec3(p / size, laid ? 18.0 : 17.0)).rg * 2.0 - 1.0;
+			NORMAL = kit_bumped(NORMAL, slope * fade(d, 2.5, 7.0), VERTEX, p);
+		}
+	} else if (kind > 3.5) {
 		float near = 1.0 - smoothstep(7.0, 26.0, d);
 		float close = 1.0 - smoothstep(2.5, 9.0, d);
 		vec2 p = at.xz;
@@ -83,8 +142,6 @@ void fragment() {
 		}
 		// Where everybody walks it is duller, in the corners darker.
 		c *= 0.88 + 0.16 * worn;
-	} else {
-		c *= 0.95 + 0.07 * vnoise(at.xz * 0.9);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
