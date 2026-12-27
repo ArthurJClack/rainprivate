@@ -33,6 +33,7 @@ const Kit := preload("res://src/render/kit_models.gd")
 const Decor := preload("res://src/interiors/decor.gd")
 const Lights := preload("res://src/interiors/lights.gd")
 const Suite := preload("res://src/interiors/suite.gd")
+const Loft := preload("res://src/interiors/loft.gd")
 const Inn := preload("res://src/interiors/inn.gd")
 const Walls := preload("res://src/interiors/walls.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -110,6 +111,8 @@ var _drain: Dictionary = {}        # the way into a storm drain: `drains` in src
 var _links: Array = []             # ways into the basements next door: `_tunnels` in src/bake/buildings.gd
 var _aisle := 0.0                  #   and the way there past the desk
 var _halls: Dictionary = {}        # what both floors have in common: _home
+var _slant: RefCounted = null      # while the rooms under a roof are made: src/interiors/loft.gd
+var _tops := 0                     # how many floors a home has over the first
 var _below := 0.0                  # m down to the basement, 0 = there is none
 var _rear: Array = []              # [u0, u1, how deep] of the rooms behind the back room, and u of the door to them
 
@@ -172,19 +175,28 @@ static func make(of: Dictionary) -> Dictionary:
 ## m up to the rooms upstairs, 0 where there are none: too small, or no room under the roof (of.top).
 static func climb(of: Dictionary) -> float:
 	var up := snappedf(float(of.h) + SLAB, 0.01)
-	if float(of.get("top", 0.0)) < up + UP_H + 0.15:
-		return 0.0
+	var low := float(of.get("top", 0.0)) < up + UP_H + 0.15
 	if String(of.use) == "apartments":
-		return up if float(of.w) - WALL * 2.0 - HALL >= 5.0 and float(of.deep) >= 3.5 + WALL * 2.0 + WELL + 0.02 else 0.0
+		if float(of.w) - WALL * 2.0 - HALL < 5.0 or float(of.deep) < 3.5 + WALL * 2.0 + WELL + 0.02:
+			return 0.0
+		return up if not low or of.has("loft") and of.loft.form != "full" and Loft.new(of.loft, up).fits(of.w, of.deep, up) else 0.0
+	if low:
+		return 0.0
 	# A shop needs a back room as long as the stairs, the safe and the back door together.
 	return up if float(of.deep) >= 8.5 and float(of.w) >= _flight(up) + FOOT * 2.0 + 3.3 else 0.0
 
 
-## How many floors upstairs it has: 0, 1, or 2 where a shop, a bar, an office or a hotel lies in a building tall enough.
+## How many floors upstairs it has: 0, 1, or 2 where a shop, a bar, an office or a hotel lies in a building tall enough. Homes: 2 where
+## there is room under the roof over the second floor, or a third one.
 static func floors(of: Dictionary) -> int:
 	var up := climb(of)
 	if up == 0.0:
 		return 0
+	if String(of.use) == "apartments":
+		var next := up + SLAB + UP_H
+		if not of.has("loft") or float(of.get("top", 0.0)) < up + UP_H + 0.15:
+			return 1
+		return 2 if (float(of.top) >= next + UP_H + 0.15 if of.loft.form == "full" else Loft.new(of.loft, next).fits(of.w, of.deep, SLAB + UP_H)) else 1
 	return 2 if has_more(String(of.use)) and float(of.top) >= up + SLAB + UP_H * 2.0 + 0.15 else 1
 
 
@@ -301,7 +313,12 @@ func _make(of: Dictionary) -> Dictionary:
 		_out.loot = _reached(door * _m)
 	_bulbs()
 	if _climb > 0.0 and kind == "home":
-		_upstairs(int(of.seed))
+		_tops = floors(of)
+		var under_roof := float(of.get("top", 0.0)) < _climb + UP_H + 0.15      # nothing but that over the first floor
+		if not under_roof:
+			_upstairs(int(of.seed))
+		if under_roof or _tops > 1:
+			_loft(of, under_roof)
 	elif kind != "home":
 		var ground := _out
 		var high := _h
@@ -629,6 +646,9 @@ static func wires(back: Array) -> Array:
 
 
 func _wall(size: Vector3, at: Vector3) -> void:
+	if _slant != null:
+		_slant.wall(size, at)
+		return
 	if size.x > 0.01 and size.y > 0.01 and size.z > 0.01:
 		_box("inner", size, at, _paper[0], _paper[1], true)
 
@@ -675,6 +695,10 @@ func _put(piece: String, u: float, z: float, faces: String) -> void:
 		_put(row.twice, u + (off if side else 0.0), z + (0.0 if side else off), "r" if side else "f")
 		_put(row.twice, u - (off if side else 0.0), z - (0.0 if side else off), "l" if side else "b")
 		return
+	if _slant != null:                 # it would stick through the roof
+		var big := _size(piece)
+		if not _slant.room_for(Vector3(big.z, big.y, big.x) if faces in ["l", "r"] else big, u, z):
+			return
 	_told.append([piece, u, z, faces])
 	if row.has("smash") and _out.kind != "home" and _out.cases.size() >= CASES:
 		return                         # rather room to walk than one with nothing in it
@@ -795,6 +819,9 @@ func _mix(from: Array, once: Array, long: float, same: float = 0.55) -> Array:
 
 ## Lamps in rows, and the light they give. Never more than four of those: a mesh takes eight in all.
 func _lamps(u0: float, u1: float, z0: float, z1: float, most: int) -> void:
+	if _slant != null and not _slant.full:
+		_slant.lamp(u0, u1, z0, z1)
+		return
 	var nx := 2 if u1 - u0 > 6.5 and most > 1 else 1
 	var nz := 2 if z0 - z1 > 6.5 and most >= nx * 2 else 1
 	for i in nx:
@@ -1639,6 +1666,9 @@ func _stairs(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	var lane := (u1 - u0) * 0.5
 	var ze := z0 - ENTRY
 	var white: Array = [0.62, 0.6, 0.55]
+	if _halls.has("hole") and _tops > 1:      # and up to the next one, right over the first stairs
+		_flights(u0, u1, ze, z1, far, side, SLAB + UP_H)
+		return
 	if _halls.has("hole"):             # we are upstairs
 		_box("paint", Vector3(lane + 0.03, 0.95, 0.06), Vector3(far - side * lane * 0.5, 0.475, ze - 0.03), white, 0.0, true)
 		return
@@ -1668,11 +1698,50 @@ func _stairs(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	_out.lights.append([snappedf((far - side * 0.5) * _m, 0.01), half + 1.8, snappedf(zl - 0.4, 0.01)])
 
 
+## The second pair of flights: its steps hang over the ones below, with a rail between the two.
+func _flights(u0: float, u1: float, ze: float, z1: float, far: float, side: float, up: float) -> void:
+	var lane := (u1 - u0) * 0.5
+	var white: Array = [0.62, 0.6, 0.55]
+	var wood: Array = [0.72, 0.6, 0.46]
+	var each := ceili(up / 0.19 / 2.0)
+	var rise := up / (each * 2)
+	var zl := ze - (each - 1) * TREAD
+	var half := each * rise
+	var a := far - side * lane * 0.5
+	var b := far - side * lane * 1.5
+	var mid := far - side * lane
+	for i in each - 1:
+		for k in 2:
+			var y := rise * (i + 1) + (half if k == 1 else 0.0)
+			var z := ze - (i + 0.5) * TREAD if k == 0 else zl + (i + 0.5) * TREAD
+			_box("planks", Vector3(lane, rise + 0.16, TREAD), Vector3(a if k == 0 else b, y - (rise + 0.16) * 0.5, z), wood, 0.0, true)
+			_box("paint", Vector3(lane - 0.02, 0.012, 0.035), Vector3(a if k == 0 else b, y + 0.002, z + (0.5 - k) * (TREAD - 0.04)), [0.2, 0.13, 0.08])
+			_box("paint", Vector3(0.06, 1.15, TREAD), Vector3(mid - side * (0.03 - 0.06 * k), y + 0.325, z), white, 0.0, true)
+	_box("planks", Vector3(u1 - u0, 0.2, zl - z1), Vector3((u0 + u1) * 0.5, half - 0.1, (zl + z1) * 0.5), wood, 0.0, true)
+	var z0 := ze + ENTRY
+	_halls.next = [[_halls.hall, z0 - 0.72, 0.0], [a, z0 - 0.72, 0.0], [a, ze + 0.05, 0.0], [a, zl, half], [a, zl - 0.45, half], [b, zl - 0.45, half], [b, zl, half], [b, ze, up], [b, z0 - 0.72, up], [_halls.hall, z0 - 0.72, up]]
+
+
+## The rooms under the roof, or a third floor. only: right over the first one.
+func _loft(of: Dictionary, only: bool) -> void:
+	var low := _out
+	var h := _halls
+	var way: Array = [[h.door, -1.0], [h.hall, -float(h.a) + 0.6]] + (h.way as Array)
+	if not only:
+		(low.get_or_add("ways", {}) as Dictionary).up = way.map(func(p: Array) -> Array: return [snappedf(float(p[0]) * _m, 0.01), snappedf(float(p[2]), 0.01) if p.size() > 2 else 0.0, snappedf(float(p[1]), 0.01)])
+		way += (h.next as Array).map(func(p: Array) -> Array: return [p[0], p[1], float(p[2]) + _climb])
+	var lift := _climb + (0.0 if only else SLAB + UP_H)
+	Loft.new(of.loft, lift, self).build("up" if only else "up2", low, int(of.seed) + 40, way)
+	low.kind = "home"
+	if only:                           # nobody lives up there, it belongs to those below
+		low.erase("climb")
+
+
 ## The floor above: its own living room over the first one, the same hall, the same walls to either side.
 func _upstairs(seed_: int) -> void:
 	var low := _out
 	var h := _halls
-	_open_floor()
+	_open_floor(_tops < 2)
 	var a := float(h.a)
 	var way: Array = [[h.door, -1.0], [h.hall, -a + 0.6]] + (h.way as Array)
 	_way = way + [[h.hall, -a + 0.6, _climb]]

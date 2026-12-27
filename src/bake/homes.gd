@@ -323,6 +323,22 @@ static func _corners(p: Array) -> Array[Vector3]:
 	return out
 
 
+## What src/interiors/loft.gd has to know of the roof, {} = nobody could stand under it. base: m the walls are high over the floor inside.
+static func loft(p: Dictionary, floors: int, base: float) -> Dictionary:
+	var h: Dictionary = p.home
+	if family(p) == "flats":
+		return {}
+	var out := {}
+	if floors >= 3:
+		out = {"form": "full"}
+	elif h.form in ["front", "side", "hip", "barn"]:
+		var body: Dictionary = h.body
+		out = {"form": h.form, "w": snappedf(body.w, 0.001), "half": snappedf(float(body.deep) * 0.5, 0.001), "pitch": h.pitch, "base": base}
+	if not out.is_empty():
+		h.loft = out
+	return out
+
+
 ## Where the small gables over the front stand: only on a roof that slopes toward the street.
 func crossings() -> Array:
 	if not String(home.form) in ["side", "hip"]:
@@ -615,6 +631,8 @@ func _chimney(garage_side: float) -> void:
 	var z := half * r.randf_range(-0.55, 0.1)
 	var foot := h + over(u, z) - 0.6
 	var top := peak + 0.75
+	if home.has("loft") and home.loft.form != "full":      # one meets it in there
+		home.loft.stack = [snappedf(u, 0.01), snappedf(z - half, 0.01), [snappedf(brick.r, 0.001), snappedf(brick.g, 0.001), snappedf(brick.b, 0.001)]]
 	b._trim(Vector3(0.72, top - foot, 0.56), _put(u, (top + foot) * 0.5, z), brick, seed_v, C.BUILDINGS, "brick")
 	b._trim(Vector3(0.86, 0.12, 0.70), _put(u, top, z), Color(0.32, 0.31, 0.29), seed_v)
 	b._drum(&"paint", _at(u, top + 0.05, z), 0.13, 0.11, 0.34, Color(0.33, 0.14, 0.08))
