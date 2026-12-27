@@ -166,6 +166,23 @@ func _street() -> void:
 				check(p.body.position.distance_to(here) < 25.0 and p.body.position.y > here.y - 2.0, "a piece lies on the street (%s)" % (p.body.position - here))
 		cars.remove(r.id)
 		await _physics(2)
+	# Over what fell off another one: it flies, the car hardly feels it.
+	for part: int in [P.WHEEL0, P.FRONT, P.HOOD]:
+		var at := AT + Vector3(0, 0, 14)
+		var r := cars.add("sleet", 1, at, 0.0)
+		await _until(func() -> bool: return r.car != null, 3.0)
+		await _physics(30)
+		var p: RefCounted = play.scrap._make("wren", 1, part, 0)
+		p.body.transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5), play.world.from_world(at.x + 0.3, r.at.y - 0.1, at.z - 5.0))
+		play.scrap._put_out(p)
+		var lay: Vector3 = p.body.position
+		r.car.wake()
+		r.car.linear_velocity = Vector3(0, 0, -20)
+		await _physics(40)
+		check(r.vel.length() > 17.0, "over part %d at 72 km/h: it goes on at %d and the part flies %.1f m" % [part, roundi(r.vel.length() * 3.6), p.body.position.distance_to(lay)])
+		cars.remove(r.id)
+		play.scrap._drop(p.id)
+		await _physics(2)
 	# One into another.
 	var a := cars.add("sleet", 1, AT + Vector3(0, 0, 8), 0.0)
 	var b := cars.add("wren", 1, AT + Vector3(0, 0, 4.4), PI * 0.5)

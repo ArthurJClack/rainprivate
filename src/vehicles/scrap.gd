@@ -15,7 +15,7 @@ const FIRST := 1 << 30             # numbers in Game.props from here on are ours
 const MOST := 60                   # pieces at once
 const STAYS := 240.0               # s at least, and until nobody is near
 const NEAR := 90.0
-const LAYER := 32
+const LAYER := 64                  # their own: they feel cars and cars don't feel them. A bumper wedged under a car stopped it dead
 const EXTRA := 14                  # bytes: turn, 0 (no flags), model, color, part, the car's number
 
 class Piece:
@@ -25,6 +25,7 @@ class Piece:
 	var age := 0.0
 	var told := Vector3.INF
 	var still := false
+	var calm := 0                  # looks in a row at which it hardly moved: on a car it trembles and never sleeps
 	var n := 0                     # its number in persist.gd
 
 var world: Origin
@@ -112,7 +113,7 @@ func _make(model: String, color: int, part: int, car: int) -> Piece:
 	var b := RigidBody3D.new()
 	b.mass = what[2]
 	b.collision_layer = LAYER
-	b.collision_mask = 1 | 32
+	b.collision_mask = 1 | 16 | 32 | LAYER
 	b.angular_damp = 0.6
 	b.set_meta(&"material", "sheet_metal")
 	var c := CollisionShape3D.new()
@@ -228,7 +229,9 @@ func _share(dt: float) -> void:
 	for p: Piece in pieces.values():
 		if not pieces.has(p.id):
 			continue                   # one of the others made it go
-		var still := p.body.sleeping
+		var slow := p.body.linear_velocity.length_squared() < 0.0004 and p.body.angular_velocity.length_squared() < 0.0025
+		p.calm = p.calm + 1 if slow else 0
+		var still := p.body.sleeping or p.calm > 15
 		if still and p.still:
 			continue
 		p.still = still

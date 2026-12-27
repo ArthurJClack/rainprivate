@@ -108,6 +108,21 @@ func _frame(r: Cars.Row) -> void:
 		note("NEAR %s" % [play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 25.0).map(func(q: Cars.Row) -> String: return "%s %s v %s" % [q.model, q.at, q.vel])])
 
 
+func _what(b: Node) -> String:
+	if not b is RigidBody3D or b.has_signal("impact"):
+		return ""
+	var it := b as RigidBody3D
+	return " of %s, %s, %.0f kg, layer %d, %s, meta %s, holds %s" % [it.get_parent().name, (it.get_script() as Script).resource_path if it.get_script() != null else "-", it.mass, it.collision_layer, it.linear_velocity.round(), it.get_meta_list().map(func(m: StringName) -> String: return "%s=%s" % [m, it.get_meta(m)]), it.get_children().map(func(k: Node) -> String: return k.get_class() + (str((k as CollisionShape3D).shape.get("size")) if k is CollisionShape3D else ""))]
+
+
+## What it ran into.
+func _hit(dv: float, local: Vector3, r: Cars.Row, p: Racer) -> void:
+	if dv < 2.5 or r.car == null:
+		return
+	var on := r.car.get_colliding_bodies().map(func(b: Node) -> String: return "%s %s%s" % [b.name, b.global_position.snapped(Vector3.ONE * 0.1), _what(b)])
+	note("    HIT %.1f m/s at %s of it, s %.0f, off %.1f, %.0f m/s, at %s: %s, cars %s" % [dv, local.snapped(Vector3.ONE * 0.1), p.s, p.off, r.vel.length(), r.at.snapped(Vector3.ONE * 0.1), on, play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 9.0).map(func(q: Cars.Row) -> String: return "%s %s v %s" % [q.model, q.at.snapped(Vector3.ONE * 0.1), q.vel.round()])])
+
+
 ## The same stretch again and again, until a car comes apart. FROM=3300 TO=4200
 func _hunt(id: String) -> void:
 	var c: Course = races.meets[id].course
@@ -133,6 +148,7 @@ func _hunt(id: String) -> void:
 		p.go()
 		await _wait(0.4)
 		r.car.linear_velocity = d * 40.0
+		r.car.impact.connect(_hit.bind(r, p))
 		var see := _frame.bind(r)
 		get_tree().physics_frame.connect(see)
 		var t := 0.0
@@ -193,9 +209,11 @@ func _through(id: String) -> void:
 		if fmod(t, 1.0) == 0.0:
 			me.put(_beside(c, minf(p.s + 25.0, end)))
 		if fmod(t, 20.0) == 0.0 or p.stuck > 3.0 and fmod(t, 2.0) == 0.0:
-			note("%s %.0f s: %d of %d m, %.0f m/s, off %.1f, stuck %.1f at %s, wants %.0f, limit %.0f, near %s" % [id, t, p.s, end, r.vel.length(), p.off, p.stuck, r.at.round(), p._v(p.s), p._limit, play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 12.0).map(func(q: Cars.Row) -> String: return "%s %s" % [q.model, q.at.round()])])
+			note("%s %.0f s: %d of %d m, %.0f m/s, off %.1f, stuck %.1f, engine " % [id, t, p.s, end, r.vel.length(), p.off, p.stuck] + ("on" if r.car != null and r.car.drivetrain.running else "OFF") + " at %s, wants %.0f, limit %.0f, near %s" % [r.at.round(), p._v(p.s), p._limit, play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 12.0).map(func(q: Cars.Row) -> String: return "%s %s" % [q.model, q.at.round()])])
 	get_tree().physics_frame.disconnect(see)
 	note("%s: %s is through after %.0f s, set back %d times" % [id, r.model, t, helped])
+	if r.car != null:
+		note("  engine runs %s, gear %d, sel %d, thr %.1f, br %.1f, tires %s, upright %.2f" % [r.car.drivetrain.running, r.car.gear_now(), r.car.selector, r.car.throttle_input, r.car.brake_input, r.car.wheels.map(func(w: Object) -> String: return "flat" if w.flat else "ok"), r.xf().basis.y.y])
 	check(p.s >= end - 5.0, "%s: %s is through after %.0f s, %.1f m off its line, %.1f at most, set back on the road %d times" % [id, r.model, t, off / maxf(t * 2.0, 1.0), most, helped])
 	r.pilot = null
 	play.cars.remove(r.id)

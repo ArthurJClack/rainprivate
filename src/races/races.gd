@@ -718,7 +718,7 @@ func _collect() -> void:
 ## Upside down, or wedged in somewhere: back on the road if nobody sees it, else that was it.
 func _help(m: Meet, o: One) -> void:
 	var r: Cars.Row = cars.rows[o.car]
-	var dead := o.helped > 3 or r.car != null and not r.car.drivetrain.running    # its race is over
+	var dead := o.helped > 3 or r.car != null and (not r.car.drivetrain.running or r.car.wheels.filter(func(w: Object) -> bool: return w.flat).size() > 2)    # its race is over
 	for back: float in [8.0, -10.0, 24.0, -26.0] if not dead and (theft == null or theft._unseen(r.at)) else []:
 		var s := maxf(o.pilot.s - back, 2.0)
 		var at := m.course.at(s)
