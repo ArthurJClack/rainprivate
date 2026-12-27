@@ -36,4 +36,4 @@ func _end(line: String, code: int) -> void:
 	print("BUILD_CHECK " + line)
 	set_process(false)
 	Game.close_world()
-	get_tree().quit(code)
+	Game.quit(code)

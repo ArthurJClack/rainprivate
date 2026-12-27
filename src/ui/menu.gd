@@ -340,4 +340,4 @@ func _exit_tree() -> void:
 
 func _quit() -> void:
 	Game.close_world()
-	get_tree().quit()
+	Game.quit()

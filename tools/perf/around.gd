@@ -54,4 +54,4 @@ func _go() -> void:
 			if float(sums[x]) / n >= 0.01:
 				print("  %-20s %.3f" % [x, float(sums[x]) / n])
 	Game.close_world()
-	get_tree().quit()
+	Game.quit()

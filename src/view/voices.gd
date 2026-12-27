@@ -60,7 +60,19 @@ static func works() -> bool:
 	return ClassDB.class_exists(&"SbrSynthStream") and ClassDB.class_exists(&"SbrReflections") and int(ClassDB.instantiate(&"SbrSynthStream").call(&"abi")) == ABI
 
 
+## The game closes: no voice and no echo may be left when the engine lets go of the library (Game.quit).
+static func hush(tree: SceneTree) -> void:
+	for n in tree.get_nodes_in_group(BUS):
+		n.set_process(false)
+		for v: Voice in n.list:
+			v.player.stop()
+	var i := AudioServer.get_bus_index(BUS)
+	while i >= 0 and AudioServer.get_bus_effect_count(i) > 0:
+		AudioServer.remove_bus_effect(i, 0)
+
+
 func _ready() -> void:
+	add_to_group(BUS)
 	process_priority = 100         # after everything has moved
 	for i in 8:
 		_dirs.append(Vector3(0, 0.06, -1).rotated(Vector3.UP, TAU * i / 8.0 + 0.3).normalized())

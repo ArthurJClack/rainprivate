@@ -32,6 +32,7 @@ Godot 4.7, GDScript, Jolt, GL Compatibility. Read docs/ARCHITECTURE.md and docs/
 - `python tools/bots.py --seeds 1-6 --minutes 5` lets bots play and lists what broke. Rules read `Clock`, never `Time`, wait with `Clock.after(s, what)`, never a scene tree timer, and give what a thread makes a tick to arrive at, or replays split.
 - The world server: `godot --headless --path . res://scenes/server.tscn -- --world <folder>`.
 - On screen: symbols, not words, and only while they matter; words on buttons (one to three), in speech and in menus. A new notice or a long prompt needs a row in data/ui.json (docs/systems/hud.md).
+- Leave with `Game.quit(code)`, never `get_tree().quit()` once a world was open: the engine drops our sound library before its sound thread stops. `MALLOC_PERTURB_=165` makes such mistakes crash every time on Linux.
 - F3 in game: frame time, ms per system, streaming, memory.
 - `anchors`: in `_ready()` use `set_anchors_and_offsets_preset`; `set_anchors_preset` keeps the old size of 0.
 

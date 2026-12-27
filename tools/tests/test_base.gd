@@ -21,7 +21,7 @@ func done(system: String) -> void:
 	if checks == 0:
 		check(false, "the test checked nothing")
 	print("%s TEST: %s" % [system, "PASS (%d checks)" % checks if fails == 0 else "FAIL (%d of %d)" % [fails, checks]])
-	get_tree().quit(mini(fails, 100))
+	Game.quit(mini(fails, 100))
 
 
 static func p95(values: PackedFloat32Array) -> float:

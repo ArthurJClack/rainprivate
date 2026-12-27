@@ -11,6 +11,7 @@ const Intro := preload("res://src/story/intro.gd")
 const Overlay := preload("res://src/ui/debug_overlay.gd")
 const Replay := preload("res://src/core/replay.gd")
 const Textures := preload("res://src/render/texture_sets.gd")
+const Voices := preload("res://src/view/voices.gd")
 const ASK_EVERY := 4.0             # s between two tries at a server that restarts or is full
 const COME_BACK := 600.0           # s until we stop
 const REPLAYS := "user://replays"
@@ -38,6 +39,7 @@ var line := 0                      # our place in front of a full server, 0 = no
 var _again_in := 0.0
 var _give_up := 0.0
 var _autosave_in := 0.0
+var _quitting := false
 
 
 func _exit_tree() -> void:
@@ -47,6 +49,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	process_priority = 1000        # last: closes the frame's cost meter
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false                 # quit() does it
 	overlay = Overlay.new()
 	add_child(overlay)
 	Net.sections.add_movers(flyers)
@@ -104,6 +107,23 @@ func autosave() -> void:
 	if state != null and Net.is_host() and not state.scratch:
 		state.save.save_async(Save.autosave_path(state.name), state.meta(), true)
 	_restart_autosave()
+
+
+## The way out of the game, instead of get_tree().quit(). The engine throws our sound library away before it stops its sound thread,
+## which then still mixes voices that are gone: now and then a crash after everything was done. So they go first, and the
+## sound thread gets a moment to let go of them.
+func quit(code: int = 0) -> void:
+	if _quitting:
+		return
+	_quitting = true
+	Voices.hush(get_tree())
+	get_tree().paused = true
+	var from := Time.get_ticks_msec()
+	var frames := 0
+	while frames < 6 or Time.get_ticks_msec() - from < 120:
+		await get_tree().process_frame
+		frames += 1
+	get_tree().quit(code)
 
 
 func to_menu() -> void:
@@ -303,6 +323,7 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		close_world()
+		quit()
 
 
 func _restart_autosave() -> void:

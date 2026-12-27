@@ -60,7 +60,7 @@ func _go() -> void:
 		Engine.time_scale = 1.0
 		get_viewport().disable_3d = true
 	Game.close_world()
-	get_tree().quit()
+	Game.quit()
 
 
 ## Estimated from what stands in view: a row for each kind of thing, heaviest first.

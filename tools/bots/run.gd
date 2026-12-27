@@ -87,7 +87,7 @@ func _go() -> void:
 	for s: Variant in bot.stuck + watch.list():
 		print("    ", s)
 	OS.remove_logger(watch)
-	get_tree().quit(int(watch.count > 0))
+	Game.quit(int(watch.count > 0))
 
 
 func _visit(number: int, minutes: float, out: String, watch: Watch) -> void:
@@ -116,4 +116,4 @@ func _visit(number: int, minutes: float, out: String, watch: Watch) -> void:
 	f.store_string(JSON.stringify({"in": bot != null, "goals": bot.log if bot != null else [], "stuck": bot.stuck if bot != null else [], "errors": watch.list(), "s": bot._t / 60.0 if bot != null else 0.0}))
 	f.close()
 	OS.remove_logger(watch)
-	get_tree().quit(int(watch.count > 0 or bot == null))
+	Game.quit(int(watch.count > 0 or bot == null))

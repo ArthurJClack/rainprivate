@@ -16,14 +16,14 @@ func _go() -> void:
 	var r := Replay.open(args[0]) if not args.is_empty() else null
 	if r == null:
 		print("REPLAY: can't read %s" % [args])
-		get_tree().quit(2)
+		Game.quit(2)
 		return
 	var watch := Watch.new()
 	OS.add_logger(watch)
 	var why := Game.play_back(r)
 	if why != "":
 		print("REPLAY: ", why)
-		get_tree().quit(2)
+		Game.quit(2)
 		return
 	while not r.over:
 		await get_tree().process_frame
@@ -40,4 +40,4 @@ func _go() -> void:
 	Game.to_menu()
 	await get_tree().process_frame
 	OS.remove_logger(watch)
-	get_tree().quit(int(bad))
+	Game.quit(int(bad))

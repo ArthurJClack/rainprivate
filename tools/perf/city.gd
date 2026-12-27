@@ -61,7 +61,7 @@ func _go() -> void:
 	f.store_string(JSON.stringify(out, "\t"))
 	f.close()
 	Game.close_world()
-	get_tree().quit()
+	Game.quit()
 
 
 func _measure(play: Node, cmd: Cmd, yaw: float, name_: String, out: Dictionary) -> void:
