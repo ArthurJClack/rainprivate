@@ -376,6 +376,7 @@ func _at_door(o: Object, c: Cmd, at: Vector3, dir: Vector3) -> bool:
 	c.yaw = atan2(-to.x, -to.z)
 	c.aim_yaw = c.yaw
 	c.move = Vector2.ZERO
+	b.yaw = lerp_angle(b.yaw, c.yaw, 0.2)      # who stands still doesn't turn on their own, and a kick goes where one faces
 	if o.knock == 0.0 and not inside.doors.inner.has(i):
 		police._say([null, o], "open_up")
 		people.knock(i)

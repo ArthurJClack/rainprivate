@@ -15,6 +15,6 @@ houses get other rooms by themselves (interiors.md).
 - **Siding**: `dress` 1 laps, 2 cedar shingles, 3 boards and battens, 0 by the seed. It travels in the thousands of the seed in UV2.y (facade.gdshader).
 - Nothing here adds a draw call: it all merges into the materials the cell has anyway. Small things are `C.PROPS` and end at 170 m.
 
-A new kind = a new row. A new shape of roof = a branch in `roof()`, `over()` and `_edges()`. Raise `VERSION` in `src/bake/baker.gd`.
+A new kind = a new row. A new shape of roof = a branch in `roof()`, `over()`, `_edges()` and `loft()` (the attic one walks into, interiors.md). Raise `VERSION` in `src/bake/baker.gd`.
 
 Test `homes`. Pictures without a world, so in seconds: `res://tools/shots/houses.tscn -- ranch tudor`, `-- town`, `-- street`; `-- count` counts triangles.

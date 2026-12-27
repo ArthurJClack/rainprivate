@@ -77,6 +77,18 @@ that are wide and deep enough have the floor above too, and most shops and offic
   money is counted. The baker cuts `of.top` where there is only one floor. `row.more[].rooms` = what each room is and where.
   Both rows of windows over the shop show what is behind them (`row.over`, one list a floor).
 
+## Attics and third floors of houses
+`src/interiors/loft.gd`, test `loft` (`-- only all` = every one in the city, `foot` = walked), pictures `loft.tscn -- side@0 barn@0 full@0`
+(add `halloway` for the city's).
+- `room.of.loft` comes from the bake (`Homes.loft`): `form` front, side, hip or barn with `w` and `half` (m from the middle to the eaves),
+  `pitch`, `base` (m the eaves are up) and `stack` (where the chimney comes through, its color); or `form` full, a third floor without slopes.
+  It is left out where nobody could stand: `Loft.fits(w, deep, climb)`. About 450 of the city's 1,500 homes have one, houses with one floor too.
+- `over(u, z)` = how high the ceiling is there. Anything put up there asks it (`_slant` in plan.gd): walls end under the slope, furniture and lamps
+  stay where there is room, pictures hang where a wall is high enough (`out.faces`). Slopes are `sheet` boxes, four corners each, and steps of
+  solids do for them what walls do.
+- Raw ones (boards, rafters, bulbs) hold what nobody throws away, done ones are rooms: `loft` in kits.json. A loose board has something under it.
+- It belongs to whoever lives below: nobody is at home up there, and there are no beds in `row.beds`.
+
 Guest rooms in hotels, 201 and up, and 301 and up where there is a third floor: inn.md.
 
 **Not yet**: more floors in warehouses and houses that aren't apartments. Basements that lead to the one next door: tunnels.md.
