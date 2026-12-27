@@ -6,9 +6,10 @@ const Car := preload("res://src/vehicles/car/car.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
 const Boat := preload("res://src/vehicles/boat/boat.gd")
 ## grip: x the tires'. tc_room: how much wheelspin the help lets through, 1 = as much as the tires use.
+## tough: x how hard the road has to knock a wheel to cut its tire. A street that turns uphill did it at 90 km/h.
 const PRESETS := {
-	"arcade": {"grip": 1.15, "esc": "sport", "steer_help": 0.85, "abs_on": true, "tc_on": true, "tc_room": 2.2, "auto_reverse": true, "allow_stall": false, "clutch_assist": true, "breaks": false},
-	"sim": {"grip": 1.0, "esc": "", "steer_help": 0.0, "abs_on": false, "tc_on": false, "tc_room": 1.0, "auto_reverse": false, "allow_stall": true, "clutch_assist": false, "breaks": true}}
+	"arcade": {"grip": 1.15, "esc": "sport", "steer_help": 0.85, "abs_on": true, "tc_on": true, "tc_room": 2.2, "auto_reverse": true, "allow_stall": false, "clutch_assist": true, "breaks": false, "tough": 4.0},
+	"sim": {"grip": 1.0, "esc": "", "steer_help": 0.0, "abs_on": false, "tc_on": false, "tc_room": 1.0, "auto_reverse": false, "allow_stall": true, "clutch_assist": false, "breaks": true, "tough": 1.0}}
 
 
 ## help_clutch: someone else works the pedal of a manual. Picking the gear stays the driver's job.
@@ -20,6 +21,8 @@ static func apply(c: Car, preset: String, help_clutch: bool, has_abs: bool) -> v
 	c.auto_clutch = help_clutch
 	c.handbrake_clutch = help_clutch or not c.manual()
 	c.fluids.breaks = p.breaks
+	for w: Object in c.wheels:
+		w.set(&"tough", p.tough)
 
 
 ## Nobody we know at the wheel: the plain car.

@@ -151,6 +151,7 @@ func _lap() -> void:
 		var sum := 0.0
 		var n := 0
 		var fast := 0.0
+		var cut := {}
 		var t := 0.0
 		while p.s < (c.length + Course.GRID if OS.get_environment("TRACE") == "" else 790.0) and t < 130.0 and p.stuck < 5.0:
 			await get_tree().physics_frame
@@ -161,6 +162,13 @@ func _lap() -> void:
 			sum += p.off
 			n += 1
 			fast = maxf(fast, r.vel.length())
+			for i in 4:                # a tire that goes: where, and from how hard a knock
+				var w: Object = r.car.wheels[i] if r.car != null else null
+				if w != null and (w.leak > 0.0 or w.flat) and not cut.has(i):
+					cut[i] = true
+					note("%s tire %d goes: leak %.1f, struck %.1f, at %s, s %d, off %.1f, %.0f m/s, on %s, parts %s" % [model, i, w.leak, w.struck, r.at.snapped(Vector3.ONE * 0.1), p.s, p.off, r.vel.length(), w.surface, "".join(range(12).map(func(q: int) -> String: return str(r.shape.part(q)))) if r.shape != null else "-"])
+			if p.stuck > 1.0 and n % 60 == 0:
+				note("%s stuck %.1f at %s (s %d, off %.1f, tires %s): touches %s, near %s" % [model, p.stuck, r.at.round(), p.s, p.off, r.car.wheels.map(func(w: Object) -> bool: return w.flat), r.car.get_colliding_bodies().map(func(b: Node) -> String: return "%s %s %s" % [b.name, b.global_position.round(), b.get_meta(&"prop", -1)]), play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 14.0).map(func(q: Cars.Row) -> String: return "%s %s v %.0f npc %s" % [q.model, q.at.round(), q.vel.length(), q.npc])])
 			if n % 480 == 0 or OS.get_environment("TRACE") != "" and n % 12 == 0 and p.s > 700.0 and p.s < 790.0:
 				note("%s s %d v %.0f of %.0f, off %.1f, want %.1f limit %.0f, thr %.1f br %.1f st %.2f fwd %.0f rpm %.0f g %d x %.1f z %.1f yaw %.0f slip %.1f aside %.1f room %.1f" % [model, p.s, r.vel.length(), p._v(p.s), p.off, p._want, p._limit, r.car.throttle_input, r.car.brake_input, r.car.steer_input, r.car.speed, r.car.rpm(), r.car.gear_now(), r.at.x, r.at.z, rad_to_deg(r.q.get_euler().y), r.vel.dot(r.xf().basis.x), p._aside(p.s), c.room_at(p.s)])
 		check(p.s >= c.length + Course.GRID, "%s: a lap in %.1f s, up to %.0f m/s, %.1f m off its line on average, %.1f at most, stuck %.1f" % [model, t, fast, sum / maxf(n, 1.0), most, p.stuck])

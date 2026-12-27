@@ -369,6 +369,7 @@ const RAY_OFFSETS := [0.0, -0.3, 0.3, -0.6, 0.6, -0.88, 0.88]
 const RAY_SETS := [[0, 1, 2, 3, 4, 5, 6], [0, 3, 4], [0]]
 var rays: Array = RAY_SETS[0]
 var wears := true                 # tires cut, bend and wear down
+var tough := 1.0                 # how much harder a knock has to be to do that: src/vehicles/handling.gd
 var _rough := -1.0                # of `surface`, m
 var susp_substeps := 8           # vertical dynamics steps per tick (4 on the Potato preset)
 const FEATURE_STEP_SQ := 0.07 * 0.07
@@ -859,7 +860,7 @@ func suspension_force(dt: float) -> float:
 		var landing := since_land < LAND_WINDOW
 		var base := LAND_SPIKE if landing else 3.0
 		if spike > base:
-			var sev := (spike - base) * 0.55 * clampf(absf(v_long) / 18.0, 0.4, 1.6)
+			var sev := (spike - base) * 0.55 * clampf(absf(v_long) / 18.0, 0.4, 1.6) / tough
 			if sev > _hit_sev:
 				_hit_sev = sev
 				_hit_landing = landing
