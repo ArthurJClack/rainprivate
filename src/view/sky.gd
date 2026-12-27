@@ -156,7 +156,7 @@ static func _at_sun(y: float) -> Array:
 func shut(k: float) -> void:
 	if k != under:
 		under = k
-		_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG if k < 0.5 else Environment.REFLECTION_SOURCE_DISABLED
+		_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG if k < 0.1 else Environment.REFLECTION_SOURCE_DISABLED
 		_due = 0.0
 
 

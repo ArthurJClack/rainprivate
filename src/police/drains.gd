@@ -6,6 +6,7 @@ extends RefCounted
 const Body := preload("res://src/actors/body.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Sewers := preload("res://src/world/sewers.gd")
+const Outfall := preload("res://src/world/outfall.gd")
 const Book := preload("res://src/police/book.gd")
 const CLOSE := 0.42                # m from a ladder at which they reach for it
 const NEXT := 150.0                # m to the next cover worth waiting at
@@ -53,9 +54,12 @@ static func lead(o: RefCounted, c: Cmd, at: Vector3, to: Vector3) -> bool:
 		return true
 	var here := s.at(at)
 	var there := s.at(to)
+	var i := here if here >= 0 else there
+	if here != there and i >= 0 and s.list[i].has("mouth") or here < 0 and there < 0 and s.outside(at) != s.outside(to):
+		if _by_mouth(o, c, s, at, to):
+			return true
 	if here == there:
 		return false
-	var i := here if here >= 0 else there
 	var r: Dictionary = s.list[i]
 	var k := Sewers.near(r, to.z)
 	var goal := Sewers.foot(r, k) if here >= 0 else Sewers.hole(r, k)
@@ -68,6 +72,46 @@ static func lead(o: RefCounted, c: Cmd, at: Vector3, to: Vector3) -> bool:
 	else:
 		o._go_along(c, at, goal, true)
 	return true
+
+
+## The same through an opening at the shore, if that is the shorter way: down the stairs and in, or out and up again.
+static func _by_mouth(o: RefCounted, c: Cmd, s: Sewers, at: Vector3, to: Vector3) -> bool:
+	var here := s.at(at)
+	var there := s.at(to)
+	var ledge := s.outside(at)
+	var goes := s.outside(to)
+	var i := maxi(maxi(here, there), maxi(ledge, goes))
+	var r: Dictionary = s.list[i]
+	if not r.has("mouth"):
+		return false
+	var way := Outfall.way(r)
+	if here >= 0 and goes < 0 or there >= 0 and ledge < 0:      # one end is up in the street: a manhole may be closer
+		var up := to if here >= 0 else at
+		var in_ := at if here >= 0 else to
+		var k := Sewers.near(r, in_.z)
+		var hole := Sewers.hole(r, k)
+		if absf(hole.z - in_.z) + _flat(hole, up) < absf(way[2].z - in_.z) + _flat(way[2], way[1]) + _flat(way[0], up):
+			return false
+	var goal: Vector3
+	if here >= 0:                      # out of the tunnel, onto the ledge
+		goal = way[2] if at.z < way[2].z - 0.4 else to
+	elif ledge >= 0 and there >= 0:    # in
+		goal = Vector3(way[2].x, way[2].y, way[2].z - 4.0) if absf(at.x - way[2].x) < 0.35 else way[2]
+	elif ledge >= 0:                   # up the stairs
+		goal = way[1] if at.x > way[1].x + 0.5 else way[0]
+	else:                              # to the top of the stairs, and down
+		var turn := at.z > way[0].z - 1.2 and absf(at.x - way[0].x) < 1.4 and at.y > way[0].y - 1.0
+		goal = way[1] if turn else way[0]
+	var d := _flat(goal, at)
+	if d < 14.0 or here >= 0:
+		o._steer(c, at, goal, d > 2.5, 0.95 if d > 1.5 else 0.5)
+	else:
+		o._go_along(c, at, goal, true)
+	return true
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 static func climbing(b: Body) -> bool:
@@ -97,7 +141,10 @@ static func search(o: RefCounted, c: Book.Case, at: Vector3, first: bool, far: f
 		return Vector3.INF
 	var r: Dictionary = s.list[i]
 	if not first:
-		var k := _other(r, w.z, signf(c.vel.z) if absf(c.vel.z) > 1.0 else 0.0)
+		var run := signf(c.vel.z) if absf(c.vel.z) > 1.0 else 0.0
+		var k := _other(r, w.z, run)
+		if r.has("mouth") and run >= 0.0 and float(r.mouth.z) - w.z < (absf(float(r.lids[k][0]) - w.z) if k >= 0 else NEXT):
+			return Outfall.way(r)[1]
 		if k >= 0:
 			return Sewers.hole(r, k) + Vector3(-float(r.lids[k][1]) * 2.2, 0, 0)
 	if s.at(at) != i:

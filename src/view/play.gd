@@ -46,6 +46,7 @@ const StashView := preload("res://src/view/stash_view.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Docks := preload("res://src/world/docks.gd")
+const Outfall := preload("res://src/world/outfall.gd")
 const Sewers := preload("res://src/world/sewers.gd")
 const SewerView := preload("res://src/view/sewer_view.gd")
 const Moored := preload("res://src/world/moored.gd")
@@ -290,6 +291,7 @@ var tools: Tools = null            # F4 to F8, once one of them was pressed
 var telemetry: Telemetry = null    # only with the setting on
 var docks: Docks = null
 var sewers: Sewers = null
+var outfall: Outfall = null
 var below: SewerView = null            # null: no drains under this map
 var moored: Moored = null          # boats at the piers
 var harbor := MooredView.new()
@@ -351,6 +353,7 @@ func _ready() -> void:
 		below = SewerView.new()
 		below.world = world
 		below.sewers = sewers
+		below.outfall = outfall
 		below.players = players
 		world.add_child(below)
 	if not Boats.lines.is_empty():
@@ -948,7 +951,7 @@ func _process(delta: float) -> void:
 	tire_fx.update(delta, get_viewport().get_camera_3d())
 	steps.update(cam.global_position)
 	cries.update(delta, cam.global_position)
-	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model) or below != null and below.under > 0.0, town != null)
+	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model) or below != null and below.under > 0.5, town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
 		wildlife.update(delta, cam.global_position, weather, sea.sound.near)

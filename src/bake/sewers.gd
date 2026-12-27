@@ -5,6 +5,7 @@ extends RefCounted
 
 const MapSource := preload("res://src/bake/map_source.gd")
 const Sewers := preload("res://src/world/sewers.gd")
+const Outfall := preload("res://src/bake/outfall_bake.gd")
 const Rng := preload("res://src/core/rng.gd")
 const LONG := 240.0                # m, at least
 const HIGH := 5.6                  # m the street lies over the sea, at least: the tide stays out
@@ -16,9 +17,10 @@ const CLEAR := 24.0                # m from a crossing to a manhole
 static func lay(src: MapSource) -> void:
 	var rows: Array = []
 	for r: Dictionary in _runs(src):
-		if posmod(Rng.mix(int(absf(float(r.x)) * 10.0) + int(absf(float(r.stops[0].z))), "sewer"), 100) >= SHARE:
-			continue
 		var floor_: float = r.y - Sewers.DEEP
+		var mouth := Outfall.find(src, r, snappedf(floor_, 0.01), float(r.stops[-1].z) + Sewers.STUB)      # one that reaches the sea is always there
+		if mouth.is_empty() and posmod(Rng.mix(int(absf(float(r.x)) * 10.0) + int(absf(float(r.stops[0].z))), "sewer"), 100) >= SHARE:
+			continue
 		var z0: float = r.stops[0].z
 		var z1: float = r.stops[-1].z
 		src.holes.append([Rect2(float(r.x) - Sewers.HALF, z0 - Sewers.STUB, Sewers.HALF * 2.0, z1 - z0 + Sewers.STUB * 2.0), floor_ - 0.5, true])
@@ -40,6 +42,11 @@ static func lay(src: MapSource) -> void:
 		if lids.is_empty():
 			continue
 		rows.append({"name": r.name, "x": r.x, "y": snappedf(floor_, 0.01), "street": r.y, "stops": r.stops.map(func(s: Dictionary) -> Array: return [s.z, s.name]), "lids": lids, "doors": []})
+		if not mouth.is_empty():
+			var row: Dictionary = rows[-1]
+			row.mouth = mouth
+			src.holes.append([Rect2(float(r.x) - Sewers.HALF, z1, Sewers.HALF * 2.0, float(mouth.z) - z1), floor_ - 0.5, true])
+			Outfall.build(src, row, z1 + Sewers.STUB)
 	src.places.sewers = rows
 
 
