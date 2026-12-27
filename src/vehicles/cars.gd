@@ -889,6 +889,20 @@ func _drop_car(r: Row) -> void:
 	r.car = null
 
 
+## The numbers of a car came apart (nobody knows yet how; seen twice in hours of racing). Everything that looks at it would catch
+## that, people and other machines too: it gets a new body where it last was, as whole as when it was last written down.
+func _apart(r: Row, c: Car) -> void:
+	if r.car != c or not rows.has(r.id):
+		return
+	push_warning("%s came apart at %s, %.0f m/s" % [r.model, r.at, r.vel.length()])
+	vanished.emit(r)
+	near_.erase(r)
+	c.queue_free()
+	r.car = null
+	r.vel = Vector3.ZERO
+	r.spin = Vector3.ZERO              # and _near() makes it a new one, once whoever draws it has let go of this
+
+
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
 	if r == null:                      # driven or towed off since
@@ -917,6 +931,9 @@ func _run(r: Row, dt: float) -> void:
 		if r.pilot != null and c.asleep:
 			c.wake()
 		if c.asleep and c.sleeping and not c.freeze:
+			return
+		if not (c.position.is_finite() and c.linear_velocity.is_finite() and c.angular_velocity.is_finite() and c.quaternion.is_finite()):
+			_apart.call_deferred(r, c)
 			return
 		var p := world.to_world(c.position)
 		if not _ground(p[0], p[2], c.asleep):

@@ -36,8 +36,11 @@ func _run() -> void:
 	for id: String in races.meets:
 		if not only.is_empty() and not only.has(id):
 			continue
-		await _line(id)
-		if OS.get_environment("THROUGH") != "":
+		if OS.get_environment("FROM") == "":
+			await _line(id)
+		if OS.get_environment("FROM") != "":
+			await _hunt(id)
+		elif OS.get_environment("THROUGH") != "":
 			await _through(id)
 	Game.to_menu()
 	await get_tree().process_frame
@@ -86,6 +89,65 @@ func _line(id: String) -> void:
 	m.wait.clear()
 
 
+var _tape: Array = []
+var _bad := false
+
+
+func _frame(r: Cars.Row) -> void:
+	if r.car == null or _bad:
+		return
+	var c := r.car
+	var w := c.wheels.map(func(q) -> Array: return [q.surface, snappedf(q.load, 1.0), snappedf(q.omega, 0.1), q.kappa, q.slip_lat, q.contact, snappedf(q.steer_angle, 0.01), q.get("comp")])
+	_tape.append("%s v %s w %s gear %d rpm %.0f thr %.1f br %.1f esc %.2f tcs %.2f boost %.2f %s" % [c.global_position, c.linear_velocity, c.angular_velocity, c.gear_now(), c.rpm(), c.throttle_input, c.brake_input, c.esc_active, c.tcs_cut, c.drivetrain.boost, w])
+	if _tape.size() > 6:
+		_tape.pop_front()
+	if not c.linear_velocity.is_finite() or not c.global_position.is_finite() or not c.angular_velocity.is_finite():
+		_bad = true
+		for l: String in _tape:
+			note("TAPE " + l)
+		note("NEAR %s" % [play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 25.0).map(func(q: Cars.Row) -> String: return "%s %s v %s" % [q.model, q.at, q.vel])])
+
+
+## The same stretch again and again, until a car comes apart. FROM=3300 TO=4200
+func _hunt(id: String) -> void:
+	var c: Course = races.meets[id].course
+	c.refine()
+	var from := float(OS.get_environment("FROM"))
+	var to := float(OS.get_environment("TO"))
+	me.put(_beside(c, from))
+	await _wait(1.0)
+	await _until(func() -> bool: return Streamer.idle(), 40.0)
+	for n in 40:
+		if _bad:
+			break
+		_tape.clear()
+		var d := c.dir(from)
+		var r: Cars.Row = play.cars.add(String(c.row.field[n % c.row.field.size()]), 1, c.at(from), atan2(-d.x, -d.z))
+		r.npc = true
+		r.keep = true
+		var p := Racer.new()
+		p.setup(c, play.cars, r, 0.92, Game.state.rng.stream("test"))
+		p._next = 999.0
+		p.s = from
+		r.pilot = p
+		p.go()
+		await _wait(0.4)
+		r.car.linear_velocity = d * 40.0
+		var see := _frame.bind(r)
+		get_tree().physics_frame.connect(see)
+		var t := 0.0
+		while p.s < to and t < 40.0 and not _bad:
+			await _wait(0.5)
+			t += 0.5
+			me.put(_beside(c, p.s + 40.0))
+		get_tree().physics_frame.disconnect(see)
+		note("%d %s: %d m in %.0f s, off %.1f %s" % [n, r.model, p.s, t, p.off, "BAD" if _bad else ""])
+		r.pilot = null
+		play.cars.remove(r.id)
+		me.put(_beside(c, from))
+		await _wait(1.0)
+
+
 ## One car to the end, with us hopping along the sidewalk so that there is a city around it.
 func _through(id: String) -> void:
 	var c: Course = races.meets[id].course
@@ -102,6 +164,9 @@ func _through(id: String) -> void:
 	p._next = 999.0
 	r.pilot = p
 	p.go()
+	_tape.clear()
+	var see := _frame.bind(r)
+	get_tree().physics_frame.connect(see)
 	var end: float = c.gates[-1].s
 	var plan := 0.0
 	for i in c.line.size():
@@ -129,6 +194,7 @@ func _through(id: String) -> void:
 			me.put(_beside(c, minf(p.s + 25.0, end)))
 		if fmod(t, 20.0) == 0.0 or p.stuck > 3.0 and fmod(t, 2.0) == 0.0:
 			note("%s %.0f s: %d of %d m, %.0f m/s, off %.1f, stuck %.1f at %s, wants %.0f, limit %.0f, near %s" % [id, t, p.s, end, r.vel.length(), p.off, p.stuck, r.at.round(), p._v(p.s), p._limit, play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 12.0).map(func(q: Cars.Row) -> String: return "%s %s" % [q.model, q.at.round()])])
+	get_tree().physics_frame.disconnect(see)
 	note("%s: %s is through after %.0f s, set back %d times" % [id, r.model, t, helped])
 	check(p.s >= end - 5.0, "%s: %s is through after %.0f s, %.1f m off its line, %.1f at most, set back on the road %d times" % [id, r.model, t, off / maxf(t * 2.0, 1.0), most, helped])
 	r.pilot = null

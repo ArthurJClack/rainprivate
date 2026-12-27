@@ -90,7 +90,7 @@ func drive(c: Car, dt: float) -> void:
 		_fit = c
 		Handling.apply(c, "arcade", true, true)
 		c.auto_reverse = false
-		c.esc = "full"                 # nobody wants to watch them spin
+		c.esc = "sport"                # "full" brakes for every wobble of the wheel: a light car never got out of first gear
 		c.tc_room = 1.0
 		c.grip = GRIP
 	c.handbrake_input = 0.0

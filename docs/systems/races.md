@@ -5,7 +5,8 @@ stake, five seconds, go. The winner takes the pot. Friends in the same world can
 
 Code: `src/races/` (part `races` of the district), pictures of it on the street `src/view/races_view.gd`, on the screen
 `src/ui/race_hud.gd`, on the phone `src/phone/apps/lineup/`. The races: `data/races/courses.json`.
-Test: `races` (`-- only course meet lap clear start pot pinks clock quit steal guest`). Pictures: `tools/shots/races.tscn`.
+Tests: `races` (`-- only course meet lap clear start pot pinks clock quit steal guest`; the parts run on the small map) and
+`races_city` (every start of the big one; `THROUGH=1` drives one car through each, `-- only seven` takes just that). Pictures: `tools/shots/races.tscn`.
 
 ## A race is a row
 `via` holds the corners it goes round, in world meters. The row of waiting cars begins at the first point and the line is 46 m
@@ -15,12 +16,17 @@ fast line between the curbs. `points` instead of `via` is the way itself, a poin
 touge roads and tracks will use, and what `city-redesign/state/races.json` of the new state map holds. `map` says which maps have
 these roads. The words are listed in `_schema`; a new race needs no code.
 
+## A new course
+Add the row, then `THROUGH=1 ... races_city -- only <id>`: it says how long the plan takes, where the car is off its line and what is
+near when it is stuck; `TRACE=700,800` prints every half second between those meters, with what the tires stand on. Cars that slide
+on a dry corner: look at the surface first. A ramp in the air once had the grip of the grass under it (`Underfoot._lies`).
+
 ## The parts
 - `course.gd`: where it goes. No nodes, no state. `at(s)`, `dir(s)`, `near(at, s)`, `gate(n)`, `passes(gate, from, to)`,
   `still(gate, at)` = m to go, `line` = the fast line, `pace(grip, stop, top)` = m/s along it.
 - `racer.gd`: one of the others, a pilot like the ones in traffic (`Row.pilot`). Brakes for what its tires hold, goes round what
   stands or drives in the way, makes a mistake now and then, backs out when stuck. `grip` in the data was measured per model on a
-  bench; a new fast car wants a number there. It drives with full stability and traction control and 1.3 times the tires' grip
+  bench; a new fast car wants a number there. It drives with a player's stability control, tight traction control (`tc_room`) and 1.3 times the tires' grip
   (`GRIP`; a player's help has 1.15): with the player's settings they spun out of slow corners. It plans for how wet the road is,
   and again when that changes. The part `lap` of the test checks one car with `MODEL=raijin WET=1` in the environment. With the
   arcade help on, the wheel asks for a share of the tires' grip.

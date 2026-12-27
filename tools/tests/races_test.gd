@@ -22,7 +22,7 @@ func _parts() -> Array:
 	races = play.races
 	races.ended.connect(func(peer: int, id: String, place: int, s: float) -> void: ends.append([peer, id, place, s]))
 	Wallet.change(1, 1000 - Wallet.has(1), &"test")
-	return [["course", _course], ["meet", _meet], ["lap", _lap], ["start", _starts], ["clear", _clear], ["pot", _pot], ["pinks", _pinks], ["clock", _alone_], ["quit", _quit], ["steal", _steal_one], ["guest", _guest_races]]
+	return [["course", _course], ["meet", _meet], ["lap", _lap], ["start", _starts], ["clear", _clear], ["apart", _apart], ["pot", _pot], ["pinks", _pinks], ["clock", _alone_], ["quit", _quit], ["steal", _steal_one], ["guest", _guest_races]]
 
 
 func _meeting() -> Races.Meet:
@@ -133,6 +133,7 @@ func _lap() -> void:
 	if c.line.is_empty():
 		c.refine()
 	await _go_to(c.at(80.0) + c.dir(80.0).cross(Vector3.UP) * -9.0)
+	_no_cars_of_ours(c)
 	for model: String in ["wren", "sleet", "vandal"] if OS.get_environment("MODEL") == "" else [OS.get_environment("MODEL")]:
 		var x := c.slot(0, 4.0)
 		var r: Cars.Row = play.cars.add(model, 1, x.origin, atan2(-c.dir(40.0).x, -c.dir(40.0).z))
@@ -169,6 +170,13 @@ func _lap() -> void:
 		await _wait(0.2)
 
 
+## Those the tests before left standing in the road.
+func _no_cars_of_ours(c: Course) -> void:
+	for r: Cars.Row in play.cars.rows.values():
+		if not r.npc and r.at.distance_to(c.at(40.0)) < 70.0 and absf((r.at - c.at(40.0)).dot(c.dir(40.0).cross(Vector3.UP))) < 3.5:
+			play.cars.remove(r.id)
+
+
 ## Several of them off the line at once, again and again: nobody ends up in the scenery.
 func _starts() -> void:
 	var c := _meeting().course
@@ -176,9 +184,7 @@ func _starts() -> void:
 	await _go_to(c.at(80.0) + c.dir(80.0).cross(Vector3.UP) * -9.0)
 	var row: Dictionary = c.row
 	row.day = 4
-	for r: Cars.Row in play.cars.rows.values():       # our own, from the tests before
-		if not r.npc and r.at.distance_to(c.at(40.0)) < 60.0 and c.room_at(40.0) > 0.0 and absf((r.at - c.at(40.0)).dot(c.dir(40.0).cross(Vector3.UP))) < 3.5:
-			play.cars.remove(r.id)
+	_no_cars_of_ours(c)
 	for n in 6:
 		races.fill(ID)
 		await _wait(1.2)
@@ -272,6 +278,24 @@ func _watch() -> void:
 		q.collision_mask = 0xffffffff
 		var near: Array = x.car.get_world_3d().direct_space_state.intersect_shape(q, 20).map(func(h: Dictionary) -> String: return "%s %s" % [h.collider, (h.collider as Node3D).global_position if h.collider is Node3D else null])
 		note("FLUNG %s %s was %s now v %s frozen %s near %s" % [Clock.tick_count, x.model, was, x.car.linear_velocity, x.car.freeze, near])
+
+
+## A car whose numbers came apart has a new body where it was, and nothing else caught it.
+func _apart() -> void:
+	var c := _meeting().course
+	await _go_to(c.at(80.0) + c.dir(80.0).cross(Vector3.UP) * -9.0)
+	var d := c.dir(70.0)
+	var r: Cars.Row = play.cars.add("sleet", 2, c.at(70.0), atan2(-d.x, -d.z))
+	await _when(func() -> bool: return r.car != null, 5.0)
+	await _wait(1.5)
+	r.car.wake()
+	await _wait(0.1)
+	var stood := r.at
+	var was := r.car
+	r.car.linear_velocity = Vector3(NAN, 0.0, 0.0)
+	await _wait(1.0)
+	check(r.car != null and r.car != was and r.car.global_position.is_finite() and r.at.is_finite() and r.at.distance_to(stood) < 0.5, "a car that came apart is whole again where it stood")
+	play.cars.remove(r.id)
 
 
 ## Whoever waits at the curb leaves room for a bus to go by.
