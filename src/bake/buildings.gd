@@ -1069,7 +1069,8 @@ func _inner_doors() -> void:
 			of.links = (of.links as Array).filter(func(l: Dictionary) -> bool: return (by.get(l.to, {}) as Dictionary).has("links"))
 	var made: Array = []
 	made.resize(_planned.size())
-	var looks: Array = made.duplicate()
+	var looks: Array = []              # not made.duplicate(): the two would share their memory until the first write, and that comes from many threads at once
+	looks.resize(_planned.size())
 	var todo := _planned
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var row := Plan.make(todo[i].of)

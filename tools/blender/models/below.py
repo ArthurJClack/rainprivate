@@ -8,7 +8,7 @@ from .shops import BLACK, RED, f_, loop, round_
 from .tools import BRASS, HEAVY, SANS, TAU
 
 C, S, R = math.cos, math.sin, math.radians
-OLD = WOOD.of("5a4028")
+OLD = WOOD.of("7c5a3a")
 PALE = RAW.of("c0a074")
 WHITE = PAINT.of("e2dfd4")
 
@@ -243,7 +243,7 @@ def barrels(k, n):
 @f_("wine_rack", 3)
 def wine_rack(k, n):
     """The good ones are behind, says the one who owns them."""
-    m = OLD.shade((1, 1.3, .8)[n])
+    m = OLD.shade((1.1, 1.45, .9)[n])
     for x in (-.775, -.26, .26, .775):
         k.box((.046, 1.98, .38), (x, .99, 0), m, bevel=.004)
     ys = (.05, .45, .85, 1.25, 1.65, 1.97)

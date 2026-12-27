@@ -25,6 +25,8 @@ const SHOTS := {
 	"third_flight": ["up2 shop", 0, 14.0, ["way", 9], 0.0], "third_stairs": ["up2 shop", 0, 14.0, ["way", 11], 0.0], "third_top": ["up2 shop", 0, 14.0, ["way", 99], 0.0], "third_street": ["up2 shop", 0, 14.0, [2.0, 14.0], 0.0],
 	"third_attic": ["up2 any", 0, 14.0, ["room", "attic"], 0.0], "third_painter": ["up2 any", 0, 14.0, ["room", "painter"], 0.0], "third_flat": ["up2 any", 0, 20.0, ["room", "flat"], 0.0], "third_sewing": ["up2 any", 0, 14.0, ["room", "sewing"], 0.0],
 	"third_grow": ["up2 any", 0, 14.0, ["room", "grow"], 0.0], "third_count": ["up2 any", 0, 23.0, ["room", "count"], 0.0], "third_hotel": ["up2 hotel", 0, 21.0, ["way", 99], 0.6],
+	"cellar_boiler": ["down any", 0, 14.0, ["room", "boiler"], 0.0], "cellar_wine": ["down any", 0, 14.0, ["room", "wine"], 0.0], "cellar_caged": ["down any", 0, 14.0, ["room", "caged"], 0.0], "cellar_archive": ["down any", 0, 14.0, ["room", "archive"], 0.0], "cellar_gym": ["down any", 0, 14.0, ["room", "gym"], 0.0], "cellar_band": ["down any", 0, 14.0, ["room", "band"], 0.0], "cellar_darkroom": ["down any", 0, 14.0, ["room", "darkroom"], 0.0], "cellar_cold": ["down any", 0, 14.0, ["room", "cold"], 0.0], "cellar_workshop": ["down any", 0, 14.0, ["room", "workshop"], 0.0],
+	"behind_kegs": ["rear any", 0, 14.0, ["room", "kegs"], 0.0], "behind_print": ["rear any", 0, 14.0, ["room", "print"], 0.0], "behind_games": ["rear any", 0, 14.0, ["room", "games"], 0.0], "behind_lockers": ["rear any", 0, 14.0, ["room", "lockers"], 0.0],
 	"below_street": ["down shop", 1, 14.0, [2.0, 8.0], 0.0], "over_street": ["up shop", 0, 14.0, [2.0, 8.0], 0.0],
 	"inside_stairs": ["tall", 0, 20.0, 2, 0.0], "inside_landing": ["tall", 0, 20.0, 7, 0.0], "inside_upstairs": ["tall", 0, 20.0, 12, 0.35], "inside_up_bed": ["tall", 0, 20.0, -1, 0.5], "inside_up_hall": ["tall", 1, 20.0, 11, 0.0]}
 
@@ -59,7 +61,7 @@ func _go() -> void:
 		var of_kind: Array = play.interiors.all.filter(func(r: Rooms.Room) -> bool:
 			if word.size() > 1:            # that part of a place of that use
 				if x[3][0] is String and x[3][0] == "room":
-					return Plan.floors(r.of) == 2 and _room_in(Plan.make(r.of), word[0], x[3][1]) != []
+					return (word[0] != "up2" or Plan.floors(r.of) == 2) and (word[0] != "down" or r.of.has("below")) and (word[0] != "rear" or r.of.has("rear")) and _room_in(Plan.make(r.of), word[0], x[3][1]) != []
 				return r.of.use == word[1] and (Plan.climb(r.of) > 0.0 if word[0] == "up" else Plan.floors(r.of) == 2 if word[0] == "up2" else r.of.has("below" if word[0] == "down" else "rear"))
 			return Plan.climb(r.of) > 0.0 and r.of.use == "apartments" if x[0] == "tall" else Plan.kind_of(r.of.use, r.of.name) == x[0])
 		if of_kind.is_empty():
