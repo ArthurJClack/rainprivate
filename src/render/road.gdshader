@@ -2,7 +2,8 @@ shader_type spatial;
 // Every road. UV = (m right of the center line, m along), UV2 = (half width, look).
 // Looks: 0 painted tarmac, 1 plain old tarmac, 2 broken tarmac, 3 gravel, 4 junction patch, 5 white paint (crosswalks),
 // 6 painted, all lanes one way (freeways: flat), 7 painted and flat, 8 a flat junction.
-// COLOR: r = 0 between curbs (a concrete gutter, storm drains), g = 0 poured in concrete slabs, b = a number of its own for each street.
+// 9 a rumble strip. Beyond the half width of a freeway lie its shoulders.
+// COLOR: r = 0 between curbs (a concrete gutter, storm drains), 0.75 on the deck of a freeway's bridge, 0.6 where a ramp leaves it, g = 0 poured in concrete slabs, b = a number of its own for each street.
 // Potholes, patches, slabs and manhole covers are where src/world/underfoot.gd has them for the wheels: change both or neither.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
@@ -11,6 +12,7 @@ shader_type spatial;
 #include "res://src/render/street_marks.gdshaderinc"
 #include "res://src/render/drops.gdshaderinc"
 
+uniform float night = 0.0;
 global uniform float wetness;
 global uniform float pools;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
@@ -19,19 +21,23 @@ varying float high;
 varying vec2 spot;                     // world, for what the wheels feel: src/world/underfoot.gd has the same formulas
 varying flat float look;
 varying flat float oneway;
+varying flat float rumble;
 varying flat float stripe;
 varying flat float even;               // 1 = a freeway: nothing to feel
 varying float half_w;
 varying flat vec3 built;
 
 const float PAN = 0.32;                // m of concrete gutter along a curb
+const float PLATE = 4.6;               // m from joint to joint of a freeway poured in concrete
+const float GROOVE = 0.305;            // RUMBLE in src/world/underfoot.gd
 const float SLAB = 4.8;                // m from joint to joint: SLAB in src/world/underfoot.gd
 
 void vertex() {
 	even = step(5.5, UV2.y);
-	oneway = even * step(UV2.y, 6.5);
+	rumble = step(8.5, UV2.y);
+	oneway = max(even * step(UV2.y, 6.5), rumble);
 	stripe = step(4.5, UV2.y) - even;
-	look = UV2.y > 7.5 || stripe > 0.5 ? 4.0 : (even > 0.5 ? 0.0 : UV2.y);
+	look = UV2.y > 7.5 && rumble < 0.5 || stripe > 0.5 ? 4.0 : (even > 0.5 ? 0.0 : UV2.y);
 	half_w = UV2.x;
 	built = COLOR.rgb;
 	if (stripe > 0.5) {                // paint lies a finger over the road: too little to tell them apart from afar, so it goes
@@ -85,7 +91,9 @@ void fragment() {
 	float layer = loose ? 2.0 : (look > 0.5 && look < 2.5 ? 1.0 : 0.0);
 	Mat m = with_grain(mat_at(layer, UV), layer, UV, d);
 	float grain = m.height;
-	bool slabs = built.g < 0.5 && !loose;
+	bool highway = oneway > 0.5 && half_w > 4.0;
+	bool slabs = built.g < 0.5 && !loose && !highway;
+	vec3 shine = vec3(0.0);
 	float blotch = vnoise(UV * vec2(0.35, 0.12)) * 0.6 + vnoise(UV * 1.1 + 7.0) * 0.4;
 	vec3 c;
 	float rough = 0.9;
@@ -100,8 +108,113 @@ void fragment() {
 		float age = look < 0.5 ? 0.25 : (look < 1.5 ? 0.6 : (look < 2.5 ? 1.0 : 0.35));
 		c = m.color * mix(1.15, 0.85, age) * (0.78 + 0.35 * blotch);
 		// darker wheel tracks
-		if (look < 3.5) {
+		if (look < 3.5 && !highway) {
 			c *= 1.0 - 0.13 * exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.3, 2.0));
+		}
+		if (highway) {
+			float ax = abs(x);
+			float wide_px = max(px, fwidth(s));
+			float lane = step(0.0, x);
+			float seed = floor(built.b * 97.0);
+			float track = exp(-pow((abs(ax - half_w * 0.5) - 0.78) / 0.36, 2.0));
+			float middle = exp(-pow((ax - half_w * 0.5) / 0.42, 2.0));
+			float drip = smoothstep(0.25, 0.8, vnoise(vec2(x * 0.7, s * 0.045) + 50.0) * 0.6 + vnoise(vec2(x * 2.0, s * 0.35)) * 0.4);
+			float outside = smoothstep(0.0, px, ax - half_w);
+			bool deck = built.r > 0.7 && built.r < 0.9;
+			vec3 tar = vec3(0.014, 0.013, 0.013);
+			// The shoulder, and the lanes where they are asphalt: laid in one pass each, a stretch of it newer now and then.
+			float strip = floor(s / 74.0);
+			vec2 hr = vec2(mod(strip, 256.0) + seed, lane + 3.0 * outside);
+			float relaid = step(h21(hr + 91.0), 0.22) * (1.0 - outside);
+			vec3 black = m.color * mix(0.86, 0.52, relaid) * (0.80 + 0.30 * blotch);
+			float run = floor(s / 11.0);
+			vec2 hc = vec2(mod(run, 256.0) + seed, 41.0);
+			float torn = 0.0;
+			if (h21(hc) < 0.42) {
+				float at = s - (run + 0.3 + 0.4 * h21(hc + 1.0)) * 11.0 + (vnoise(vec2(x * 0.8, run)) - 0.5) * 0.9 + (vnoise(vec2(x * 6.0, run + 9.0)) - 0.5) * 0.10;
+				torn = (1.0 - smoothstep(0.03, 0.045 + wide_px, abs(at) + (vnoise(spot * 8.0) - 0.5) * 0.03)) * (1.0 - relaid);
+			}
+			float seam_at = max(thin(x + (vnoise(vec2(s * 0.4, 3.0)) - 0.5) * 0.08, 0.03, px), thin(fract(s / 74.0) * 74.0, 0.05, wide_px) * step(ax, half_w));
+			vec3 lanes = mix(black, tar, max(torn, seam_at) * 0.85);
+			rough = mix(rough, 0.55, max(torn, seam_at) * max(step(0.5, built.g), outside));
+			lanes *= 1.0 - 0.12 * track;
+			if (built.g < 0.5) {
+				// Concrete: one lane at a time, joints sawn a little askew so that the wheels of an axle meet them one after the other.
+				Mat p = mat_at(5.0, UV);
+				float long = deck ? 32.0 : PLATE;
+				float sk = s + (deck ? 0.0 : x * 0.16);
+				float i = floor(sk / long);
+				float f = (sk / long - i) * long;
+				vec2 hs = vec2(mod(i, 256.0), lane + seed * 2.0);
+				float h = h21(hs + 31.0);
+				float fresh = deck ? 0.0 : step(h, 0.05);
+				vec3 pale = p.color * (0.30 + 0.17 * blotch) * mix(0.90 + 0.16 * h21(hs + 32.0), 1.28, fresh);
+				pale *= mix(1.0, 0.86 + 0.28 * vnoise(vec2(x * 3.1, s * 0.021)), 0.8);      // rain and dust run along it
+				// Ground smooth with a hundred diamond blades side by side: fine lines all the way down the road. Decks are raked across.
+				float blade = deck ? s / 0.04 : x / 0.022;
+				float comb = abs(fract(blade) - 0.5) * 2.0;
+				float close = fade(d, 1.6, 5.0) * (1.0 - fresh);
+				pale *= 1.0 - 0.16 * (comb - 0.5) * close;
+				m.bump = mix(m.bump, p.bump, 0.7) + (deck ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) * (step(0.5, fract(blade)) - 0.5) * 0.22 * close;
+				float edge = min(f, long - f);
+				float ragged = (vnoise(spot * 7.0) - 0.5) * 0.03;
+				float cut = (1.0 - smoothstep(0.008, 0.014 + wide_px, edge + ragged * 0.5)) * min(1.0, 0.022 / wide_px + 0.12);
+				cut = max(cut, thin(x + ragged * 0.4, 0.016, px));
+				float chip = (1.0 - smoothstep(0.02, 0.09, edge + (vnoise(spot * 9.0) - 0.5) * 0.17 + 0.03)) * (1.0 - fresh);
+				if (deck) {
+					// An expansion joint: steel, rubber, steel.
+					float steel = 1.0 - smoothstep(0.11, 0.11 + wide_px, edge);
+					pale = mix(pale, vec3(0.13, 0.12, 0.11), steel);
+					metal = steel * step(0.035, edge);
+					cut = 1.0 - smoothstep(0.03, 0.035 + wide_px, edge);
+				} else {
+					pale = mix(pale, vec3(0.10, 0.092, 0.08) * (0.4 + grain), chip * near * 0.7);
+					// Old joints were pinned again later: three slots in each wheel track, filled with something darker.
+					if (h21(vec2(floor(s / 230.0), seed + 7.0)) < 0.5) {
+						float row = ax - half_w * 0.5;
+						row = abs(abs(row) - 0.78);
+						float slot = min(min(abs(row), abs(row - 0.30)), 9.0);
+						float pin = (1.0 - smoothstep(0.032, 0.036 + px, slot)) * (1.0 - smoothstep(0.42, 0.44 + wide_px, edge));
+						pale = mix(pale, vec3(0.115, 0.115, 0.118) * (0.8 + 0.4 * grain), pin * 0.75 * fade(d, 35.0, 90.0));
+					}
+					if (h21(hs + 33.0) < 0.10 && fresh < 0.5) {
+						float bend = (vnoise(spot * 1.3) - 0.5) * 0.5 + (vnoise(spot * 9.0) - 0.5) * 0.05;
+						float way = h21(hs + 34.0) < 0.6 ? f - PLATE * (0.35 + 0.3 * h) + bend : ax - half_w * (0.35 + 0.4 * h) + bend * 0.6;
+						cut = max(cut, thin(way, h21(hs + 35.0) < 0.5 ? 0.014 : 0.05, wide_px));
+					}
+				}
+				grain = mix(p.height, grain, outside);       // the pores rain collects in, not those of asphalt
+				m.ao = mix(p.ao, m.ao, outside);
+				pale *= 1.0 - 0.17 * track * (1.0 - 0.5 * fresh);
+				lanes = mix(pale, tar, cut * 0.8 * fade(d, 70.0, 190.0));
+			}
+			lanes *= 1.0 - 0.30 * drip * middle;
+			// Somebody stood on the brakes here.
+			float si = floor(s / 88.0);
+			vec2 hk = vec2(mod(si, 256.0) + seed, 77.0);
+			if (h21(hk) < 0.30) {
+				float from = (si + 0.05 + 0.4 * h21(hk + 1.0)) * 88.0;
+				float t = (s - from) / (14.0 + 30.0 * h21(hk + 2.0));
+				if (t > 0.0 && t < 1.0) {
+					float mid = half_w * (h21(hk + 3.0) < 0.5 ? -0.5 : 0.5) + (h21(hk + 4.0) - 0.5) * 3.4 * t * t;
+					float tread = 1.0 - smoothstep(0.075, 0.10 + px, abs(abs(x - mid) - 0.76));
+					lanes *= 1.0 - tread * (0.25 + 0.35 * t) * smoothstep(0.0, 0.25, t) * (0.7 + 0.5 * vnoise(vec2(x * 30.0, s * 0.4)));
+				}
+			}
+			// What the wind of the trucks sweeps aside ends up here: grit, and more of it the further out.
+			float out_ = ax - half_w;
+			float grit = smoothstep(0.15, 0.95, out_ / 2.6 + (vnoise(vec2(x * 1.5, s * 0.22)) - 0.5) * 0.9 + (vnoise(spot * 6.0) - 0.5) * 0.35);
+			vec3 side_ = mix(black * 1.05, tar, torn * 0.6);
+			side_ = mix(side_, vec3(0.145, 0.128, 0.105) * (0.5 + 0.8 * grain), grit * 0.65);
+			side_ = mix(side_, tar, (1.0 - smoothstep(0.02, 0.035 + px, out_ + (vnoise(spot * 6.0) - 0.5) * 0.02)) * 0.8);
+			if (rumble > 0.5) {
+				float g = abs(fract(s / GROOVE) - 0.5) * 2.0;          // 1 in the ridge, 0 where the drum went deepest
+				float dip = 1.0 - smoothstep(0.45, 0.62 + wide_px * 3.0, g);
+				side_ = mix(side_, side_ * mix(0.45, 0.75, g), dip * mix(1.0, 0.55, smoothstep(40.0, 120.0, d)));
+				m.bump.y += (fract(s / GROOVE) - 0.5) * 3.0 * dip * near;
+				low = max(low, dip * 0.8);
+			}
+			c = mix(lanes, side_, outside);
 		}
 		if (built.r < 0.5 || slabs) {
 			float off = half_w - abs(x);
@@ -227,7 +340,7 @@ void fragment() {
 		}
 		// cracks: thin lines where a warped noise crosses its middle
 		float cr = vnoise(UV * 0.9 + vnoise(UV * 2.6) * 1.4);
-		float crack = slabs ? 0.0 : (1.0 - smoothstep(0.0, 0.018 + px * 0.25, abs(cr - 0.5))) * near;
+		float crack = slabs || highway ? 0.0 : (1.0 - smoothstep(0.0, 0.018 + px * 0.25, abs(cr - 0.5))) * near;
 		crack *= smoothstep(0.42, 0.62, vnoise(UV * 0.55 + 23.0));      // pieces of it: whole, they are loops nobody has seen in a street
 		c = mix(c, c * 0.35, crack * (0.25 + 0.75 * age) * (built.r < 0.5 ? 0.35 : 1.0));
 		if (even < 0.5) {
@@ -249,10 +362,20 @@ void fragment() {
 			// worn paint: yellow in the middle, white at the sides
 			float wear = smoothstep(0.18, 0.5, vnoise(UV * 6.0) * 0.5 + blotch * 0.5 + 0.12);
 			float mid = max(line(x, 0.13, 0.11, px), line(x, -0.13, 0.11, px)) * (1.0 - oneway);
-			float dash = line(x, 0.0, 0.12, px) * step(fract(s / 9.0), 0.34) * oneway;
+			float dash = line(x, 0.0, 0.12, px) * step(fract(s / 12.2), 0.25) * oneway * step(3.0, half_w);
 			float side = line(abs(x), half_w - 0.35, 0.11, px) * step(0.5, built.r);      // a curb needs no line
 			c = mix(c, vec3(0.42, 0.27, 0.035), mid * wear * 0.85);
-			c = mix(c, vec3(0.42, 0.42, 0.40), max(side, dash) * wear * 0.8);
+			side *= 1.0 - step(built.r, 0.7) * step(0.0, x) * step(0.33, fract(s / 3.0));
+			// One way: yellow on the left, white on the right.
+			c = mix(c, mix(vec3(0.42, 0.42, 0.40), vec3(0.42, 0.27, 0.035), oneway * step(x, 0.0) * step(0.2, side)), max(side, dash) * wear * 0.8);
+			if (highway) {
+				// Reflectors, one between every two dashes: a hand wide, and at night all one sees of the road ahead.
+				float g = (fract(s / 24.4) - 0.625) * 24.4;
+				float far = max(fwidth(s), 0.004);
+				float dot_ = (1.0 - smoothstep(0.05, 0.05 + px, abs(x))) * (1.0 - smoothstep(0.05, 0.05 + far, abs(g))) * min(1.0, 0.1 / far + 0.25);
+				c = mix(c, vec3(0.38, 0.38, 0.36), dot_);
+				shine = vec3(0.85, 0.88, 0.95) * dot_ * night * smoothstep(3.0, 14.0, d) * (1.0 - smoothstep(90.0, 170.0, d)) * 1.6;
+			}
 		}
 		c = mix(c, vec3(0.40, 0.40, 0.38), stripe * smoothstep(0.22, 0.42, vnoise(UV * 5.0) * 0.6 + blotch * 0.4 + grain * 0.15) * 0.85);
 		if (stripe < 0.5 && even < 0.5) {
@@ -316,6 +439,10 @@ void fragment() {
 	float puddle = max(low * smoothstep(0.0, 0.3, pools) * mix(0.25, 1.0, open), gutter * 0.85);
 	// Water fills the hollows between the stones first: there it shines, their tops stay dull.
 	float film = wet * smoothstep(0.75, 0.30, grain - 0.35 * air.w * open) * (loose ? 0.5 : 1.0) * (1.0 - metal);
+	if (highway) {          // concrete is all fines: it goes dark evenly, and its crown sheds the water
+		film = mix(film, wet * 0.35, 0.75 * near);
+		puddle = smoothstep(0.38, 0.50, puddle) * 0.7;          // a hard edge: half wet, it would shine brighter than water
+	}
 	vec2 rings = vec2(0.0);
 	float falling = air.w * open;
 	if (falling > 0.02 && d < 22.0 && max(puddle, film) > 0.1) {
@@ -324,7 +451,7 @@ void fragment() {
 	c *= 1.0 - 0.35 * wet;
 	rough = mix(mix(mix(rough, 0.45, metal), 0.55, wet), 0.32, film);
 	m.bump *= 1.0 - 0.7 * film;
-	c = mix(c, c * 0.5, puddle);
+	c = mix(c, c * (highway ? 0.74 : 0.5), puddle);          // on a freeway it is a film, not a hole in the ground
 	// Snow: two lanes of it driven flat and gray.
 	float white = snowed(vec3(spot.x, high, spot.y), 1.0);
 	float tracks = exp(-pow((abs(abs(x) - half_w * 0.5) - 0.75) / 0.28, 2.0));
@@ -355,7 +482,7 @@ void fragment() {
 		float up = r.y * far;
 		SPECULAR *= 1.0 - mix(0.55, 0.62, puddle) * smoothstep(tall + 1.0 + far * 0.10, tall - 1.0 - far * 0.10, up) * fade(far, 15.0, 70.0);
 	}
-	EMISSION = lamp_mirror(here, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, mix(m.bump * 0.05, rings * 0.05, puddle), falling);
+	EMISSION = shine * (1.0 - white) + lamp_mirror(here, CAMERA_POSITION_WORLD, wet * (1.0 - white) * (0.4 + 0.9 * grain), puddle, mix(m.bump * 0.05, rings * 0.05, puddle), falling);
 	NORMAL = bumped(NORMAL, m.bump * (1.0 - puddle * (1.0 - gutter)), VERTEX, UV, 0.8);
 	NORMAL = bumped(NORMAL, rings * 0.20 * max(puddle, film * 0.35), VERTEX, spot, 1.0);
 }

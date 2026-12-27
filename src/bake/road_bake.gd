@@ -8,9 +8,12 @@ const Graph := preload("res://src/roads/graph.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
 const Humps := preload("res://src/roads/humps.gd")
-const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0, "smooth": 7.0, "joint": 8.0}
+const LOOK := {"painted": 0.0, "plain": 1.0, "broken": 2.0, "loose": 3.0, "junction": 4.0, "stripe": 5.0, "oneway": 6.0, "smooth": 7.0, "joint": 8.0, "rumble": 9.0}
 const SHOULDER := 1.6
 const DROP := 0.75
+const PAVED := {1.0: 2.4, -1.0: 1.2}      # m of asphalt beside a freeway's lanes: to stop on the right, to be frightened on the left
+const RUMBLE := [0.1, 0.5]          # m from the lanes' edge: from where to where the rumble strip is milled
+const FALL := 0.03                 # m the outer edge of that lies lower, so that ramps win where the two overlap
 const CURB := 0.14
 const WALK := 1.9
 const DECK := 0.9
@@ -52,6 +55,19 @@ func _near_tree(p: Vector3, reach: float) -> bool:
 			if t.distance_to(Vector2(p.x, p.z)) < reach:
 				return true
 	return false
+
+
+## Does a freeway have shoulders here? Its ramps and its bridges are too narrow for them.
+static func shoulder(e: Dictionary, side: float) -> float:
+	return float(PAVED[side]) if e.cls == "freeway" and e.deck == "" and e.get("oneway", false) and float(e.width) > 8.0 else 0.0
+
+
+## The shoulder of a freeway: asphalt with a rumble strip in it, then the slope down.
+func _shoulder(m: Merge, a: Vector3, ra: Vector3, b: Vector3, rb: Vector3, side: float, half: float, wide: float, s: float, s2: float, color: Color) -> void:
+	var steps: Array = [[0.0, RUMBLE[0], LOOK.oneway], [RUMBLE[0], RUMBLE[1], LOOK.rumble], [RUMBLE[1], wide, LOOK.oneway]]
+	for p: Array in steps:
+		_side(m, &"road", a, ra, b, rb, side, half + float(p[0]), -FALL * float(p[0]) / wide, half + float(p[1]), -FALL * float(p[1]) / wide, s, s2, Vector2(half, p[2]), color)
+	_side(m, &"verge", a, ra, b, rb, side, half + wide, -FALL, half + wide + SHOULDER, -DROP, s, s2, Vector2(half + wide, SHOULDER))
 
 
 ## What the shaders know about a street besides its shape: src/render/road.gdshader and src/render/walk.gdshader. Two blocks of a
@@ -185,6 +201,7 @@ func _edge(i: int) -> void:
 			ramps.append(s + float(RAMP[0]))
 		if _crossed(int(e.b)) and half >= 4.0:
 			ramps.append(float(e.length) - float(_trims.get(Vector2i(i, 1), 0.0)) - float(RAMP[3]))
+	s += float(e.get("from", 0.0))     # joints and dashes go on where the last piece of the same freeway ended
 	for k in p.size() - 1:
 		var mid := (p[k] + p[k + 1]) * 0.5
 		if e.has("span") and Vector2(mid.x - float(e.span[0]), mid.z - float(e.span[1])).length() < float(e.span[2]):
@@ -197,7 +214,7 @@ func _edge(i: int) -> void:
 		var s2 := s + p[k].distance_to(p[k + 1])
 		var info := Vector2(half, look)
 		var walks: bool = c.walks and e.deck == "" and bool(towns.call(mid.x, mid.z))
-		var made := Color(0.0 if walks else 1.0, 0.0 if e.surface == "tarmac_slabs" else 1.0, _number(e))
+		var made := Color(0.0 if walks else (0.75 if bridge and e.cls == "freeway" else 1.0), 0.0 if e.surface == "tarmac_slabs" or e.get("poured", false) else 1.0, _number(e))
 		_strip(m, &"road", a, right[k], b, right[k + 1], -half, 0.0, half, 0.0, s, s2, info, made)
 		var foot := maxf(float(e.get("walk", 0.0)), 0.0) if bridge else 0.0        # a sidewalk on the deck
 		var edge := half + foot
@@ -209,6 +226,9 @@ func _edge(i: int) -> void:
 					_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, CURB, edge, CURB, s, s2)
 				elif side < 0.0 and (e.get("fork", "") == "a" and k == 0 or e.get("fork", "") == "b" and k == p.size() - 2):
 					continue           # two halves are still one road here
+				if e.cls == "freeway":     # its foot slopes out, so that a wheel climbs it before the door does
+					_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge - 0.20, 0.07, edge, 0.32, s, s2)
+					_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge - 0.20, 0.0, edge - 0.20, 0.07, s, s2)
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge, 0.0, edge, top, s, s2)          # parapet, inside
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge, top, edge + 0.3, top, s, s2)
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, edge + 0.3, top, edge + 0.3, -_skirt(mid), s, s2)
@@ -217,8 +237,10 @@ func _edge(i: int) -> void:
 			elif walks:
 				_walk(m, e, a, right[k], b, right[k + 1], side, half, wide, s, s2, ramps)
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + wide, CURB, half + wide + 0.5, -DROP, s, s2)
+			elif shoulder(e, side) > 0.0:
+				_shoulder(m, a, right[k], b, right[k + 1], side, half, shoulder(e, side), s, s2, made)
 			else:
-				_side(m, &"verge", a, right[k], b, right[k + 1], side, half, 0.0, half + SHOULDER, -DROP, s, s2)
+				_side(m, &"verge", a, right[k], b, right[k + 1], side, half, 0.0, half + SHOULDER, -DROP, s, s2, Vector2(half, SHOULDER))
 		if bridge:
 			_strip(m, &"concrete", a, right[k], b, right[k + 1], edge + 0.3, -DECK, -edge - 0.3, -DECK, s, s2, info)
 			if k % 4 == 2 and not e.has("frames"):
@@ -421,6 +443,9 @@ func _junction(n: int) -> void:
 	middle.y = y / arms.size()
 	var o := _corner(middle)
 	var m := _merger(middle)
+	var through := _through(arms)
+	if not through.is_empty():
+		_split(n, through)
 	var look: float = LOOK.loose if loose == arms.size() else (LOOK.joint if even == arms.size() else LOOK.junction)
 	for k in rim.size():
 		var a := rim[k]
@@ -432,14 +457,94 @@ func _junction(n: int) -> void:
 			continue
 		var tri: Array[Vector3] = [middle - o, a - o, b - o]
 		var uv: Array[Vector2] = [Vector2(middle.x, middle.z), Vector2(a.x, a.z), Vector2(b.x, b.z)]
-		m.tri(&"road", Merge.Class.ALWAYS, tri, uv, Color.WHITE, Vector2(50.0, look))
+		if through.is_empty():
+			m.tri(&"road", Merge.Class.ALWAYS, tri, uv, Color.WHITE, Vector2(50.0, look))
 		if k % 2 == 1 and _finish_side(m, arms, k / 2, a, b, o):
 			continue
+		if k % 2 == 1 and not through.is_empty() and graph.edges[int(arms[k / 2].edge)].deck == "":
+			continue                   # _split() has done it
 		if k % 2 == 1:                 # an open side between two arms
 			var out := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * SHOULDER + Vector3.DOWN * DROP
 			var q: Array[Vector3] = [a - o, a + out - o, b + out - o, b - o]
 			var quv: Array[Vector2] = [Vector2.ZERO, Vector2(SHOULDER, 0), Vector2(SHOULDER, 4), Vector2(0, 4)]
 			m.quad(&"verge", Merge.Class.ALWAYS, q, quv, Color.WHITE)
+
+
+## Where a ramp leaves a freeway or comes onto it: [the arm traffic comes in on, the one it goes on by, the ramp]. Else nothing.
+func _through(arms: Array) -> Array:
+	if arms.size() != 3:
+		return []
+	var out: Array = [null, null, null]
+	for arm: Dictionary in arms:
+		var e := graph.edges[int(arm.edge)]
+		if e.cls != "freeway" or not e.get("oneway", false):
+			return []
+		out[(0 if int(arm.side) == 1 else 1) if float(e.width) > 8.0 else 2] = arm
+	return out if not null in out else []
+
+
+## The lanes go straight on and keep their lines; the ramp's asphalt fans out beside them.
+func _split(n: int, arms: Array) -> void:
+	var ends: Array = []               # [point, right] at the end of each arm, the way traffic runs
+	for arm: Dictionary in arms:
+		var p := _trimmed(int(arm.edge))
+		var r := _rights(p)
+		var k := 0 if int(arm.side) == 0 else p.size() - 1
+		ends.append([p[k], r[k]])
+	var e := graph.edges[int(arms[0].edge)]
+	var ramp := graph.edges[int(arms[2].edge)]
+	var half := float(arms[0].half)
+	var leaves := int(arms[2].side) == 0
+	var deck: bool = e.deck == "bridge"
+	var mid: Vector3 = graph.nodes[n].pos
+	var points: Array = [ends[0], [mid, ends[0][1]], ends[1]]
+	var s := float(e.get("from", 0.0)) + float(e.length) - float(_trims.get(Vector2i(int(arms[0].edge), 1), 0.0))
+	var color := Color(0.6, 0.0 if e.get("poured", false) else 1.0, _number(e))      # 0.6: the line on the right is dotted here
+	for k in 2:
+		var a: Vector3 = points[k][0]
+		var b: Vector3 = points[k + 1][0]
+		var o := _corner((a + b) * 0.5)
+		var m := _merger((a + b) * 0.5)
+		var s2 := s + a.distance_to(b)
+		_strip(m, &"road", a - o, points[k][1], b - o, points[k + 1][1], -half, 0.0, half, 0.0, s, s2, Vector2(half, LOOK.oneway), color)
+		if not deck:
+			_shoulder(m, a - o, points[k][1], b - o, points[k + 1][1], -1.0, half, float(PAVED[-1.0]), s, s2, color)
+		s = s2
+	# The ramp's end, and where the freeway's edge is across from it and at the far end, where the fan is only a point.
+	var tip: Array = ends[0] if leaves else ends[1]
+	var by: Array = ends[1] if leaves else ends[0]
+	var rh := float(ramp.width) * 0.5
+	var near: Vector3 = (ends[2][0] as Vector3) - (ends[2][1] as Vector3) * rh
+	var far: Vector3 = (ends[2][0] as Vector3) + (ends[2][1] as Vector3) * rh
+	var from: Vector3 = (tip[0] as Vector3) + (tip[1] as Vector3) * half
+	var edge: Vector3 = (by[0] as Vector3) + (by[1] as Vector3) * half
+	var o2 := _corner(mid)
+	var m2 := _merger(mid)
+	var look := Vector2(50.0, LOOK.joint)
+	_flat(m2, &"road", [from, edge, near], o2, look)
+	_flat(m2, &"road", [from, near, far], o2, look)
+	if not deck:
+		var wide := float(PAVED[1.0])
+		var out: Vector3 = tip[1]
+		var a3 := from + out * wide + Vector3.DOWN * FALL
+		_flat(m2, &"road", [from, far, a3], o2, look)
+		var b3: Vector3 = far + (ends[2][1] as Vector3) * SHOULDER + Vector3.DOWN * DROP
+		var a4 := a3 + out * SHOULDER + Vector3.DOWN * (DROP - FALL)
+		_flat(m2, &"verge", [a3, far, b3], o2, Vector2.ZERO)
+		_flat(m2, &"verge", [a3, b3, a4], o2, Vector2.ZERO)
+
+
+## A triangle that faces up, whichever way round it was given.
+func _flat(m: Merge, mat: StringName, p: Array, o: Vector3, info: Vector2) -> void:
+	var t: Array[Vector3] = [p[0] - o, p[1] - o, p[2] - o]
+	if (t[2] - t[0]).cross(t[1] - t[0]).length() < 0.01:
+		return
+	if (t[2] - t[0]).cross(t[1] - t[0]).y < 0.0:
+		t.reverse()
+	var uv: Array[Vector2] = []
+	for q in t:
+		uv.append(Vector2(q.x + o.x, q.z + o.z))
+	m.tri(mat, Merge.Class.ALWAYS, t, uv, Color.WHITE, info)
 
 
 ## How far a bridge's side wall hangs down: just the deck, or to the ground where that is close.

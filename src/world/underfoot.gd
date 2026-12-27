@@ -14,12 +14,14 @@ const COVER_R := 0.36
 const COVER_LOW := 0.016           # m a cover lies under the road
 const SLAB := 4.8                  # m from joint to joint of a street poured in concrete; those streets run along x
 const SLAB_TILT := 0.011           # m one end of a slab can stand over its middle
+const RUMBLE := 0.305              # m from groove to groove of a rumble strip, milled across the shoulder of a freeway
+const RUMBLE_DEEP := 0.013
 const BLOCK := 96.0                # m over which a street goes from good to bad
 const EDGE := 0.09                 # m a patch or a cover takes to go up or down
 const POOL_DEEP := 0.014
 const WRAP := 256.0                # lattice points before the noise repeats: keeps 32-bit shaders exact
 ## `faces` of data/materials.json -> surface. Asphalt and bare ground ask the 2 m grid of the cell.
-const FACES := ["concrete", "", "dirt", "planks", "concrete", "planks", "concrete", "concrete", "concrete"]
+const FACES := ["concrete", "", "dirt", "planks", "concrete", "planks", "concrete", "concrete", "concrete", "tarmac_rumble"]
 
 const WILD := ["grass", "forest_floor", "sand", "mud", "rock", "leaves"]      # never what asphalt is made of
 
@@ -108,6 +110,7 @@ static func fine() -> FastNoiseLite:
 static func age(s: String) -> float:
 	match s:
 		"tarmac_bumpy", "tarmac_slabs": return 0.3
+		"tarmac_rumble": return 0.1
 		"tarmac_washed": return 0.6
 		"tarmac_broken": return 1.0
 	return 0.0
@@ -120,6 +123,8 @@ static func relief(x: float, z: float, s: String) -> float:
 		return 0.0
 	x += offset.x
 	z += offset.y
+	if s == "tarmac_rumble":           # freeways run along x or z: either way the sum counts the meters
+		return -RUMBLE_DEEP * (0.5 - 0.5 * cos((x + z) * TAU / RUMBLE))
 	var key := Vector2i(floori(x / HOLE_CELL), floori(z / HOLE_CELL))
 	var known: Variant = _tiles.get(key)
 	if known == null:

@@ -13,6 +13,7 @@ const STOP := 4.7                  # m/s2 on the brakes: rough streets have no m
 const TOP := 62.0
 const GRIP := 1.3                  # x the tires', a player's help has 1.15: what is left over for a wet corner taken wrong
 const WET := 0.36                  # of its grip is gone on a soaked road (data/surfaces.json: tarmac, and the tires)
+const SQUEEZE := 17.0              # m/s they pass somebody at who leaves little room
 const LAG := 0.32                  # s
 const SLIP := 0.014                # rad more lock for every m/s2 the front tires have to push
 const LOOK := 6                    # steps between two looks at who is in the way
@@ -236,8 +237,11 @@ func _look(v: float) -> void:
 			best = x
 			gap = first
 	_want = best - line
+	for one: Array in list:            # close by somebody: not much faster than they are
+		if float(one[0]) > -3.0 and float(one[0]) < 45.0 and absf(float(one[1]) - best) < PASS + 0.9:
+			_limit = minf(_limit, maxf(float(one[2]), 0.0) + SQUEEZE + maxf(float(one[0]) - 8.0, 0.0) * 0.35)
 	if not gap.is_empty():             # no way past: as fast as whoever is in front, with some room
-		_limit = maxf(sqrt(maxf(2.0 * 5.0 * (float(gap[0]) - 7.5), 0.0)) + maxf(float(gap[2]), 0.0), 0.0 if float(gap[0]) < 6.0 else 2.0)
+		_limit = minf(_limit, maxf(sqrt(maxf(2.0 * 3.4 * (float(gap[0]) - 7.5), 0.0)) + maxf(float(gap[2]), 0.0), 0.0 if float(gap[0]) < 6.0 else 2.0))
 
 
 ## Somebody on foot, as close ahead as it takes to stop.

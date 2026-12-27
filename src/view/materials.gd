@@ -7,7 +7,7 @@ const Kit := preload("res://src/render/kit_models.gd")
 const Walls := preload("res://src/interiors/walls.gd")
 ## Which texture set each one reads, and the ones that are just one layer of the road set.
 const WEARS := {"ground": "ground", "verge": "roads", "road": "roads", "facade": "walls", "roof": "walls", "concrete": "roads", "tarmac": "roads", "planks": "roads", "stripe": "roads", "walk": "roads", "inner": "inside"}
-const LIT := ["facade", "paint", "pool", "backdrop"]          # shaders that know about night
+const LIT := ["facade", "road", "paint", "pool", "backdrop"]          # shaders that know about night
 const MIRRORS := ["road", "stripe", "walk", "concrete", "tarmac", "planks"]          # ground that shows the lamps when it is wet
 const LOOKS_IN := ["facade", "paint", "backdrop"]        # rooms behind their glass
 const PLAIN := {"concrete": "pavement", "tarmac": "asphalt_old", "planks": "planks"}

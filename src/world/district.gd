@@ -182,7 +182,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	var cargo: Array = Town.Hauls.pool() if players.spots.data.has("roads") else []
 	if Net.is_host() and Game.state != null:
 		Props.prepare()
-		Moving.settle(Game.state, Game.map, (players.spots.data.get("props", []) as Array).filter(func(p: Array) -> bool: return Props.rows.has(p[0])).size(), spares.size() + cargo.size())
+		var standing := (players.spots.data.get("props", []) as Array).filter(func(p: Array) -> bool: return Props.rows.has(p[0])).size()
+		Moving.settle(Game.state, Game.map, standing, spares.size() + cargo.size())
+		if not spares.is_empty():
+			Loads.renumber(Game.state, standing)
 	left = Persist.new()
 	left.setup(players)
 	to.add_child(left)

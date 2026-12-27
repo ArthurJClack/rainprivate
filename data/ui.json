@@ -172,7 +172,8 @@
 		["TAKE $*", "Take ${1}"],
 		["TAKE WHAT LIES THERE", "Take"],
 		["SOMEBODY IS USING IT", "", "clock"],
-		["IN USE", "", "clock"]
+		["IN USE", "", "clock"],
+		["* TO *, $*, $* DOWN", "{1} to {2}, -${4}/+${3}"], ["* TO *, $*", "{1} to {2}, ${3}"], ["BUY SOME FOR MYSELF", "Buy"], ["BACK", "Back"], ["* FOR $*", "{1}  ${2}"], ["GIVE UP THE JOB", "Give Up"], ["THAT'S ALL I'VE GOT ($*)", "That's All  ${1}"]
 	],
 	"notices": [
 		["THEIR CAR IS YOURS", "key", "good"], ["YOUR CAR IS THEIRS", "key", "bad"], ["NOT ENOUGH CASH", "cash_bad", "bad"], ["NOT WITH POLICE BEHIND YOU", "shield", "bad"],
@@ -343,7 +344,8 @@
 		"wanted": ["shield", "bad", "NOT WHILE THEY ARE LOOKING FOR YOU"],
 		"left": ["lock", "good", "PUT IN THE LOCKER"],
 		"stake": ["cash", "plain", "DOWN"],
-		"broke": ["cash_bad", "plain", "MONEY DOWN FIRST"]
+		"broke": ["cash_bad", "plain", "MONEY DOWN FIRST"],
+		"trust": ["person", "good", "THEY TRUST YOU MORE NOW"]
 	},
 	"learned": {
 		"GET OUT": 3,

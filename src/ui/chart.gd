@@ -65,6 +65,10 @@ static func paint(c: CanvasItem, marks: Array, to: Callable, zoom: float, turn: 
 				c.draw_colored_polygon(PackedVector2Array([p + Vector2(-3.8, -4.6) * k, p + Vector2(3.8, -4.6) * k, p + Vector2(5.2, -0.6) * k, p + Vector2(-5.2, -0.6) * k]), col)
 				c.draw_rect(Rect2(p + Vector2(-4.0, 0.6) * k, Vector2(8.0, 4.0) * k), col)
 				c.draw_rect(Rect2(p + Vector2(-1.2, 1.4) * k, Vector2(2.4, 3.2) * k), Color(0.02, 0.03, 0.03))
+			"trade":                       # a case with a strap round it
+				c.draw_rect(Rect2(p - Vector2(5.8, 4.8) * k, Vector2(11.6, 9.6) * k), Color(0.02, 0.03, 0.03))
+				c.draw_rect(Rect2(p - Vector2(4.6, 3.6) * k, Vector2(9.2, 7.2) * k), col)
+				c.draw_rect(Rect2(p - Vector2(1.0, 3.6) * k, Vector2(2.0, 7.2) * k), Color(0.02, 0.03, 0.03))
 			"boat":                        # pointed at both ends
 				var up := Vector2(-sin(float(m.yaw)), -cos(float(m.yaw))).rotated(turn)
 				var side := up.orthogonal()
