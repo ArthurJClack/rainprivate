@@ -203,3 +203,103 @@ def bread_rack(k, n):
         for i in range(3):                            # what it is and what it costs
             k.box((.10, .055, .003), (-.48 + i * .48, y - .012, .235), PLASTIC.of("1c1e1c"), (-8, 0, 0), bevel=.001, fine=1)
             k.box((.06, .006, .002), (-.48 + i * .48, y - .004, .238), WHITE, (-8, 0, 0), bevel=0, fine=2)
+
+
+def long_gun(k, kind, x, y, z):
+    """As it hangs in a store, muzzle to the right: 1 m at most, plain and made up like all of ours."""
+    wood = WOOD.of(("6a4226", "8a5a30", "4a2c1a")[kind % 3])
+    dark, black = CAST.shade(.9), BLACK
+    k.push((x, y, z))
+    if kind % 4 in (0, 1):                               # a rifle with a bolt, a shotgun
+        two = kind % 4 == 1
+        k.cut([(-.46, -.085), (-.46, .015), (-.20, .022), (-.13, .012), (.16, .010), (.18, -.004), (.16, -.026), (-.08, -.032), (-.16, -.030), (-.21, -.052), (-.235, -.045), (-.27, -.040)], .034, (0, 0, 0), wood, bevel=.007)
+        k.box((.010, .098, .036), (-.465, -.035, 0), RUBBER, bevel=.003, fine=1)
+        k.tube([(-.13, .024, 0), (.50, .024, 0)], .0095 if not two else .012, dark, 10)
+        k.box((.20, .032, .030), (-.06, .022, 0), dark, bevel=.006)
+        if two:
+            k.tube([(-.02, -.002, 0), (.42, -.002, 0)], .011, dark, 9)
+            k.tube([(.08, -.002, 0), (.23, -.002, 0)], .021, wood, 12)
+        else:
+            k.tube([(-.10, .030, .012), (-.10, .012, .045)], .005, STEEL, 7)
+            k.ball(.009, (-.10, .010, .047), STEEL, 9)
+            k.tube([(-.16, .072, 0), (.04, .072, 0)], [.016, .016], black, 12)
+            k.tube([(.04, .072, 0), (.075, .072, 0)], [.016, .023], black, 12)
+            for q in (-.12, .0):
+                k.box((.014, .035, .020), (q, .052, 0), dark, bevel=.002, fine=1)
+        k.tube([(-.15, -.028, 0), (-.145, -.055, 0), (-.105, -.055, 0), (-.095, -.028, 0)], .003, dark, 5, fine=1)
+    else:                                                # black and square, long or short
+        s = 1.0 if kind % 4 == 2 else .78
+        k.box((.21, .058, .030), (-.06, .012, 0), dark, bevel=.006)
+        k.box((.20 * s, .046, .040), (.14 * s + .01, .016, 0), black, bevel=.008)
+        for i in range(5):
+            k.box((.022 * s, .012, .042), (.07 + i * .032 * s, .018, 0), CAST.shade(.5), bevel=0, fine=1)
+        k.tube([(.10, .016, 0), (.44 * s, .016, 0)], .0085, dark, 9)
+        k.tube([(.42 * s, .016, 0), (.47 * s, .016, 0)], .013, black, 9)
+        k.tube([(-.16, .012, 0), (-.30, .012, 0)], .013, black, 9)
+        k.cut([(-.38, -.075), (-.38, .032), (-.25, .032), (-.25, .0), (-.33, -.020)], .032, (0, 0, 0), black, bevel=.006)
+        k.cut([(-.135, -.015), (-.095, -.015), (-.115, -.105), (-.155, -.095)], .028, (0, 0, 0), black, bevel=.006)
+        k.cut([(-.045, -.015), (.005, -.015), (.030, -.13), (-.018, -.14)], .022, (0, 0, 0), dark, bevel=.004)
+        k.box((.20, .010, .020), (-.05, .046, 0), black, bevel=.001, fine=1)
+        k.box((.05, .034, .028), (-.05, .066, 0), black, bevel=.007)
+    k.pop()
+
+
+def hand_gun(k, x, y, z, i):
+    k.push((x, y, z))
+    m = (CAST, STEEL.shade(.7), BLACK)[i % 3]
+    if i % 4 == 3:                                       # one with a drum
+        k.tube([(-.02, .02, 0), (.12, .02, 0)], .009, m, 9)
+        k.tube([(-.035, .012, 0), (.015, .012, 0)], .019, m, 12)
+        k.cut([(-.045, .01), (-.03, -.02), (-.055, -.085), (-.09, -.075), (-.065, .02)], .024, (0, 0, 0), WOOD.of("6a4226"), bevel=.005)
+    else:
+        k.box((.17, .030, .024), (.02, .02, 0), m, bevel=.004)
+        k.box((.13, .014, .022), (.015, .0, 0), BLACK, bevel=.003)
+        k.cut([(-.055, .002), (-.012, .002), (-.030, -.090), (-.074, -.084)], .024, (0, 0, 0), BLACK, bevel=.005)
+    k.tube([(-.012, -.006, 0), (-.008, -.030, 0), (.024, -.030, 0), (.028, -.006, 0)], .0025, m, 5, fine=1)
+    k.pop()
+
+
+@f_("gun_board", 4)
+def gun_board(k, n):
+    """Boards with grooves, long guns on hooks, handguns on pegs, a shelf of boxes and a rail below. Back at z = -0.16."""
+    back = (WOOD.of("c89a68"), Mat("paint", "a8b0b2"), WOOD.of("e0b888"), Mat("paint", "d8d4c8"))[n]
+    for i in range(13):
+        k.box((1.88, .134, .022), (0, .36 + i * .139, -.147), back, bevel=.003)
+    for s in (-1, 1):
+        k.box((.036, 2.08, .05), (s * .932, 1.04, -.135), back.shade(.7), bevel=.004)
+    k.box((1.90, .05, .07), (0, 2.075, -.125), back.shade(.7), bevel=.004)
+    rows = (.86, 1.06, 1.26, 1.46)
+    for j, y in enumerate(rows):
+        for i, x in enumerate((-.47, .47)):
+            kind = (j * 3 + i + n) % 7
+            if (j, i) == ((1, 1), (3, 0), (2, 0), (0, 1))[n]:      # sold: only the hooks and the tag
+                pass
+            else:
+                long_gun(k, kind, x * .97, y, -.075)
+            for q in (-.20, .15):
+                k.tube([(x + q, y + .02, -.135), (x + q, y - .036, -.12), (x + q, y - .036, -.055), (x + q, y - .012, -.045)], .0035, CHROME, 5, fine=0)
+            k.box((.045, .030, .002), (x + .28, y - .062, -.128), PAPER, (0, 0, k.r.uniform(-8, 8)), bevel=0, fine=1)
+    for i in range(7):
+        if i != (4, 2, 6, 1)[n]:
+            hand_gun(k, -.75 + i * .25, 1.74, -.10, i + n)
+        k.tube([(-.75 + i * .25, 1.745, -.135), (-.75 + i * .25, 1.745, -.06)], .003, CHROME, 5, fine=1)
+    k.box((1.88, .022, .24), (0, 1.90, -.03), back.shade(.8), bevel=.003)
+    x = -.86
+    while x < .80:                                       # boxes of rounds, cases of guns
+        w, h = k.r.choice(((.14, .07), (.20, .09), (.11, .06)))
+        c = Mat("cardboard", k.r.choice(("a83a2a", "3a5a3a", "d8b050", "2a4a6a", "8a8478")))
+        for q in range(k.r.randrange(1, 3)):
+            if 1.911 + h * (q + 1) < 2.10:
+                k.box((w, h - .003, .14), (x + w / 2, 1.911 + h * (q + .5), -.03), c, (0, k.r.uniform(-4, 4), 0), bevel=.003)
+        x += w + k.r.uniform(.012, .05)
+    k.box((1.88, .26, .30), (0, .15, -.005), back.shade(.6), bevel=.006)
+    for i in range(3):
+        k.box((.59, .20, .010), (-.62 + i * .62, .15, .148), back.shade(.8), bevel=.005)
+        k.tube([(-.68 + i * .62, .20, .155), (-.68 + i * .62, .20, .175), (-.56 + i * .62, .20, .175), (-.56 + i * .62, .20, .155)], .005, CHROME, 6)
+    k.box((1.90, .024, .31), (0, .292, -.003), back.shade(.75), bevel=.004)
+    for i in range(4):                                   # hard cases standing in front of the boards
+        if (i + n) % 4 != 3:
+            k.box((.34, .25, .09), (-.68 + i * .45, .43, -.07), BLACK, (-6, 0, 0), bevel=.014)
+            k.tube([(-.73 + i * .45, .555, -.085), (-.73 + i * .45, .585, -.088), (-.63 + i * .45, .585, -.088), (-.63 + i * .45, .555, -.085)], .007, BLACK, 6)
+            for s in (-1, 1):
+                k.box((.028, .030, .012), (-.68 + i * .45 + s * .11, .535, -.030), CHROME, (-6, 0, 0), bevel=.002, fine=1)

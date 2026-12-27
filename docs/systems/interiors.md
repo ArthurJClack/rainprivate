@@ -52,8 +52,13 @@ that are wide and deep enough have the floor above too, and most shops and offic
   (`below_from`). What came out is in the room's `of`: `top`, `below`, `below_from`, `rear`.
 - `src/interiors/suite.gd` cuts each of those floors up, one of five ways (`cut`): side by side, the same behind a corridor of their own, one behind the
   other, off a corridor, or open with wide ways through. Then it gives every room a purpose (`over`, `below`, `rear` in kits.json, by the use of the lot, those
-  that matter first), furnishes it from its row in `rooms`, and walks through it: a room one can't get across loses furniture until one can. A new kind of
-  room is a row and needs no code; `area` says how big it wants to be.
+  that matter first), furnishes it from its row in `rooms`, and walks through it (`_open`). If one can't get across, everything is taken out and put back piece by
+  piece (`_try`), without those that are in the way. Then `_more` fills walls that are still bare, wherever there is room to stand in front. A new kind of
+  room is a row and needs no code; `area` says how big it wants to be, `rugs` what lies in the middle, `light` which lamps it has instead of those of the floor.
+- What hangs and lies in each of those rooms is chosen for the room (`_zone` in decor.gd): rows of decor.json whose `kinds` name the room itself (`boiler`) or
+  the kind of place it is `like` (`warehouse`). `till: true` keeps price lists and menus out of there. Pipes, conduits, paint shelves, ladders, radiators,
+  stacks of old frames: tools/blender/models/backroom.py. What hospitals have where one waits: waiting.py and `lead` of `hospital`.
+- Pictures of them: `rooms.tscn -- boiler attic@3` (the fourth attic of the city, seen from its door), a few seconds each.
 - Each is made at height 0 and moved to where it belongs (`_close`): things to take, doors, desks and lamps go into the same lists as those of the shop,
   the boxes one sees into `row.more`, one mesh each with its own lamps (8 at most, that is what a mesh takes). They are drawn only for somebody inside the building.
 - Stairs lie along the back wall of the back room (`_steps`). Those that go down have a hole in the floor half a meter longer than they are (`HEAD`), or one

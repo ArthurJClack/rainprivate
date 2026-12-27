@@ -6,6 +6,7 @@ extends RefCounted
 ## Every wall gets a door as it is drawn, so everything is connected; then each room is walked through (`_open`) and
 ## loses furniture until one gets from door to door. Numbers are plan.gd's: u from side to side, z back from the front.
 
+const Lights := preload("res://src/interiors/lights.gd")
 const S := 0.2                     # m, the squares it is walked in
 const SHOULDER := 0.31
 const LEAF := 1.16
@@ -20,6 +21,7 @@ var _kits: Dictionary
 var cells: Array = []              # [{r: [u0, u1, z0, z1], doors: [[side, middle, wide], ...], name}, ...]
 var seats: Array = []              # [u, z, faces] of the desks somebody works at
 var games: Array = []              # [u, z] of the card tables, after `ways` also their four chairs like the desks above
+var _units: Array = []             # what `_fill` put into the room: [0 it needs that / 1 in the middle / 2 the rest, piece, [[piece, u, z, faces], ...] with its chairs, seat, game]
 var low := ""                      # that side has windows: nothing tall there
 
 
@@ -218,17 +220,147 @@ func furnish() -> void:
 		_lamps_in(c)
 		if c.name == "corridor":
 			continue
+		var row: Dictionary = _low_enough(_kits.rooms[c.name])
 		var had := _marks()
-		for tries in 4:                # all of it, less, only along the walls, next to nothing
-			_fill(c, _kits.rooms[c.name], tries)
-			if _open(c, int(had.solids), int(had.loot)):
-				break
+		_units.clear()
+		_fill(c, row)
+		if not _open(c, int(had.solids), int(had.loot)):      # one after the other then, without those that are in the way
 			_back_to(had)
+			var todo := _units.duplicate()
+			todo.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+			for u: Array in todo:
+				_try(c, had, u)
+		_more(c, row, had)
+
+
+## Puts that down if one still gets everywhere in the room. unit: see `_units`.
+func _try(c: Dictionary, had: Dictionary, unit: Array) -> bool:
+	var before := _marks()
+	for x: Array in unit[2]:
+		_p._put(x[0], x[1], x[2], x[3])
+	if not (unit[3] as Array).is_empty():
+		seats.append((unit[3] as Array).duplicate())
+	if not (unit[4] as Array).is_empty():
+		games.append((unit[4] as Array).duplicate())
+	if _open(c, int(had.solids), int(had.loot)):
+		return true
+	_back_to(before)
+	return false
+
+
+## Bare walls get more of what belongs there, wherever there is room for it and to stand in front of it.
+func _more(c: Dictionary, row: Dictionary, had: Dictionary) -> void:
+	const STEP := 0.3
+	var r: Array = c.r
+	var left := 7                      # so many more at most
+	var before := _marks()
+	var added: Array = []
+	var used := {}
+	for x: Array in _units:
+		for y: Array in x[2]:
+			used[y[0]] = int(used.get(y[0], 0)) + 1
+	var sides: Array = ["u0", "u1", "z0", "z1"]
+	var from := _r.randi() % 4
+	for k in 4:
+		var s: String = sides[(from + k) % 4]
+		var list: Array = (row.get("front", ["bookcase_low", "chairs_row"]) if s == low else (row.get("walls", []) + row.get("set", []))).duplicate()
+		list = list.filter(func(p: String) -> bool: return not (s == low and _p._size(p).y > 1.25))
+		var keep := _doors_at(c, s)
+		var by_u := s[0] == "z"
+		var a := float(r[0] if by_u else r[3]) + 0.08
+		var b := float(r[1] if by_u else r[2]) - 0.08
+		var at := a + _r.randf_range(0.0, 0.5)
+		while at < b - 0.5 and left > 0:
+			var best := ""
+			var few := INF
+			for p: String in list:     # the one there are the fewest of, that fits here
+				var n := float(used.get(p, 0)) + _r.randf() * 0.9
+				if n < few and at + _p._size(p).x <= b and int(used.get(p, 0)) < (4 if _p._size(p).x > 0.9 else 2) and _room_for(p, s, at, r, keep, int(had.solids)):
+					best = p
+					few = n
+			if best == "":
+				at += STEP
+				continue
+			var size: Vector3 = _p._size(best)
+			var mid := at + size.x * 0.5
+			var off := size.z * 0.5 + 0.02
+			var put: Array
+			match s:
+				"u0": put = [best, float(r[0]) + off, mid, "r"]
+				"u1": put = [best, float(r[1]) - off, mid, "l"]
+				"z0": put = [best, mid, float(r[2]) - off, "b"]
+				_: put = [best, mid, float(r[3]) + off, "f"]
+			_p._put(put[0], put[1], put[2], put[3])
+			added.append([2, best, [put], [], []])
+			used[best] = int(used.get(best, 0)) + 1
+			left -= 1
+			at += size.x + (_r.randf_range(0.06, 0.2) if _r.randf() < 0.6 else _r.randf_range(0.5, 1.3))
+	if not added.is_empty() and not _open(c, int(had.solids), int(had.loot)):      # one of them is in the way
+		_back_to(before)
+		for u: Array in added:
+			_try(c, had, u)
+	# A rug, where there is room for one: under whatever stands in the middle.
+	var rugs: Array = row.get("rugs", [])
+	if not rugs.is_empty():
+		var rug: String = rugs[_r.randi() % rugs.size()]
+		var s: Vector3 = _p._size(rug)
+		var wide := float(r[1]) - float(r[0])
+		var deep := float(r[2]) - float(r[3])
+		if maxf(wide, deep) > s.x + 1.2 and minf(wide, deep) > s.z + 0.8:
+			_p._put(rug, (float(r[0]) + float(r[1])) * 0.5, (float(r[2]) + float(r[3])) * 0.5, "f" if wide > deep else "r")
+
+
+## Is that stretch of wall free, and half a step in front of it?
+func _room_for(p: String, s: String, at: float, r: Array, keep: Array, from: int) -> bool:
+	var size: Vector3 = _p._size(p)
+	for k: Array in keep:
+		if at < float(k[1]) and at + size.x > float(k[0]):
+			return false
+	var out := size.z + 0.55
+	var u0 := at
+	var u1 := at + size.x
+	var z0 := at + size.x
+	var z1 := at
+	match s:
+		"u0": u0 = r[0]; u1 = float(r[0]) + out
+		"u1": u1 = r[1]; u0 = float(r[1]) - out
+		"z0": z0 = r[2]; z1 = float(r[2]) - out
+		_: z1 = r[3]; z0 = float(r[3]) + out
+	var all: Array = _p._out.solids
+	for k in range(from, all.size()):
+		var a: Array = all[k][0]
+		var c: Array = all[k][1]
+		var u: float = float(c[0]) * _p._m
+		if absf(u - (u0 + u1) * 0.5) < (float(a[0]) + u1 - u0) * 0.5 + 0.03 and absf(float(c[2]) - (z0 + z1) * 0.5) < (float(a[2]) + z0 - z1) * 0.5 + 0.03:
+			return false
+	return true
+
+
+## A basement is low: without what doesn't fit under its ceiling.
+func _low_enough(of: Dictionary) -> Dictionary:
+	var row := of.duplicate()
+	for k: String in ["set", "front", "walls", "middle"]:
+		if row.has(k):
+			row[k] = (row[k] as Array).filter(func(p: String) -> bool: return _p._size(p).y < _p._h)
+	return row
+
+
+## For src/interiors/decor.gd: [[x0, x1, front, back], what may hang there: the room itself and the kind of place it is like].
+func zones(floor_: String) -> Array:
+	var out: Array = []
+	for c: Dictionary in cells:
+		if c.name != "corridor":
+			var x0: float = float(c.r[0]) * _p._m
+			var x1: float = float(c.r[1]) * _p._m
+			out.append([[minf(x0, x1), maxf(x0, x1), c.r[2], c.r[3]], [c.name, _kits.rooms[c.name].get("like", "offices")]])
+	var way := "passage_low" if floor_ == "down" else "passage"
+	out.append([[], [way, _kits.rooms[way].get("like", "offices")]])      # whatever is left
+	return out
 
 
 func _marks() -> Dictionary:
 	var out := {"seats": seats.size(), "games": games.size(), "low": (_p._low as Array).size()}
-	for k: String in ["boxes", "lamps", "solids", "loot", "browse", "beds", "shelves", "cases", "drums"]:
+	for k: String in ["boxes", "lamps", "solids", "loot", "browse", "beds", "shelves", "cases", "drums", "models"]:
 		out[k] = (_p._out[k] as Array).size()
 	return out
 
@@ -240,19 +372,17 @@ func _back_to(had: Dictionary) -> void:
 
 func _lamps_in(c: Dictionary) -> void:
 	var r: Array = c.r
+	var had: Dictionary = _p._light
+	var own := String((_kits.rooms.get(c.name, {}) as Dictionary).get("light", ""))
+	if own != "":
+		_p._light = Lights.named(own)
 	_p._lamps(r[0], r[1], r[2], r[3], 2 if _area(r) > 45.0 and cells.size() < 5 else 1)
+	_p._light = had
 
 
-## spare: how much is left out.
-func _fill(c: Dictionary, row: Dictionary, spare: int) -> void:
-	if spare > 2:
-		return
-	row = row.duplicate()
-	for k: String in ["set", "front", "walls", "middle"]:      # a basement is low
-		if row.has(k):
-			row[k] = (row[k] as Array).filter(func(p: String) -> bool: return _p._size(p).y < _p._h)
+func _fill(c: Dictionary, row: Dictionary) -> void:
 	var r: Array = c.r
-	var mid: Array = _middle(row, r, spare)
+	var mid: Array = _middle(row, r)
 	var sides: Array = ["u0", "u1", "z0", "z1"]
 	var lists := {}
 	var room := {}
@@ -274,10 +404,10 @@ func _fill(c: Dictionary, row: Dictionary, spare: int) -> void:
 				lists[s].append(p)
 				room[s] = float(room[s]) - long
 				break
-	var full := _r.randf_range(0.55, 1.0) if spare == 0 else 0.3
+	var full := _r.randf_range(0.55, 1.0)
 	for s: String in sides:
 		var from: Array = row.get("front", ["bookcase_low", "chairs_row"]) if s == low else row.walls
-		if spare < 2 and not from.is_empty() and float(room[s]) > 0.7:
+		if not from.is_empty() and float(room[s]) > 0.7:
 			lists[s].append_array(_p._mix(from, [], float(room[s]) * full - 1.0))
 	# The two long sides first; the others between what stands there.
 	var deep := {"u0": 0.0, "u1": 0.0}
@@ -293,10 +423,20 @@ func _fill(c: Dictionary, row: Dictionary, spare: int) -> void:
 	for k in 2:
 		for p: String in lists[["z0", "z1"][k]]:
 			dz[k] = maxf(float(dz[k]), _p._size(p).z)
-	_stand(c, row, mid, [float(r[0]) + float(deep.u0), float(r[1]) - float(deep.u1), float(r[2]) - float(dz[0]), float(r[3]) + float(dz[1])], spare)
+	_stand(c, row, mid, [float(r[0]) + float(deep.u0), float(r[1]) - float(deep.u1), float(r[2]) - float(dz[0]), float(r[3]) + float(dz[1])])
 
 
 func _side(c: Dictionary, s: String, list: Array, a: float, b: float) -> void:
+	var r: Array = c.r
+	var from: int = (_p._told as Array).size()
+	_p._line(list, a, b, r[{"u0": 0, "u1": 1, "z0": 2, "z1": 3}[s]], {"u0": "r", "u1": "l", "z0": "b", "z1": "f"}[s], _doors_at(c, s))
+	var set_: Array = _kits.rooms[c.name].get("set", [])
+	for x: Array in (_p._told as Array).slice(from):
+		_units.append([0 if set_.has(x[0]) else 2, x[0], [x], [], []])
+
+
+## The stretches of that wall that have to stay free because of the doors: [[from, to], ...].
+func _doors_at(c: Dictionary, s: String) -> Array:
 	var r: Array = c.r
 	var keep: Array = []
 	for d: Array in c.doors:
@@ -312,18 +452,16 @@ func _side(c: Dictionary, s: String, list: Array, a: float, b: float) -> void:
 					"z0": keep.append([float(r[2]) - 1.3, float(r[2]) + 1.0])
 					"z1": keep.append([float(r[3]) - 1.0, float(r[3]) + 1.3])
 	keep.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	_p._line(list, a, b, r[{"u0": 0, "u1": 1, "z0": 2, "z1": 3}[s]], {"u0": "r", "u1": "l", "z0": "b", "z1": "f"}[s], keep)
+	return keep
 
 
 ## Pieces that may stand in the middle of a room that size.
-func _middle(row: Dictionary, r: Array, spare: int) -> Array:
-	if spare > 0 and _r.randf() < 0.5 or spare > 1:
-		return []
+func _middle(row: Dictionary, r: Array) -> Array:
 	return (row.get("middle", []) as Array).filter(func(p: String) -> bool: return _p._size(p).z + 2.0 < float(r[1]) - float(r[0]) and _p._size(p).x + 2.0 < float(r[2]) - float(r[3]))
 
 
 ## As many of them as fit in [u0, u1, z0, z1], with a way round each.
-func _stand(c: Dictionary, row: Dictionary, list: Array, r: Array, spare: int) -> void:
+func _stand(c: Dictionary, row: Dictionary, list: Array, r: Array) -> void:
 	const PAST := 0.85
 	var p := String(list[_r.randi() % list.size()])
 	var s: Vector3 = _p._size(p)
@@ -354,16 +492,19 @@ func _stand(c: Dictionary, row: Dictionary, list: Array, r: Array, spare: int) -
 	var dz := z0 - over * _r.randf_range(0.2, 0.8)
 	for i in cols:
 		for j in rows:
-			if spare > 0 and _r.randf() < 0.4:
-				continue
 			var u := du + i * (across + PAST) + float(round_[0]) + s.z * 0.5
 			var z := dz - along * 0.5 - j * (along + gap)
+			var from: int = (_p._told as Array).size()
 			_p._put(p, u, z, "r")
 			_p._seats(p, u, z)
+			var unit: Array = [1, p, (_p._told as Array).slice(from), [], []]
 			if p == "desk" and row.get("staffed", false) and seats.size() < 6:
-				seats.append([u + s.z * 0.5 + 0.2, z, "l"])
+				unit[3] = [u + s.z * 0.5 + 0.2, z, "l"]
+				seats.append((unit[3] as Array).duplicate())
 			elif p == "card_table":
+				unit[4] = [u, z]
 				games.append([u, z])
+			_units.append(unit)
 
 
 # --------------------------------------------------------------------------------------------------- is there a way through

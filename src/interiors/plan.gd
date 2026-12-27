@@ -101,6 +101,7 @@ var _light: Dictionary = {}        # what hangs from it, a row of data/interiors
 var _kit: Dictionary
 var _out: Dictionary
 var _look := 17
+var _told: Array = []              # every piece put down so far: [piece, u, z, faces]
 var _way: Array = []               # [u, z] from the door to the room being furnished, or [u, z, y]
 var _climb := 0.0                  # m up to the next floor, 0 = there is none
 var _inn_ := false                 # a hotel with guest rooms upstairs,
@@ -663,6 +664,7 @@ static func _size(piece: String) -> Vector3:
 ## A piece with the middle of its foot at (u, z). faces: "f" the street, "b" the back, "r" and "l" along u.
 func _put(piece: String, u: float, z: float, faces: String) -> void:
 	var row: Dictionary = _pieces[piece]
+	_told.append([piece, u, z, faces])
 	if row.has("smash") and _out.kind != "home" and _out.cases.size() >= CASES:
 		return                         # rather room to walk than one with nothing in it
 	if row.has("drum") and _out.kind == "laundry" and _out.drums.size() >= DRUMS:
@@ -919,8 +921,12 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 	var u := u0
 	var cols: Array = []
 	var deep := 0.0
+	var lead: Array = _kit.lead if _kit.get("lead") is Array else ([[_kit.lead]] if _kit.has("lead") else [])
 	while cols.size() < int(_kit.get("cols", 99)):
-		var p := String(_kit.lead) if cols.is_empty() and _kit.has("lead") else _pick(list)
+		var p := "" if cols.size() < lead.size() else _pick(list)
+		if p == "":                    # the widest of those
+			for q: String in lead[cols.size()]:
+				p = q if p == "" or _size(q).z > _size(p).z else p
 		if cols.is_empty() and _inn_:
 			p = "breakfast_table"
 		var s := _span(p)
@@ -945,6 +951,14 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 		var seats := p in ["table_small", "breakfast_table", "desk"]
 		var step := s.x + (1.7 if seats else (0.9 if p == "pool_table" else float(_kit.get("gap", 0.04))))
 		var z := -FRONT - 0.35 - (0.5 if seats else 0.0)
+		if k < lead.size() and (lead[k] as Array).size() > 1:      # where one waits: benches that look at each other
+			for q: String in lead[k]:
+				var long := _size(q).x
+				if z - long < z1:
+					continue
+				_put(q, at, z - long * 0.5, "r" if k % 2 == 0 else "l")
+				z -= long + 0.12
+			z = z1
 		while z - s.x > z1:
 			_put(p, at, z - s.x * 0.5, "r")
 			if seats:
@@ -1394,6 +1408,7 @@ func _settle(suite: Suite, name_: String, low: Dictionary, names: Array, use: St
 	var had := (_out.solids as Array).size()
 	if not hole.is_empty():
 		_out.solids.append(_over_hole(hole))
+	_out.zones = suite.zones(name_)
 	var at: Array = _out.at
 	var lost := suite.ways([minf(float(at[0]) * _m, float(at[1]) * _m), maxf(float(at[0]) * _m, float(at[1]) * _m), at[2], at[3]], Vector2(way[-1][0], way[-1][1]))
 	(_out.solids as Array).resize(had)
