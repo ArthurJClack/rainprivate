@@ -105,3 +105,7 @@ carpet (`Inn.carpet`). Which picture a row of decor.json shows hangs on the seed
 Floors: `floor` in `data/interiors/kits.json` is `["planks", color]` (boards, or `"parquet"` as a third), or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber,
 carpet, neon (arcades) or woven (cardrooms, hotel rooms), drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
 `plain.gdshader` lets neither rain nor snow in. Planks: `Merge.box` runs the grain along anything long.
+
+**A way to everything.** `suite.gd` walks through each room it furnishes (`_open`), then through the whole floor (`ways`). The squares of the two lie differently, so a gap one barely
+fits through can be open in one and shut in the other; then `refurnish` does that floor again with 0.1 m more in every gap. `tools/walk_rooms.tscn` walks through every room of a map
+with the net officers use (footing.gd) and lists what is out of reach. Run it after changing where furniture goes.

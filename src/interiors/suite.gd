@@ -22,6 +22,7 @@ var cells: Array = []              # [{r: [u0, u1, z0, z1], doors: [[side, middl
 var seats: Array = []              # [u, z, faces] of the desks somebody works at
 var games: Array = []              # [u, z] of the card tables, after `ways` also their four chairs like the desks above
 var _units: Array = []             # what `_fill` put into the room: [0 it needs that / 1 in the middle / 2 the rest, piece, [[piece, u, z, faces], ...] with its chairs, seat, game]
+var strict := false                # gaps have to be wider: see `refurnish`
 var low := ""                      # that side has windows: nothing tall there
 
 
@@ -595,7 +596,7 @@ static func _nearest(m: Dictionary, far: PackedInt32Array, x: float, z: float, r
 ## From door to door, to every desk, and to whatever can be taken in there (from number `loot` on).
 func _open(c: Dictionary, from: int, loot: int) -> bool:
 	var r: Array = c.r
-	var m := _grid(r, from, SHOULDER)
+	var m := _grid(r, from, SHOULDER + (S * 0.5 if strict else 0.0))
 	var ends: Array = []
 	for d: Array in c.doors:
 		var at: Vector2
@@ -620,12 +621,8 @@ func _open(c: Dictionary, from: int, loot: int) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------------- the ways through it
-## Once the whole floor is there: r = all of it, from = where one comes in, both as u and z. Things nobody gets to are
-## left out, and every desk gets its way: [[x, z], ...] in plan.gd's `seats_`. Returns how many rooms can't be reached.
-func ways(r: Array, from: Vector2) -> int:
-	var m := _grid(r, 0, SHOULDER)
-	var far := _flood(m, from.x * _p._m, from.y)
-	_p._out.loot = (_p._out.loot as Array).filter(func(l: Array) -> bool: return _nearest(m, far, l[0], l[2], 0.88) >= 0)
+## How many rooms have no way to any of their doors.
+func _lost(m: Dictionary, far: PackedInt32Array) -> int:
 	var lost := 0
 	for c: Dictionary in cells:
 		var got := false
@@ -633,6 +630,28 @@ func ways(r: Array, from: Vector2) -> int:
 			var at := Vector2(d[1], float((c.r as Array)[2]) - 0.45 if d[0] == "z0" else float((c.r as Array)[3]) + 0.45) if String(d[0])[0] == "z" else Vector2(float((c.r as Array)[0]) + 0.45 if d[0] == "u0" else float((c.r as Array)[1]) - 0.45, d[1])
 			got = got or _nearest(m, far, at.x * _p._m, at.y, 0.3) >= 0
 		lost += int(not got)
+	return lost
+
+
+## A room is walked through in squares of its own, the whole floor in others, so a gap one just fits through can be open in the first and shut in
+## the second. Then the floor is furnished once more, from the state `had` marks, with half a square more in every gap. The few floors
+## it happens to are the only ones that change.
+func refurnish(r: Array, from: Vector2, had: Dictionary) -> void:
+	var m := _grid(r, 0, SHOULDER)
+	if _lost(m, _flood(m, from.x * _p._m, from.y)) == 0:
+		return
+	_back_to(had)
+	strict = true
+	furnish()
+
+
+## Once the whole floor is there: r = all of it, from = where one comes in, both as u and z. Things nobody gets to are
+## left out, and every desk gets its way: [[x, z], ...] in plan.gd's `seats_`. Returns how many rooms can't be reached.
+func ways(r: Array, from: Vector2) -> int:
+	var m := _grid(r, 0, SHOULDER)
+	var far := _flood(m, from.x * _p._m, from.y)
+	_p._out.loot = (_p._out.loot as Array).filter(func(l: Array) -> bool: return _nearest(m, far, l[0], l[2], 0.88) >= 0)
+	var lost := _lost(m, far)
 	for s: Array in seats.duplicate():
 		var c := _nearest(m, far, float(s[0]) * _p._m, float(s[1]), 0.8)
 		if c < 0:

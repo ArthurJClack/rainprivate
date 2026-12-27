@@ -4,6 +4,7 @@ extends "res://tools/tests/test_base.gd"
 ## lock, the alarm, a drawer, the pawn shop, waking somebody, and a guest who sees it too. `-- only <part ...>` runs just those.
 
 const Baker := preload("res://src/bake/baker.gd")
+const WalkRooms := preload("res://tools/walk_rooms.gd")
 const Trades := preload("res://src/core/trades.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
@@ -132,6 +133,14 @@ func _plans() -> void:
 	check(third > 20, "%d go up to a third floor" % third)
 	check(bright <= 8, "%d lamps in one of those at most, a mesh takes 8" % bright)
 	check(cuts.size() > 400, "cut up in %d ways" % cuts.size())
+	# And on foot from the front door, in squares that lie differently: some of all, and those that once were shut (tools/walk_rooms.gd does all).
+	var shut: Array = []
+	for i in rooms.size():
+		if i % 45 == 0 or rooms[i].id in ["2_1_w_2", "2_2_w_2", "hollow_hill_2_4_w_7"]:
+			var out := WalkRooms.missed(rooms[i].of)
+			if not out.is_empty():
+				shut.append([rooms[i].id, out])
+	check(shut.is_empty(), "nobody has to climb over a sofa %s" % [shut.slice(0, 4)])
 	check(n >= 500 and bad.is_empty(), "%d addresses, everything in them can be reached %s" % [n, bad.slice(0, 4)])
 	var many := 0
 	var hung := 0

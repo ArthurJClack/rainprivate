@@ -372,8 +372,10 @@ func _watched() -> void:
 	var least := float(p.row.call[0]) * 0.7
 	check(p.call > least and p.call <= float(p.row.call[1]) * 1.5, "somebody calls in %.0f s" % p.call)
 	p.call = 1.5
-	await _until(func() -> bool: return _known().any(func(c: Array) -> bool: return c[0] == "break_in"), 5.0)      # word of the shop before may come in now
-	check(_known().any(func(c: Array) -> bool: return c[0] == "break_in"), "the police are told %s" % [_known()])
+	# Word of the shop before may come in just now. It is close by, so the police take both for one case.
+	var told := func() -> bool: return play.police.cases().any(func(c: Object) -> bool: return c.what in ["break_in", "burglary"] and c.at.distance_to(p.room.at) < 140.0)
+	await _until(func() -> bool: return p.call < 0.0 and told.call(), 5.0)
+	check(told.call(), "the police are told %s" % [_known()])
 	# A cheap one only has a bell.
 	var cheap: Array = vault.all.filter(func(q: Vault.Place) -> bool: return q.tier == 0 and vault.wired(q))
 	p = cheap[0]

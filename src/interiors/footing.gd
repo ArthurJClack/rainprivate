@@ -159,6 +159,6 @@ func way(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return _net.get_point_path(_net.get_closest_point(from), _net.get_closest_point(to))
 
 
-## How far that is from the closest place one can stand.
-func off(p: Vector3) -> float:
-	return INF if size == 0 else _net.get_closest_position_in_segment(p).distance_to(p)
+## The closest place to it one gets to.
+func nearest(p: Vector3) -> Vector3:
+	return Vector3.INF if size == 0 else _net.get_point_position(_net.get_closest_point(p))

@@ -1404,13 +1404,16 @@ func _behind(seed_: int, use: String, door: float, low: Dictionary) -> void:
 ## Furnishes it, finds the ways to its desks and puts it with the rest.
 func _settle(suite: Suite, name_: String, low: Dictionary, names: Array, use: String, seed_: int, lift: float, hole: Array, way: Array) -> void:
 	suite.name_them(names)
+	var bare := suite._marks()
 	suite.furnish()
+	var at: Array = _out.at
+	var all_of: Array = [minf(float(at[0]) * _m, float(at[1]) * _m), maxf(float(at[0]) * _m, float(at[1]) * _m), at[2], at[3]]
+	suite.refurnish(all_of, Vector2(way[-1][0], way[-1][1]), bare)
 	var had := (_out.solids as Array).size()
 	if not hole.is_empty():
 		_out.solids.append(_over_hole(hole))
 	_out.zones = suite.zones(name_)
-	var at: Array = _out.at
-	var lost := suite.ways([minf(float(at[0]) * _m, float(at[1]) * _m), maxf(float(at[0]) * _m, float(at[1]) * _m), at[2], at[3]], Vector2(way[-1][0], way[-1][1]))
+	var lost := suite.ways(all_of, Vector2(way[-1][0], way[-1][1]))
 	(_out.solids as Array).resize(had)
 	if lost > 0:
 		push_warning("%d rooms nobody gets to: %s of a %s, %s" % [lost, name_, low.kind, seed_])
@@ -1784,6 +1787,8 @@ func _living(left: float, right: float, back: float, door: float, cooks: bool) -
 	var wall := left if side < 0.0 else right
 	var faces := "r" if side < 0.0 else "l"
 	var z := back * 0.5 - 0.15
+	if not cooks:                      # one has to get past its end into the hall
+		z = maxf(z, back + _size("sofa").x * 0.5 + 0.95)
 	_put("sofa", wall - side * 0.45, z, faces)
 	if (right - left) > 4.6:
 		_put("coffee_table", wall - side * 1.45, z, faces)
