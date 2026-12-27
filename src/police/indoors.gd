@@ -201,6 +201,8 @@ func called(c: Book.Case) -> void:
 # ------------------------------------------------------------------------------------------------------ getting there
 ## Is there a building where they stand or where they want to go? Then this moves them, and says so.
 func lead(o: Object, c: Cmd, at: Vector3, to: Vector3, fast: bool) -> bool:
+	if police.skylights != null and police.skylights.lead(o, c, at, to, fast):
+		return true
 	var b: Body = o.body
 	if (int(police._step) + int(o.seat) * 5) % 10 == 0 or to.distance_squared_to(o.room_for) > 1.0:
 		o.room_for = to

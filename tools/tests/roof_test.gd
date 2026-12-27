@@ -16,7 +16,7 @@ func _title() -> String:
 func _parts() -> Array:
 	super._parts()
 	skies = play.skylights
-	return [["all", _all_of_them], ["out", _out_and_in], ["smash", _smash], ["looks", _looks_out], ["guest", _guest_sees]]
+	return [["all", _all_of_them], ["out", _out_and_in], ["smash", _smash], ["looks", _looks_out], ["chase", _up_after_us], ["neighbors", _neighbors], ["guest", _guest_sees]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -160,6 +160,61 @@ func _looks_out() -> void:
 	await _wait(0.4)
 	o.sky = r
 	check(not skies.arrived(o, c, x.in), "nobody there: they don't")
+
+
+## Seen going in, up to the attic and out: the first officer comes after us all the way, and gets down again when it is over.
+func _up_after_us() -> void:
+	var r := await _house_with("side")
+	var x: Dictionary = skies.rows[r]
+	skies._turn(r, "open")
+	play.doors.picked(r.leaf)
+	me.put(x.out)
+	await _until(func() -> bool: return play.players._stands(me), 8.0)
+	await _wait(0.4)
+	var u := _patrol(r)
+	check(u != null, "two officers in front of the house")
+	if u == null:
+		return
+	var o: Object = u.crew[0]
+	u.case.last = me.at()
+	u.case.den = ""
+	await _until(func() -> bool:
+		if o.body == null:
+			return true
+		u.case.level = 1
+		return skies.roof_at(o.body.at()) == r, 75.0)
+	check(o.body != null and skies.roof_at(o.body.at()) == r, "the first one gets out onto the roof: %s, %s" % [r.spot_of(o.body.at()).snappedf(0.1) if o.body != null else "-", _trace(u, r)])
+	if o.body == null or skies.roof_at(o.body.at()) != r:
+		_dismiss(u)
+		return
+	check(o.body.health > 99.0 and not skies.roof_at(u.crew[1].body.at()) == r, "the other one stays below")
+	var lip := r.spot([float(r.row.size[0]) * 0.5 - 0.15, r.spot_of(x.out).y + 0.3, r.spot_of(x.out).z])      # we at the very end of it
+	me.put(lip)
+	await _wait(3.0)
+	check(o.body != null and skies.roof_at(o.body.at()) == r and o.body.at().distance_to(lip) < 2.5, "comes close, but not over the edge: %s, we %s" % [r.spot_of(o.body.at()).snappedf(0.1), r.spot_of(me.at()).snappedf(0.1)])
+	me.put(r.spot([float(r.of.door), 0.1, 40.0]))
+	for c: Object in play.police.cases():
+		play.police._end(c, false)
+	await _until(func() -> bool: return o.body == null or skies.roof_at(o.body.at()) == null, 25.0)
+	check(o.body == null or r.holds(o.body.at()) or o.body.at().y < float(x.in.y) - 2.0 and o.body.health > 99.0, "back in through the window: %s" % (r.spot_of(o.body.at()).snappedf(0.1) if o.body != null else "gone"))
+	_dismiss(u)
+
+
+func _neighbors() -> void:
+	var r := await _house_with("side")
+	var x: Dictionary = skies.rows[r]
+	var got: Array = []
+	var hear := func(what: String, _by: int, _at: Vector3, _c: int, _l: float) -> void: got.append(what)
+	play.minds.done.connect(hear)
+	for hour: float in [13.0, 23.0]:
+		_hour(hour)
+		me.put(x.out)
+		await _until(func() -> bool: return play.players._stands(me), 8.0)
+		await _wait(8.5)
+		if hour == 13.0:
+			check(not got.has("on_roof"), "by day one could be the roofer")
+	check(got.count("on_roof") == 1, "at night one isn't: %s" % [got])
+	play.minds.done.disconnect(hear)
 
 
 # ------------------------------------------------------------------------------------------------------------------ guest

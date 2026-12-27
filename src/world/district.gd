@@ -397,6 +397,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			skylights.setup(interiors, players)
 			skylights.burglary = burglary
 			skylights.police = police
+			skylights.minds = minds
 			police.skylights = skylights
 			to.add_child(skylights)
 			board = Board.new()

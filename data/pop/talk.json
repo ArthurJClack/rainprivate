@@ -4,7 +4,7 @@
 	"calm": {"base": 0.16, "trait": 0.42, "like": 0.2, "near": 7.0, "gun": 0.22, "masked": 0.08, "struck": 0.1, "early": [1.5, 0.15], "hot": 0.24, "fades": 0.03,
 		"need": {"anger": 0.3, "fists": 0.62, "gun": 0.8, "chase": 0.5}, "fear": 0.45},
 	"provoke": {"taunt": 0.42, "provoke": 0.8, "taunt_s": 90.0},
-	"officer": {"taunt": 3, "provoke": 2, "s": 60.0, "soft": ["long_gun", "gun_out", "disorder", "fight", "brawl", "trespass", "self_defense"]},
+	"officer": {"taunt": 3, "provoke": 2, "s": 60.0, "soft": ["long_gun", "gun_out", "disorder", "fight", "brawl", "trespass", "on_roof", "self_defense"]},
 	"carry": {"worry": {"hip": 0.25, "back": 1.0, "hand": 1.6}, "calls": {"Stadium District": 3.0, "The Waterfront": 4.0, "Tech Campus": 2.5, "Hollow Hill": 3.0, "Old Mill": 5.0, "Lakeshore": 2.5, "Northgate": 5.0, "Container Port": 8.0, "Greenvale": 9.0, "any": 4.0}, "forgets": 0.02, "again": 150.0,
 		"avoid": 0.62, "near": 15.0, "looks": 32.0, "grace": 40.0},
 	"checks": {"long_gun": {"fine": 0, "takes": true, "line": "check_gun"}, "gun_out": {"fine": 60, "line": "check_gun"}, "disorder": {"fine": 90, "line": "check_ticket"}, "brawl": {"fine": 140, "line": "check_ticket"},

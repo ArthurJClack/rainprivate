@@ -129,11 +129,14 @@ fits through can be open in one and shut in the other; then `refurnish` does tha
 with the net officers use (footing.gd) and lists what is out of reach. Run it after changing where furniture goes.
 
 ## Out onto the roof
-`src/crime/skylights.gd`, drawn by src/view/skylight_view.gd, test `roof` (`-- only all out smash looks guest`), pictures `skylight.tscn -- side barn`.
+`src/crime/skylights.gd`, drawn by src/view/skylight_view.gd, test `roof` (`-- only all out smash looks chase neighbors guest`), pictures `skylight.tscn -- side barn`.
 - Nearly every attic under a slope has a roof window, on the side away from the street where the roof runs that way. USE under it climbs out,
   USE beside it climbs back in. In a crouch one shuts it on the way.
 - Where it is follows from the shape of the roof, the rafters, and the furniture (`of_room`): nothing is baked, sent or saved but `open`,
   until nobody is near any more.
 - From outside a shut one has to be smashed: as loud as a pane, and a break-in where somebody sees it.
 - `Room.holds()` knows the slope: whoever stands on the roof is outside, for officers, people and the camera.
-- Officers upstairs look out of one that stands open, and now and then of one that is shut. They see whoever is on that roof, but don't climb after them.
+- Officers upstairs look out of one that stands open, and now and then of one that is shut. Where they know that somebody is on that roof, the
+  first of two goes up through the house and climbs out after them (`Skylights.lead`), keeps `EDGE` m from the edge, and takes the same way back.
+  The other one stays in the street.
+- At night, or with a gun in one's hands, neighbors who see somebody up there call it in (deed `on_roof`). By day one could be the roofer.

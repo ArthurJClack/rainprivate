@@ -200,6 +200,8 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 			return
 		police.hold(self, t, DT)
 		return
+	if police.skylights != null and police.skylights.lead(self, c, at, them, true):
+		return
 	if room != null and d > 1.8 and sees != 0:
 		_walk_to(c, at, them, true)
 	elif clear and d < 14.0 and absf(them.y - at.y) < 1.5:

@@ -13,6 +13,7 @@ const Rooms := preload("res://src/crime/rooms.gd")
 const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Loft := preload("res://src/interiors/loft.gd")
+const Cmd := preload("res://src/actors/cmd.gd")
 const Hideouts := preload("res://src/crime/hideouts.gd")
 const HEIGHT := 1.55               # m over the floor the middle of the window is
 const LONG := 0.95                 # m along the slope, and across it
@@ -24,13 +25,18 @@ const SMASH := 1.5                 # how loud that is: a pane, src/interiors/bur
 const LOOKS := 0.3                 # how likely an officer opens one that is shut
 const SEES := 18.0                 # m along the roof
 const CLIMB := 1.25                # s
+const EDGE := 0.7                  # m from the end of a roof officers stay
+const NOTICE := 6.0                # s up there until a neighbor who looks thinks something of it
+const AGAIN := 25.0                # s until the next one may
 
 signal changed(r: Rooms.Room, how: String)      # every machine: open, shut or smash
 
 var inside: Interiors
 var players: Players
 var burglary: Node = null
+var minds: Node = null
 var police: Node = null            # host: src/police/police.gd
+var _up: Dictionary = {}           # peer -> s on a roof
 var rows: Dictionary = {}          # room -> {in, mid, over, out: in the world, tilt: rad, skin: m through the roof, yaw: of its lower edge, open}
 
 
@@ -46,9 +52,13 @@ func _ready() -> void:
 	inside.went.connect(func(r: Rooms.Room) -> void: rows.erase(r))
 	for r: Rooms.Room in inside.live:
 		_came(r)
+	if Net.is_host():
+		Clock.tick.connect(_tick)
 
 
 func _exit_tree() -> void:
+	if Clock.tick.is_connected(_tick):
+		Clock.tick.disconnect(_tick)
 	Net.calls.off(&"skylight")
 	players.spots.skies = null
 
@@ -198,6 +208,77 @@ func next(o: Object, c: Object, r: Rooms.Room, at: Vector3) -> Vector3:
 	o.sky = r
 	o.face = rows[r].mid
 	return rows[r].in
+
+
+## The house on whose roof that is, null = none with a window in it.
+func roof_at(p: Vector3) -> Rooms.Room:
+	for r: Rooms.Room in rows:
+		var x: Dictionary = rows[r]
+		if absf(x.mid.x - p.x) > 20.0 or absf(x.mid.z - p.z) > 20.0 or p.y < float(x.mid.y) - 2.0 or p.y > float(x.mid.y) + 5.0:
+			continue
+		var l := r.spot_of(p)
+		if absf(l.x) < float(r.row.size[0]) * 0.5 + 0.4 and l.z < 0.4 and l.z > -float(r.of.deep) - 0.6 and r.over_roof(l):
+			return r
+	return null
+
+
+## Up onto a roof or down from one: is that part of the way? Then this moves them, and says so. The first of two goes up through the
+## house, the other stays in the street.
+func lead(o: Object, c: Cmd, at: Vector3, to: Vector3, fast: bool) -> bool:
+	if rows.is_empty():
+		return false
+	var here := roof_at(at)
+	var there := roof_at(to)
+	var b: Body = o.body
+	if here == null and there == null or b.mode != Body.Mode.GROUND:
+		return false
+	c.stance = Body.Stance.STAND
+	if here == there:
+		_along(c, here, at, to)
+		return true
+	var x: Dictionary = rows[here if here != null else there]
+	var from: Vector3 = x.out if here != null else x.in
+	if here == null and not there.holds(at) and (int(o.seat) > 0 and not bool(o.unit.crew[0].dead) or not police.rooms.by_id.has(there.id)):
+		return false
+	var one := near(at)
+	if not one.is_empty() and bool(one.out) == (here == null) and one.room == (here if here != null else there):
+		if (int(police._step) / 8) % 2 == 0:
+			c.buttons |= Cmd.B.USE
+	elif here != null:
+		_along(c, here, at, from)
+	else:
+		return police.rooms.lead(o, c, at, from, fast)
+	return true
+
+
+## Over the shingles, never closer to an edge than one likes to be.
+func _along(c: Cmd, r: Rooms.Room, at: Vector3, to: Vector3) -> void:
+	var l := r.spot_of(to)
+	var half := float(r.row.size[0]) * 0.5 - EDGE
+	var on := r.spot([clampf(l.x, -half, half), l.y, clampf(l.z, EDGE - float(r.of.deep), -EDGE)])
+	var way := (on - at) * Vector3(1, 0, 1)
+	if way.length() < 0.15:
+		return
+	c.yaw = lerp_angle(c.yaw, atan2(-way.x, -way.z), 0.3)
+	c.aim_yaw = c.yaw
+	var dir := way.normalized()
+	c.move = Vector2(dir.dot(Vector3(cos(c.yaw), 0.0, -sin(c.yaw))), dir.dot(Vector3(-sin(c.yaw), 0.0, -cos(c.yaw)))) * 0.8
+
+
+## Once a second: at night somebody on a roof is no roofer.
+func _tick(_dt: float) -> void:
+	if Clock.tick_count % Clock.TICK_HZ != 0 or minds == null:
+		return
+	var h := Clock.hour()
+	for peer: int in players.bodies:
+		var b: Body = players.bodies[peer]
+		if roof_at(b.at()) == null or h >= 7 and h < 20 and not b.arms.armed():
+			_up.erase(peer)
+			continue
+		_up[peer] = float(_up.get(peer, 0.0)) + 1.0
+		if float(_up[peer]) >= NOTICE:
+			_up[peer] = NOTICE - AGAIN
+			minds.deed("on_roof", Players.id_of(peer), b.at())
 
 
 ## o has got to where they wanted to: if that was under the window, they look out. True: they saw somebody.
