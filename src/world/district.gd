@@ -20,6 +20,7 @@ const Stashes := preload("res://src/items/stashes.gd")
 const Scrap := preload("res://src/vehicles/scrap.gd")
 const Docks := preload("res://src/world/docks.gd")
 const Sewers := preload("res://src/world/sewers.gd")
+const Outfall := preload("res://src/world/outfall.gd")
 const Moored := preload("res://src/world/moored.gd")
 const Boats := preload("res://src/world/boats.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
@@ -83,7 +84,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "counting", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "races", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "counting", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "outfall", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "races", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -102,6 +103,7 @@ var liquids: Liquids = null        # what is spilled, and what burns
 var doors: Doors = null            # null: none on this map
 var docks := Docks.new()
 var sewers := Sewers.new()
+var outfall := Outfall.new()
 var moored := Moored.new()         # boats at the piers
 var boats := Boats.new()           # the water taxis
 var bridges := Drawbridge.new()
@@ -214,7 +216,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	docks.setup(world, players.spots.data.get("docks", []))
 	to.add_child(docks)
 	sewers.setup(world, players.spots.data.get("sewers", []))
+	sewers.weather = weather
 	to.add_child(sewers)
+	outfall.setup(world, sewers.list)
+	to.add_child(outfall)
 	players.entered.connect(func(peer: int) -> void: (players.bodies[peer] as Players.Body).drain = sewers)
 	for b: Players.Body in players.bodies.values():
 		b.drain = sewers

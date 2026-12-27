@@ -465,7 +465,7 @@ func _lie() -> void:
 	var on := Tumble.carried(self)
 	if (is_on_floor() or wet) and not on:
 		var flat := Vector3(velocity.x, 0.0, velocity.z)
-		var shove: Vector3 = drain.call(&"push", at()) if drain != null and not wet else Vector3.ZERO
+		var shove: Vector3 = drain.call(&"push", at(), velocity) if drain != null and not wet else Vector3.ZERO
 		if shove != Vector3.ZERO:
 			flat = flat.move_toward(shove, 6.0 * DT)
 		else:
@@ -583,7 +583,7 @@ func _on_foot(c: Cmd, wish: Vector3, pressed: int) -> bool:
 	elif holds != 0 and loose != null:
 		top *= clampf(1.05 - float(loose.call(&"weight", holds)) * 0.018, 0.6, 1.0)
 	top *= 1.0 - minf(laden, 20.0) * 0.009
-	var shove: Vector3 = drain.call(&"push", at()) if drain != null and mode == Mode.GROUND else Vector3.ZERO
+	var shove: Vector3 = drain.call(&"push", at(), velocity) if drain != null and mode == Mode.GROUND else Vector3.ZERO
 	if shove != Vector3.ZERO:
 		top *= 0.8                     # wading
 	var want := wish * top

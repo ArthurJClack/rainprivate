@@ -4,6 +4,11 @@ extends Node3D
 
 const Origin := preload("res://src/world/origin.gd")
 const Sewers := preload("res://src/world/sewers.gd")
+const Outfall := preload("res://src/world/outfall.gd")
+const Sea := preload("res://src/world/sea.gd")
+const Docks := preload("res://src/world/docks.gd")
+const SeaView := preload("res://src/view/sea_view.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Players := preload("res://src/actors/players.gd")
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Body := preload("res://src/actors/body.gd")
@@ -38,9 +43,11 @@ class Rat:
 var world: Origin
 var sewers: Sewers
 var players: Players
+var outfall: Outfall
 var under := 0.0                   # 0 up in the street .. 1 down there: the sky dims with it (play.gd)
 var _mat := ShaderMaterial.new()
 var _wet := ShaderMaterial.new()
+var _fall := ShaderMaterial.new()   # the same where it drops into the sea
 var _glow := StandardMaterial3D.new()
 var _dead := StandardMaterial3D.new()
 var _day := StandardMaterial3D.new()
@@ -55,12 +62,16 @@ var _drip: AudioStreamPlayer3D
 var _clang: AudioStreamPlayer3D
 var _wait := 0.0
 var _look := 0.0
-var _row := -1
+var _row := -1                     # the one we are in, or whose opening we look into from the water
+var _in := false
+var _falls: Dictionary = {}        # row -> {fall, drops, lamp}
+var _floats: Array = []            # [Outfall.Float, deck view, gangway view]
 
 
 func _ready() -> void:
 	_mat.shader = STONE
 	_wet.shader = WATER
+	_fall.shader = WATER
 	for m: StandardMaterial3D in [_glow, _dead, _day]:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_glow.albedo_color = Color(1.0, 0.78, 0.46)
@@ -89,8 +100,11 @@ func _ready() -> void:
 	_clang = _speaker(Locks._wav(0.9, func(t: float, d: RandomNumberGenerator) -> float:
 		var ring := sin(t * TAU * 311.0) * 0.4 + sin(t * TAU * 742.0) * 0.3 + sin(t * TAU * 1263.0) * 0.2
 		return (d.randf() - 0.5) * 0.7 * exp(-t * 14.0) * (0.4 + 0.6 * sin(t * 90.0) ** 2) + (ring * exp(-(t - 0.3) * 9.0) if t > 0.3 else 0.0)), 4.0, 45.0)
+	for f in outfall.list if outfall != null else []:
+		_floats.append(_float_of(f))
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
+		_stand_falls()
 		for k: Vector2i in _shown:
 			_stand(k)
 		for k: Vector2i in _covers:
@@ -136,13 +150,22 @@ func update(delta: float, w: Weather, cam: Camera3D) -> void:
 		var l := sewers.lid(eye, 0.75)
 		if not l.is_empty() and eye.y < float(sewers.list[l[0]].street) + 0.05 and eye.y > float(sewers.list[l[0]].y):
 			_row = int(l[0])
-	under = 1.0 if _row >= 0 else 0.0
+	_in = _row >= 0
+	under = 1.0 if _in else 0.0
+	if not _in:
+		_row = _before(eye)
+	elif sewers.list[_row].has("mouth"):      # daylight reaches a few meters in
+		under = snappedf(smoothstep(1.0, 26.0, float(sewers.list[_row].mouth.z) - eye.z), 0.02)
+	for f: Array in _floats:
+		(f[1] as Node3D).transform = (f[0] as Outfall.Float).deck.get_global_transform_interpolated()
+		(f[2] as Node3D).transform = (f[0] as Outfall.Float).gangway.get_global_transform_interpolated()
 	_look -= delta
 	if _look <= 0.0:
 		_look = 0.2
 		_pieces(eye)
 		_near_covers(eye)
 		_shine(eye, w)
+		_near_falls(eye, w)
 	_finish()
 	_open(delta)
 	if _row < 0:
@@ -153,12 +176,17 @@ func update(delta: float, w: Weather, cam: Camera3D) -> void:
 	var deep := Sewers.depth()
 	var wild := smoothstep(0.08, Sewers.LOW, deep)
 	_mat.set_shader_parameter("water", deep - Sewers.LOW)
-	_wet.set_shader_parameter("fast", lerpf(0.35, 1.7, wild))
-	_wet.set_shader_parameter("murk", wild)
+	for m: ShaderMaterial in [_wet, _fall]:
+		m.set_shader_parameter("fast", lerpf(0.35, 1.7, wild) * (2.2 if m == _fall else 1.0))
+		m.set_shader_parameter("murk", wild)
+	_fall.set_shader_parameter("sea", Sea.level - 0.04)
 	for k: Vector2i in _shown:
 		(_shown[k].get_meta(&"water") as Node3D).position.y = deep - Sewers.LOW
 	_run.position = world.from_world(float(r.x), float(r.y) - 0.2, clampf(eye.z, Sewers.z0(r), Sewers.z1(r)))
 	_run.volume_db = lerpf(-17.0, -4.0, wild)
+	if r.has("mouth") and float(r.mouth.z) - eye.z < 25.0:      # where it falls into the sea one hears it best
+		_run.position = world.from_world(float(r.x), lerpf(Sea.level, float(r.y), 0.3), float(r.mouth.z) + Outfall.OUT)
+		_run.volume_db = lerpf(-9.0, 3.0, wild)
 	_run.pitch_scale = lerpf(1.25, 0.8, wild)
 	if not _run.playing:
 		_run.play()
@@ -172,13 +200,168 @@ func update(delta: float, w: Weather, cam: Camera3D) -> void:
 	_scurry(delta, r, eye)
 
 
+# ------------------------------------------------------------------------------------------------- the opening at the shore
+## The row whose opening somebody out there can see into.
+func _before(eye: Vector3) -> int:
+	for i in sewers.list.size():
+		var r: Dictionary = sewers.list[i]
+		if r.has("mouth") and eye.z > float(r.mouth.z) - 0.5 and Vector2(eye.x - float(r.x), eye.z - float(r.mouth.z)).length() < 70.0:
+			return i
+	return -1
+
+
+func _float_of(f: Outfall.Float) -> Array:
+	var deck := Node3D.new()
+	var s := Vector3(Outfall.FLOAT.size.x, Outfall.DEEP, Outfall.FLOAT.size.y)
+	var mid := Vector3(0, -Outfall.DEEP * 0.5, 0)
+	SeaView._box(deck, "planks", Vector3(s.x, 0.09, s.z), mid + Vector3.UP * (s.y * 0.5 - 0.045), Color(1.0, 0.9, 0.78))
+	SeaView._box(deck, "concrete", s - Vector3(0.12, 0.1, 0.12), mid - Vector3.UP * 0.05, Color(0.5, 0.5, 0.47))
+	SeaView._edge(deck, s, mid, [[s, mid]])
+	var way := Node3D.new()
+	var many := maxi(roundi(Outfall.GANGWAY / 1.55), 1)
+	for i in many:
+		var part := Kit.node("fishing", "gangway", 1 if i == 1 else 0, {}, true, Vector2(12, 34), 170.0)
+		part.position.x = (i + 0.5) * Outfall.GANGWAY / many
+		part.scale = Vector3(Outfall.GANGWAY / many / 1.55, 1.0, 1.3 / 1.5)
+		way.add_child(part)
+	var foot := Kit.node("fishing", "gangway_foot", 0, {}, true, Vector2(8, 20), 60.0)
+	foot.position.x = Outfall.GANGWAY
+	foot.scale.z = 1.3 / 1.5
+	way.add_child(foot)
+	world.add_child(deck)
+	world.add_child(way)
+	return [f, deck, way]
+
+
+## What runs out: over the edge in a bow, further out the more there is, and a lamp over the opening after dark.
+func _near_falls(eye: Vector3, w: Weather) -> void:
+	for i in sewers.list.size():
+		var r: Dictionary = sewers.list[i]
+		if not r.has("mouth"):
+			continue
+		var close := Vector2(eye.x - float(r.x), eye.z - float(r.mouth.z)).length() < 110.0
+		if close and not _falls.has(i):
+			var fall := MeshInstance3D.new()
+			fall.mesh = _bow()
+			fall.material_override = _fall
+			fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var drops := CPUParticles3D.new()
+			drops.amount = 70
+			drops.lifetime = 0.55
+			drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			drops.direction = Vector3.UP
+			drops.spread = 38.0
+			drops.initial_velocity_min = 0.7
+			drops.initial_velocity_max = 2.4
+			drops.scale_amount_min = 0.4
+			drops.local_coords = true
+			var ball := QuadMesh.new()
+			ball.size = Vector2(0.11, 0.11)
+			var foam := StandardMaterial3D.new()
+			foam.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			foam.albedo_color = Color(0.62, 0.64, 0.6, 0.75)
+			foam.albedo_texture = _dot()
+			foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			foam.roughness = 0.5
+			ball.material = foam
+			drops.mesh = ball
+			drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var ring := MeshInstance3D.new()      # and the foam that swims around it
+			ring.mesh = PlaneMesh.new()
+			(ring.mesh as PlaneMesh).size = Vector2(2.6, 2.6)
+			var white := foam.duplicate() as StandardMaterial3D
+			white.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+			white.albedo_color = Color(0.55, 0.58, 0.55, 0.6)
+			ring.material_override = white
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			drops.add_child(ring)
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.76, 0.46)
+			lamp.omni_range = 11.0
+			lamp.distance_fade_enabled = true
+			lamp.distance_fade_begin = 70.0
+			lamp.distance_fade_length = 30.0
+			var glass := MeshInstance3D.new()
+			glass.mesh = BoxMesh.new()
+			(glass.mesh as BoxMesh).size = Vector3(0.24, 0.13, 0.12)
+			glass.material_override = _dead
+			for n: Node3D in [fall, drops, lamp, glass]:
+				add_child(n)
+			_falls[i] = {"fall": fall, "drops": drops, "lamp": lamp, "glass": glass}
+			_stand_falls()
+		elif not close and _falls.has(i):
+			for n: Node3D in (_falls[i] as Dictionary).values():
+				n.queue_free()
+			_falls.erase(i)
+		if not _falls.has(i):
+			continue
+		var f: Dictionary = _falls[i]
+		var deep := Sewers.depth()
+		var wild := smoothstep(0.08, Sewers.LOW, deep)
+		var lip := float(r.y) - Sewers.LOW
+		(f.fall as Node3D).scale = Vector3(lerpf(0.55, 1.0, wild), 1.0, lerpf(0.5, 2.1, wild))
+		(f.fall as Node3D).position.y = lip + deep * 0.8
+		var drops: CPUParticles3D = f.drops
+		drops.position.y = Sea.level + 0.05
+		drops.position.z = world.from_world(0, 0, float(r.mouth.z) + Outfall.OUT + 0.12).z + sqrt(maxf(lip - Sea.level, 0.0) * 2.0 / 9.8) * lerpf(0.5, 2.1, wild)
+		drops.emission_box_extents = Vector3(lerpf(0.3, 0.62, wild), 0.02, lerpf(0.1, 0.3, wild))
+		drops.scale_amount_max = lerpf(0.7, 1.8, wild)
+		var on := smoothstep(0.35, 0.2, w.bright)
+		(f.lamp as OmniLight3D).light_energy = 1.7 * on
+		(f.lamp as OmniLight3D).visible = on > 0.0
+		(f.glass as MeshInstance3D).material_override = _glow if on > 0.0 else _dead
+
+
+func _stand_falls() -> void:
+	for i: int in _falls:
+		var r: Dictionary = sewers.list[i]
+		var f: Dictionary = _falls[i]
+		var z := float(r.mouth.z)
+		(f.fall as Node3D).position = world.from_world(float(r.x), float(r.y) - Sewers.LOW, z + Outfall.OUT + 0.1)
+		(f.drops as Node3D).position = world.from_world(float(r.x), Sea.level, z + Outfall.OUT + 1.0)
+		(f.lamp as Node3D).position = world.from_world(float(r.x), float(r.y) + Sewers.HIGH + 0.62, z + 0.55)
+		(f.glass as Node3D).position = world.from_world(float(r.x), float(r.y) + Sewers.HIGH + 0.62, z + 0.1)
+
+
+## A soft round spot.
+static func _dot() -> GradientTexture2D:
+	var t := GradientTexture2D.new()
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = Gradient.new()
+	t.gradient.set_color(0, Color(1, 1, 1, 1))
+	t.gradient.set_color(1, Color(1, 1, 1, 0))
+	return t
+
+
+## Water that leaves an edge at 1 m/s and falls 7 m: it runs along +z, UV like the water in the tunnel.
+static func _bow() -> ArrayMesh:
+	var m := Merge.new()
+	const N := 16
+	var along := 0.0
+	var a := Vector3.ZERO
+	for i in N:
+		var t := sqrt(14.0 / 9.8) * (i + 1) / N
+		var b := Vector3(0, -4.9 * t * t, t)
+		var on := along + a.distance_to(b) * 0.35      # it stretches as it falls
+		var x := Sewers.GUTTER
+		m.quad(&"water", P, [a + Vector3(-x, 0, 0), a + Vector3(x, 0, 0), b + Vector3(x, 0, 0), b + Vector3(-x, 0, 0)],
+			[Vector2(-x, along), Vector2(x, along), Vector2(x, on), Vector2(-x, on)], Color.WHITE)
+		a = b
+		along = on
+	return _mesh_of(m)
+
+
 # ---------------------------------------------------------------------------------------------------------------- covers
 func _near_covers(eye: Vector3) -> void:
 	for i in sewers.list.size():
 		var r: Dictionary = sewers.list[i]
 		for k in (r.lids as Array).size():
 			var key := Vector2i(i, k)
-			var close := Sewers.hole(r, k).distance_squared_to(eye) < 75.0 * 75.0 and _row < 0 or Sewers.hole(r, k).distance_squared_to(eye) < 100.0 and _row >= 0
+			var close := Sewers.hole(r, k).distance_squared_to(eye) < 75.0 * 75.0 and not _in or Sewers.hole(r, k).distance_squared_to(eye) < 100.0 and _in
 			if close and not _covers.has(key):
 				var n := Node3D.new()
 				var lid := MeshInstance3D.new()
@@ -326,6 +509,8 @@ func _stand(k: Vector2i) -> void:
 ## Stenciled on the walls of a chamber: what lies over it. At a ladder: up.
 static func _names(n: Node3D, r: Dictionary, piece: int) -> void:
 	var a := Sewers.z0(r) + piece * Sewers.PIECE
+	if r.has("mouth") and float(r.mouth.z) - a <= Sewers.PIECE:      # beside the opening, for whoever comes by boat
+		_word(n, String(r.name).to_upper(), Vector3(-3.3, 1.75, float(r.mouth.z) - a + 0.02), 0.0, 90)
 	for s: Array in r.stops:
 		var z := float(s[0]) - a
 		if z < 0.0 or z >= Sewers.PIECE or s[1] == "":
@@ -365,7 +550,7 @@ static func _word(n: Node3D, text: String, at: Vector3, yaw: float, size: int) -
 static func make(r: Dictionary, piece: int) -> Array:
 	var m := Merge.new()
 	var a := Sewers.z0(r) + piece * Sewers.PIECE
-	var end := minf(a + Sewers.PIECE, Sewers.z1(r))
+	var end := minf(a + Sewers.PIECE, Sewers.z1(r) - (0.58 if r.has("mouth") else 0.0))      # the wall at the shore is baked
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([int(float(r.x) * 10.0), piece, "sewer"])
 	# Cut where a chamber or a shaft begins or ends, and every 4 m for the lamps.
@@ -412,6 +597,8 @@ static func make(r: Dictionary, piece: int) -> Array:
 	for k in range(first, floori((end - 0.01 - Sewers.z0(r)) / Sewers.LAMPS) + 1):
 		var at := Sewers.lamp(r, k)
 		_lamp(m, Vector3(at.x - float(r.x), at.y - float(r.y), at.z - a), Sewers.burns(r, k))
+	if r.has("mouth") and end < a + Sewers.PIECE:
+		end = float(r.mouth.z) + Outfall.OUT + 0.1
 	m.quad(&"water", P, [Vector3(-Sewers.GUTTER, 0, 0), Vector3(Sewers.GUTTER, 0, 0), Vector3(Sewers.GUTTER, 0, end - a), Vector3(-Sewers.GUTTER, 0, end - a)],
 		[Vector2(-Sewers.GUTTER, a), Vector2(Sewers.GUTTER, a), Vector2(Sewers.GUTTER, end), Vector2(-Sewers.GUTTER, end)], Color.WHITE)
 	return m.commit()
@@ -524,7 +711,7 @@ static func _chamber(m: Merge, r: Dictionary, s: Array, a: float, end: float, di
 	var z := float(s[0]) - a
 	for k: float in [-1.0, 1.0]:
 		if z + k * Sewers.STUB >= -0.001 and z + k * Sewers.STUB < end - a + 0.001:
-			_across(m, z + k * (Sewers.STUB - 0.004), k < 0.0 and s == r.stops[0] or k > 0.0 and s == r.stops[-1])
+			_across(m, z + k * (Sewers.STUB - 0.004), k < 0.0 and s == r.stops[0] or k > 0.0 and s == r.stops[-1] and not r.has("mouth"))
 	if z < 0.0 or z >= end - a:
 		return
 	for side: float in [-1.0, 1.0]:

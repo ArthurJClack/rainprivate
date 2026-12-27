@@ -3,13 +3,21 @@ render_mode cull_disabled;
 // The water in a storm drain. UV = m across, m along; it runs toward +y. `fast`: m/s.
 #include "res://src/render/noise.gdshaderinc"
 uniform float fast = 0.5;
+uniform float sea = -999.0;         // m: nothing is seen of it under that, where it falls into the sea
 uniform float murk = 0.0;           // 0 a trickle .. 1 brown after hours of rain
 
 float waves(vec2 p, float t) {
 	return vnoise(vec2(p.x * 7.0, (p.y - t) * 2.6)) * 0.55 + vnoise(vec2(p.x * 17.0 + 4.0, (p.y - t * 1.35) * 7.0)) * 0.3 + vnoise(vec2(p.x * 5.0 - 9.0, (p.y - t * 0.7) * 1.1)) * 0.4;
 }
 
+varying float high;
+
+void vertex() {
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+
 void fragment() {
+	if (high < sea) { discard; }
 	float t = TIME * fast;
 	float d = length(VERTEX);
 	vec2 p = UV;

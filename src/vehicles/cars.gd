@@ -19,6 +19,7 @@ const Car := preload("res://src/vehicles/car/car.gd")
 const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
 const Boat := preload("res://src/vehicles/boat/boat.gd")
+const Outfall := preload("res://src/world/outfall.gd")
 const Berths := preload("res://src/vehicles/boat/berths.gd")
 const Boats := preload("res://src/world/boats.gd")
 const Decks := preload("res://src/vehicles/boat/decks.gd")
@@ -1545,7 +1546,7 @@ static func astride(xf: Transform3D, model: String, seat: int, w: float) -> Dict
 func other_side(r: Row, seat: int) -> bool:
 	if not Models.boat(r.model) or r.vel.length() > 1.5 or Decks.has(r.model):
 		return false
-	var docks: Array = players.spots.data.get("docks", [])
+	var docks: Array = players.spots.data.get("docks", []) + Outfall.docks(players.spots.data.get("sewers", []))
 	var out: Vector3 = (Models.seats(r.model)[seat] as Dictionary).out
 	return not Berths.beside(docks, r.xf() * out, 0.5) and Berths.beside(docks, r.xf() * (out * Vector3(-1, 1, 1)), 0.5)
 

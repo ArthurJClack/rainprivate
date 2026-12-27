@@ -58,4 +58,20 @@ Lights in the street don't shine through it: what is down there is on `Lamplight
 
 The walls are always there: a few hundred long boxes per map, no streaming.
 
-**Not yet**: drains under sloping streets, an opening at the shore.
+## Where one comes out over the water
+A drain whose last crossing lies close to the sea goes on to it: in Port Halloway the one under Bleacher Street, into the ship canal below
+Spokes Bridge. Its row has `mouth` = `{z: the face of the wall, top: m, the ground behind it}`, and `Sewers.z1` reaches that far.
+- **Which**: `find` in `src/bake/outfall_bake.gd`. The street points at the water (+z, where the drain runs to) at most 120 m off, the walkways lie 2.3 to
+  4.6 m over the sea, nothing is built in between, no pier stands before it. Any map: a street that fits gets one, whatever `SHARE` says.
+- **What is there**: `build` in the same file, all boxes: a wall around the opening, green up to where the tide goes, a ledge with the channel through it,
+  stairs up to the street on one side, a lid over the pit the tunnel lies in. A pillar of a bridge that stood before the opening
+  makes room for two thin ones in the wall.
+- **The float** on the other side: `src/world/outfall.gd`, a gangway and 10 m of deck that go with the tide. Boats are boarded from it like from any dock
+  (`Outfall.docks(rows)`). Cases and bags can be carried all the way, there is no ladder.
+- **Looks** in `sewer_view.gd`: the tunnel is drawn from out there too (`_before`), daylight fades in over the last 26 m, what runs in the channel falls into the
+  sea in a bow that reaches further the more it rains, a lamp over the opening after dark.
+- After hours of rain the water carries one out over the edge.
+- Officers know it: `Drains._by_mouth` takes the stairs where that is shorter than a manhole, both ways, and the second one waits on top of them.
+- `sewers.outside(p)`: who stands on the stairs, the ledge or the float. Test `outfall` (parts `stairs tides boat flood light in_after out_after`), pictures `outfall.tscn`.
+
+**Not yet**: drains under sloping streets.

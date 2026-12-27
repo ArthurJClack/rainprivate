@@ -4,6 +4,7 @@ extends Node
 ## How high the water runs follows from how wet the streets are. Looks: src/view/sewer_view.gd. docs/systems/sewers.md
 
 const Origin := preload("res://src/world/origin.gd")
+const Outfall := preload("res://src/world/outfall.gd")
 const Underfoot := preload("res://src/world/underfoot.gd")
 const DEEP := 3.5                  # m from the street down to the walkways
 const HALF := 1.6                  # m from the middle to a wall
@@ -23,8 +24,10 @@ const PUSH := 2.4                  # m/s the water takes one along at its highes
 static var hold := NAN             # tests and pictures: how full the streets' puddles are taken to be, 0 to 1
 
 var world: Origin
+var weather: Object = null         # src/world/weather.gd
 var list: Array = []               # rows of places.json: name, x, y (the walkway), street (its height), stops [[z, name], ...], lids [[z, side], ...],
-                                   #   doors [{z, side, long: m of the passage behind it, id: whose basement, knob}, ...]
+                                   #   doors [{z, side, long: m of the passage behind it, id: whose basement, knob}, ...],
+                                   #   mouth {z, top} where it opens on the sea (src/world/outfall.gd)
 var _bodies: Array[StaticBody3D] = []
 
 
@@ -63,7 +66,7 @@ static func z0(r: Dictionary) -> float:
 
 
 static func z1(r: Dictionary) -> float:
-	return float(r.stops[-1][0]) + STUB
+	return float(r.mouth.z) if r.has("mouth") else float(r.stops[-1][0]) + STUB
 
 
 static func mid(r: Dictionary) -> float:
@@ -77,9 +80,10 @@ static func solids(r: Dictionary) -> Array:
 	var span := func(a: float, b: float, x0: float, x1: float, y0: float, y1: float) -> void:
 		out.append([Vector3(x1 - x0, y1 - y0, b - a), Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (a + b) * 0.5 - o)])
 	var stops: Array = r.stops
-	for k in stops.size():
-		var z := float(stops[k][0])
-		var parts: Array = [[z - STUB, z + STUB, true]]
+	for k in stops.size() + int(r.has("mouth")):
+		var out_ := k == stops.size()      # on to the opening
+		var z := float(stops[k][0]) if not out_ else z1(r) + STUB
+		var parts: Array = [[z - STUB, z + STUB, true]] if not out_ else []
 		if k > 0:
 			# Long boxes make bad neighbors for small feet: pieces of a hundred meters.
 			var a := float(stops[k - 1][0]) + STUB
@@ -111,7 +115,7 @@ static func solids(r: Dictionary) -> Array:
 				if p[2]:
 					for end: float in [-1.0, 1.0]:
 						span.call(z + end * STUB - WALL * 0.5, z + end * STUB + WALL * 0.5, minf(side * HALF, side * ARM), maxf(side * HALF, side * ARM), -0.1, HIGH)
-	for end: float in [z0(r), z1(r)]:
+	for end: float in [z0(r), z1(r)] if not r.has("mouth") else [z0(r)]:
 		span.call(end - WALL * 0.5, end + WALL * 0.5, -HALF, HALF, -LOW - 0.2, HIGH)
 	return out
 
@@ -121,6 +125,14 @@ func at(p: Vector3) -> int:
 	for i in list.size():
 		var r: Dictionary = list[i]
 		if p.y > float(r.y) - 0.7 and p.y < float(r.y) + HIGH + 0.2 and absf(p.x - float(r.x)) < ARM and p.z > z0(r) and p.z < z1(r):
+			return i
+	return -1
+
+
+## On whose stairs, ledge or float somebody stands, where it comes out over the water, -1 = none.
+func outside(p: Vector3) -> int:
+	for i in list.size():
+		if Outfall.on(list[i], p):
 			return i
 	return -1
 
@@ -177,13 +189,18 @@ static func near(r: Dictionary, z: float) -> int:
 
 
 ## m/s the water takes along whoever stands in the channel. A trickle doesn't; after hours of rain it runs with them.
-func push(p: Vector3) -> Vector3:
+## v: how fast they move. It throws whoever it brings along out over the ledge at the shore, but one can walk across there.
+func push(p: Vector3, v: Vector3 = Vector3.ZERO) -> Vector3:
 	if list.is_empty() or p.y > 60.0:
 		return Vector3.ZERO
 	var d := depth()
 	if d < 0.12:
 		return Vector3.ZERO
 	var i := at(p)
+	if i < 0:                          # through the ledge at the shore, and over its edge
+		i = outside(p)
+		if i >= 0 and (p.z > float(list[i].mouth.z) + Outfall.OUT + 0.5 or v.z < 1.2):
+			return Vector3.ZERO
 	if i < 0 or p.y > float(list[i].y) - 0.1 or absf(p.x - float(list[i].x)) > GUTTER:
 		return Vector3.ZERO
 	return Vector3(0, 0, PUSH * smoothstep(0.12, LOW, d))
@@ -201,6 +218,8 @@ func light(p: Vector3) -> float:
 		return -1.0
 	var r: Dictionary = list[i]
 	var d := absf(float(r.stops[stop(r, p.z)][0]) - p.z)
+	if r.has("mouth"):                 # by day light comes in from there
+		d = minf(d, float(r.mouth.z) - p.z + 9.0 * (1.0 - (float(weather.bright) if weather != null else 1.0)))
 	var k0 := roundi((p.z - 6.0 - z0(r)) / LAMPS)
 	for k in range(maxi(k0 - 1, 0), k0 + 2):
 		if burns(r, k) and lamp(r, k).z < z1(r):
