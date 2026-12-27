@@ -853,8 +853,11 @@ func _shop() -> void:
 	var bend := 0.0
 	_aisle = cu + cs.z * 0.5 + 0.75
 	var first := lane + LEAF * 0.5 + 0.45 if not _inn_ else _aisle + ARCH * 0.5 + 0.1
+	var past := back < -FRONT - long - AISLE - 0.9
+	if not past:                       # the counter goes on nearly to the back wall: only beside it
+		first = maxf(first, cu + cs.z * 0.5 + AISLE)
 	var rear: Array = _mix(things, [], right - fd - first, same).filter(func(p: String) -> bool: return p != "booth")
-	if back < -FRONT - long - AISLE - 0.9:
+	if past or right - fd - first > 1.4:
 		for p: String in rear:
 			bend = maxf(bend, _size(p).z)
 		_line(rear, first, right - fd - 0.05, back, "f")
@@ -1168,7 +1171,13 @@ func _inn(seed_: int, low: Dictionary, r: Array, way: Array, walk: float, rail: 
 	_across(float(r[3]) - WALL * 0.5, r[0], r[1], inn.cut(r, way, walk, here.lift))
 	_out.loot = (_out.loot as Array).filter(func(l: Array) -> bool: return l[3] in ["closet", "jewels", "suitcase"])
 	_line(_mix(_kits.rooms.hotel_hall.walls, [], float(here.free) + 0.35 - float(r[0]), 0.0), float(r[0]) + 0.02, here.free, -_d + WALL, "f")
-	_box("glow", Vector3(float(r[1]) - float(r[0]) - 0.5, 0.006, 0.8), Vector3((float(r[0]) + float(r[1])) * 0.5, 0.008, walk), _pal[_r.randi_range(1, 3)])
+	_r.randi_range(1, 3)               # as it always was: the dice after it stay the same
+	var carpet: Array = inn.carpet()
+	var mid := (float(r[0]) + float(r[1])) * 0.5
+	var long := float(r[1]) - float(r[0]) - 0.4
+	_box("inner", Vector3(long, 0.008, 1.0), Vector3(mid, 0.004, walk), carpet, 4.0 + FLOORS.find("woven"))
+	for k: float in [-1.0, 1.0]:       # its hem
+		_box("inner", Vector3(long, 0.009, 0.07), Vector3(mid, 0.0045, walk + k * 0.52), carpet.map(func(c: float) -> float: return c * 0.45), 4.0 + FLOORS.find("carpet"))
 	_lamps((float(r[0]) + float(r[1])) * 0.5 - 1.2, (float(r[0]) + float(r[1])) * 0.5 + 1.2, float(r[3]) - WALL, rail, 1)
 	var beds: int = low.beds.size()
 	_close(here.name, low, seed_, here.lift, here.hole)

@@ -94,7 +94,7 @@ func _put(row: Dictionary, at: Vector3, turn: float) -> void:
 		_out.radio = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
 	var b := Basis(Vector3.UP, turn)
 	var swap := absf(sin(turn)) > 0.7
-	var dice := absi(hash([row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]))
+	var dice := absi(hash([_r.seed, row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]))
 	var model := Kit.piece(row.id, row, dice, at, turn)
 	for k in 6:                        # not the same picture twice, as long as there are others
 		if model.is_empty() or not _out.models.any(func(m: Array) -> bool: return m[0] == model[0] and int(m[1]) == int(model[1])):

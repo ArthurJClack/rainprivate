@@ -46,6 +46,11 @@ func cut(r: Array, way: Array, walk: float, lift: float) -> Array:
 	return gaps
 
 
+## The same in all of its rooms and halls.
+func carpet() -> Array:
+	return CARPETS[absi(hash([_p._out.colors, _p._w, _p._d, "carpet"])) % CARPETS.size()]
+
+
 ## One of them. Returns where its door is.
 func _room(a: float, b: float, z0: float, z1: float, way: Array, walk: float, lift: float) -> float:
 	var s := -1.0 if _r.randf() < 0.5 else 1.0                 # the bath is on that side, and the beds
@@ -55,7 +60,7 @@ func _room(a: float, b: float, z0: float, z1: float, way: Array, walk: float, li
 	var in_ := far - s * bw                                    # its wall to the way in
 	var at := snappedf((in_ - s * WALL + (b if s < 0.0 else a)) * 0.5, 0.01)
 	var zb := z1 + BATH
-	_p._tile_floor(a, b, z0, zb + WALL, ["woven", CARPETS[absi(hash([_p._r.seed, "carpet"])) % CARPETS.size()]])      # the same in all of them
+	_p._tile_floor(a, b, z0, zb + WALL, ["woven", carpet()])
 	_p._across(zb + WALL * 0.5, minf(far, in_ - s * WALL), maxf(far, in_ - s * WALL), [])
 	_p._along(in_ - s * WALL * 0.5, zb, z1, [[z1 + BATH * 0.52, LEAF, "room_door"]])
 	_p._bath(minf(far, in_), maxf(far, in_), zb, z1, s, z1 + BATH * 0.52)

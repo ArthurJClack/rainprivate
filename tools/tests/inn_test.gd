@@ -383,7 +383,8 @@ func _breakfast() -> void:
 	var p: Vault.Place = with[0]
 	var r := p.room
 	_staff(p, true)
-	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(0, 0.1, 4.0))
+	play.police.amnesty()              # for what the parts before this one did
+	me.put(r.at + Basis(Vector3.UP, r.yaw) * Vector3(1.6, 0.1, 1.4))      # on the sidewalk, not where cars drive
 	_hour(5.5)
 	await _until(func() -> bool: return inside.live.has(r) and r.ready, 14.0)
 	await _full(p)
@@ -404,14 +405,15 @@ func _breakfast() -> void:
 	var l: Residents.Life = m.l
 	await _wait(0.7)
 	check(l.pose == 1 and l.gesture != 0 and l.at.distance_to(r.spot(r.row.meals[m.sit].at)) < 0.4, "on a chair, eating")
+	me.put(r.spot([float(r.of.door), 0.1, -1.0]))       # off the street, where cars are
 	m.t = 500.0
 	await _until(func() -> bool: return m.p == 3 and l.mode == Residents.M.WALK, 5.0)
 	check(l.mode == Residents.M.WALK, "and gets up again")
+	play.police.amnesty()              # whoever saw us in the part before may have called by now
 	await _until(func() -> bool: return eats.of(l) == null, 90.0)
 	check(eats.of(l) == null and l.mode == Residents.M.IN and l.booked.is_empty(), "back in their room")
 	check(absf(play.doors.list[Inn.leaf(r, m.k)].goal) > 0.3 or play.doors.locked(Inn.leaf(r, m.k)), "by its door")
 	# The whole way once.
-	me.put(r.spot([float(r.of.door), 0.1, -1.0]))       # off the street, where cars are
 	eats.meals.clear()
 	eats._been.clear()
 	eats._next[r.door] = 0
@@ -423,6 +425,7 @@ func _breakfast() -> void:
 	l = m.l
 	check(m.p == 0 and Inn.room_at(r, l.at) == m.k, "out of room %d" % int(Inn.rooms(r)[m.k].no))
 	check(inn.leaf_of(l) == [Inn.leaf(r, m.k)], "with its key in their pocket")
+	play.police.amnesty()              # whoever saw us in the part before may have called by now
 	await _until(func() -> bool: return m.p == 1 and l.mode == Residents.M.OUT, 90.0)
 	check(m.p == 1 and l.at.distance_to(r.spot(r.row.buffet.at)) < 0.4, "to the buffet")
 	await _until(func() -> bool: return m.p == 2 and l.mode == Residents.M.OUT, 40.0)

@@ -511,7 +511,7 @@ func near(b: Body) -> int:
 
 static func _off(at: Vector3, b: Body) -> float:
 	var to := at - b.at()
-	return Vector2(to.x, to.z).length() if absf(to.y) < 1.8 and (to * Vector3(1, 0, 1)).normalized().dot(Vector3(-sin(b.look_yaw), 0, -cos(b.look_yaw))) > 0.1 else INF
+	return Vector2(to.x, to.z).length() if to.y > -0.8 and to.y < 1.8 and (to * Vector3(1, 0, 1)).normalized().dot(Vector3(-sin(b.look_yaw), 0, -cos(b.look_yaw))) > 0.1 else INF
 
 
 func _staffed(s: Store) -> bool:
