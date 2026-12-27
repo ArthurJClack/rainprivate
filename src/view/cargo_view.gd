@@ -42,7 +42,7 @@ static func _case(thing: String) -> Array:
 	var model := Kit.prop(thing, Props.rows[thing])
 	if Kit.count(model[0], model[1]) > 0:
 		for s: Array in Kit.meshes(model[0], model[1], 0)[1]:
-			out.append([s[0], Kit.material(s[1], Color.WHITE, true)])
+			out.append([s[0], Kit.material(s[1], {}, true)])
 	else:
 		for p: Array in Things.pieces_of(Props.rows[thing]):
 			out.append([p[0], Things._material(p[1])])

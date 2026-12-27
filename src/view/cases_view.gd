@@ -13,6 +13,7 @@ const Cost := preload("res://src/core/cost.gd")
 const Kit := preload("res://src/render/kit_models.gd")
 const NEAR := Vector2(2.6, 7.0)    # m, where a tray gets simpler
 const FAR := 30.0
+const REACH := 20.0                # m from the door of a shop to its last case
 const VELVET := Color(0.012, 0.014, 0.03)
 const GLASS := Color(0.55, 0.68, 0.7)
 
@@ -21,7 +22,7 @@ var cases: Cases
 var guns: GunView
 var _on: Dictionary = {}           # Place -> {node, looks}
 var _pane: StandardMaterial3D
-var _trays: Dictionary = {}        # Place -> {node, all: {case: [node, what lies in it]}}
+var _trays: Dictionary = {}        # Place -> {node, all: {case: [node, what lies in it]}, looks: when all of them were right}
 
 
 func _ready() -> void:
@@ -65,7 +66,9 @@ func _process(_delta: float) -> void:
 			_on[p] = {"node": node, "looks": looks}
 			_stand(p, node)
 			break                      # one a frame
-		if _fill(p, n):
+		if _trays.has(p) and _trays[p].looks == looks or not _close(p):
+			continue                   # nothing changed since, or too far to be seen
+		if _fill(p, n, looks):
 			break
 	for p: Vault.Place in _on.keys():
 		if not here.has(p) and not cases.holdup.active.has(p.i):
@@ -83,16 +86,23 @@ func _drop(p: Vault.Place) -> void:
 		_on.erase(p)
 
 
+## Does anybody here look at it from where trays are drawn?
+func _close(p: Vault.Place) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam == null or cam.global_position.distance_to((_on[p].node as Node3D).global_position) < FAR + REACH
+
+
 ## The trays of one more case, where there are models of them (tools/blender/models/jewels.py). false: nothing was new.
-func _fill(p: Vault.Place, n: int) -> bool:
+func _fill(p: Vault.Place, n: int, looks: PackedInt32Array) -> bool:
 	if Kit.count("items", "tray_empty") == 0:
 		return false
 	if not _trays.has(p):
 		var node := Node3D.new()
 		add_child(node)
-		_trays[p] = {"node": node, "all": {}}
+		_trays[p] = {"node": node, "all": {}, "looks": null}
 		_stand(p, node)
 	var all: Dictionary = _trays[p].all
+	var ready := true
 	for k in n:
 		var bits := cases.left(p, k)
 		var c: Array = Cases.of(p)[k]
@@ -108,6 +118,7 @@ func _fill(p: Vault.Place, n: int) -> bool:
 			var look := (int(of[1]) + (2 if bust else 0)) if not of.is_empty() else int(bust)
 			want.append([id, look])
 			there = Kit.has("items", id, look) and there
+		ready = ready and there
 		if not there or all.has(k) and all[k][1] == want:
 			continue
 		if all.has(k):
@@ -115,6 +126,8 @@ func _fill(p: Vault.Place, n: int) -> bool:
 		all[k] = [_case(c, want), want]
 		(_trays[p].node as Node3D).add_child(all[k][0])
 		return true
+	if ready:
+		_trays[p].looks = looks
 	return false
 
 
