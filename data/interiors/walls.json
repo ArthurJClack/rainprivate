@@ -29,10 +29,17 @@
 		"block_two": {"up": "block", "low": "block", "high": 1.25, "span": 0.82, "low_tint": [0.16, 0.22, 0.24], "low_gloss": 0.4, "base": [0.035, 0.035, 0.037, 0.1]},
 		"concrete": {"up": "concrete", "span": 1.6},
 		"drop": {"up": "drop", "span": 1.2},
-		"tin": {"up": "tin", "span": 1.2, "gloss": 0.5}
+		"tin": {"up": "tin", "span": 1.2, "gloss": 0.5},
+		"bath_white": {"up": "paint", "low": "subway", "high": 1.35, "low_tint": [0.7, 0.71, 0.69], "low_gloss": 0.14, "cap": [0.05, 0.055, 0.06, 0.025], "base": [0, 0, 0, 0]},
+		"bath_blue": {"up": "paint", "low": "square", "high": 1.35, "low_tint": [0.3, 0.46, 0.52], "low_gloss": 0.14, "cap": [0.05, 0.1, 0.14, 0.03], "base": [0, 0, 0, 0]},
+		"bath_pink": {"up": "paint", "low": "square", "high": 1.35, "low_tint": [0.66, 0.4, 0.36], "low_gloss": 0.14, "cap": [0.16, 0.05, 0.05, 0.03], "base": [0, 0, 0, 0]},
+		"bath_green": {"up": "paint", "low": "square", "high": 1.35, "low_tint": [0.34, 0.52, 0.42], "low_gloss": 0.14, "cap": [0.05, 0.13, 0.1, 0.03], "base": [0, 0, 0, 0]},
+		"bath_cream": {"up": "paint", "low": "square", "high": 1.35, "low_tint": [0.7, 0.64, 0.5], "low_gloss": 0.14, "cap": [0.2, 0.12, 0.06, 0.03], "base": [0, 0, 0, 0]},
+		"bath_grey": {"up": "paint", "low": "subway", "high": 1.35, "low_tint": [0.36, 0.4, 0.42], "low_gloss": 0.14, "cap": [0.62, 0.62, 0.6, 0.02], "base": [0, 0, 0, 0]}
 	},
 	"walls": {
 		"_any": ["paint"],
+		"bath": ["bath_white", "bath_blue", "bath_pink", "bath_white", "bath_green", "bath_cream", "bath_grey"],
 		"grocer": ["paint", "beads", "block"],
 		"books": ["wood_low", "damask", "panels", "brick", "grass"],
 		"records": ["brick", "wood", "retro", "brick_painted"],

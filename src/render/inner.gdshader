@@ -1,7 +1,7 @@
 shader_type spatial;
 // Walls, ceilings and floors indoors, where it never rains. COLOR = the paint. UV2.x = a style of data/interiors/walls.json,
 // for a wall more than that, and UV2.y how big it is: `info` in src/interiors/walls.gd. Floors: 4 vinyl tiles, 5 the same in two colors, 6 small ceramic ones, 7 sealed concrete, 8 rubber mats,
-// 9 carpet tiles, 10 boards, 11 parquet.
+// 9 carpet tiles, 10 boards, 11 parquet, 12 an arcade's carpet, 13 a hotel's.
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/bump.gdshaderinc"
 uniform sampler2DArray tex_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;      // a = how far the paint colors it
@@ -86,6 +86,47 @@ void fragment() {
 		} else {
 			c *= 0.93 + 0.10 * vnoise(at.xz * 0.9);
 		}
+	} else if (kind > 11.5) {
+		vec2 p = at.xz;
+		float close = 1.0 - smoothstep(2.5, 9.0, d);
+		float worn = vnoise(p * 0.55 + 3.0) * 0.65 + vnoise(p * 2.1) * 0.35;
+		float px = max(fwidth(p.x) + fwidth(p.y), 0.0005);
+		if (kind < 12.5) {                           // shapes thrown about, as bright as the machines
+			for (int k = 0; k < 2; k++) {
+				float size = k == 0 ? 0.62 : 0.31;
+				vec2 q = p / size + float(k) * vec2(0.37, 0.71);
+				vec2 id = floor(q);
+				float h = h21(id + 31.0 + float(k) * 9.0);
+				float turn = h * 40.0;
+				vec2 f = (fract(q) - 0.5 + (vec2(h, fract(h * 7.0)) - 0.5) * 0.24) * mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * size;
+				float s;
+				float what = fract(h * 13.0);
+				if (what < 0.3) {
+					s = abs(length(f) - 0.20 * size) - 0.012;
+				} else if (what < 0.6) {
+					s = max(abs(f.y - 0.045 * (abs(fract(f.x / 0.09) - 0.5) * 4.0 - 1.0)) - 0.010, abs(f.x) - 0.30 * size);
+				} else if (what < 0.85) {
+					s = max(max(f.x * 0.866 + f.y * 0.5, -f.x * 0.866 + f.y * 0.5), -f.y) - 0.10 * size;
+				} else {
+					s = length(f) - 0.06 * size;
+				}
+				float g = fract(h * 29.0);
+				vec3 ink = g < 0.25 ? vec3(0.02, 0.50, 0.62) : (g < 0.5 ? vec3(0.62, 0.05, 0.36) : (g < 0.75 ? vec3(0.62, 0.42, 0.03) : vec3(0.20, 0.55, 0.10)));
+				c = mix(c, ink, (1.0 - smoothstep(-px * 0.5, px * 0.5, s)) * 0.85 * min(0.08 / px, 1.0));
+			}
+		} else {                                     // diamonds in a net, a dot in every other
+			vec2 q = vec2(p.x + p.y, p.x - p.y) / 0.42;
+			vec2 id = floor(q);
+			vec2 f = (0.5 - abs(fract(q) - 0.5)) * 0.42;
+			float e = min(f.x, f.y);
+			float fine = min(0.12 / px, 1.0);
+			c *= mix(1.0, 0.80, mod(id.x + id.y, 2.0) * fine);
+			c = mix(c, c * 0.4 + vec3(0.30, 0.22, 0.10), (1.0 - smoothstep(0.012, 0.012 + px, abs(e - 0.018))) * 0.75 * fine);
+			c = mix(c, vec3(0.42, 0.32, 0.16), (1.0 - smoothstep(0.026, 0.026 + px, abs(length(fract(q) * 0.42 - 0.21) - 0.03))) * mod(id.x, 2.0) * 0.7 * fine);
+		}
+		float loops = 0.5 + 0.5 * sin(p.x * 420.0) * sin(p.y * 420.0);
+		c *= (0.90 + 0.16 * worn) * (1.0 + (loops - 0.5) * 0.30 * close);
+		rough = 1.0;
 	} else if (kind > 9.5) {                         // boards and parquet, layers 17 and 18
 		bool laid = kind > 10.5;
 		vec2 p = mix(at.xz, UV.yx, baked);
@@ -130,7 +171,7 @@ void fragment() {
 			c *= 1.0 - 0.6 * joint * near;
 			rough = mix(0.32, 0.7, worn);
 		} else if (kind < 8.5) {
-			c = c * 0.35 + smoothstep(0.74, 0.80, fleck) * vec3(0.16, 0.18, 0.22) * close;
+			c = c * 0.62 + smoothstep(0.74, 0.80, fleck) * vec3(0.20, 0.23, 0.28) * close;
 			c *= 1.0 - 0.7 * joint * near;
 			rough = 0.95;
 		} else {
