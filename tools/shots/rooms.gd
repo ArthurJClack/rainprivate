@@ -1,6 +1,7 @@
 extends Node3D
 ## One room of every kind in data/interiors/kits.json, straight from the plan, without a city around it: build/shots/room_*.png.
 ##   godot --path . res://tools/shots/rooms.tscn -- [kind ...]      (bar@3 = with other dice, home#bath@3 = its bath up close)
+## A name from `rooms` there (attic, boiler@2 ...) is the first, third ... of them in the city, seen from its door.
 
 const Plan := preload("res://src/interiors/plan.gd")
 const View := preload("res://src/view/interior_view.gd")
@@ -29,14 +30,22 @@ func _ready() -> void:
 	for name_: String in kinds if want.is_empty() else want:
 		var kind := name_.get_slice("@", 0).get_slice("#", 0)
 		var near := name_.get_slice("@", 0).get_slice("#", 1) if name_.contains("#") else ""
-		var kit: Dictionary = kinds[kind]
+		var there := [] if kinds.has(kind) else _in_town(kind, int(name_.get_slice("@", 1)) if name_.contains("@") else 0)
+		if there.is_empty() and not kinds.has(kind):
+			print("none: ", name_)
+			continue
+		var kit: Dictionary = kinds.get(kind, {})
 		var home := kind == "home"
-		var row := Plan.make({"seed": hash(name_), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
+		var row: Dictionary = there[0] if not there.is_empty() else Plan.make({"seed": hash(name_), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
 		var room := Node3D.new()
 		room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
 		room.add_child(View._mesh(View._surfaces(View._unmodeled(row.lamps))))
 		for lamp: Node3D in View.fixtures(row.lamps):
 			room.add_child(lamp)
+		if not there.is_empty():       # that floor instead of the one with the front door
+			var part: Dictionary = there[1]
+			row = {"boxes": part.boxes, "lights": part.lights, "tone": part.tone, "models": part.models, "colors": row.colors, "lamps": []}
+			room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
 		var colors := {}
 		for c: String in row.colors:
 			colors[c] = Color(row.colors[c][0], row.colors[c][1], row.colors[c][2])
@@ -52,7 +61,10 @@ func _ready() -> void:
 			l.light_color = Color(row.tone[0], row.tone[1], row.tone[2]) * (Color(1.0, 0.9, 0.78) if row.has("dim") else Color.WHITE)
 			room.add_child(l)
 		add_child(room)
-		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
+		if not there.is_empty():
+			cam.look_at_from_position(there[2], there[3])
+		else:
+			cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))
 		for m: Array in row.models:
 			if m[0] == near:
 				var to := Basis(Vector3.UP, float(m[3]))
@@ -67,3 +79,30 @@ func _ready() -> void:
 		first = false
 		room.queue_free()
 	Game.quit()
+
+
+## The k-th room of that kind in the city: [the plan, the floor it is on, where its door is, what one looks at].
+func _in_town(what: String, k: int) -> Array:
+	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/halloway/places.json"))
+	var n := 0
+	for q: Dictionary in places.rooms:
+		if q.kind != "plan" or not Plan.has_more(q.of.use):
+			continue
+		var row := Plan.make(q.of)
+		for part: Dictionary in row.more:
+			for c: Array in part.get("rooms", []):
+				if c[0] != what:
+					continue
+				n += 1
+				if n <= k:
+					continue
+				var r: Array = c[1]
+				var mid := Vector3((float(r[0]) + float(r[1])) * 0.5, float(part.at[2]) + 1.0, (float(r[2]) + float(r[3])) * 0.5)
+				var at := Vector3(float(r[0]) + 0.35, mid.y + 0.95, float(r[3]) + 0.35)
+				for d: Array in row.doors:
+					var p := Vector3(d[1], at.y, d[2])
+					if d.size() > 4 and absf(float(d[4]) - float(part.at[2])) < 0.1 and p.x > float(r[0]) - 0.3 and p.x < float(r[1]) + 0.3 and p.z < float(r[2]) + 0.3 and p.z > float(r[3]) - 0.3:
+						at = Vector3(clampf(p.x, float(r[0]) + 0.35, float(r[1]) - 0.35), at.y, clampf(p.z, float(r[3]) + 0.35, float(r[2]) - 0.35))
+						break
+				return [row, part, at, mid]
+	return []

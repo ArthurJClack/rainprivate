@@ -142,6 +142,8 @@ func _go() -> void:
 		await _load()
 		await _aim(cmd, r.yaw + turn)
 		await _wait(0.8)
+		for i in 240:                  # the furniture comes one piece a frame
+			await get_tree().process_frame
 		await _take(s)
 	Game.close_world()
 	get_tree().quit()

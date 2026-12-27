@@ -16,7 +16,11 @@ var _r := RandomNumberGenerator.new()
 var _out: Dictionary
 var _color: Callable               # (name, goods) -> [r, g, b], of the room
 var _goods: Array
+var _as: Array = []                # on a floor with several rooms: which one it is, and what it is like
 var _seen: Array = []
+var _los := PackedVector3Array()   # both ends of everything solid
+var _his := PackedVector3Array()
+var _had: Dictionary = {}          # [model, which one of them] that are in here
 var _hung: Array = []              # [x, y, z, half] of what is already up
 var _in: Array = []                # [x0, x1, z0, z1] of what is being decorated
 
@@ -47,7 +51,17 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		var m: Array = _d.many[g]
 		many[g] = clampi(roundi(area * float(m[0]) * _r.randf_range(0.7, 1.3)), int(m[1]), int(m[2]))
 	var faces := _faces()
+	_measure([])
+	for m: Array in out.models:
+		_had[[m[0], int(m[1])]] = true
 	_wall_lamps(faces)
+	for z: Array in out.get("zones", []):
+		_zone(z, faces)
+	_as = []
+	_measure([])
+	if out.has("zones"):
+		many.wall = 0
+		many.floor = 0
 	for k in int(many.wall):
 		_hang(faces)
 	for k in int(many.floor):
@@ -63,6 +77,62 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		for k in int(many.wet_floor):
 			_drop(w.faces, "wet_floor")
 	out.erase("wet")
+	out.erase("zones")
+
+
+## One room of a floor that has several: what hangs there is what such a room has, as much as its walls are long.
+## zone: [[x0, x1, front, back] or [] = whatever no other zone has, [the room, the kind of place it is like]].
+func _zone(zone: Array, faces: Array) -> void:
+	_as = zone[1]
+	_seen.clear()
+	var here := _within(faces, zone[0])
+	var long := 0.0
+	for f: Array in here:
+		long += float(f[1]) * 2.0
+	if here.is_empty():
+		return
+	_measure(zone[0])
+	for k in clampi(roundi(long * _r.randf_range(0.36, 0.58)), 2, 11):
+		_hang(here)
+	for k in clampi(roundi(long * _r.randf_range(0.14, 0.26)), 2, 5):
+		_drop(here)
+
+
+## What of those walls is in that room, or in none of them ([]): the outer ones go past several.
+func _within(faces: Array, room: Array) -> Array:
+	var out: Array = []
+	for f: Array in faces:
+		var at: Vector3 = f[0]
+		var b := Basis(Vector3.UP, float(f[2]))
+		var by_x := absf(b.x.x) > 0.5
+		var in_: Vector3 = at + b.z * 0.3
+		var mid := at.x if by_x else at.z
+		var cuts: Array = []           # from where to where it is in a room
+		for z: Array in _out.zones:
+			var r: Array = z[0]
+			if r.is_empty() or not room.is_empty() and r != room:
+				continue
+			if by_x and in_.z < float(r[2]) and in_.z > float(r[3]):
+				cuts.append([float(r[0]), float(r[1])])
+			elif not by_x and in_.x > float(r[0]) and in_.x < float(r[1]):
+				cuts.append([float(r[3]), float(r[2])])
+		var left: Array = [[mid - float(f[1]), mid + float(f[1])]]
+		if room.is_empty():
+			for c: Array in cuts:
+				var rest: Array = []
+				for l: Array in left:
+					rest.append([l[0], minf(l[1], c[0])])
+					rest.append([maxf(l[0], c[1]), l[1]])
+				left = rest
+		elif cuts.is_empty():
+			continue
+		else:
+			left = [[maxf(left[0][0], cuts[0][0]), minf(left[0][1], cuts[0][1])]]
+		for l: Array in left:
+			if float(l[1]) - float(l[0]) > 0.6:
+				var half := (float(l[1]) + float(l[0])) * 0.5
+				out.append([Vector3(half, at.y, at.z) if by_x else Vector3(at.x, at.y, half), (float(l[1]) - float(l[0])) * 0.5, f[2]])
+	return out
 
 
 ## In a bathroom hangs only what belongs there.
@@ -78,7 +148,9 @@ func _pick(group: String) -> Dictionary:
 	for k: String in _d[group]:
 		var row: Dictionary = _d[group][k]
 		var use := String(row.get("use", ""))
-		if use == "any" or (use == "shop" and _out.kind != "home") or (row.has("kinds") and _out.kind in row.kinds):
+		if row.get("till", false) and not _as.is_empty():      # that's for where the customers are
+			continue
+		if use == "any" or (use == "shop" and _out.kind != "home") or (row.has("kinds") and (_out.kind in row.kinds if _as.is_empty() else _as.any(func(k: String) -> bool: return k in row.kinds))):
 			fits.append(row)
 			sum += float(row.often)
 	var x := _r.randf() * sum
@@ -97,12 +169,13 @@ func _put(row: Dictionary, at: Vector3, turn: float) -> void:
 	var dice := absi(hash([_r.seed, row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]))
 	var model := Kit.piece(row.id, row, dice, at, turn)
 	for k in 6:                        # not the same picture twice, as long as there are others
-		if model.is_empty() or not _out.models.any(func(m: Array) -> bool: return m[0] == model[0] and int(m[1]) == int(model[1])):
+		if model.is_empty() or not _had.has([model[0], int(model[1])]):
 			break
 		dice += 1
 		model = Kit.piece(row.id, row, dice, at, turn)
 	if not model.is_empty():
 		_out.models.append(model)
+		_had[[model[0], int(model[1])]] = true
 		return
 	for x: Array in row.boxes:
 		var size := Vector3(x[1][0], x[1][1], x[1][2])
@@ -135,12 +208,24 @@ func _faces() -> Array:
 
 ## Nothing solid within that box? Walls it lies on don't count.
 func _free(lo: Vector3, hi: Vector3) -> bool:
+	for k in _los.size():
+		var a := _los[k]
+		var b := _his[k]
+		if a.x < hi.x and b.x > lo.x and a.z < hi.z and b.z > lo.z and a.y < hi.y and b.y > lo.y:
+			return false
+	return true
+
+
+## What stands in here, or only what stands in that part of it: [x0, x1, front, back].
+func _measure(part: Array) -> void:
+	_los.clear()
+	_his.clear()
 	for s: Array in _out.solids:
 		var h := Vector3(s[0][0], s[0][1], s[0][2]) * 0.5
 		var c := Vector3(s[1][0], s[1][1], s[1][2])
-		if c.x - h.x < hi.x and c.x + h.x > lo.x and c.y - h.y < hi.y and c.y + h.y > lo.y and c.z - h.z < hi.z and c.z + h.z > lo.z:
-			return false
-	return true
+		if part.is_empty() or (c.x + h.x > float(part[0]) and c.x - h.x < float(part[1]) and c.z - h.z < float(part[2]) and c.z + h.z > float(part[3])):
+			_los.append(c - h)
+			_his.append(c + h)
 
 
 func _hang(faces: Array, group: String = "wall") -> void:
@@ -243,6 +328,8 @@ func _drop(faces: Array, group: String = "floor") -> void:
 
 
 func _ceiling() -> void:
+	if _out.has("zones"):
+		_as = [_out.kind]
 	var row := _pick("ceiling")
 	if row.is_empty():
 		return

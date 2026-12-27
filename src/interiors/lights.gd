@@ -56,5 +56,9 @@ static func sconces(place: String) -> Array:
 	return _t.sconces.get(place, [])
 
 
+static func named(fixture: String) -> Dictionary:
+	return _t.fixtures[fixture]
+
+
 static func dome() -> Dictionary:
 	return _t.fixtures.dome
