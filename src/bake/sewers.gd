@@ -39,7 +39,7 @@ static func lay(src: MapSource) -> void:
 			src.ladders.append({"x": snappedf(float(r.x) + side * Sewers.HALF, 0.01), "y": snappedf(floor_, 0.01), "z": at, "top": r.y, "yaw": -PI * 0.5 * side, "lid": true})
 		if lids.is_empty():
 			continue
-		rows.append({"name": r.name, "x": r.x, "y": snappedf(floor_, 0.01), "street": r.y, "stops": r.stops.map(func(s: Dictionary) -> Array: return [s.z, s.name]), "lids": lids})
+		rows.append({"name": r.name, "x": r.x, "y": snappedf(floor_, 0.01), "street": r.y, "stops": r.stops.map(func(s: Dictionary) -> Array: return [s.z, s.name]), "lids": lids, "doors": []})
 	src.places.sewers = rows
 
 

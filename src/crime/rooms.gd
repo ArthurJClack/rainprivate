@@ -51,8 +51,17 @@ class Room:
 					return k
 		return {}
 
+	## The passage from the basement to the door in the storm drain.
+	func culvert(p: Vector3) -> bool:
+		if not row.has("drain"):
+			return false
+		var l := spot_of(p)
+		return l.z > float(row.drain.z) and l.z < float(of.drain.far) and absf(l.x - float(row.drain.x)) < Plan.TUNNEL_W * 0.5 and l.y < -0.4 and l.y > -0.6 - float(of.drain.low)
+
 	func holds(p: Vector3) -> bool:
 		var l := Basis(Vector3.UP, -yaw) * (p - at)
+		if l.z >= 0.0 or l.y < -1.0 - float(of.get("below", 0.0)):
+			return culvert(p)
 		if l.y < -0.4 and absf(l.x) >= float(row.size[0]) * 0.5 and of.has("links"):
 			return not mouth(p).is_empty()
 		var rear: Array = of.get("rear", [])

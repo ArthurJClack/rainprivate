@@ -15,12 +15,14 @@ const ChopShop := preload("res://src/bake/chop_shop.gd")
 const Garden := preload("res://src/bake/garden.gd")
 const Merge := preload("res://src/bake/cell_merge.gd")
 const Cells := preload("res://src/world/cells.gd")
+const Sewers := preload("res://src/world/sewers.gd")
 const MapSource := preload("res://src/bake/map_source.gd")
 const Structures := preload("res://src/bake/structure_bake.gd")
 const StoreRules := preload("res://src/crime/store_rules.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Walls := preload("res://src/interiors/walls.gd")
 const Rng := preload("res://src/core/rng.gd")
+const DRAINS := 60                 # of 100 basements beside a storm drain that have a door into it
 const Windows := preload("res://src/render/window_rooms.gd")
 const VFont := preload("res://src/ui/vfont.gd")
 const Signs := preload("res://src/bake/sign_kit.gd")
@@ -227,10 +229,22 @@ func _pad(p: Dictionary) -> void:
 						continue
 					var x := x0 if k == 0 else x1
 					var y := y0 if k == 0 else y1
-					var a := Vector3(x, y, z0 if k == 0 else z1) - _o
-					var b := Vector3(x, y, z1 if k == 0 else z0) - _o
-					var down := Vector3.DOWN * 0.7
-					_m.quad(&"concrete", C.ALWAYS, [a + down, a, b, b + down] as Array[Vector3], [Vector2(z0, 0), Vector2(z0, 0.7), Vector2(z1, 0.7), Vector2(z1, 0)] as Array[Vector2], Color(0.8, 0.8, 0.78))
+					# Less deep where a passage goes through under it.
+					var under := src.holes.filter(func(h: Array) -> bool: return h.size() > 2 and (h[0] as Rect2).position.x < x and (h[0] as Rect2).end.x > x)
+					var cuts: Array = [z0, z1]
+					for h: Array in under:
+						cuts.append_array([clampf((h[0] as Rect2).position.y, z0, z1), clampf((h[0] as Rect2).end.y, z0, z1)])
+					cuts.sort()
+					for n in cuts.size() - 1:
+						var za: float = cuts[n]
+						var zb: float = cuts[n + 1]
+						if zb - za < 0.01:
+							continue
+						var a := Vector3(x, y, za if k == 0 else zb) - _o
+						var b := Vector3(x, y, zb if k == 0 else za) - _o
+						var deep := 0.3 if under.any(func(h: Array) -> bool: return (h[0] as Rect2).position.y < (za + zb) * 0.5 and (h[0] as Rect2).end.y > (za + zb) * 0.5) else 0.7
+						var down := Vector3.DOWN * deep
+						_m.quad(&"concrete", C.ALWAYS, [a + down, a, b, b + down] as Array[Vector3], [Vector2(za, 0), Vector2(za, deep), Vector2(zb, deep), Vector2(zb, 0)] as Array[Vector2], Color(0.8, 0.8, 0.78))
 
 
 ## Grass at the height of the sidewalk, drawn like the open ground.
@@ -493,8 +507,9 @@ static func _rect(p: Dictionary, body: Dictionary, r: Array) -> Rect2:
 	return Rect2(a.min(b), (a - b).abs())
 
 
-## The ground is a grid of 4 m, so a pit reaches past what is in it. Is there paving over all of that?
-static func _hidden(source: MapSource, r: Rect2) -> bool:
+## The ground is a grid of 4 m, so a pit reaches past what is in it. Is there paving over all of that? street: [x0, x1] of one that runs
+## along there, which has its own.
+static func _hidden(source: MapSource, r: Rect2, street: Vector2 = Vector2.ZERO) -> bool:
 	const G := 4.0
 	var a := (r.position / G).floor() * G - Vector2(G, G)
 	var b := (r.end / G).ceil() * G + Vector2(G, G)
@@ -503,7 +518,7 @@ static func _hidden(source: MapSource, r: Rect2) -> bool:
 	while x < b.x:
 		var z := a.y + 0.5
 		while z < b.y:
-			if not r.has_point(Vector2(x, z)) and not pads.any(func(q: Dictionary) -> bool: return z >= float(q.z0) - 0.1 and z <= float(q.z1) + 0.1 and x >= float(q.xs[0]) - 0.1 and x <= float(q.xs[-1]) + 0.1):
+			if not r.has_point(Vector2(x, z)) and not (x > street.x and x < street.y) and not pads.any(func(q: Dictionary) -> bool: return z >= float(q.z0) - 0.1 and z <= float(q.z1) + 0.1 and x >= float(q.xs[0]) - 0.1 and x <= float(q.xs[-1]) + 0.1):
 				return false
 			z += 1.0
 		x += 1.0
@@ -542,6 +557,7 @@ static func holes(source: MapSource) -> Array:
 				var r_: Array = p.more.rear
 				out.append([_rect(p, body, [r_[0], r_[1], -float(b.deep), -float(b.deep) - float(r_[2])]), float(p.y)])
 			if p.has("pit"):
+				p.shop = {"body": body, "w": float(b.w), "front": front, "z": z, "side": side}
 				shops.append({"p": p, "body": body, "w": float(b.w), "deep": float(b.deep), "front": front, "z": z, "side": side, "back": front - side * float(b.deep)})
 		if not hall.is_empty():
 			var from := float(b.deep) if not b.is_empty() else float(_rooms[p.inside].size[2])
@@ -592,6 +608,55 @@ static func _tunnels(source: MapSource, shops: Array, out: Array) -> void:
 					out.append([_rect(s.p, s.body, [float(s.w) * -0.5, float(s.w) * 0.5, -float(s.p.pit), -float(s.deep)]), float(s.p.y) - Plan.DOWN])
 				(more.get_or_add("links", []) as Array).append({"x": signf(float(s.z) - z) * float(s.side), "z": snappedf(float(s.side) * (x - float(s.front)), 0.01), "to": (b if s == a else a).p.id,
 					"half": snappedf(gap * 0.5, 0.001), "door": s == a, "knob": 1.0 if dice % 2 == 0 else -1.0})
+
+
+## Basements beside a storm drain that have a way into it: under the front of the house and the sidewalk to a steel door in the wall of the
+## drain. `drain` = {far: m from the front of the house to that wall, low: how far under the pavement one walks there, free: [[x0, x1], ...]
+## where along the front the door may be, knob: from which side it opens without a key}. Where in there it is, Plan decides: it knows the rooms.
+static func drains(source: MapSource) -> void:
+	for p: Dictionary in source.parcels:
+		if not p.has("shop") or not (p.get("more", {}) as Dictionary).has("below"):
+			continue
+		var s: Dictionary = p.shop
+		var side: float = s.side
+		for i in (source.places.sewers as Array).size():
+			var r: Dictionary = source.places.sewers[i]
+			var far := (float(r.x) - float(s.front)) * side - Sewers.HALF
+			var low := float(p.y) - float(r.y)
+			if far < 4.0 or far > 17.0 or low < Plan.DOWN or low > Plan.DOWN + 1.3:
+				continue
+			var dice := posmod(Rng.mix(int(p.seed), "drain"), 100)
+			if dice >= DRAINS:
+				continue
+			var half := float(s.w) * 0.5 - 0.9
+			var a := maxf(float(s.z) - half, Sewers.z0(r) + 1.0)
+			var b := minf(float(s.z) + half, Sewers.z1(r) - 1.0)
+			var hole := _rect(p, s.body, [-float(s.w) * 0.5, float(s.w) * 0.5, far, -float(p.more.below_from)])
+			if b - a < 1.0 or not _hidden(source, hole, Vector2(float(r.x) - 9.4, float(r.x) + 9.4)):
+				continue
+			var taken: Array = []          # what is on that wall of the drain already: [z, half as wide]
+			for q: Array in r.stops:
+				taken.append([float(q[0]), Sewers.STUB + 1.2])
+			for k in (r.lids as Array).size():
+				taken.append([float(r.lids[k][0]), 1.5])
+				var brick := Sewers.brick(r, k)
+				if not brick.is_empty():
+					taken.append([float(brick[1]), 1.3])
+			for k in int((b - Sewers.z0(r)) / Sewers.LAMPS) + 1:
+				taken.append([Sewers.lamp(r, k).z, 1.0])
+			taken.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+			var free: Array = []
+			var from := a
+			for t: Array in taken + [[b + 50.0, 50.0]]:
+				var to := minf(float(t[0]) - float(t[1]), b)
+				if to - from > 0.3:        # z runs against x where the front looks east
+					free.append([snappedf(minf((float(s.z) - from) * side, (float(s.z) - to) * side), 0.01), snappedf(maxf((float(s.z) - from) * side, (float(s.z) - to) * side), 0.01)])
+				from = maxf(from, float(t[0]) + float(t[1]))
+			if free.is_empty():
+				continue
+			source.holes.append([hole, float(r.y) - 0.5, true])
+			p.more.drain = {"far": snappedf(far, 0.001), "low": snappedf(low, 0.001), "free": free, "knob": -1.0 if dice % 10 < 7 else 1.0, "row": i}
+			break
 
 
 func _lot(p: Dictionary) -> void:
@@ -645,7 +710,7 @@ func _lot(p: Dictionary) -> void:
 			rooms.erase("top")
 		elif more.get("up", 0) == 1:           # and nothing over that
 			rooms.top = minf(rooms.top, snappedf(Plan.climb({"use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.top}) + Plan.UP_H + 0.3, 0.01))
-		for k: String in ["below", "below_from", "rear", "links"]:
+		for k: String in ["below", "below_from", "rear", "links", "drain"]:
 			if more.has(k):
 				rooms[k] = more[k]
 	_lives = Windows.program(p.use, String(_sign_of(p.brand).get("text", "")) if p.brand != "" else "", String(s.windows) == "loft")
@@ -654,7 +719,7 @@ func _lot(p: Dictionary) -> void:
 	_late_row = 0
 	if full and rooms.has("top") and h1 > gh + 0.1:
 		_late_row = 2 if Plan.floors({"use": p.use, "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "top": rooms.top}) == 2 else 1
-	_mouths = (rooms.get("links", []) as Array).map(func(l: Dictionary) -> int: return 1 if float(l.x) > 0.0 else 3)
+	_mouths = (rooms.get("links", []) as Array).map(func(l: Dictionary) -> int: return 1 if float(l.x) > 0.0 else 3) + ([0] if rooms.has("drain") else [])
 	_volume(mid, n, w, deep * 0.5, h1, gh, -6.0, tint, s, wall_seed, open_side, not inside.is_empty() or not rooms.is_empty(), [-float(hall[0]), float(hall[2])] if not hall.is_empty() else [])
 	_late_row = 0
 	_mouths = []
@@ -1060,7 +1125,7 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	if rooms.has("top") and Plan.goes_up(p.use, rec.get("name", "")):               # there may be a floor upstairs
 		room.of.top = rooms.top
-	for k: String in ["below", "below_from", "rear", "links"]:
+	for k: String in ["below", "below_from", "rear", "links", "drain"]:
 		if rooms.has(k) and Plan.goes_up(p.use, rec.get("name", "")):
 			room.of[k] = rooms[k]
 	if leaf == "glass_door" and p.use != "office":
@@ -1113,7 +1178,7 @@ func _inner_doors() -> void:
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var row := Plan.make(todo[i].of)
 		made[i] = row.doors
-		looks[i] = {"pal": row.pal, "kind": row.kind, "tables": (row.tables as Array).size(), "over": row.get("over", [])}
+		looks[i] = {"pal": row.pal, "kind": row.kind, "tables": (row.tables as Array).size(), "over": row.get("over", []), "drain": row.get("drain", {})}
 		if row.has("camera"):
 			looks[i].camera = row.camera, todo.size(), -1, true, "plans")
 	WorkerThreadPool.wait_for_group_task_completion(task)
@@ -1125,6 +1190,11 @@ func _inner_doors() -> void:
 		if (looks[i] as Dictionary).has("camera"):
 			room.camera = looks[i].camera
 		var xf := Transform3D(Basis(Vector3.UP, float(room.yaw)), Vector3(room.x, room.y, room.z))
+		if not (looks[i].drain as Dictionary).is_empty():      # the drain has to know where its wall is open
+			var of: Dictionary = room.of.drain
+			var r: Dictionary = src.places.sewers[int(of.row)]
+			var q := xf * Vector3(float(looks[i].drain.x), 0.0, float(of.far))
+			(r.doors as Array).append({"z": snappedf(q.z, 0.001), "side": signf(q.x - float(r.x)), "long": snappedf(float(of.far) - float(looks[i].drain.z), 0.01), "id": room.id, "knob": of.knob})
 		room.first = (src.places.gates as Array).size()
 		room.inner = (made[i] as Array).size()
 		for d: Array in made[i]:

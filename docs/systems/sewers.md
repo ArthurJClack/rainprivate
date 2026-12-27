@@ -32,6 +32,17 @@ Kind `camp` in `data/world/stands.json`, rules in `src/world/stands.gd` (`_look_
 - An officer who is down there after a case asks them, once per case (`Drains.asks`). Whoever bought something in the last ten minutes (`loyal`) is
   covered for: the officer is sent the wrong way, to a manhole far off. For a stranger they just don't know.
 
+## Doors into basements
+Some shops along such an avenue have a passage from their basement under the sidewalk to a steel door in the wall of the drain. Rob the
+place, go downstairs, come up blocks away. 30 in Port Halloway.
+- **Which**: `drains` in `src/bake/buildings.gd`, once the drains and the basements are known: `DRAINS` of 100 that lie beside one. It writes `of.drain` = `{far,
+  low, free, knob, row}`: how far it is to the drain, how far down, and where along the front the wall of the drain has nothing else on it.
+- **Where in the basement**: `_to_drain` in `src/interiors/plan.gd` picks the room with the most space along the front, `_culvert` builds the passage. The bake
+  tells the drain (`doors` of its row in places.json), which leaves a gap in its wall (`Sewers.solids`) and a niche in its vault (`_niche` in the view).
+- Like in the tunnels between basements the door opens by hand from one side only (`knob`), mostly from the basement. From the other it takes a pick or kicks.
+- `Room.culvert(p)`: who stands in the passage is in that shop, for the alarm too. `sewers.beside(p)`: the drain is drawn from in there.
+- Test `hatches` (parts `fit walk bolt alarm guest`, `-- only city` = every one of the big map). Pictures `sewers.tscn -- sewer_hatch`.
+
 ## Officers
 - Seen on the ladder of a manhole (from the street that is a cover beside its hole), the case knows which one: `Case.hole`. Nobody saw it, nobody goes down.
 - The first officer climbs after us and looks along the tunnel, one way and then the other, as far as the search for that heat reaches. Their gun has a lamp under
@@ -47,4 +58,4 @@ Lights in the street don't shine through it: what is down there is on `Lamplight
 
 The walls are always there: a few hundred long boxes per map, no streaming.
 
-**Not yet**: drains under sloping streets, ways from a basement into one, an opening at the shore.
+**Not yet**: drains under sloping streets, officers who follow through a door into a basement, an opening at the shore.

@@ -22,6 +22,6 @@ bar, out through the coffee shop.
 - Coming up through the basement counts as coming through the back: at night the alarm next door gives the longer time.
 - Whoever has been in one finds it in the Jotter, under both shops.
 
-Storm drains under the avenues: [sewers.md](sewers.md).
+Ways from a basement into a storm drain: [sewers.md](sewers.md).
 
-**Not yet**: tunnels across a street, a way from a basement into a drain.
+**Not yet**: tunnels across a street.

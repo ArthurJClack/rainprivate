@@ -16,6 +16,8 @@ const WATER := preload("res://src/render/sewer_water.gdshader")
 const P := Merge.Class.ALWAYS
 const SHOWN := 78.0                # m along the tunnel
 const SHAFT := 0.45                # m half a shaft is long
+const NICHE := 0.76                # m half the niche round a door to a basement is wide
+const NICHE_IN := 0.88             # m from the middle the vault ends there
 const SHAFT_IN := 0.68             # m from the middle its inner wall stands
 const BENDS := 9                   # quads around the vault
 const MOST := 5                    # real lamps
@@ -128,6 +130,8 @@ static func _stream() -> AudioStreamWAV:
 func update(delta: float, w: Weather, cam: Camera3D) -> void:
 	var eye := cam.global_position + Vector3(world.offset_x, 0.0, world.offset_z)
 	_row = sewers.at(eye)
+	if _row < 0:                       # on the way in from a basement
+		_row = sewers.beside(eye)
 	if _row < 0:                       # in the shaft
 		var l := sewers.lid(eye, 0.75)
 		if not l.is_empty() and eye.y < float(sewers.list[l[0]].street) + 0.05 and eye.y > float(sewers.list[l[0]].y):
@@ -370,6 +374,8 @@ static func make(r: Dictionary, piece: int) -> Array:
 		cuts.append_array([float(s[0]) - Sewers.STUB, float(s[0]) + Sewers.STUB])
 	for l: Array in r.lids:
 		cuts.append_array([float(l[0]) - SHAFT, float(l[0]) + SHAFT])
+	for d: Dictionary in r.get("doors", []):
+		cuts.append_array([float(d.z) - NICHE, float(d.z) + NICHE])
 	for i in int(Sewers.PIECE / 4.0):
 		cuts.append(a + 4.0 * (i + 1))
 	cuts = cuts.filter(func(z: float) -> bool: return z >= a - 0.001 and z <= end + 0.001)
@@ -388,12 +394,19 @@ static func make(r: Dictionary, piece: int) -> Array:
 		for l: Array in r.lids:
 			if absf(float(l[0]) - z) < SHAFT:
 				hole = float(l[1])
-		_tunnel_part(m, z0 - a, z1 - a, a, hole)
+		var door := 0.0
+		for d: Dictionary in r.get("doors", []):
+			if absf(float(d.z) - z) < NICHE:
+				door = float(d.side)
+		_tunnel_part(m, z0 - a, z1 - a, a, hole, door)
 	for s: Array in r.stops:
 		_chamber(m, r, s, a, end, dice)
 	for l: Array in r.lids:
 		if float(l[0]) >= a and float(l[0]) < end:
 			_shaft(m, l, a)
+	for d: Dictionary in r.get("doors", []):
+		if float(d.z) >= a and float(d.z) < end:
+			_niche(m, float(d.side), float(d.z) - a)
 	_pipes(m, r, a, end, dice)
 	var first := ceili((a - Sewers.z0(r)) / Sewers.LAMPS)
 	for k in range(first, floori((end - 0.01 - Sewers.z0(r)) / Sewers.LAMPS) + 1):
@@ -424,9 +437,11 @@ static func _vault() -> Array:
 	return out
 
 
-static func _tunnel_part(m: Merge, z0: float, z1: float, a: float, hole: float) -> void:
+static func _tunnel_part(m: Merge, z0: float, z1: float, a: float, hole: float, door: float = 0.0) -> void:
 	_floor(m, z0, z1, a)
 	for side: float in [1.0, -1.0]:
+		if side == door:
+			continue
 		# In three rows, so that the line of old high water has somewhere to be.
 		_strip(m, [Vector2(side * Sewers.HALF, 0.0), Vector2(side * Sewers.HALF, 0.4), Vector2(side * Sewers.HALF, 0.9), Vector2(side * Sewers.HALF, Sewers.SPRING)], z0, z1, a, 0.0, BRICK)
 	var arch := _vault()
@@ -434,7 +449,7 @@ static func _tunnel_part(m: Merge, z0: float, z1: float, a: float, hole: float) 
 	for i in arch.size() - 1:
 		var p: Vector2 = arch[i]
 		var q: Vector2 = arch[i + 1]
-		if hole != 0.0 and (p.x + q.x) * 0.5 * hole > SHAFT_IN:
+		if hole != 0.0 and (p.x + q.x) * 0.5 * hole > SHAFT_IN or door != 0.0 and (p.x + q.x) * 0.5 * door > NICHE_IN:
 			u += p.distance_to(q)
 			continue
 		if i < BENDS:
@@ -443,6 +458,35 @@ static func _tunnel_part(m: Merge, z0: float, z1: float, a: float, hole: float) 
 		else:
 			_strip(m, [q, p], z0, z1, a, 0.0, BRICK, u - p.distance_to(q))
 			u -= p.distance_to(q)
+
+
+## Around a door into somebody's basement: the wall goes straight up there and the vault stops short of it, or nobody could stand before it.
+static func _niche(m: Merge, side: float, z: float) -> void:
+	var x := side * Sewers.HALF
+	var arch := _vault()
+	var top := 0.0
+	var x0 := Sewers.HALF
+	for i in arch.size() - 1:
+		if (arch[i].x + arch[i + 1].x) * 0.5 * side > NICHE_IN:
+			for p: Vector2 in [arch[i], arch[i + 1]]:
+				top = maxf(top, p.y)
+				x0 = minf(x0, absf(p.x))
+	var c := STONE_C * 0.9
+	var info := Vector2(1.0, 1.5)
+	for i in arch.size() - 1:          # the cheeks
+		if (arch[i].x + arch[i + 1].x) * 0.5 * side > NICHE_IN:
+			for k: float in [-NICHE, NICHE]:
+				m.quad(&"stone", P, [Vector3(arch[i].x, arch[i].y, z + k), Vector3(arch[i + 1].x, arch[i + 1].y, z + k), Vector3(arch[i + 1].x, top, z + k), Vector3(arch[i].x, top, z + k)],
+					[Vector2(arch[i].y, arch[i].x), Vector2(arch[i + 1].y, arch[i + 1].x), Vector2(top, arch[i + 1].x), Vector2(top, arch[i].x)], c, info)
+	m.box(&"stone", P, Vector3(Sewers.HALF - x0, 0.02, NICHE * 2.0), Transform3D(Basis(), Vector3(side * (Sewers.HALF + x0) * 0.5, top + 0.01, z)), c, info)
+	var half := Sewers.GAP * 0.5
+	for k: float in [-1.0, 1.0]:
+		m.box(&"stone", P, Vector3(0.05, top, NICHE - half), Transform3D(Basis(), Vector3(x + side * 0.02, top * 0.5, z + k * (NICHE + half) * 0.5)), c, info)
+		_iron(m, Vector3(0.05, Sewers.LINTEL, 0.06), Vector3(x - side * 0.01, Sewers.LINTEL * 0.5, z + k * (half + 0.03)), IRON)
+	m.box(&"stone", P, Vector3(0.05, top - Sewers.LINTEL, half * 2.0), Transform3D(Basis(), Vector3(x + side * 0.02, (top + Sewers.LINTEL) * 0.5, z)), c, info)
+	m.box(&"stone", P, Vector3(0.22, 0.03, half * 2.0), Transform3D(Basis(), Vector3(x + side * 0.1, 0.012, z)), c, info)
+	m.box(&"glow", P, Vector3(0.05, 0.05, 0.16), Transform3D(Basis(), Vector3(x - side * 0.03, 1.92, z + half + 0.09)), Color.WHITE)
+	_iron(m, Vector3(0.09, 0.02, 0.2), Vector3(x - side * 0.03, 1.96, z + half + 0.09), IRON)
 
 
 static func _floor(m: Merge, z0: float, z1: float, a: float) -> void:
@@ -600,13 +644,20 @@ static func _pipes(m: Merge, r: Dictionary, a: float, end: float, dice: RandomNu
 		for l: Array in r.lids:
 			if absf(float(l[0]) - a - z) < room:
 				return false
+		for d: Dictionary in r.get("doors", []):
+			if absf(float(d.z) - a - z) < room + 0.3:
+				return false
 		return true
 	for run: Array in runs:
 		var z0 := float(run[0]) - a
 		var z1 := float(run[1]) - a
 		# Two cables in brackets, up where the vault begins, on the side without ladders; an old gas pipe on the other, in pieces.
-		for k in 2:
-			_iron(m, Vector3(0.035, 0.035, z1 - z0), Vector3(-1.5 + 0.03 * k, 1.34 - 0.07 * k, (z0 + z1) * 0.5), Color(0.035, 0.035, 0.04))
+		var at := z0
+		for d: Dictionary in Sewers.doors_in(r, float(run[0]), float(run[1]), -1.0) + [{"z": z1 + a + NICHE}]:      # around a door they go through the wall
+			var to := float(d.z) - a - NICHE
+			for k in 2 if to > at else 0:
+				_iron(m, Vector3(0.035, 0.035, to - at), Vector3(-1.5 + 0.03 * k, 1.34 - 0.07 * k, (at + to) * 0.5), Color(0.035, 0.035, 0.04))
+			at = float(d.z) - a + NICHE
 		var z := ceilf(z0 / 3.0) * 3.0
 		while z < z1:
 			if clear.call(z, 0.7):

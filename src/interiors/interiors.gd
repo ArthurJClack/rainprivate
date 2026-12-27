@@ -193,6 +193,8 @@ func _body(root: Node3D, of: String) -> StaticBody3D:
 
 ## From which side the door in its tunnel opens without a key: 1 = where the door's z points. At most one on each side of a house.
 static func _knob(r: Rooms.Room, at_: Vector3) -> float:
+	if r.spot_of(at_).z > 0.0:         # out under the street: the drain
+		return float(r.of.drain.knob)
 	for l: Dictionary in r.of.get("links", []):
 		if l.door and float(l.x) * r.spot_of(at_).x > 0.0:
 			return float(l.knob)
@@ -233,7 +235,7 @@ func lit(r: Rooms.Room) -> bool:
 
 func _lock(r: Rooms.Room) -> void:
 	doors.turn_key(r.leaf, not is_open(r))
-	if r.of.has("links"):
+	if r.of.has("links") or r.of.has("drain"):
 		for i in r.doors:              # that one falls into its lock again
 			var d := doors.list[i]
 			if d.kind == "cellar_door" and absf(d.angle) < 0.02 and d.goal == 0.0:

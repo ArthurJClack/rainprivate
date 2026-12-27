@@ -1240,6 +1240,8 @@ func _case() -> void:
 		var way := p.room.mouth(b.at())
 		if not way.is_empty() and not knows(peer, p, "tunnel"):
 			learn(peer, p, "tunnel", "THE BASEMENT LEADS TO %s" % _name_of(String(way.to)))
+		if not knows(peer, p, "drain") and p.room.culvert(b.at()):
+			learn(peer, p, "drain", "THE BASEMENT LEADS TO A DRAIN")
 		var eye := b.at() + Vector3.UP * (1.6 if b.stance == Body.Stance.STAND else 1.0)
 		var dir := b.aim_dir()
 		if _seen_of != p or Clock.tick_count - _seen_at > 150:

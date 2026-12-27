@@ -96,6 +96,8 @@ func _go() -> void:
 		print("  ", s, " ", me.at())
 	if want.is_empty() or want.has("sewer_bed"):
 		await _bed(me, cam)
+	if want.is_empty() or want.has("sewer_hatch"):
+		await _hatch(me, cam)
 	if want.is_empty() or want.has("sewer_cops"):
 		await _cops(me, cmd, r, cam)
 	get_tree().quit()
@@ -173,3 +175,38 @@ func _bed(me: Body, cam: Camera3D) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/sewer_bed%d.png" % i)
 		print("  sewer_bed%d %d" % [i, s.who])
+
+
+## A door from the drain into a basement: shut, open, from the passage, from the basement.
+func _hatch(me: Body, cam: Camera3D) -> void:
+	get_viewport().disable_3d = true
+	var r: Dictionary = play.sewers.list[0]
+	var d: Dictionary = r.doors[0]
+	var p: Object = play.vault.all.filter(func(x: Object) -> bool: return x.id == d.id)[0]
+	var side := float(d.side)
+	var wall := float(r.x) + side * Sewers.HALF
+	var up: float = p.room.at.y - 2.85
+	me.put(Vector3(float(r.x) - side * 1.2, float(r.y) + 0.1, float(d.z) - 14.0))
+	await _until(func() -> bool: return Streamer.idle() and p.room.ready, 30.0)
+	var turn := func() -> void:
+		for i: int in p.room.doors:
+			if play.doors.list[i].kind == "cellar_door" and p.room.spot_of(play.doors.list[i].at).z > 0.0:
+				play.doors.picked(i)
+				play.doors.use(i, Vector3(wall + side * 1.0, float(r.y), float(d.z)))
+	var far := float(d.long)
+	for s: Array in [[-2.5, 1.5, 3.2, 0.1, 1.2, 0.0, false], [-2.6, 1.6, 0.5, 3.0, 1.2, 0.0, true], [far - 1.0, up - float(r.y) + 1.6, 0.25, 0.0, 1.0, 0.0, true], [far + 3.0, up - float(r.y) + 1.6, 0.9, 1.0, 1.1, 0.0, true], [2.6, 1.6, 0.2, -1.6, 1.1, -0.5, true], [9.0, 2.2, 0.1, 6.5, 2.9, 0.0, true]]:
+		var k: int = [-2.5, -2.6, far - 1.0, far + 3.0, 2.6, 9.0].find(s[0])
+		cam.global_position = play.world.from_world(wall + side * float(s[0]), float(r.y) + float(s[1]), float(d.z) + float(s[2]))
+		cam.look_at(play.world.from_world(wall + side * float(s[3]), float(r.y) + float(s[4]), float(d.z) + float(s[5])))
+		cam.fov = 75.0
+		cam.make_current()
+		await _frames(40)
+		if s[6]:
+			turn.call()
+		await _frames(30)
+		get_viewport().disable_3d = false
+		await _frames(16)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/sewer_hatch%d.png" % k)
+		get_viewport().disable_3d = true
+		print("  sewer_hatch%d" % k)

@@ -16,12 +16,15 @@ const STUB := 2.0                  # m half a chamber is long
 const ARM := 4.4                   # m from the middle to the bars in a chamber's arms
 const LAMPS := 21.0                # m from lamp to lamp
 const PIECE := 40.0                # m a view piece is long
+const GAP := 1.16                  # m wide, a door into a basement (`doors` of a row),
+const LINTEL := 2.12               #   and how high
 const PUSH := 2.4                  # m/s the water takes one along at its highest
 
 static var hold := NAN             # tests and pictures: how full the streets' puddles are taken to be, 0 to 1
 
 var world: Origin
-var list: Array = []               # rows of places.json: name, x, y (the walkway), street (its height), stops [[z, name], ...], lids [[z, side], ...]
+var list: Array = []               # rows of places.json: name, x, y (the walkway), street (its height), stops [[z, name], ...], lids [[z, side], ...],
+                                   #   doors [{z, side, long: m of the passage behind it, id: whose basement, knob}, ...]
 var _bodies: Array[StaticBody3D] = []
 
 
@@ -81,15 +84,30 @@ static func solids(r: Dictionary) -> Array:
 			# Long boxes make bad neighbors for small feet: pieces of a hundred meters.
 			var a := float(stops[k - 1][0]) + STUB
 			var n := ceili((z - STUB - a) / 100.0)
+			var from := a
 			for i in n:
-				parts.append([lerpf(a, z - STUB, float(i) / n), lerpf(a, z - STUB, float(i + 1) / n), false])
+				var to := lerpf(a, z - STUB, float(i + 1) / n)
+				if i < n - 1:
+					for d: Dictionary in r.get("doors", []):      # not in the middle of a door
+						if absf(float(d.z) - to) < GAP:
+							to = float(d.z) + GAP
+				parts.append([from, to, false])
+				from = to
 		for p: Array in parts:
 			var wide := ARM if p[2] else HALF
 			span.call(p[0], p[1], -GUTTER, GUTTER, -LOW - 0.2, -LOW)
 			span.call(p[0], p[1], -wide - WALL, wide + WALL, HIGH, HIGH + 0.25)
 			for side: float in [-1.0, 1.0]:
 				span.call(p[0], p[1], minf(side * GUTTER, side * wide), maxf(side * GUTTER, side * wide), -LOW - 0.2, 0.0)
-				span.call(p[0], p[1], minf(side * wide, side * (wide + WALL)), maxf(side * wide, side * (wide + WALL)), -LOW - 0.2, HIGH)
+				var x0 := minf(side * wide, side * (wide + WALL))
+				var x1 := maxf(side * wide, side * (wide + WALL))
+				var from: float = p[0]
+				for d: Dictionary in doors_in(r, p[0], p[1], side) if not p[2] else []:
+					span.call(from, float(d.z) - GAP * 0.5, x0, x1, -LOW - 0.2, HIGH)
+					from = float(d.z) + GAP * 0.5
+					span.call(float(d.z) - GAP * 0.5, from, x0, x1, -LOW - 0.2, 0.0)
+					span.call(float(d.z) - GAP * 0.5, from, x0, x1, LINTEL, HIGH)
+				span.call(from, p[1], x0, x1, -LOW - 0.2, HIGH)
 				if p[2]:
 					for end: float in [-1.0, 1.0]:
 						span.call(z + end * STUB - WALL * 0.5, z + end * STUB + WALL * 0.5, minf(side * HALF, side * ARM), maxf(side * HALF, side * ARM), -0.1, HIGH)
@@ -104,6 +122,26 @@ func at(p: Vector3) -> int:
 		var r: Dictionary = list[i]
 		if p.y > float(r.y) - 0.7 and p.y < float(r.y) + HIGH + 0.2 and absf(p.x - float(r.x)) < ARM and p.z > z0(r) and p.z < z1(r):
 			return i
+	return -1
+
+
+## The doors into basements between two places along it, on one side, in order.
+static func doors_in(r: Dictionary, a: float, b: float, side: float) -> Array:
+	var out: Array = (r.get("doors", []) as Array).filter(func(d: Dictionary) -> bool: return float(d.side) * side > 0.0 and float(d.z) >= a and float(d.z) < b)
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.z < y.z)
+	return out
+
+
+## Which one the passage somebody stands in leads to, -1 = they stand in none.
+func beside(p: Vector3) -> int:
+	for i in list.size():
+		var r: Dictionary = list[i]
+		if p.y < float(r.y) - 0.5 or p.y > float(r.y) + 3.4 or absf(p.x - float(r.x)) > 22.0:
+			continue
+		for d: Dictionary in r.get("doors", []):
+			var past := (p.x - float(r.x)) * float(d.side) - HALF
+			if absf(p.z - float(d.z)) < 0.75 and past > -0.1 and past < float(d.long):
+				return i
 	return -1
 
 
@@ -173,6 +211,12 @@ func light(p: Vector3) -> float:
 ## m the water stands over the bottom of the channel: a trickle, or up to the walkways and over them after hours of rain.
 static func depth() -> float:
 	return lerpf(0.07, LOW + 0.05, smoothstep(0.25, 1.0, Underfoot.pools if is_nan(hold) else hold))
+
+
+## Where in the block of that manhole a brick is loose: [side, z], [] = nowhere. src/items/stashes.gd
+static func brick(r: Dictionary, k: int) -> Array:
+	var h := hash([int(float(r.x) * 10.0), k, "brick"])
+	return [] if h % 2 == 0 else [1.0 if h / 2 % 2 == 0 else -1.0, float(r.lids[k][0]) + float(h / 4 % 34) - 17.0]
 
 
 ## Is this lamp one that still works? Every machine says the same.

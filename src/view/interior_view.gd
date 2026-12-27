@@ -324,6 +324,10 @@ func hides(at: Vector3) -> bool:
 
 ## Below, in a house whose basement leads to this one?
 static func _next_door(r: Rooms.Room, eye: Vector3) -> bool:
+	if r.row.has("drain"):             # through its door from the drain
+		var d := r.spot_of(eye)
+		if d.z > float(r.of.drain.far) - 0.2 and d.z < float(r.of.drain.far) + 4.0 and d.y < -0.4 and absf(d.x - float(r.row.drain.x)) < 30.0:
+			return true
 	if not r.of.has("links") or eye.y > r.at.y - 0.4 or eye.y < r.at.y - 1.0 - float(r.of.below):
 		return false
 	var l := r.spot_of(eye)
@@ -331,7 +335,7 @@ static func _next_door(r: Rooms.Room, eye: Vector3) -> bool:
 
 
 static func _in(r: Rooms.Room, eye: Vector3) -> bool:
-	if not r.mouth(eye).is_empty():
+	if not r.mouth(eye).is_empty() or r.culvert(eye):
 		return true
 	var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
 	var deep := float(r.row.size[2]) + (float(r.of.rear[2]) if r.of.has("rear") else 0.0)

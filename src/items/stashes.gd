@@ -112,11 +112,11 @@ func below(rows: Array) -> Array:
 	for r: Dictionary in rows:
 		for k in (r.lids as Array).size():
 			n += 1
-			var h := hash([int(float(r.x) * 10.0), k, "brick"])
-			if h % 2 == 0:
+			var b := Sewers.brick(r, k)
+			if b.is_empty():
 				continue
-			var side := 1.0 if h / 2 % 2 == 0 else -1.0
-			var at := Vector3(float(r.x) + side * Sewers.HALF, float(r.y) - 2.0, float(r.lids[k][0]) + float(h / 4 % 34) - 17.0)      # the look starts 3 m over it: under the roof
+			var side: float = b[0]
+			var at := Vector3(float(r.x) + side * Sewers.HALF, float(r.y) - 2.0, float(b[1]))      # the look starts 3 m over it: under the roof
 			(_walls.get_or_add(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0)), []) as Array).append([WALL + BELOW + n, at, Vector3(-side, 0, 0), "brick", "d_%d_%d" % [int(float(r.x) * 10.0), int(float(r.lids[k][0]))]])
 			all.append(at)
 	return all
