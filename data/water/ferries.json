@@ -1,0 +1,22 @@
+{
+	"_schema": "The car ferries (src/world/ferry.gd); where they go is `crossings` in a map's json. half = m, half its beam and half its length; end = m, half as wide as it is at both ends, taper = m that takes; deck = m the car deck lies over the water; clear = m, half of what is free on the car deck; lanes = m from the middle of the rows cars stand in; upper = m from the car deck up to the one for people; span = [m long, m wide] of the bridge that hangs on the pier; pass = m each goes to its right so that they don't meet in the middle; top = m/s, pull = m/s2; wait = s at a landing; opens = s after it came that the span is down, shuts = s before it leaves that nobody else gets on; toll = $ for a car, once a crossing. most = how many cars of others come along at most, busy = the share of that by the hour; queue = how many of them wait at a landing at most; gap = m between two that stand.",
+	"half": [7.6, 27.0],
+	"end": 5.2,
+	"taper": 6.0,
+	"deck": 2.3,
+	"clear": 5.3,
+	"lanes": [-3.5, 0.0, 3.5],
+	"upper": 4.8,
+	"span": [24.0, 8.4],
+	"pass": 24.0,
+	"top": 9.0,
+	"pull": 0.32,
+	"wait": 58.0,
+	"opens": 4.0,
+	"shuts": 13.0,
+	"toll": 6,
+	"most": 9,
+	"queue": 5,
+	"gap": 1.1,
+	"busy": [0.1, 0.05, 0.05, 0.05, 0.1, 0.3, 0.6, 0.9, 1.0, 0.8, 0.6, 0.6, 0.7, 0.7, 0.7, 0.8, 1.0, 1.0, 0.9, 0.7, 0.5, 0.4, 0.3, 0.2]
+}

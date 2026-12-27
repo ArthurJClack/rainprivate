@@ -20,6 +20,7 @@ const Electric := preload("res://src/vehicles/car/electric.gd")
 const Bike := preload("res://src/vehicles/bike/bike.gd")
 const Boat := preload("res://src/vehicles/boat/boat.gd")
 const Berths := preload("res://src/vehicles/boat/berths.gd")
+const Boats := preload("res://src/world/boats.gd")
 const Decks := preload("res://src/vehicles/boat/decks.gd")
 const Sea := preload("res://src/world/sea.gd")
 const Models := preload("res://src/vehicles/models.gd")
@@ -619,7 +620,7 @@ func _physics_process(dt: float) -> void:
 	bumps.step(dt)
 	bodywork.step(dt)
 	for r: Row in near_:
-		if r.pulled != null and (r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL):
+		if Towing.rides(r):
 			continue                   # it goes where the truck goes
 		_run(r, dt)
 		if (r.id + _step) % 12 == 0 and r.car != null and not r.car.freeze:
@@ -906,6 +907,8 @@ func _apart(r: Row, c: Car) -> void:
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
 	if r == null:                      # driven or towed off since
+		return false
+	if Towing.sails(r):
 		return false
 	if r.pulled != null and r.id != _mine:
 		if r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL:
@@ -1218,7 +1221,7 @@ func _driven(from: int, b: PackedByteArray) -> void:
 	if b.size() != PACKET or not Net.is_host():
 		return
 	var r: Row = rows.get(b.decode_s64(0))
-	if r == null or towing.driver(r) != from or r.pulled != null and r.pulled.kind == Towing.DECK:
+	if r == null or towing.driver(r) != from or r.pulled != null and (r.pulled.kind == Towing.DECK or Towing.sails(r)):
 		return
 	var at := Vector3(b.decode_float(8), b.decode_float(12), b.decode_float(16))
 	var vel := Vector3(b.decode_half(20), b.decode_half(22), b.decode_half(24))
@@ -1261,7 +1264,7 @@ func _share(_dt: float) -> void:
 	for r: Row in near_:
 		if r.trip != null or not Game.cars.has(r.id):
 			continue
-		if r.pulled != null and (r.pulled.kind == Towing.DECK or r.pulled.kind == Towing.RAIL) and Clock.tick_count % (OFTEN * 10) != 0:
+		if Towing.rides(r) and Clock.tick_count % (OFTEN * 10) != 0:
 			continue                   # who sees it up close knows what it stands on or hangs on
 		var x := look(r) if not r.far else r.look.duplicate()
 		for s in 4:
@@ -1277,13 +1280,14 @@ func _share(_dt: float) -> void:
 		var on := Game.cars.position(r.id, Clock.tick_count)
 		var was := Game.cars.extra(r.id)
 		var ago := Clock.tick_count - Game.cars.since(r.id)
-		var on_course := Vector3(on[0], on[1], on[2]).distance_to(at) < 0.05 and Game.cars.velocity(r.id).distance_to(r.vel) < (0.6 if r.vel.length() > 3.0 else 0.25)
+		var vel := r.vel if not Towing.sails(r) else Boats.of(-r.pulled.by).vel_at(at)
+		var on_course := Vector3(on[0], on[1], on[2]).distance_to(at) < 0.05 and Game.cars.velocity(r.id).distance_to(vel) < (0.6 if r.vel.length() > 3.0 else 0.25)
 		# Needles and wheels alone can wait a little; so can lights and levers when it isn't exactly a blink.
 		if on_course and (_same_look(x, was) or (r.vel.length() > 3.0 and ago < 8 and x[16] == was[16] and _turns_as_said(x, was, ago * Clock.DT))):
 			continue
 		if r.far:
 			shares += 1
-		Game.cars.set_motion(r.id, at.x, at.y, at.z, r.vel if r.vel.length() > 0.05 else Vector3.ZERO, x, 14.0 if r.vel.length() > 1.0 else 6.0)
+		Game.cars.set_motion(r.id, at.x, at.y, at.z, vel if vel.length() > 0.05 else Vector3.ZERO, x, 14.0 if vel.length() > 1.0 else 6.0)
 
 
 ## Does it point where the last turn and spin that were told would have it by now? Within a degree.

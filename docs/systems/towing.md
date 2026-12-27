@@ -5,7 +5,7 @@ Tests: `towing` (physics on a pad, then by hand in the waterfront; `HANDS=1` run
 
 - **A trailer is a car** without an engine: a row of `Cars` like any other, with wheels, suspension, tires and dents, made by `spec.gd` and run by `trailer.gd` (extends car.gd, `rolls` = no
   handbrake holds it, `stand(down)` the jack). Numbers from 180 (`Models.BEHIND`). `Models.trailer(id)`; `Models.bare(id)` is a bike or a trailer, for anything that asks for doors, glass or a cabin.
-- **A link** (`towing.links`, by the id of what is pulled) has a kind: `BALL` a hitch, `STRAP`, `DECK` standing on a flat bed, `RAIL` a trailer in the traffic. `Row.tows`, `Row.pulled`, `Row.decked` point at them. Up to 4 in a row.
+- **A link** (`towing.links`, by the id of what is pulled) has a kind: `BALL` a hitch, `STRAP`, `DECK` standing on a flat bed, `RAIL` a trailer in the traffic, `FERRY` lashed on the car ferry ([ferry.md](ferry.md)). `Row.tows`, `Row.pulled`, `Row.decked` point at them. Up to 4 in a row.
 - **Ball**: a pin joint between two real bodies, so weight on the tongue, sway with the load too far back, pushing on the brakes and folding up in reverse come out by themselves. Surge brakes follow
   the truck's pedal. A hard knock (`knock`) or a roll (`roll`) throws it off.
 - **Strap**: a spring that only pulls. It snaps at `holds`. The car behind steers after it and brakes by itself, with a dead engine and no booster.

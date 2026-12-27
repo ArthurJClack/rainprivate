@@ -51,6 +51,7 @@ const SewerView := preload("res://src/view/sewer_view.gd")
 const Moored := preload("res://src/world/moored.gd")
 const MooredView := preload("res://src/view/moored_view.gd")
 const Boats := preload("res://src/world/boats.gd")
+const FerryView := preload("res://src/view/ferry_view.gd")
 const BoatsView := preload("res://src/view/boats_view.gd")
 const Drawbridge := preload("res://src/world/drawbridge.gd")
 const DrawbridgeView := preload("res://src/view/drawbridge_view.gd")
@@ -350,7 +351,14 @@ func _ready() -> void:
 		below.sewers = sewers
 		below.players = players
 		world.add_child(below)
-	if not Boats.fleet.is_empty():
+	if not Boats.lines.is_empty():
+		var ferries := FerryView.new()
+		ferries.world = world
+		ferries.boats = boats
+		ferries.sea = sea
+		ferries.weather = weather
+		world.add_child(ferries)
+	if not Boats.taxis().is_empty():
 		var view := BoatsView.new()
 		view.world = world
 		view.boats = boats

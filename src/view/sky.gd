@@ -235,7 +235,7 @@ func follow(at: Vector3) -> void:
 		_sea.position = Vector3(at.x, 0.0, at.z)
 	if _hills != null:
 		_hills.position = Vector3(at.x, 0.0, at.z)
-		_dome.position = Vector3(at.x, 0.0, at.z)
+		_dome.position = Vector3(at.x, -60.0, at.z)      # half a ball has a floor: at 0 it lay over hulls and piers at low tide
 
 
 ## Two rings of ridges 8 and 11 km out: foothills, and snowy peaks behind them, tallest in the west and the east like

@@ -195,6 +195,8 @@ func _hit() -> void:
 	var gap := 0.0
 	var ball := Pull.hook(Models.row(r.model).shape, 1.0)
 	for n in 120:
+		if r.trip != null and ram.at.x < AT.x - 1.0:      # nobody drives it: the curb would stop it first
+			ram.car.linear_velocity.x = 5.5
 		await get_tree().physics_frame
 		side = maxf(side, absf(b.vel.x))
 		if b.pulled != null and b.car != null:
@@ -206,7 +208,9 @@ func _hit() -> void:
 	await _until(func() -> bool: return r.trip != null or (r.pilot != null and bool(r.pilot.gave_up)), 45.0)
 	note("the driver %s" % ("is back in the traffic" if r.trip != null else "gave up"))
 	check(r.trip != null or r.pilot != null and bool(r.pilot.gave_up), "its driver drives on with it, or gives up")
-	if r.trip != null:
+	if b.pulled == null:               # hit hard enough it rolls over, and that takes it off the ball
+		check(why[0] == "roll", "it came off because it rolled over (%s)" % why[0])
+	elif r.trip != null:
 		await get_tree().create_timer(1.0).timeout
 		check(b.pulled != null and b.pulled.kind == Towing.RAIL and r.trip.trail > 3.0, "on rails again, with the trailer (%s, %.1f m)" % [b.pulled.kind if b.pulled != null else "it came off: " + why[0], r.trip.trail])
 		check((r.car.transform * ball).distance_to(b.car.transform * (b.car as Trailer).cup()) < 0.12, "and it is where it belongs")

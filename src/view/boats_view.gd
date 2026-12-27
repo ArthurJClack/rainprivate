@@ -55,7 +55,7 @@ func _ready() -> void:
 		_inside.shift(by))
 	var hum := Sounds._hum()
 	var horn := Sounds._horn()
-	for b in Boats.fleet:
+	for b in Boats.taxis():
 		var l := Look.new()
 		l.boat = b
 		l.hull = _hull(b.k)
@@ -70,7 +70,7 @@ func _ready() -> void:
 		l.horn = _player(horn, 45.0, 1500.0)
 		l.horn.pitch_scale = 1.5 + 0.18 * b.k
 		_looks.append(l)
-	for z: float in Boats.row.stops:
+	for z: float in Boats.row.stops if not _looks.is_empty() else []:
 		_board(z)
 	_foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_foam.vertex_color_use_as_albedo = true

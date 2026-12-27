@@ -20,6 +20,7 @@ const Signs := preload("res://src/traffic/control.gd")
 const Works := preload("res://src/traffic/works.gd")
 const Habits := preload("res://src/traffic/habits.gd")
 const Hauls := preload("res://src/traffic/hauls.gd")
+const Crossing := preload("res://src/traffic/crossing.gd")
 const Props := preload("res://src/props/props.gd")
 const Strays := preload("res://src/pop/strays.gd")
 const NEAR := 60.0                 # m from which they are told a little less exactly
@@ -47,6 +48,7 @@ var residents: Node = null         # who drives; src/pop/residents.gd
 var control: Signs = null          # signs and lights, on every machine
 var works: Works = null
 var hauls := Hauls.new()           # host: trailers and what lies in beds
+var crossing: Crossing = null      # host, where there is a car ferry
 var _sweep := 0.0
 var _still: Dictionary = {}        # car -> [where, its circles], for those that stand
 
@@ -94,6 +96,9 @@ func _ready() -> void:
 		works.setup(self, props, strays)
 		works.combat = combat
 		add_child(works)
+	if not Crossing.Boats.lines.is_empty():
+		crossing = Crossing.new()
+		crossing.setup(self)
 	_look()
 	traffic.fill()
 	Clock.tick.connect(_tick)
@@ -115,6 +120,9 @@ func _exit_tree() -> void:
 	if _ways != null:
 		_ways.close()
 		_ways = null
+	if crossing != null:
+		crossing.close()
+		crossing = null
 	if traffic != null:
 		Clock.tick.disconnect(_tick)
 		traffic.left.disconnect(_left)
@@ -186,6 +194,8 @@ func set_busy(k: float) -> void:
 		for t in traffic.trips.duplicate():
 			if t.duty == 0:
 				traffic.remove(t)
+		if crossing != null:
+			crossing.clear()
 
 
 func _shot(peer: int) -> void:
@@ -255,6 +265,8 @@ func _tick(dt: float) -> void:
 				_dress(r, t)
 				r.moved = 0.0
 				_share(r, t)
+	if crossing != null:
+		crossing.step(dt)
 	hauls.step(dt)
 	_clear_up(dt)
 	Cost.end(&"traffic", t0)
