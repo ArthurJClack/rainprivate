@@ -54,6 +54,7 @@ const DESKS := 50                  # and from here to there desks upstairs in a 
 const TABLES := 70                 # and from here to there chairs at card tables, four to each: src/economy/cards.gd
 const MAID := -3                   # goes from room to room in a hotel: src/economy/maids.gd says where they are
 const PORTER := -4                 # carries dinner upstairs in one: src/economy/supper.gd
+const HEAVY := -5                  # minds the money over a bar: src/crime/counting.gd
 const GUEST := 99                  # has breakfast in a hotel: src/economy/breakfast.gd
 const BEDS := 100                  # places in a room from here on are beds
 
@@ -127,6 +128,7 @@ var strays: Strays
 var town: Town = null
 var weather: Weather = null
 var inn: Node = null               # src/economy/inn.gd: which bed in a hotel is whose
+var counting: Node = null          # src/crime/counting.gd
 var wanted := Callable()           # (Life) -> does this visitor come today? src/pop/lifecycle.gd. None: nobody visits
 var walks: Walks
 var folk: Folk
@@ -550,6 +552,11 @@ func wait_on(l: Life, door: int, until: float, unseen: bool) -> bool:
 	return _book(l, door, PORTER, until, unseen)
 
 
+## And to mind the money over a bar: src/crime/counting.gd.
+func mind(l: Life, door: int, until: float, unseen: bool) -> bool:
+	return _book(l, door, HEAVY, until, unseen)
+
+
 ## On to the next thing in there.
 func clean_on(l: Life, way: PackedVector3Array) -> void:
 	_follow(l, way, [], [])
@@ -820,12 +827,21 @@ func _nook_of(l: Life) -> Dictionary:
 		var here: Dictionary = inn.supper.place(l)
 		if not here.is_empty():
 			return here
+	if int(l.nook[1]) == HEAVY and counting != null:
+		var here: Dictionary = counting.place(l)
+		if not here.is_empty():
+			return here
 	return row.clerk if int(l.nook[1]) < 0 else row.browse[l.nook[1]]
 
 
 ## Paid to stand in a shop and look at people.
 static func guards(l: Life) -> bool:
 	return bool((l.one.job as Dictionary).get("guard", false))
+
+
+## Hired for the evening to mind the money over a bar.
+static func heavy(l: Life) -> bool:
+	return l.nook.size() > 1 and int(l.nook[1]) == HEAVY
 
 
 ## At home at this hour.
