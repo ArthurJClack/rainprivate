@@ -38,7 +38,7 @@ const GUARD_GUN := "harbor_9"
 const NEAR := 45.0                 # m from a player within which a shop is looked after
 
 enum S { SHUT, OPEN, BLOWN }
-enum What { REGISTER, SAFE, WIRES, PAY, BOOKS = 5, JAIL, BOX, SHELF = 8 }        # what near() says: 8 and up are shelves
+enum What { REGISTER, SAFE, WIRES, PAY, BOARD, BOOKS, JAIL, BOX, SHELF = 8 }        # what near() says: 8 and up are shelves
 
 signal noted(text: String)                      # our own player
 signal beeped(i: int)                           # every machine: the gate at its door
@@ -103,6 +103,7 @@ var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
 var inn: Node = null               # src/economy/inn.gd: rooms for the night
 var cards: Node = null             # src/economy/cards.gd: money that lies on a card table
 var counting: Node = null          # src/crime/counting.gd: who minds the money over a bar
+var board: Node = null             # src/crime/board.gd: pictures of thieves by the till
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
 var minds: Minds
@@ -400,6 +401,8 @@ func _found(p: Place) -> void:
 		for t: Dictionary in c.tape:
 			if int(t.get("place", -1)) == p.i and police != null and not sent and not ((t.desc as Dictionary).is_empty() and (t.car as Dictionary).is_empty()):
 				sent = true
+				if board != null:
+					board.put(p, "burglary", int(t.get("by", 0)), t.desc, 0, true)
 				var f := police.agencies.whose(p.room.at)
 				var case := f.book.report({"what": "burglary", "x": p.room.at.x, "y": p.room.at.y, "z": p.room.at.z, "case": 0, "desc": t.desc, "car": t.car, "plates": t.plates}, Police.now())
 				police.radio._say(case, "", "radio_tape")
@@ -458,9 +461,13 @@ func near(b: Body, p: Place) -> int:
 	if not theirs and Holdup._off(safe_at(p), b) < REACH and (p.safe == S.SHUT or p.full) and p.fuse < 0.0:
 		return What.SAFE
 	var own := b == players.mine()
+	if own and board != null and board.owe.has(p.i) and board.near(b, p):      # nobody sells them anything before that
+		return What.BOARD
 	var has := not basket.is_empty() if own else _baskets.values().any(func(x: Basket) -> bool: return x.i == p.i)
 	if has and holdup._staffed(holdup.stores[p.i]) and Holdup._off(p.room.spot(p.room.row.register), b) < DESK:
 		return What.PAY
+	if not theirs and board != null and board.near(b, p):
+		return What.BOARD
 	if theirs and int(firms.near(b, p)) != 0:
 		return What.BOOKS
 	var stay: int = inn.near(b, p) if inn != null and p.kind == inn.KIND else 0
@@ -505,6 +512,7 @@ func handle(p: Place, w: int) -> Vector3:
 		What.WIRES: return wires_at(p)
 		What.JAIL: return jail.where(players.mine())
 		What.BOX: return strong.where(p)
+		What.BOARD: return board.handle(p)
 		What.PAY, What.BOOKS: return p.room.spot(p.room.row.register)
 	if inn != null and w >= inn.FIRST and p.kind == inn.KIND:
 		return inn.where(p, w)
@@ -536,6 +544,7 @@ func word(b: Body, p: Place, w: int) -> String:
 		return "%s %d%%" % [busy[0], roundi(float(busy[1]) * 100.0)]
 	match w:
 		What.WIRES: return "CUT THE ALARM AND PHONE WIRES"
+		What.BOARD: return board.word(p)
 		What.BOOKS: return firms.word(b, p)
 		What.JAIL: return jail.word(b)
 		What.BOX: return strong.word(p)
@@ -623,6 +632,7 @@ func use(b: Body, p: Place, w: int) -> void:
 			_work[peer] = [p, "wires", 0.0, float(p.row.cut), b.at(), "CUTTING THE WIRES"]
 			minds.deed("tampering", Players.id_of(peer), b.at())
 		What.PAY: _pay(peer, p)
+		What.BOARD: board.use(peer, b, p)
 		What.BOOKS: firms.use(peer, b, p)
 		What.JAIL: jail.use(peer, b, p)
 		What.BOX: strong.use(peer, b, p)
@@ -948,17 +958,21 @@ func tapes(p: Place) -> Array:
 
 
 ## Somebody who has no business in there walks through the picture.
-func filmed(peer: int, r: Rooms.Room, what: String = "burglary") -> void:
+## Returns what could be made out of them.
+func filmed(peer: int, r: Rooms.Room, what: String = "burglary") -> Dictionary:
 	var p: Place = of_room.get(r)
 	var b: Body = players.bodies.get(peer)
+	var out := {}
 	if p == null or b == null:
-		return
+		return out
 	for c: Cameras.Cam in tapes(p):
 		var how := cameras.sees(c, b)
 		if how > 0.0:
 			var x := cameras._shows(c, Players.id_of(peer), b, how)
 			x.place = p.i
 			cameras._record(c, {"id": Players.id_of(peer), "case": -90000 - p.i * 64 - peer, "what": what, "at": b.at(), "t": Police.now()}, x)
+			out.merge(x.desc)
+	return out
 
 
 # -------------------------------------------------------------------------------------------------------------- customers
@@ -1085,10 +1099,23 @@ func _walk_out(peer: int, p: Place, x: Basket, b: Body) -> void:
 		if how > float(Rules.table().seen) and (_staff(l, p) or float(l.one.traits.honest) > 0.72):
 			after.append([l, how])
 	if after.is_empty():
+		var film := filmed(peer, p.room, "shoplifting") if worth >= int(Rules.table().taped) else {}      # somebody goes through the tape for that
+		if board != null and film.has("top"):
+			board.put(p, "shoplifting", peer, film, worth, true)
+			note(peer, "THE CAMERA SAW THAT")
+			return
 		note(peer, "NOBODY SAW A THING")
 		return
 	var id := Players.id_of(peer)
 	minds.deed("shoplifting", id, b.at())
+	if board != null:
+		for a: Array in after:
+			if _staff(a[0], p):
+				var film := filmed(peer, p.room, "shoplifting")
+				var said := Senses.made_out(Minds.worn(id), maxf(float(a[1]), 0.7))      # they stood in front of them long enough
+				said.merge(film)
+				board.put(p, "shoplifting", peer, said, worth, not film.is_empty())
+				break
 	var told_ := false
 	for a: Array in after:
 		var l: Life = a[0]

@@ -73,3 +73,24 @@ gun guest`). Pictures: `res://tools/shots/counting.tscn`.
 - **Past them**: be quick while they are at the stairs. A shot or something that breaks gets them there as well. Money for them ($60 to $300) buys 75 s, unless they are honest.
   With a gun in their face they put their hands up. Whoever they find is told once and has 5 s; hands on the money, and there is no first word.
 - **Afterwards**: nobody calls the police about that money. Back at an empty table they know, and look for the thief for a minute and a half. Whoever is still up there did it.
+
+## Shops that remember a thief
+
+`src/crime/board.gd` (part `board`), numbers in `data/crime/board.json`, the pictures in `src/view/board_view.gd`.
+
+A witness forgets, goes home or dies. A shop keeps a picture by the till, so whoever works there tomorrow knows too.
+
+- **What puts one up:** shoplifting that the staff saw, or that only the camera has if it was worth more than `taped`
+  ($80, data/crime/store_security.json; the note says so), a burglary they find on their tape, and a robbery. What stands in it is what
+  could be made out: `desc` from `Senses.made_out`, the same thing a police report has.
+- **When:** after `up` game seconds (15 min), and after `chain` (3 h) in every other shop of the same name and trade. The same thief again
+  is one picture with a longer bill. It fades like a memory does (`days` in data/pop/deeds.json).
+- **What the staff does:** they compare with `Memory.recognizes`: a face up close, or four details that fit and none that doesn't. A friend
+  in the same clothes gets the same welcome. For shoplifting they say so, and one can **settle** at the register for `fine` times the
+  worth, everywhere in the chain, or leave within `patience` seconds; after that it is trespassing. For worse nobody says a word: they
+  are friendlier than usual, and `button` seconds later the police know who stands there.
+- **Ways off it:** settle, wait, other clothes and a covered face, take the picture down (E; they mind if they see it), or get arrested:
+  who did their time starts over. One's own shops never do this.
+- **On the wire:** `shown` (number of the shop -> what each picture looks like, five numbers) goes to everybody, `owe` only to who owes.
+
+Test: `board` (`list thief settle leave worse other down freed guest`). Pictures: `board.tscn`. There is no face in them, only squares.

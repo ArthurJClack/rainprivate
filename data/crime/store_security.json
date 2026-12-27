@@ -21,7 +21,7 @@
 	"bank": 3, "at": 10.0, "found": 25.0,
 	"case": [7.5, 0.7],
 	"watch": 2.6,
-	"carry": 6, "seen": 0.22, "runs": 0.62,
+	"carry": 6, "seen": 0.22, "runs": 0.62, "taped": 80,
 	"shelves": {
 		"grocer": [["CANNED PEACHES", 3], ["CEREAL", 5], ["COFFEE TIN", 11], ["SODA SIX-PACK", 6], ["BATTERIES", 9], ["RAZOR BLADES", 18], ["COLD CUTS", 8]],
 		"books": [["PAPERBACK", 8], ["ATLAS", 34], ["COOKBOOK", 27], ["FIRST EDITION", 140], ["FIELD GUIDE", 19], ["COMIC", 4]],

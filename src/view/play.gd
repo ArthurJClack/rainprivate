@@ -85,6 +85,7 @@ const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
+const BoardView := preload("res://src/view/board_view.gd")
 const CountingView := preload("res://src/view/counting_view.gd")
 const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
@@ -256,6 +257,7 @@ var atms: AtmView = null
 var inn: Node = null               # hotel rooms
 var strongbox: Node = null         # little safes behind pictures
 var counting: Node = null          # who minds the money over a bar
+var board: Node = null             # pictures of thieves by the till
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
@@ -638,6 +640,11 @@ func _ready() -> void:
 		art.strongbox = strongbox
 		art.guns = guns
 		world.add_child(art)
+		if board != null:
+			var stills := BoardView.new()
+			stills.world = world
+			stills.board = board
+			world.add_child(stills)
 		if counting != null:
 			var heaps := CountingView.new()
 			heaps.world = world

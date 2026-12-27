@@ -577,7 +577,7 @@ func _record(c: Cam, r: Dictionary, x: Dictionary) -> void:
 					if not (t.plates as Array).has(p):
 						(t.plates as Array).append(p)
 				return
-		c.tape.append({"case": r.case, "what": r.what, "desc": (x.desc as Dictionary).duplicate(), "car": x.car, "plates": (x.plates as Array).duplicate(), "at": r.at, "t": r.t, "place": x.get("place", -1)})
+		c.tape.append({"case": r.case, "what": r.what, "desc": (x.desc as Dictionary).duplicate(), "car": x.car, "plates": (x.plates as Array).duplicate(), "at": r.at, "t": r.t, "place": x.get("place", -1), "by": Players.peer_of(int(r.id))})
 		if c.tape.size() > TAPE:
 			c.tape.pop_front()
 		return

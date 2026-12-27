@@ -1,0 +1,5 @@
+{
+	"_schema": "Pictures of thieves by the till (src/crime/board.gd). up = game s until one hangs in the shop it happened in, chain = and in the other shops of the same name. most = pictures a shop keeps. fine = times what was taken is worth, to settle it, least = $ at least. sees = detail (src/pop/senses.gd) the staff needs to compare somebody with a picture. patience = s until whoever was told to leave is shown out, talk = s at the counter they are given to pay. button = s until the police hear of somebody worse. what = the deeds that get one up there, and whether that can be settled with money.",
+	"up": 900, "chain": 10800, "most": 4, "fine": 2.0, "least": 20, "sees": 0.45, "patience": 9.0, "talk": 25.0, "button": 3.5,
+	"what": {"shoplifting": true, "burglary": false, "robbery": false}
+}

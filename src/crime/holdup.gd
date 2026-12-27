@@ -11,6 +11,7 @@ extends Node
 ## Rooms and tills: data/interiors.json. Words: data/pop/lines.json.
 
 const Players := preload("res://src/actors/players.gd")
+const Senses := preload("res://src/pop/senses.gd")
 const Body := preload("res://src/actors/body.gd")
 const Residents := preload("res://src/pop/residents.gd")
 const Minds := preload("res://src/pop/minds.gd")
@@ -362,6 +363,8 @@ func _lay_bag(i: int) -> void:
 		var sum := _emptied(i)
 		loads.bags.put_in(l, "cash", sum)
 		Events.post(&"shop_robbed", [s.room.id, s.by, sum])
+		if vault != null and vault.board != null and players.bodies.has(s.by):
+			vault.board.put(vault.all[i], "robbery", s.by, Senses.made_out(Minds.worn(Players.id_of(s.by)), 0.85), sum, not vault.tapes(vault.all[i]).is_empty())
 		if dye != null:
 			dye.till(l, i)
 	minds.say(s.clerk, minds.talk.line(s.clerk.one.slot, "till_done"))

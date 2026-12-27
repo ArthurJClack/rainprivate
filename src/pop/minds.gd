@@ -60,6 +60,7 @@ class Call:
 	var on := 0.0                  # s they have been on the phone, 0 = not yet
 
 var counting: Node = null          # src/crime/counting.gd
+var board: Node = null             # src/crime/board.gd
 var residents: Residents
 var players: Players
 var combat: Combat
@@ -530,6 +531,8 @@ func _know(l: Life, b: Body, peer: int, how: float) -> void:
 	var rec := memory.recognizes(l.one.slot, says, now)
 	if not rec.is_empty() and now - float(rec.at) < 2700.0:
 		return                         # that was just now, they are busy with it
+	if not rec.is_empty() and board != null and board.deals(l, rec):
+		return
 	if not rec.is_empty() and int(rec.get("hops", 0)) > 0:      # only from what somebody told them
 		if _may(l, "heard", 90.0) and sees(l, b) > 0.0:
 			say(l, talk.line(l.one.slot, "heard_of"))
