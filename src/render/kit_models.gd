@@ -4,17 +4,20 @@ extends RefCounted
 ##   read_() any thread, meshes() the main one. docs/systems/models.md
 
 const TABLE := "res://data/models.json"
+const Piece := preload("res://src/render/kit_piece.gd")
+const ROLES: Array[String] = ["", "a", "b", "cloth", "wood"]      # what is opaque goes into one mesh, UV2.y says which: 16 * this
 const Textures := preload("res://src/render/texture_sets.gd")
 const KEEP_SIMPLE := 90           # and of how many the arrays of the simpler levels do
 const KEEP := 260                  # models whose meshes stay in memory
 
 static var _table: Dictionary = {}
 static var _ready_: Dictionary = {}                  # file -> [[ [mesh, role], ... ] per level]
+static var _whole: Dictionary = {}                   # file -> [[mesh of all roles, [role, ...]] per level]
 static var _raw: Dictionary = {}                     # file -> what read_() gave, until meshes() wants it
 static var _simple: Dictionary = {}                  # file -> what simple() gave
 static var _asked: Dictionary = {}                   # file -> the task that reads it
 static var _lock := Mutex.new()
-static var _dressed: Dictionary = {}                 # [role, color, outside] -> material
+static var _dressed: Dictionary = {}                 # [role, colors, outside] -> material
 static var _night := 0.0
 static var _over := false                            # the game is closing
 
@@ -27,6 +30,7 @@ static func _close() -> void:
 	_asked.clear()
 	_raw.clear()
 	_ready_.clear()
+	_whole.clear()
 	_simple.clear()
 	_dressed.clear()
 
@@ -85,11 +89,11 @@ static func file(folder: String, id: String, n: int) -> String:
 static func read_(folder: String, id: String, n: int) -> void:
 	var path := file(folder, id, n)
 	_lock.lock()
-	var have := _ready_.has(path) or _raw.has(path)
+	var have := _ready_.has(path) or _whole.has(path) or _raw.has(path)
 	_lock.unlock()
 	if have or _over:
 		return
-	var got := _parse(path)
+	var got := _parse(path).map(_together)
 	_lock.lock()
 	_raw[path] = got
 	_lock.unlock()
@@ -128,45 +132,87 @@ static func soon(folder: String, id: String, n: int) -> void:
 static func has(folder: String, id: String, n: int) -> bool:
 	var path := file(folder, id, n)
 	_lock.lock()
-	var yes := _ready_.has(path) or _raw.has(path)
+	var yes := _ready_.has(path) or _whole.has(path) or _raw.has(path)
 	_lock.unlock()
 	if not yes:
 		soon(folder, id, n)
 	return yes
 
 
-## Main thread. Per level of detail (0 = all of it): [[mesh, role], ...]. role: "" or a, b, cloth, wood, glass, ink.
+## Main thread. Per level of detail (0 = all of it): [[mesh, role], ...]. role: "" = all that is opaque, glass, ink.
 static func meshes(folder: String, id: String, n: int) -> Array:
+	return _made(folder, id, n, _ready_, func(level: Array) -> Array:
+		return level.map(func(s: Array) -> Array: return [_add(ArrayMesh.new(), s[1]), s[0]]))
+
+
+## Main thread. Per level: [one mesh with a surface for each role, [role, ...]].
+static func whole(folder: String, id: String, n: int) -> Array:
+	return _made(folder, id, n, _whole, func(level: Array) -> Array:
+		var m := ArrayMesh.new()
+		for s: Array in level:
+			_add(m, s[1])
+		return [m, level.map(func(s: Array) -> String: return s[0])])
+
+
+static func _add(m: ArrayMesh, arrays: Array) -> ArrayMesh:
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)      # half the memory
+	return m
+
+
+static func _made(folder: String, id: String, n: int, kept: Dictionary, make: Callable) -> Array:
 	var path := file(folder, id, n)
 	_lock.lock()
-	var had: Array = _ready_.get(path, [])
+	var had: Array = kept.get(path, [])
 	if not had.is_empty():         # the ones used last stay longest
-		_ready_.erase(path)
-		_ready_[path] = had
+		kept.erase(path)
+		kept[path] = had
 	_lock.unlock()
 	if not had.is_empty():
 		return had
 	if _asked.has(path):
 		WorkerThreadPool.wait_for_task_completion(int(_asked[path]))
 		_asked.erase(path)
-	read_(folder, id, n)
 	_lock.lock()
-	var raw: Array = _raw.get(path, [[], [], []])
+	var raw: Array = _raw.get(path, [])
 	_raw.erase(path)
 	_lock.unlock()
-	var out: Array = []
-	for level: Array in raw:
-		var list: Array = []
-		for s: Array in level:
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[1], [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)      # half the memory
-			list.append([m, s[0]])
-		out.append(list)
+	if raw.is_empty():
+		raw = _parse(path).map(_together)
+	var out: Array = raw.map(make)
 	_lock.lock()
-	_ready_[path] = out
-	while _ready_.size() > KEEP:
-		_ready_.erase(_ready_.keys()[0])
+	kept[path] = out
+	while kept.size() > KEEP:
+		kept.erase(kept.keys()[0])
 	_lock.unlock()
+	return out
+
+
+## The opaque parts of a level as one, so that it is one thing to draw. Their roles stay in UV2.y (kit.gdshaderinc).
+static func _together(level: Array) -> Array:
+	var out: Array = []
+	var all: Array = []
+	for s: Array in level:
+		var role := ROLES.find(s[0])
+		if role < 0:
+			out.append(s)
+			continue
+		var a: Array = s[1]
+		if role > 0:
+			var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			for i in uv2.size():
+				uv2[i].y += 16.0 * role
+			a[Mesh.ARRAY_TEX_UV2] = uv2
+		if all.is_empty():
+			all = a
+			out.push_front(["", all])
+			continue
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var first := (all[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for i in idx.size():
+			idx[i] += first
+		a[Mesh.ARRAY_INDEX] = idx
+		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
+			all[k] = all[k] + a[k]
 	return out
 
 
@@ -207,10 +253,14 @@ static func _parse(path: String) -> Array:
 	return out
 
 
-## Main thread. What a part of a model wears: its role, the color the room has for that role, whether it stands in the rain.
-static func material(role: String, color: Color = Color.WHITE, outside: bool = false) -> ShaderMaterial:
-	var plain := role == "" or role == "glass" or role == "ink"
-	var key := [role if role in ["glass", "ink"] else "", Color.WHITE if plain else color, outside]
+## Main thread. What a part of a model wears: colors = {role: color the room has for it}, whether it stands in the rain.
+static func material(role: String, colors: Dictionary = {}, outside: bool = false) -> ShaderMaterial:
+	var clear := role == "glass" or role == "ink"
+	var key := [role if clear else ""]
+	if not clear:
+		for r: String in ROLES.slice(1):
+			key.append(colors.get(r, Color.WHITE))
+		key.append(outside)
 	if _dressed.has(key):
 		return _dressed[key]
 	var m := ShaderMaterial.new()
@@ -218,7 +268,8 @@ static func material(role: String, color: Color = Color.WHITE, outside: bool = f
 	if role == "ink":
 		Textures.wear(m, "prints", "tex_p")
 	elif role != "glass":
-		m.set_shader_parameter("room_color", (key[1] as Color).linear_to_srgb())
+		for r: String in ROLES.slice(1):
+			m.set_shader_parameter("room_" + r, (colors.get(r, Color.WHITE) as Color).linear_to_srgb())
 		m.set_shader_parameter("outside", 1.0 if outside else 0.0)
 		m.set_shader_parameter("night", _night)
 		Textures.wear(m, "kit")
@@ -236,20 +287,10 @@ static func set_night(k: float) -> void:
 			(_dressed[key] as ShaderMaterial).set_shader_parameter("night", k)
 
 
-## A whole model as nodes, the finer levels only up close. near: m, how far away the first and second level give way.
-static func node(folder: String, id: String, n: int, colors: Dictionary = {}, outside: bool = false, near: Vector2 = Vector2(7, 20), far: float = 0.0, shadow: bool = true) -> Node3D:
-	var out := Node3D.new()
-	var levels := meshes(folder, id, n)
-	var whole := box(folder, id, n)     # the engine measures from the middle of it: the same for all, or there is a gap between two levels
-	for lod in 3:
-		for s: Array in levels[lod]:
-			var m := MeshInstance3D.new()
-			m.mesh = s[0]
-			m.custom_aabb = whole
-			m.material_override = material(s[1], colors.get(s[1], Color.WHITE), outside)
-			m.visibility_range_begin = [0.0, near.x, near.y][lod]
-			m.visibility_range_end = [near.x, near.y, far][lod]
-			if not shadow or s[1] == "glass" or s[1] == "ink" or lod == 2:
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			out.add_child(m)
-	return out
+## A whole model as one node, simpler further away. near: m, how far away the first and second level give way.
+static func node(folder: String, id: String, n: int, colors: Dictionary = {}, outside: bool = false, near: Vector2 = Vector2(7, 20), far: float = 0.0, shadow: bool = true) -> MeshInstance3D:
+	var m := Piece.new(whole(folder, id, n).map(func(level: Array) -> Array:
+		return [level[0], (level[1] as Array).map(func(role: String) -> ShaderMaterial: return material(role, colors, outside))]), near, shadow)
+	m.custom_aabb = box(folder, id, n)
+	m.visibility_range_end = far
+	return m

@@ -21,6 +21,9 @@ its name in `prints=` or `k.pane(..., "name")`. All of it is made up for Cascara
 
 Vertices: UV in meters (or on the sheet), UV2.x = surface + how worn the edge is, or 64 + sheet + how glossy, UV2.y = how brightly it
 shines, color = tint, its alpha = light that gets there. Material names say what a room may color: `kit:a`, `kit:b`, `kit:cloth`, `kit:wood`.
+When a model is read, those four and the plain part become one mesh, with 16 * whose color it takes added to UV2.y, so whatever is opaque
+is one draw. Glass and spray paint stay apart. `Kit.node()` is a single node (`src/render/kit_piece.gd`) that changes its mesh with the
+distance, a sixth of them looked at each frame; `Kit.meshes()` is for whoever puts them into a MultiMesh.
 
 | folder | front | who draws it |
 |---|---|---|
