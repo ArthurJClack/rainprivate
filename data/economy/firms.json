@@ -42,6 +42,7 @@
 		"gym": {"day": 600, "books": 1300, "text": "People pay every month and never come."},
 		"furniture": {"day": 700, "books": 1100, "text": "One sofa a day keeps the lights on."},
 		"photo": {"day": 500, "books": 700, "text": "Passport pictures, and what people forget to pick up."},
+		"vacuums": {"day": 520, "books": 900, "text": "They break. That is the beauty of it."},
 		"clothes": {"day": 780, "books": 1200, "text": "Rain jackets sell themselves here."},
 		"hotel": {"day": 1900, "books": 2800, "text": "Forty keys, and some rooms that are booked and empty."}
 	},

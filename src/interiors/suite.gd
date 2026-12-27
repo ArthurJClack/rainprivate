@@ -276,7 +276,7 @@ func _more(c: Dictionary, row: Dictionary, had: Dictionary) -> void:
 			var few := INF
 			for p: String in list:     # the one there are the fewest of, that fits here
 				var n := float(used.get(p, 0)) + _r.randf() * 0.9
-				if n < few and at + _p._size(p).x <= b and int(used.get(p, 0)) < (4 if _p._size(p).x > 0.9 else 2) and _room_for(p, s, at, r, keep, int(had.solids)):
+				if n < few and at + _p._size(p).x <= b and int(used.get(p, 0)) < (1 if _p._pieces[p].get("one", false) else (4 if _p._size(p).x > 0.9 else 2)) and _room_for(p, s, at, r, keep, int(had.solids)):
 					best = p
 					few = n
 			if best == "":

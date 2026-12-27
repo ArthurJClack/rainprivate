@@ -133,6 +133,8 @@ static func kind_of(use: String, name: String) -> String:
 		var row: Dictionary = _kits.kinds[k]
 		if not use in row.use:
 			continue
+		if name in row.get("names", []):
+			return k
 		if not row.has("words"):
 			rest = k if rest == "" else rest
 			continue
@@ -284,6 +286,8 @@ func _make(of: Dictionary) -> Dictionary:
 		_shop()
 		if _kit.has("till"):
 			_guarded(of, door * _m)
+		if _kit.get("gate", false):    # what beeps, inside the door
+			_out.models.append(Kit.piece("security_gate", {}, 0, Vector3(door, 0.0, -1.32), 0.0))
 	_out.look = _look
 	Decor.add(_out, int(of.seed), _color, _kits.goods[_kit.get("shelf_goods", "mixed")])
 	if kind != "home":                 # there they sit on things
@@ -664,6 +668,12 @@ static func _size(piece: String) -> Vector3:
 ## A piece with the middle of its foot at (u, z). faces: "f" the street, "b" the back, "r" and "l" along u.
 func _put(piece: String, u: float, z: float, faces: String) -> void:
 	var row: Dictionary = _pieces[piece]
+	if row.has("twice"):               # two of them, back to back
+		var off := _size(row.twice).z * 0.5
+		var side := faces == "r" or faces == "l"
+		_put(row.twice, u + (off if side else 0.0), z + (0.0 if side else off), "r" if side else "f")
+		_put(row.twice, u - (off if side else 0.0), z - (0.0 if side else off), "l" if side else "b")
+		return
 	_told.append([piece, u, z, faces])
 	if row.has("smash") and _out.kind != "home" and _out.cases.size() >= CASES:
 		return                         # rather room to walk than one with nothing in it
@@ -939,6 +949,13 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 				break
 			s = _span(p)
 		cols.append([p, u, s])
+		if cols.size() == 1 and not lead.is_empty() and u + s.z + AISLE + _widest(list) > u1:       # no room to wait in: what one comes for goes first
+			for q: String in list:
+				if u + _span(q).z <= u1:
+					cols[0] = [q, u, _span(q)]
+					s = _span(q)
+					lead = []
+					break
 		u += s.z + AISLE
 		deep = s.z
 	if cols.is_empty():
@@ -965,6 +982,8 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 				_seats(p, at, z - s.x * 0.5)
 				if p == "breakfast_table":
 					_laid(at, z - s.x * 0.5)
+			elif _kit.has("between") and p in _kit.between[1] and z - step - s.x > z1:      # a screen between one patient and the next
+				_put(_kit.between[0], at, z - (s.x + step) * 0.5, "f")
 			elif p == "card_table":
 				_seats(p, at, z - s.x * 0.5)
 				_players(at, z - s.x * 0.5, s.z * 0.5 + 0.2)
@@ -973,6 +992,10 @@ func _islands(u0: float, u1: float, z1: float) -> void:
 			var gap := at - s.z * 0.5 - AISLE * 0.5 - spare * 0.5
 			if -FRONT - 1.8 > z1 and _out.browse.size() < 10 and p != "desk" and cols[k - 1][0] != "desk":
 				_out.browse.append({"at": [snappedf(gap * _m, 0.01), -FRONT - 1.4], "face": _face("r" if _r.randf() < 0.5 else "l"), "way": [[snappedf(gap * _m, 0.01), -0.9]]})
+
+
+func _widest(list: Array) -> float:
+	return list.reduce(func(m: float, p: String) -> float: return maxf(m, _span(p).z), 0.0)
 
 
 ## Room for a piece in the middle of a shop, with the chairs that stand to both sides of it.
@@ -1170,7 +1193,7 @@ func _over(seed_: int, use: String, door: float, many: int) -> void:
 		var suite := Suite.new(self, _kits)
 		suite.low = "z0"
 		_across(back - WALL * 0.5, left, right, suite.cut([left, right, -IN - WALL, back], "z1", _pick(["row", "row", "split", "hall", "open"])))
-		_line(_mix(_kits.rooms.passage.walls, [], free + 0.35 - left), left + 0.02, free, -_d + WALL, "f")
+		_line(_mix(_kits.rooms.passage.walls, [], free + 0.35 - left, 0.1), left + 0.02, free, -_d + WALL, "f")
 		_lamps((left + right) * 0.5 - 1.2, (left + right) * 0.5 + 1.2, back - WALL, rail, 1)
 		_settle(suite, name_, low, (_kits.over if k == 0 else _kits.high)[use], use, seed_ + 1 + k * 10, lift, hole, up_way)
 		low.over.append(_seen(suite.cells))
@@ -1279,7 +1302,7 @@ func _under(seed_: int, use: String, door: float, low: Dictionary, from: float) 
 		_culvert(out_, front)
 		low.drain = {"x": snappedf(out_ * _m, 0.001), "z": snappedf(front, 0.001)}
 	var long := float(hole[0]) - (FOOT + 0.1 if to < 0.0 else 0.1) - left
-	_line(_mix(_kits.rooms.passage_low.walls, [], long), left + 0.02, left + long, back, "f")
+	_line(_mix(_kits.rooms.passage_low.walls, [], long, 0.1), left + 0.02, left + long, back, "f")
 	_lamps((left + right) * 0.5 - 1.2, (left + right) * 0.5 + 1.2, pass_ - WALL, back + FLIGHT, 1)
 	_pipes(left, right, pass_, front)
 	_settle(suite, "down", low, _kits.below[use], use, seed_ + 2, -_below, _halls.under, way)

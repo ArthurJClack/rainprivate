@@ -58,6 +58,11 @@ that are wide and deep enough have the floor above too, and most shops and offic
 - What hangs and lies in each of those rooms is chosen for the room (`_zone` in decor.gd): rows of decor.json whose `kinds` name the room itself (`boiler`) or
   the kind of place it is `like` (`warehouse`). `till: true` keeps price lists and menus out of there. Pipes, conduits, paint shelves, ladders, radiators,
   stacks of old frames: tools/blender/models/backroom.py. What hospitals have where one waits: waiting.py and `lead` of `hospital`.
+- Doctors, dentists, barbers, laundries and vacuum shops: tools/blender/models/practice.py. `between` in kits.json puts a screen between one patient and
+  the next, `twice` in pieces.json makes one piece of two, back to back (`barber_pair`), `gate` stands what beeps inside the door, `one` keeps a piece from
+  being repeated to fill a wall. A kind can go by exact signs (`names`: two clinics are dentists). One without pictures of its own for the windows says
+  whose it shows (`seen`). `passage_low` and `spa` in `rooms`: what lines the passages of basements, and the hot tub under some hotels.
+  Pictures: `rooms.tscn -- dentist passage_low@7`.
 - Pictures of them: `rooms.tscn -- boiler attic@3` (the fourth attic of the city, seen from its door), a few seconds each.
 - Each is made at height 0 and moved to where it belongs (`_close`): things to take, doors, desks and lamps go into the same lists as those of the shop,
   the boxes one sees into `row.more`, one mesh each with its own lamps (8 at most, that is what a mesh takes). They are drawn only for somebody inside the building.

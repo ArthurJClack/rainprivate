@@ -45,7 +45,7 @@ def main():
     kits = json.load(open(os.path.join(ROOT, "data", "interiors", "kits.json")))
     index, jobs, layer = {}, [], 0
     todo = [(k, r["n"], "wide" if r.get("wide") else "narrow", k) for k, r in table["rooms"].items()]
-    todo += [("shop_" + k, len(kits["palettes"]), "shop", "shop_" + k) for k in kits["kinds"]]
+    todo += [("shop_" + k, len(kits["palettes"]), "shop", "shop_" + k) for k, row in kits["kinds"].items() if "seen" not in row]
     for kind in ("wide", "narrow", "shop"):
         w, h, per = SIZES[kind]
         slot = 0

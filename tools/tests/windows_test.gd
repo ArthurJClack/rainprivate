@@ -20,6 +20,9 @@ func _ready() -> void:
 func _pictures(t: Dictionary, index: Dictionary, kits: Dictionary) -> void:
 	var wanted: Array = (t.rooms as Dictionary).keys()
 	for k: String in kits.kinds:
+		if kits.kinds[k].has("seen"):
+			check(Windows.id_of("shop_" + k) == Windows.id_of("shop_" + String(kits.kinds[k].seen)), "%s shows the pictures of %s" % [k, kits.kinds[k].seen])
+			continue
 		wanted.append("shop_" + k)
 	check(wanted.size() <= 127, "%d rooms fit into the 7 bits they have in a shop window" % wanted.size())
 	for i in IN_SHADER.size():

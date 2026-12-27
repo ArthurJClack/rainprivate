@@ -343,10 +343,26 @@ func _unstick(o: Object, c: Cmd, at: Vector3, to: Vector3, fast: bool) -> void:
 	if o.stuck > 0.7:
 		o.around = 0.8
 		o.stuck = 0.0
+		if _shut_away(at, to):
+			o.around = 0.0
 	if o.around > 0.0:
 		o.around -= DT
 		c.move = Vector2.ZERO
 		o._steer(c, at, to, fast)
+
+
+## Behind a door that stands open, with furniture on the other side: out of the way with it. True: it swings shut.
+func _shut_away(at: Vector3, to: Vector3) -> bool:
+	var i := inside.doors.near(at, Vector3.ZERO, 0.62)
+	if i < 0 or absf(inside.doors.list[i].goal) < 0.3 or inside.doors.locked(i):
+		return false
+	var hinge := inside.doors.list[i].at
+	var tip := hinge + (inside.doors.handle(i) - hinge) * Vector3(1.15, 0, 1.15)
+	var on := at + ((to - at) * Vector3(1, 0, 1)).normalized() * 1.2
+	if Geometry2D.segment_intersects_segment(Vector2(at.x, at.z), Vector2(on.x, on.z), Vector2(hinge.x, hinge.z), Vector2(tip.x, tip.z)) == null:
+		return false
+	inside.doors.use(i, at)
+	return true
 
 
 ## A locked door ahead: a word, then the boot. True: that is what they are busy with.

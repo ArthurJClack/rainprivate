@@ -124,6 +124,8 @@ Cars behind the first one keep off its bumper. A car left so far behind that it 
   likes you (the more honest, the more that takes), and whoever works in a shop you own. Afraid is whoever you threatened, unless they are brave.
 - "Nobody came in here" is only believed if officers haven't seen you for 15 s.
 
+Who gets stuck behind a door that stands open pulls it shut and opens it again from the right side (`_shut_away`).
+
 Test `indoors` (parts `floors up down kick call drain basement points lies answers stalls`). Pictures `tools/shots/search.tscn`.
 
 In a car that is wanted, everyone in it has the heat. Losing them: out of sight and out of

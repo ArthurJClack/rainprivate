@@ -90,6 +90,21 @@ func _in_town(what: String, k: int) -> Array:
 			continue
 		var row := Plan.make(q.of)
 		for part: Dictionary in row.more:
+			if what in ["passage", "passage_low"]:       # from one end of it to the other
+				if (what == "passage_low") != (part.at[2] < 0.0) or not part.has("rooms") or part.rooms.is_empty():
+					continue
+				n += 1
+				if n <= k:
+					continue
+				var x0 := INF
+				var x1 := -INF
+				var back := 0.0
+				for c: Array in part.rooms:
+					x0 = minf(x0, float(c[1][0]))
+					x1 = maxf(x1, float(c[1][1]))
+					back = minf(back, minf(float(c[1][2]), float(c[1][3])))
+				var y := float(part.at[2]) + 1.6
+				return [row, part, Vector3(x1 - 0.4, y, back - 0.5), Vector3(x0 + 0.5, y - 0.6, back - 1.7)]
 			for c: Array in part.get("rooms", []):
 				if c[0] != what:
 					continue

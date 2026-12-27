@@ -3,7 +3,7 @@
 	"kinds": {
 		"jail": [0.0, 1.0],
 		"grocer": [0.45, 0.0], "books": [0.15, 0.0], "records": [0.3, 0.0], "liquor": [0.65, 0.12], "pawn": [0.45, 0.5], "jeweler": [0.0, 1.0], "guns": [0.2, 0.8], "clothes": [0.45, 0.06], "laundry": [0.1, 0.0], "pharmacy": [0.5, 0.42],
-		"photo": [0.55, 0.22], "tools": [0.45, 0.05], "shop": [0.35, 0.05], "bakery": [0.2, 0.0], "diner": [0.35, 0.0], "bar": [0.45, 0.06], "hotel": [0.5, 0.42]
+		"photo": [0.55, 0.22], "tools": [0.45, 0.05], "vacuums": [0.4, 0.04], "shop": [0.35, 0.05], "bakery": [0.2, 0.0], "diner": [0.35, 0.0], "bar": [0.45, 0.06], "hotel": [0.5, 0.42]
 	},
 	"districts": {"ph_downtown": [0.05, 0.1], "ph_old_mill": [-0.12, -0.05], "ph_waterfront": [-0.05, 0.0], "gv_town": [-0.1, -0.08], "ph_northgate": [0.05, 0.03], "ph_stadiums": [0.0, 0.05]},
 	"tiers": [
@@ -34,6 +34,7 @@
 		"laundry": [["SOAP", 4], ["DRYER SHEETS", 5], ["SOMEBODY'S SHIRT", 14]],
 		"pharmacy": [["ASPIRIN", 7], ["COUGH SYRUP", 11], ["PERFUME", 78], ["VITAMINS", 24], ["TEST KIT", 32], ["SHAMPOO", 8]],
 		"photo": [["FILM", 14], ["LENS FILTER", 42], ["CAMERA", 230], ["FLASH", 95], ["TRIPOD", 68], ["ALBUM", 16]],
+		"vacuums": [["VACUUM BAGS", 12], ["SEWING KIT", 9], ["GOOD SCISSORS", 38], ["HAND VACUUM", 74], ["SPOOL OF THREAD", 4], ["BUTTONS", 3]],
 		"tools": [["PLIERS", 17], ["POWER DRILL", 118], ["PADLOCK", 21], ["FISHING REEL", 84], ["HEADLAMP", 36], ["BOX OF SCREWS", 6]],
 		"shop": [["MUG", 9], ["CANDLE", 14], ["TOY BOAT", 26], ["POSTCARDS", 3], ["CLOCK", 58], ["UMBRELLA", 22]],
 		"bakery": [["CINNAMON ROLL", 5], ["LOAF OF BREAD", 7], ["BAG OF BEANS", 16]],
