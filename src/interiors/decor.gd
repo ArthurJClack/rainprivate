@@ -51,6 +51,8 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		var m: Array = _d.many[g]
 		many[g] = clampi(roundi(area * float(m[0]) * _r.randf_range(0.7, 1.3)), int(m[1]), int(m[2]))
 	var faces := _faces()
+	_hung = out.get("panes", [])
+	out.erase("panes")
 	_measure([])
 	for m: Array in out.models:
 		_had[[m[0], int(m[1])]] = true
@@ -66,7 +68,7 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		_hang(faces)
 	for k in int(many.floor):
 		_drop(faces)
-	for k in int(many.ceiling):
+	for k in int(many.ceiling) if not out.has("faces") else 0:
 		_ceiling()
 	if out.has("register"):
 		_counter(int(many.top))
@@ -150,7 +152,7 @@ func _pick(group: String) -> Dictionary:
 		var use := String(row.get("use", ""))
 		if row.get("till", false) and not _as.is_empty():      # that's for where the customers are
 			continue
-		if use == "any" or (use == "shop" and _out.kind != "home") or (row.has("kinds") and (_out.kind in row.kinds if _as.is_empty() else _as.any(func(k: String) -> bool: return k in row.kinds))):
+		if use == "any" or (use == "shop" and _out.kind not in ["home", "loft"]) or (row.has("kinds") and (_out.kind in row.kinds if _as.is_empty() else _as.any(func(k: String) -> bool: return k in row.kinds))):
 			fits.append(row)
 			sum += float(row.often)
 	var x := _r.randf() * sum
@@ -203,6 +205,14 @@ func _faces() -> Array:
 			var inside := at + n * 0.3
 			if inside.x > float(_in[0]) + WALL and inside.x < float(_in[1]) - WALL and inside.z < float(_in[2]) and inside.z > float(_in[3]) + WALL:
 				out.append([at, long * 0.5, atan2(n.x, n.z)])
+	for f: Array in _out.get("faces", []):       # under a roof: the parts of a wall that are high enough
+		var by_x := float(f[0][0]) > float(f[0][1])
+		for side: float in [-1.0, 1.0]:
+			var n := Vector3(0, 0, side) if by_x else Vector3(side, 0, 0)
+			var at := Vector3(f[1][0], 0, f[1][1]) + n * WALL * 0.5
+			var inside := at + n * 0.3
+			if inside.x > float(_in[0]) + WALL and inside.x < float(_in[1]) - WALL and inside.z < float(_in[2]) - WALL * 3.0 and inside.z > float(_in[3]) + WALL:
+				out.append([at, float(f[2]) * 0.5, atan2(n.x, n.z)])
 	return out
 
 

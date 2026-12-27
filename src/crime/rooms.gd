@@ -163,7 +163,7 @@ static func blank(r: Room) -> Dictionary:
 	var out := {"size": [float(r.of.w), float(r.of.h), float(r.of.deep)], "browse": []}
 	var up := Plan.climb(r.of)
 	if up > 0.0:
-		out.top = up + Plan.UP_H
+		out.top = up + Plan.UP_H + (Plan.SLAB + Plan.UP_H if Plan.floors(r.of) > 1 else 0.0)
 	return out
 
 

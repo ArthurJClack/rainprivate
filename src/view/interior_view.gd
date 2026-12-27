@@ -129,6 +129,14 @@ static func _surfaces(boxes: Array, ground: float = 0.0) -> Array:
 	var m := Merge.new()
 	for b: Array in boxes:
 		var c: Array = b[3]
+		if b[0] == "sheet":            # src/interiors/loft.gd: [material, corners, uv, uv2]
+			var p: Array[Vector3] = []
+			var uv: Array[Vector2] = []
+			for k in 4:
+				p.append(Vector3(b[1][1][k][0], float(b[1][1][k][1]) + float(b[2][1]), b[1][1][k][2]))
+				uv.append(Vector2(b[1][2][k][0], b[1][2][k][1]))
+			m.quad(StringName(b[1][0]), Merge.Class.PROPS, p, uv, Color(c[0], c[1], c[2]), Vector2(b[1][3][0], b[1][3][1]) if b[1][0] == "inner" else Vector2(0.0, -1.0))
+			continue
 		var size := Vector3(b[1][0], b[1][1], b[1][2])
 		var at := Vector3(b[2][0], b[2][1], b[2][2])
 		if b[0] == "leaves":           # a box full of them

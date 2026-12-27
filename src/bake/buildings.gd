@@ -678,6 +678,8 @@ func _lot(p: Dictionary) -> void:
 		return
 	var s: Dictionary = _style(p)
 	var body := _body(p, r)
+	if p.has("home"):
+		p.home.body = {"w": body.w, "deep": body.deep}
 	var tint: Color = body.tint
 	var trim := _lin(String(s.trim))
 	var seed_v := float(int(p.seed) % 997)
@@ -1125,6 +1127,13 @@ func _open(at: Vector3, n: Vector3, w: float, gh: float, rooms: Dictionary, door
 		"of": {"id": p.id, "tier": StoreRules.tier(p.id, Plan.kind_of(p.use, rec.get("name", "")), p.beat), "beat": p.beat, "seed": int(p.seed), "use": p.use, "name": rec.get("name", ""), "w": rooms.w, "deep": rooms.deep, "h": rooms.h, "gh": snappedf(gh, 0.01), "door": door_at}}
 	if rooms.has("top") and Plan.goes_up(p.use, rec.get("name", "")):               # there may be a floor upstairs
 		room.of.top = rooms.top
+	if p.has("home"):                  # and rooms under the roof
+		var under := Homes.loft(p, _floors(p, _style(p)), snappedf(_tall(p) - float(rooms.up), 0.01))
+		if not under.is_empty():
+			room.of.loft = under
+			if Plan.floors(room.of) < (2 if Plan.climb(room.of.merged({"loft": {"form": "full"}}, true)) > 0.0 else 1):
+				room.of.erase("loft")
+				p.home.erase("loft")
 	for k: String in ["below", "below_from", "rear", "links", "drain"]:
 		if rooms.has(k) and Plan.goes_up(p.use, rec.get("name", "")):
 			room.of[k] = rooms[k]
