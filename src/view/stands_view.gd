@@ -47,7 +47,7 @@ func _ready() -> void:
 	add_child(_clinks)
 	stands.tipped.connect(func(n: int, _by: int) -> void: _sound(n, _clink))
 	stands.bought.connect(func(n: int, _peer: int) -> void:
-		if stands.all[n].row.has("prop"):
+		if stands.all[n].sells():
 			_sound(n, _bites))
 
 
@@ -98,6 +98,11 @@ func _show(v: Set, s: Stands.Stand, delta: float, eye: Vector3, dark: float) -> 
 		v.lamp.visible = v.bulb.visible and v.node.visible and at.distance_to(eye) < 60.0
 		return
 	v.up.visible = on
+	if s.row.has("below"):
+		v.lamp.visible = on and at.distance_to(eye) < 45.0
+		v.lamp.light_energy = 1.25 + 0.2 * sin(Clock.play_s * 11.0) * sin(Clock.play_s * 7.3)
+		v.steam.emitting = on
+		return
 	for i in v.coins.size():
 		v.coins[i].visible = s.tips > i * 2
 	var hears := on and at.distance_to(eye) < EAR
@@ -117,6 +122,8 @@ func _make(s: Stands.Stand) -> Set:
 	v.open = 1.0 if s.who != 0 else 0.0
 	if s.row.has("prop"):
 		_cart(v, s)
+	elif s.row.has("below"):
+		_bed(v)
 	else:
 		_player(v, s)
 	return v
@@ -135,8 +142,51 @@ func _cart(v: Set, s: Stands.Stand) -> void:
 	sign_.double_sided = false
 	sign_.visibility_range_end = 40.0
 	v.node.add_child(sign_)
+	_steam(v, v.node, Vector3(-0.42, 1.12, 0))
+	var ball := SphereMesh.new()
+	ball.radius = 0.05
+	ball.height = 0.1
+	ball.radial_segments = 8
+	ball.rings = 4
+	v.bulb = _mesh(v.node, ball, Vector3(0.12, 2.12, -0.05), Color(1.0, 0.86, 0.6), true)
+	v.lamp = OmniLight3D.new()
+	v.lamp.position = Vector3(0.12, 2.0, 0.15)
+	v.lamp.omni_range = 4.5
+	v.lamp.light_energy = 1.5
+	v.lamp.light_color = Color(1.0, 0.82, 0.55)
+	v.node.add_child(v.lamp)
+
+
+## A flame under the pot, lit while somebody is home. The bed itself is part of the drain: src/view/sewer_view.gd.
+func _bed(v: Set) -> void:
+	v.up = Node3D.new()
+	v.node.add_child(v.up)
+	var pot := Vector3(-0.57, 0.0, 0.60)
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.085
+	ring.bottom_radius = 0.10
+	ring.height = 0.02
+	ring.radial_segments = 10
+	ring.rings = 0
+	_mesh(v.up, ring, pot + Vector3(0, 0.375, 0), Color(0.35, 0.55, 1.0), true)
+	var glass := CylinderMesh.new()    # a lantern on the crate by the bed
+	glass.top_radius = 0.045
+	glass.bottom_radius = 0.055
+	glass.height = 0.13
+	glass.radial_segments = 8
+	glass.rings = 0
+	_mesh(v.up, glass, Vector3(0.0, 0.41, -0.50), Color(1.0, 0.80, 0.46), true)
+	v.lamp = OmniLight3D.new()
+	v.lamp.position = Vector3(0.0, 0.75, -0.2)
+	v.lamp.omni_range = 5.0
+	v.lamp.light_color = Color(1.0, 0.72, 0.42)
+	v.node.add_child(v.lamp)
+	_steam(v, v.node, pot + Vector3(0, 0.58, 0))
+
+
+func _steam(v: Set, to: Node3D, at: Vector3) -> void:
 	v.steam = CPUParticles3D.new()
-	v.steam.position = Vector3(-0.42, 1.12, 0)
+	v.steam.position = at
 	v.steam.amount = 9
 	v.steam.lifetime = 1.6
 	v.steam.direction = Vector3.UP
@@ -161,19 +211,7 @@ func _cart(v: Set, s: Stands.Stand) -> void:
 	puff.material = m
 	v.steam.mesh = puff
 	v.steam.visibility_range_end = 45.0
-	v.node.add_child(v.steam)
-	var ball := SphereMesh.new()
-	ball.radius = 0.05
-	ball.height = 0.1
-	ball.radial_segments = 8
-	ball.rings = 4
-	v.bulb = _mesh(v.node, ball, Vector3(0.12, 2.12, -0.05), Color(1.0, 0.86, 0.6), true)
-	v.lamp = OmniLight3D.new()
-	v.lamp.position = Vector3(0.12, 2.0, 0.15)
-	v.lamp.omni_range = 4.5
-	v.lamp.light_energy = 1.5
-	v.lamp.light_color = Color(1.0, 0.82, 0.55)
-	v.node.add_child(v.lamp)
+	to.add_child(v.steam)
 
 
 func _player(v: Set, s: Stands.Stand) -> void:

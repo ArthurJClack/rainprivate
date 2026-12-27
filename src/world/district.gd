@@ -130,6 +130,7 @@ var pockets: Pockets = null        # wallets, phones and keys of other people
 var impound: Impound = null        # where cars may stand, and where they go otherwise
 var garage: Garage = null          # who buys cars
 var loads: Loads = null            # smuggled goods, and who wants them
+var loose_bricks: Array = []       # in the storm drains, where
 var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
 var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
@@ -385,7 +386,8 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			stashes.setup(left, loads, places)
 			stashes.inside = interiors
 			stashes.home = den
-			stashes.below(sewers.list)
+			var bricks := stashes.below(sewers.list)
+			loose_bricks = bricks
 			to.add_child(stashes)
 			if home != null:
 				story = Intro.new()
@@ -494,6 +496,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		stands.minds = minds
 		stands.combat = combat
 		stands.weather = weather
+		stands.sewers = sewers
+		stands.loose = loose_bricks
+		if police != null:
+			police.camps = stands
 		to.add_child(stands)
 		if phone != null:
 			phone.stands = stands

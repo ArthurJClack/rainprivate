@@ -1529,7 +1529,7 @@ func _at_stand(delta: float, me: Body) -> void:
 	if _stand == null:
 		_grabs = 0.0
 		return
-	if _stand.prop >= 0:
+	if _stand.sells():
 		if Controls.hit("use"):
 			stands.buy(_stand)
 			controls.nod(1)
@@ -1632,10 +1632,10 @@ func _over(id: int) -> Vector2:
 
 
 func _stand_prompts(list: Array) -> void:
-	var over := world.from_world(_stand.front().x, _stand.at.y + (1.15 if _stand.prop >= 0 else 0.5), _stand.front().z)
+	var over := world.from_world(_stand.front().x, _stand.at.y + (1.15 if _stand.sells() else 0.5), _stand.front().z)
 	var at := cam.unproject_position(over) if not cam.is_position_behind(over) else Vector2.INF
 	list.append({"act": "use", "text": "%s FOR $%d" % [_stand.row.name, int(_stand.row.price)], "hold": false, "at": at})
-	if _stand.prop < 0 and _stand.tips > 0:
+	if not _stand.sells() and _stand.tips > 0:
 		list.append({"act": "use", "text": "TAKE $%d OUT OF THE CASE" % _stand.tips, "hold": true, "fill": clampf(_grabs / 0.9, 0.0, 1.0), "at": Vector2.INF})
 
 

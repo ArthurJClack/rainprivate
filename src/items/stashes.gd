@@ -106,7 +106,8 @@ func _find_walls(places: Dictionary) -> void:
 
 
 ## A loose brick here and there in the storm drains: one for every other manhole, somewhere in its block.
-func below(rows: Array) -> void:
+func below(rows: Array) -> Array:
+	var all: Array = []
 	var n := 0
 	for r: Dictionary in rows:
 		for k in (r.lids as Array).size():
@@ -117,6 +118,8 @@ func below(rows: Array) -> void:
 			var side := 1.0 if h / 2 % 2 == 0 else -1.0
 			var at := Vector3(float(r.x) + side * Sewers.HALF, float(r.y) - 2.0, float(r.lids[k][0]) + float(h / 4 % 34) - 17.0)      # the look starts 3 m over it: under the roof
 			(_walls.get_or_add(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0)), []) as Array).append([WALL + BELOW + n, at, Vector3(-side, 0, 0), "brick", "d_%d_%d" % [int(float(r.x) * 10.0), int(float(r.lids[k][0]))]])
+			all.append(at)
+	return all
 
 
 func _ready() -> void:

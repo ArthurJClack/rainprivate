@@ -16,6 +16,7 @@ const Players := preload("res://src/actors/players.gd")
 const Body := preload("res://src/actors/body.gd")
 const Wallet := preload("res://src/economy/wallet.gd")
 const Rng := preload("res://src/core/rng.gd")
+const Sewers := preload("res://src/world/sewers.gd")
 const Cost := preload("res://src/core/cost.gd")
 const TABLE := "res://data/world/stands.json"
 const REACH := 1.9                 # m from where one stands to buy something
@@ -45,6 +46,8 @@ class Stand:
 	var tries := 0
 	var rest := 0.0                # game time before which nobody comes
 	var next := 0.0                # s until somebody else stops
+	var paid: Dictionary = {}      # person who bought something -> tick of it
+	var hello := 0                 # tick before which they don't greet anybody again
 
 	func out() -> Vector3:
 		return Vector3(sin(yaw), 0, cos(yaw))
@@ -55,6 +58,9 @@ class Stand:
 	## Where whoever runs it stands.
 	func post() -> Vector3:
 		return at + along() * 1.28 * side + out() * 0.05 if row.has("prop") else at
+
+	func sells() -> bool:
+		return row.has("food")
 
 	## Where one stands to buy something, or to put something into the case.
 	func front() -> Vector3:
@@ -70,6 +76,8 @@ var minds: Node = null
 var combat: Node = null
 var weather: Node = null
 var count := {"sold": 0, "stopped": 0, "came": 0}      # for tests
+var sewers: Sewers = null
+var loose: Array = []              # of the loose bricks in the drains: where
 var _dice: RandomNumberGenerator
 var _turn := 0
 
@@ -122,6 +130,8 @@ static func plan(places: Dictionary) -> Array[Stand]:
 	var most := 0
 	for kind: String in t.kinds:
 		var row: Dictionary = t.kinds[kind]
+		if row.has("below"):
+			continue
 		var n := maxi(roundi(float(row.per) * busy / 100.0), 1) - out_.filter(func(s: Stand) -> bool: return s.kind == kind).size()
 		var rated: Array = []
 		for s: Array in spots:
@@ -149,11 +159,14 @@ static func plan(places: Dictionary) -> Array[Stand]:
 				s.yaw = float(r[1][1])
 				out_.append(s)
 				break
+	_go_below(places, out_)
 	for s in out_:
 		if s.row.has("prop") and not _free_end(s, things) and _free_end(s, things, -1.0):
 			s.side = -1.0
 	var blocks: Array = places.get_or_add("blocks", [])
 	for s in out_:
+		if s.row.has("below"):
+			continue
 		if s.row.has("prop"):
 			if s.prop == -1:
 				(places.props as Array).append([s.row.prop, s.at.x, s.at.y, s.at.z, s.yaw])
@@ -162,6 +175,26 @@ static func plan(places: Dictionary) -> Array[Stand]:
 			blocks.append([s.at.x, s.at.z, 0.3])
 			blocks.append([(s.at + s.out() * 0.75).x, (s.at + s.out() * 0.75).z, 0.4])
 	return out_
+
+
+## One by every bed in the storm drains, on their bucket.
+static func _go_below(places: Dictionary, out_: Array[Stand]) -> void:
+	for kind: String in table().kinds:
+		var row: Dictionary = table().kinds[kind]
+		if not row.has("below"):
+			continue
+		for r: Dictionary in places.get("sewers", []):
+			for k in (r.stops as Array).size():
+				var side := Sewers.camp(r, k)
+				if side == 0:
+					continue
+				var s := Stand.new()
+				s.n = out_.size()
+				s.kind = kind
+				s.row = row
+				s.at = Vector3(float(r.x) + side * 2.62, float(r.y) + 0.05, float(r.stops[k][0]) - 0.55)
+				s.yaw = -side * PI * 0.5
+				out_.append(s)
 
 
 ## The empty carts of data/scenes.json: somebody works at those. The kind that fits, and not the same one everywhere.
@@ -329,7 +362,7 @@ func _asked(peer: int, n: int) -> void:
 	if not Wallet.pay(peer, int(s.row.price), &"stand"):
 		_say(s, "poor")
 		return
-	if s.row.has("prop"):
+	if s.sells():
 		count.sold += 1
 		s.life.one.cash += int(s.row.price)
 		s.next = 9.0
@@ -338,16 +371,19 @@ func _asked(peer: int, n: int) -> void:
 			if w != null:
 				w.eat(float(s.row.heals))
 		_say(s, s.kind)
+		if s.row.has("below"):
+			s.paid[Players.id_of(peer)] = Clock.tick_count
+			_brick(s)
 	else:
 		_tip(s, int(s.row.price))
 		_say(s, "tip")
-	minds.deed_seen("favor" if not s.row.has("prop") else "met", s.life, peer, 1.0)
+	minds.deed_seen("favor" if not s.sells() or s.row.has("below") else "met", s.life, peer, 1.0)
 	Net.calls.send(&"stand_got", [n, peer])
 
 
 func _takes(peer: int, n: int) -> void:
 	var s := _reach(peer, n)
-	if s == null or s.row.has("prop") or s.tips <= 0:
+	if s == null or s.sells() or s.tips <= 0:
 		return
 	var sum := mini(s.tips, Wallet.room(peer))
 	if sum <= 0:
@@ -370,6 +406,44 @@ func _tip(s: Stand, sum: int) -> void:
 func _say(s: Stand, what: String) -> void:
 	var list: Array = table().says[what]
 	minds.say(s.life, String(list[_dice.randi() % list.size()]))
+
+
+## Whoever lives down here knows every brick of it.
+func _brick(s: Stand) -> void:
+	var best := Vector3.INF
+	for p: Vector3 in loose:
+		if absf(p.x - s.at.x) < 8.0 and (best == Vector3.INF or absf(p.z - s.at.z) < absf(best.z - s.at.z)):
+			best = p
+	var i := sewers.at(s.at) if sewers != null else -1
+	if best == Vector3.INF or i < 0:
+		return
+	var stops: Array = sewers.list[i].stops
+	var k := clampi(Sewers.stop(sewers.list[i], s.at.z) + (1 if best.z > s.at.z else -1), 0, stops.size() - 1)
+	var list: Array = table().says.camp_brick
+	var text := String(list[_dice.randi() % list.size()]).format({"n": roundi(absf(best.z - s.at.z) * 3.281 / 10.0) * 10, "street": String(stops[k][1])})
+	var l := s.life
+	Clock.after(3.2, func() -> void:
+		if s.life == l and s.who != 0:
+			minds.say(l, text))
+
+
+## An officer after `suspects` comes past a bed: whoever lives there says something. A place to look for them that is wrong,
+## INF = that they know nothing. Whoever bought something there lately gets the better lie.
+func sent_off(at: Vector3, suspects: Array) -> Array:
+	for s in all:
+		if s.who == 0 or s.life == null or not s.row.has("below") or s.at.distance_to(at) > 5.5 or s.life.scared > 0.0:
+			continue
+		if not suspects.any(func(id: int) -> bool: return s.paid.has(id) and Clock.tick_count - int(s.paid[id]) < int(s.row.loyal) * Clock.TICK_HZ):
+			_say(s, "camp_shrug")
+			return [s, Vector3.INF]
+		var r: Dictionary = sewers.list[sewers.at(s.at)]
+		var far := 0
+		for k in (r.lids as Array).size():
+			if absf(float(r.lids[k][0]) - s.at.z) > absf(float(r.lids[far][0]) - s.at.z):
+				far = k
+		_say(s, "camp_lies")
+		return [s, Sewers.hole(r, far)]
+	return []
 
 
 func _tell(s: Stand) -> void:
@@ -397,6 +471,9 @@ static func due(s: Stand, game_s: float) -> float:
 ## s: since the last look.
 func _look(s: Stand, dt: float) -> void:
 	var now := Clock.game_s
+	if s.row.has("below"):
+		_look_below(s, dt)
+		return
 	var wet: bool = weather != null and float(weather.values.rain) > (0.2 if not s.row.has("prop") else 0.85)
 	var fine := stands(s)
 	var l := s.life
@@ -431,6 +508,44 @@ func _look(s: Stand, dt: float) -> void:
 		_find(s, now + left)
 
 
+## Down in the drains. Nobody sees them come or go: how they get in there is their own business.
+func _look_below(s: Stand, dt: float) -> void:
+	var now := Clock.game_s
+	var near := residents._away(s.at) < Residents.UNSEEN + 15.0
+	var l := s.life
+	if l == null:
+		var left := due(s, now)
+		if left < 3600.0 or now < s.rest or near or Sewers.depth() > Sewers.LOW - 0.04:
+			return
+		s.tries += 1
+		if s.tries % 4 == 0:
+			_find(s, now + left)
+		return
+	var k := l.plan.find(s.step) if l.mode != M.GONE else -1
+	if k < l.k:
+		_over(s)
+		return
+	if near and s.step.until < now + 240.0:
+		s.step.until = now + 900.0
+	var there := l.k == k and l.mode == M.OUT and l.at.distance_to(s.at) < 0.6
+	if there != (s.who != 0):
+		s.who = l.one.id if there else 0
+		count.came += int(there)
+		_tell(s)
+	if not there or l.held > 0.0:
+		return
+	l.pose = 1
+	l.gesture = 15 | int(s.row.gesture) << 4
+	l.yaw = lerp_angle(l.yaw, s.yaw + PI, minf(dt * 3.0, 1.0))
+	if Clock.tick_count < s.hello:
+		return
+	for b: Body in players.bodies.values():
+		if b.health > 0.0 and b.at().distance_to(s.at) < 5.0:
+			s.hello = Clock.tick_count + 240 * Clock.TICK_HZ
+			_say(s, "camp_wet" if Sewers.depth() > 0.15 else "camp_hello")
+			return
+
+
 func _over(s: Stand) -> void:
 	s.life = null
 	s.step = null
@@ -448,10 +563,13 @@ func _find(s: Stand, until: float) -> void:
 		var l := residents.lives[(from + k) % n]
 		if l.one.work >= 0 or l.one.age < 18 or l.one.age > 74 or not l.mode in [M.IN, M.WALK] or l.plan.is_empty() or minds.busy.has(l):
 			continue
+		if s.row.has("below") and l.mode != M.IN and residents._away(l.at) < Residents.UNSEEN + 15.0:
+			continue
 		if residents.walks.door(l.one.home).distance_to(s.at) > 900.0 or all.any(func(o: Stand) -> bool: return o.life == l):
 			continue
 		var step := residents.hire(l, residents.walks.nearest(s.at), s.post(), s.post() + s.out(), until, int(s.row.get("gesture", 0)))
 		if step != null:
+			step.below = s.row.has("below")
 			s.life = l
 			s.step = step
 			return

@@ -1,5 +1,5 @@
 {
-	"_schema": "Who stands on the sidewalk to sell or to play (src/world/stands.gd). prop = the cart from data/props.json, none = a musician. per = how many of them for each 100 doors of shops, cafes, bars and offices, at least one. likes = kind of door -> how much one within `near` m draws them. hours = from and to, h of the day (past 24 = into the night). sign = on its front. name and price: what one buys there; heals = health it gives back, more than resting would; wakes = s of running without getting tired. plays = the pieces (assets/audio/street) and gesture = how it looks. gives = $ in the case from somebody who stopped. apart = m between two of any kind. says: what they say when somebody buys, tips, takes the case or runs the cart over.",
+	"_schema": "Who stands on the sidewalk to sell or to play (src/world/stands.gd). prop = the cart from data/props.json, none = a musician. per = how many of them for each 100 doors of shops, cafes, bars and offices, at least one. likes = kind of door -> how much one within `near` m draws them. hours = from and to, h of the day (past 24 = into the night). sign = on its front. name and price: what one buys there; heals = health it gives back, more than resting would; wakes = s of running without getting tired. plays = the pieces (assets/audio/street) and gesture = how it looks. gives = $ in the case from somebody who stopped. apart = m between two of any kind. says: what they say when somebody buys, tips, takes the case or runs the cart over. below = down in a chamber of a storm drain, where a bed lies (camp() in src/world/sewers.gd): they come and go only while nobody is near, sit there, and send officers the wrong way for whoever bought something in the last `loyal` s.",
 	"near": 62.0,
 	"apart": 95.0,
 	"stay": [
@@ -111,6 +111,21 @@
 				"buckets"
 			],
 			"gesture": 10
+		},
+		"camp": {
+			"below": true,
+			"per": 0,
+			"likes": {},
+			"hours": [
+				19.0,
+				33.0
+			],
+			"name": "SOUP",
+			"price": 5,
+			"heals": 30,
+			"food": 2,
+			"gesture": 12,
+			"loyal": 600
 		}
 	},
 	"gives": [
@@ -151,6 +166,34 @@
 		"poor": [
 			"Come back when you've got it.",
 			"That's not enough, friend."
+		],
+		"camp": [
+			"It's hot. Mind the lid.",
+			"Beans, mostly. Don't ask about the rest.",
+			"Bowl's clean. Cleaner than this place."
+		],
+		"camp_hello": [
+			"Didn't hear you come down.",
+			"Watch the edge. It's deeper than it looks.",
+			"You lost, or hiding?",
+			"Quiet down here. I like it that way.",
+			"Got soup on, if you're hungry."
+		],
+		"camp_wet": [
+			"Water's coming up. Stay out of the channel.",
+			"When it runs like that, it takes you along. Seen it."
+		],
+		"camp_brick": [
+			"There's a loose brick, about {n} feet toward {street}. I never looked behind it.",
+			"Toward {street}, some {n} feet: one of the bricks moves. You didn't hear it from me."
+		],
+		"camp_lies": [
+			"Ran right past me. Up the ladder, that way.",
+			"Heard feet. That way, a minute ago."
+		],
+		"camp_shrug": [
+			"Nobody comes down here, officer.",
+			"I was asleep."
 		]
 	}
 }

@@ -1297,6 +1297,9 @@ func _stand(l: Life, dt: float) -> void:
 	l.held -= dt
 	if l.gesture == COWER and l.held <= 0.0:
 		l.held = 0.0
+		if below(l):
+			let_go(l)
+			return
 		l.scared = 0.01                # now they do
 		_flee(l)
 		return
@@ -1518,6 +1521,10 @@ func _catch() -> void:
 
 func _flee(l: Life, wave: int = 0) -> void:
 	l.nerve = -1.0
+	if below(l):                       # there is nowhere to run to
+		if halt(l, 6.0, l.fright):
+			l.gesture = COWER
+		return
 	_up(l)
 	if not panic.is_empty() and dice != null:
 		var c: Dictionary = panic.cower
@@ -1551,6 +1558,11 @@ func _flee(l: Life, wave: int = 0) -> void:
 		_follow(l, PackedVector3Array([l.at]), walks.route(walks.nearest(l.at + away * 5.0), best), PackedVector3Array())
 	else:
 		_follow(l, inside, walks.route(walks.nearest(inside[-1]), best), PackedVector3Array())
+
+
+## Is the place they are at down in a storm drain?
+static func below(l: Life) -> bool:
+	return l.mode == M.OUT and not l.plan.is_empty() and l.plan[l.k].below
 
 
 ## Round somebody they would rather not walk past: across the street, or back round the corner, and on to where they were
@@ -1634,6 +1646,11 @@ func _calm(id: int, at: Vector3) -> void:
 	l.fled = false
 	l.told = []
 	l.mode = M.WALK
+	if not l.plan.is_empty() and l.plan[l.k].below and l.plan[l.k].until > Clock.game_s:
+		_follow(l, PackedVector3Array([at]), PackedInt64Array(), PackedVector3Array([l.plan[l.k].to]))      # back to their bed: up on the street they'd have to come through the ground
+		_rank(l)
+		calmed.emit(l)
+		return
 	for d: int in rooms:
 		if rooms[d].holds(at):
 			l.nook = [d, -1 if rooms[d].row.has("clerk") else 0]           # out the way everyone goes

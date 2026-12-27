@@ -112,6 +112,8 @@ func _places(map: String) -> void:
 	var walks := Walks.new(Graph.from_data(d.roads), d.doors, d.seats, Walks.blocks_of(d))
 	var tight := 0
 	for s in all:
+		if s.row.has("below"):
+			continue
 		note("  %s at %s, yaw %.2f, %.2f m from where people walk" % [s.kind, s.at, s.yaw, walks.off(s.at)])
 		tight += int(walks.off(s.at) < 0.75 or walks.off(s.at) > 3.0)
 	check(tight == 0, "beside the way people take, not on it (%d)" % tight)
