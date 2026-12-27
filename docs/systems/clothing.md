@@ -38,6 +38,8 @@ trunk of one's own car the outfits, in an open shop (outfitters, tailors, shoes,
 clothes, pawn shops for armor) today's stock (the same for everybody, new every day). The host
 checks the place, the money and that the piece exists. What is tried on in the screen is only on our own machine.
 
-Not in yet: gloves and fingerprints, outfits that let one pass as staff (`passes`), stolen clothes (2.19).
+Clothes one is taken for staff in: identity.md, "Dressed for the job".
+
+Not in yet: gloves and fingerprints, stolen clothes (2.19).
 
 What has a model (`assets/gear`, `tools/blender/models/gear.py`): shoes, plate carrier, everything in the `extra` slot, and what an officer has on (`gear` in `Outfit.uniform()`). `src/view/gear.gd` hangs it on; the mesh of `person_mesh.gd` leaves it out and keeps a slimmer shoe for further away. Buttons, zips, pockets and lapels are sewn on by `_sewn()` there, by the shape of the top layer. Pictures: `tools/shots/gear.tscn`.

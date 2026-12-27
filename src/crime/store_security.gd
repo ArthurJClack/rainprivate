@@ -104,6 +104,7 @@ var inn: Node = null               # src/economy/inn.gd: rooms for the night
 var cards: Node = null             # src/economy/cards.gd: money that lies on a card table
 var counting: Node = null          # src/crime/counting.gd: who minds the money over a bar
 var board: Node = null             # src/crime/board.gd: pictures of thieves by the till
+var workwear: Node = null          # src/crime/workwear.gd: clothes one is taken for staff in
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
 var minds: Minds
@@ -489,6 +490,9 @@ func near(b: Body, p: Place) -> int:
 		return pot
 	if strong != null and not theirs and strong.near(b, p):
 		return What.BOX
+	var set_: int = workwear.near(b, p) if workwear != null else 0
+	if set_ != 0:
+		return set_
 	var best := 0
 	var least := 1.15
 	var list: Array = p.room.row.get("shelves", _none)
@@ -507,6 +511,8 @@ func owned(b: Body, p: Place) -> bool:
 
 
 func handle(p: Place, w: int) -> Vector3:
+	if workwear != null and w == workwear.HOOK:
+		return workwear.where(p)
 	match w:
 		What.SAFE: return safe_at(p)
 		What.WIRES: return wires_at(p)
@@ -528,6 +534,8 @@ func handle(p: Place, w: int) -> Vector3:
 
 
 func word(b: Body, p: Place, w: int) -> String:
+	if workwear != null and w == workwear.HOOK:
+		return workwear.word(p)
 	if inn != null and w >= inn.FIRST and p.kind == inn.KIND:
 		return inn.word(p, w)
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
@@ -611,6 +619,9 @@ func use(b: Body, p: Place, w: int) -> void:
 		return
 	var peer := int(found)
 	if _work.has(peer) or _dials.has(peer):
+		return
+	if workwear != null and w == workwear.HOOK:
+		workwear.use(peer, b, p)
 		return
 	if ward != null and w == ward.DESK and p.kind == ward.KIND:
 		ward.use(peer, b, p)
@@ -1155,6 +1166,8 @@ func _staff_only(p: Place) -> void:
 			if _staff(w, p) and not Residents.heavy(w) and w.mode == M.OUT and (w == guard or not armed or back) and minds.sees(w, b, p.told.has(peer)) > 0.12 and (who == null or w == guard):
 				who = w
 		if who == null:
+			continue
+		if back and not p.told.has(peer) and workwear != null and workwear.lets(peer, who, p, DT):
 			continue
 		var t := float(p.told.get(peer, 0.0))
 		p.told[peer] = t + DT

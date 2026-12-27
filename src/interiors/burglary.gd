@@ -336,9 +336,11 @@ func _people(s: State, noise: float, thieves: Array) -> void:
 			var close := b.at().distance_to(l.at)
 			var how := minds.sees(l, b, close < 1.8 if l.prowl != 0 else close < 3.0 or float(s.wakes[l]) > 2.5)
 			if how > 0.12 or close < 1.6:
+				if l.prowl == 0 and vault != null and vault.workwear != null and vault.of_room.has(s.room) and vault.workwear.lets(peer, l, vault.of_room[s.room], DT):
+					continue
 				_finds(s, l, b, peer)
 				break
-			if l.prowl != 0:
+			if l.prowl != 0 or vault != null and vault.workwear != null and vault.of_room.has(s.room) and vault.workwear.expected(peer, vault.of_room[s.room]):
 				continue
 			if float(s.wakes[l]) > UP and float(l.one.traits.brave) > NERVE and not s.looked.has(l) and String(s.room.of.use) == "apartments":
 				s.looked[l] = true

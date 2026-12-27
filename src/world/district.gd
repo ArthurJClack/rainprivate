@@ -71,6 +71,7 @@ const Cases := preload("res://src/crime/cases.gd")
 const Strongbox := preload("res://src/crime/strongbox.gd")
 const Counting := preload("res://src/crime/counting.gd")
 const Board := preload("res://src/crime/board.gd")
+const Workwear := preload("res://src/crime/workwear.gd")
 const Skylights := preload("res://src/crime/skylights.gd")
 const Hideouts := preload("res://src/crime/hideouts.gd")
 const Dye := preload("res://src/economy/dye.gd")
@@ -87,7 +88,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["skylights", "hideouts", "cases", "counting", "board", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "outfall", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "races", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["workwear", "skylights", "hideouts", "cases", "counting", "board", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "outfall", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "races", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -155,6 +156,7 @@ var counting: Counting = null      # who minds the money over a bar
 var skylights: Skylights = null    # roof windows one climbs through
 var hideouts: Hideouts = null      # wardrobes and dumpsters to hide in
 var board: Board = null            # pictures of thieves by the till
+var workwear: Workwear = null      # clothes one is taken for staff in
 var strongbox: Strongbox = null    # the little safes behind pictures
 var cases: Cases = null            # glass cases, and what is in them
 var ward: Ward = null              # hospitals: who lies in them, and the desk
@@ -437,6 +439,10 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	if home != null:
 		home.rested.connect(clothes.rested)
 	to.add_child(clothes)
+	if vault != null and residents != null:
+		workwear = Workwear.new()
+		workwear.setup(vault, clothes, social)
+		to.add_child(workwear)
 	gun_store = GunStore.new()
 	gun_store.setup(combat, clothes, interiors, smith)
 	to.add_child(gun_store)

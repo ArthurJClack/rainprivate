@@ -505,6 +505,22 @@ func dress(peer: int, x: Array) -> void:
 	_tell(peer)
 
 
+## Host: a whole set of work clothes at once. A jacket that would hide it goes over the arm.
+func change(peer: int, list: Array) -> void:
+	var d := _of(peer)
+	var w := PackedByteArray(d.wear)
+	if w[Outfit.OUTER * 3] != 0 and not list.any(func(x: Array) -> bool: return String(Outfit.by_n[x[0]].slot) == "outer"):
+		if not (d.off as Array).is_empty():
+			(d.closet as Array).append((d.off as Array).slice(0, 3))
+			d.off = []
+		_outer(d, w, Players.id_of(peer), peer)
+	for x: Array in list:
+		if Outfit.clash(w, x) == "":
+			_swap(d, w, x.duplicate())
+	d.wear = Array(w)
+	_tell(peer)
+
+
 func give_to(key: String, x: Array) -> void:
 	if _all.has(key):
 		(_all[key].closet as Array).append(x.duplicate())

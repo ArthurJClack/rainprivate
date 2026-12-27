@@ -87,6 +87,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
 const BoardView := preload("res://src/view/board_view.gd")
+const WorkwearView := preload("res://src/view/workwear_view.gd")
 const SkylightView := preload("res://src/view/skylight_view.gd")
 const HideView := preload("res://src/view/hide_view.gd")
 const CountingView := preload("res://src/view/counting_view.gd")
@@ -265,6 +266,7 @@ var skylights: Node = null         # roof windows of attics
 var hideouts: Node = null          # wardrobes, beds and dumpsters to hide in
 var hiding: HideView = null        #   and what one sees from in there
 var board: Node = null             # pictures of thieves by the till
+var workwear: Node = null          # clothes one is taken for staff in
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
@@ -669,6 +671,11 @@ func _ready() -> void:
 			stills.world = world
 			stills.board = board
 			world.add_child(stills)
+		if workwear != null:
+			var hangs := WorkwearView.new()
+			hangs.world = world
+			hangs.workwear = workwear
+			world.add_child(hangs)
 		if counting != null:
 			var heaps := CountingView.new()
 			heaps.world = world

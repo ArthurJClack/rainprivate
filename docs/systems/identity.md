@@ -40,3 +40,20 @@ Birdie does its papers. A name is burned when you are caught with it or its plat
 
 Not in yet: voices, gloves and fingerprints, a crew member who talks (when there are ones to hire), bank accounts and rentals on another name,
 a mask that is lost lying about as evidence.
+
+## Dressed for the job
+src/crime/workwear.gd (part `workwear`, `vault.workwear`), data/crime/workwear.json, test `workwear`, pictures `res://tools/shots/workwear.tscn`.
+Four roles, each a list of pieces and what they count: a repair crew passes in any place but the jail, hospital staff in hospitals, clinics,
+dentists and pharmacies, housekeeping in hotels (guests in their rooms believe it too), a jailer in the jail. 1.0 together is enough, more
+pieces buy more time. What a closed coat covers doesn't count.
+
+- `lets(peer, l, p, dt)` is asked wherever somebody would throw a stranger out: `_staff_only` in store_security.gd, the guard upstairs in
+  counting.gd (never by the money), guests and maids in burglary.gd. A new place that minds strangers should ask it as well.
+- Everybody who sees us has a doubt of their own, 0 to 1. At `asks` they ask something; a friendly word (hold T) takes most of it away, once
+  each. Guards are quicker, a repair crew at night is odd, sneaking and running are odder.
+- A gun in the hand or on the back, blood, dye, a covered face or hands on what isn't ours end it at once. That place remembers the role
+  for `burned` seconds of game time. Whoever was told off before they changed stays told off until they leave.
+- **On a hook** in the back rooms of places in `hangs` is a set, one every `new` seconds: `Workwear.free_wall(room)` finds a bit of wall that
+  is free and can be reached, the same on every machine, nothing is baked. A jacket that would hide it goes over the arm. Hardware shops
+  sell the pieces of a repair crew and the scrubs too.
+- A new role is a row, a line `cover_ask_<role>` in data/pop/lines.json, and what it looks like on the hook in src/view/workwear_view.gd.

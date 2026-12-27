@@ -354,6 +354,8 @@ func _eyes(w: Watch) -> void:
 			continue                   # up here for a game
 		if vault.holdup.minds.sees(l, b, w.warned.has(peer) or w.foes.has(peer)) <= 0.12:
 			continue
+		if not inside_ and not w.foes.has(peer) and not w.warned.has(peer) and vault.workwear != null and vault.workwear.lets(peer, l, w.p, STEP):
+			continue
 		var since := float(w.warned.get(peer, 0.0))
 		w.warned[peer] = since + STEP
 		if w.foes.has(peer) or since >= float(table().warn) or inside_ and vault.burglary._work.has(peer):      # their hands on it: no more words
