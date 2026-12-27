@@ -360,6 +360,7 @@ func _ferry_roads(f: Dictionary) -> void:
 ## The piers of those, and what stands on them. Rails on both sides, a walk beside the road, a booth, a shelter with benches,
 ## and piles that lead the boat in and hold it.
 func _ferry_piers() -> void:
+	const OFF := 2.6                   # m from the hinge to the ladders
 	for f: Dictionary in c.get("crossings", []):
 		var ends: Array = []
 		for e: Dictionary in f.ends:
@@ -381,11 +382,12 @@ func _ferry_piers() -> void:
 				out += 9.0
 			for k: float in [-1.0, 1.0]:       # rails, and a curb between the road and the walk
 				var at := z + k * (PIER_HALF - 0.12)
-				for h: float in [0.45, 0.75, 1.05]:
-					_box("paint", Vector3(long, 0.08, 0.08), Vector3(mid, y + h, at), PALE)
-				var n := roundi(long / 3.0)
-				for i in n + 1:
-					_box("paint", Vector3(0.1, 1.05, 0.1), Vector3(lerpf(x0 + way * 0.1, x1 - way * 0.1, float(i) / n), y + 0.52, at), PALE)
+				for run: Vector2 in [Vector2(0.1, long - OFF - 0.55), Vector2(long - OFF + 0.55, long - 0.1)]:      # open where the ladder comes up
+					for h: float in [0.45, 0.75, 1.05]:
+						_box("paint", Vector3(run.y - run.x, 0.08, 0.08), Vector3(x0 + way * (run.x + run.y) * 0.5, y + h, at), PALE)
+					var n := maxi(roundi((run.y - run.x) / 3.0), 1)
+					for i in n + 1:
+						_box("paint", Vector3(0.1, 1.05, 0.1), Vector3(x0 + way * lerpf(run.x, run.y, float(i) / n), y + 0.52, at), PALE)
 				_box("concrete", Vector3(long, 0.15, PIER_HALF - 4.3), Vector3(mid, y + 0.075, z + k * (4.3 + PIER_HALF) * 0.5), Color(0.74, 0.74, 0.7))
 			var right := z + way * (PIER_HALF - 1.55)      # beside the lane that goes aboard
 			var left := z - way * (PIER_HALF - 1.55)
@@ -414,8 +416,8 @@ func _ferry_piers() -> void:
 					_box("planks", Vector3(1.9, 2.4, 0.18), at + Vector3(0, 6.6, -k * 0.32), Color(0.6, 0.55, 0.45))
 					_box("paint", Vector3(1.95, 0.3, 1.5), at + Vector3(0, 9.4, k * 0.3), PALE)
 			_box("paint", Vector3(0.9, 0.9, 11.7), Vector3(x1 + way * 21.4, y + 6.9, z), green)
-			_ladder(Vector3(x1 - way * 6.0, LOW, z + PIER_HALF + 0.25), y, Vector3.FORWARD)
-			_ladder(Vector3(x1 - way * 6.0, LOW, z - PIER_HALF - 0.25), y, Vector3.BACK)
+			_ladder(Vector3(x1 - way * OFF, LOW, z + PIER_HALF + 0.25), up, Vector3.FORWARD)
+			_ladder(Vector3(x1 - way * OFF, LOW, z - PIER_HALF - 0.25), up, Vector3.BACK)
 			ends.append({"name": e.name, "x": x1, "y": y, "z": z, "way": way, "node": int(e.node)})
 		s.places.get_or_add("crossings", []).append({"name": f.name, "vessels": f.vessels, "ends": ends})
 
