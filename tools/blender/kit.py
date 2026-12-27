@@ -38,15 +38,17 @@ def lin(c):
 
 
 class Mat:
-    __slots__ = ("layer", "color", "role", "glow", "scale", "wear", "glass")
+    __slots__ = ("layer", "color", "role", "glow", "scale", "wear", "glass", "tint")
 
     def __init__(self, layer, color=(1, 1, 1), role="", glow=0.0, scale=1.0, wear=None, glass=False):
         self.layer = LAYERS.index(layer) if isinstance(layer, str) else layer
         self.color, self.role, self.glow, self.scale, self.glass = lin(color), role, glow, scale, glass
+        self.tint = None                   # corner -> color, for coats that run from one color into another
         self.wear = wear if wear is not None else WEAR.get(layer, 0.0) if isinstance(layer, str) else 0.0
 
     def of(self, color=None, **kw):
         m = Mat(self.layer, self.color if color is None else color, self.role, self.glow, self.scale, self.wear, self.glass)
+        m.tint = self.tint if color is None else None
         for a, v in kw.items():
             setattr(m, a, v)
         return m
@@ -738,7 +740,7 @@ def mesh_of(k):
                 lay = 64 + p[0] + min(max(m.wear, 0), 1) * 0.49
             else:
                 lay = m.layer + (m.wear * 0.49 if edge else 0.0)
-            rows.append((*k.v[i], *s, u, w, lay, m.glow, *m.color, 0.15 + 0.85 * light(k.v[i], s)))
+            rows.append((*k.v[i], *s, u, w, lay, m.glow, *(m.tint(k.v[i]) if m.tint else m.color), 0.15 + 0.85 * light(k.v[i], s)))
         # Fan, from the corner that gives the fattest triangles for quads.
         tri = [(0, 1, 2), (0, 2, 3)] if len(rows) == 4 else None
         if tri and (k.v[idx[0]] - k.v[idx[2]]).length > (k.v[idx[1]] - k.v[idx[3]]).length:

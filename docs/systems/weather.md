@@ -84,6 +84,12 @@ water, crows, a dog at night, a ship, a train). Less of it indoors and in a car.
 who strolls by and are off when somebody comes too close, a car does or a gun goes off; then they come down elsewhere, now and then on a
 roof. Gone at night and in heavy rain. Only looks: every machine has its own. Test `birds`, pictures `tools/shots/birds.tscn`.
 
+## Animals
+`src/view/wildlife.gd`, rows in `data/world/wildlife.json`: cats, and from dusk raccoons, opossums, rats and coyotes; deer where there is
+enough grass, seals on docks and off them, herons at the water's edge. A few at a time and never out of thin air in front of us. They
+walk, stop, sit or sleep, and run from people, cars and shots; a heron flies off as one of the birds. Models: tools/blender/models/animals.py.
+Only looks: every machine has its own. Test `wildlife`, pictures `tools/shots/wildlife.tscn` (`-- yard woods shore`).
+
 Wet ground shows the street lamps at night: a long smear on wet tarmac, a clear spot in a puddle
 (`src/render/lamp_mirror.gdshaderinc`, the nearest 12 lamps from `src/view/lamplight.gd`, asked for only when it is wet and dark).
 The 12 nearest headlights, tail lights and traffic lights that look at us do the same: `fleet.lit()`, `signals.lit()`, `Lamplight.movers()`.

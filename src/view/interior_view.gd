@@ -390,7 +390,7 @@ func _guarded(r: Rooms.Room, delta: float) -> void:
 	if not _dogs.has(r):
 		var legs: Array = []
 		var coat: Color = [Color(0.10, 0.07, 0.05), Color(0.22, 0.13, 0.06), Color(0.05, 0.05, 0.055), Color(0.42, 0.36, 0.27)][int(r.of.seed) % 4]
-		var n := Pursuit.dog(coat, false, legs)
+		var n := Pursuit.dog(coat, false, legs, int(r.of.seed))
 		n.scale = Vector3.ONE * (0.7 + 0.3 * float(int(r.of.seed) % 11) / 10.0)
 		add_child(n)
 		_dogs[r] = {"node": n, "legs": legs, "at": s.dog, "t": 0.0}

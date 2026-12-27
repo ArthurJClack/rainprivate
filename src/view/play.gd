@@ -21,6 +21,7 @@ const Races := preload("res://src/races/races.gd")
 const RacesView := preload("res://src/view/races_view.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
+const Wildlife := preload("res://src/view/wildlife.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Eyes := preload("res://src/view/eyes.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -278,6 +279,7 @@ var _floats := -1                  # the case in the water beside our boat, its 
 var skiffs := SkiffsView.new()     # wakes, spray, dry insides
 var tire_fx := TireFx.new()        # smoke, dust, skid marks
 var ambience := Ambience.new()
+var wildlife: Wildlife = null      # cats, raccoons, deer, seals
 var birds: Birds = null            # pigeons, gulls and crows
 var home: Safehouse = null         # null: this map has none
 var story: Intro = null            # the first hour
@@ -494,9 +496,19 @@ func _ready() -> void:
 		birds.cars = cars
 		birds.people = people.shown
 		world.add_child(birds)
-		combat.shot.connect(func(_id: int, _gun: String, from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void: birds.scare(from, 75.0))
+		wildlife = Wildlife.new()
+		wildlife.world = world
+		wildlife.cars = cars
+		wildlife.people = people.shown
+		wildlife.birds = birds
+		world.add_child(wildlife)
+		combat.shot.connect(func(_id: int, _gun: String, from: Vector3, _rays: PackedVector3Array, _mine: bool) -> void:
+			birds.scare(from, 75.0)
+			wildlife.scare(from, 75.0))
 		if liquids != null:
-			liquids.boomed.connect(func(at: Vector3, _power: float) -> void: birds.scare(at, 140.0))
+			liquids.boomed.connect(func(at: Vector3, _power: float) -> void:
+				birds.scare(at, 140.0)
+				wildlife.scare(at, 140.0))
 	guns = GunView.new()
 	guns.world = world
 	guns.combat = combat
@@ -924,6 +936,7 @@ func _process(delta: float) -> void:
 	ambience.update(delta, weather, cam.global_position, sea.sound.near, riding and first and not Cars.Models.open((cars.rows[me.ride] as Cars.Row).model) or below != null and below.under > 0.0, town != null)
 	if birds != null:
 		birds.update(delta, cam.global_position, weather, sea.sound.near)
+		wildlife.update(delta, cam.global_position, weather, sea.sound.near)
 	if not controls.riding:
 		_look(me)
 	guns.update(delta)
