@@ -1,0 +1,59 @@
+{
+	"_schema": "What grows and lies on bare ground near the eye (src/view/undergrowth.gd), one mesh per row. shape = how src/view/undergrowth_mesh.gd builds it: blades (n of them, in tufts of so many, high = [least, most] m, wide = m at the root, spread = m from the middle, lean = 0..1, head = color of the seed heads), fronds (n, long = [least, most] m, wide = m), canes (n, long, leaf = m, berry = color), mound (n leaves, high = m, wide = m, leaf = m), stalks (n, high, spread, bloom = color, form = spike, daisy or button), reeds (n, high, spread), stones (n, size = [least, most] m, spread). color and tip = [r, g, b] sRGB at the root and at the end. on = surface of data/surfaces.json, or lawn (grass at a house) or clear (any other grass laid out between streets); concrete = cracks in paving -> how often (weight per 2 m square; the sum on one surface over 1 leaves no square empty). patch = [m from one thicket to the next, 0..1 how much of the ground they leave bare]. slope = [least, most] rise per m it grows on. wet = only so many m above the water, dry = only from there up. size = [least, most] scale. tilt = 0..1 how far it follows the slope. reach = m from the eye. most = at once.",
+	"tall_grass": {
+		"shape": "blades", "n": 99, "tuft": 9, "high": [0.35, 0.85], "wide": 0.017, "spread": 1.15, "lean": 0.42, "head": [0.47, 0.42, 0.30], "color": [0.21, 0.25, 0.11], "tip": [0.47, 0.47, 0.25],
+		"on": {"grass": 1.0, "clear": 0.35, "forest_floor": 0.12, "dirt": 0.2}, "patch": [34.0, 0.36], "slope": [0.0, 3.0], "dry": 1.2, "size": [0.75, 1.3], "tilt": 0.8, "reach": 66.0, "most": 3200
+	},
+	"short_grass": {
+		"shape": "blades", "n": 77, "tuft": 7, "high": [0.12, 0.32], "wide": 0.014, "spread": 1.2, "lean": 0.6, "color": [0.20, 0.25, 0.11], "tip": [0.36, 0.41, 0.19],
+		"on": {"grass": 1.0, "clear": 1.0, "forest_floor": 0.1, "dirt": 0.2}, "slope": [0.0, 3.0], "dry": 1.0, "size": [0.8, 1.35], "tilt": 1.0, "reach": 42.0, "most": 2700
+	},
+	"lawn_tufts": {
+		"shape": "blades", "n": 60, "tuft": 5, "high": [0.05, 0.12], "wide": 0.011, "spread": 1.25, "lean": 0.7, "color": [0.20, 0.26, 0.11], "tip": [0.34, 0.41, 0.18],
+		"on": {"lawn": 0.8}, "slope": [0.0, 1.0], "size": [0.8, 1.25], "tilt": 1.0, "reach": 26.0, "most": 1100
+	},
+	"dandelions": {
+		"shape": "stalks", "n": 8, "high": [0.06, 0.14], "spread": 0.8, "form": "button", "bloom": [0.88, 0.70, 0.10], "color": [0.24, 0.30, 0.13], "tip": [0.30, 0.38, 0.16],
+		"on": {"lawn": 0.10, "clear": 0.08}, "patch": [23.0, 0.5], "slope": [0.0, 1.0], "size": [0.8, 1.2], "tilt": 0.0, "reach": 30.0, "most": 120
+	},
+	"sword_fern": {
+		"shape": "fronds", "n": 13, "long": [0.6, 1.0], "wide": 0.15, "color": [0.17, 0.25, 0.10], "tip": [0.34, 0.46, 0.18],
+		"on": {"forest_floor": 0.6, "grass": 0.06, "leaves": 0.3}, "patch": [22.0, 0.22], "slope": [0.0, 3.5], "dry": 1.5, "size": [0.7, 1.25], "tilt": 0.35, "reach": 78.0, "most": 1500
+	},
+	"bramble": {
+		"shape": "canes", "n": 15, "long": [1.2, 2.3], "leaf": 0.13, "berry": [0.10, 0.03, 0.07], "color": [0.27, 0.16, 0.13], "tip": [0.27, 0.39, 0.15],
+		"on": {"grass": 0.22, "forest_floor": 0.10, "dirt": 0.1, "gravel": 0.05}, "patch": [41.0, 0.72], "slope": [0.0, 3.5], "dry": 1.5, "size": [0.75, 1.35], "tilt": 0.6, "reach": 95.0, "most": 420
+	},
+	"salal": {
+		"shape": "mound", "n": 95, "high": 0.62, "wide": 0.75, "leaf": 0.12, "color": [0.12, 0.18, 0.08], "tip": [0.30, 0.43, 0.18],
+		"on": {"forest_floor": 0.38, "grass": 0.05, "leaves": 0.2}, "patch": [29.0, 0.6], "slope": [0.0, 3.5], "dry": 1.5, "size": [0.7, 1.4], "tilt": 0.6, "reach": 95.0, "most": 420
+	},
+	"fireweed": {
+		"shape": "stalks", "n": 11, "high": [0.8, 1.45], "spread": 0.75, "form": "spike", "bloom": [0.66, 0.25, 0.50], "color": [0.28, 0.20, 0.12], "tip": [0.33, 0.39, 0.17],
+		"on": {"grass": 0.06, "forest_floor": 0.02, "gravel": 0.01}, "patch": [47.0, 0.62], "slope": [0.0, 3.0], "dry": 1.5, "size": [0.8, 1.15], "tilt": 0.0, "reach": 70.0, "most": 220
+	},
+	"oxeye": {
+		"shape": "stalks", "n": 14, "high": [0.25, 0.55], "spread": 0.7, "form": "daisy", "bloom": [0.88, 0.87, 0.82], "color": [0.22, 0.27, 0.12], "tip": [0.32, 0.39, 0.17],
+		"on": {"grass": 0.08, "clear": 0.07}, "patch": [31.0, 0.6], "slope": [0.0, 2.0], "dry": 1.5, "size": [0.8, 1.2], "tilt": 0.0, "reach": 52.0, "most": 220
+	},
+	"tansy": {
+		"shape": "stalks", "n": 9, "high": [0.5, 1.0], "spread": 0.55, "form": "button", "bloom": [0.80, 0.60, 0.10], "color": [0.24, 0.22, 0.12], "tip": [0.27, 0.34, 0.14],
+		"on": {"grass": 0.05, "dirt": 0.12, "gravel": 0.045, "concrete": 0.004}, "patch": [38.0, 0.55], "slope": [0.0, 3.0], "dry": 1.5, "size": [0.8, 1.2], "tilt": 0.0, "reach": 60.0, "most": 220
+	},
+	"gravel_weed": {
+		"shape": "blades", "n": 18, "tuft": 6, "high": [0.08, 0.34], "wide": 0.014, "spread": 0.22, "lean": 0.7, "color": [0.25, 0.27, 0.13], "tip": [0.48, 0.45, 0.25],
+		"on": {"concrete": 0.05, "gravel": 0.22, "gravel_packed": 0.10, "gravel_hard": 0.08, "dirt": 0.25, "rock": 0.12}, "patch": [19.0, 0.35], "slope": [0.0, 2.0], "dry": 1.0, "size": [0.8, 1.5], "tilt": 0.5, "reach": 50.0, "most": 500
+	},
+	"beach_grass": {
+		"shape": "blades", "n": 48, "tuft": 16, "high": [0.45, 0.95], "wide": 0.015, "spread": 0.42, "lean": 0.75, "color": [0.33, 0.33, 0.18], "tip": [0.58, 0.55, 0.35],
+		"on": {"sand": 0.55}, "patch": [24.0, 0.45], "slope": [0.0, 2.0], "dry": 1.7, "size": [0.8, 1.3], "tilt": 0.4, "reach": 78.0, "most": 700
+	},
+	"cattail": {
+		"shape": "reeds", "n": 16, "high": [1.1, 1.9], "spread": 0.6, "color": [0.22, 0.25, 0.12], "tip": [0.45, 0.45, 0.23],
+		"on": {"mud": 0.35, "grass": 0.25, "sand": 0.02}, "patch": [26.0, 0.4], "slope": [0.0, 0.5], "dry": 0.25, "wet": 1.1, "size": [0.8, 1.15], "tilt": 0.0, "reach": 90.0, "most": 300
+	},
+	"stones": {
+		"shape": "stones", "n": 5, "size_of": [0.07, 0.30], "spread": 0.75, "color": [0.36, 0.35, 0.33], "tip": [0.56, 0.55, 0.52],
+		"on": {"rock": 0.35, "sand": 0.09, "mud": 0.08, "gravel": 0.05, "grass": 0.025, "forest_floor": 0.03, "dirt": 0.05}, "slope": [0.0, 2.2], "size": [0.6, 1.8], "tilt": 1.0, "reach": 85.0, "most": 420
+	}
+}

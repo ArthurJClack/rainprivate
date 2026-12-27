@@ -22,6 +22,7 @@ const RacesView := preload("res://src/view/races_view.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
 const Wildlife := preload("res://src/view/wildlife.gd")
+const Undergrowth := preload("res://src/view/undergrowth.gd")
 const Controls := preload("res://src/view/controls.gd")
 const Eyes := preload("res://src/view/eyes.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -229,6 +230,7 @@ var _scan_t := 0.0
 var beacons: Beacons
 var lamplight: Lamplight
 var rooftops: RooftopsView
+var undergrowth: Undergrowth
 var power: PowerView
 var chores: LifeView = null        # plates, tint, hoses
 var chases: PursuitView = null
@@ -548,6 +550,11 @@ func _ready() -> void:
 	rooftops = RooftopsView.new()
 	rooftops.setup(world, players.spots.data.get("roofs", []))
 	world.add_child(rooftops)
+	undergrowth = Undergrowth.new()
+	undergrowth.setup(world, players.spots.data.get("parcels", []))
+	undergrowth.people = people.shown
+	undergrowth.cars = cars
+	world.add_child(undergrowth)
 	pieces = ScrapView.new()
 	pieces.world = world
 	pieces.players = players
@@ -952,6 +959,7 @@ func _process(delta: float) -> void:
 	power.update(delta, cam.position)
 	lamplight.update(delta, cam.position)
 	rooftops.update(cam.position)
+	undergrowth.update(cam.position)
 	var lit: Array = []
 	if Lamplight.shows():
 		fleet.lit(cam.position, lit)

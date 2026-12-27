@@ -1,0 +1,38 @@
+{
+	"_schema": "What stands along the water where the city has no piers (src/bake/shoreline.gd). stretches: z = [from, to] m along the quay, as = whose scenes, lawn = [from, to] m from the quay's edge that is grass, trees = m from one to the next (0 = none), rail = a railing at the edge. Every 40 m a path 5 m wide crosses the grass, and the rest between two paths gets one scene by the water and one on the grass. scenes: often = how often against the others, where = walk (between the edge and the grass), grass or path, things = [prop of data/props.json, m from the quay's edge, m along it from the middle, yaw in degrees (90 = facing the water), m up]. A bench can be sat on.",
+	"stretches": [
+		{"z": [712.0, 1470.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 15.0, "rail": true},
+		{"z": [-1500.0, -712.0], "as": "stroll", "lawn": [8.6, 16.2], "trees": 17.0, "rail": true},
+		{"z": [-3300.0, -1500.0], "as": "works", "lawn": [12.6, 17.0], "trees": 0.0, "rail": false}
+	],
+	"stroll": [
+		{"id": "benches", "often": 5, "where": "walk", "things": [["bench", 6.6, -5.0, 90, 0], ["bin", 6.7, -3.2, 90, 0], ["bench", 6.6, -1.4, 90, 0], ["bench", 6.6, 9.0, 90, 0]]},
+		{"id": "ring", "often": 3, "where": "walk", "things": [["life_ring", 1.0, 0.0, -90, 0], ["bench", 6.6, 6.0, 90, 0], ["planter", 6.8, 8.0, 0, 0], ["planter", 6.8, 4.0, 0, 0]]},
+		{"id": "anglers", "often": 3, "where": "walk", "things": [["bucket", 1.3, -1.0, 0, 0], ["cooler", 1.5, 0.2, 80, 0], ["stool_out", 1.6, 1.4, 90, 0], ["bench", 6.6, -7.0, 90, 0], ["bin", 6.7, -5.2, 90, 0]]},
+		{"id": "coffee", "often": 1, "where": "walk", "things": [["table", 5.6, -1.6, 0, 0], ["chair", 5.6, -0.9, 180, 0], ["chair", 5.6, -2.3, 0, 0], ["table", 5.4, 1.8, 0, 0], ["chair", 5.4, 2.5, 180, 0], ["umbrella", 6.4, 0.2, 0, 0], ["sandwich_board", 6.9, 4.6, 90, 0]]},
+		{"id": "picnic", "often": 4, "where": "grass", "things": [["picnic_table", 0.0, -4.0, 8, 0], ["picnic_table", 0.6, 3.0, 96, 0], ["bin", -2.6, -0.4, 0, 0]]},
+		{"id": "stones", "often": 3, "where": "grass", "things": [["boulder__big", -0.6, -2.0, 30, 0], ["boulder", 0.8, -0.2, 110, 0], ["boulder__small", -1.4, 0.6, 200, 0], ["bush", 1.6, 2.2, 0, 0], ["bush__rhododendron", -0.4, 3.6, 60, 0]]},
+		{"id": "logs", "often": 2, "where": "grass", "things": [["log__seat", 0.0, -3.0, 80, 0], ["log__seat", 0.8, 1.6, 15, 0], ["driftwood__root", -1.6, 4.4, 140, 0]]},
+		{"id": "orca", "often": 1, "where": "grass", "things": [["playground__orca", 0.0, 3.0, 90, 0], ["playground__slide", 0.2, -4.2, 0, 0], ["bench", -2.8, -0.6, -90, 0]]},
+		{"id": "chess", "often": 1, "where": "grass", "things": [["chess_table", 0.0, -2.0, 0, 0], ["chess_table", 0.2, 2.0, 0, 0]]},
+		{"id": "game", "often": 1, "where": "grass", "things": [["lawn_chair", -0.4, -1.0, 80, 0], ["lawn_chair", -0.6, 0.6, 100, 0], ["cooler", 0.4, -0.2, 20, 0], ["guitar", 0.6, 1.4, 10, 0]]},
+		{"id": "map", "often": 3, "where": "path", "things": [["wayfinding__map", 17.6, -1.6, 90, 0], ["bike_rack", 17.8, 2.0, 0, 0]]},
+		{"id": "fountain", "often": 2, "where": "path", "things": [["drinking_fountain", 8.0, -2.0, 90, 0], ["wayfinding__trail", 17.4, 2.2, 90, 0]]},
+		{"id": "anchor", "often": 1, "where": "path", "things": [["planter", 6.0, -2.4, 0, 0], ["anchor", 6.0, 0.0, 90, 0], ["planter", 6.0, 2.4, 0, 0], ["flagpole", 7.8, 0.0, 0, 0]]},
+		{"id": "statue", "often": 1, "where": "path", "things": [["statue", 7.0, 0.0, 90, 0], ["planter__box", 6.8, -2.6, 0, 0], ["planter__box", 6.8, 2.6, 0, 0]]}
+	],
+	"works": [
+		{"id": "pots", "often": 4, "where": "walk", "things": [["crab_pot__stack", 5.0, -3.0, 4, 0], ["crab_pot__stack", 5.1, -1.9, -6, 0], ["crab_pot__stack", 6.2, -2.4, 9, 0], ["crab_pot", 5.2, -0.6, 40, 0], ["buoy", 6.4, 0.4, 0, 0], ["rope_coil", 4.4, 0.8, 70, 0]]},
+		{"id": "nets", "often": 4, "where": "walk", "things": [["net_pile", 5.4, 0.0, 20, 0], ["net_pile", 7.6, 1.6, 130, 0], ["fish_tote", 4.0, 3.0, 0, 0], ["fish_tote", 5.4, 3.2, 8, 0], ["buoy", 7.6, -1.4, 0, 0]]},
+		{"id": "spools", "often": 3, "where": "walk", "things": [["cable_spool", 6.0, -2.6, 10, 0], ["cable_spool", 7.4, -1.2, 95, 0], ["pipe_stack", 5.6, 3.4, 90, 0]]},
+		{"id": "timber", "often": 3, "where": "walk", "things": [["lumber_stack", 6.0, -3.0, 90, 0], ["lumber_stack", 7.8, -3.1, 90, 0], ["pallet", 5.0, 2.0, 12, 0], ["pallet", 5.0, 2.0, 8, 0.147], ["pallet", 5.0, 2.0, 15, 0.294]]},
+		{"id": "drums", "often": 3, "where": "walk", "things": [["oil_drum", 6.0, 0.0, 0, 0], ["oil_drum", 6.7, 0.2, 40, 0], ["oil_drum", 6.3, 0.8, 80, 0], ["oil_drum__tipped", 4.6, 1.6, 50, 0], ["jersey_barrier", 7.6, -3.0, 0, 0]]},
+		{"id": "container", "often": 2, "where": "walk", "things": [["shipping_container", 8.0, 0.0, 0, 0], ["pallet", 5.2, 4.0, 30, 0], ["gas_cylinder", 6.4, 4.4, 0, 0]]},
+		{"id": "dump", "often": 2, "where": "grass", "things": [["tires__stack", 0.0, -1.6, 0, 0], ["shopping_cart__tipped", 0.8, 1.0, 40, 0], ["scrap__radiator", -0.8, 2.2, 70, 0]]},
+		{"id": "shrubs", "often": 5, "where": "grass", "things": [["bush__blackberry", 0.0, -5.0, 0, 0], ["bush__blackberry", 0.4, -3.4, 90, 0], ["bush", -0.6, 6.0, 40, 0]]},
+		{"id": "rubble", "often": 3, "where": "grass", "things": [["rubble", 0.0, 0.0, 20, 0], ["boulder__small", 1.2, 2.0, 0, 0]]},
+		{"id": "sleeper", "often": 1, "where": "grass", "things": [["tent", 0.0, 0.0, 90, 0], ["milkcrate", -1.6, 1.4, 10, 0], ["shopping_cart", 0.2, 2.4, 80, 0]]},
+		{"id": "blocks", "often": 3, "where": "path", "things": [["jersey_barrier", 15.0, -1.4, 0, 0], ["bollard", 15.0, 1.6, 0, 0]]},
+		{"id": "sign", "often": 2, "where": "path", "things": [["bollard", 15.0, -1.8, 0, 0], ["bollard", 15.0, 0.0, 0, 0], ["bollard", 15.0, 1.8, 0, 0]]}
+	]
+}

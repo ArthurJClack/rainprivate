@@ -49,3 +49,27 @@ away). Those are a few skirts or one lump with shared corners: every cell and ti
 The ground is forest floor only under trees (`_meadows`), everything else green is grass. `trees` in halloway.json: woods of `n` trees or `groves` of a few each.
 Where grass turns into woods, sand or mud the edge wanders (`STRAY` in ground_grid.gd); paved ground and fields stay straight.
 A lot with a freeway ramp over its back (`lot.through`, squares in `_slips`) has nothing behind the house. Alleys don't count: the test says how many are bare.
+
+## Undergrowth
+
+Grass, ferns, brambles, salal, flowers, reeds, beach grass and stones on bare ground, up to 95 m from the eye (`src/view/undergrowth.gd`,
+rows in `data/world/undergrowth.json`, one mesh per row out of `undergrowth_mesh.gd`, test `undergrowth`). None of it is in the bake and
+the host knows nothing about it: only the picture has it, and it stops nothing.
+
+- The ground near the eye is gone over in squares of 16 m, 40 rays a frame, nearest first. Each 2 m square gets at most one plant, picked
+  by the surface it lies on, the slope, the height over the sea and a noise that makes thickets (`patch`). The dice come from the place
+  in the world, so whoever comes back finds the same plants.
+- `lawn` is grass within 12 m of a building's lot: it is mown. `clear` is any other grass laid out between streets. `concrete` is
+  a crack in paving. A plant beside paving stands back and stays small (`_trim`).
+- One draw per kind, no shadows, no pictures: every blade is a few triangles. A kind is only shown as far as its own `reach`; plants sink
+  into the ground one after the other at the end of it.
+- They bend in the wind in waves, dry out where the ground under them does, get wet and snowed on, and lie down under the eight nearest
+  people and cars (`feet` in `undergrowth.gdshader`).
+- A new plant is a row. Look at `most` when a row grows more often: the test says when there is no room left.
+
+## The shore
+
+Where the city has no piers, `src/bake/shoreline.gd` dresses the quay from `data/shoreline.json`: a stroll with grass, trees, paths and a
+railing on both sides of the piers, and a working shore with crab pots, nets, timber and containers in the north. Every 40 m draws a scene
+by the water, one on the grass and one on the path. A new scene is a row; everything in it is a prop.
+Pictures of any spot: `around.tscn -- at:-222:3.74:-900:130:15:2` (x, ground, z, yaw, hour, how high the eye is).
