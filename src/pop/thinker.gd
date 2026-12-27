@@ -28,6 +28,9 @@ var _at_work: Array[Job] = []
 var _task := -1
 var _due := 0
 var _net: AStar3D
+var _begun: Array = [false]        # has a thread taken up what is at work?
+var _lock := Mutex.new()
+var _idle: Array[int] = []         # tasks that came too late to do anything
 
 
 func _init(p_walks: Walks, p_days: Days) -> void:
@@ -68,7 +71,8 @@ func ready(tick: int, rate: float) -> Array[Job]:
 		_at_work = _asked
 		_asked = []
 		_due = tick + LATER
-		_task = WorkerThreadPool.add_task(_think.bind(_at_work), false, "residents")
+		_begun = [false]
+		_task = WorkerThreadPool.add_task(_start.bind(_at_work, _begun), true, "residents")
 	return out
 
 
@@ -77,9 +81,39 @@ func finish() -> void:
 	if _task < 0:
 		return
 	var t0 := Time.get_ticks_usec()
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if _claim(_begun):                 # every thread is busy with something else: quicker done than waited for
+		_think(_at_work)
+		_idle.append(_task)
+	else:
+		WorkerThreadPool.wait_for_task_completion(_task)
 	waiting = Time.get_ticks_usec() - t0
 	_task = -1
+	for t: int in _idle.duplicate():
+		if WorkerThreadPool.is_task_completed(t):
+			WorkerThreadPool.wait_for_task_completion(t)
+			_idle.erase(t)
+
+
+## The world goes away.
+func close() -> void:
+	finish()
+	for t in _idle:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_idle.clear()
+
+
+## Whoever comes first does the work.
+func _claim(begun: Array) -> bool:
+	_lock.lock()
+	var ours: bool = not begun[0]
+	begun[0] = true
+	_lock.unlock()
+	return ours
+
+
+func _start(jobs: Array[Job], begun: Array) -> void:
+	if _claim(begun):
+		_think(jobs)
 
 
 func _think(jobs: Array[Job]) -> void:

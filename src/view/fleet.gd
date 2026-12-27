@@ -35,6 +35,9 @@ const ROUND := 8                   # frames until every parked car has been look
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
 
+const BUILDS := 8000               # us a frame for putting together shapes that nobody has seen yet
+var _seen: Dictionary = {}         # models drawn from close by once
+var _till := 0                      # us: after that, no more of them this frame
 var world: Origin
 var cars: Cars
 var players: Players
@@ -212,6 +215,7 @@ func update(delta: float, cam: Camera3D) -> void:
 	var t0 := Cost.begin()
 	_time += delta
 	var eye := cam.global_position
+	_till = Time.get_ticks_usec() + BUILDS
 	for r: Cars.Row in cars.near_:
 		if not _shut.has(r.id) and not Models.bare(r.model) and (r.npc or not r.riders.is_empty()) and Array(_doors(r)).max() > 0.02:
 			_shut[r.id] = PackedFloat32Array()      # someone gets in: worth a voice
@@ -222,7 +226,7 @@ func update(delta: float, cam: Camera3D) -> void:
 		if _rock.has(r.id):
 			xf = drawn(r.id)
 		var v: CarView = near.get(r.id)
-		if r.car != null and d < (NEAR if v == null else NEAR + SLACK):
+		if r.car != null and d < (NEAR if v == null else NEAR + SLACK) and (v != null or _made(r.model)):
 			if v == null:
 				_free(r.id)
 				_clear(r.id)
@@ -257,6 +261,22 @@ func update(delta: float, cam: Camera3D) -> void:
 		var t1 := Cost.begin()
 		_listen(delta, eye)
 		Cost.end(&"car_sound", t1)
+
+
+## May this one be seen from close by? Its models are read on other threads, and until they are here it is drawn like one far
+## off. A kind nobody has seen yet takes a while to put together: one of those a frame.
+func _made(model: String) -> bool:
+	if _seen.has(model):
+		return true
+	var all := true
+	for of: String in ["cabins", "rims", "wheels"]:
+		for i in Kit.count(of, model):
+			all = Kit.has(of, model, i) and all
+	if not all or Time.get_ticks_usec() > _till:
+		return false
+	_till = 0
+	_seen[model] = true
+	return true
 
 
 ## Whose turn it is. Most cars are parked far off and stay where they are drawn: a look every ROUND frames will do for them, and
@@ -432,6 +452,8 @@ func _far(r: Cars.Row, xf: Transform3D, away: float) -> void:
 		Kit.soon("rims", r.model, 0)
 		for i in Kit.count("wheels", r.model):
 			Kit.soon("wheels", r.model, i)
+		if not _many.has(kind) and Time.get_ticks_usec() > _till:
+			return                     # next frame
 		var m := _batch(kind)
 		var who: Array = m.who
 		if who.size() >= ROOM:

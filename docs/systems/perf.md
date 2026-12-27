@@ -21,6 +21,8 @@ its own XDG_DATA_HOME; a street varies by up to a tenth from run to run. `places
 `godot --headless --path . res://tools/perf/around.tscn -- [northgate downtown hill] [secs=20]` stands in a place in the city and says what each
 system costs the main thread there. Run two builds one after the other: frames differ by a tenth from run to run, single systems by less.
 
+- Nothing is put together all at once: `Fleet.BUILDS` us a frame for car shapes nobody has seen yet, and a car is drawn like a far one until its models are read. Never wait
+  for a low priority task on the main thread: it stands behind everything else that is being read (that froze a new world for up to two seconds). `Thinker` does the job itself then.
 - What costs a frame here is draws and scripts, not triangles: on an RX 6600 XT 30% more triangles were free, 250 more draws were 10%.
 - Every material of every part of a square is a draw. `src/world/fewer_draws.gd` joins them while a square loads: `glow` into `paint`,
   crosswalks into the road, whatever ends at 480 m into what never ends, and in far squares sidewalks into concrete and roofs into walls.
