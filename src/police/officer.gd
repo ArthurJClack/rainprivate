@@ -5,6 +5,7 @@ extends RefCounted
 const Body := preload("res://src/actors/body.gd")
 const Cmd := preload("res://src/actors/cmd.gd")
 const Ids := preload("res://src/core/ids.gd")
+const Drains := preload("res://src/police/drains.gd")
 const FIRST := 0x1000000           # person numbers from here to twice that: the car's number and the seat say who
 const DT := 1.0 / 60.0
 const REACH := 1.45                # m at which hands get hold of someone
@@ -38,6 +39,8 @@ var _hop := 0.0
 var _grab := 0.0                   # s until the next tackle
 var _by_car := 0.0                 # s beside a car that stands, with someone in it
 var _aside := 0.0
+var below := false                 # they look for somebody who went into a storm drain
+var sweep := 0.0                   # which way along a storm drain they look, 0 = not made up their mind
 
 
 static func is_one(person: int) -> bool:
@@ -77,6 +80,9 @@ func think() -> Cmd:
 	else:
 		_put_away(c)
 		_walk_to(c, at, goal, job == Job.FOLLOW or job == Job.BACK)
+	body.arms.lit = Drains.dark(self)
+	if body.arms.lit and c.slot == 0:
+		c.slot = body.arms.has(String(police.row_of(self).sidearm))
 	return c
 
 
@@ -213,6 +219,17 @@ func _shoot(c: Cmd, b: Body, at: Vector3, d: float) -> void:
 # --------------------------------------------------------------------------------------------------------- getting there
 ## Along the sidewalks when it is far, straight on when it isn't.
 func _walk_to(c: Cmd, at: Vector3, to: Vector3, fast: bool) -> void:
+	if Drains.lead(self, c, at, to):
+		return
+	if Drains.dark(self):              # nothing to walk around down there
+		way.clear()
+		if ((to - at) * Vector3(1, 0, 1)).length() > 1.0:
+			_steer(c, at, to, fast)
+		return
+	_go_along(c, at, to, fast)
+
+
+func _go_along(c: Cmd, at: Vector3, to: Vector3, fast: bool) -> void:
 	var d := ((to - at) * Vector3(1, 0, 1)).length()
 	if d < 1.0:
 		way.clear()

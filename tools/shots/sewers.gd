@@ -5,6 +5,7 @@ extends Node
 const Cmd := preload("res://src/actors/cmd.gd")
 const Body := preload("res://src/actors/body.gd")
 const Days := preload("res://src/pop/days.gd")
+const Police := preload("res://src/police/police.gd")
 const Sewers := preload("res://src/world/sewers.gd")
 ## name -> [m from the third manhole, or from the crossing after it if the seventh is true: the eye [x, y, z], what it looks at, is the weather wild, h of the day, are we on the ladder: how far up]
 const SHOTS := {
@@ -93,7 +94,50 @@ func _go() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
 		print("  ", s, " ", me.at())
+	if want.is_empty() or want.has("sewer_cops"):
+		await _cops(me, cmd, r, cam)
 	get_tree().quit()
+
+
+## Two officers after us: one comes along the tunnel with a lamp, seen over our shoulder.
+func _cops(me: Body, cmd: Cmd, r: Dictionary, cam: Camera3D) -> void:
+	get_viewport().disable_3d = true
+	Sewers.hold = 0.4
+	var police: Police = play.police
+	var foot := Sewers.foot(r, 4)
+	me.put(foot + Vector3(0, Sewers.DEEP + 0.2, 0))
+	await _until(func() -> bool: return Streamer.idle(), 20.0)
+	var u: Police.Unit = null
+	for x: Police.Unit in police.units:
+		for n in (80 if x.row == null and x.force.n == 0 else 0):
+			var p: Object = police._on_beat(x)
+			if p != null and p.length > 30.0 and police._man(x, play.town.send_out("patrol", p, p.length * 0.5, 100.0)):
+				break
+		if x.row != null and x.force.n == 0:
+			u = x
+			break
+	play.town.release(u.row)
+	u.row.at = Vector3(float(r.x) - 3.0, float(r.street) + 0.4, foot.z - 14.0)
+	u.row.q = Quaternion.IDENTITY
+	police._assign(u, police._witness(u.force, "shoplifting", Police.Players.id_of(1), me, me.at(), 0, 1.0))
+	police._get_out(u)
+	police._doors(u)
+	var o: Object = u.crew[0]
+	(o.body as Body).put(foot + Vector3(0, 0.1, -16.0))
+	me.put(foot + Vector3(0, 0.1, 12.0))
+	cam.make_current()
+	get_viewport().disable_3d = false
+	for i in 900:
+		cam.global_position = play.world.from_world(float(r.x) - 0.9, float(r.y) + 1.5, foot.z + 13.5)
+		cam.look_at(play.world.from_world(float(r.x) + 0.3, float(r.y) + 1.1, foot.z))
+		police._spot(u.case, Police.Players.id_of(1), me)
+		if o.body.at().z > foot.z + 2.5 or o.body.at().z < foot.z - 20.0:
+			break
+		await get_tree().process_frame
+	await _frames(4)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://build/shots/sewer_cops.png")
+	print("  sewer_cops ", o.body.at() - foot, " lit ", o.body.arms.lit, " ", o.body.arms.row().get("light"))
 
 
 func _until(f: Callable, s: float) -> void:

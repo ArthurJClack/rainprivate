@@ -29,6 +29,7 @@ class Case:
 	var state := State.OPEN
 	var suspects: Dictionary = {}  # person id -> true
 	var last := Vector3.ZERO       # where the police think they are
+	var hole: Array = []           # [drain, manhole, down] they were seen to go through: src/police/drains.gd
 	var vel := Vector3.ZERO        # and which way they were going
 	var seen := -1.0               # s, when an officer last saw one of them, -1 never
 	var opened := 0.0              # s

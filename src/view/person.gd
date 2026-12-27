@@ -1331,7 +1331,7 @@ func _buckled() -> void:
 
 ## The lamp under somebody else's barrel.
 func _shine(on: bool) -> void:
-	if on and _torch == null and bool(Guns.row(gun, gun_kit).get("light", false)):
+	if on and _torch == null:          # whether there is one on it was asked where they stand: Players.looks()
 		_torch = SpotLight3D.new()
 		_torch.light_color = Color(0.92, 0.96, 1.0)
 		_torch.light_energy = 7.0
@@ -1343,6 +1343,10 @@ func _shine(on: bool) -> void:
 		_held.add_child(_torch)
 	if _torch != null:
 		_torch.visible = on
+		_torch.basis = Basis.IDENTITY
+		if on and is_inside_tree() and (_torch.global_basis * Vector3.FORWARD).y < -0.45:
+			# On the run the gun hangs down: they hold the light up all the same.
+			_torch.global_basis = global_basis.orthonormalized() * Basis(Vector3.RIGHT, -0.12)
 
 
 ## Nobody sees our own shoulder: it comes along when the arm is too short for a long gun, instead of the hand letting go.
