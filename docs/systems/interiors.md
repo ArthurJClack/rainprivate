@@ -94,6 +94,9 @@ of their own (`BATH_FLOORS`), a lamp, a shower over the tub with a curtain. Deco
 are free, the groups `wet` and `wet_floor` in decor.json what may go up (towels, robes, shelves, cabinets, a scale, a plunger).
 Chrome and mirrors indoors look into a made-up room (`kit.gdshaderinc`): there is nothing real for them to mirror.
 
+A shop whose counter reaches nearly to the back wall still gets things along that wall, beside the counter. Hotel halls and rooms of one house share a
+carpet (`Inn.carpet`). Which picture a row of decor.json shows hangs on the seed of the place too, so neighbors have different ones.
+
 Floors: `floor` in `data/interiors/kits.json` is `["planks", color]` (boards, or `"parquet"` as a third), or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber,
 carpet, neon (arcades) or woven (cardrooms, hotel rooms), drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
 `plain.gdshader` lets neither rain nor snow in. Planks: `Merge.box` runs the grain along anything long.
