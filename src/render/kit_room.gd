@@ -185,7 +185,7 @@ func _apart(p: Patch) -> Node3D:
 			var n := MeshInstance3D.new()
 			n.mesh = s[0]
 			n.transform = where(m)
-			n.material_override = Kit.material(s[1], _colors.get(s[1], Color.WHITE))
+			n.material_override = Kit.material(s[1], _colors)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			out.add_child(n)
 	return out

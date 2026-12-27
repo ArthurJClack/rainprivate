@@ -1372,7 +1372,7 @@ func door_near(at: Vector3, _facing: Vector3 = Vector3.ZERO) -> Dictionary:
 				out = over if other_side(r, i) else out
 				if Decks.has(r.model):     # one gets in where one stands on it, or over the side beside the helm
 					d = minf(Vector2(out.x - at.x, out.z - at.z).length(), Decks.off(r, at)) + (0.0 if i == 0 or behind < 1.0 else 0.9)
-			if d < least and absf(out.y - at.y) < (1.4 if not boat else 2.9):      # out of the water too
+			if d < least and absf(out.y - at.y) < (1.4 if not boat else (2.9 if not Decks.has(r.model) else 3.5)):      # out of the water too, up a higher side
 				least = d
 				best = {"id": r.id, "seat": i, "taken": taken, "sec": r.sec if r.riders.is_empty() and not taken and not fare(r, i) else 0, "door": int(list[i].door), "at": out, "handle": _handle(r, i)}
 				if fare(r, i):

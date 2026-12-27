@@ -89,7 +89,7 @@ func _model(k: Kind, id: String, count: int) -> void:
 			for x: Array in levels[lod]:
 				list.append(_many(x[0], most, ""))
 				var node: MultiMeshInstance3D = get_child(-1)
-				node.material_override = Kit.material(x[1], Color.WHITE, true)
+				node.material_override = Kit.material(x[1], {}, true)
 				if x[1] == "glass" or x[1] == "ink":
 					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				k.draws[list[-1]] = node

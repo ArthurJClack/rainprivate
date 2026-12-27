@@ -1,17 +1,22 @@
 // What every model in assets/ wears (docs/systems/models.md). UV2.x = layer of the kit set + how worn that edge is (0 .. 0.49),
-// or 64 + layer of the prints + how glossy (0 .. 0.49). UV2.y = how brightly it shines. COLOR = tint, its alpha how much light
+// or 64 + layer of the prints + how glossy (0 .. 0.49). UV2.y = how brightly it shines
+// (under 16) + 16 * whose color it takes: 1 a, 2 b, 3 cloth, 4 wood. COLOR = tint, its alpha how much light
 // gets there (0.15 .. 1; under 0.13 somebody switched it off, and it is a tenth of that).
 #include "res://src/render/noise.gdshaderinc"
 #include "res://src/render/snow.gdshaderinc"
 uniform sampler2DArray tex_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex_n : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex_p : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec4 room_color : source_color = vec4(1.0);     // the ones a room picks for itself
+uniform vec4 room_a : source_color = vec4(1.0);         // the ones a room picks for itself
+uniform vec4 room_b : source_color = vec4(1.0);
+uniform vec4 room_cloth : source_color = vec4(1.0);
+uniform vec4 room_wood : source_color = vec4(1.0);
 uniform float outside = 0.0;                              // rain and snow reach it
 uniform float night = 0.0;
 global uniform float wetness;
 
 varying flat vec2 info;
+varying flat vec3 room_color;
 varying vec3 wp;
 
 #ifdef BENDS
@@ -25,7 +30,9 @@ void vertex() {
 	VERTEX.z -= bow * along * along;
 	VERTEX.y -= abs(bow) * 0.28 * along * along;
 #endif
-	info = UV2;
+	float role = floor(UV2.y / 16.0 + 0.01);
+	info = vec2(UV2.x, max(UV2.y - role * 16.0, 0.0));
+	room_color = role < 0.5 ? vec3(1.0) : (role < 1.5 ? room_a.rgb : (role < 2.5 ? room_b.rgb : (role < 3.5 ? room_cloth.rgb : room_wood.rgb)));
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -33,7 +40,7 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX);
-	vec3 tint = COLOR.rgb * room_color.rgb;
+	vec3 tint = COLOR.rgb * room_color;
 	bool off = COLOR.a < 0.13;
 	float light = off ? COLOR.a * 10.0 : COLOR.a;
 	float shine = off ? 0.0 : info.y;

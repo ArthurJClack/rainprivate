@@ -2,6 +2,7 @@ extends Node3D
 ## The lights on the roofs of patrol cars, near or far, their sirens, and the signs over the stations' doors. Child of the
 ## floating origin. Which car has what on: two bits of its row's `windows` (src/vehicles/cars.gd, BEACON).
 
+const Lamplight := preload("res://src/view/lamplight.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
 const Models := preload("res://src/vehicles/models.gd")
@@ -57,6 +58,7 @@ func _ready() -> void:
 	for k in LAMPS:
 		var l := OmniLight3D.new()
 		l.omni_range = 17.0
+		l.light_cull_mask = 0xfffff & ~Lamplight.DEEP
 		l.omni_attenuation = 1.3
 		l.light_specular = 0.4
 		l.visible = false

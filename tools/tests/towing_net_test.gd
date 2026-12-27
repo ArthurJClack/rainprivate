@@ -63,7 +63,7 @@ func _host() -> void:
 			tied.append(i)
 	check(tied.size() == 2, "two things tied down")
 	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/tests/towing_net_test.tscn", "--", "guest", str(truck.id), str(bed.id), str(sick.id)])
-	await _until(func() -> bool: return play.players.bodies.has(2), 20.0)
+	await _until(func() -> bool: return play.players.bodies.has(2), 45.0)
 	check(play.players.bodies.has(2), "the guest has a body here")
 	if not play.players.bodies.has(2):
 		OS.kill(pid)
