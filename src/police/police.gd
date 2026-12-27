@@ -106,6 +106,7 @@ var units: Array[Unit] = []
 var camps: Node = null             # src/world/stands.gd: who lives down there
 var sewers: Sewers = null
 var vault: Node = null             # src/crime/store_security.gd: whose shop it is
+var skylights: Node = null         # src/crime/skylights.gd: roof windows they look out of
 var hideouts: Node = null          # src/crime/hideouts.gd: wardrobes and dumpsters they look into
 var rooms: Indoors = null          # host: how they get about in buildings
 var stops := Stops.new()
@@ -1599,6 +1600,9 @@ func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
 	o.wait = dice.randf_range(0.6, 1.8)
 	o.face = Vector3.INF
 	var first: bool = o.seat == 0 or u.crew[0].dead or u.crew[0].body == null
+	if skylights != null and skylights.arrived(o, c, at):
+		o.goal = at
+		return
 	if hideouts != null and hideouts.arrived(o, c, at):
 		o.goal = at
 		return

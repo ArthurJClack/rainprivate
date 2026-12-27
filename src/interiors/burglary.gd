@@ -455,6 +455,17 @@ func noise(r: Rooms.Room, how: float) -> void:
 	_neighbors(s, how)
 
 
+## Somebody comes through the roof: as loud as a pane, and a crime where somebody sees it.
+func jolt_by(r: Rooms.Room, how: float, at: Vector3) -> void:
+	var s := state(r)
+	if s != null:
+		_loud(s, how)
+	for peer: int in players.bodies:
+		if (players.bodies[peer] as Body).at().distance_to(at) < 1.0:
+			minds.deed("break_in", Players.id_of(peer), at)
+			return
+
+
 ## A noise that goes on: sooner or later somebody next door has had enough.
 func _neighbors(s: State, how: float) -> void:
 	var night := Clock.hour() >= 22 or Clock.hour() < 6

@@ -959,6 +959,11 @@ func _use() -> bool:
 		return true
 	if spots == null:
 		return false
+	var sky := _skylight()
+	if not sky.is_empty():
+		if not again:
+			spots.skies.call(&"go", self, sky)
+		return true
 	if _grab_ladder(true):
 		return true
 	var thing := _in_reach()
@@ -1057,6 +1062,9 @@ func prompt() -> String:
 		return String(gates.call(&"word", g, at()))
 	if spots == null or not mode in [Mode.GROUND, Mode.AIR, Mode.SWIM]:
 		return ""
+	var sky := _skylight()
+	if not sky.is_empty():
+		return String(sky.word)
 	if spots.ladder(at()) >= 0:
 		return "CLIMB"
 	var thing := _in_reach()
@@ -1123,6 +1131,8 @@ func choices(known: Variant = null) -> Array:
 				where = (hauler.call(&"where", one) as Vector3) + Vector3.UP * 0.35
 			elif g >= 0:
 				where = gates.call(&"handle", g)
+			elif not _skylight().is_empty():
+				where = _skylight().at
 			elif l >= 0:
 				where = Vector3(float(spots.ladders[l].x), at().y + 1.5, float(spots.ladders[l].z))
 			elif thing != 0:
@@ -1275,6 +1285,19 @@ func _ladder(c: Cmd, pressed: int) -> void:
 		p.y = float(l.y)
 		mode = Mode.SWIM if p.y < water() - 1.0 else Mode.GROUND
 	put(p)
+
+
+## The window of an attic within reach, {} = none. src/crime/skylights.gd
+func _skylight() -> Dictionary:
+	if spots == null or spots.skies == null or mode != Mode.GROUND or stun > 0.0 or holds != 0 or drags != 0:
+		return {}
+	return spots.skies.call(&"near", at())
+
+
+## Through a window: up to `over`, down on the other side.
+func through(over: Vector3, to: Vector3, seconds: float) -> void:
+	_set_stance(Stance.STAND)
+	_go(over, to, seconds, ((to - at()) * Vector3(1, 0, 1)).normalized() * 0.6, true)
 
 
 ## In a wardrobe, under a bed: nobody sees us. src/crime/hideouts.gd

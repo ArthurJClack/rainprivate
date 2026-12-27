@@ -127,3 +127,13 @@ carpet, neon (arcades) or woven (cardrooms, hotel rooms), drawn by `src/render/i
 **A way to everything.** `suite.gd` walks through each room it furnishes (`_open`), then through the whole floor (`ways`). The squares of the two lie differently, so a gap one barely
 fits through can be open in one and shut in the other; then `refurnish` does that floor again with 0.1 m more in every gap. `tools/walk_rooms.tscn` walks through every room of a map
 with the net officers use (footing.gd) and lists what is out of reach. Run it after changing where furniture goes.
+
+## Out onto the roof
+`src/crime/skylights.gd`, drawn by src/view/skylight_view.gd, test `roof` (`-- only all out smash looks guest`), pictures `skylight.tscn -- side barn`.
+- Nearly every attic under a slope has a roof window, on the side away from the street where the roof runs that way. USE under it climbs out,
+  USE beside it climbs back in. In a crouch one shuts it on the way.
+- Where it is follows from the shape of the roof, the rafters, and the furniture (`of_room`): nothing is baked, sent or saved but `open`,
+  until nobody is near any more.
+- From outside a shut one has to be smashed: as loud as a pane, and a break-in where somebody sees it.
+- `Room.holds()` knows the slope: whoever stands on the roof is outside, for officers, people and the camera.
+- Officers upstairs look out of one that stands open, and now and then of one that is shut. They see whoever is on that roof, but don't climb after them.

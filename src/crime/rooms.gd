@@ -3,6 +3,7 @@ extends RefCounted
 ## them: data/interiors.json for the few made by hand; for all others (kind "plan") src/interiors/plan.gd works it out once
 ## somebody is near, and until then `ready` is false and `row` only knows the size.
 
+const Loft := preload("res://src/interiors/loft.gd")
 const Walks := preload("res://src/pop/walks.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Plan := preload("res://src/interiors/plan.gd")
@@ -13,6 +14,7 @@ class Room:
 	var kind := ""
 	var ready := true
 	var of: Dictionary = {}        # what plan.gd needs
+	var _loft: RefCounted = null
 	var leaf := -1                 # the front door, its number in src/doors/doors.gd
 	var panes: Array = []          # where the windows are, x
 	var sill := 0.0
@@ -70,7 +72,20 @@ class Room:
 		if not back.is_empty() and l.z <= float(back[1]) and l.z > float(back[2]) and absf(l.x - float(back[0])) < Plan.PASS * 0.5 + 0.1:
 			var y := l.y - floor_at(l.z)
 			return y > -1.0 and y < Plan.PASS_H
+		if over_roof(l):
+			return false
 		return absf(l.x) < float(row.size[0]) * 0.5 and l.z < 0.0 and l.z > -float(row.size[2]) and l.y > -1.0 - float(of.get("below", 0.0)) and l.y < float(row.get("top", row.size[1]))
+
+	## Out on the roof over an attic, in the room's own meters?
+	func over_roof(l: Vector3) -> bool:
+		if not of.has("loft") or of.loft.form == "full" or not row.has("more") or (row.more as Array).is_empty():
+			return false
+		var lift := float(row.more[-1].at[2])
+		if l.y < lift + 0.2:
+			return false
+		if _loft == null:
+			_loft = Loft.new(of.loft, lift)
+		return l.y > lift + float(_loft.high(_loft._in(l.x, l.z))) + 0.1
 
 	## m from its front door or its back door, whichever is closer.
 	func off(p: Vector3) -> float:

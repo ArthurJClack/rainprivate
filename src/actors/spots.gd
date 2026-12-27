@@ -13,6 +13,7 @@ var taken := Callable()            # (seat) -> does someone sit there who isn't 
 var gone := Callable()             # (number) -> was this thing moved or broken? From src/props/props.gd
 var chairs: Dictionary = {}        # number -> {x, y, z, yaw, up: where one stands when getting up, busy}
 var hides := Callable()            # (number) -> the row of a place to hide in, {} = gone
+var skies: Object = null           # windows of attics one climbs through: src/crime/skylights.gd
 var hide_near := Callable()        # (at) -> the number of one within reach, -1 = none
 var _near: Dictionary = {}         # Vector2i -> [[is_ladder, index], ...]
 

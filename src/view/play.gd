@@ -87,6 +87,7 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
 const BoardView := preload("res://src/view/board_view.gd")
+const SkylightView := preload("res://src/view/skylight_view.gd")
 const HideView := preload("res://src/view/hide_view.gd")
 const CountingView := preload("res://src/view/counting_view.gd")
 const InnView := preload("res://src/view/inn_view.gd")
@@ -260,6 +261,7 @@ var atms: AtmView = null
 var inn: Node = null               # hotel rooms
 var strongbox: Node = null         # little safes behind pictures
 var counting: Node = null          # who minds the money over a bar
+var skylights: Node = null         # roof windows of attics
 var hideouts: Node = null          # wardrobes, beds and dumpsters to hide in
 var hiding: HideView = null        #   and what one sees from in there
 var board: Node = null             # pictures of thieves by the till
@@ -650,6 +652,13 @@ func _ready() -> void:
 		art.strongbox = strongbox
 		art.guns = guns
 		world.add_child(art)
+		if skylights != null:
+			var panes := SkylightView.new()
+			panes.world = world
+			panes.skylights = skylights
+			panes.guns = guns
+			panes.sky = sky
+			world.add_child(panes)
 		if hideouts != null:
 			hiding = HideView.new()
 			hiding.hideouts = hideouts
