@@ -4,6 +4,7 @@ extends "res://tools/tests/hatches_test.gd"
 ## through the steel door of a storm drain, both ways. And what people in there do (src/police/bystanders.gd): point after us, lie for us,
 ## open the door, or take their time. `-- only <part ...>`.
 
+const Outfit := preload("res://src/clothing/outfit.gd")
 const Police := preload("res://src/police/police.gd")
 const Footing := preload("res://src/interiors/footing.gd")
 const Players := preload("res://src/actors/players.gd")
@@ -23,7 +24,7 @@ func _map() -> String:
 
 func _parts() -> Array:
 	super._parts()
-	return [["floors", _floors], ["up", _up], ["down", _down], ["kick", _kick], ["call", _call], ["drain", _drain], ["basement", _basement], ["points", _points], ["lies", _lies], ["answers", _answers], ["stalls", _stalls]]
+	return [["floors", _floors], ["up", _up], ["down", _down], ["kick", _kick], ["call", _call], ["drain", _drain], ["basement", _basement], ["points", _points], ["lies", _lies], ["answers", _answers], ["stalls", _stalls], ["dressed", _dressed]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -439,3 +440,56 @@ func _stalls() -> void:
 	_dismiss(u)
 	await _wait(9.0)
 	(play.combat.wounds[Players.id_of(1)] as Object).mend()
+
+
+## Seen in a hoodie, found in a vest and a hard hat.
+func _dressed() -> void:
+	var p := _place(func(r: Rooms.Room) -> bool: return not r.back.is_empty() and Plan.climb(r.of) > 0.0)
+	var r := p.room
+	var wear: Node = play.workwear
+	await _before([p], 13.0)
+	await _known_floor(r)
+	_staff(p, false)
+	_put_on([["tee", "white"], ["hoodie", "red"], ["jeans", "blue"]])
+	me.put(r.spot([float(r.of.door), 0.1, -1.6]))
+	await _wait(0.3)
+	var u := _patrol(r)
+	var id := Players.id_of(1)
+	check((u.case.desc as Dictionary).has("top"), "they know what we had on")
+	_put_on([["tee", "white"], ["hi_vis", "hi-vis orange"], ["work_pants", "tan"], ["hard_hat", "yellow"]])
+	me.put(r.spot([float(r.of.door), 0.1, -4.0]))
+	play.police._saw[id] = Clock.tick_count * Clock.DT - 11.0
+	u.case.state = 0
+	var from := notes.size()
+	check(await _watch(u, r, func() -> bool: return notes.slice(from).has("THEY TAKE YOU FOR STAFF"), 60.0), "one comes in and looks at us")
+	var o: Object = u.crew[0]
+	for x: Object in u.crew:
+		if wear.fooled(x.id, 1):
+			o = x
+	check(wear.fooled(o.id, 1), "and doesn't know who that is")
+	await _wait(1.5)
+	check(Clock.tick_count * Clock.DT - float(play.police._saw[id]) > 10.0 and not play.police._cuff.has(id) and me.health >= 100.0, "nobody has us in sight")
+	var key := "%d 1" % o.id
+	(wear.cops[key] as Array)[0] = 0.55
+	check(await _watch(u, r, func() -> bool: return wear.cops.has(key) and bool(wear.cops[key][1]), 20.0), "they ask: %s" % [lines.slice(-2)])
+	me.put((o.body as Body).at() + Basis(Vector3.UP, o.body.look_yaw) * Vector3(0, 0.05, -1.8))
+	await _wait(0.4)
+	play.social.speak(o.id, 0)
+	await _wait(0.5)
+	check(not wear.cops.has(key) or bool(wear.cops[key][2]) and float(wear.cops[key][0]) < 0.45, "a friendly word helps %s" % [wear.cops.get(key)])
+	me.arms.take("harbor_9", 9, 9)
+	cmd.slot = me.arms.has("harbor_9")
+	check(await _watch(u, r, func() -> bool: return Clock.tick_count * Clock.DT - float(play.police._saw[id]) < 1.0, 25.0), "until there is a gun")
+	cmd.slot = 0
+	_dismiss(u)
+	await _wait(0.5)
+	(play.combat.wounds[id] as Object).mend()
+
+
+func _put_on(ids: Array) -> void:
+	var w := Outfit.empty()
+	for x: Array in ids:
+		Outfit.put(w, x[0], x[1])
+	play.clothes._of(1).wear = Array(w)
+	play.clothes._of(1).off = []
+	play.clothes._tell(1)

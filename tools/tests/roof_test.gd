@@ -214,6 +214,19 @@ func _neighbors() -> void:
 		if hour == 13.0:
 			check(not got.has("on_roof"), "by day one could be the roofer")
 	check(got.count("on_roof") == 1, "at night one isn't: %s" % [got])
+	var wear := Outfit.empty()
+	for w: Array in [["tee", "white"], ["hi_vis", "hi-vis orange"], ["work_pants", "tan"], ["hard_hat", "yellow"]]:
+		Outfit.put(wear, w[0], w[1])
+	var had: Array = play.clothes._of(1).wear
+	play.clothes._of(1).wear = Array(wear)
+	play.clothes._tell(1)
+	got.clear()
+	_hour(21.0)
+	me.put(x.out)
+	await _wait(9.0)
+	check(not got.has("on_roof"), "in a vest and a hard hat nobody minds at nine in the evening")
+	play.clothes._of(1).wear = had
+	play.clothes._tell(1)
 	play.minds.done.disconnect(hear)
 
 

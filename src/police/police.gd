@@ -131,6 +131,7 @@ var _jail: Dictionary = {}         # person id -> s until the station
 var _out_of: Dictionary = {}       # person id -> number of the agency that has them
 var _fallen: Array = []            # [id, body, s]: officers who won't get up
 var _lines: Dictionary = {}
+var workwear: Node = null          # src/crime/workwear.gd: clothes they take somebody for staff in
 var _said: Dictionary = {}         # "id what" -> tick it may be said again
 var _next := 0
 
@@ -509,6 +510,8 @@ func _watch() -> void:
 			if wet and how < 0.05:
 				how = flotilla.radar(e, b)
 			if how <= 0.0:
+				continue
+			if c != null and o != null and workwear != null and workwear.fools(o, c, id, b, how, WATCH * Clock.DT):
 				continue
 			if c == null:
 				c = _pick_out(u.force, id, b, how, d)

@@ -272,7 +272,7 @@ func _tick(_dt: float) -> void:
 	var h := Clock.hour()
 	for peer: int in players.bodies:
 		var b: Body = players.bodies[peer]
-		if roof_at(b.at()) == null or h >= 7 and h < 20 and not b.arms.armed():
+		if roof_at(b.at()) == null or h >= 7 and h < 20 and not b.arms.armed() or police != null and police.workwear != null and police.workwear.roofer(peer, b):
 			_up.erase(peer)
 			continue
 		_up[peer] = float(_up.get(peer, 0.0)) + 1.0
@@ -293,6 +293,8 @@ func arrived(o: Object, c: Object, at: Vector3) -> bool:
 	for id: int in c.suspects:
 		var b: Body = police._body(id)
 		if b == null or b.hidden() or b.at().distance_to(eye) > SEES or r.holds(b.at()) or b.at().y < float(rows[r].mid.y) - 3.0:
+			continue
+		if police.workwear != null and police.workwear.fools(o, c, id, b, 0.6, 1.0):
 			continue
 		if b._ray(eye, b.at() + Vector3.UP * 1.1).is_empty():
 			police._spot(c, id, b, 1.0, 1.0)

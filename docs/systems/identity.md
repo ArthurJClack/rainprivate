@@ -51,6 +51,10 @@ pieces buy more time. What a closed coat covers doesn't count.
   counting.gd (never by the money), guests and maids in burglary.gd. A new place that minds strangers should ask it as well.
 - Everybody who sees us has a doubt of their own, 0 to 1. At `asks` they ask something; a friendly word (hold T) takes most of it away, once
   each. Guards are quicker, a repair crew at night is odd, sneaking and running are odder.
+- **Officers** who are after us fall for it as well (`fools(o, c, id, b, how, dt)`, asked in `police._watch` and by whoever looks out of a roof
+  window): only if we were out of sight for `cops.unseen` seconds and wear something else than what they have down. Up close and with a face
+  they know it goes faster. They ask too, and greeting them helps once. Once they are sure, the new clothes are in the case.
+- On a roof nobody reports a repair crew between the hours in `roof` (`roofer(peer, b)`, skylights.gd).
 - A gun in the hand or on the back, blood, dye, a covered face or hands on what isn't ours end it at once. That place remembers the role
   for `burned` seconds of game time. Whoever was told off before they changed stays told off until they leave.
 - **On a hook** in the back rooms of places in `hangs` is a set, one every `new` seconds: `Workwear.free_wall(room)` finds a bit of wall that

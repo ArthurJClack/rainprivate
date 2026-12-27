@@ -3,6 +3,7 @@ extends Node
 ## hotel. For a while: whoever sees them looks twice, the longer the more, and asks. A friendly word (hold T, greet) settles that once.
 ##
 ##   lets()   host: asked by everybody who would throw a stranger out (store_security.gd, counting.gd, burglary.gd), at every look
+##   fools()  the same for officers who are after us, if we changed where they didn't see it (police.gd)
 ##   blown    by a gun, blood, a covered face, hands on what isn't theirs, or because somebody was sure. That place then knows
 ##   a hook   in the back room of some places hangs a set of such clothes, one every few hours
 ##
@@ -47,6 +48,7 @@ var social: Social
 var count := {"passed": 0, "asked": 0, "blown": 0, "taken": 0}
 var empty: Dictionary = {}         # every machine: number in vault.all -> true: nothing on the hook
 var looks: Dictionary = {}         # host: peer -> {slot of a resident: Look}
+var cops: Dictionary = {}          # host: "officer peer" -> [doubt, asked, answered, tick they last looked]
 var _hooks: Dictionary = {}        # number -> [where in the room, the way it faces], [] = no room for one
 var _state: Dictionary = {}        # Game.state.stores.workwear: burned {who@where@role: until}, taken {where: until}
 
@@ -63,6 +65,8 @@ func setup(p_vault: Vault, p_clothes: Clothes, p_social: Social) -> void:
 	clothes = p_clothes
 	social = p_social
 	vault.workwear = self
+	if vault.police != null:
+		vault.police.workwear = self
 
 
 func _ready() -> void:
@@ -77,7 +81,11 @@ func _ready() -> void:
 		if not _state.has(k):
 			_state[k] = {}
 	Net.player_ready.connect(func(peer: int) -> void: Net.calls.send(&"work_hooks", _gone(), peer))
-	vault.players.left.connect(func(peer: int) -> void: looks.erase(peer))
+	vault.players.left.connect(func(peer: int) -> void:
+		looks.erase(peer)
+		for k: String in cops.keys():
+			if k.ends_with(" %d" % peer):
+				cops.erase(k))
 	if social != null:
 		social.answered.connect(_answered)
 	_say()
@@ -194,9 +202,76 @@ func _blown(peer: int, k: Look, role: String) -> void:
 	vault.note(peer, "THEY DON'T BUY IT")
 
 
+# --------------------------------------------------------------------------------------------------------------------- officers
+## What somebody looks like where they are, to somebody who doesn't work there. Out in the street and on a roof: a repair crew or nothing.
+func _seems(peer: int, b: Body) -> Array:
+	var r: Rooms.Room = vault.burglary.inside.at(b.at()) if vault.burglary != null else null
+	return passes_for(Clothes.wear(Players.id_of(peer)), (vault.of_room[r] as Vault.Place).kind if vault.of_room.has(r) else "")
+
+
+## Host: this officer has one of case c in sight, `dt` s more. true: and doesn't know it.
+func fools(o: Object, c: Object, id: int, b: Body, how: float, dt: float) -> bool:
+	var peer := Players.peer_of(id)
+	var key := "%d %d" % [o.id, peer]
+	var row: Dictionary = table().cops
+	var x: Array = cops.get(key, [])
+	if b.mode != Body.Mode.GROUND or Clock.tick_count * Clock.DT - float(vault.police._saw.get(id, -99.0)) < float(row.unseen):
+		cops.erase(key)
+		return false
+	var as_ := _seems(peer, b)
+	var now_: Dictionary = Clothes.says(id)
+	if String(as_[0]) == "" or (c.desc as Dictionary).get("top", "") == now_.get("top", "-") and (c.desc as Dictionary).get("coat", "") == now_.get("coat", ""):
+		return false                   # in what they were seen in
+	if x.is_empty():
+		x = [0.0, false, false, 0]
+		cops[key] = x
+		if not _spoiled(peer, b):
+			vault.note(peer, "THEY TAKE YOU FOR STAFF")
+	var fast := 1.0
+	if (c.desc as Dictionary).has("face") and now_.has("face"):
+		fast *= float(row.face)
+	if o.body != null and (o.body as Body).at().distance_to(b.at()) < float(row.near):
+		fast *= 2.0
+	if b.stance != Body.Stance.STAND:
+		fast *= float(table().crouch)
+	elif Vector2(b.velocity.x, b.velocity.z).length() > RUNS:
+		fast *= float(table().runs)
+	x[0] = float(x[0]) + clampf(how, 0.15, 1.0) * fast * dt / (float(row.s) * float(as_[1]))
+	x[3] = Clock.tick_count
+	if _spoiled(peer, b) or float(x[0]) >= 1.0:
+		cops.erase(key)
+		count.blown += 1
+		vault.police._say([null, o], "cover_blown")
+		vault.note(peer, "THEY DON'T BUY IT")
+		return false
+	if float(x[0]) >= float(table().asks) and not bool(x[1]):
+		x[1] = true
+		vault.police._say([null, o], "cover_ask")
+		vault.note(peer, "THEY LOOK TWICE")
+	return true
+
+
+## Host: does this officer take them for somebody else right now?
+func fooled(officer: int, peer: int) -> bool:
+	var x: Array = cops.get("%d %d" % [officer, peer], [])
+	return not x.is_empty() and Clock.tick_count - int(x[3]) < 2 * Clock.TICK_HZ
+
+
+## Host: somebody whose work is up there.
+func roofer(peer: int, b: Body) -> bool:
+	var h := fposmod(Clock.game_s / 3600.0, 24.0)
+	return h >= float(table().roof[0]) and h < float(table().roof[1]) and String(passes_for(Clothes.wear(Players.id_of(peer)), "")[0]) == "repair" and not _spoiled(peer, b)
+
+
 ## A friendly word, and an answer to what they asked.
 func _answered(id: int, peer: int, way: String, how: String) -> void:
 	if way != "greet" or how != "greets":
+		return
+	if fooled(id, peer):
+		var x: Array = cops["%d %d" % [id, peer]]
+		if not bool(x[2]):
+			x[2] = x[1]
+			x[0] = minf(float(x[0]), float(table().answered)) if bool(x[1]) else float(x[0]) * 0.7
 		return
 	for k: Look in (looks.get(peer, {}) as Dictionary).values():
 		if k.l.one.id == id and not k.answered and vault.minds.sees(k.l, vault.players.bodies[peer], true) > 0.0:
@@ -223,6 +298,11 @@ func _tick(_dt: float) -> void:
 			k.doubt = maxf(k.doubt - float(table().forgets), 0.0)
 			if b == null or b.health <= 0.0 or not k.p.room.holds(b.at()) and k.doubt <= 0.0:
 				mine.erase(slot)
+	for k: String in cops.keys():      # out of sight: next time they start from what is left of it
+		if Clock.tick_count - int(cops[k][3]) > Clock.TICK_HZ:
+			cops[k][0] = float(cops[k][0]) - float(table().forgets)
+			if float(cops[k][0]) <= 0.0:
+				cops.erase(k)
 	for k: String in ["burned", "taken"]:
 		for what: String in (_state[k] as Dictionary).keys():
 			if float(_state[k][what]) <= Clock.game_s:

@@ -7,6 +7,8 @@
 	"dumped": ["They're dumping it! Over the side!", "I saw that! That box is ours now!", "Stop throwing things in the water!"],
 	"fished": ["Got it. Bag it and tag it.", "One case, soaking wet.", "Easy, it's heavy. Got it."],
 	"swim": ["Stay there, we'll pull you out.", "Swim over here. Slowly.", "It's a long way to shore. Come here."],
+	"cover_ask": ["Excuse me. Did you see anybody run through here?", "How long have you been working back here?", "Hold up a second. You work here?", "We're looking for somebody. Anyone come past you?"],
+	"cover_blown": ["Wait a minute. That's them! In the work clothes!", "Hey! You're no more staff than I am!", "It's them! They changed!"],
 	"gun_away": ["Hey! Put that thing away!", "You with the rifle! Hold it right there.", "That doesn't belong on the street. Stay where you are."],
 	"gun": ["Drop it! Drop the gun!", "Gun! Get down!", "Put it down, now!"],
 	"cuff": ["Hands behind your back.", "Don't move. You're done.", "Hold still."],

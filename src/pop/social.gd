@@ -332,6 +332,8 @@ func _to_officer(id: int, peer: int, b: Body, way: String) -> void:
 	var u: Police.Unit = o.unit
 	var me := Players.id_of(peer)
 	var c := u.force.book.case_of(me)
+	if police.workwear != null and police.workwear.fooled(id, peer):
+		c = null                       # they don't know who that is
 	var how := ""
 	match way:
 		"greet":
