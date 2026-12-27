@@ -19,5 +19,5 @@
 		"flesh": {"resist": 38, "thick": 20, "skip": 0, "keep": 0, "sound": "flesh", "dust": [0.35, 0.05, 0.04], "spark": 0, "mark": "", "wide": 0, "chips": 0, "hang": 0}
 	},
 	"_faces": "The number baked into every triangle of a cell's collider is an index into `faces`: only append.",
-	"faces": ["concrete", "asphalt", "dirt", "wood", "sheet_metal", "siding", "brick", "drywall", "glass"]
+	"faces": ["concrete", "asphalt", "dirt", "wood", "sheet_metal", "siding", "brick", "drywall", "glass", "asphalt"]
 }

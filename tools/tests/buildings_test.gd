@@ -88,10 +88,20 @@ func _ready() -> void:
 				bare += 1
 			else:
 				names[q.name] = int(names.get(q.name, 0)) + 1
-	var top := 0
+	var brands: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/brands.json"))
+	var chains: Dictionary = {}
+	for id: String in brands:
+		if not id.begins_with("_") and (brands[id] as Dictionary).has("chain"):
+			chains[String(brands[id].text)] = true
+	var twice: Array = []
+	var branches := 0
 	for k: String in names:
-		top = maxi(top, int(names[k]))
-	check(bare == 0 and names.size() > 60 and top <= 3, "every shop has a name, %d of them, none more than 3 times" % names.size())
+		if chains.has(k):
+			branches = maxi(branches, int(names[k]))
+		elif int(names[k]) > 1:
+			twice.append("%s %d" % [k, names[k]])
+	check(bare == 0 and names.size() > 60 and twice.is_empty(), "every shop has a name, %d of them, and only chains have one twice (%s)" % [names.size(), ", ".join(twice)])
+	check(branches > 1 and branches <= 10, "a chain has %d branches at most" % branches)
 	for style: String in Buildings._styles:
 		check(Buildings.WALL.has(String(Buildings._styles[style].wall)) and Buildings._layouts.has(String(Buildings._styles[style].windows)), "style %s uses a wall and windows that exist" % style)
 	for dir: String in DIRS:

@@ -341,6 +341,8 @@ func _shot() -> void:
 	r.car.linear_velocity = Vector3.ZERO
 	play.combat._land(0, Players.id_of(1), 0, me.at() + Vector3.UP, 500.0, true, false)
 	await _until(func() -> bool: return play.combat.is_down(Players.id_of(1)), 2.0)
+	await _until(func() -> bool: return play.hud.busted.on(), 1.0)
+	check(play.hud.busted.on(), "LIGHTS OUT")
 	check(play.combat.is_down(Players.id_of(1)), "shot at the wheel")
 	if not await _till("wheel", 20.0):
 		return

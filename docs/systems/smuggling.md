@@ -3,7 +3,7 @@
 The first whole run: a skipper on Pier 38 has cases, somebody uphill has a van to put them in, and between the two there is traffic,
 the police and whatever you do to the boxes.
 
-**Goods** are rows of `data/goods.json`: smokes, geoduck, pistols. Each has a size in liters, a smell (0 .. 1), how much it is worth, how easily
+**Goods** are rows of `data/goods.json`: smokes, geoduck, pistols, moonshine, burl, glass eels, medicine, chips. Each has a size in liters, a smell (0 .. 1), how much it is worth, how easily
 it breaks, how long it stays fresh, and the deed it counts as when the police find it. A new one is a new row plus a case in `data/props.json`.
 
 - `src/smuggling/loads.gd`: a case is an entity (`Ids.Kind.LOAD`, section `load`). On the ground and in the hands it is a prop
@@ -23,9 +23,27 @@ it breaks, how long it stays fresh, and the deed it counts as when the police fi
 **Online**: the host decides who got a case first, who may take what, and all the money. Each player is sent their own job (`job`), only when
 it changes. Nothing needs a player on the host.
 
-**Test**: `python tools/run_tests.py smuggle_v0` (parts: `-- only run ticket found flee guest`). Pictures: `res://tools/shots/smuggle.tscn`.
+**Suppliers** (`pickup` and `suppliers` in `data/smuggling.json`): the skipper, then Dell on Pier 48 (moonshine, burl), Tove by the lake ramp (glass
+eels, 2.5 hours fresh), Ruben at a Greenvale farm (medicine) and Pim at the port (chips). One is known when the one in `after` trusts us (level 1). Every
+run for somebody counts (`trust` by character, `levels` in the data): level 1 sells cases and sends one on, who writes in Burnr (`met`, `meet`
+in data/phone/burnr.json); from `free` on no money down; each level pays `bonus` more and asks less for cases. A new supplier is a row at the end and
+a row in burnr.json. Their number as a person comes from the place in the list, the skipper's is 0.
 
-**Not yet**: plates and wanted cars (2.14), hidden compartments, more suppliers and prices that move (Phase 2), dogs (4.14).
+**Prices** (`src/smuggling/market.gd`, `data/economy/market.json`, part of the runs' state): what a case goes for in one of nine neighborhoods is its pay times
+how far it came, what people there like, a slow drift that follows from the clock, how much was sold there lately (`glut`, half forgotten after 8
+hours), what the police took (`rare`, everywhere) and what is going on (`news`, rows). Jobs pay by the same prices. The host reckons every two seconds and
+sends a byte a price (`market`), so all see the same ones. A new thing that can happen is a row in `news`.
+
+**Runs of one's own** (`own` in the row of a run): a sale (`meet(peer, region)`, goods "") is a van that takes anything at the price of that moment and is over when
+one says so; an order (`_want`, `take_order`) is what a buyer asks for after a run, for more than the going price, more for each in a row, less when late.
+Bring cases from anywhere. Both are on the phone in Slackwater (`src/phone/apps/slackwater/`), which also buzzes now and then about news for goods one can get.
+
+**More goods in an old save**: cases and bags have numbers in the order of `goods.json`; `Loads.renumber` moves them when that got longer.
+
+**Test**: `python tools/run_tests.py market` (parts: `-- only month numbers trust buy sale order bust phone guest`), pictures `res://tools/shots/suppliers.tscn`.
+`python tools/run_tests.py smuggle_v0` (parts: `-- only run ticket found flee guest`). Pictures: `res://tools/shots/smuggle.tscn`.
+
+**Not yet**: plates and wanted cars (2.14), hidden compartments, stings, dogs (4.14).
 
 A case can also be sold from under the counter of a shop of one's own: [firms.md](firms.md).
 

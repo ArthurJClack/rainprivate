@@ -84,6 +84,7 @@ const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
 const OwnSigns := preload("res://src/view/own_signs.gd")
+const BrandSigns := preload("res://src/view/brand_signs.gd")
 const JailView := preload("res://src/view/jail_view.gd")
 const WardView := preload("res://src/view/ward_view.gd")
 const CardsView := preload("res://src/view/cards_view.gd")
@@ -152,7 +153,10 @@ var players: Players
 var people: People
 var controls := Controls.new()
 var cam := Eyes.new()
+var brand_signs: BrandSigns = null
 var hud := Hud.new()
+var _dead := false
+var _purse := 0                    # $ we had on us while we were still alive
 var combat: Combat
 var smith: Smith = null            # work on guns
 var grip := GunFeel.new()             # the gun in our own hands
@@ -639,6 +643,13 @@ func _ready() -> void:
 		boards.firms = firms
 		boards.name = "OwnSigns"
 		world.add_child(boards)
+	if DisplayServer.get_name() != "headless" and not (players.spots.data.get("signs", []) as Array).is_empty():
+		brand_signs = BrandSigns.new()
+		brand_signs.world = world
+		brand_signs.firms = firms
+		brand_signs.setup(players.spots.data.signs)
+		brand_signs.name = "BrandSigns"
+		world.add_child(brand_signs)
 	if town != null:
 		signals = Signals.new()
 		signals.world = world
@@ -843,6 +854,8 @@ func _process(delta: float) -> void:
 	fleet.rain = weather.values.rain
 	if town != null:
 		signals.update(cam.position)
+	if brand_signs != null:
+		brand_signs.update(cam.global_position)
 	fleet.first = riding and first
 	fleet.update(delta, cam)
 	tows.update(delta, cam.global_position)
@@ -1004,6 +1017,12 @@ func _dress(me: Body) -> void:
 	_work_on_guns(me)
 	_shop(me)
 	hud.busted.standing = players._stands(me)
+	var dead := combat.is_down(Players.id_of(Net.my_peer()))
+	if dead != _dead:
+		hud.busted.note("died" if dead else "out", _purse)
+		_dead = dead
+	if not dead:
+		_purse = minds.money if minds != null else 0
 	hud.bare(w.visible or hud.smithy.visible or hud.counter.visible or hud.busted.on())
 	if w.visible:
 		w.money = minds.money if minds != null else 0
@@ -1239,8 +1258,8 @@ func _converse(me: Body) -> void:
 	if Runs.is_one(_near):
 		for i in runs.options(_near).size():
 			if Controls.hit("say_%d" % (i + 1)):
-				runs.ask(_near, i)
-				_talk = 0
+				if not runs.ask(_near, i):
+					_talk = 0
 				return
 		return
 	for i in range(1, Minds.LISTED):
