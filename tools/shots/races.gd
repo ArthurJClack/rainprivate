@@ -34,6 +34,14 @@ func _own_view() -> void:
 		remove_child(cam)
 	play.cam.make_current()
 	play.players.read_input = play.controls.command
+	_behind()
+
+
+## Down the road, like while driving.
+func _behind() -> void:
+	if r != null:
+		play.controls.yaw = r.q.get_euler().y
+		play.controls.pitch = -0.08
 
 
 func _at_line() -> void:
@@ -42,6 +50,7 @@ func _at_line() -> void:
 	Clock.game_s = floorf(Clock.game_s / 86400.0) * 86400.0 + float(OS.get_environment("HOUR") if OS.get_environment("HOUR") != "" else "21.3") * 3600.0
 	await _set_up(c.at(40.0) + c.dir(40.0).cross(Vector3.UP) * -8.0)
 	races.fill(ID)
+	Wallet.change(1, 5000, &"test")
 	var d := c.dir(39.0)
 	r = play.cars.add("raijin", 2, c.at(39.0) + d.cross(Vector3.UP) * -1.2, atan2(-d.x, -d.z))
 	r.used = Clock.game_s
@@ -80,12 +89,13 @@ func _start() -> void:
 
 ## n: the next gate, back: m before it.
 func _put(n: int, back: float) -> void:
+	var s := c.gate(n).s - back
 	for o in (races.meets[ID] as Races.Meet).ones:
 		if o.peer == 1:
 			o.gate = n
-			o.last = Vector3.INF
-	var s := c.gate(n).s - back
+			o.last = c.at(s)
 	play.cars.put(r, c.at(s) + Vector3.UP * 0.5, Basis.looking_at(c.dir(s)).get_rotation_quaternion())
+	_behind()
 	await _wait(0.6)
 
 
@@ -117,8 +127,7 @@ func _s_map() -> void:
 
 func _s_phone() -> void:
 	await _at_line()
-	await _hop_out()
-	play.hud.phone.pull()
+	play.hud.phone.take()
 	var shell = play.hud.phone.shell
 	for x: Array in [["home", null], ["race", ID]]:
 		shell.open("lineup", x[0], x[1])

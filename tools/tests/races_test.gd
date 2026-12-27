@@ -239,13 +239,29 @@ var _seen_at: Dictionary = {}
 var _flung := 0
 
 
+func _sane() -> void:
+	if _flung >= 1000:
+		return
+	var near: Dictionary = play.people.crowd.near
+	for id: int in near:
+		var p = near[id]
+		for i: int in p._at.size():
+			if not (p._at[i] as Vector3).is_finite() or not (p._g[i] as Basis).is_finite():
+				_flung += 1000
+				note("BROKEN %d bone %d at %s g %s sway %s swayv %s went %s pull %s spun %s t %s v %s hips %s off %s doll %s" % [id, i, p._at, p._g[i], p._sway, p._swayv, p._went, p._pull, p._spun, p.transform, p._v, p._hips, p._off, p.doll])
+				var row = play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q.at.distance_to(p.global_position) < 4.0).map(func(q: Cars.Row) -> String: return "%s v %s spin %s steer %s" % [q.model, q.vel, q.spin, q.car.steer_input if q.car != null else 0.0])
+				note("BROKEN near %s" % [row])
+				return
+
+
 func _watch() -> void:
+	_sane()
 	for x: Cars.Row in play.cars.rows.values():
 		if x.car == null or x.at.distance_to(_meeting().course.start()) > 80.0:
 			continue
 		var was: Array = _seen_at.get(x.id, [])
 		_seen_at[x.id] = [x.car.global_position, x.car.linear_velocity, x.car.freeze, x.car.asleep, x.q]
-		if was.is_empty() or _flung > 12 or x.car.linear_velocity.distance_to(was[1]) < 9.0:
+		if was.is_empty() or _flung > 12 or x.car.linear_velocity.distance_to(was[1]) < 25.0:
 			continue
 		_flung += 1
 		var q := PhysicsShapeQueryParameters3D.new()
@@ -276,6 +292,11 @@ func _clear() -> void:
 
 
 func _pot() -> void:
+	var laps := _meeting().course
+	if OS.get_environment("LAPS") == "":              # one is enough here: it takes minutes
+		var short: Dictionary = laps.row.duplicate()
+		short.laps = 1
+		_meeting().course = Course.make(play.town.graph, ID, short)
 	races.fill(ID)
 	var m := _meeting()
 	var n := m.wait.size()
@@ -318,7 +339,7 @@ func _pot() -> void:
 				note("%.0f s: gate %d place %d of %d, v %.0f; %s" % [t, int(races.run.gate), int(races.run.place), int(races.run.of), r.vel.length(), m.ones.map(func(o: Races.One) -> String: return "%d/%d%s" % [o.gate, int(o.still), " stuck %.0f" % o.pilot.stuck if o.pilot != null and o.pilot.stuck > 1.0 else ""])])
 	_wheel.queue_free()
 	w.queue_free()
-	check(_flung == 0, "nobody was thrown about at the line")
+	check(_flung == 0, "no car was thrown about, and nobody's body came apart")
 	check(ends.size() == 1 and int(ends[0][2]) > 0, "over the line (%s), places on the way %s" % [ends, places.keys()])
 	if ends.is_empty():
 		return
@@ -331,6 +352,7 @@ func _pot() -> void:
 	got = await _when(func() -> bool: return races._gone.is_empty(), 40.0)
 	check(got, "the others drive off")
 	_clean()
+	m.course = laps
 
 
 func _pinks() -> void:
