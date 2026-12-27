@@ -15,12 +15,15 @@ const Holdup := preload("res://src/crime/holdup.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Replay := preload("res://src/core/replay.gd")
 const Life := Residents.Life
 const M := Residents.M
 const SHOWN := 46.0                # m from a player to the middle of the front: further than backdrop.gdshader reaches
 const KEPT := 54.0
 const CELL := 32.0
 const EVERY := 6                   # ticks
+static var LATE := int(OS.get_environment("RAINSHADOW_LATE"))      # ms: a test plays a busy machine
+const AFTER := 5                   # ticks from asking for a room to having it
 
 signal came(r: Rooms.Room)
 signal went(r: Rooms.Room)
@@ -35,7 +38,7 @@ var handmade: Array[Rooms.Room] = []  # those of data/interiors.json: always the
 var live: Dictionary = {}          # Room -> StaticBody3D
 var by_door: Dictionary = {}       # number in places.json `doors` -> Room
 var _grid: Dictionary = {}         # Vector2i -> [Room]
-var _jobs: Dictionary = {}         # Room -> [task, {"row": ...}]
+var _jobs: Dictionary = {}         # Room -> [task, {"row": ...}, tick it is due]
 
 
 func setup(p_world: Origin, p_players: Players, p_doors: Doors, p_residents: Residents, rooms: Array[Rooms.Room]) -> void:
@@ -120,17 +123,27 @@ func _stream() -> void:
 			if not live.has(r) and not _jobs.has(r):
 				var box := {}
 				var of := r.of
-				_jobs[r] = [WorkerThreadPool.add_task(func() -> void: box.row = Plan.make(of), false, "rooms"), box]
+				_jobs[r] = [WorkerThreadPool.add_task(func() -> void: box.row = _made(of), false, "rooms"), box, Clock.tick_count + AFTER]
 	for r: Rooms.Room in live.keys():
 		if eyes.all(func(e: Vector3) -> bool: return r.off(e) > KEPT):
 			_drop(r)
 
 
-## Two at a time at most: the colliders have to be made here.
+static func _made(of: Dictionary) -> Dictionary:
+	if LATE > 0:
+		OS.delay_msec(LATE)
+	return Plan.make(of)
+
+
+## Two at a time at most: the colliders have to be made here. When one arrives is counted in ticks, not in how busy the
+## machine is, or a replay has its shopkeepers at work at another moment than the recording. In a game that isn't strict
+## one that isn't finished by then still comes later: that beats a hitch.
 func _finish() -> void:
 	var n := 0
 	for r: Rooms.Room in _jobs.keys():
-		if n < 2 and WorkerThreadPool.is_task_completed(int(_jobs[r][0])):
+		if n == 2 or Clock.tick_count < int(_jobs[r][2]):
+			return                     # those behind it were asked for later
+		if Replay.strict or WorkerThreadPool.is_task_completed(int(_jobs[r][0])):
 			WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))
 			_add(r, _jobs[r][1].row)
 			_jobs.erase(r)

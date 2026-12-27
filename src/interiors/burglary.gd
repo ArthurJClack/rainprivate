@@ -437,7 +437,7 @@ func _loud(s: State, how: float) -> void:
 	if not s.called and _dice.randf() < clampf(s.heard * (0.16 if night else 0.07), 0.0, 0.5):
 		s.called = true
 		var at := s.room.at
-		get_tree().create_timer(_dice.randf_range(4.0, 11.0), false).timeout.connect(func() -> void:
+		Clock.after(_dice.randf_range(4.0, 11.0), func() -> void:
 			if police != null and is_inside_tree():
 				police.alarm("break_in", at))
 

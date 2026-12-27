@@ -744,7 +744,7 @@ func report(what: String, at: Vector3, r: Cars.Row, after: float) -> void:
 		return
 	var crime := {"what": what, "who": "", "desc": {}, "car": {"model": r.model, "color": r.color}, "plates": [Dossier.plate(r.id)] if legible(r) else [], "by_ear": false,
 		"x": at.x, "y": at.y, "z": at.z, "at": Clock.game_s, "sure": 0.7, "case": 0, "witness": 0, "by": 0}
-	get_tree().create_timer(after).timeout.connect(func() -> void:
+	Clock.after(after, func() -> void:
 		if is_inside_tree():
 			Events.post(&"crime_reported", [crime]))
 

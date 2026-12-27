@@ -18,8 +18,8 @@ const Ways := preload("res://src/traffic/ways.gd")
 
 signal goal_done(goal: String, how: String, s: float)      # how: ok, or why not
 
-const GOALS := ["walk", "drive", "rob", "smuggle", "flee"]
-const LONG := {"walk": 150.0, "drive": 200.0, "rob": 240.0, "smuggle": 500.0, "flee": 240.0}      # s after which it gives up
+const GOALS := ["walk", "drive", "errands", "rob", "smuggle", "flee"]
+const LONG := {"walk": 150.0, "drive": 200.0, "errands": 30.0, "rob": 240.0, "smuggle": 500.0, "flee": 240.0}      # s after which it gives up
 
 var play: Node
 var me: Body
@@ -102,6 +102,21 @@ func _walk() -> String:
 		if dice.randf() < 0.5 and me.prompt() != "":
 			await _press(Cmd.B.USE)
 	return "ok"
+
+
+## What one does with menus and the phone. Those ask from the picture's side, between the ticks, like keys do.
+func _errands() -> String:
+	for ask: Callable in [
+			func() -> void: play.phone.ask("puddle", "write", ["Anybody else up?"]),
+			func() -> void: play.phone.ask("curbline", "order"),
+			func() -> void: play.clothes.ask("outer"),
+			func() -> void: play.masks.tap(),
+			func() -> void: play.phone.ask("curbline", "cancel"),
+			func() -> void: play.masks.tap()]:
+		await get_tree().process_frame
+		ask.call()
+		await _s(0.7)
+	return "ok" if str(Game.state.people.phones).contains("Anybody else up?") else "the phone didn't post it"
 
 
 func _drive() -> String:

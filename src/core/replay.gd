@@ -24,7 +24,7 @@ const REC_MARK := 60               # steps between two marks
 const REC_ALL := 10                # every so many marks everything is looked at, not just who is where
 const FLUSH := 300                 # steps between writing to disk
 const FAR := 0.6                   # m off its mark at which a loose playback puts us back
-const VERBS := {&"say": true, &"job_do": true, &"story_do": true, &"mark": true, &"debug_world": true}      # what the view asks for by message
+const VERBS := {&"say": true, &"job_do": true, &"story_do": true, &"mark": true, &"debug_world": true}      # what only the view asks for, wherever it does
 const DRIVE := ["steer", "throttle", "brake", "handbrake", "clutch", "reach"]
 const FLAGS := ["horn", "start", "keys", "hop"]
 const DROVE := 13                  # bytes of both
@@ -51,6 +51,8 @@ var _next: Dictionary = {}         # playback: the record that waits for its ste
 var _cmd := PackedByteArray()
 var _drive := PackedByteArray()
 var _stands := false
+var saying := false                # a request is being answered, and what it sets off belongs to it
+var _cars: Object = null
 var _late: Array = []              # playback: what its moment went by for
 
 
@@ -258,9 +260,14 @@ func act(what: String) -> void:
 		_buf.put_string(what)
 
 
-## Net.calls: one of ours to the host, which is us.
+## Net.calls: one of ours to the host, which is us. `theirs`: a message a friend could send too. What the rules send comes
+## again by itself in playback; what a menu, the phone or a key asks for has to be written down.
+func asked(name: StringName, theirs: bool) -> bool:
+	return live and not saying and (VERBS.has(name) or theirs and not Engine.is_in_physics_frame() and not Clock.ticking)
+
+
 func verb(name: StringName, data: Variant) -> void:
-	if mode == Mode.RECORD and live and VERBS.has(name):
+	if mode == Mode.RECORD:
 		_rec(K.VERB)
 		_buf.put_var([String(name), data])
 
@@ -280,37 +287,48 @@ func hosted() -> void:
 		_rec(K.HOST)
 
 
-## Clock: how many ticks this frame, and what is left over. Playback answers with the recording's.
+## Clock: how many ticks this frame, and what is left over. Playback answers with the recording's, [] = no more for now.
 func frame(n: int, owed: float) -> Array:
 	if mode == Mode.RECORD:
 		_rec(K.FRAME)
 		_buf.put_u8(n)
 		_buf.put_double(owed)
 		return [n, owed]
-	var ticks := 0
-	var left := owed
+	before()
+	var r := _was([K.FRAME])
+	return [] if r.is_empty() else [int(r.n), float(r.owed)]
+
+
+## Playback: what came in and what was clicked up to the ticks that are next. What was written down after some ticks
+## happens after them, or somebody who joins has been here a tick longer than in the recording.
+func before() -> void:
 	while true:
-		var r := _was([K.FRAME])
-		if r.is_empty():
-			return [ticks, left]
-		ticks += int(r.n)
-		left = float(r.owed)
+		var kind := int(_next.get("kind", 0))
+		var at := _data.get_position()
 		_wires()
-	return []
+		_asks()
+		if int(_next.get("kind", 0)) == kind and _data.get_position() == at:
+			return
 
 
 ## The scene, at the start of its frame: what the view asked for.
 func asks(cars: Object) -> void:
-	if mode == Mode.RECORD:
-		return
-	while true:
+	_cars = cars
+	if mode == Mode.PLAY:
+		_asks()
+
+
+func _asks() -> void:
+	while _cars != null:
 		var r := _was([K.VERB, K.ACT])
 		if r.is_empty():
 			break
 		if int(r.kind) == K.ACT:
-			cars.call(&"act", r.what)
+			_cars.call(&"act", r.what)
 		elif Net.calls.has(StringName(r.data[0])):
+			saying = true
 			Net.calls.send(StringName(r.data[0]), r.data[1])
+			saying = false
 
 
 func _wires() -> void:

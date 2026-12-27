@@ -479,7 +479,7 @@ func _over(back: bool) -> void:
 		if cars.rows.has(guard.job.truck.id):
 			guard.job.truck.keep = true        # it is looked into first, then somebody tows it
 			var r := guard.job.truck
-			get_tree().create_timer(float(table().trace) * 2.0).timeout.connect(func() -> void: r.keep = false)
+			Clock.after(float(table().trace) * 2.0, func() -> void: r.keep = false)
 
 
 ## What they were carrying lies where they let go of it.
