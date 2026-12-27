@@ -149,7 +149,7 @@ func _late() -> void:
 	var l := _staff(p, true)
 	l.one.traits.honest = 0.95
 	var k := await _at(p)
-	l.at = me.at() + Basis(Vector3.UP, me.yaw).x * 1.6
+	l.at = me.at() + Basis(Vector3.UP, me.yaw) * Vector3(0.5, 0.0, 1.1)       # in the aisle: beside us may stand a dryer
 	folk.halt(l, 8.0, me.at())
 	await _wait(0.6)
 	await _tap()

@@ -20,6 +20,7 @@ const HALF := 8                    # windows to each side of the middle such a w
 
 static var _t: Dictionary = {}
 static var _ids: Dictionary = {}   # set -> its number
+static var _like: Dictionary = {}  # a set without pictures of its own -> whose it shows
 static var _users: Array[ShaderMaterial] = []
 static var _array: Texture2DArray = null
 static var _out := -1              # mips left out of it
@@ -38,7 +39,11 @@ static func table() -> Dictionary:
 		for id: String in t.rooms:
 			_ids[id] = _ids.size()
 		for id: String in kits:
-			_ids["shop_" + id] = _ids.size()
+			if not kits[id].has("seen"):
+				_ids["shop_" + id] = _ids.size()
+		for id: String in kits:
+			if kits[id].has("seen"):   # shows the pictures of another kind
+				_like["shop_" + id] = "shop_" + String(kits[id].seen)
 		_t = t
 	_lock.unlock()
 	return _t
@@ -47,7 +52,7 @@ static func table() -> Dictionary:
 # ------------------------------------------------------------------------------------------------------------ for the bake
 static func id_of(set_: String) -> int:
 	table()
-	return int(_ids.get(set_, -1))
+	return int(_ids.get(_like.get(set_, set_), -1))
 
 
 ## The number of the program for a lot: how it is used, what its sign says, whether it is an old hall with big windows.
