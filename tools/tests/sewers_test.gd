@@ -174,8 +174,15 @@ func _walk_it() -> void:
 	s = await _go_to(Vector3(float(one.x) - signf(lane - float(one.x)) * 1.1, 0, cross + 3.5), 6.0)
 	check(s > 0.0, "over the channel to the other side: %.1f s" % s)
 	s = await _go_to(Vector3(to.x, 0, to.z - 2.0), 40.0)
+	# Out of the channel again from a standstill, right against its edge.
 	cmd.buttons = 0
-	check(s > 0.0 and me.at().distance_to(to) < 3.0, "to the next ladder: %.1f s" % s)
+	for way: float in [0.0, 0.6]:
+		me.put(Vector3(float(one.x) + signf(to.x - float(one.x)) * (Sewers.GUTTER - 0.33), float(one.y) - Sewers.LOW + 0.02, to.z - 8.0))
+		await _steps(20)
+		var t := await _go_to(Vector3(to.x, 0, to.z - 8.0 - way), 3.0)
+		check(t > 0.0, "a step up from a standstill: %.1f s" % t)
+	cmd.buttons = 0
+	check(s > 0.0, "to the next ladder: %.1f s" % s)
 	note("%.0f m under the street" % absf(float(one.lids[3][0]) - float(one.lids[2][0])))
 
 

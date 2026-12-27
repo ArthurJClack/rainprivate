@@ -708,16 +708,21 @@ func _step_up(flat: Vector3) -> void:
 	if test_move(from, Vector3.UP * STEP):
 		return
 	from.origin.y += STEP
-	go += flat.normalized() * 0.06
-	if test_move(from, go):
-		return
-	from.origin += go
-	var hit := KinematicCollision3D.new()
-	if not test_move(from, Vector3.DOWN * STEP, hit) or hit.get_normal().y < 0.7:
-		return
-	var up := STEP + hit.get_travel().y
-	if up > 0.02:
-		position.y += up + 0.005
+	# Right against a high step and nearly standing: far enough over its edge to stand on it, not hang on its corner.
+	for far: float in ([go.length() + 0.06, 0.16] if flat.length() < 2.0 else [go.length() + 0.06]):
+		var on := from
+		var over := flat.normalized() * far
+		if test_move(on, over):
+			return
+		on.origin += over
+		var hit := KinematicCollision3D.new()
+		if not test_move(on, Vector3.DOWN * STEP, hit):
+			return
+		if hit.get_normal().y >= 0.7:
+			var up := STEP + hit.get_travel().y
+			if up > 0.02:
+				position.y += up + 0.005
+			return
 
 
 # --------------------------------------------------------------------------------------------- over, up and through it
