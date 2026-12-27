@@ -19,7 +19,7 @@ const Textures := preload("res://src/render/texture_sets.gd")
 const CellData := preload("res://src/world/cell_data.gd")
 const Source := preload("res://src/world/cell_source.gd")
 
-const VERSION := 109
+const VERSION := 111
 const FAR_SPLIT := 3000.0          # far tiles show 16 m ground inside this, 32 m ground past it
 const TOWN_IDS := ["fathom", "cannery", "waterfront", "old_mill", "campus", "northgate", "stadiums", "port", "hollow_hill", "lakeshore", "greenvale"]
 ## map -> its layout file, or the script that makes it up
@@ -126,6 +126,7 @@ func bake(src: MapSource, dir: String, key: String) -> int:
 		if not src.pads.is_empty():
 			roads.ground = grid.height
 		roads.fine = table == full
+		roads.holes = src.holes
 		roads.plant(src.street_trees)
 		roads.bake()
 	stage = "PUTTING UP BUILDINGS"

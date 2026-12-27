@@ -25,6 +25,7 @@ const LIP := 0.012                 # m a ramp ends above the gutter
 const STYLES := [0, 0, 1, 0, 3]    # how a street's sidewalks were made, by its name: 0 a grid, 1 big slabs, 3 brick along the curb
 
 var graph: Graph
+var holes: Array = []              # MapSource.holes: passages go through under a sidewalk
 var ground := Callable()           # (x, z) -> m: low bridges get walls down to it (ramps)
 var _corners: Dictionary = {}      # Merge -> the corner of its cell
 var fine := false                  # near enough for ramps and slabs that stick up
@@ -236,7 +237,7 @@ func _edge(i: int) -> void:
 				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half, 0.0, half + 0.2, -0.12, s, s2)
 			elif walks:
 				_walk(m, e, a, right[k], b, right[k + 1], side, half, wide, s, s2, ramps)
-				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + wide, CURB, half + wide + 0.5, -DROP, s, s2)
+				_side(m, &"concrete", a, right[k], b, right[k + 1], side, half + wide, CURB, half + wide + 0.5, -0.4 if _over_hole(p[k] + right[k] * side * (half + wide + 0.2), p[k + 1] + right[k + 1] * side * (half + wide + 0.2)) else -DROP, s, s2)
 			elif shoulder(e, side) > 0.0:
 				_shoulder(m, a, right[k], b, right[k + 1], side, half, shoulder(e, side), s, s2, made)
 			else:
@@ -545,6 +546,12 @@ func _flat(m: Merge, mat: StringName, p: Array, o: Vector3, info: Vector2) -> vo
 	for q in t:
 		uv.append(Vector2(q.x + o.x, q.z + o.z))
 	m.tri(mat, Merge.Class.ALWAYS, t, uv, Color.WHITE, info)
+
+
+## Does a passage go through under that line? The paving stays, but its edge has to end above it.
+func _over_hole(a: Vector3, b: Vector3) -> bool:
+	var line := Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(b.x, b.z)).grow(0.01)
+	return holes.any(func(h: Array) -> bool: return h.size() > 2 and (h[0] as Rect2).intersects(line))
 
 
 ## How far a bridge's side wall hangs down: just the deck, or to the ground where that is close.
