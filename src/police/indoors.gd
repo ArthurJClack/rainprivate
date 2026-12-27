@@ -13,6 +13,7 @@ const Footing := preload("res://src/interiors/footing.gd")
 const Doors := preload("res://src/doors/doors.gd")
 const Plan := preload("res://src/interiors/plan.gd")
 const Sewers := preload("res://src/world/sewers.gd")
+const Bystanders := preload("res://src/police/bystanders.gd")
 const DT := 1.0 / 60.0
 const LEAVE_OUT := ["safehouse", "jail", "hospital"]      # one's own, and those with rules of their own
 const AFTER := 20                  # ticks until the way through a room is known
@@ -24,6 +25,7 @@ const WAITS := 3.2                 # m from the back door, where the second one 
 
 var police: Node
 var inside: Interiors
+var people: Bystanders            # who lives or works in there
 var by_id: Dictionary = {}         # id -> Room, all they go into
 var _doors: Array[Rooms.Room] = [] # those made by hand
 var _maps: Dictionary = {}         # Room -> Footing
@@ -40,6 +42,7 @@ func setup(p_police: Node, p_inside: Interiors) -> void:
 				if r.of.is_empty():
 					_doors.append(r)
 	inside.went.connect(_went)
+	people = Bystanders.new(self)
 	police.tree_exiting.connect(func() -> void:
 		for r: Rooms.Room in _jobs:
 			WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))
@@ -173,6 +176,7 @@ func noticed(c: Book.Case, b: Body) -> void:
 			c.den = r.id
 	if c.den != "":
 		c.den_sure = true
+	c.hint = Vector3.INF
 	if c.den != was or c.den != "":
 		c.looked.clear()
 
@@ -208,6 +212,15 @@ func lead(o: Object, c: Cmd, at: Vector3, to: Vector3, fast: bool) -> bool:
 	if a == null and z == null or b.mode != Body.Mode.GROUND and b.mode != Body.Mode.AIR:
 		return false
 	if a == z:
+		var sill := a.spot_of(at)      # off the threshold first, or they rub along the frame of the door
+		var enter: Dictionary = _front(a)
+		if sill.z > -1.0 and absf(sill.x - a.spot_of(enter.in).x) < 0.9 and to.distance_to(at) > 1.0:
+			b.gates = inside.doors
+			if not _at_door(o, c, at, ((enter.in as Vector3) - (enter.out as Vector3)).normalized()):
+				var past := (enter.in as Vector3) + ((enter.in as Vector3) - (enter.out as Vector3)).normalized() * 0.8
+				_straight(o, c, at, past, false)
+				_unstick(o, c, at, past, false)
+			return true
 		_walk(o, c, a, at, to, fast)
 		return true
 	var s: Sewers = police.sewers
@@ -349,6 +362,10 @@ func _at_door(o: Object, c: Cmd, at: Vector3, dir: Vector3) -> bool:
 	c.move = Vector2.ZERO
 	if o.knock == 0.0 and not inside.doors.inner.has(i):
 		police._say([null, o], "open_up")
+		people.knock(i)
+	if people.coming(i):               # steps in there
+		o.knock = minf(o.knock + DT, KNOCK * 0.5)
+		return true
 	o.knock += DT
 	o.kick -= DT
 	var u: Object = o.unit
@@ -387,6 +404,14 @@ func search(o: Object, c: Book.Case, at: Vector3, first: bool) -> Vector3:
 	var loud := _hears(c, r, at)
 	if loud != Vector3.INF:
 		return loud
+	if c.hint != Vector3.INF:          # somebody pointed there
+		var told := c.hint
+		c.hint = Vector3.INF
+		return told
+	if first:
+		var who := people.ask(o, c, r, at, map)
+		if who != Vector3.INF:
+			return who
 	# Where they were last seen, then the closest place nobody has looked from. Another floor is far.
 	var here := r.spot_of(at) if room_at(at) == r else r.spot_of(_front(r).in)
 	if c.den_sure and c.seen >= 0.0 and not c.looked.has(-1) and r.holds(c.last):
@@ -444,6 +469,11 @@ func _on(c: Book.Case, r: Rooms.Room, _at: Vector3) -> void:
 		been.append("drain %d" % int(h.drain))
 		c.last = h.out
 		c.vel = Vector3.ZERO
+
+
+## Nobody there, says somebody they believe.
+func leave(c: Book.Case) -> void:
+	_done(c)
 
 
 func _done(c: Book.Case) -> void:

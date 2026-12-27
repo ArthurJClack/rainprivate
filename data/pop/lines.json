@@ -155,5 +155,19 @@
 	"maid_not_ready": ["This one isn't ready yet.", "They'll have a clean one for you downstairs.", "Give me ten minutes with this one.", "Are you lost, honey?"],
 	"maid_yours": ["Almost done in here.", "Fresh towels are in the bath.", "Don't mind me, just the bed left."],
 	"maid_card": ["Here, the card! It opens all of them! Please!", "Take it, take it! It fits every door!", "I only clean here! Here's the card!"],
-	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."]
+	"code": ["{code}! It's {code}! Please!", "The alarm? {code}. That's all I know!", "Okay, okay. {code}. Just don't shoot."],
+	"cops_in": ["What's going on?", "Whoa. Officers?", "Is something wrong?", "What do you want in here?"],
+	"cops_bed": ["What... who... police?", "I'm up, I'm up!", "It's the middle of the night!", "Who's there? Oh. Oh no."],
+	"cops_hands": ["Not me! I didn't do anything!", "Easy! I've got nothing to do with it!", "Okay, okay, hands up!", "Please don't shoot!"],
+	"cops_door": ["My door! Who pays for that?", "You could have knocked!", "That door was new!", "Look at my door!"],
+	"cops_coming": ["Coming! I'm coming!", "All right, all right! One second!", "Don't break it! I'm coming!"],
+	"cops_wait": ["Just a minute! I'm not dressed!", "One moment! I can't find the key!", "Hold on! The dog's loose!"],
+	"cops_open": ["It's open. Come in, come in.", "There. No need to shout.", "Okay. What is it?"],
+	"cops_none": ["I didn't see anybody.", "Nobody I noticed.", "No idea. I just heard shouting."],
+	"cops_afraid": ["I... no. I didn't see anything.", "Please leave me out of this.", "I don't know. Really. I don't know."],
+	"cops_lie": ["In here? Nobody came in here.", "It's been quiet all day.", "You must have the wrong place."],
+	"cops_up": ["Upstairs! They ran upstairs!", "Up there. I can hear them.", "They went up."],
+	"cops_down": ["Down in the basement!", "They went down the stairs.", "Downstairs. Be careful."],
+	"cops_out": ["They're gone. Out that way.", "Straight through and out!", "Out the door. You just missed them."],
+	"cops_there": ["Over there! Back there!", "That way. Behind there.", "They're right over there!"]
 }

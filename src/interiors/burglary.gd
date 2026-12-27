@@ -363,6 +363,8 @@ func _opens(s: State, l: Life) -> void:
 
 ## At their own front door: a lock somebody has been at says it all. Otherwise it was the wind, and back to bed.
 func _checks(l: Life) -> void:
+	if police != null and police.rooms != null and police.rooms.people.answers(l):
+		return
 	for s: State in _states.values():
 		if l.nook.is_empty() or int(l.nook[0]) != s.room.door or s.seen.has(l):
 			continue

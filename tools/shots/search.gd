@@ -96,7 +96,112 @@ func _go() -> void:
 	await _shot("search_back", back.out + out_ * 4.4 + out_.cross(Vector3.UP) * 2.4 + Vector3.UP * 1.7, back.out + Vector3.UP * 1.1, 66.0)
 	await _until(func() -> bool: return a.body.at().y > r.at.y + 1.4 and a.body.at().y < r.at.y + 2.6, 90.0)
 	await _shot("search_stairs", _before(a, -1.9) + Vector3.UP * 0.2, _before(a, 4.0), 74.0)
+	await _people(r, u)
 	Game.quit(0)
+
+
+## What people in there do: whoever stands at the counter is asked and points, and somebody opens their door.
+func _people(r: Rooms.Room, u: Police.Unit) -> void:
+	for o: Object in u.crew:
+		play.police._take_away(o)
+	for c: Object in play.police.cases():
+		play.police._end(c, false)
+	play.police._lose(u)
+	var folk: Object = play.residents
+	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
+	await _frames(5)
+	var l: Object = folk.lives[5]
+	l.one.traits.brave = 0.4
+	_send(l, r.door, Days.Act.WORK)
+	var id := Police.Players.id_of(1)
+	play.police._jail.clear()
+	await _come(u, r, id)
+	play.police._jail[id] = 999.0
+	var up := 0.0
+	for p: Vector3 in play.police.rooms._map(r).spots:
+		up = maxf(up, p.y)
+	(play.police.rooms.people.knows.get_or_add(l, {}) as Dictionary)[id] = [r.spot([door_of(r), up, -6.0]), Clock.tick_count]
+	var a: Object = u.crew[0]
+	await _until(func() -> bool: return l.gesture == 9, 40.0)
+	await _frames(20)
+	await _shot("search_hands", _by(l, 2.6, 1.3), l.at + Vector3.UP * 1.1, 70.0)
+	await _until(func() -> bool: return l.gesture == 2, 40.0)
+	await _frames(25)
+	await _shot("search_points", _by(l, 2.6, 1.3), (l.at + a.body.at()) * 0.5 + Vector3.UP * 1.1, 72.0)
+	for o: Object in u.crew:
+		play.police._take_away(o)
+	for c: Object in play.police.cases():
+		play.police._end(c, false)
+	play.police._lose(u)
+	var h: Rooms.Room = null
+	for n: Rooms.Room in play.interiors.all:
+		if h == null and String(n.of.use) == "apartments" and n.at.distance_to(Vector3(-70, 5, 70)) < 260.0:
+			h = n
+	Clock.game_s = 9.0 * Days.DAY + 19.0 * Days.H
+	me.put(h.spot([door_of(h), 0.2, 12.0]))
+	await _until(func() -> bool: return h.ready and Streamer.running() and play.police.rooms._map(h) != null, 20.0)
+	l.one.unit = 0
+	for o: Object in folk.lives:
+		if o.away == "" and not o.plan.is_empty() and o.plan[o.k].place == h.door:
+			_send(o, folk.lives[9].one.home, Days.Act.HOME)
+	_send(l, h.door, Days.Act.HOME)
+	play.doors.turn_key(h.leaf, true)
+	play.police._jail.clear()
+	await _come(u, h, id)
+	play.police._jail[id] = 999.0
+	await _until(func() -> bool: return l.prowl == 2, 40.0)
+	await _frames(16)
+	await _shot("search_opens", h.spot([door_of(h) - 1.9, 1.6, -2.6]), h.spot([door_of(h) + 0.2, 1.15, -0.2]), 74.0)
+
+
+static func door_of(r: Rooms.Room) -> float:
+	return float(r.of.door)
+
+
+## Two of them in front of that place, after somebody they saw go in.
+func _come(u: Police.Unit, r: Rooms.Room, id: int) -> void:
+	for n in 80:
+		var p: Object = play.police._on_beat(u)
+		if p != null and p.length > 30.0 and play.police._man(u, play.town.send_out("patrol", p, p.length * 0.5, 100.0)):
+			break
+	play.town.release(u.row)
+	u.row.at = r.spot([door_of(r) + 7.0, 0.4, 7.0])
+	u.row.q = Quaternion(Vector3.UP, r.yaw + PI * 0.5)
+	var c: Object = play.police._witness(u.force, "robbery", id, me, r.at, 0, 1.0)
+	play.police._assign(u, c)
+	c.den = r.id
+	c.den_sure = true
+	c.last = r.at
+	c.seen = -1.0
+	play.police._get_out(u)
+	play.police._doors(u)
+
+
+func _by(l: Object, m: float, side: float) -> Vector3:
+	var f := Vector3(-sin(l.yaw), 0.0, -cos(l.yaw))
+	return l.at + f * m + f.cross(Vector3.UP) * side + Vector3.UP * 1.6
+
+
+func _send(l: Object, door: int, act: int) -> void:
+	var folk: Object = play.residents
+	folk._vanish(l)
+	folk._leave_seat(l)
+	folk._work(l, -1)
+	l.nook = []
+	l.pose = 0
+	var s := Days.Step.new()
+	s.act = act
+	s.place = door
+	s.at = Clock.game_s
+	s.until = Clock.game_s + 5.0 * Days.DAY
+	var then := Days.Step.new()
+	then.act = Days.Act.HOME
+	then.place = l.one.home
+	then.at = s.until
+	then.until = s.until + Days.DAY
+	l.plan = [s, then] as Array[Days.Step]
+	l.k = 0
+	folk._arrive(l)
 
 
 ## In front of them, a little to the side.

@@ -1,7 +1,8 @@
 extends "res://tools/tests/hatches_test.gd"
 ## Officers inside buildings (src/police/indoors.gd), on the waterfront: they follow whoever they saw go into a shop, up to the top floor
 ## and down into the basement, kick in a locked door, watch the back, look through a place after a call and leave again, and come
-## through the steel door of a storm drain, both ways. `-- only <part ...>`.
+## through the steel door of a storm drain, both ways. And what people in there do (src/police/bystanders.gd): point after us, lie for us,
+## open the door, or take their time. `-- only <part ...>`.
 
 const Police := preload("res://src/police/police.gd")
 const Footing := preload("res://src/interiors/footing.gd")
@@ -22,7 +23,7 @@ func _map() -> String:
 
 func _parts() -> Array:
 	super._parts()
-	return [["floors", _floors], ["up", _up], ["down", _down], ["kick", _kick], ["call", _call], ["drain", _drain], ["basement", _basement]]
+	return [["floors", _floors], ["up", _up], ["down", _down], ["kick", _kick], ["call", _call], ["drain", _drain], ["basement", _basement], ["points", _points], ["lies", _lies], ["answers", _answers], ["stalls", _stalls]]
 
 
 # ------------------------------------------------------------------------------------------------------------------- help
@@ -215,6 +216,7 @@ func _kick() -> void:
 	await _until(func() -> bool: return r.ready and Streamer.running() and play.players._stands(me), 14.0)
 	await _known_floor(r)
 	play.police.amnesty()
+	_nobody(r)
 	play.doors.turn_key(r.leaf, true)
 	var u := _patrol(r)
 	me.put(r.spot([float(r.of.door), 0.1, -2.2]))
@@ -293,3 +295,147 @@ func _basement() -> void:
 	check(await _watch(u, r, func() -> bool: return _in(u, r, 0), 30.0), "from the drain through the door into the basement")
 	_dismiss(u)
 	await _wait(1.0)
+
+
+# ------------------------------------------------------------------------------------------------------- people in there
+func _nobody(r: Rooms.Room) -> void:
+	for l in folk.lives:
+		if l.away == "" and not l.plan.is_empty() and l.plan[l.k].place == r.door:
+			_send(l, -1, Days.Act.HOME)
+
+
+func _says(what: String, from: int) -> bool:
+	var list: Array = play.minds.talk._table[what]
+	return lines.slice(from).any(func(t: String) -> bool: return list.any(func(k: String) -> bool: return t.to_lower().contains(k.trim_suffix(".").trim_suffix("!").to_lower().right(12))))
+
+
+## Somebody at the counter of a shop with a back door and a basement. We run past them, down, and stay there.
+func _past(friend: bool) -> Array:
+	var p := _place(func(r: Rooms.Room) -> bool: return r.of.has("below") and not r.back.is_empty())
+	if p == null:
+		p = _place(func(r: Rooms.Room) -> bool: return not r.back.is_empty() and Plan.climb(r.of) > 0.0)
+	var r := p.room
+	await _before([p], 13.0)
+	await _known_floor(r)
+	var l := _staff(p, true, 7 if friend else 5)
+	l.one.traits.brave = 0.4
+	l.one.traits.honest = 0.4
+	play.minds.memory.forget(l.one.slot)
+	if friend:
+		for k in 2:
+			play.minds.deed_seen("favor", l, 1, 0.95)
+			play.minds.memory.of(l.one.slot)[-1].at -= 60.0
+	play.doors.turn_key(r.leaf, false)
+	me.put(r.spot([float(r.of.door), 0.1, -1.6]))
+	await _wait(0.3)
+	var u := _patrol(r)
+	await _wait(0.5)
+	me.put(_far(r, not r.of.has("below")))
+	# As if we had run there on foot.
+	(play.police.rooms.people.knows.get_or_add(l, {}) as Dictionary)[Players.id_of(1)] = [me.at(), Clock.tick_count]
+	play.police._saw.clear()
+	return [r, l, u]
+
+
+func _points() -> void:
+	var x: Array = await _past(false)
+	var r: Rooms.Room = x[0]
+	var l: Residents.Life = x[1]
+	var u: Police.Unit = x[2]
+	var from := lines.size()
+	var hands := [false]
+	check(play.police.rooms.people.side(l, u.case, r) == 0, "whoever stands at the counter owes us nothing")
+	check(await _watch(u, r, func() -> bool:
+		hands[0] = hands[0] or l.gesture == Residents.HANDS
+		return u.case.asked.has("in %d" % l.one.slot), 40.0), "an officer asks them")
+	check(hands[0], "their hands went up first")
+	check(await _watch(u, r, func() -> bool: return _says("cops_down" if r.of.has("below") else "cops_up", from), 4.0), "they say which way: %s" % [lines.slice(from)])
+	check(l.gesture == Residents.POINT and u.case.last.distance_to(me.at()) < 0.5, "and point there")
+	check(await _watch(u, r, func() -> bool: return u.crew[0].body == null or absf(u.crew[0].body.at().y - me.at().y) < 1.2, 25.0), "that is where the officer goes")
+	_dismiss(u)
+	await _wait(9.0)
+	(play.combat.wounds[Players.id_of(1)] as Object).mend()
+	check(absf(angle_difference(l.yaw, r.yaw_of(folk._nook_of(l)))) < 0.1 or l.held > 0.0 or l.nook.is_empty(), "behind the counter they are back to work")
+
+
+func _lies() -> void:
+	var x: Array = await _past(true)
+	var r: Rooms.Room = x[0]
+	var l: Residents.Life = x[1]
+	var u: Police.Unit = x[2]
+	var c: Object = u.case
+	var from := lines.size()
+	check(play.police.rooms.people.side(l, c, r) == 1, "somebody we did favors")
+	check(await _watch(u, r, func() -> bool: return c.asked.has("in %d" % l.one.slot), 40.0), "is asked too")
+	check(await _watch(u, r, func() -> bool: return c.den == "", 4.0), "and sends them out of the back door: %s" % [lines.slice(from)])
+	check(_says("cops_out", from), "with a straight face")
+	check(await _watch(u, r, func() -> bool: return not _in(u, r) or not play.police._jail.is_empty(), 40.0) and play.police._jail.is_empty(), "off they go, and we are still in there")
+	_dismiss(u)
+	await _wait(0.5)
+
+
+## A home, the door locked, us in there or not.
+func _home(who: int, hour: float) -> Array:
+	var r: Rooms.Room = null
+	for n: Rooms.Room in play.interiors.all:
+		if String(n.of.use) == "apartments" and n.at.distance_to(Vector3(-70, 5, 70)) < 260.0:
+			r = n
+			break
+	_hour(hour)
+	me.put(r.spot([float(r.of.door), 0.1, 2.0]))
+	await _until(func() -> bool: return r.ready and Streamer.running() and play.players._stands(me), 14.0)
+	await _known_floor(r)
+	play.police.amnesty()
+	_nobody(r)
+	var l := folk.lives[who]
+	l.one.unit = 0
+	l.one.traits.brave = 0.4
+	l.one.traits.honest = 0.4
+	play.minds.memory.forget(l.one.slot)
+	_send(l, r.door, Days.Act.HOME)
+	play.doors.list[r.leaf].flags = 0
+	play.doors.turn_key(r.leaf, true)
+	return [r, l]
+
+
+func _answers() -> void:
+	var x: Array = await _home(5, 19.0)
+	var r: Rooms.Room = x[0]
+	var l: Residents.Life = x[1]
+	check(l.mode == Residents.M.OUT and l.pose == 1, "somebody sits at home")
+	var u := _patrol(r)
+	me.put(r.spot([float(r.of.door), 0.2, 30.0]))
+	play.police._saw.clear()
+	u.case.den = r.id
+	u.case.den_sure = true
+	u.case.last = r.at
+	var from := lines.size()
+	check(await _watch(u, r, func() -> bool: return l.prowl == 1, 25.0), "at the knock they get up")
+	check(await _watch(u, r, func() -> bool: return not play.doors.locked(r.leaf), 13.0) and play.doors.list[r.leaf].flags & 2 == 0, "and open it, nothing broken: %s" % [lines.slice(from)])
+	check(await _watch(u, r, func() -> bool: return _in(u, r), 8.0), "the officers come in")
+	check(await _watch(u, r, func() -> bool: return l.prowl == 0 and l.pose == 1, 25.0), "and they sit down again: prowl %d, pose %d, mode %d, held %.1f, scared %.1f, at %s" % [l.prowl, l.pose, l.mode, l.held, l.scared, r.spot_of(l.at)])
+	_dismiss(u)
+	await _wait(0.5)
+
+
+## Asleep, a friend of ours, and we hide in there.
+func _stalls() -> void:
+	var x: Array = await _home(7, 3.0)
+	var r: Rooms.Room = x[0]
+	var l: Residents.Life = x[1]
+	check(l.pose == 2, "somebody sleeps")
+	for k in 2:
+		play.minds.deed_seen("favor", l, 1, 0.95)
+		play.minds.memory.of(l.one.slot)[-1].at -= 60.0
+	var u := _patrol(r)
+	me.put(r.spot([float(r.of.door), 0.1, -2.2]))
+	u.case.den = r.id
+	u.case.den_sure = true
+	(play.police.rooms.people.knows.get_or_add(l, {}) as Dictionary)[Players.id_of(1)] = [me.at(), Clock.tick_count]
+	var from := lines.size()
+	check(await _watch(u, r, func() -> bool: return play.doors.list[r.leaf].flags & 2 != 0, 25.0), "nobody opens, so they kick it in")
+	check(_says("cops_wait", from), "one is told to wait: %s" % [lines.slice(from)])
+	check(await _watch(u, r, func() -> bool: return u.case == null or u.case.asked.has("met %d" % l.one.slot), 15.0) and l.pose != 2, "awake now: %s" % [lines.slice(from)])
+	_dismiss(u)
+	await _wait(9.0)
+	(play.combat.wounds[Players.id_of(1)] as Object).mend()
