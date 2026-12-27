@@ -216,7 +216,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Net.calls.off(&"shops")
 	if _thinker != null:
-		_thinker.finish()
+		_thinker.close()
 	if players.crowd == self:
 		players.crowd = null
 	for l in lives:
