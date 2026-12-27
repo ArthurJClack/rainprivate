@@ -17,6 +17,8 @@ const People := preload("res://src/view/people.gd")
 const StandsView := preload("res://src/view/stands_view.gd")
 const Stands := preload("res://src/world/stands.gd")
 const Encounters := preload("res://src/encounters/encounters.gd")
+const Races := preload("res://src/races/races.gd")
+const RacesView := preload("res://src/view/races_view.gd")
 const HoseView := preload("res://src/view/hose_view.gd")
 const Birds := preload("res://src/view/birds.gd")
 const Controls := preload("res://src/view/controls.gd")
@@ -238,6 +240,9 @@ var cash: Node = null              # cash machines and money on the ground
 var rounds: Node = null            # the armored truck
 var hoses: Node = null             # fire engines
 var fares: Node = null             # the bus, and cabs
+var races: Races = null            # street races
+var flares: RacesView = null       # their gates and lines
+var _starts: Array = []            # what one can do at the start line we stand at
 var encounters: Encounters = null  # small things that happen near us
 var _answers: Array = []           # what we can say to somebody in one: Encounters.offers()
 var _grabs := 0.0                  # s the button was held over a musician's case
@@ -546,6 +551,12 @@ func _ready() -> void:
 	if encounters != null:
 		encounters.noted.connect(hud.story.note)
 		encounters.sent.connect(func(at: Vector3) -> void: crew.put(at))
+	if races != null:
+		flares = RacesView.new()
+		flares.world = world
+		flares.races = races
+		world.add_child(flares)
+		drive.holds = races.holds
 	if stands != null:
 		open_air = StandsView.new()
 		open_air.world = world
@@ -691,6 +702,7 @@ func _ready() -> void:
 	lookout.runs = runs
 	lookout.crew = crew
 	lookout.theft = theft
+	lookout.races = races
 	hud.cargo.loads = loads
 	if loads != null:
 		loads.overboard.splash.connect(func(at: Vector3) -> void:
@@ -818,6 +830,7 @@ func _process(delta: float) -> void:
 	if minds != null:
 		_converse(me)
 	_ride_along(delta, me)
+	_race(delta)
 	_tell_story(delta, me)
 	controls.use_loads = _prompt() == "" and _near == 0
 	controls.riding = me.mode == Body.Mode.RIDE
@@ -825,7 +838,7 @@ func _process(delta: float) -> void:
 	controls.cannon = controls.riding and me.spot == 0 and hoses != null and hoses.is_one(cars.mine())
 	controls.aiming = me.arms.armed() and me.arms.ads > 0.5
 	_play_cards(delta)
-	Controls.choosing = controls.talking or Controls.held("social") or not _board().is_empty() or vault != null and not vault.more().is_empty() or rounds != null and not rounds.more().is_empty()
+	Controls.choosing = controls.talking or Controls.held("social") or not _board().is_empty() or not _starts.is_empty() or vault != null and not vault.more().is_empty() or rounds != null and not rounds.more().is_empty()
 	controls.update(delta)
 	feel.update(delta, cars.mine().car if cars.mine() != null else null)
 	if controls.riding:
@@ -932,6 +945,8 @@ func _process(delta: float) -> void:
 		open_air.update(delta, cam.position, 1.0 - weather.daylight)
 	if earth != null:
 		earth.update()
+	if flares != null:
+		flares.update(delta, cam.position)
 	graves.update()
 	var p := me.at()
 	if shop_signs != null:
@@ -1539,6 +1554,28 @@ func _ride_along(delta: float, me: Body) -> void:
 	hud.fare.tell(delta, int(meter[2]) if not meter.is_empty() and int(meter[1]) != fares.S.THERE else -1, float(meter[3]) if not meter.is_empty() else 0.0, float(fares.dark))
 
 
+## At a start line, at the wheel; and how our own race goes.
+func _race(delta: float) -> void:
+	_starts = []
+	if races == null:
+		return
+	var r := cars.mine()
+	if r != null and (police == null or police.window.is_empty()):
+		if races.racing():
+			if Controls.held("wheel"):
+				_starts = [["out", "LEAVE THE RACE"]]
+		elif not Controls.phone:
+			var id := races.grid(r)
+			if id != "":
+				_starts = races.offers(id, players.mine())
+	for i in _starts.size():
+		if Controls.hit("say_%d" % (i + 1 + int(races.racing()))):
+			races.ask(String(races.run.id) if races.racing() else races.grid(r), String(_starts[i][0]))
+			controls.nod(1)
+			break
+	hud.race.tell(delta, races)
+
+
 func _fare_prompts(list: Array, me: Body) -> void:
 	var add := func(act: String, text: String, hold: bool = false, at: Vector2 = Vector2.INF) -> void: list.append({"act": act, "text": text, "hold": hold, "at": at})
 	if _cab != 0:
@@ -2078,6 +2115,8 @@ func _tell_car(delta: float, me: Body) -> void:
 		list.append({"act": "enter", "text": "GET OUT", "hold": false, "at": Vector2.INF})
 	if fares != null:
 		_fare_prompts(list, me)
+	for i in _starts.size():
+		list.append({"act": "say_%d" % (i + 1 + int(races.racing())), "text": _starts[i][1], "hold": false, "at": Vector2.INF})
 	_side_prompts(list, me)
 	_fish_prompts(list)
 	if _stand != null:

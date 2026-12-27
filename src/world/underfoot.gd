@@ -23,6 +23,8 @@ const WRAP := 256.0                # lattice points before the noise repeats: ke
 ## `faces` of data/materials.json -> surface. Asphalt and bare ground ask the 2 m grid of the cell.
 const FACES := ["concrete", "", "dirt", "planks", "concrete", "planks", "concrete", "concrete", "concrete", "tarmac_rumble"]
 
+const WILD := ["grass", "forest_floor", "sand", "mud", "rock", "leaves"]      # never what asphalt is made of
+
 static var offset := Vector2.ZERO  # world position of local zero (Origin keeps it)
 static var wetness := 0.45         # 0 dry .. 1 soaked. These three come from src/world/weather.gd
 static var pools := 0.8            # 0 none .. 1 every puddle full
@@ -59,15 +61,18 @@ static func _lies(col: Object, shape: int, face: int, p: Vector3) -> String:
 	if known is String:
 		return known
 	var a: Array = known
+	var paved := false
 	if shape == int(a[1]):
 		var kinds: PackedByteArray = a[0]
 		var s: String = FACES[kinds[face]] if face >= 0 and face < kinds.size() else "concrete"
 		if s != "":
 			return s
+		paved = true
 	var grid: PackedByteArray = a[2]
 	if grid.is_empty():
 		return "tarmac"
-	return name_of(grid[int(fposmod(p.z + offset.y, 128.0) * 0.5) * 64 + int(fposmod(p.x + offset.x, 128.0) * 0.5)])
+	var on := name_of(grid[int(fposmod(p.z + offset.y, 128.0) * 0.5) * 64 + int(fposmod(p.x + offset.x, 128.0) * 0.5)])
+	return "tarmac" if paved and on in WILD else on      # a ramp in the air: the grid means the ground under it
 
 
 static func _look(col: Object) -> Variant:

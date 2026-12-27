@@ -1,0 +1,28 @@
+{
+	"_schema": "Street races (src/races/, docs/systems/races.md). courses: id -> name; about = what the phone says of it; kind = circuit (laps times round, back to where it started), sprint (from A to B) or duel (a sprint against one other); map = the maps that have these roads; via = [x, z] or [x, z, height] in world meters, the corners it goes round, in order. The first is where the row of waiting cars begins, the line is 46 m further on: a straight stretch without a bus stop. Or points = the same, but the way itself, a point every few meters, for roads that aren't made of straight streets; stake = $ everybody puts in; field = models the others drive, picked from it; day, night = how many of them come by day and after dark; skill = [the first time, once one keeps winning here], 1 = as fast as the car goes; heat = 0 .. 1 how likely it is that somebody calls the police; pinks = one can also race for the cars. night = [from, to] hours. split = shares of the pot for the first, second, third by how many started. ready = s until it starts once somebody is in, crowd = the same with other players about; over = s everybody else has once the first is through, gone = s out of the car, and far = m off the way, after which one is out. grip = m/s2 sideways the tires of each model hold on a dry road, other = of one that isn't listed. says = what the others say, by occasion.",
+	"night": [20.0, 5.5],
+	"split": {"2": [1.0], "3": [1.0], "4": [0.75, 0.25], "5": [0.7, 0.2, 0.1], "6": [0.7, 0.2, 0.1]},
+	"ready": 5.0,
+	"crowd": 20.0,
+	"over": 60.0,
+	"gone": 12.0,
+	"far": 170.0,
+	"grip": {"other": 6.4, "raijin": 7.2, "lumen": 7.6, "wren": 7.3, "sleet": 7.1, "marquess": 7.0, "vandal": 6.9, "plover": 6.9, "kite": 6.7, "sorano160": 6.4, "overlook": 6.4, "timberline": 6.4},
+	"courses": {
+		"port": {"name": "Container Row", "about": "Three times round the container yard. Wide, empty, and the walls don't move.", "kind": "circuit", "map": ["halloway"], "laps": 3, "via": [[50, 1886], [50, 2290], [-210, 2290], [-210, 1870], [50, 1870]], "stake": 100, "field": ["plover", "wren", "marquess", "kite", "vandal"], "day": 3, "night": 4, "skill": [0.84, 0.95], "heat": 0.15},
+		"front": {"name": "Pier to Pier", "about": "Two laps along the piers and back through town. Mind the people.", "kind": "circuit", "map": ["halloway", "waterfront"], "laps": 2, "via": [[-210, 203], [-210, -280], [50, -280], [50, 420], [-210, 420]], "stake": 200, "field": ["wren", "plover", "sleet", "kite", "vandal"], "day": 2, "night": 4, "skill": [0.86, 0.97], "heat": 0.6},
+		"valley": {"name": "Silo Loop", "about": "Greenvale farm roads. Long straights, four hard corners.", "kind": "circuit", "map": ["halloway"], "laps": 2, "via": [[4380, -526], [4380, 560], [3900, 560], [3900, -560], [4380, -560]], "stake": 300, "field": ["kite", "vandal", "sleet", "timberline", "overlook"], "day": 3, "night": 5, "skill": [0.86, 0.98], "heat": 0.2},
+		"cross": {"name": "Crosstown", "about": "North end to the south side, straight through downtown and every light on the way.", "kind": "sprint", "map": ["halloway"], "via": [[300, -2962], [300, -2440], [410, -2200], [410, -1212], [170, -1212], [170, 280], [410, 280], [410, 980]], "stake": 400, "field": ["sleet", "kite", "vandal", "wren", "sorano160"], "day": 3, "night": 5, "skill": [0.88, 0.99], "heat": 0.7},
+		"drop": {"name": "Hollow Drop", "about": "Down through the Hollow, one corner after the other. One car against one.", "kind": "duel", "map": ["halloway"], "via": [[780, -622], [780, -128], [900, -128], [900, 128], [1020, 128], [1020, -128], [1140, -128], [1140, 256], [1260, 256], [1260, 640], [1540, 640], [1540, 384], [1780, 384], [1780, 40]], "stake": 500, "field": ["wren", "kite", "sleet", "sorano160"], "day": 1, "night": 1, "skill": [0.9, 1.0], "heat": 0.3, "pinks": true},
+		"seven": {"name": "Seven North", "about": "Up the interstate to Northgate. Whoever lifts first loses.", "kind": "sprint", "map": ["halloway"], "via": [[700, 1280, 12], [1448, 1280, 15], [1414, 700, 5], [1414, -2200, 16], [1448, -2800, 27], [900, -2800, 21]], "stake": 750, "field": ["raijin", "sleet", "vandal", "sorano160", "kite"], "day": 2, "night": 4, "skill": [0.9, 1.0], "heat": 0.8}
+	},
+	"says": {
+		"wait": ["You racing or parking?", "Money first, then the talking.", "Nice car. Shame about the driver.", "Line up if you're in."],
+		"in": ["All right. Try to keep up.", "Your money's as good as mine.", "See my taillights? Get used to them."],
+		"pinks": ["Keys on the hood. Loser walks.", "I already picked a color for it."],
+		"won": ["Told you.", "Come back when it runs right.", "Easy money."],
+		"lost": ["Again. Tomorrow. Bring more money.", "What have you got under that hood?", "All right, all right. Take it."],
+		"slip": ["Take care of it. It pulls to the left.", "Don't look at me. Just take it."],
+		"cops": ["Cops! Everybody out!"]
+	}
+}

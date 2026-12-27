@@ -7,8 +7,23 @@ const Car := preload("res://src/vehicles/car/car.gd")
 const ACTS := ["gear_up", "gear_down", "lights", "signal_left", "signal_right", "hazards", "window", "engine", "siren", "unhitch"]
 
 
+var holds := Callable()            # () -> bool: a race is about to start, nobody moves
+
+
 ## Every step, for the car we drive.
-func read(_c: Car) -> Dictionary:
+func read(c: Car) -> Dictionary:
+	var x := _read()
+	if holds.is_valid() and bool(holds.call()):
+		x.merge(held(c, x), true)
+	return x
+
+
+## What stays of what they do while nobody may move: a manual can be revved.
+static func held(c: Car, x: Dictionary) -> Dictionary:
+	return {"brake": 0.0, "handbrake": 1.0, "clutch": 1.0, "throttle": x.throttle if c.manual() else 0.0}
+
+
+func _read() -> Dictionary:
 	if Controls.away:                  # foot off everything, hands stay on the wheel
 		return {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "horn": false, "start": false, "keys": true}
 	return {"steer": Input.get_axis(&"p_steer_left", &"p_steer_right"), "throttle": Input.get_action_strength(&"p_throttle"), "brake": Input.get_action_strength(&"p_brake"),

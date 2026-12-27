@@ -47,6 +47,8 @@ var guide := Guide.new()           # says the turns
 var limit := 0.0                   # m/s allowed on the road under us
 var cameras: Cameras = null
 var life: Node = null              # src/vehicles/life/life.gd: where to get gas, when it runs low
+var races: Node = null             # src/races/races.gd
+var _raced := ""                   # course and lap the way we have is of
 var _style := "fast"
 var _styles: Dictionary = {}
 var street := ""
@@ -113,6 +115,18 @@ func update(delta: float, me: Body, eye: Vector3) -> bool:
 	elif story_at() != Vector3.INF:
 		var g := story_at()
 		marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
+	if races != null:
+		var c: RefCounted = races.course()
+		if c != null:
+			for id: int in races.run.cars:
+				if cars.rows.has(id):
+					marks.append({"kind": "cop", "at": Vector2(cars.rows[id].at.x, cars.rows[id].at.z), "color": Look.LOW})
+			var g: Vector3 = c.gate(int(races.run.gate)).at
+			marks.append({"kind": "goal", "at": Vector2(g.x, g.z), "color": Look.GO})
+		else:
+			for id: String in races.meets:
+				var line: Vector3 = races.meets[id].course.start()
+				marks.append({"kind": "race", "at": Vector2(line.x, line.z), "color": Look.INK if int(races.word.get(id, [0])[0]) != 1 else Look.GO})
 	if encounters != null:
 		for p: Vector3 in encounters.marks(me.at(), tick):
 			marks.append({"kind": "cop", "at": Vector2(p.x, p.z), "color": Look.LOW})
@@ -154,8 +168,32 @@ func story_at() -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() == 3 and String(story.goal) != "" else Vector3.INF
 
 
+## In a race the way is the course, as far as the lap goes.
+func _find_race(at: Vector3) -> bool:
+	var c: RefCounted = races.course()
+	var gate := int(races.run.gate)
+	var now := "%s %d" % [races.run.id, gate / c.gates.size()]
+	var p := Streets.progress(way, at) if way.size() > 1 else Vector2(INF, 0)
+	left = p.y
+	if now == _raced and p.x < OFF * 2.0:
+		return false
+	_raced = now
+	_goal = Vector3.INF
+	way = c.ahead(gate, at)
+	turns = []
+	guide.start(town.graph, PackedVector3Array(), Vector3.ZERO, false)      # nobody listens to it now
+	left = Streets.progress(way, at).y if way.size() > 1 else 0.0
+	return true
+
+
 func _find_way(delta: float, me: Body) -> bool:
 	_wait -= delta
+	if races != null and races.racing():
+		return _find_race(me.at())
+	if _raced != "":                   # over: back to where we were going
+		_raced = ""
+		_wait = 0.0
+		way = PackedVector3Array([me.at()])
 	var to := goal()
 	var at := me.at()
 	if to == Vector3.INF or town == null:

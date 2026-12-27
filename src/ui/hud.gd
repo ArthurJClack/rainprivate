@@ -13,6 +13,7 @@ const Minimap := preload("res://src/ui/minimap.gd")
 const BigMap := preload("res://src/ui/big_map.gd")
 const Radio := preload("res://src/ui/radio_hud.gd")
 const FareHud := preload("res://src/ui/fare_hud.gd")
+const RaceHud := preload("res://src/ui/race_hud.gd")
 const Cargo := preload("res://src/ui/cargo_hud.gd")
 const StoryHud := preload("res://src/ui/story_hud.gd")
 const DipDial := preload("res://src/ui/dip_dial.gd")
@@ -44,6 +45,7 @@ var car := CarHud.new()
 var cargo := Cargo.new()
 var radio := Radio.new()
 var fare := FareHud.new()
+var race := RaceHud.new()
 var small := Minimap.new()
 var prompts := Prompts.new()
 var big := BigMap.new()
@@ -74,7 +76,7 @@ func _ready() -> void:
 		c.set(&"notices", notices)
 	hints.symbol.connect(notices.icon)
 	add_child(hints)
-	for c: Control in [fare, gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, big, phone, wardrobe, smithy, counter, busted, pause]:
+	for c: Control in [fare, race, gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, big, phone, wardrobe, smithy, counter, busted, pause]:
 		add_child(c)
 	Settings.changed.connect(func(key: String) -> void:
 		if key.begins_with("hud/"):
@@ -86,7 +88,7 @@ func apply() -> void:
 	var s := String(Settings.value("hud/show"))
 	for c: Control in [small, cargo, radio]:
 		c.visible = s == "full"
-	for c: Control in [fare, plates, police, job, foot, car, prompts, dip, theft, rod, table, cams, story, status, notices, phone]:
+	for c: Control in [fare, race, plates, police, job, foot, car, prompts, dip, theft, rod, table, cams, story, status, notices, phone]:
 		c.visible = s != "none"
 	for c: Control in [gun, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, phone]:
 		c.queue_redraw()
@@ -116,7 +118,7 @@ func bare(on: bool) -> void:
 	_bare = on
 	apply()
 	if on:
-		for c: Control in [gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, phone]:
+		for c: Control in [race, gun, plates, police, job, foot, car, cargo, radio, small, prompts, dip, theft, rod, table, cams, story, status, notices, phone]:
 			c.visible = false
 
 

@@ -14,7 +14,8 @@ F at a door gets in, F again gets out. Hold it at the passenger side to ride alo
 
 **The car decides the gearbox.** A manual never changes gear by itself, stalls, and needs the clutch; `driving/auto_clutch` works the pedal and
 nothing else. An automatic has P R N D, creeps and kicks down, and has a manual mode only if the real one would. No setting changes that.
-`driving/handling`: Arcade steadies a slide and keeps ABS and traction control on, Sim is the car as it is.
+`driving/handling`: Arcade steadies a slide and keeps ABS and traction control on, Sim is the car as it is. Arcade tires also take four times the knock before they cut
+(`tough` on a wheel): a street that turns uphill cut them at 90 km/h. Bullets, spikes and crashes don't ask it.
 
 **How an automatic behaves** is `src/vehicles/car/auto_box.gd` with the numbers in `data/vehicles/gearboxes.json` (five styles and which car has which).
 - *Which gear*: a map of pedal against road speed. Light foot: next gear near 2,000 rpm. Floored: just before the limiter. The way back down lies under the way up,

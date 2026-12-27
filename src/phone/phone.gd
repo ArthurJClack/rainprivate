@@ -46,6 +46,7 @@ var home: Safehouse = null
 var weather: Weather = null
 var stands: Node = null            # src/world/stands.gd: food carts
 var fares: Node = null             # src/traffic/fares.gd: cabs
+var races: Node = null             # src/races/races.gd: street races
 var cash: Node = null              # src/economy/cash.gd
 var vault: Node = null             # src/crime/store_security.gd
 var firms: Node = null             # src/economy/firms.gd: shops of one's own

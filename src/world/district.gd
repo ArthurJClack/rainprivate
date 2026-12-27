@@ -45,6 +45,7 @@ const Hoses := preload("res://src/world/hoses.gd")
 const Stands := preload("res://src/world/stands.gd")
 const Encounters := preload("res://src/encounters/encounters.gd")
 const Fares := preload("res://src/traffic/fares.gd")
+const Races := preload("res://src/races/races.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Vault := preload("res://src/crime/store_security.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
@@ -81,7 +82,7 @@ const Firms := preload("res://src/economy/firms.gd")
 const Phone := preload("res://src/phone/phone.gd")
 const Garage := preload("res://src/economy/garage.gd")
 ## What build() makes, by name; play.gd has a variable for each.
-const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
+const PARTS := ["cases", "strongbox", "dye", "washers", "cards", "inn", "firms", "ward", "jail", "players", "left", "combat", "smith", "cars", "props", "lamps", "liquids", "doors", "docks", "sewers", "boats", "moored", "bridges", "home", "strays", "scrap", "town", "afloat", "fishing", "residents", "minds", "lifecycle", "tempers", "police", "social", "intent", "cameras", "masks", "clothes", "gun_store", "identity", "security", "theft", "life", "impound", "pockets", "cash", "rounds", "hoses", "fares", "races", "stands", "encounters", "loads", "stashes", "runs", "garage", "holdup", "interiors", "burglary", "vault", "phone", "story", "tow", "rack"]
 
 var world: Origin
 var weather: Weather
@@ -133,6 +134,7 @@ var stashes: Stashes = null        # holes in the ground, loose bricks
 var runs: Runs = null
 var cash: Cash = null              # cash machines, what pockets hold, what is lost with them
 var fares: Fares = null            # riding the bus, and cabs
+var races: Races = null            # street races
 var stands: Stands = null          # food carts and street musicians
 var encounters: Encounters = null  # small things that happen near players
 var hoses: Hoses = null            # fire engines, and what comes out of them
@@ -163,6 +165,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 	players = Players.new()
 	var spots := Spots.load_map(Baker.dir_of(Game.map))
 	Stands.plan(spots.data)
+	Races.keep_free(spots.data, Game.map)
 	players.setup(world, spots, source)
 	players.read_input = read_input
 	var den := Safehouse.find(Rooms.of(players.spots.data, null))
@@ -507,6 +510,12 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		to.add_child(fares)
 		if phone != null:
 			phone.fares = fares
+		races = Races.new()
+		for part: String in ["players", "cars", "town", "police", "minds", "theft", "security", "weather"]:
+			races.set(part, get(part))
+		to.add_child(races)
+		if phone != null:
+			phone.races = races
 	if social != null and town != null and (town.works != null and lifecycle != null or not Net.is_host()):
 		encounters = Encounters.new()
 		for part: String in ["players", "residents", "minds", "tempers", "social", "police", "combat", "intent", "lifecycle", "ward", "cash", "burglary", "left", "cars", "town", "stands", "story"]:

@@ -34,6 +34,8 @@ signal store_found(shop: String, traces: Array, on_tape: bool)
 signal car_towed(car: int, why: String)
 signal car_stolen(car: int, by: int, owner: int)
 signal passed_away(news: Dictionary)       # {name, title, kind, x, z}: somebody is dead, there is a vigil, a place is open again
+signal race_started(course: String, how: String, cars: int)
+signal race_ended(player: int, course: String, place: int, s: float, prize: int)
 # economy
 signal bank_pulled(person: int, agency: int, uses: int, flags: int)
 signal money_changed(player: int, kind: StringName, amount: int, reason: StringName)
