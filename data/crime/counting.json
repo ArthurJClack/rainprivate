@@ -1,0 +1,20 @@
+{
+	"_schema": "Who minds the counting room over a bar while it is open (src/crime/counting.gd). base = $ on the table when they open, rate = more of it a game hour, both by how good the place is (low, medium, high). keep = somebody notices that less than that is missing. brave = nobody more timid than that is hired. age = [youngest, oldest]. gun = what they carry. round = [least, most] s between two looks down the stairs, look = s one takes. noise = s they listen at the stairs after a bang, shy = s until the next one gets them there again. pay = [share of the pile, least $, most $] to be somewhere else, air = s that buys, honest = nobody more honest than that takes it. warn = s from the first word to the first blow. alert = s they are on their toes once it is gone, quick = s between two rounds then. hears = m through the floors a shot carries.",
+	"base": [140, 220, 360],
+	"rate": [70, 110, 170],
+	"keep": 40,
+	"brave": 0.6,
+	"age": [22, 58],
+	"gun": "harbor_9",
+	"round": [38, 66],
+	"look": 11,
+	"noise": 16,
+	"shy": 45,
+	"pay": [0.2, 60, 300],
+	"air": 75,
+	"honest": 0.72,
+	"warn": 5,
+	"alert": 90,
+	"quick": 9,
+	"hears": 30
+}

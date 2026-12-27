@@ -559,14 +559,15 @@ func near(b: Body) -> int:
 	var guest: bool = inn != null and inn.room_at(r, b.at()) >= 0
 	if guest and not inn.has_bags(r, b.at()):
 		return 0
-	if inside.is_open(r) and not guest:
+	var purse: bool = inside.is_open(r) and vault != null and vault.counting != null and vault.counting.money(r) > 0      # the counting room over a bar
+	if inside.is_open(r) and not guest and not purse:
 		return 0                       # not in front of everybody: shelves are store_security.gd's
 	if vault != null and vault.of_room.has(r) and vault.owned(b, vault.of_room[r]):
 		return 0
 	var best := 0
 	var least := REACH
 	for i in (r.row.loot as Array).size():
-		if s.taken & (1 << i) == 0 and r.row.loot[i][3] != "stash":      # that one is src/crime/strongbox.gd's
+		if (r.row.loot[i][3] == "count" if purse else s.taken & (1 << i) == 0 and r.row.loot[i][3] != "stash"):      # that one is src/crime/strongbox.gd's
 			var d := _off(_spot(r, i), b)
 			if d < least:
 				least = d
@@ -619,6 +620,8 @@ func word(b: Body, x: int) -> String:
 		if some.is_empty():
 			return "SHOW THEM THE %s" % swag_of(b)[0][0]
 		return "SELL %d THINGS FOR $%d" % [some.size(), sum] if some.size() > 1 else "SELL THE %s FOR $%d" % [some[0][0], sum]
+	if r.row.loot[i][3] == "count":
+		return "TAKE THE MONEY"
 	return ("CRACK THE " if r.row.loot[i][3] == "safe" else "SEARCH THE ") + String(table[r.row.loot[i][3]].name)
 
 
@@ -662,6 +665,13 @@ func _go_on(peer: int) -> void:
 		Net.calls.send(&"burg_me", [("SWITCHING IT OFF" if String(pad.get("code", "")) == "" else "TYPING") if i == PANEL else ("CRACKING IT" if s.room.row.loot[i][3] == "safe" else "SEARCHING"), float(w[2]) / need], peer)
 		return
 	_stop(peer)
+	if i != PANEL and s.room.row.loot[i][3] == "count" and vault != null and vault.counting != null and inside.is_open(s.room):
+		vault.counting.take(peer, s.room)
+		if vault.counting.money(s.room) == 0:      # nothing left for later tonight either
+			s.taken |= 1 << i
+			s.at = Clock.game_s
+			_say(s)
+		return
 	if i == PANEL and not bool(pad.get("ok", true)):
 		if s.alarm == A.COUNTS:
 			s.t = maxf(s.t - 5.0, 0.5)     # it doesn't like that

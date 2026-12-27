@@ -60,3 +60,16 @@ drill books again guest`). Pictures: `res://tools/shots/strongbox.tscn`.
 - After six days it hangs there as before, filled, with new numbers.
 
 **Not yet**: shops that are open all night (nobody covers 24 hours), an alarm in the corner store.
+
+## The counting room over a bar
+`src/crime/counting.gd` (part `counting`), `src/view/counting_view.gd`, `data/crime/counting.json`. Test: `counting` (parts: `-- only where hours rounds warned bang pay
+gun guest`). Pictures: `res://tools/shots/counting.tscn`.
+
+- **Where**: the room `count` on the top floor of bars with three floors. `watched` in data/interiors/kits.json makes src/interiors/suite.gd look for a spot inside its
+  door: `row.watch` = {at, face, way, head}, `way[head]` is the top of the stairs.
+- **The money** lies on the table while they are open, more of it every hour (`counting.pile(p)`, host; `counting.money(room)`, any machine). Whoever takes it takes tonight's.
+  What nobody took stays there for the night, as before. The heap is a model of its own in five sizes, `count_money`.
+- **Who minds it**: somebody without a job who has the nerve, hired for the evening (`Residents.mind`, the place `HEAVY`). Every 38 to 66 s they go and look down the stairs.
+- **Past them**: be quick while they are at the stairs. A shot or something that breaks gets them there as well. Money for them ($60 to $300) buys 75 s, unless they are honest.
+  With a gun in their face they put their hands up. Whoever they find is told once and has 5 s; hands on the money, and there is no first word.
+- **Afterwards**: nobody calls the police about that money. Back at an empty table they know, and look for the thief for a minute and a half. Whoever is still up there did it.

@@ -3,6 +3,7 @@ up there under a sheet. Front = +z, the floor at y = 0, no bigger than the size 
 import math
 
 from kit import A, B, BAG, CARD, CAST, CHROME, CLOTH, CONCRETE, FABRIC, FOAM, GLASS, KNIT, LEAF, LEATHER, PAINT, PAPER, PLASTIC, RAW, RUBBER, RUST, STEEL, TILE, VINYL, WOOD, ZINC, Mat, glow
+from . import model
 from .goods import BEERS, SODAS, SPIRITS, WINES, bottle, can, carton, jug
 from .shops import BLACK, RED, f_, loop, round_
 from .tools import BRASS, HEAVY, SANS, TAU
@@ -1246,7 +1247,7 @@ def Vector_(p):
 
 @f_("count_table", 2)
 def count_table(k, n):
-    """All of it in twenties, all of it wet."""
+    """What it is counted with. The money itself is `count_money`: there is more of it every hour."""
     k.box((1.68, .045, .76), (0, .745, 0), WOOD.of("7a5230"), bevel=.006)
     k.box((1.56, .08, .64), (0, .685, 0), WOOD.of("5a3a20"), bevel=.003)
     for x in (-.76, .76):
@@ -1271,21 +1272,6 @@ def count_table(k, n):
     k.pane(.155, .066, (.004, .0305, .16), "bill_20", (-90, 0, 0), fine=1)
     k.pop()
 
-    def brick(x, y0, z, turn, high, what="bill_20", band="c8a04c"):
-        k.push((x, y0, z), (0, turn, 0))
-        k.box((.156, high, .066), (0, high / 2, 0), PAPER.of("93a081"), bevel=0)
-        for i in range(int(high / .006) if k.lod == 0 else 0):
-            k.box((.1566, .0012, .0666), (0, .003 + i * .006, 0), PAPER.of("5a684c"), bevel=0, fine=2)
-        k.pane(.156, .066, (0, high + .0004, 0), what, (-90, 0, 0))
-        k.box((.032, high + .002, .068), (0, high / 2, 0), PAPER.of(band), bevel=0)
-        k.pop()
-    bands = ("c8a04c", "a63c3a", "4a6a9a")
-    for i in range(11):
-        c, r = i % 4, i // 4
-        for t in range(1 + (i * 7 + n) % 4):
-            brick(.02 + c * .175, y + t * .0305, -.24 + r * .085, k.r.uniform(-5, 5), .030, ("bill_20", "bill_100", "bill_20")[(i + n) % 3], bands[(i + n) % 3])
-    for i in range(9):                                        # loose ones
-        k.pane(.156, .066, (-.12 + k.r.uniform(-.16, .28), y + .001 + i * .0006, .22 + k.r.uniform(-.06, .08)), ("bill_20", "bill_1", "bill_100")[i % 3], (-90, k.r.uniform(-80, 80), 0), fine=0 if i < 5 else 1)
     k.push((.60, y, .16), (0, -12, 0))                        # who gets what
     k.box((.22, .012, .29), (0, .006, 0), LEATHER.of("1f2a24"), bevel=.002)
     k.pane(.20, .27, (0, .0125, 0), "notes", (-90, 0, 0))
@@ -1302,6 +1288,26 @@ def count_table(k, n):
     for s in (-1, 1):
         k.tube(k.arc(.12, 0, 180, 9, "xy", (0, .20, s * .07)), .009, FABRIC.of("1a1c1e"), 6, flat=.5)
     k.pop()
+
+
+@model("items", "count_money", 5)
+def count_money(k, n):
+    """What lies on `count_table`, from the first hour to the last: bricks with paper bands, and what isn't counted yet. All of it in twenties, all of it wet."""
+    def brick(x, y0, z, turn, high, what="bill_20", band="c8a04c"):
+        k.push((x, y0, z), (0, turn, 0))
+        k.box((.156, high, .066), (0, high / 2, 0), PAPER.of("93a081"), bevel=0)
+        for i in range(int(high / .006) if k.lod == 0 else 0):
+            k.box((.1566, .0012, .0666), (0, .003 + i * .006, 0), PAPER.of("5a684c"), bevel=0, fine=2)
+        k.pane(.156, .066, (0, high + .0004, 0), what, (-90, 0, 0))
+        k.box((.032, high + .002, .068), (0, high / 2, 0), PAPER.of(band), bevel=0)
+        k.pop()
+    bands = ("c8a04c", "a63c3a", "4a6a9a")
+    for i in range((2, 5, 8, 10, 12)[n]):
+        c, r = i % 4, i // 4
+        for t in range(1 + (i * 7 + n) % (2, 2, 3, 4, 5)[n]):
+            brick(.02 + c * .175, t * .0305, -.24 + r * .085, k.r.uniform(-5, 5), .030, ("bill_20", "bill_100", "bill_20")[(i + t) % 3], bands[(i + t) % 3])
+    for i in range((14, 11, 9, 9, 6)[n]):                     # loose ones
+        k.pane(.156, .066, (-.12 + k.r.uniform(-.16, .28), .001 + i * .0006, .22 + k.r.uniform(-.06, .08)), ("bill_20", "bill_1", "bill_100")[i % 3], (-90, k.r.uniform(-80, 80), 0), fine=0 if i < 5 else 1)
 
 
 @f_("shower_row", 2)

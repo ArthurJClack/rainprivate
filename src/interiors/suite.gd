@@ -21,6 +21,7 @@ var _kits: Dictionary
 var cells: Array = []              # [{r: [u0, u1, z0, z1], doors: [[side, middle, wide], ...], name}, ...]
 var seats: Array = []              # [u, z, faces] of the desks somebody works at
 var games: Array = []              # [u, z] of the card tables, after `ways` also their four chairs like the desks above
+var post: Array = []               # [x, z, face, way] of whoever minds the money in a room that is `watched`, after `ways`. In meters of the room, not u
 var _units: Array = []             # what `_fill` put into the room: [0 it needs that / 1 in the middle / 2 the rest, piece, [[piece, u, z, faces], ...] with its chairs, seat, game]
 var strict := false                # gaps have to be wider: see `refurnish`
 var low := ""                      # that side has windows: nothing tall there
@@ -668,7 +669,37 @@ func ways(r: Array, from: Vector2) -> int:
 			g.append(chairs)
 		else:
 			games.erase(g)
+	post = _post(m, far)
 	return lost
+
+
+## Inside the door of the first room that is `watched`: a step or two from it, beside the way in, eyes on it. [] = there is no such room.
+func _post(m: Dictionary, far: PackedInt32Array) -> Array:
+	for c: Dictionary in cells:
+		if not (_kits.rooms.get(c.name, {}) as Dictionary).get("watched", false) or (c.doors as Array).is_empty():
+			continue
+		var d: Array = c.doors[0]
+		var r: Array = c.r
+		var side := String(d[0])[0] == "u"
+		var door := Vector2((float(r[0]) if d[0] == "u0" else float(r[1])) if side else float(d[1]), float(d[1]) if side else (float(r[2]) if d[0] == "z0" else float(r[3])))
+		door.x *= _p._m
+		var a := minf(float(r[0]) * _p._m, float(r[1]) * _p._m) + 0.3
+		var b := maxf(float(r[0]) * _p._m, float(r[1]) * _p._m) - 0.3
+		var best := -1
+		var least := INF
+		for q in far.size():
+			var at := _spot(m, q)
+			if far[q] < 0 or at.x < a or at.x > b or at.y > float(r[2]) - 0.3 or at.y < float(r[3]) + 0.3:
+				continue
+			var off := absf(at.y - door.y) if side else absf(at.x - door.x)
+			var how := absf(at.distance_to(door) - 1.7) + (0.0 if off > 0.65 else 2.0)
+			if how < least:
+				least = how
+				best = q
+		if best >= 0:
+			var at := _spot(m, best)
+			return [at.x, at.y, atan2(at.x - door.x, at.y - door.y), _path(m, far, best)]
+	return []
 
 
 ## Back from square c to where it began, turned round, with only the corners left.

@@ -59,6 +59,7 @@ class Call:
 	var wait := 0.0                # s until they dare
 	var on := 0.0                  # s they have been on the phone, 0 = not yet
 
+var counting: Node = null          # src/crime/counting.gd
 var residents: Residents
 var players: Players
 var combat: Combat
@@ -322,6 +323,8 @@ func _look(g: Glance) -> void:
 # --------------------------------------------------------------------------------------------------------------- the police
 func _think_of_calling(l: Life, crime: Dictionary, _known: int) -> void:
 	var case := int(crime.case)
+	if Residents.heavy(l):             # not from up there
+		return
 	if int(_callers.get(case, 0)) >= CALLERS or _calls.any(func(c: Call) -> bool: return c.l == l):
 		return
 	if l.post >= 0 and String(crime.what) == "robbery":
@@ -461,7 +464,7 @@ func _notice(l: Life) -> void:
 		var how := Senses.detail(l.at, b.at(), _light(b.at()), Senses.air) * Senses.in_view(l.at, l.look, b.at())
 		if how < 0.3:
 			continue
-		if Residents.guards(l) and int((l.nook + [-1])[0]) >= 0:
+		if (Residents.guards(l) or Residents.heavy(l)) and int((l.nook + [-1])[0]) >= 0:
 			continue                   # on duty: src/crime/store_security.gd
 		var kind := "" if _at_the_range(b.at()) else _shows(b)
 		if kind == "hip":
@@ -689,6 +692,8 @@ func _on_say(peer: int, x: Variant) -> void:
 
 
 func _bribe(l: Life, b: Body, peer: int, name_: String, about: Array) -> void:
+	if counting != null and counting.bribed(l, peer):
+		return
 	var slot := l.one.slot
 	var bad := about.filter(func(r: Dictionary) -> bool: return float(Memory.deed(String(r.what)).grave) >= 1.0)
 	var cost := price(l, name_)

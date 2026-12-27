@@ -102,6 +102,7 @@ var jail: Node = null              # src/pop/jail.gd: the desk in the jail
 var ward: Node = null              # src/pop/ward.gd: the desk in a hospital
 var inn: Node = null               # src/economy/inn.gd: rooms for the night
 var cards: Node = null             # src/economy/cards.gd: money that lies on a card table
+var counting: Node = null          # src/crime/counting.gd: who minds the money over a bar
 var washers: Node = null           # src/economy/washers.gd: the machines in a laundry
 var firms: Node = null             # src/economy/firms.gd: whose shop it is
 var minds: Minds
@@ -1124,7 +1125,7 @@ func _staff_only(p: Place) -> void:
 			continue
 		var who: Life = null
 		for w: Life in residents.close.values():
-			if _staff(w, p) and w.mode == M.OUT and (w == guard or not armed or back) and minds.sees(w, b, p.told.has(peer)) > 0.12 and (who == null or w == guard):
+			if _staff(w, p) and not Residents.heavy(w) and w.mode == M.OUT and (w == guard or not armed or back) and minds.sees(w, b, p.told.has(peer)) > 0.12 and (who == null or w == guard):
 				who = w
 		if who == null:
 			continue
@@ -1212,6 +1213,9 @@ func sights(p: Place) -> Dictionary:
 	var g: Life = _guard(p)
 	if g != null:
 		out.guard = [g.at + Vector3.UP * 1.3, "A GUARD, ARMED"]
+	var heavy: Life = counting.watches[p.i].l if counting != null and counting.watches.has(p.i) else null
+	if heavy != null and Residents.heavy(heavy) and heavy.mode == M.OUT:
+		out.heavy = [heavy.at + Vector3.UP * 1.3, "SOMEBODY MINDS THE MONEY ON THE TOP FLOOR"]
 	return out
 
 

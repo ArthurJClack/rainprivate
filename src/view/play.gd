@@ -84,6 +84,7 @@ const JobHud := preload("res://src/ui/job_hud.gd")
 const Holdup := preload("res://src/crime/holdup.gd")
 const AtmView := preload("res://src/view/atm_view.gd")
 const StrongboxView := preload("res://src/view/strongbox_view.gd")
+const CountingView := preload("res://src/view/counting_view.gd")
 const InnView := preload("res://src/view/inn_view.gd")
 const CasesView := preload("res://src/view/cases_view.gd")
 const DyeView := preload("res://src/view/dye_view.gd")
@@ -253,6 +254,7 @@ var _hold_on := 0.0                # s the button to skip the ride is down
 var atms: AtmView = null
 var inn: Node = null               # hotel rooms
 var strongbox: Node = null         # little safes behind pictures
+var counting: Node = null          # who minds the money over a bar
 var cases: Node = null             # glass cases in shops
 var ward: Node = null              # hospitals
 var jail: Node = null
@@ -633,6 +635,11 @@ func _ready() -> void:
 		art.strongbox = strongbox
 		art.guns = guns
 		world.add_child(art)
+		if counting != null:
+			var heaps := CountingView.new()
+			heaps.world = world
+			heaps.counting = counting
+			world.add_child(heaps)
 	if dye != null:
 		var smoke := DyeView.new()
 		smoke.world = world

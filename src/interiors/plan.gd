@@ -21,6 +21,7 @@ extends RefCounted
 ##   back    [x, from z, to z] of the hall from the back room to the back door, for places that have one
 ##   models  [[id, which one of them, foot, turn, folder, scale], ...] drawn instead of the boxes with a sixth entry; colors: what a, b,
 ##           cloth and wood are in here (assets/furniture/, docs/systems/models.md)
+##   watch   who minds the money in a `watched` room: {at, face, way, head: which point of the way is the top of the stairs}
 ##   shelves [[x, y, z], ...] where customers reach for things, camera, guard: src/crime/store_security.gd
 ##
 ## Shops: an aisle along the front, from it one down every gap between the shelves and one behind the counter, which leads on
@@ -1447,6 +1448,12 @@ func _settle(suite: Suite, name_: String, low: Dictionary, names: Array, use: St
 			all.append([snappedf(p.x, 0.01), lift, snappedf(p.y, 0.01)])
 		return {"at": [snappedf(float(s[0]) * _m, 0.01), snappedf(float(s[1]), 0.01)], "face": _face(s[2]), "way": all}
 	_out.staff.append_array(suite.seats.map(place))
+	if not suite.post.is_empty() and not low.has("watch"):       # who minds the money, and where they look down the stairs now and then
+		var post: Dictionary = place.call([0.0, 0.0, "b", suite.post[3]])
+		post.at = [snappedf(suite.post[0], 0.01), snappedf(lift, 0.001), snappedf(suite.post[1], 0.01)]
+		post.face = snappedf(suite.post[2], 0.001)
+		post.head = to.size() - 1
+		low.watch = post
 	for g: Array in suite.games:
 		_out.tables.append({"at": [snappedf(float(g[0]) * _m, 0.01), snappedf(float(g[1]), 0.01)], "sits": (g[2] as Array).map(place)})
 	_out.browse.clear()                    # customers stay at the front
