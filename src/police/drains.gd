@@ -115,6 +115,25 @@ static func search(o: RefCounted, c: Book.Case, at: Vector3, first: bool, far: f
 	return Vector3(float(r.x) + (1.1 if at.x > float(r.x) else -1.1), float(r.y), z)
 
 
+## Past a bed down there: they ask whoever lives in it, once. The hole they are sent to, INF = they know nothing.
+static func asks(police: Object, c: Book.Case, at: Vector3) -> Vector3:
+	if police.camps == null:
+		return Vector3.INF
+	var i: int = police.sewers.at(at)
+	if i < 0 or c.asked.has("bed %d" % i):
+		return Vector3.INF
+	var x: Array = police.camps.sent_off(at, c.suspects.keys())
+	if x.is_empty():
+		return Vector3.INF
+	c.asked["bed %d" % i] = true
+	var to: Vector3 = x[1]
+	if to != Vector3.INF:
+		c.hole = []
+		c.last = to
+		c.vel = Vector3.ZERO
+	return to
+
+
 ## The next cover up or down the street from there, the way they ran if anybody saw which.
 static func _other(r: Dictionary, z: float, way: float) -> int:
 	var from := Sewers.near(r, z)

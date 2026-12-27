@@ -489,8 +489,9 @@ static func _chamber(m: Merge, r: Dictionary, s: Array, a: float, end: float, di
 		for y: float in [0.3, 1.2, 2.05]:
 			_iron(m, Vector3(0.05, 0.06, 3.8), Vector3(side * 3.7, y, z), IRON)
 	_lamp(m, Vector3(0.0, Sewers.HIGH - 0.12, z), true)
-	if dice.randf() < 0.3:
-		_camp(m, 1.0 if dice.randf() < 0.5 else -1.0, z, dice)
+	var bed := Sewers.camp(r, (r.stops as Array).find(s))
+	if bed != 0:
+		_camp(m, bed, z, dice)
 	# Things that got stuck here.
 	for i in dice.randi_range(3, 7):
 		var side := 1.0 if dice.randf() < 0.5 else -1.0
@@ -500,7 +501,7 @@ static func _chamber(m: Merge, r: Dictionary, s: Array, a: float, end: float, di
 		m.box(&"stone", P, size, Transform3D(Basis.from_euler(Vector3(0, dice.randf() * TAU, dice.randf_range(-0.2, 0.2))), at + Vector3.UP * size.y * 0.5), c, Vector2(4.0, 1.0))
 
 
-## Somebody sleeps here now and then.
+## Somebody lives here (src/world/stands.gd): a bed, a crate with a stove and a pot, a bucket to sit on, what they have in a cart, a line with washing.
 static func _camp(m: Merge, side: float, z: float, dice: RandomNumberGenerator) -> void:
 	var put := func(size: Vector3, at: Vector3, yaw: float, c: Color) -> void:
 		m.box(&"stone", P, size, Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x * side, at.y + 0.04, z + at.z)), c, Vector2(4.0, 1.0))
@@ -510,8 +511,46 @@ static func _camp(m: Merge, side: float, z: float, dice: RandomNumberGenerator) 
 	put.call(Vector3(0.5, 0.11, 0.3), Vector3(3.1, 0.2, 0.08), -0.1, Color(0.34, 0.32, 0.28))
 	put.call(Vector3(0.36, 0.3, 0.36), Vector3(3.3, 0.15, -0.65), 0.3, Color(0.22, 0.15, 0.08))
 	put.call(Vector3(0.05, 0.12, 0.05), Vector3(3.33, 0.36, -0.7), 0.0, Color(0.5, 0.47, 0.38))
+	_drum(m, Vector3(2.62 * side, 0.05, z - 0.55), 0.13, 0.155, 0.36, Color(0.32, 0.13, 0.05))      # the bucket, upside down is how one sits best
+	put.call(Vector3(0.42, 0.30, 0.34), Vector3(2.02, 0.15, -1.12), 0.1, Color(0.24, 0.17, 0.09))      # crate, stove, pot
+	_drum(m, Vector3(2.02 * side, 0.34, z - 1.12), 0.12, 0.12, 0.05, Color(0.06, 0.07, 0.07))
+	_drum(m, Vector3(2.02 * side, 0.41, z - 1.12), 0.115, 0.115, 0.14, Color(0.30, 0.31, 0.32))
+	_drum(m, Vector3(2.02 * side, 0.55, z - 1.12), 0.125, 0.10, 0.018, Color(0.22, 0.23, 0.24))
+	_drum(m, Vector3(2.02 * side, 0.568, z - 1.12), 0.018, 0.022, 0.025, Color(0.03, 0.03, 0.03))
+	for q: float in [-1.0, 1.0]:
+		put.call(Vector3(0.05, 0.012, 0.06), Vector3(2.02 + q * 0.13, 0.45, -1.12), 0.0, Color(0.05, 0.05, 0.05))
+	var cart := Vector3(3.05, 0.0, -1.5)
+	for i in 7:
+		put.call(Vector3(0.012, 0.34, 0.012), cart + Vector3(-0.42 + i * 0.14, 0.66, 0.24), 0.0, Color(0.42, 0.43, 0.44))
+		put.call(Vector3(0.012, 0.34, 0.012), cart + Vector3(-0.42 + i * 0.14, 0.66, -0.24), 0.0, Color(0.42, 0.43, 0.44))
+	for y: float in [0.49, 0.83]:
+		for q: float in [-0.24, 0.24]:
+			put.call(Vector3(0.86, 0.018, 0.018), cart + Vector3(0, y, q), 0.0, Color(0.42, 0.43, 0.44))
+		for q: float in [-0.42, 0.42]:
+			put.call(Vector3(0.018, 0.018, 0.5), cart + Vector3(q, y, 0), 0.0, Color(0.42, 0.43, 0.44))
+	for q: Vector2 in [Vector2(-0.34, -0.2), Vector2(0.34, -0.2), Vector2(-0.34, 0.2), Vector2(0.34, 0.2)]:
+		put.call(Vector3(0.02, 0.4, 0.02), cart + Vector3(q.x, 0.28, q.y), 0.0, Color(0.36, 0.37, 0.38))
+		put.call(Vector3(0.1, 0.1, 0.03), cart + Vector3(q.x, 0.05, q.y), 0.0, Color(0.03, 0.03, 0.03))
+	put.call(Vector3(0.62, 0.36, 0.4), cart + Vector3(0.05, 0.70, 0), 0.12, Color(0.04, 0.05, 0.05))      # full of bags
+	put.call(Vector3(0.34, 0.26, 0.3), cart + Vector3(-0.2, 0.95, 0.04), -0.3, Color(0.10, 0.16, 0.22))
+	put.call(Vector3(1.9, 0.008, 0.008), Vector3(2.7, 1.86, 1.72), 0.0, Color(0.5, 0.48, 0.42))      # washing
+	for i in 4:
+		put.call(Vector3(0.30 - 0.05 * (i % 2), 0.46 - 0.12 * (i % 3), 0.012), Vector3(2.0 + i * 0.44, 1.63 + 0.06 * (i % 3), 1.72), 0.0, [Color(0.30, 0.30, 0.28), Color(0.10, 0.14, 0.22), Color(0.26, 0.07, 0.05), Color(0.16, 0.18, 0.12)][i])
 	for i in 4:
 		put.call(Vector3(0.066, 0.11, 0.066), Vector3(dice.randf_range(2.3, 3.4), 0.055, dice.randf_range(-1.5, -0.95)), dice.randf(), [Color(0.35, 0.35, 0.36), Color(0.3, 0.05, 0.04), Color(0.06, 0.16, 0.1)][dice.randi() % 3])
+
+
+## Something round that stands there: at = its foot, r0 there and r1 on top.
+static func _drum(m: Merge, at: Vector3, r0: float, r1: float, high: float, c: Color) -> void:
+	const N := 12
+	var info := Vector2(4.0, 1.0)
+	var none: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
+	for i in N:
+		var a := Vector3(cos(TAU * i / N), 0, sin(TAU * i / N))
+		var b := Vector3(cos(TAU * (i + 1) / N), 0, sin(TAU * (i + 1) / N))
+		var up := Vector3.UP * high
+		m.quad(&"stone", P, [at + a * r0, at + a * r1 + up, at + b * r1 + up, at + b * r0], none, c, info)
+		m.quad(&"stone", P, [at + up, at + b * r1 + up, at + a * r1 + up, at + up], none, c * 0.85, info)
 
 
 static func _iron(m: Merge, size: Vector3, at: Vector3, c: Color) -> void:

@@ -94,6 +94,8 @@ func _go() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
 		print("  ", s, " ", me.at())
+	if want.is_empty() or want.has("sewer_bed"):
+		await _bed(me, cam)
 	if want.is_empty() or want.has("sewer_cops"):
 		await _cops(me, cmd, r, cam)
 	get_tree().quit()
@@ -145,3 +147,29 @@ func _until(f: Callable, s: float) -> void:
 	await _frames(5)
 	while not f.call() and Time.get_ticks_msec() < end:
 		await get_tree().process_frame
+
+
+## Somebody at home, at night.
+func _bed(me: Body, cam: Camera3D) -> void:
+	get_viewport().disable_3d = true
+	Sewers.hold = 0.3
+	var s: Object = play.stands.all.filter(func(x: Object) -> bool: return x.row.has("below"))[0]
+	me.put(s.at + Vector3(40.0, 4.0, 200.0 if s.at.z < 0.0 else -200.0))
+	play.weather.hold(22.0)
+	Clock.game_s = floorf(Clock.game_s / Days.DAY) * Days.DAY + 22.0 * Days.H
+	await _until(func() -> bool: return s.who != 0, 30.0)
+	me.put(s.at + s.out() * 1.6 + Vector3(0, 0.1, 9.0))
+	await _until(func() -> bool: return Streamer.idle(), 20.0)
+	for i in 3:
+		var eye: Vector3 = s.at + s.out() * [2.7, 2.2, 0.9][i] + Vector3(0, [1.55, 1.3, 1.7][i], [1.5, -1.3, 0.2][i])
+		var to: Vector3 = s.at + Vector3(0, [0.6, 0.6, 0.3][i], [0.1, 0.4, 0.9][i]) - s.out() * [0.0, 0.2, 0.6][i]
+		cam.global_position = play.world.from_world(eye.x, eye.y, eye.z)
+		cam.look_at(play.world.from_world(to.x, to.y, to.z))
+		cam.fov = 75.0
+		cam.make_current()
+		await _frames(70 if i == 0 else 10)
+		get_viewport().disable_3d = false
+		await _frames(16)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/shots/sewer_bed%d.png" % i)
+		print("  sewer_bed%d %d" % [i, s.who])

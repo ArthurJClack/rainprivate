@@ -180,6 +180,13 @@ static func burns(r: Dictionary, k: int) -> bool:
 	return posmod(hash([int(float(r.x) * 10.0), k]), 10) < 6
 
 
+## Does somebody have a bed in this chamber? In which of its arms: -1 or 1, 0 = no. Every machine says the same.
+static func camp(r: Dictionary, k: int) -> int:
+	var h := hash([int(float(r.x) * 10.0), k, "camp"])
+	var side := 1 if h / 16 % 2 == 0 else -1
+	return side if h % 16 < 3 or k == (r.stops as Array).size() / 2 else 0
+
+
 ## The chamber closest to a point: its number in `stops`.
 static func stop(r: Dictionary, z: float) -> int:
 	var best := 0

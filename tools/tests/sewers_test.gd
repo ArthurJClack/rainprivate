@@ -1,10 +1,12 @@
 extends "res://tools/tests/store_test.gd"
 ## The storm drains (src/world/sewers.gd) on the waterfront: they fit under the streets, one gets down a manhole and out of another,
 ## the police above lose sight of one, a loose brick keeps things, a friend sees one go, and it costs next to nothing.
-## `-- only <part ...>`: fit down walk out hide brick rain cops unseen guest. `-- only city` alone: every drain of the big map.
+## `-- only <part ...>`: fit down walk out hide brick rain cops unseen bed lies guest. `-- only city` alone: every drain of the big map.
 
 const Sewers := preload("res://src/world/sewers.gd")
 const Police := preload("res://src/police/police.gd")
+const Stands := preload("res://src/world/stands.gd")
+const Players := preload("res://src/actors/players.gd")
 const Spots := preload("res://src/actors/spots.gd")
 
 var sewers: Sewers
@@ -28,7 +30,7 @@ func _parts() -> Array:
 	one = sewers.list[0] if not sewers.list.is_empty() else {}
 	if _map() == "halloway":
 		return [["city", _city]]
-	return [["fit", _fit], ["down", _down], ["walk", _walk_it], ["out", _out], ["hide", _hide], ["brick", _brick], ["rain", _rain], ["cops", _cops], ["unseen", _unseen], ["guest", _guest_sees]]
+	return [["fit", _fit], ["down", _down], ["walk", _walk_it], ["out", _out], ["hide", _hide], ["brick", _brick], ["rain", _rain], ["cops", _cops], ["unseen", _unseen], ["bed", _bed], ["lies", _lies], ["guest", _guest_sees]]
 
 
 ## In the third one, `z` m along from the manhole, on the walkway of its ladder.
@@ -67,7 +69,7 @@ func _go_to(to: Vector3, s: float = 12.0) -> float:
 ## Onto the street beside a manhole, there when the ground is.
 func _above(k: int) -> void:
 	me.put(Vector3(float(one.x) + float(one.lids[k][1]) * 1.1, float(one.street) + 0.3, float(one.lids[k][0])))
-	await _until(func() -> bool: return Streamer.running() and me.mode == Body.Mode.GROUND, 14.0)
+	await _until(func() -> bool: return Streamer.running() and play.players._stands(me) and me.mode == Body.Mode.GROUND, 14.0)
 	await _wait(0.8)
 
 
@@ -221,6 +223,7 @@ func _brick() -> void:
 	var found := 0
 	for k in (one.lids as Array).size():
 		me.put(_spot(k, 0.0))
+		await _until(func() -> bool: return play.players._stands(me), 14.0)
 		await _until(func() -> bool: return play.stashes.spots.values().any(func(s: Object) -> bool: return String(s.key).begins_with("d_") and s.at.distance_to(me.at()) < 25.0), 1.5)
 		for s: Object in play.stashes.spots.values():
 			if not String(s.key).begins_with("d_") or s.at.distance_to(me.at()) > 25.0:
@@ -243,6 +246,7 @@ func _rain() -> void:
 	Sewers.hold = 1.0
 	check(dry < 0.1 and Sewers.depth() > Sewers.LOW, "from %.2f to %.2f m of water" % [dry, Sewers.depth()])
 	me.put(Vector3(float(one.x), float(one.y) + 0.1, float(one.lids[2][0])))
+	await _until(func() -> bool: return play.players._stands(me), 14.0)
 	await _wait(0.6)
 	check(me.mode == Body.Mode.GROUND, "one still stands in it")
 	var z := me.at().z
@@ -366,8 +370,104 @@ func _unseen() -> void:
 	_send_home(u)
 
 
+## The beds, and somebody in the one we look at, at night. They come while nobody is around.
+func _home() -> Stands.Stand:
+	var all: Array = play.stands.all.filter(func(s: Stands.Stand) -> bool: return s.row.has("below"))
+	var s: Stands.Stand = all[0]
+	if s.who == 0:
+		me.put(s.at + Vector3(40.0, 4.0, 200.0 if s.at.z < 0.0 else -200.0))
+		play.weather.hold(22.0)
+		Clock.game_s = floorf(Clock.game_s / Days.DAY) * Days.DAY + 22.0 * Days.H
+		await _until(func() -> bool: return s.who != 0, 30.0)
+	return s
+
+
+func _bed() -> void:
+	Sewers.hold = 0.3
+	var s := await _home()
+	check(s.who != 0, "somebody comes to their bed at night")
+	if s.who == 0:
+		return
+	var l: Object = s.life
+	check(l.pose == 1 and sewers.at(l.at) == 0 and l.one.work < 0, "%s sits on a bucket down there" % l.one.name)
+	var lines: Array = []
+	var hears := func(id: int, text: String, _t: float) -> void: lines.append([id, text])
+	play.minds.said.connect(hears)
+	me.put(s.front() + Vector3.UP * 0.05)
+	await _until(func() -> bool: return Streamer.running() and play.players._stands(me), 14.0)
+	await _wait(2.5)
+	check(lines.size() == 1 and lines[0][0] == s.who, "a word for whoever comes by: %s" % [lines])
+	cmd.yaw = s.yaw
+	cmd.aim_yaw = s.yaw
+	play.controls.yaw = s.yaw
+	Wallet.change(1, 50 - Wallet.has(1), &"test")
+	var w: RefCounted = play.combat.wounds[Players.id_of(1)]
+	w.health = 40.0
+	w.worst = 50.0
+	play._converse(me)
+	check(play._stand == s, "the button is for the soup")
+	lines.clear()
+	play.stands.buy(s)
+	await _wait(5.0)
+	check(Wallet.has(1) == 45 and w.worst > 50.0, "$5, and one feels better (%.0f)" % w.worst)
+	check(lines.size() == 2 and String(lines[1][1]).contains("feet"), "and they know of a loose brick: %s" % [lines])
+	# A fright: they stay where they are.
+	var at: Vector3 = l.at
+	l.fright = me.at()
+	play.residents._flee(l)
+	await _wait(1.0)
+	check(l.gesture == Residents.COWER and l.at.distance_to(at) < 0.05, "nowhere to run")
+	await _wait(6.5)
+	check(s.who == l.one.id and l.gesture != Residents.COWER, "and it passes")
+	# Knocked about, and back to the bucket.
+	play.residents.flesh(l.one.id, me.at())
+	await _wait(0.5)
+	play.residents._calm(l.one.id, at + Vector3(-1.6, 0, 1.0))
+	await _until(func() -> bool: return s.who == l.one.id and l.mode == Residents.M.OUT, 8.0)
+	check(s.who == l.one.id and l.at.distance_to(at) < 0.4, "back to their bed, not through the wall")
+	Clock.game_s = floorf(Clock.game_s / Days.DAY) * Days.DAY + 32.95 * Days.H
+	await _wait(3.0)
+	Clock.game_s += 0.2 * Days.H
+	await _wait(1.0)
+	check(s.who != 0, "nobody leaves while we look")
+	me.put(s.at + Vector3(40.0, 4.0, 200.0 if s.at.z < 0.0 else -200.0))
+	Clock.game_s += 0.5 * Days.H
+	await _until(func() -> bool: return s.who == 0, 20.0)
+	check(s.who == 0, "in the morning they are gone")
+	play.minds.said.disconnect(hears)
+	Sewers.hold = NAN
+
+
+## An officer comes past the bed. We bought soup there: they are sent the wrong way.
+func _lies() -> void:
+	Sewers.hold = 0.3
+	var s := await _home()
+	check(s.who != 0, "somebody is home")
+	if s.who == 0:
+		return
+	var id := Players.id_of(1)
+	s.paid.clear()
+	var c := Police.Case.new()
+	c.suspects[id] = true
+	c.last = s.at
+	c.hole = [0, 3, true]
+	var by := s.at + Vector3(-1.5, 0, 3.0)
+	check(Police.Drains.asks(play.police, c, by + Vector3(0, 0, 12.0)) == Vector3.INF and c.asked.is_empty(), "not from down the tunnel")
+	check(Police.Drains.asks(play.police, c, by) == Vector3.INF and c.hole.size() == 3 and c.asked.size() == 1, "a stranger: they know nothing")
+	c.asked.clear()
+	s.paid[id] = Clock.tick_count
+	var to: Vector3 = Police.Drains.asks(play.police, c, by)
+	check(to != Vector3.INF and absf(to.z - s.at.z) > 100.0 and c.hole.is_empty() and c.last == to, "for us they lie: %.0f m that way" % absf(to.z - s.at.z))
+	c.asked.clear()
+	s.paid[id] = Clock.tick_count - 700 * Clock.TICK_HZ
+	check(Police.Drains.asks(play.police, c, by) == Vector3.INF, "for so long")
+	Sewers.hold = NAN
+
+
 ## A friend goes down the same hole and along; both agree on where they are.
 func _guest_sees() -> void:
+	Sewers.hold = 0.3
+	var bed := await _home()
 	await _above(2)
 	check(Game.host() == OK, "the district can be hosted")
 	if FileAccess.file_exists(OUT):
@@ -392,6 +492,7 @@ func _guest_sees() -> void:
 		check(false, "the guest reports back")
 		return
 	note("guest: %s" % JSON.stringify(x))
+	check(bed.who != 0 and String(x.who) == str(bed.who) and bool(x.sees), "a friend sees the same person by the same bed")
 	check(down[0] and bool(x.down), "a friend climbs down, for both")
 	check(Vector3(x.at[0], x.at[1], x.at[2]).distance_to(b.at()) < 1.0 and float(x.went) > 8.0, "and walks along: %.1f m, %.2f m apart" % [x.went, Vector3(x.at[0], x.at[1], x.at[2]).distance_to(b.at())])
 
@@ -418,6 +519,9 @@ func _guest() -> void:
 	await _go_to(_spot(2, -12.0), 12.0)
 	await _wait(1.5)
 	x.went = from.distance_to(me.at())
+	var bed: Stands.Stand = play.stands.all.filter(func(s: Stands.Stand) -> bool: return s.row.has("below"))[0]
+	x.who = str(bed.who)
+	x.sees = play.people.crowd.everyone.has(bed.who)
 	x.at = [me.at().x, me.at().y, me.at().z]
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string(JSON.stringify(x))

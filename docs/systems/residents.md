@@ -61,4 +61,5 @@ the traffic is still its own. More people on the street who don't live here come
 - **What**: E buys. `heals` gives health back past what resting would (`Wounds.eat`), `wakes` is time in which running doesn't tire
   (`Body.awake`). E tips a musician, held it takes what is in the case (deed `tip_theft`). Passers-by buy, stop and listen, and throw something in.
 - **Another kind** is a row in `kinds`: with a `prop` it is a cart, with `plays` and `gesture` (MORE + n in `src/view/person.gd`) a musician.
+- A kind with `below` belongs to a bed in a storm drain ([sewers.md](sewers.md)), not to a sidewalk.
 - The music comes from `tools/radio/street.py`. Everybody hears the same bar: where it is follows from `Clock.play_s`.

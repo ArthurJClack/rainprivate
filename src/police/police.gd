@@ -102,6 +102,7 @@ var identity: Node = null         # src/identity/identity.gd: who they think som
 var life: Node = null              # src/vehicles/life/life.gd
 var loads: Node = null             # what is in people's cars: src/smuggling/loads.gd
 var units: Array[Unit] = []
+var camps: Node = null             # src/world/stands.gd: who lives down there
 var sewers: Sewers = null
 var stops := Stops.new()
 var pursuit := Pursuit.new()
@@ -1587,6 +1588,12 @@ func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
 	var below := Drains.search(o, c, at, o.seat == 0 or u.crew[0].dead or u.crew[0].body == null, u.force.book.by_level("search", c.level), dice)
 	o.below = below != Vector3.INF
 	if o.below:
+		var told := Drains.asks(self, c, at)
+		if told != Vector3.INF:        # up there, they say
+			o.below = false
+			o.job = Officer.Job.FOLLOW
+			o.goal = told
+			return
 		if o.goal != Vector3.INF and o.goal.distance_to(below) < 0.5:
 			o.wait = 3.0                   # beside the cover: they stay
 		o.job = Officer.Job.FOLLOW
