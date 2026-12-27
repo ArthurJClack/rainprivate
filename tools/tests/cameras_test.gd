@@ -50,6 +50,8 @@ func _go() -> void:
 	play.players.read_input = func() -> Cmd: return cmd
 	me = play.players.mine()
 	police.heard.connect(func(_who: String, text: String) -> void: heard.append(text))
+	Clock.tick.disconnect(play.tempers._tick)      # nobody who saw us hit somebody comes over and hits us while we work
+	Events.crime_seen.disconnect(play.tempers._seen)
 	for p: Array in [["places", _places], ["cloud", _cloud], ["file", _file], ["shop", _shop], ["loop", _loop], ["reader", _reader], ["fast", _fast], ["blank", _blank], ["post", _post], ["inside", _inside]]:
 		if parts.is_empty() or parts.has(p[0]):
 			await _calm()
