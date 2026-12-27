@@ -67,7 +67,7 @@ static func mesh(g: Grid, i0: int, j0: int, steps: int, lod: int, skirt: bool = 
 	return out
 
 
-## The average color of the surface samples that touch a grid sample. Alpha says how much of it is grassy.
+## The average color of the surface samples that touch a grid sample. Alpha: 1 for grass, 0.6 for forest floor, STONY for gravel.
 ## Road surfaces count as the dirt beside them: the road mesh covers the rest.
 static func _color(g: Grid, gi: int, gj: int) -> Color:
 	var sum := Color(0, 0, 0, 0)
@@ -89,6 +89,7 @@ static func _made_of(g: Grid, gi: int, gj: int) -> Vector4:
 	return sum
 
 
+const STONY := 0.3                 # src/render/ground.gdshader knows it too
 static var _tint: Array = []
 static var _kind := PackedInt32Array()     # surface row -> 0 grass, 1 forest floor, 2 sand, 3 rock, 4 anything else
 
@@ -109,7 +110,7 @@ static func prepare() -> void:
 			c = Color(0.30, 0.33, 0.19)      # the meadow grass of a wet coast, not a lawn
 		elif id == "sand":
 			c = Color(0.52, 0.48, 0.41)      # gray Pacific beach sand
-		out.append([c.srgb_to_linear(), 1.0 if id == "grass" else (0.6 if id == "forest_floor" else 0.0)])
+		out.append([c.srgb_to_linear(), 1.0 if id == "grass" else (0.6 if id == "forest_floor" else (STONY if id.begins_with("gravel") else 0.0))])
 	_tint = out
 	var kinds := PackedInt32Array()
 	for i in Surfaces.rows().size():

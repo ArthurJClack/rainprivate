@@ -92,6 +92,9 @@ func _same() -> void:
 	me.put(HILL)
 	await _when(func() -> bool: return _field() != Vector3.INF, 20.0)
 	var eye := _field()
+	await _when(func() -> bool: return Streamer.idle(), 20.0)
+	await _wait(1.0)
+	_fill(eye + Vector3(900.0, 0.0, 0.0))      # what grew while its ground was still coming stands a little differently at the seams
 	_fill(eye + Vector3.UP * 1.7)
 	var before := _all()
 	_fill(eye + Vector3(900.0, 0.0, 0.0))

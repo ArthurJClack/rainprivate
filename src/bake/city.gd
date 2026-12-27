@@ -7,6 +7,8 @@ extends "res://src/bake/waterfront.gd"
 ## few hills. Water is dug out last.
 
 const Shoreline := preload("res://src/bake/shoreline.gd")
+const Forecourt := preload("res://src/bake/forecourt.gd")
+const Landings := preload("res://src/bake/landings.gd")
 const Buildings := preload("res://src/bake/buildings.gd")
 const Homes := preload("res://src/bake/homes.gd")
 const Yards := ["parking", "gas", "charge", "wash", "impound"]
@@ -25,6 +27,8 @@ const CROPS := {"tulips": ["c22f3a", "e0b32e", "b0489a", "e8e2d4"], "berries": [
 
 var c: Dictionary                  # halloway.json
 var _quays: Array = []              # the landings of its ferries
+var _courts: Array = []              # [district, Rect2, block]: paving between a street and what stands far back from it
+var _yards: Array[Landings] = []    # and what lies behind each
 var parts: Array[Dictionary] = []  # {d, knots, nodes: Vector2i -> node, rect, id, made: built here}
 var _spots: Dictionary = {}        # what stands about, by HASH square
 var _road: Dictionary = {}         # RASTER squares with a road on them, or right beside one
@@ -34,6 +38,7 @@ var _ends: Dictionary = {}         # freeway -> {in: node, out: node} at its fir
 var _none := Rect2()
 
 
+const FORECOURTS := ["campus", "northgate"]      # the viaduct takes that room in the others
 const PIER_HALF := 7.6                # m, half as wide as the pier of a car ferry
 const BANK := 14.0                   # m the ground takes from beside a launch ramp to what it was
 
@@ -64,6 +69,13 @@ func _make(name: String) -> MapSource:
 	_quay_wall(-240.0, -3300.0, -712.0)
 	_quay_wall(-240.0, 712.0, 1470.0)
 	_quay_wall(float(c.port.x), 1612.0, 2420.0)
+	for l in _yards:
+		l.dress(self)
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Forecourt.PATH))
+	for f: Array in _courts:
+		_use(f[0])
+		Forecourt.dress(self, rows[f[0].id], f[1], f[2])
+	_use(parts[0])
 	_sheet()
 	return s
 
@@ -144,7 +156,7 @@ func _land() -> void:
 	for row: PackedFloat32Array in lattice:
 		_field.append_array(row)
 	var ids := {}
-	for id: String in ["concrete", "grass", "forest_floor", "sand", "mud", "dirt"]:
+	for id: String in ["concrete", "grass", "forest_floor", "sand", "mud", "dirt", "gravel_hard"]:
 		ids[id] = Surfaces.index(id)
 	_ferry_ends()                      # known before several threads ask
 	var rows := _rows(s.nz, func(j: int) -> Array: return _land_row(s.z0 + j * CELL, bumps, ids))
@@ -252,6 +264,7 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 	var fields: Array = (c.farms as Array).filter(func(f: Dictionary) -> bool: return z > float(f.rect[1]) and z < float(f.rect[3]))
 	var ramps_: Array = (c.launches as Array).filter(func(p: Dictionary) -> bool: return absf(z - float(p.z)) < float(p.half) + BANK + 2.0)
 	var piers: Array = _ferry_ends().filter(func(e: Dictionary) -> bool: return absf(z - float(e.z)) < PIER_HALF + BANK + 2.0)
+	var yards: Array[Landings] = _yards.filter(func(l: Landings) -> bool: return absf(z - l.shore.y) < 60.0)
 	var first: Dictionary = parts[0]
 	for i in s.nx:
 		var x := s.x0 + i * CELL
@@ -302,6 +315,12 @@ func _land_row(z: float, bumps: FastNoiseLite, ids: Dictionary) -> Array:
 			if at != y:
 				y = at
 				id = ids.dirt if absf(z - float(p.z)) < float(p.half) + 2.5 and y > 0.4 else id
+		for l in yards:
+			if absf(x - l.shore.x) < 80.0:
+				var made := l.ground(x, z, y)
+				y = made[0]
+				if made[1] != "":
+					id = ids[made[1]]
 		for e: Dictionary in piers:        # the ground stays under the pier of a ferry
 			var way := signf(float(e.hinge) - float(e.shore))
 			var out := (x - float(e.shore)) * way
@@ -332,12 +351,16 @@ func _launches() -> Array:
 ## Every landing there is, with the z of the street it lies at the end of.
 func _ferry_ends() -> Array:
 	if _quays.is_empty():
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Landings.PATH))
 		for f: Dictionary in c.get("crossings", []):
 			for e: Dictionary in f.ends:
-				var st: Array = _part(String(e.from[0])).d.streets
+				var of: Dictionary = _part(String(e.from[0])).d
+				var st: Array = of.streets
+				var road: Dictionary = of.avenues[int(e.from[1])]
 				var j := int(e.from[2])
 				e.z = float(st[j if j >= 0 else st.size() + j].z)
 				_quays.append(e)
+				_yards.append(Landings.new(rows, e, float(road.x), float(road.y)))
 	return _quays
 
 
@@ -1049,6 +1072,8 @@ func _blocks(p: Dictionary) -> void:
 			elif col.has("back"):
 				for k in range(n, s.pads.size()):
 					s.pads[k].mat = "tarmac"
+			if col.has("x0") and x0 + 20.0 < float(col.x0) and p.id in FORECOURTS:
+				_courts.append([p, Rect2(x0, z0, float(col.x0) - x0, z1 - z0), id])
 			_side(col, "w", id, Vector2i(i, j), float(col.get("x0", x0)), alley - half - 0.8, z0, z1, true)
 			_side(col, "e", id, Vector2i(i, j), alley + half + 0.8, x1, z0, z1, true)
 
@@ -1128,8 +1153,15 @@ func _car_park(r: Rect2, full: float) -> void:
 	var turn := 1.0
 	while x < r.end.x - 7.0:
 		var z := r.position.y + 7.0
+		var i := 0
 		while z < r.end.y - 6.0:
 			var y := street_y(x) + LIFT
+			i += 1
+			if i % 12 == 6:            # a tree, and shade for the ones beside it
+				Forecourt.grass(self, x - 2.3, x + 2.3, z - 1.1, z + 1.1)
+				s.street_trees.append([x + dice.randf_range(-0.8, 0.8), y + Forecourt.CURB, z, dice.randf_range(0.5, 0.75), true])
+				z += 2.9
+				continue
 			_box("glow", Vector3(4.8, 0.02, 0.1), Vector3(x, y + 0.012, z - 1.45), Color(0.4, 0.4, 0.38), Basis(Vector3.BACK, atan2(street_y(x + 2.0) - street_y(x - 2.0), 4.0)), Merge.Class.PROPS)
 			if dice.randf() < full:
 				s.places.parking.append({"x": x, "y": y, "z": z, "yaw": PI * 0.5 * turn})
@@ -1639,6 +1671,8 @@ func _tree(x: float, z: float, r: RandomNumberGenerator) -> void:
 	var size := r.randf_range(0.7, 1.45)
 	var kind := int(r.randf() < 0.22)
 	if _road_at(x, z) != 0 or _road_at(x + 4.0, z) != 0 or _road_at(x - 4.0, z) != 0:
+		return
+	if _yards.any(func(l: Landings) -> bool: return l.covers(x, z)):
 		return
 	var y := s.height(x, z)
 	if y > 1.6:

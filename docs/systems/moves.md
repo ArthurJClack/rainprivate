@@ -14,6 +14,8 @@ What a body does with its hands, on top of the walking, vaulting and ladders of 
 - 26 parking lots have a fence and a gate to the alley (`src/bake/buildings.gd _fence()`). The button opens or kicks, running shoulders it, a bullet in
   the lock opens it, a car takes it off its hinges. The panels of the fence are props (`boards`, `sheets`) that cars knock down.
 - A gate is an angle, a speed and flags. The host decides, says so once, and everyone swings it from there. Only what isn't as it was baked is saved.
+- An open leaf in the way gives way: whoever walks against its face pushes it shut, or further round until something stands behind it
+  (`_pushed` in `doors.gd`). Two doors on a narrow landing used to block each other.
 
 **Pulling a driver out** (`src/pop/strays.gd`, seats in `src/vehicles/cars.gd`)
 - F at the driver's door of a car in traffic slower than 2.5 m/s. The door opens, it takes 0.95 s, and it stops if the car gets away (`way_t` below 0

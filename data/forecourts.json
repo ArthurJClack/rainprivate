@@ -1,0 +1,21 @@
+{
+	"_schema": "What lies between the street and the buildings of a district that stand far back from it (src/bake/forecourt.gd, for the first column if it has x0). Everything across is m from the sidewalk. gates = where one drives in, as a share of the block's length, gate = m wide. beds = [from, to, m from one tree to the next]: strips of grass along the whole block. rows = [m, 1 or -1]: cars side by side, nose west or east; every = after how many places a bed with a tree or a lamp comes, full = share of places somebody may have parked at. things = [[where along the block (0 to 1), [[prop of data/props.json, m from the sidewalk, m along, yaw in degrees (90 = looks at the street), m up], ...]], ...]. A bench can be sat on, a foodcart gets somebody who sells from it.",
+	"northgate": {
+		"gate": 9.0, "gates": [0.24, 0.76], "beds": [[0.8, 4.4, 10.0]], "rows": [[14.0, 1], [19.4, -1], [32.6, 1]], "every": 10, "full": 0.5,
+		"things": [
+			[0.5, [["billboard__small", 2.6, 0, 90, 0.12], ["bush", 2.4, -1.9, 0, 0.12], ["bush", 2.6, 1.9, 70, 0.12], ["boulder__small", 3.4, -3.0, 20, 0.12]]],
+			[0.36, [["cart_corral", 32.6, 0.2, 0, 0], ["shopping_cart", 29.2, 1.6, 30, 0], ["shopping_cart", 35.8, -4.4, 200, 0]]],
+			[0.64, [["bin", 6.0, 0, 90, 0], ["newsbox", 6.0, 1.2, 90, 0], ["newsbox", 6.0, 1.9, 90, 0], ["bike_rack", 6.2, -2.2, 0, 0]]],
+			[0.08, [["utility_box", 2.6, 0, 90, 0.12], ["bush__hedge", 2.4, 1.8, 0, 0.12], ["bush__hedge", 2.4, 2.9, 0, 0.12]]],
+			[0.92, [["shopping_cart__tipped", 24.6, 0, 110, 0], ["pallet", 25.8, -2.4, 20, 0]]]]},
+	"campus": {
+		"gate": 8.0, "gates": [0.12, 0.88], "beds": [[3.0, 17.0, 9.0]], "rows": [[29.5, 1], [34.9, -1]], "every": 8, "full": 0.55,
+		"things": [
+			[0.5, [["statue", 9.0, 0, 90, 0.12], ["bench", 6.0, -3.2, 90, 0.12], ["bench", 6.0, 3.2, 90, 0.12], ["bench", 12.0, -3.2, -90, 0.12], ["bench", 12.0, 3.2, -90, 0.12], ["planter__box", 9.0, -3.4, 0, 0.12], ["planter__box", 9.0, 3.4, 0, 0.12]]],
+			[0.27, [["picnic_table", 8.0, -3.0, 10, 0.12], ["picnic_table", 11.0, 2.6, 80, 0.12], ["chess_table", 5.4, 3.4, 0, 0.12], ["bin", 14.2, 0.0, -90, 0.12]]],
+			[0.73, [["picnic_table", 7.0, -2.4, -14, 0.12], ["picnic_table", 11.4, 1.4, 96, 0.12], ["bin", 14.2, -3.0, -90, 0.12], ["lawn_chair", 5.0, 4.0, 80, 0.12], ["lawn_chair", 5.2, 5.3, 100, 0.12]]],
+			[0.4, [["foodcart", 0.9, 0, -90, 0], ["sandwich_board", 0.8, 2.4, 90, 0], ["cafe_set", 4.6, 1.6, 20, 0.12], ["cafe_set", 4.8, -1.8, 60, 0.12], ["bin", 2.2, -2.2, 90, 0]]],
+			[0.62, [["bike_rack", 19.0, -1.2, 0, 0], ["bike_rack", 19.0, 0, 0, 0], ["bike_rack", 19.0, 1.2, 0, 0], ["wayfinding__map", 18.4, 3.6, -90, 0]]],
+			[0.04, [["flagpole", 9.0, 0, 90, 0.12], ["boulder", 11.4, 1.8, 20, 0.12], ["bush__rhododendron", 7.4, 1.6, 0, 0.12]]],
+			[0.96, [["boulder__big", 8.0, -0.6, 60, 0.12], ["boulder", 10.2, 0.4, 10, 0.12], ["bush__rhododendron", 12.0, -0.4, 30, 0.12]]]]}
+}

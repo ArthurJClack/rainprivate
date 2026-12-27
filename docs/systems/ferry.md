@@ -20,4 +20,6 @@ Valley 7th Street). One leaves each side about every 226 s, they pass each other
 - **Traffic** picks the ferry like any other street, unless its line is full. Cars wait at the bar, drive on in rows, are lashed, and
   drive on over there. A boat nobody looked at gets its cars when somebody comes near.
 - **Online** only the clock and the lashings travel, so everybody sees the boat and what stands on it in the same place.
-- A new line: a row in `crossings`. Both streets have to end at the water, about in line with each other.
+- **On the shore** behind each pier: a gravel lot, a food cart, a green with tables (`src/bake/landings.gd`, rows in `data/landings.json` by the
+  name of the landing, measured from where the road leaves the ground).
+- A new line: a row in `crossings`, and one in `data/landings.json` if its shore should not stay bare. Both streets have to end at the water, about in line with each other.

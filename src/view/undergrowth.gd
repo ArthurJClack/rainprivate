@@ -36,6 +36,7 @@ class Tile:
 	var at: Vector2i
 	var next := 0                  # the spot to look at
 	var missed := 0
+	var gaps := PackedInt32Array() # spots without ground so far: a square can lie half in a cell that comes later
 	var retry := 0                 # ms
 	var paved := PackedByteArray() # per spot: 1 where somebody put something over the earth
 	var grown: Dictionary = {}     # kind -> [Transform3D ...], world
@@ -137,6 +138,7 @@ func update(eye: Vector3) -> void:
 				t.from.clear()
 				t.next = 0
 				t.missed = 0
+				t.gaps.clear()
 				t.retry = now + AGAIN
 				late.append(t)
 			else:
@@ -144,12 +146,37 @@ func update(eye: Vector3) -> void:
 				_show(t, at)
 	late.append_array(_todo)
 	_todo = late
+	if _todo.is_empty():
+		_fill_gaps(space, eye.y, at, now)
 	var list := _feet(eye)
 	if list != _was:
 		_was = list
 		for k in kinds:
 			k.look.set_shader_parameter("feet", list)
 	Cost.end(&"undergrowth", t0)
+
+
+## One finished square after the other that had no ground in places: looks there again.
+func _fill_gaps(space: PhysicsDirectSpaceState3D, high: float, at: Vector2, now: int) -> void:
+	for t: Tile in tiles.values():
+		if t.gaps.is_empty() or t.next < SPOTS * SPOTS or t.retry > now:
+			continue
+		t.retry = now + AGAIN
+		var gaps := t.gaps
+		t.gaps = PackedInt32Array()
+		var done := t.next
+		for spot in gaps:
+			t.next = spot
+			_spot(space, t, high)
+		t.next = done
+		var more: Array = t.from.keys()
+		_trim(t)
+		for which: int in more:
+			if t.shown.has(which):
+				_clear(t, which)
+		if not more.is_empty():
+			_show(t, at)
+		return
 
 
 ## The nearest who stand or drive in it: local, w = m to each side.
@@ -265,6 +292,7 @@ func _spot(space: PhysicsDirectSpaceState3D, t: Tile, high: float) -> void:
 	var hit := space.intersect_ray(_ray)
 	if hit.is_empty():
 		t.missed += 1
+		t.gaps.append(t.next)
 		return
 	var col: Object = hit.collider
 	if not col.has_meta(&"grid"):
@@ -324,8 +352,10 @@ func _grow(t: Tile, which: int, at: Vector3, n: Vector3, gx: int, gz: int) -> vo
 func _trim(t: Tile) -> void:
 	for which: int in t.grown:
 		var list: Array = t.grown[which]
-		for i in list.size():
-			var on: int = t.from[which][i]
+		var spots: Array = t.from.get(which, [])
+		var first := list.size() - spots.size()      # the ones before came up earlier
+		for i in range(first, list.size()):
+			var on: int = spots[i - first]
 			if t.paved[on] == 1:
 				continue               # it came up in a crack
 			var away := Vector3.ZERO

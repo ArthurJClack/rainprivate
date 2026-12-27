@@ -56,7 +56,7 @@ static func key() -> String:
 	c.update(FileAccess.get_file_as_bytes(TABLE))
 	for id: String in rows():
 		for part: String in ["_c", "_n"]:
-			c.update(FileAccess.get_file_as_bytes(SOURCE + id + part + ".png"))
+			c.update(FileAccess.get_file_as_bytes(SOURCE + String(rows()[id].get("of", id)) + part + ".png"))
 	_key = c.finish().hex_encode().left(16)
 	return _key
 
@@ -76,7 +76,7 @@ static func pack() -> int:
 		for id: String in list[s]:
 			for part: String in ["color", "normal"]:
 				var img := Image.new()
-				var err := img.load_png_from_buffer(FileAccess.get_file_as_bytes(SOURCE + id + ("_c" if part == "color" else "_n") + ".png"))
+				var err := img.load_png_from_buffer(FileAccess.get_file_as_bytes(SOURCE + String(rows()[id].get("of", id)) + ("_c" if part == "color" else "_n") + ".png"))
 				if err != OK:
 					push_error("materials: %s has no usable %s map" % [id, part])
 					return err

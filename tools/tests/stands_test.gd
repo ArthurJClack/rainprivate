@@ -115,6 +115,8 @@ func _places(map: String) -> void:
 		if s.row.has("below"):
 			continue
 		note("  %s at %s, yaw %.2f, %.2f m from where people walk" % [s.kind, s.at, s.yaw, walks.off(s.at)])
+		if walks.off(s.at) > 30.0:         # by a ferry landing: whoever waits for the boat
+			continue
 		tight += int(walks.off(s.at) < 0.75 or walks.off(s.at) > 3.0)
 	check(tight == 0, "beside the way people take, not on it (%d)" % tight)
 

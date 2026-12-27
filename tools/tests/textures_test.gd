@@ -22,7 +22,7 @@ func _ready() -> void:
 		taken[place] = true
 		for part: String in ["_c", "_n"]:
 			var img := Image.new()
-			if img.load_png_from_buffer(FileAccess.get_file_as_bytes(Textures.SOURCE + id + part + ".png")) != OK:
+			if img.load_png_from_buffer(FileAccess.get_file_as_bytes(Textures.SOURCE + String(Textures.rows()[id].get("of", id)) + part + ".png")) != OK:
 				check(false, "%s has its %s map" % [id, part])
 				continue
 			var n := img.get_width()

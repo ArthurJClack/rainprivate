@@ -1,5 +1,5 @@
 shader_type spatial;
-// Terrain. What it is made of comes from the bake: UV = (grass, forest floor), UV2 = (sand, rock), the rest is mud.
+// Terrain. What it is made of comes from the bake: UV = (grass, forest floor), UV2 = (sand, rock), the rest is mud, or gravel where COLOR.a says so.
 // The two strongest get drawn, and the higher one of them wins at the seam, so grass grows between stones.
 // Every pattern repeats within 128 m on purpose: the floating origin moves by whole cells, so nothing ever slides.
 #include "res://src/render/noise.gdshaderinc"
@@ -34,12 +34,17 @@ Mat ground(float layer, vec2 p, float d) {
 		m.color = mix(m.color, mix(c, m.color, 0.35), far);
 		m.bump *= 1.0 - far * 0.6;
 	}
+	if (layer > 4.5) {                 // washed gray, and no blotches as large as houses
+		m.color = mix(vec3(dot(m.color, vec3(0.3, 0.6, 0.1))), m.color, 0.45);
+		m.color = mix(m.color, vec3(0.150, 0.142, 0.126), 0.25 + 0.5 * far);
+	}
 	return m;
 }
 
 void fragment() {
 	float d = length(VERTEX);
 	float w[5] = float[5](UV.x, UV.y, UV2.x, UV2.y, max(1.0 - UV.x - UV.y - UV2.x - UV2.y, 0.0));
+	float stony = w[4] > 0.02 ? clamp((COLOR.a - w[0] - 0.6 * w[1]) / (0.3 * w[4]), 0.0, 1.0) : 0.0;      // how much of the rest is gravel
 	int a = 0;
 	for (int i = 1; i < 5; i++) {
 		if (w[i] > w[a]) { a = i; }
@@ -49,14 +54,15 @@ void fragment() {
 		if (i != a && w[i] > w[b]) { b = i; }
 	}
 	vec2 p = mod(wp.xz, 128.0);
-	Mat m = ground(float(a), p, d);
+	float rest = stony > 0.5 ? 5.0 : 4.0;
+	Mat m = ground(a == 4 ? rest : float(a), p, d);
 	if (w[b] > 0.02) {
-		Mat n = ground(float(b), p, d);
+		Mat n = ground(b == 4 ? rest : float(b), p, d);
 		float edge = (w[b] - w[a]) * 1.6 + (n.height - m.height) * 0.8 + (tiled(wp.xz, 61.0) - 0.5) * 0.5;
 		m = mix_mat(m, n, smoothstep(-0.25, 0.25, edge));
 	}
 	float big = tiled(wp.xz, 11.0) * 0.6 + tiled(wp.xz, 29.0) * 0.4;
-	vec3 c = m.color * (0.34 + 0.26 * big);
+	vec3 c = m.color * (0.34 + 0.26 * big) * (1.0 + 0.5 * w[4] * stony);
 	c = mix(c, c * vec3(1.18, 1.02, 0.80), UV.x * smoothstep(0.45, 0.75, big) * 0.7);       // dry patches in the grass
 	float white = snowed(wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	float soaked = 0.0;
@@ -70,7 +76,7 @@ void fragment() {
 	float flat_ = smoothstep(0.93, 0.99, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	float puddle = 0.0;
 	if (bare > 0.05 && pools > 0.02 && d < 90.0) {
-		puddle = smoothstep(0.60, 0.68, tiled(wp.xz, 83.0) * 0.6 + tiled(wp.xz, 211.0) * 0.25 + (1.0 - m.height) * 0.25 + 0.16 * pools - 0.12) * smoothstep(0.35, 0.7, bare) * flat_ * open * fade(d, 50.0, 90.0);
+		puddle = smoothstep(0.60, 0.68, tiled(wp.xz, 83.0) * 0.6 + tiled(wp.xz, 211.0) * 0.25 + (1.0 - m.height) * 0.25 + 0.16 * pools - 0.12 - 0.17 * stony) * smoothstep(0.35, 0.7, bare) * flat_ * open * fade(d, 50.0, 90.0);
 	}
 	float glint = (w[0] + 0.6 * w[1]) * wet * smoothstep(0.45, 0.8, m.height) * fade(d, 6.0, 26.0);
 	vec2 rings = vec2(0.0);

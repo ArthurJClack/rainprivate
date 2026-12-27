@@ -72,4 +72,10 @@ the host knows nothing about it: only the picture has it, and it stops nothing.
 Where the city has no piers, `src/bake/shoreline.gd` dresses the quay from `data/shoreline.json`: a stroll with grass, trees, paths and a
 railing on both sides of the piers, and a working shore with crab pots, nets, timber and containers in the north. Every 40 m draws a scene
 by the water, one on the grass and one on the path. A new scene is a row; everything in it is a prop. `lamps` puts one at every so many paths.
+
+Between Front Street and buildings that stand far back (campus, Northgate) `src/bake/forecourt.gd` lays planted strips, rows of parking with
+beds, and scenes, from `data/forecourts.json`. The big car parks get a bed with a tree after every eleven places (`_car_park`).
+A place in `places.parking` may say `often`, its own odds of a parked car. Ground made of any gravel shows gravel instead of mud (alpha of
+the ground's color, `STONY` in `terrain_bake.gd`); after such a change raise `VERSION`, or the ground of known cells is kept.
+
 Pictures of any spot: `around.tscn -- at:-222:3.74:-900:130:15:2` (x, ground, z, yaw, hour, how high the eye is).

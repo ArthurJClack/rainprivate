@@ -1,5 +1,5 @@
 {
-	"_schema": "Tiling materials. set = which texture array it lives in, layer = its place in there (the shaders in src/render/ count on it), meters = what the texture covers, density = its class in `_density` (px/m), surface = data/surfaces.json id or empty, wet = how much darker and shinier rain makes it (0..1). Files: assets/materials/<id>_c.png (color, height) and <id>_n.png (normal x, normal y, roughness, occlusion). The sets kit and prints (tools/textures/kit.py, prints.py) are for models in assets/, which say in UV2 which layer they wear: docs/systems/models.md; a print is an atlas and has no meters. The set inside (tools/textures/inside.py) is for walls and ceilings indoors, worn by data/interiors/walls.json; its color has no height but how far the paint colors it, and its normals no roughness.",
+	"_schema": "Tiling materials. set = which texture array it lives in, layer = its place in there (the shaders in src/render/ count on it), meters = what the texture covers, density = its class in `_density` (px/m), surface = data/surfaces.json id or empty, wet = how much darker and shinier rain makes it (0..1). of = whose files it uses, if not its own. Files: assets/materials/<id>_c.png (color, height) and <id>_n.png (normal x, normal y, roughness, occlusion). The sets kit and prints (tools/textures/kit.py, prints.py) are for models in assets/, which say in UV2 which layer they wear: docs/systems/models.md; a print is an atlas and has no meters. The set inside (tools/textures/inside.py) is for walls and ceilings indoors, worn by data/interiors/walls.json; its color has no height but how far the paint colors it, and its normals no roughness.",
 	"_density": {"world": 256, "close": 512, "kit": 1024, "print": 0},
 	"siding": {"set": "walls", "layer": 0, "meters": 2.0, "density": "world", "surface": "", "wet": 0.2},
 	"brick": {"set": "walls", "layer": 1, "meters": 2.0, "density": "world", "surface": "", "wet": 0.5},
@@ -13,6 +13,7 @@
 	"sand": {"set": "ground", "layer": 2, "meters": 2.0, "density": "world", "surface": "sand", "wet": 0.6},
 	"rock": {"set": "ground", "layer": 3, "meters": 2.0, "density": "world", "surface": "rock", "wet": 0.5},
 	"mud": {"set": "ground", "layer": 4, "meters": 2.0, "density": "world", "surface": "mud", "wet": 0.7},
+	"gravel_lot": {"of": "gravel", "set": "ground", "layer": 5, "meters": 2.0, "density": "world", "surface": "gravel_hard", "wet": 0.4},
 	"asphalt": {"set": "roads", "layer": 0, "meters": 2.0, "density": "world", "surface": "tarmac", "wet": 0.6},
 	"asphalt_old": {"set": "roads", "layer": 1, "meters": 2.0, "density": "world", "surface": "tarmac_washed", "wet": 0.6},
 	"gravel": {"set": "roads", "layer": 2, "meters": 2.0, "density": "world", "surface": "gravel", "wet": 0.4},

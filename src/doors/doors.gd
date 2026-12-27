@@ -18,6 +18,8 @@ const FAST := 8.0                  # rad/s of one that is kicked or run open
 const PUT_BACK := 1200.0           # s until one is shut and mended, once nobody is close
 const FAR := 110.0
 const CELL := 16.0
+const TOUCH := 0.42                # m from the middle of somebody to the leaf they lean on
+const ROUND := 2.7                 # radians an open one goes round to when somebody pushes it on
 const SOLID := 60.0                # m from a player within which a door is something one can bump into
 
 enum F { LOCKED = 1, BURST = 2 }   # burst: the lock is gone
@@ -394,7 +396,7 @@ func _in_the_way(d: Door, angle: float) -> bool:
 
 ## Nobody has to press anything to get through a door that isn't locked.
 func _walked_into(b: Body) -> void:
-	if b.mode != Body.Mode.GROUND or b.wants.length() < 1.0:
+	if b.mode != Body.Mode.GROUND or b.wants.length() < 1.0 or _pushed(b):
 		return
 	var i := near(b.at(), b.wants.normalized(), 0.62)
 	if i < 0 or locked(i) and not from_inside(i, b.at()):
@@ -404,6 +406,47 @@ func _walked_into(b: Body) -> void:
 		return
 	var fast := b.wants.length() > Body.JOG + 0.5
 	_say(i, _away(d, b.at()) * float(d.row.swing), FAST if fast else float(d.row.speed), d.flags, "slam" if fast else "open")
+
+
+## An open leaf stands across the way, say of the next door in a narrow landing: whoever walks against its face takes it along,
+## shut or further round. True: this one moves.
+func _pushed(b: Body) -> bool:
+	var to := b.wants.normalized()
+	for i: int in around(b.at(), 1.3):
+		var d := list[i]
+		var wide := float(d.row.size[0])
+		if d.body == null or absf(d.goal) < 0.3 or d.angle != d.goal or wide > 1.5:
+			continue
+		var turn := Basis(Vector3.UP, d.yaw + d.angle)
+		var off := turn.inverse() * (b.at() - d.at)
+		if absf(off.y) > 1.0 or off.x < 0.1 or off.x > wide + 0.2 or absf(off.z) > TOUCH or (turn.inverse() * to).z * signf(off.z) > -0.6:
+			continue
+		var side := signf(off.z)
+		if side * d.angle < 0.0:
+			_say(i, 0.0, float(d.row.speed), d.flags, "shut")
+			return true
+		var far := _room_behind(d, side)
+		if absf(far - d.angle) > 0.2:
+			_say(i, far, float(d.row.speed), d.flags, "open")
+			return true
+	return false
+
+
+## How far round an open leaf goes before it meets something that stands still.
+func _room_behind(d: Door, side: float) -> float:
+	var c: CollisionShape3D = d.body.get_child(0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c.shape
+	q.collision_mask = 1
+	q.exclude = [d.body.get_rid()]
+	var far := d.angle
+	while absf(far) + 0.15 < ROUND:
+		var turn := Basis(Vector3.UP, d.yaw + far + side * 0.15)      # a little out and up: hinge and floor always touch something
+		q.transform = Transform3D(turn, d.body.position + turn.x * 0.12 + Vector3.UP * 0.1) * Transform3D(Basis().scaled(Vector3(0.85, 0.85, 1.0)), c.position)
+		if not world.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			break
+		far += side * 0.15
+	return far
 
 
 ## A car goes through a gate, locked or not.

@@ -251,7 +251,7 @@ func _park() -> void:
 	var rng := Game.state.rng.stream("cars")
 	var taken := rows.values()         # the ones that came along from a smaller town
 	for p: Dictionary in players.spots.data.get("parking", []):
-		if rng.randf() < float(players.spots.data.get("parked", PARKED)) and not taken.any(func(r: Row) -> bool: return Vector2(r.at.x - float(p.x), r.at.z - float(p.z)).length_squared() < 49.0):
+		if rng.randf() < float(p.get("often", players.spots.data.get("parked", PARKED))) and not taken.any(func(r: Row) -> bool: return Vector2(r.at.x - float(p.x), r.at.z - float(p.z)).length_squared() < 49.0):
 			park_at(p, rng)
 
 

@@ -98,6 +98,19 @@ func _go() -> void:
 	await _steps(60)
 	check(doors.list[0].angle < -1.5, "away from whoever opens it (%.1f)" % doors.list[0].angle)
 
+	me = await _stand(0.4, 0.75, PI * 0.5)
+	cmd.move = GO
+	await _steps(60)
+	check(doors.list[0].angle < -2.0 and heard == [[0, "open"]], "an open leaf goes on round with whoever walks against it (%.2f, %s)" % [doors.list[0].angle, heard])
+	me = await _stand(-1.9, 0.5, -PI * 0.5)
+	doors._turn_to(0, -1.75, 9.0, doors.list[0].flags, "open")
+	await _steps(20)
+	heard.clear()
+	cmd.move = GO
+	await _steps(60)
+	check(heard.size() > 0 and heard[0] == [0, "shut"] and me.at().x > -0.3, "and from its other side it shuts (%s, x %.1f)" % [heard, me.at().x])
+	doors._turn_to(0, 0.0, 9.0, doors.list[0].flags, "shut")
+
 	me = await _stand(10, 0.8)
 	check(me.prompt() == "KICK IN", "a locked one says so (%s)" % me.prompt())
 	cmd.move = GO

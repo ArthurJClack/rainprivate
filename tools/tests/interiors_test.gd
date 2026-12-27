@@ -708,9 +708,24 @@ func _walk(r: Rooms.Room, way: Array) -> String:
 		cmd.move = Vector2.ZERO
 		await _until(func() -> bool: return me.mode != Body.Mode.AIR, 1.0)      # off the last step
 		if absf(me.at().y - to.y) > 0.55 or t >= 9.0:
-			lost = "at %s, wanted %s after %.1f s (mode %d, stance %d, vel %s)" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t, me.mode, me.stance, me.velocity]
+			lost = "at %s, wanted %s after %.1f s (mode %d, stance %d, vel %s, against %s)" % [Basis(Vector3.UP, -r.yaw) * (me.at() - r.at), w, t, me.mode, me.stance, me.velocity, _against(r)]
 			break
 	return lost
+
+
+## What we stand on and bump into, and where on us: for a walk that got stuck.
+func _against(r: Rooms.Room) -> String:
+	var said: Array[String] = []
+	for k in me.get_slide_collision_count():
+		var c := me.get_slide_collision(k)
+		var of := c.get_collider() as Node3D
+		said.append("%s at %s, facing %s" % [of.get_path() if of != null else NodePath("?"),
+				Basis(Vector3.UP, -r.yaw) * (c.get_position() - me.at()), Basis(Vector3.UP, -r.yaw) * c.get_normal()])
+	for n: int in doors.around(me.at(), 1.6):
+		var d: Doors.Door = doors.list[n]
+		if absf(d.at.y - me.at().y) < 1.0:
+			said.append("%s %d stands at %.2f, wants %.2f, flags %d, touched %.1f s ago, we on its side %.0f" % [d.kind, n, d.angle, d.goal, d.flags, d.since, Doors._away(d, me.at())])
+	return ", ".join(said) if not said.is_empty() else "nothing"
 
 
 ## Over, under and behind an office: from the front door to a desk in there on foot, somebody at that desk, and what they think of us.
