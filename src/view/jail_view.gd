@@ -127,9 +127,12 @@ func _process(delta: float) -> void:
 		_going.clear()
 	elif near and doors.is_empty():
 		for _i in (r.row.get("beds", []) as Array).size():
-			var d: Node3D = Kit.node("furniture", "cell_door", 0, {}, false, Vector2(7, 18), FAR) if Kit.count("furniture", "cell_door") > 0 else MeshInstance3D.new()
-			if d is MeshInstance3D:
-				(d as MeshInstance3D).mesh = _mesh
+			var d: MeshInstance3D
+			if Kit.count("furniture", "cell_door") > 0:
+				d = Kit.node("furniture", "cell_door", 0, {}, false, Vector2(7, 18), FAR)
+			else:
+				d = MeshInstance3D.new()
+				d.mesh = _mesh
 			add_child(d)
 			doors.append(d)
 		_hang()

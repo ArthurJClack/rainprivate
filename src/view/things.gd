@@ -217,7 +217,7 @@ func _build(k: Kind) -> void:
 			var list: Array[MultiMesh] = []
 			var shadow := lod < (2 if tall > 2.2 else 1)      # nobody misses the shadow of a crate down the block, and the sun draws everything four times
 			for s: Array in level:
-				list.append(_many(s[0], k.all.size() if look * 3 + lod == k.last else worn[look], Kit.material(s[1], Color.WHITE, true), shadow and s[1] != "glass" and s[1] != "ink"))
+				list.append(_many(s[0], k.all.size() if look * 3 + lod == k.last else worn[look], Kit.material(s[1], {}, true), shadow and s[1] != "glass" and s[1] != "ink"))
 			k.many.append(list)
 	if k.looks > 0:
 		for look in k.looks:
