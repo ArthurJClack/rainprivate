@@ -360,6 +360,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 			for part: String in ["burglary", "cameras", "police", "theft", "tempers"]:
 				vault.set(part, get(part))
 			vault.setup(holdup)
+			police.vault = vault
 			if burglary != null:
 				burglary.vault = vault
 				to.add_child(burglary)

@@ -105,6 +105,7 @@ var loads: Node = null             # what is in people's cars: src/smuggling/loa
 var units: Array[Unit] = []
 var camps: Node = null             # src/world/stands.gd: who lives down there
 var sewers: Sewers = null
+var vault: Node = null             # src/crime/store_security.gd: whose shop it is
 var rooms: Indoors = null          # host: how they get about in buildings
 var stops := Stops.new()
 var pursuit := Pursuit.new()
@@ -785,6 +786,8 @@ func _tick(dt: float) -> void:
 	var t0 := Cost.begin()
 	var t := now()
 	_watch()
+	if rooms != null:
+		rooms.people.step()
 	for id: int in _cuff.keys():
 		if _step - int(_held.get(id, -99)) > LET_GO:
 			_cuff[id] = float(_cuff[id]) - dt * 1.5

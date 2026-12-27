@@ -101,11 +101,11 @@ func think() -> Cmd:
 
 ## Standing in a room: all of it. Behind a building: at the door they watch.
 func _look_round(c: Cmd, at: Vector3) -> void:
-	if room != null:
-		c.yaw = body.look_yaw + DT * (2.6 if id & 1 else -2.6)
-	elif face != Vector3.INF and face.distance_to(at) < 8.0:
+	if face != Vector3.INF and face.distance_to(at) < 8.0:
 		var to := face - at
 		c.yaw = lerp_angle(body.look_yaw, atan2(-to.x, -to.z), 0.12)
+	elif room != null:
+		c.yaw = body.look_yaw + DT * (2.6 if id & 1 else -2.6)
 	c.aim_yaw = c.yaw
 
 

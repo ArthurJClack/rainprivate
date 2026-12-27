@@ -102,6 +102,7 @@ class Life:
 	var held := 0.0                # s they stand still for something
 	var gaze := Vector3.INF        # what they look at,
 	var gaze_t := 0.0              #   for that many more s
+	var brisk := false             #   not on tiptoe: somebody knocks
 	var post := -1                 # the door they are counted at as being at work
 	var gesture := 0
 	var last := 0                  # tick they were moved
@@ -944,7 +945,9 @@ func call_out(l: Life, to: Vector3) -> bool:
 
 
 ## They heard something: from where they sit or lie to the front door, a look round, and back again. false: not in a room one can walk into.
-func prowl(l: Life) -> bool:
+## fast: somebody knocks.
+func prowl(l: Life, fast: bool = false) -> bool:
+	l.brisk = fast
 	return l.mode == M.OUT and l.prowl == 0 and l.away == "" and _prowls(l, 1)
 
 
@@ -1290,6 +1293,8 @@ func let_go(l: Life) -> void:
 		l.gesture = SMOKE
 	if l.mode == M.OUT and l.plan[l.k].act == Days.Act.VIGIL:
 		l.gesture = maxi(l.plan[l.k].pose, 0)
+	if l.mode == M.OUT and l.prowl == 0 and l.away == "" and not l.nook.is_empty() and rooms.has(l.nook[0]):
+		l.yaw = rooms[l.nook[0]].yaw_of(_nook_of(l))       # back to what they were doing
 
 
 func _stand(l: Life, dt: float) -> void:
@@ -1325,7 +1330,7 @@ func _walk(l: Life, dt: float) -> void:
 	var v := l.one.pace * l.slow * l.fit * hurry()
 	l.scared = maxf(l.scared - dt, 0.0)
 	if l.prowl != 0:                   # in socks, in the dark
-		v *= 0.6 if l.prowl < 4 else 0.8
+		v *= (0.6 if not l.brisk else 1.2) if l.prowl < 4 else 0.8
 	if l.scared > 0.0:
 		v = RUN * clampf(l.slow + 0.3, 0.5, 1.0) * l.fit
 	var link: Walks.Link = l.over[l.i]

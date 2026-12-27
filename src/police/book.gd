@@ -35,6 +35,7 @@ class Case:
 	var den_asked := false         #   whether the call came from one is settled
 	var looked: Dictionary = {}    #   from where they have looked round in there
 	var dens: Array = []           #   and the places they are done with
+	var hint := Vector3.INF        #   where somebody in there said they went
 	var vel := Vector3.ZERO        # and which way they were going
 	var seen := -1.0               # s, when an officer last saw one of them, -1 never
 	var opened := 0.0              # s

@@ -113,7 +113,18 @@ Cars behind the first one keep off its bumper. A car left so far behind that it 
 - Officers push doors open only where `lead` moves them (`Body.gates`); in the street they leave doors alone. One's own safehouse, the jail and hospitals they
   don't search. When nobody is near any more, whoever is still in there stands outside again.
 
-Test `indoors` (parts `floors up down kick call drain basement`). Pictures `tools/shots/search.tscn`.
+**People in there** (`src/police/bystanders.gd`, `police.rooms.people`): whoever lives or works in a building officers come into.
+
+- At a locked front door they knock, and somebody who is home comes and opens it (they get 12 s). It is locked again two minutes later. Somebody on your side who knows you
+  are in there calls "just a minute" and stays where they are, so the boot it is.
+- Sleepers sit up. With heat 2 and up hands go up. A door that was kicked in gets complained about, and whoever saw you run in holds it against you (deed `raid`).
+- Officers who lost sight of a suspect for 3 s ask up to two people on their way, within 9 m on the same floor. What those know (`knows`) is what they saw, or heard within 11 m: running,
+  or steps that go on after they saw you. Walk slowly past somebody who sleeps or looks at another floor and they know nothing.
+- `side(l, case, room)`: 0 = they point where you went, 1 = they send the officers out of the back door or to another floor, -1 = they are afraid and saw nothing. On your side is whoever
+  likes you (the more honest, the more that takes), and whoever works in a shop you own. Afraid is whoever you threatened, unless they are brave.
+- "Nobody came in here" is only believed if officers haven't seen you for 15 s.
+
+Test `indoors` (parts `floors up down kick call drain basement points lies answers stalls`). Pictures `tools/shots/search.tscn`.
 
 In a car that is wanted, everyone in it has the heat. Losing them: out of sight and out of
 the search area for 14, 24 or 38 s, or 70 to 170 s of hiding inside it. **Arrest**: close to an officer for 2.2 s, then it is over: BUSTED. They only shoot at someone who points a gun or just fired one, or at heat 3.

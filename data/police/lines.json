@@ -13,6 +13,7 @@
 	"out": ["Out of the car! Now!", "Engine off! Out!", "Get out of the car!"],
 	"search": ["They can't be far.", "Check the alley.", "See anything?", "Nothing over here.", "Keep looking."],
 	"open_up": ["Police! Open up!", "Police! Open the door!", "Police! We're coming in!"],
+	"ask_inside": ["Anybody come through here?", "Where did they go?", "Did somebody run in here?", "Who else is in here?"],
 	"clear": ["Clear.", "Nobody in here.", "This room's empty.", "Check the back.", "Look behind the counter."],
 	"ask": ["Did you see what happened?", "You there, what did they look like?", "Which way did they go?"],
 	"answer": ["It was {desc}!", "I saw {desc}. That way!", "{desc}, I'm pretty sure."],
