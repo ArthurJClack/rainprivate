@@ -33,7 +33,9 @@ func _ready() -> void:
 		var row := Plan.make({"seed": hash(name_), "use": kit.use[0], "name": kit.words[0] if kit.has("words") else "", "w": 8.4 if home else 10.5, "deep": 11.0, "h": 3.0 if home else 3.4, "door": 2.2, "tier": 1, "id": "kit"})
 		var room := Node3D.new()
 		room.add_child(View._mesh(View._surfaces((row.boxes as Array).filter(func(b: Array) -> bool: return b.size() < 6))))
-		room.add_child(View._mesh(View._surfaces(row.lamps)))
+		room.add_child(View._mesh(View._surfaces(View._unmodeled(row.lamps))))
+		for lamp: Node3D in View.fixtures(row.lamps):
+			room.add_child(lamp)
 		var colors := {}
 		for c: String in row.colors:
 			colors[c] = Color(row.colors[c][0], row.colors[c][1], row.colors[c][2])
@@ -46,7 +48,7 @@ func _ready() -> void:
 			l.position = Vector3(p[0], p[1], p[2])
 			l.omni_range = 9.0
 			l.light_energy = 1.5 if row.has("dim") else 2.4
-			l.light_color = Color(1.0, 0.8, 0.58) if row.has("dim") else Color(1.0, 0.94, 0.84)
+			l.light_color = Color(row.tone[0], row.tone[1], row.tone[2]) * (Color(1.0, 0.9, 0.78) if row.has("dim") else Color.WHITE)
 			room.add_child(l)
 		add_child(room)
 		cam.look_at_from_position(Vector3(3.4 if home else 4.3, 2.0, -0.4), Vector3(-1.2, 1.1, -5.5 if not home else -3.2))

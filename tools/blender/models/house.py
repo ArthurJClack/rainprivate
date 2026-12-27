@@ -259,6 +259,30 @@ def rug(k, n):
         k.text("YOUR FEET", .065, (0, .0195, .06), BLACK, (-90, 0, 0), font=HEAVY, depth=0, fine=2)
 
 
+def _woven(k, name, w, d, tuft):
+    """A rug that lies flat, its print on top, threads at both ends."""
+    k.box((w, .009, d), (0, .0045, 0), CARPET.of("4a3a30"), bevel=.003)
+    k.pane(w * .995, d * .995, (0, .0096, 0), name, (-90, 0, 0), gloss=0)
+    n = int(d / .034)
+    for s in (-1, 1):
+        k.box((.045, .003, d), (s * (w / 2 + .020), .002, 0), FABRIC.of("cdbb98"), bevel=0, fine=2)
+        for i in range(n):
+            z = -d / 2 + d * (i + .5) / n
+            k.box((tuft, .004, .012), (s * (w / 2 + tuft / 2), .003, z), FABRIC.of("d8c8a8"), (0, k.r.uniform(-14, 14), 0), bevel=0, fine=1)
+
+
+@f_("area_rug", 5)
+def area_rug(k, n):
+    """What lies in front of a sofa (tools/textures/rugs.py)."""
+    _woven(k, "weave_%d" % n, 2.72, 1.79, .06)
+
+
+@f_("hall_rug", 2)
+def hall_rug(k, n):
+    """For halls and along counters."""
+    _woven(k, "runner_%d" % n, 2.55, .80, .05)
+
+
 @f_("curtain", 5)
 def curtain(k, n):
     """Open, shut, sheer, a blanket nailed up, a shower's. 1.6 m wide, hung from y 0 down; its back at z 0."""

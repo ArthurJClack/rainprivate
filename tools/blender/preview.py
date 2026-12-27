@@ -20,7 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MATS = os.path.join(ROOT, "assets", "materials")
-SHEETS = ["books", "books2", "goods", "papers", "signs", "screens", "letters"]
+SHEETS = ["books", "books2", "goods", "papers", "signs", "screens", "letters", "art", "rugs"]
 
 
 def layers():

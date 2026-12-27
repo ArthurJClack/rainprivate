@@ -9,6 +9,7 @@ const Merge := preload("res://src/bake/cell_merge.gd")
 const Materials := preload("res://src/view/materials.gd")
 const Walls := preload("res://src/interiors/walls.gd")
 const KitRoom := preload("res://src/render/kit_room.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Burglary := preload("res://src/interiors/burglary.gd")
 const Pursuit := preload("res://src/view/pursuit_view.gd")
@@ -16,6 +17,7 @@ const Locks := preload("res://src/view/locks_view.gd")
 const Body := preload("res://src/actors/body.gd")
 const Garden := preload("res://src/bake/garden.gd")
 const LIT := 18.0                  # m from the camera to the room
+const SHARP := 9.0                 # m to the middle of its lamps from where their simpler models do
 const MOST := 3                    # rooms with real lamps
 const SEEN := 60.0                 # m, for what stands in a room made by hand: one sees all of it through the windows
 
@@ -90,7 +92,7 @@ func _came(r: Rooms.Room) -> void:
 			colors[k] = Color(c[0], c[1], c[2])
 		box.shade = _surfaces(_shade(row.boxes)) if not by_hand else []
 		box.kit = [KitRoom.plan(row.get("models", []), colors)] + (row.get("more", []) as Array).map(func(m: Dictionary) -> RefCounted: return KitRoom.plan(m.get("models", []), colors))
-		box.lamps = _surfaces(row.lamps) if not by_hand else [], false, "room meshes"), box]
+		box.lamps = _surfaces(_unmodeled(row.lamps)) if not by_hand else [], false, "room meshes"), box]
 
 
 ## The boxes that aren't drawn as a model (those have a sixth entry).
@@ -146,6 +148,34 @@ static func _surfaces(boxes: Array, ground: float = 0.0) -> Array:
 	return m.commit()
 
 
+## The lamps of a room that are models (assets/furniture/room_light): those of one look are drawn together, near and far.
+static func fixtures(lamps: Array) -> Array:
+	var by: Dictionary = {}
+	for b: Array in lamps:
+		if b.size() >= 7:
+			(by.get_or_add(int(b[5]), []) as Array).append(Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(b[2][0], b[2][1], b[2][2])))
+	var out: Array = []
+	for look: int in by:
+		var levels := Kit.meshes("furniture", "room_light", look)
+		for lod in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = levels[lod][0][0]
+			mm.instance_count = (by[look] as Array).size()
+			for k in mm.instance_count:
+				mm.set_instance_transform(k, by[look][k])
+				mm.set_instance_color(k, Color.WHITE)
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = mm
+			n.material_override = Kit.material("")
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_begin = SHARP * lod
+			n.visibility_range_end = SHARP * (1 - lod)
+			out.append(n)
+	return out
+
+
 static func _mesh(parts: Array) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	for part: Dictionary in parts:
@@ -179,6 +209,9 @@ func _process(delta: float) -> void:
 			var bulbs := _mesh(box.lamps)
 			bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(bulbs)
+			var hung := fixtures(r.row.lamps) if r.kind == "plan" else []
+			for m: MultiMeshInstance3D in hung:
+				n.add_child(m)
 			(box.kit[0] as KitRoom).hang(n)
 			if not (box.shade as Array).is_empty():
 				var shade := _mesh(box.shade)
@@ -186,7 +219,7 @@ func _process(delta: float) -> void:
 				shade.visibility_range_end = 14.0
 				n.add_child(shade)
 			add_child(n)
-			_shown[r] = {"node": n, "bulbs": bulbs, "lamps": [], "more": more, "kit": box.kit}
+			_shown[r] = {"node": n, "bulbs": bulbs, "hung": hung, "lit": true, "lamps": [], "more": more, "kit": box.kit}
 			_stand(r)
 			break                      # one a frame
 	_time += delta
@@ -252,6 +285,11 @@ func _light() -> void:
 			(m.mesh as Node3D).visible = _in(r, eye) or m.of.name == "down" and _next_door(r, eye)
 		var on := r.kind != "plan" or inside.lit(r)
 		(_shown[r].bulbs as Node3D).visible = on
+		if _shown[r].lit != on:
+			_shown[r].lit = on
+			for m: MultiMeshInstance3D in _shown[r].hung:
+				for k in m.multimesh.instance_count:
+					m.multimesh.set_instance_color(k, Color(1, 1, 1, 1.0 if on else 0.1))      # kit.gdshaderinc: switched off
 		var d := _off(r, eye) if (_shown[r].more as Array).is_empty() or not _in(r, eye) else 0.0
 		if on and d < LIT:
 			close.append([d, r])
@@ -261,7 +299,7 @@ func _light() -> void:
 		keep[close[k][1]] = true
 	for r: Rooms.Room in _shown:
 		var here: Dictionary = _shown[r]
-		_lamps(r, here.lamps, r.row.lights, keep.has(r))
+		_lamps(r, here.lamps, r.row.lights, keep.has(r), r.row.get("tone", [1.0, 0.94, 0.84]))
 		var l := Basis(Vector3.UP, -r.yaw) * (eye - r.at)
 		for m: Dictionary in here.more:                  # they only matter to whoever is on the way there or past that
 			var on := keep.has(r) and _in(r, eye)
@@ -269,7 +307,7 @@ func _light() -> void:
 				"up", "up2": on = on and l.y > float(m.of.at[2]) - 1.0 and l.y < float(m.of.at[3]) + 1.5
 				"down": on = (on or _next_door(r, eye)) and l.y < 1.0
 				"rear": on = on and l.z < -float(r.row.size[2]) + 2.0 and l.y > 0.0
-			_lamps(r, m.lamps, m.of.lights, on)
+			_lamps(r, m.lamps, m.of.lights, on, m.of.tone)
 
 
 ## Is that upstairs, downstairs or in the back somewhere where we aren't inside?
@@ -300,7 +338,7 @@ static func _in(r: Rooms.Room, eye: Vector3) -> bool:
 	return absf(l.x) < float(r.row.size[0]) * 0.5 + 0.5 and l.z < 0.3 and l.z > -deep - 0.5 and l.y > -1.0 - float(r.of.get("below", 0.0)) and l.y < float(r.row.get("top", r.row.size[1])) + 0.5
 
 
-func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:
+func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool, tone: Array) -> void:
 	if on and there.is_empty():
 		var dim := bool(r.row.get("dim", false))
 		for p: Array in places:
@@ -310,7 +348,7 @@ func _lamps(r: Rooms.Room, there: Array, places: Array, on: bool) -> void:
 			l.omni_range = float(p[3]) if low else 9.0
 			l.omni_attenuation = 0.9
 			l.light_energy = 2.6 if low else 1.9 if dim else 2.4
-			l.light_color = Color(1.0, 0.8, 0.58) if dim else Color(1.0, 0.94, 0.84)
+			l.light_color = Color(tone[0], tone[1], tone[2]) * (Color(1.0, 0.9, 0.78) if dim else Color.WHITE)
 			l.light_specular = 0.1
 			l.shadow_enabled = false
 			(_shown[r].node as Node).add_child(l)

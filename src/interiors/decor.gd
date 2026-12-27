@@ -5,6 +5,7 @@ extends RefCounted
 
 const Rng := preload("res://src/core/rng.gd")
 const Kit := preload("res://src/render/kit_models.gd")
+const Lights := preload("res://src/interiors/lights.gd")
 const TABLE := "res://data/interiors/decor.json"
 const WALL := 0.12
 const EYE := 1.6
@@ -46,6 +47,7 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		var m: Array = _d.many[g]
 		many[g] = clampi(roundi(area * float(m[0]) * _r.randf_range(0.7, 1.3)), int(m[1]), int(m[2]))
 	var faces := _faces()
+	_wall_lamps(faces)
 	for k in int(many.wall):
 		_hang(faces)
 	for k in int(many.floor):
@@ -79,7 +81,13 @@ func _put(row: Dictionary, at: Vector3, turn: float) -> void:
 		_out.radio = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
 	var b := Basis(Vector3.UP, turn)
 	var swap := absf(sin(turn)) > 0.7
-	var model := Kit.piece(row.id, row, hash([row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]), at, turn)
+	var dice := absi(hash([row.id, snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]))
+	var model := Kit.piece(row.id, row, dice, at, turn)
+	for k in 6:                        # not the same picture twice, as long as there are others
+		if model.is_empty() or not _out.models.any(func(m: Array) -> bool: return m[0] == model[0] and int(m[1]) == int(model[1])):
+			break
+		dice += 1
+		model = Kit.piece(row.id, row, dice, at, turn)
 	if not model.is_empty():
 		_out.models.append(model)
 		return
@@ -124,12 +132,14 @@ func _free(lo: Vector3, hi: Vector3) -> bool:
 
 func _hang(faces: Array) -> void:
 	var row := _pick("wall")
-	if _seen.has(row):                 # once more, for something not in here yet
-		row = _pick("wall")
-	if row.is_empty() or faces.is_empty() or _seen.has(row):
+	for k in 4:                        # something not in here yet
+		if _seen.count(row) >= int(row.get("again", 1)):
+			row = _pick("wall")
+	if row.is_empty() or faces.is_empty() or _seen.count(row) >= int(row.get("again", 1)):
 		return
+	var tall := float(row.get("tall", 0.84)) * 0.5
 	var half := float(row.wide) * 0.5
-	for tries in 10:
+	for tries in 14:
 		var f: Array = faces[_r.randi() % faces.size()]
 		var room := float(f[1]) - half - 0.08
 		if room < 0.0:
@@ -139,9 +149,12 @@ func _hang(faces: Array) -> void:
 		var top := float(_out.size[1])
 		var y := top - 0.45 if row.get("high", false) else EYE + _r.randf_range(-0.05, 0.12)
 		var at: Vector3 = (f[0] as Vector3) + b.x * _r.randf_range(-room, room) + Vector3.UP * y
-		if not row.get("high", false) and not row.get("low", false) and not _open(at, b, half) and top > 2.95:
-			at.y = top - 0.52          # over the shelves then
-		if not _open(at, b, half) or not _apart(at, half):
+		if not row.get("high", false) and not row.get("low", false) and not _open(at, b, half, tall):
+			if tries < 5:              # a bare piece of wall is better than one over the shelves
+				continue
+			if top > 2.95 and tall < 0.5:
+				at.y = top - 0.52
+		if not _open(at, b, half, tall) or not _apart(at, half):
 			continue
 		_hung.append([at.x, at.y, at.z, half])
 		_seen.append(row)
@@ -149,9 +162,9 @@ func _hang(faces: Array) -> void:
 		return
 
 
-func _open(at: Vector3, b: Basis, half: float) -> bool:
-	var p := at + b.x * half + b.z * 0.02 + Vector3.UP * 0.42
-	var q := at - b.x * half + b.z * 0.4 - Vector3.UP * 0.42
+func _open(at: Vector3, b: Basis, half: float, tall: float = 0.42) -> bool:
+	var p := at + b.x * half + b.z * 0.02 + Vector3.UP * tall
+	var q := at - b.x * half + b.z * 0.4 - Vector3.UP * tall
 	return _free(p.min(q), p.max(q) - Vector3(0, 0.02, 0))
 
 
@@ -167,6 +180,28 @@ func _apart(at: Vector3, half: float) -> bool:
 	return true
 
 
+## Pairs of lamps on the longer walls, where the place is one for that: lights.json, sconces.
+func _wall_lamps(faces: Array) -> void:
+	var looks: Array = Lights.sconces(_out.kind)
+	if looks.is_empty():
+		return
+	var look: int = looks[_r.randi() % looks.size()]
+	var left := 4
+	for f: Array in faces:
+		if float(f[1]) < 1.3 or left <= 0 or _r.randf() < 0.3:
+			continue
+		var b := Basis(Vector3.UP, float(f[2]))
+		var off := minf(float(f[1]) * 0.5, 2.2)
+		for side: float in [-1.0, 1.0]:
+			var at: Vector3 = (f[0] as Vector3) + b.x * off * side + Vector3.UP * 1.78
+			if not _open(at, b, 0.15, 0.25) or not _apart(at, 0.12):
+				continue
+			left -= 1
+			_hung.append([at.x, at.y, at.z, 0.15])
+			_out.lamps.append((_out.boxes as Array).size())
+			_out.boxes.append(["glow", [0.16, 0.2, 0.16], [snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001)], [1.0, 0.86, 0.66], 2.0, look, float(f[2])])
+
+
 func _drop(faces: Array) -> void:
 	var row := _pick("floor")
 	if row.is_empty() or faces.is_empty():
@@ -178,13 +213,15 @@ func _drop(faces: Array) -> void:
 			continue
 		var b := Basis(Vector3.UP, float(f[2]))
 		var at: Vector3 = (f[0] as Vector3) + b.x * _r.randf_range(-1.0, 1.0) * (float(f[1]) - room) + b.z * (room + 0.04 + _r.randf() * 0.25)
-		if not _free(at - Vector3(room, -0.02, room), at + Vector3(room, 0.4, room)) or not _apart(at, room) or at.z > float(_in[2]) - room - 0.3:
+		if row.has("tall"):            # stands with its back to it
+			at = (f[0] as Vector3) + b.x * _r.randf_range(-1.0, 1.0) * (float(f[1]) - room) + b.z * float(row.get("off", 0.02))
+		if not _free(at - Vector3(room, -0.02, room), at + Vector3(room, float(row.get("tall", 0.4)), room)) or not _apart(at, room) or at.z > float(_in[2]) - room - 0.3:
 			continue
 		var on_way: bool = (_out.doors as Array).any(func(d: Array) -> bool: return Vector2(float(d[1]) - at.x, float(d[2]) - at.z).length() < 1.5)
 		if on_way:
 			continue
 		_hung.append([at.x, at.y, at.z, room])
-		_put(row, at, [0.0, PI * 0.5, PI, -PI * 0.5][_r.randi() % 4])
+		_put(row, at, [0.0, PI * 0.5, PI, -PI * 0.5][_r.randi() % 4] if not row.has("tall") else float(f[2]))
 		return
 
 
@@ -198,6 +235,9 @@ func _ceiling() -> void:
 		var clear: bool = _free(at + Vector3(-0.7, -0.6, -1.65), at + Vector3(0.7, -0.05, 1.65)) and _apart(at, 1.2)
 		for l: Array in _out.lights:
 			clear = clear and Vector2(float(l[0]) - at.x, float(l[2]) - at.z).length() > 1.3
+		for k: int in _out.lamps:      # what hangs there
+			var l: Array = _out.boxes[k]
+			clear = clear and Vector2(maxf(absf(float(l[2][0]) - at.x) - float(l[1][0]) * 0.5, 0.0), maxf(absf(float(l[2][2]) - at.z) - float(l[1][2]) * 0.5, 0.0)).length() > float(row.get("room", 0.75))
 		if clear:
 			_hung.append([at.x, at.y, at.z, 1.2])
 			_put(row, at, 0.0)
