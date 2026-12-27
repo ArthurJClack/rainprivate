@@ -1,7 +1,7 @@
 # Storm drains
 
 Under some of the long avenues runs a brick tunnel. Lift a manhole cover, climb down, and come up blocks away: no traffic, no
-patrols, no cameras, nobody sees through a street. Officers only follow whoever they saw go down. Port Halloway has 10 of them with 83 manholes, the waterfront map one.
+patrols, no cameras, nobody sees through a street. Officers only follow whoever they saw go down, or through the steel door of a basement (police.md, inside buildings). Port Halloway has 10 of them with 83 manholes, the waterfront map one.
 
 **Files**: `src/police/drains.gd` (officers down there), `src/bake/sewers.gd` (which avenues, where the manholes are), `src/world/sewers.gd` (walls, water, who is in one),
 `src/view/sewer_view.gd` with `src/render/sewer.gdshader` and `sewer_water.gdshader` (looks). Loose bricks: `Stashes.below()`.
@@ -58,4 +58,4 @@ Lights in the street don't shine through it: what is down there is on `Lamplight
 
 The walls are always there: a few hundred long boxes per map, no streaming.
 
-**Not yet**: drains under sloping streets, officers who follow through a door into a basement, an opening at the shore.
+**Not yet**: drains under sloping streets, an opening at the shore.

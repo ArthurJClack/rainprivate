@@ -335,6 +335,9 @@ func _physics_process(dt: float) -> void:
 	for peer: int in players.bodies:
 		if Net.is_host() or peer == Net.my_peer():
 			_walked_into(players.bodies[peer])
+	for b: Body in players.strays.values():      # officers on their way through one: src/police/indoors.gd
+		if b.gates != null:
+			_walked_into(b)
 	if cars != null:
 		for r: Cars.Row in cars.near_:
 			if Net.is_host() or cars.ours(r):

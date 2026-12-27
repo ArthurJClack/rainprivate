@@ -23,7 +23,7 @@ const Identity := preload("res://src/server/identity.gd")
 const Cost := preload("res://src/core/cost.gd")
 const PORT := 27490
 const MAX_PLAYERS := 8
-const PROTOCOL := 40               # raise it when messages change shape
+const PROTOCOL := 41               # raise it when messages change shape
 const AWAKE := 15                  # words from the world after which somebody has it loaded
 const SEND_EVERY := 2              # ticks between state packets
 const BYTES_PER_S := 8000.0        # 64 kbit/s a client on average
@@ -37,7 +37,7 @@ const SETTLE := 3.0                # s at most that somebody who has loaded wait
 const REST := 15.0                 # s until a line that stays slow gets pings again: it may just be long
 const HELLO_WAIT := 10.0           # s a connection may take to say who it is
 
-enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT, QUICK }
+enum Op { HELLO, WELCOME, REFUSE, READY, SNAPSHOT, LIVE, ROSTER, CALL, DELTA, AUDIT, PING, PONG, STATE, REPORT, QUICK, BUNDLE }
 
 signal welcomed(info: Dictionary)  # client: load this world, then ready_up()
 signal live()                      # client: the first full state is in
@@ -80,6 +80,7 @@ var _awake := 0                    # client: how often it has told where it look
 var _has_view := false
 var _late_in: Array = []           # [due, link, bytes]
 var _late_out: Array = []          # [due, link, bytes, reliable]
+var _box: Dictionary = {}          # link -> the small packets of this frame, which go out as one: [bytes, ...]
 
 
 func _ready() -> void:
@@ -308,6 +309,7 @@ func leave() -> void:
 	_credit.clear()
 	_late_in.clear()
 	_late_out.clear()
+	_box.clear()
 	Clock.rate = 1.0
 	Clock.use_own_day()
 	roster_changed.emit()
@@ -330,12 +332,62 @@ func kick(peer: int, why: String) -> void:
 func _send(link: int, op: Op, body: PackedByteArray, reliable: bool, what: Variant) -> void:
 	var bytes := PackedByteArray([op])
 	bytes.append_array(body)
+	if not reliable and op != Op.PING and op != Op.PONG:       # those two are about time: they don't wait for the frame to end
+		_pack(link, bytes, what)
+		return
 	if what != null:
 		meter.add(what, bytes.size() + Meter.HEADER)
 	if _hosting and _by_link.has(link):
 		var n: int = _by_link[link]
 		meter.add(n, bytes.size() + Meter.HEADER)
 		_credit[n] = float(_credit.get(n, 0.0)) - bytes.size() - Meter.HEADER
+	_out(link, bytes, reliable)
+
+
+## What UDP and ENet put around a packet is often more than what is in it, so everything that goes to one place in a frame shares it.
+func _pack(link: int, bytes: PackedByteArray, what: Variant) -> void:
+	var list: Array = _box.get_or_add(link, [])
+	var size := bytes.size() + 2
+	for b: PackedByteArray in list:
+		size += b.size() + 2
+	if size > PACKET + 60 and not list.is_empty():
+		_ship(link)
+		list = _box.get_or_add(link, [])
+	list.append(bytes)
+	if what != null:
+		meter.add(what, bytes.size() + 2)
+	if _hosting and _by_link.has(link):
+		var n: int = _by_link[link]
+		meter.add(n, bytes.size() + 2)
+		_credit[n] = float(_credit.get(n, 0.0)) - bytes.size() - 2
+
+
+func _ship(link: int) -> void:
+	var list: Array = _box.get(link, [])
+	_box.erase(link)
+	if list.is_empty():
+		return
+	meter.add("headers", Meter.HEADER)
+	if _hosting and _by_link.has(link):
+		var n: int = _by_link[link]
+		meter.add(n, Meter.HEADER)
+		_credit[n] = float(_credit.get(n, 0.0)) - Meter.HEADER
+	var out: PackedByteArray = list[0]
+	if list.size() > 1:
+		out = PackedByteArray([Op.BUNDLE])
+		for b: PackedByteArray in list:
+			out.append(b.size() & 255)
+			out.append(b.size() >> 8)
+			out.append_array(b)
+	_out(link, out, false)
+
+
+func _ship_all() -> void:
+	for link: int in _box.keys():
+		_ship(link)
+
+
+func _out(link: int, bytes: PackedByteArray, reliable: bool) -> void:
 	if sim_lag > 0.0:
 		_late_out.append([ClockSync.now() + sim_lag, link, bytes, reliable])
 	else:
@@ -370,6 +422,14 @@ func send_call(peer: int, bytes: PackedByteArray, reliable: bool = true) -> void
 
 func _receive(link: int, bytes: PackedByteArray) -> void:
 	if bytes.is_empty():
+		return
+	if bytes[0] == Op.BUNDLE:
+		var k := 1
+		while k + 2 < bytes.size():
+			var n := bytes.decode_u16(k)
+			if n > 0 and k + 2 + n <= bytes.size() and bytes[k + 2] != Op.BUNDLE:
+				_receive(link, bytes.slice(k + 2, k + 2 + n))
+			k += 2 + n
 		return
 	if _hosting and bytes[0] == Op.READY and _by_link.has(link) and not _held.has(link) and _resend(link) > RESEND:
 		_held[link] = [ClockSync.now(), []]
@@ -638,6 +698,7 @@ func _process(_delta: float) -> void:
 					_gone(n)
 	elif active and _joined:
 		_client_out()
+	_ship_all()
 	meter.roll(now)
 	Cost.end(&"net", t0)
 

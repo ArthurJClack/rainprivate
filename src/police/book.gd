@@ -30,6 +30,11 @@ class Case:
 	var suspects: Dictionary = {}  # person id -> true
 	var last := Vector3.ZERO       # where the police think they are
 	var hole: Array = []           # [drain, manhole, down] they were seen to go through: src/police/drains.gd
+	var den := ""                  # the building they are in, as far as anybody knows: src/police/indoors.gd
+	var den_sure := false          #   seen, or somebody broke in: worth a locked door
+	var den_asked := false         #   whether the call came from one is settled
+	var looked: Dictionary = {}    #   from where they have looked round in there
+	var dens: Array = []           #   and the places they are done with
 	var vel := Vector3.ZERO        # and which way they were going
 	var seen := -1.0               # s, when an officer last saw one of them, -1 never
 	var opened := 0.0              # s
@@ -203,7 +208,7 @@ func step(c: Case, now: float, where: Dictionary) -> bool:
 		c.state = State.SEARCH
 	if c.state == State.SEARCH or c.state == State.OPEN and c.here >= 0.0:
 		var since := now - maxf(c.seen, c.here)
-		if since > by_level("stay", c.level):
+		if since > by_level("stay", c.level) * (1.0 if c.den == "" else 2.0):      # a building takes them longer
 			c.why = "nothing found"
 			return true
 		if c.seen >= 0.0 and since > by_level("lose", c.level):

@@ -40,6 +40,18 @@ var _grab := 0.0                   # s until the next tackle
 var _by_car := 0.0                 # s beside a car that stands, with someone in it
 var _aside := 0.0
 var below := false                 # they look for somebody who went into a storm drain
+var room: RefCounted = null        # the building they are in, and
+var goal_room: RefCounted = null   #   the one they want to get to: src/police/indoors.gd
+var room_for := Vector3.INF
+var steps := PackedVector3Array()  # the way through it, in its own meters
+var steps_to := Vector3.INF
+var steps_t := 0.0
+var step_i := 0
+var stuck := 0.0
+var around := 0.0
+var knock := 0.0                   # s at a locked door
+var kick := 0.0                    #   and until the next kick
+var face := Vector3.INF            # what they keep an eye on while they wait
 var sweep := 0.0                   # which way along a storm drain they look, 0 = not made up their mind
 
 
@@ -77,13 +89,24 @@ func think() -> Cmd:
 		_after(c, t, at)
 	elif job == Job.STAND or goal == Vector3.INF or wait > 0.0:
 		_put_away(c)
+		_look_round(c, at)
 	else:
 		_put_away(c)
 		_walk_to(c, at, goal, job == Job.FOLLOW or job == Job.BACK)
-	body.arms.lit = Drains.dark(self)
+	body.arms.lit = Drains.dark(self) or police.rooms != null and police.rooms.dark(self)
 	if body.arms.lit and c.slot == 0:
 		c.slot = body.arms.has(String(police.row_of(self).sidearm))
 	return c
+
+
+## Standing in a room: all of it. Behind a building: at the door they watch.
+func _look_round(c: Cmd, at: Vector3) -> void:
+	if room != null:
+		c.yaw = body.look_yaw + DT * (2.6 if id & 1 else -2.6)
+	elif face != Vector3.INF and face.distance_to(at) < 8.0:
+		var to := face - at
+		c.yaw = lerp_angle(body.look_yaw, atan2(-to.x, -to.z), 0.12)
+	c.aim_yaw = c.yaw
 
 
 func _put_away(c: Cmd) -> void:
@@ -175,7 +198,9 @@ func _after(c: Cmd, t: Dictionary, at: Vector3) -> void:
 			return
 		police.hold(self, t, DT)
 		return
-	if clear and d < 14.0 and absf(them.y - at.y) < 1.5:
+	if room != null and d > 1.8 and sees != 0:
+		_walk_to(c, at, them, true)
+	elif clear and d < 14.0 and absf(them.y - at.y) < 1.5:
 		_steer(c, at, them, true)
 	else:
 		_walk_to(c, at, police.trail_end(self, t), true)
@@ -219,6 +244,8 @@ func _shoot(c: Cmd, b: Body, at: Vector3, d: float) -> void:
 # --------------------------------------------------------------------------------------------------------- getting there
 ## Along the sidewalks when it is far, straight on when it isn't.
 func _walk_to(c: Cmd, at: Vector3, to: Vector3, fast: bool) -> void:
+	if police.rooms != null and police.rooms.lead(self, c, at, to, fast):
+		return
 	if Drains.lead(self, c, at, to):
 		return
 	if Drains.dark(self):              # nothing to walk around down there

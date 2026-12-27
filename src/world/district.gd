@@ -350,6 +350,9 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 				interiors.setup(world, players, doors, residents, inside)
 				interiors.holdup = holdup
 				to.add_child(interiors)
+				if Net.is_host():
+					police.rooms = Police.Indoors.new()
+					police.rooms.setup(police, interiors)
 				burglary = Burglary.new()
 				burglary.setup(interiors, minds, holdup, props)
 				burglary.police = police

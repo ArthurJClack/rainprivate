@@ -255,6 +255,9 @@ func _sums_up() -> void:
 	for b in _bits:
 		sum += b
 	var avg := sum / maxf(_bits.size(), 1.0)
+	var all: Array = Net.meter.total.keys().filter(func(k: Variant) -> bool: return k is String)
+	all.sort_custom(func(a: String, b: String) -> bool: return Net.meter.total[a] > Net.meter.total[b])
+	note("sent in all: " + ", ".join(all.map(func(k: String) -> String: return "%s %.0f KB" % [k, Net.meter.total[k] / 1000.0])))
 	note("%.0f s of play. To the friend %.1f kbit/s on average, p95 %.1f, %.1f at most" % [s, avg, _bits[int(_bits.size() * 0.95)] if not _bits.is_empty() else 0.0, _bits[-1] if not _bits.is_empty() else 0.0])
 	check(_bits.size() > 60 and avg < BUDGET and _bits[-1] < PEAK, "inside the budget of %.0f, %.0f at most" % [BUDGET, PEAK])
 	check(Net.players.has(2), "and they are still with us")

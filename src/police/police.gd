@@ -40,6 +40,7 @@ const Stops := preload("res://src/police/stops.gd")
 const Pursuit := preload("res://src/police/pursuit.gd")
 const Flotilla := preload("res://src/police/flotilla.gd")
 const Drains := preload("res://src/police/drains.gd")
+const Indoors := preload("res://src/police/indoors.gd")
 const Sewers := preload("res://src/world/sewers.gd")
 const Kit := preload("res://src/combat/kit.gd")
 const AtWindow := preload("res://src/police/window.gd")
@@ -104,6 +105,7 @@ var loads: Node = null             # what is in people's cars: src/smuggling/loa
 var units: Array[Unit] = []
 var camps: Node = null             # src/world/stands.gd: who lives down there
 var sewers: Sewers = null
+var rooms: Indoors = null          # host: how they get about in buildings
 var stops := Stops.new()
 var pursuit := Pursuit.new()
 var flotilla := Flotilla.new()
@@ -559,6 +561,8 @@ func _spot(c: Case, id: int, b: Body, how: float = 0.0, d: float = INF) -> void:
 	bk.sighted(c, id, b.at(), vel, t)
 	if sewers != null:
 		Drains.noticed(sewers, c, b)
+	if rooms != null:
+		rooms.noticed(c, b)
 	_saw[id] = t
 	var car := _car_of(b)
 	if how > 0.0:                      # the longer they look the more they know, and what was changed is known again
@@ -612,6 +616,8 @@ func on_edge(o: Officer) -> bool:
 ## Where to run after someone out of sight: along the way they were seen to take.
 func trail_end(o: Officer, t: Dictionary) -> Vector3:
 	var c: Case = (o.unit as Unit).case
+	if o.room != null or c.den != "":      # in there they know how to get to where they saw them last
+		return Drains.last(sewers, c)
 	var trail: PackedVector3Array = c.trails.get(int(t.id), PackedVector3Array())
 	var at := o.body.at()
 	var best := -1
@@ -1577,7 +1583,7 @@ func _out(u: Unit) -> void:
 			if at.distance_to(o.goal) < 2.4:
 				_talk(o, c)
 				continue
-		var there := o.goal == Vector3.INF or ((o.goal - at) * Vector3(1, 0, 1)).length() < 1.8 and (sewers == null or sewers.at(o.goal) == sewers.at(at))
+		var there := o.goal == Vector3.INF or ((o.goal - at) * Vector3(1, 0, 1)).length() < 1.8 and absf(o.goal.y - at.y) < 1.6 and (sewers == null or sewers.at(o.goal) == sewers.at(at))
 		var gone_under := not o.below and sewers != null and sewers.at(Drains.last(sewers, c)) >= 0      # that changes things
 		if there and o.wait <= 0.0 or o.wait < -16.0 or gone_under:
 			_next_thing(o, u, c, at)
@@ -1585,7 +1591,19 @@ func _out(u: Unit) -> void:
 
 func _next_thing(o: Officer, u: Unit, c: Case, at: Vector3) -> void:
 	o.wait = dice.randf_range(0.6, 1.8)
-	var below := Drains.search(o, c, at, o.seat == 0 or u.crew[0].dead or u.crew[0].body == null, u.force.book.by_level("search", c.level), dice)
+	o.face = Vector3.INF
+	var first: bool = o.seat == 0 or u.crew[0].dead or u.crew[0].body == null
+	var in_there := rooms.search(o, c, at, first) if rooms != null and c.hole.is_empty() else Vector3.INF
+	if in_there != Vector3.INF:
+		o.below = false
+		if o.goal != Vector3.INF and o.goal.distance_to(in_there) < 0.5:
+			o.wait = 3.0                   # at the back door: they stay
+		o.job = Officer.Job.FOLLOW if o.room == null else Officer.Job.GO
+		o.goal = in_there
+		if dice.randf() < 0.2:
+			_say([null, o], "search" if o.room == null else "clear")
+		return
+	var below := Drains.search(o, c, at, first, u.force.book.by_level("search", c.level), dice)
 	o.below = below != Vector3.INF
 	if o.below:
 		var told := Drains.asks(self, c, at)

@@ -98,6 +98,23 @@ Cars behind the first one keep off its bumper. A car left so far behind that it 
 
 **Online**: `strips` when they change (every machine flattens the tires of the cars it simulates), `air` 24 bytes and `hound` 17 bytes at 10 Hz while there is one.
 
+## Inside buildings
+`src/police/indoors.gd` (host). A building is no safe place: officers go in after whoever they saw go in, and where a call came from.
+
+- What they know is `Case.den`, a room, and `den_sure`: seen going in, or a break-in, a burglary or a robbery. Seen on the street again, it is forgotten.
+- The first goes in, the other stands at the back door if there is one, and comes in there once the first has somebody. A locked door gets a word (`open_up` in
+  lines.json), and 1.6 s later the boot, but only with `den_sure`. Otherwise they wait 6 s and look elsewhere.
+- They look through it from place to place, the closest first, up to 16 of them, on every floor, with the lamp on where it is dark. It takes one to two minutes, and
+  `stay` counts double in there. Whoever runs is heard (24 m, at a jog 14 m); whoever walks slowly or keeps still isn't, so one can slip out behind them.
+- After that: the basement next door if there is a tunnel, then the storm drain if there is a door to it. From a drain they come into a basement
+  whose steel door they find open or broken (docs/systems/sewers.md).
+- Which way to walk: `src/interiors/footing.gd` makes squares of 0.2 m out of whatever is solid in a room, stairs too, on a worker thread (40 ms, 150 at most) the
+  first time somebody is after you in there. `way(from, to)` in the room's own meters. It knows nothing about the police, so residents could use it too.
+- Officers push doors open only where `lead` moves them (`Body.gates`); in the street they leave doors alone. One's own safehouse, the jail and hospitals they
+  don't search. When nobody is near any more, whoever is still in there stands outside again.
+
+Test `indoors` (parts `floors up down kick call drain basement`). Pictures `tools/shots/search.tscn`.
+
 In a car that is wanted, everyone in it has the heat. Losing them: out of sight and out of
 the search area for 14, 24 or 38 s, or 70 to 170 s of hiding inside it. **Arrest**: close to an officer for 2.2 s, then it is over: BUSTED. They only shoot at someone who points a gun or just fired one, or at heat 3.
 
