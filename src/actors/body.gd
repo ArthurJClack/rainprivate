@@ -44,6 +44,7 @@ const VAULT_MAX := 1.35            # m gone over in one motion
 const CLIMB_MAX := 2.45            # m that hands can reach from the ground
 const HARD_LANDING := 10.5         # m/s
 const FLOAT := -1.38               # feet when treading water
+const SUNK := 0.8                  # m under that from where on one swims under water
 const LADDER_V := 2.6
 const LADDER_GAP := 0.42
 const HOIST := 26.0                # kg on the back with which nobody pulls themselves up a wall
@@ -1544,7 +1545,7 @@ func _swim(c: Cmd, wish: Vector3, pressed: int) -> void:
 		return
 	var p := at()
 	var top := water() + FLOAT
-	var under := p.y < top - 0.25
+	var under := p.y < top - SUNK      # a wave that washes over us is no dive: one comes up again behind it
 	var fast := c.buttons & Cmd.B.SPRINT != 0 and not winded
 	var want := wish * (3.0 if fast else 1.9)
 	# Diving: crouch goes down, jump goes up, and under water you swim where you look.
@@ -1555,7 +1556,7 @@ func _swim(c: Cmd, wish: Vector3, pressed: int) -> void:
 	elif under:
 		want.y = sin(c.pitch) * c.move.y * 2.0 + 0.25
 	else:
-		want.y = clampf((top - p.y) * 5.5, -3.0, 3.0)
+		want.y = clampf((top - p.y) * 7.0, -4.0, 4.0)
 	if slung != 0:                     # a heavy bag wants to go down, and takes its owner along
 		want.y -= clampf((burden() - 9.0) * 0.16, 0.0, 2.8) * (1.0 if under else 0.55)
 	var flow := Sea.current(p.x, p.z)
