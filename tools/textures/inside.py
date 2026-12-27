@@ -252,7 +252,7 @@ def tiles(r, rows, cols, half, joint, grout):
     t = smooth(joint * 0.5, joint * 0.5 + 0.0022, d)
     pillow = smooth(joint * 0.5, joint * 0.5 + 0.007, d)
     each = pick(r, who)
-    c = shade(0.90 + 0.09 * each + 0.02 * noise(r, 2, 30) - 0.05 * (1 - pillow))
+    c = shade(0.925 + 0.06 * each + 0.02 * noise(r, 2, 30) - 0.05 * (1 - pillow))
     crazed = smooth(0.012, 0.0, np.abs(noise(r, 12, 60, 1.0) - 0.5)) * (pick(r, who + 700) > 0.94)
     c = c * (1 - 0.22 * crazed)[..., None]
     dirt = noise(r, 2, 60, 0.8)
@@ -262,11 +262,11 @@ def tiles(r, rows, cols, half, joint, grout):
 
 
 def i_subway(r):
-    return tiles(r, 10, 5, 0.5, 0.0030, (178, 172, 160))
+    return tiles(r, 10, 5, 0.5, 0.0036, (138, 133, 124))
 
 
 def i_square(r):
-    return tiles(r, 9, 9, 0.0, 0.0034, (170, 166, 156))
+    return tiles(r, 9, 9, 0.0, 0.0044, (118, 114, 106))
 
 
 def i_brick(r):

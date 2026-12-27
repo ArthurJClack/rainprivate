@@ -45,7 +45,11 @@ const AISLE := 1.2
 const DEEP := 13.0                 # no room goes further back
 const WIDE := 22.0
 const HALL := 1.3
-const FLOORS := ["vinyl", "checks", "tiles", "screed", "rubber", "carpet", "boards", "parquet"]      # as in src/render/inner.gdshader, from 4 on
+const FLOORS := ["vinyl", "checks", "tiles", "screed", "rubber", "carpet", "boards", "parquet", "neon", "woven"]      # as in src/render/inner.gdshader, from 4 on
+const TILED := 1.35                # m the tiles of a bathroom go up
+const TILE: Array[float] = [0.6, 0.63, 0.6]
+const BATH_FLOORS := [["tiles", [0.62, 0.62, 0.58]], ["checks", [0.6, 0.59, 0.54]], ["tiles", [0.16, 0.24, 0.27]], ["tiles", [0.5, 0.36, 0.3]], ["checks", [0.42, 0.5, 0.47]], ["vinyl", [0.5, 0.45, 0.35]]]
+const KITCHEN_FLOORS := [["checks", [0.55, 0.52, 0.45]], ["vinyl", [0.52, 0.44, 0.32]], ["tiles", [0.42, 0.2, 0.12]], ["vinyl", [0.36, 0.42, 0.38]], ["checks", [0.52, 0.36, 0.26]]]
 const SLAB := 0.2                  # m between the ceiling and the floor upstairs
 const UP_H := 2.6                  # and how high the rooms are up there
 const WELL := 4.6                  # m deep, the room with the stairs
@@ -1380,7 +1384,7 @@ func _home(door: float) -> void:
 	_halls.merge({"door": door, "a": a, "left": left, "right": right, "back": back, "hall": hall, "two": two, "kinds": kinds, "well": well})
 	_extra([[door, -1.0]])
 	_rooms(hall, a, left, right, back, two, kinds, [[door, -1.0], [hall, -a + 0.6]])
-	if _out.lights.size() < 4:
+	if _out.lights.size() < 5:
 		_lamps(hall - 0.6, hall + 0.6, -a, back, 1)
 
 
@@ -1557,7 +1561,7 @@ func _upstairs(seed_: int) -> void:
 	_extra(way + [[h.hall, -a + 0.6, _climb]])
 	_runners(h.hall, -a, h.back)
 	_rooms(h.hall, a, h.left, h.right, h.back, h.two, h.kinds, way)
-	if _out.lights.size() < 5:
+	if _out.lights.size() < 6:
 		_lamps(float(h.hall) - 0.6, float(h.hall) + 0.6, -a, h.back, 1)
 	_close_floor(low, seed_)
 
@@ -1728,18 +1732,50 @@ func _bed(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 		_lamps(u0, u1, z0, z1, 1)
 
 
-func _bath(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
+## Tiles as high as a hand reaches, all the way round. door: where in the wall to the hall it is, NAN = at the front end.
+func _bath(u0: float, u1: float, z0: float, z1: float, side: float, door: float = NAN) -> void:
 	var far := u0 if side < 0.0 else u1
-	_box("inner", Vector3(0.02, 1.35, z0 - z1), Vector3(far - side * 0.01, 0.675, (z0 + z1) * 0.5), [0.6, 0.63, 0.6], 3.0)
-	_box("inner", Vector3(u1 - u0, 1.35, 0.02), Vector3((u0 + u1) * 0.5, 0.675, z1 + 0.01), [0.6, 0.63, 0.6], 3.0)
+	var near := u1 if side < 0.0 else u0
+	if is_nan(door):
+		door = z0 - 0.72
+	var dice := absi(hash([_r.seed, snappedf(u0, 0.1), snappedf(z0, 0.1), "bath"]))      # its own: the furniture stays where it is
+	var style := Walls.pick("bath", dice)
+	_tile_floor(u0, u1, z0, z1, BATH_FLOORS[(dice >> 4) % BATH_FLOORS.size()])
+	_box("inner", Vector3(0.02, TILED, z0 - z1), Vector3(far - side * 0.01, TILED * 0.5, (z0 + z1) * 0.5), TILE, style)
+	for z: float in [z1 + 0.01, z0 - 0.01]:
+		_box("inner", Vector3(u1 - u0, TILED, 0.02), Vector3((u0 + u1) * 0.5, TILED * 0.5, z), TILE, style)
+	var best: Array = [0.0, 0.0]       # the longer piece of wall beside the door
+	for r: Array in [[z0, door + LEAF * 0.5 + 0.06], [door - LEAF * 0.5 - 0.06, z1]]:
+		var long: float = float(r[0]) - float(r[1])
+		if long < 0.06:
+			continue
+		_box("inner", Vector3(0.02, TILED, long), Vector3(near + side * 0.01, TILED * 0.5, (float(r[0]) + float(r[1])) * 0.5), TILE, style)
+		if long > float(best[0]) - float(best[1]):
+			best = r
+	# What src/interiors/decor.gd hangs up in here, and where: [middle, half as long as it is, turn], not over the tub.
+	var dry := z1 + 0.85
+	var wet := {"at": [minf(u0 * _m, u1 * _m), maxf(u0 * _m, u1 * _m), z0, z1], "faces": [
+		[Vector3((far - side * 0.02) * _m, 0, (z0 + dry) * 0.5), (z0 - dry) * 0.5, atan2(-side * _m, 0.0)],
+		[Vector3((u0 + u1) * 0.5 * _m, 0, z0 - 0.02), (u1 - u0) * 0.5, PI],
+		[Vector3((near + side * 0.02) * _m, 0, (float(best[0]) + float(best[1])) * 0.5), (float(best[0]) - float(best[1])) * 0.5, atan2(side * _m, 0.0)]]}
+	(_out.get_or_add("wet", []) as Array).append(wet)
 	_put("bath", far - side * 0.86, z1 + 0.4, "f")
+	_put("shower_rail", far - side * 0.86, z1 + 0.4, "f")
+	_put("bath_mat", far - side * (0.7 + 0.03 * ((dice >> 7) % 8)), z1 + 1.09, "f")
 	_put("toilet", far - side * 0.26, z0 - 0.36, "b")
 	if u1 - u0 > 2.3:
 		_put("basin", far - side * 0.85, z0 - 0.23, "b")
+	_lamps(u0, u1, z0, z1, 1)
+
+
+## A thin floor of its own over that of the house. of: [one of FLOORS, color].
+func _tile_floor(u0: float, u1: float, z0: float, z1: float, of: Array) -> void:
+	_box("inner", Vector3(u1 - u0, 0.006, z0 - z1), Vector3((u0 + u1) * 0.5, 0.003, (z0 + z1) * 0.5), of[1], 4.0 + FLOORS.find(of[0]))
 
 
 func _kitchen(u0: float, u1: float, z0: float, z1: float, side: float) -> void:
 	var far := u0 if side < 0.0 else u1
+	_tile_floor(u0, u1, z0, z1, KITCHEN_FLOORS[absi(hash([_r.seed, snappedf(z0, 0.1), "kitchen"])) % KITCHEN_FLOORS.size()])
 	_line(["kitchen", "fridge"] if z0 - z1 >= 3.2 else ["kitchen"], z1 + 0.03, z0, far, "r" if side < 0.0 else "l")
 	if z0 - z1 < 3.2 and u1 - u0 > 2.6:
 		_put("fridge", far - side * 1.05, z1 + 0.37, "f")

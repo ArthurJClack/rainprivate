@@ -5,6 +5,7 @@ extends RefCounted
 
 const WALL := 0.12
 const LEAF := 1.16
+const CARPETS := [[0.20, 0.05, 0.05], [0.05, 0.11, 0.17], [0.07, 0.14, 0.09], [0.26, 0.19, 0.11]]
 const BATH := 2.3                  # m deep,
 const BATH_W := 1.9                #   and wide at least
 const LANE := 1.42                 # m, the way in beside it
@@ -54,9 +55,10 @@ func _room(a: float, b: float, z0: float, z1: float, way: Array, walk: float, li
 	var in_ := far - s * bw                                    # its wall to the way in
 	var at := snappedf((in_ - s * WALL + (b if s < 0.0 else a)) * 0.5, 0.01)
 	var zb := z1 + BATH
+	_p._tile_floor(a, b, z0, zb + WALL, ["woven", CARPETS[absi(hash([_p._r.seed, "carpet"])) % CARPETS.size()]])      # the same in all of them
 	_p._across(zb + WALL * 0.5, minf(far, in_ - s * WALL), maxf(far, in_ - s * WALL), [])
 	_p._along(in_ - s * WALL * 0.5, zb, z1, [[z1 + BATH * 0.52, LEAF, "room_door"]])
-	_p._bath(minf(far, in_), maxf(far, in_), zb, z1, s)
+	_p._bath(minf(far, in_), maxf(far, in_), zb, z1, s, z1 + BATH * 0.52)
 	if bw <= 2.3:
 		_p._put("basin", far - s * 0.95, zb - 0.23, "b")
 	# The beds stand with their heads against the wall of the bath's side, what one looks at from there on the other.
@@ -78,7 +80,8 @@ func _room(a: float, b: float, z0: float, z1: float, way: Array, walk: float, li
 	if _p._out.beds.size() > had:
 		var bed: Dictionary = _p._out.beds[had]
 		(bed.way as Array).append([snappedf(free * _p._m, 0.01), lift, bed.at[1]])
-	_p._box("glow", Vector3(1.0, 0.006, 1.9), Vector3(free, 0.008, zb + 2.6), _p._pal[_r.randi_range(1, 3)])
+	_r.randi_range(1, 3)               # as it always was: the dice after it stay the same
+	_p._put("rug_inn", free, zb + 2.6, "r")
 	_p._lamps(a, b, z0, zb, 1)
 	rooms.append({"no": 0, "u": [a, b], "z": [z0, z1], "door": at, "bed": had, "bath": [in_ - s * -0.55, z1 + BATH * 0.52], "looks": "hotel_suite" if big else ("hotel_twin" if twin else "hotel_room")})
 	return at

@@ -56,6 +56,19 @@ func _add(out: Dictionary, seed_: int, color: Callable, goods: Array) -> void:
 		_ceiling()
 	if out.has("register"):
 		_counter(int(many.top))
+	for w: Dictionary in out.get("wet", []):
+		_seen.clear()
+		for k in int(many.wet):
+			_hang(w.faces, "wet")
+		for k in int(many.wet_floor):
+			_drop(w.faces, "wet_floor")
+	out.erase("wet")
+
+
+## In a bathroom hangs only what belongs there.
+func _damp(at: Vector3) -> bool:
+	return (_out.get("wet", []) as Array).any(func(w: Dictionary) -> bool:
+		return at.x > float(w.at[0]) and at.x < float(w.at[1]) and at.z < float(w.at[2]) and at.z > float(w.at[3]))
 
 
 ## A row of that group that fits this kind of room, {} = none.
@@ -130,11 +143,11 @@ func _free(lo: Vector3, hi: Vector3) -> bool:
 	return true
 
 
-func _hang(faces: Array) -> void:
-	var row := _pick("wall")
+func _hang(faces: Array, group: String = "wall") -> void:
+	var row := _pick(group)
 	for k in 4:                        # something not in here yet
 		if _seen.count(row) >= int(row.get("again", 1)):
-			row = _pick("wall")
+			row = _pick(group)
 	if row.is_empty() or faces.is_empty() or _seen.count(row) >= int(row.get("again", 1)):
 		return
 	var tall := float(row.get("tall", 0.84)) * 0.5
@@ -147,8 +160,10 @@ func _hang(faces: Array) -> void:
 		var turn := float(f[2])
 		var b := Basis(Vector3.UP, turn)
 		var top := float(_out.size[1])
-		var y := top - 0.45 if row.get("high", false) else EYE + _r.randf_range(-0.05, 0.12)
+		var y := top - 0.45 if row.get("high", false) else float(row.get("up", EYE)) + _r.randf_range(-0.05, 0.12)
 		var at: Vector3 = (f[0] as Vector3) + b.x * _r.randf_range(-room, room) + Vector3.UP * y
+		if group == "wall" and _damp(at + b.z * 0.3):
+			continue
 		if not row.get("high", false) and not row.get("low", false) and not _open(at, b, half, tall):
 			if tries < 5:              # a bare piece of wall is better than one over the shelves
 				continue
@@ -194,7 +209,7 @@ func _wall_lamps(faces: Array) -> void:
 		var off := minf(float(f[1]) * 0.5, 2.2)
 		for side: float in [-1.0, 1.0]:
 			var at: Vector3 = (f[0] as Vector3) + b.x * off * side + Vector3.UP * 1.78
-			if not _open(at, b, 0.15, 0.25) or not _apart(at, 0.12):
+			if _damp(at + b.z * 0.3) or not _open(at, b, 0.15, 0.25) or not _apart(at, 0.12):
 				continue
 			left -= 1
 			_hung.append([at.x, at.y, at.z, 0.15])
@@ -202,8 +217,8 @@ func _wall_lamps(faces: Array) -> void:
 			_out.boxes.append(["glow", [0.16, 0.2, 0.16], [snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001)], [1.0, 0.86, 0.66], 2.0, look, float(f[2])])
 
 
-func _drop(faces: Array) -> void:
-	var row := _pick("floor")
+func _drop(faces: Array, group: String = "floor") -> void:
+	var row := _pick(group)
 	if row.is_empty() or faces.is_empty():
 		return
 	var room := float(row.room)
@@ -215,6 +230,8 @@ func _drop(faces: Array) -> void:
 		var at: Vector3 = (f[0] as Vector3) + b.x * _r.randf_range(-1.0, 1.0) * (float(f[1]) - room) + b.z * (room + 0.04 + _r.randf() * 0.25)
 		if row.has("tall"):            # stands with its back to it
 			at = (f[0] as Vector3) + b.x * _r.randf_range(-1.0, 1.0) * (float(f[1]) - room) + b.z * float(row.get("off", 0.02))
+		if group == "floor" and _damp(at):
+			continue
 		if not _free(at - Vector3(room, -0.02, room), at + Vector3(room, float(row.get("tall", 0.4)), room)) or not _apart(at, room) or at.z > float(_in[2]) - room - 0.3:
 			continue
 		var on_way: bool = (_out.doors as Array).any(func(d: Array) -> bool: return Vector2(float(d[1]) - at.x, float(d[2]) - at.z).length() < 1.5)
@@ -232,7 +249,7 @@ func _ceiling() -> void:
 	var top := float(_out.size[1])
 	for tries in 6:
 		var at := Vector3(lerpf(_in[0], _in[1], _r.randf_range(0.15, 0.85)), top, lerpf(_in[2], _in[3], _r.randf_range(0.2, 0.8)))
-		var clear: bool = _free(at + Vector3(-0.7, -0.6, -1.65), at + Vector3(0.7, -0.05, 1.65)) and _apart(at, 1.2)
+		var clear: bool = not _damp(at) and _free(at + Vector3(-0.7, -0.6, -1.65), at + Vector3(0.7, -0.05, 1.65)) and _apart(at, 1.2)
 		for l: Array in _out.lights:
 			clear = clear and Vector2(float(l[0]) - at.x, float(l[2]) - at.z).length() > 1.3
 		for k: int in _out.lamps:      # what hangs there

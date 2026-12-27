@@ -89,6 +89,11 @@ seed of the place, without the plan's own dice, so nothing moves when a style is
 (`inside`, docs/systems/textures.md): one picture a pixel, its bumps only within 8 m. `Walls.info` tells the shader where on the wall it is; a
 new place that makes boxes of `inner` has to use it. Pictures: `rooms.tscn -- home bar@3` (@ = other dice), `inside.tscn`.
 
-Floors: `floor` in `data/interiors/kits.json` is `["planks", color]` (boards, or `"parquet"` as a third), or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber or
-carpet, drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
+Bathrooms (`_bath` in plan.gd, homes and hotels): tiles 1.35 m up all the way round in one of the styles under `bath` in walls.json, a tiled floor
+of their own (`BATH_FLOORS`), a lamp, a shower over the tub with a curtain. Decor hangs nothing else in there: `_out.wet` says where a bathroom is and which walls
+are free, the groups `wet` and `wet_floor` in decor.json what may go up (towels, robes, shelves, cabinets, a scale, a plunger).
+Chrome and mirrors indoors look into a made-up room (`kit.gdshaderinc`): there is nothing real for them to mirror.
+
+Floors: `floor` in `data/interiors/kits.json` is `["planks", color]` (boards, or `"parquet"` as a third), or `["concrete", color, what lies on it]` with vinyl, checks, tiles, screed, rubber,
+carpet, neon (arcades) or woven (cardrooms, hotel rooms), drawn by `src/render/inner.gdshader` (`FLOORS` in plan.gd has the order). What is made for a room says so with UV2.y = -1, and
 `plain.gdshader` lets neither rain nor snow in. Planks: `Merge.box` runs the grain along anything long.

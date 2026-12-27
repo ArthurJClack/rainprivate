@@ -68,6 +68,16 @@ void fragment() {
 		}
 		light *= n.w;
 	}
+	if (outside < 0.5 && layer == 4.0 && max(tint.r, tint.b) > 0.1) {      // polished: a room to look into, dim where nothing lights it
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(normalize(VERTEX), NORMAL), 0.0)).xyz;
+		float round_ = atan(r.x, r.z);
+		vec3 room = mix(vec3(0.40, 0.37, 0.32), vec3(0.62, 0.60, 0.55), smoothstep(0.30, 0.42, r.y));
+		room = mix(vec3(0.17, 0.12, 0.08), room, smoothstep(-0.26, -0.20, r.y));
+		room *= 1.0 - 0.45 * smoothstep(0.55, 0.62, vnoise(vec2(round_ * 2.3 + 4.0, 1.0))) * step(r.y, 0.22) * step(-0.36, r.y);
+		room *= 0.85 + 0.3 * vnoise(vec2(round_ * 1.1, r.y * 2.0 + 7.0));
+		c *= room * 3.2;
+		metal = 0.1;
+	}
 	metal *= 0.35 + 0.65 * smoothstep(0.03, 0.22, max(tint.r, max(tint.g, tint.b)));      // black lacquer and dark glass shine, but not like steel
 	SPECULAR *= mix(0.4, 1.0, outside);                      // in a room there is no sky to mirror at a flat angle
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
