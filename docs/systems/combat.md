@@ -2,7 +2,7 @@
 
 Try them on Pier 42 (menu, PORT HALLOWAY, 120 m north along the water): a table with every gun and endless ammo, dummies, and panels of drywall, wood, a car door and steel.
 
-- `data/guns.json`: calibers and guns, down to the boxes of their models and what they sound like. `data/materials.json`: what bullets do to walls. `data/range.json`: the range.
+- `data/guns.json`: calibers and guns, down to the boxes of their models and what they sound like. `data/materials.json`: what bullets do to walls. `data/range.json`: the range: guns, dummies, what stands about (`dress`; models in tools/blender/models/alley.py) and what of it stops bullets.
 - `src/combat/arms.gd`: what someone carries (two handguns, two long guns, one thing to swing) and what their hands do: trigger, reloads, bloom, recoil. Part of `Body`, so
   it runs from the same commands and goes through the same snapshots; ammo is the host's.
 - `src/combat/ballistics.gd`: drag, drop, going through, glancing off. Plain functions, no world.

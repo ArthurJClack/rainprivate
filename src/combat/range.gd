@@ -14,7 +14,8 @@ var at := Vector3.ZERO             # the table, on the floor
 var guns: Array = []               # {gun, x, z}
 var dummies: Dictionary = {}       # id -> {at, yaw, shape}
 var start: Array = []
-var boxes: Array = []              # {at, yaw, size, material}: what bullets meet; for the view to draw
+var boxes: Array = []              # {at, yaw, size, material}: what bullets meet; for the view to draw: model = [prop, look], [] = nothing
+var dress: Array = []              # {model, at, yaw}: what is only seen
 
 
 ## Null where there is none.
@@ -29,7 +30,7 @@ func _fill(d: Dictionary) -> RefCounted:
 	y = float(d.table.y)
 	at = Vector3(float(d.table.x), y, float(d.table.z))
 	start = d.get("start", [])
-	boxes.append({"at": at + Vector3.UP * TABLE.y * 0.5, "yaw": 0.0, "size": TABLE, "material": "wood"})
+	boxes.append({"at": at + Vector3.UP * TABLE.y * 0.5, "yaw": 0.0, "size": TABLE, "material": "wood", "model": ["range_bench", 0]})
 	for g: Array in d.guns:
 		guns.append({"gun": String(g[0]), "x": float(g[1]), "z": float(g[2])})
 	for i in (d.targets as Array).size():
@@ -38,7 +39,13 @@ func _fill(d: Dictionary) -> RefCounted:
 		dummies[(Ids.Kind.PROP << Ids.SHIFT) | (NUMBERS + i)] = {"at": p, "yaw": float(t[2]), "shape": int(t[3])}
 		if String(t[4]) != "":
 			var ahead := Vector3(-sin(float(t[2])), 0, -cos(float(t[2])))
-			boxes.append({"at": p + ahead * 0.8 + Vector3.UP * 0.75, "yaw": float(t[2]), "size": Vector3(1.2, 1.5, 0.05), "material": String(t[4])})
+			boxes.append({"at": p + ahead * 0.8 + Vector3.UP * 0.75, "yaw": float(t[2]), "size": Vector3(1.2, 1.5, 0.05), "material": String(t[4]), "model": ["range_screen", int(d.panels[t[4]])]})
+	for x: Array in d.get("dress", []):
+		var stands := Vector3(float(x[2]), y, float(x[3]))
+		if String(x[0]) != "":
+			dress.append({"model": [String(x[0]), int(x[1])], "at": stands, "yaw": deg_to_rad(float(x[4]))})
+		if String(x[5]) != "":
+			boxes.append({"at": stands + Vector3.UP * float(x[7]), "yaw": deg_to_rad(float(x[4])), "size": Vector3(x[6][0], x[6][1], x[6][2]), "material": String(x[5]), "model": []})
 	return self
 
 

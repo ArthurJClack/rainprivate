@@ -12,12 +12,12 @@ const Sound := preload("res://src/view/gun_sound.gd")
 const Smith := preload("res://src/combat/smith.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
+const Kit := preload("res://src/render/kit_models.gd")
 const Impacts := preload("res://src/view/impacts.gd")
 const DUMMIES := 160.0              # m from which those on the range are worth the while
 const BITS := 640
 const LIGHTS := 3
 const FLASH := 0.045               # s
-const LOOK := {"wood": Color(0.3, 0.24, 0.18), "drywall": Color(0.47, 0.46, 0.44), "car_door": Color(0.12, 0.2, 0.28), "steel_plate": Color(0.3, 0.3, 0.32)}
 
 var world: Origin
 var combat: Combat
@@ -424,17 +424,20 @@ func _build_range() -> void:
 	if r == null:
 		return
 	for b: Dictionary in r.boxes:
-		var m := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = b.size
-		m.mesh = box
-		var s := StandardMaterial3D.new()
-		s.albedo_color = LOOK[b.material]
-		s.roughness = 0.8 if String(b.material) in ["wood", "drywall"] else 0.4
-		m.material_override = s
-		m.position = _local(b.at)
-		m.rotation.y = float(b.yaw)
-		add_child(m)
+		if not (b.model as Array).is_empty():
+			_stand(b.model, (b.at as Vector3) - Vector3.UP * (b.size as Vector3).y * 0.5, float(b.yaw))
+	for x: Dictionary in r.dress:
+		_stand(x.model, x.at, float(x.yaw))
+	for z: float in [-3.4, 3.4]:           # under its roof there is light at night
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.86, 0.66)
+		l.light_energy = 3.2
+		l.omni_range = 7.0
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 45.0
+		l.distance_fade_length = 12.0
+		l.position = _local(r.at + Vector3(0.4, 2.55, z))
+		add_child(l)
 	for g: Dictionary in r.guns:
 		_lay(g.gun, Vector3(float(g.x), r.y + 0.9, float(g.z)), PI * 0.5)
 	for id: int in r.dummies:
@@ -444,6 +447,13 @@ func _build_range() -> void:
 		p.dress({"top": grey, "under": grey, "pants": grey * 0.8, "shoes": grey * 0.6, "skin": Color(0.42, 0.34, 0.24), "hair": Color(0.42, 0.34, 0.24), "hat": "", "hat_color": grey, "bulk": 1.0, "seed": 0})
 		p.cover_face(3)
 		_dummies[id] = p
+
+
+func _stand(model: Array, at: Vector3, yaw: float) -> void:
+	var n := Kit.node("props", String(model[0]), int(model[1]), {}, true, Vector2(14.0, 45.0), 320.0)
+	n.position = _local(at)
+	n.rotation.y = yaw
+	add_child(n)
 
 
 func _pose_dummies(delta: float) -> void:

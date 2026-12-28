@@ -357,6 +357,10 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 			before = t.piece.length - t.s + t.turn.length
 		return _follow(v, 0.0, before + float(e.s) + GAP - 0.4) if before + float(e.s) < 90.0 else PULL
 	var left_: float = float(e.s) - t.s
+	if t.side > 0.6 and left_ < 4.0 and e.kind in ["tow", "fix", "cop"] and int(e.get("on", 0)) < 3 and float(e.s) + 3.0 < t.piece.length - 9.0:
+		e.on = int(e.get("on", 0)) + 1     # still coming back from going round something: a few meters further, then
+		e.s = float(e.s) + 3.0
+		left_ += 3.0
 	if left_ < -2.0 or t.side > 0.6 and (left_ < 2.5 or not e.kind in ["tow", "fix", "cop"]):
 		t.errand = {}
 		t.aside = 0.0

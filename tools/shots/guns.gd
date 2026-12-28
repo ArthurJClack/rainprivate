@@ -9,6 +9,9 @@ const H := Cmd.H
 const WEST := PI * 0.5
 const SPOTS := {
 	"gun_table": [Vector3(-247.6, 3.8, 0), WEST, -0.12, false, {"gun": "harbor_9"}, 30],
+	"gun_club": [Vector3(-241.0, 3.8, 3.5), WEST - 0.22, -0.02, false, {"gun": "harbor_9"}, 30],
+	"gun_club_night": [Vector3(-243.5, 3.8, -3.0), WEST - 0.15, -0.02, true, {"gun": "harbor_9"}, 30],
+	"gun_lanes": [Vector3(-262.0, 3.8, -4.0), WEST, -0.03, false, {"gun": "harbor_9"}, 30],
 	"gun_carry": [Vector3(-252.5, 3.8, 1), 0.6, -0.05, false, {"gun": "foundry_15"}, 40],
 	"gun_aim": [Vector3(-252.5, 3.8, -3), WEST, -0.03, false, {"gun": "foundry_15", "buttons": Cmd.B.AIM}, 40],
 	"gun_fire": [Vector3(-252.5, 3.8, -3), WEST, -0.03, true, {"gun": "foundry_15", "buttons": Cmd.B.AIM, "hands": H.FIRE}, 12],

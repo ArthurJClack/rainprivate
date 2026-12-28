@@ -416,10 +416,10 @@ func _tow() -> void:
 	var got: bool = await _when(func() -> bool: return works.carried.has(r.id) and works.carried[r.id][1] != null, 60.0)
 	check(got and r.at.y > p.at(p.length * 0.4)[0].y + 1.1, "and winches it up onto the deck (%.1f m up)" % (r.at.y - p.at(p.length * 0.4)[0].y))
 	await _when(func() -> bool: return not works.jobs.has(j), 30.0)
-	await get_tree().create_timer(5.0).timeout
+	await _when(func() -> bool: return not play.cars.rows.has(j.truck.id) or j.truck.vel.length() > 1.5, 45.0)      # there may be a red light
 	if play.cars.rows.has(j.truck.id):
 		var d: Vector3 = j.truck.xf().affine_inverse() * r.at
-		check(absf(d.x) < 0.3 and d.z > 0.0 and d.z < 4.0 and j.truck.vel.length() > 1.0, "off it goes with the wreck on its back")
+		check(absf(d.x) < 0.3 and d.z > 0.0 and d.z < 4.0 and j.truck.vel.length() > 1.0, "off it goes with the wreck on its back (%s in its space, %.1f m/s, still at work: %s)" % [d, j.truck.vel.length(), works.jobs.has(j)])
 		town.derail(r)
 		check(not works.carried.has(r.id) and r.trip == null and j.truck.trip == null, "hit it and it comes off")
 
