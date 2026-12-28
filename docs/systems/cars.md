@@ -73,3 +73,7 @@ A model may drive by another one's file: `spec` in data/cars.json.
 ## Parked on a slope
 Places to park are a point and a direction. `Cars._lie(r)` tilts a car that was put down flat to the ground under it, when it comes near a
 player (host only, asked again until the street is loaded). Test `city_life` measures it.
+
+**Headlights** (src/view/headlight.gd, src/render/headlight.gdshader): the spot light on the nose (`car_view.gd _beam`) comes in so flat that it lights
+fences and cars but not the street, so what the lamps do to the road is painted on whatever lies ahead, out of the picture's depth, each lamp on its own.
+They come on by themselves in the dark, once per ride (`cars.gd _lights`): whoever switches them off to hide keeps them off.

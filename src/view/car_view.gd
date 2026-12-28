@@ -4,6 +4,8 @@ extends Node3D
 
 const Kit := preload("res://src/render/kit_models.gd")
 const CLOSE := Vector2(5.0, 14.0)   # m, where what is inside gives way to its second and third level of detail
+const Mats := preload("res://src/view/materials.gd")
+const Headlight := preload("res://src/view/headlight.gd")
 const Lamplight := preload("res://src/view/lamplight.gd")
 const Car := preload("res://src/vehicles/car/car.gd")
 const Cars := preload("res://src/vehicles/cars.gd")
@@ -19,10 +21,13 @@ const BOOT := Cars.BOOT
 const SWING := 1.12                # rad a door opens
 const SPEEDO := 62.6               # m/s at the end of the dial: 140 mph
 const TACHO := 9000.0
+const BRIGHT := 2.6                # the light inside, at noon
+const GLOW := 3.0                  #   and at night, from the dials
 
 var row: Cars.Row
 var car: Car
 var beam: SpotLight3D = null
+var _road: Headlight = null         # what it does to the road
 var _parts: Dictionary
 var _paint := ShaderMaterial.new()
 var _wheels: Array[Node3D] = []
@@ -44,6 +49,7 @@ var _lamps := Vector4(-1, 0, 0, 0)
 var _dash := Vector4(-1, 0, 0, 0)
 var _cluster: Texture2D = null
 var _cluster_wide := 0.0
+var _sky: OmniLight3D = null          # what falls in through the windows
 var _more := Vector4(-1, 0, 0, 0)
 var _rush := Vector3(0.0, 0.0, 0.0)  # what the wind does to the drops on the glass: car_glass.gdshader
 var rain := 0.0                    # what comes down, 0 .. 1: src/view/fleet.gd
@@ -90,10 +96,12 @@ func setup(p_row: Cars.Row) -> void:
 	if Kit.count("cabins", row.model) > 0:
 		var cabin := Kit.node("cabins", row.model, 0, {}, false, CLOSE)
 		Lamplight.touch(cabin)
+		_light_up(cabin)
 		add_child(cabin)
 	if Kit.count("rims", row.model) > 0:
 		_rim = Kit.node("rims", row.model, 0, {}, false, CLOSE)
 		Lamplight.touch(_rim)
+		_light_up(_rim)
 		add_child(_rim)
 	else:
 		_rim = _piece(_parts.rim.mesh, _plain, self)
@@ -280,12 +288,37 @@ func _wipe(delta: float, on: bool) -> void:
 
 ## The picture for the panel with the dials, null: the plain ones.
 func cluster(t: Texture2D, wide: float) -> void:
+	_day(t != null)
 	if t == _cluster and is_equal_approx(wide, _cluster_wide):
 		return
 	_cluster = t
 	_cluster_wide = wide
 	_paint.set_shader_parameter("cluster", t)
 	_paint.set_shader_parameter("cluster_wide", wide if t != null else 0.0)
+
+
+func _light_up(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers |= Lamplight.CABIN
+	for c: Node in n.get_children():
+		_light_up(c)
+
+
+## The sky through the windows, for whoever looks out of this car: without it a dark dash is a black hole under a bright street.
+func _day(on: bool) -> void:
+	if on and _sky == null:
+		_sky = OmniLight3D.new()
+		_sky.light_cull_mask = Lamplight.CABIN
+		_sky.light_specular = 0.25
+		_sky.omni_range = 3.2
+		_sky.omni_attenuation = 0.6
+		_sky.position = Vector3(0.0, 0.95, -0.15)
+		add_child(_sky)
+	if _sky != null:
+		_sky.visible = on
+		var night := clampf(Mats.night_now, 0.0, 1.0)
+		_sky.light_energy = lerpf(BRIGHT, GLOW, night)
+		_sky.light_color = Color(0.90, 0.95, 1.0).lerp(Color(1.0, 0.70, 0.42), night)
 
 
 ## rad the steering wheel is turned, + = right.
@@ -306,6 +339,7 @@ func _beam(on: int) -> void:
 	if on == 0 or dead == 3:
 		if beam != null:
 			beam.visible = false
+			_road.visible = false
 		return
 	if beam == null:
 		beam = SpotLight3D.new()
@@ -315,7 +349,11 @@ func _beam(on: int) -> void:
 		beam.light_specular = 0.12
 		beam.position = Vector3(0, float(Models.row(row.model).shape.hood[0]) - float(Models.row(row.model).shape.ride) - 0.05, float(Models.row(row.model).shape.nose) - 0.05)
 		add_child(beam)
+		_road = Headlight.new()
+		add_child(_road)
 	beam.visible = true
+	var shape: Dictionary = Models.row(row.model).shape
+	_road.tell(on, dead, Vector3(0.0, -float(shape.ride), float(shape.nose)), Models.bike(row.model) or Models.pedal(row.model))
 	# It comes in flat: most of it is lost on the road.
 	beam.light_energy = (45.0 if on == 1 else 90.0) * (1.0 if dead == 0 else 0.55)
 	beam.position.x = 0.0 if dead == 0 else (0.55 if dead == 1 else -0.55)

@@ -37,5 +37,5 @@ void fragment() {
 	float lies = smoothstep(0.45, 0.8, abs(dot(up, sky)));
 	lies *= 1.0 - smoothstep(0.35, 0.7, abs(dot(v - VERTEX, sky)));
 	float k = max(1.0 - length(UV), 0.0) * lies;
-	ALBEDO = COLOR.rgb * k * k * (0.35 + 0.65 * k) * 0.34 * night * 3.0 * exp(-length(v) * (0.0012 + air.z));
+	ALBEDO = COLOR.rgb * k * k * (0.35 + 0.65 * k) * 0.42 * night * exp(-length(v) * (0.0012 + air.z));
 }

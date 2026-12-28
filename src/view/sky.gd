@@ -107,7 +107,7 @@ func _notification(what: int) -> void:
 static func _grade(e: Environment) -> void:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.06, 0.2, 0.5, 0.75, 1.0])
-	g.colors = PackedColorArray([Color(0.006, 0.010, 0.016), Color(0.066, 0.075, 0.088), Color(0.23, 0.234, 0.236), Color(0.6, 0.587, 0.56), Color(0.87, 0.85, 0.815), Color(1.0, 0.99, 0.965)])
+	g.colors = PackedColorArray([Color(0.002, 0.005, 0.010), Color(0.054, 0.062, 0.074), Color(0.213, 0.219, 0.224), Color(0.6, 0.587, 0.56), Color(0.87, 0.85, 0.815), Color(1.0, 0.99, 0.965)])
 	var t := GradientTexture1D.new()
 	t.gradient = g
 	e.adjustment_enabled = true

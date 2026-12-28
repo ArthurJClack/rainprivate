@@ -84,6 +84,11 @@ void fragment() {
 	float wet = wetness * outside;
 	c *= 1.0 - 0.3 * wet * (1.0 - metal);
 	ROUGHNESS = mix(ROUGHNESS, 0.18, wet * (0.35 + 0.45 * max(up, 0.0)));
+	if (layer == 20.0) {                                      // leaves lie every way: as wet as a table top they would mirror the sky, white all over
+		ROUGHNESS = max(ROUGHNESS, 0.62);
+		SPECULAR = 0.14;
+		c *= 1.45;                                            // the sun comes through them
+	}
 	if (outside > 0.5) {
 		c = mix(c, SNOW, snowed(wp, up) * step(shine, 0.05));
 	}

@@ -100,7 +100,10 @@ void fragment() {
 	ALBEDO = vec3(0.012, 0.016, 0.016);
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.7;
-	ALPHA = clamp((FRONT_FACING ? tint : tint * 0.35) + rim * 0.5, 0.0, 0.95);
+	ALPHA = clamp(FRONT_FACING ? tint + rim * 0.5 : tint * 0.3 + rim * 0.12, 0.0, 0.95);
+	if (!FRONT_FACING) {
+		SPECULAR = 0.06;                                 // from the seat it mirrors the dark cabin, not the sky: that laid a gray veil over the street
+	}
 	if (shows > 0.0) {
 		vec3 o = vec3(0.0);
 		if (rush.z < 0.98) {
@@ -124,7 +127,7 @@ void fragment() {
 			EMISSION = seen * mix(1.20, 0.62, smoothstep(-0.5, 0.8, o.y)) * (1.0 - 0.6 * edge) * drop;       // the sky is at its foot
 			ALBEDO *= 1.0 - drop;
 			ALPHA = mix(ALPHA, 1.0, drop * (0.94 - 0.25 * edge));
-			SPECULAR = mix(0.7, FRONT_FACING ? 0.3 : 0.05, drop);
+			SPECULAR = mix(SPECULAR, FRONT_FACING ? 0.3 : 0.05, drop);
 			NORMAL = normalize(mix(NORMAL, leaned, drop * 0.8));
 		}
 	}

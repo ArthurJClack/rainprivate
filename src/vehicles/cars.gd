@@ -140,6 +140,8 @@ var flood: RefCounted = load("res://src/vehicles/flood.gd").new()      # in the 
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _all: Array = []                # rows still to be looked at in this round of _near()
 var _step := 0
+var weather: Node = null           # src/world/weather.gd, for the lights
+var _lit := 0                      # the car whose lights came on by themselves
 var _railed: Array[Row] = []        # those of `about` that go along rails
 var _bag: Array = []               # what stands at curbs, by how often
 var _mine := 0                     # the car we drive
@@ -1166,7 +1168,9 @@ func _ground(x: float, z: float, still: bool) -> bool:
 func _drive(dt: float) -> void:
 	var r := mine()
 	if r == null or r.car == null:
+		_lit = 0
 		return
+	_lights(r)
 	var raw: Dictionary = read_drive.call(r.car) if read_drive.is_valid() else {"steer": 0.0, "throttle": 0.0, "brake": 0.0, "handbrake": 0.0, "clutch": 0.0, "keys": false}
 	if Replay.now != null:
 		raw = Replay.now.drive(raw)
@@ -1187,6 +1191,14 @@ func _drive(dt: float) -> void:
 			if b.car != null and not b.car.freeze:
 				b.look = look(b)
 				Net.quick.send(&"drive", pack(b))
+
+
+## Lights come on by themselves in the dark, once per ride: whoever switches them off again to hide keeps them off.
+func _lights(r: Row) -> void:
+	if _lit == r.id or not r.car.drivetrain.running or Models.pedal(r.model) or weather == null or not bool(weather.gloomy):
+		return
+	_lit = r.id
+	r.car.light_mode = maxi(r.car.light_mode, 1)
 
 
 ## A press at the wheel: gear_up, gear_down, lights, left, right, hazards, engine, window.

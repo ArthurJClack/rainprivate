@@ -97,3 +97,5 @@ Pictures: `weather.tscn -- road_wet lamp_rain road_cars`.
 
 **The look** (src/view/sky.gd `_grade`, `_corners`): what the picture goes through last. A curve that is cool in the dark and warm in the light, more color by day than
 by night (sodium lamps have enough), glow around whatever is brighter than 0.8, and soft shadows where things meet (option SOFT SHADOWS, `video/corners`).
+From the driver's seat: the windows mirror the dark cabin and not the sky (`car_glass.gdshader`, back faces), and a light on layer `Lamplight.CABIN` stands for the sky
+in the windows by day and the dials at night (`car_view.gd _day`). Players get 1080p, tests and test pictures 720p (`settings.gd`).

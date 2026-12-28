@@ -76,8 +76,6 @@ func _go() -> void:
 		else:
 			for i in 10:
 				await get_tree().physics_frame
-			if o.get("night", false):
-				play.cars.act("lights")
 			var top := 0
 			for i in int(float(o.get("s", 1.0)) * 60.0):
 				await get_tree().physics_frame

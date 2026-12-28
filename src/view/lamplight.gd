@@ -10,6 +10,7 @@ const Underfoot := preload("res://src/world/underfoot.gd")
 const Mats := preload("res://src/view/materials.gd")
 const LAYER := 1 << 16             # visual layer of whoever a lamp shines on, next to the ones of src/view/feeds.gd
 const DEEP := 1 << 15              # what lies under a street: lights up there leave it out, they would shine through
+const CABIN := 1 << 14             # the inside of a car: only the light that falls in through its windows (car_view.gd)
 const OWN := 1 << 17 | 1 << 18     # our own body while the cameras see another one
 const LAMPS := 5
 const FULL := 26.0                 # m from the eye to a lamp: as bright as it gets until here,

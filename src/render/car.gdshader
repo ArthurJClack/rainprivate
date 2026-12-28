@@ -91,7 +91,7 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 		if (coat || what > 1.5) {                    // the inside of a panel: trim
-			c = vec3(0.018, 0.018, 0.02);
+			c = vec3(0.034, 0.034, 0.037);
 			rough = 0.85;
 			coat = false;
 		}
@@ -146,6 +146,9 @@ void fragment() {
 			METALLIC *= 1.0 - white;
 			SPECULAR = mix(SPECULAR, 0.2, white);
 		}
+	} else if (what < 1.5) {                             // rubber and vinyl: never quite black, with a grain up close
+		c = c * 0.92 + 0.012;
+		c *= 1.0 + (vnoise(rest.xz * 420.0 + rest.y * 300.0) - 0.5) * 0.35 * fade(d, 0.8, 2.0);
 	} else if (what > 1.5 && what < 2.5) {
 		METALLIC = 0.75;
 		SPECULAR = 0.6;

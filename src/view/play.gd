@@ -1079,7 +1079,7 @@ func _tell_cams(delta: float, me: Body) -> void:
 	feeds.wet = float(weather.values.rain)
 	feeds.update(delta, me, cam.position)
 	hud.cams.calm = police.me.heat == 0
-	hud.cams.aside = 0.0 if not hud.phone.on() else 330.0
+	hud.cams.aside = 330.0 if hud.phone.on() else (250.0 if hud.prompts.shown().size() > 11 else 0.0)      # all the keys at once reach up to it
 	hud.cams.tell(delta, r, cameras.ahead(r) if r != null else {})
 
 

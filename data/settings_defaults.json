@@ -6,7 +6,7 @@
 	"audio/city": 0.8,
 	"audio/steps": 0.8,
 	"video/fullscreen": false,
-	"video/resolution": "720p",
+	"video/resolution": "1080p",
 	"video/ps2_filter": false,
 	"video/corners": true,
 	"video/edges": "2x",

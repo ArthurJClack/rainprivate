@@ -28,6 +28,8 @@ func _ready() -> void:
 	else:
 		push_error("settings: %s doesn't parse" % DEFAULTS_PATH)
 	_persist = not is_test_run()
+	if not _persist:
+		defaults["video/resolution"] = "720p"      # what the test pictures are taken at; a player gets the sharper one
 	if _persist:
 		_cfg.load(PATH)
 	for bus: String in ["Music", "SFX", "City", "Steps"]:

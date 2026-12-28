@@ -257,6 +257,7 @@ func build(to: Node, p_world: Origin, p_weather: Weather, source: Baked) -> void
 		town = Town.new()
 		town.setup(cars, players, players.spots.data.roads)
 		town.weather = weather
+		cars.weather = weather
 		town.props = props
 		town.strays = strays
 		town.combat = combat

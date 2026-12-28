@@ -70,8 +70,6 @@ func _go() -> void:
 		cmd.buttons = 0
 		play.crew.put(TO)
 		await _wait(2.2)
-		if all_night or o.has("night"):
-			play.cars.act("lights")
 		if r.car != null and r.car.manual():
 			play.cars.act("gear_up")
 		await _wait(4.0)
