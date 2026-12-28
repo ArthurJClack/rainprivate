@@ -49,6 +49,7 @@ const PACKET := 53                 # bytes of what a driver sends
 const PRIED := 128                 # a bit of Row.windows: the driver's door is held open by someone outside
 const BEACON := 96                 # two bits of Row.windows: 32 the siren, 64 the lights on the roof
 const BOOT := 16                   # and another: the trunk stands open
+const SHOVE := 85.0                # m/s within one step: no crash does that, only the physics getting lost
 const FASTEST := 130.0             # m/s; a driver who claims more isn't believed
 const BIKES := 0.3                 # and of a bike, for every one that has a car
 const Hull := preload("res://src/vehicles/hull.gd")
@@ -83,6 +84,7 @@ class Row:
 	var spin := Vector3.ZERO
 	var car: Car = null
 	var kept: Dictionary = {}      # Car.state() from when it was last simulated
+	var wild := 0                  # times in a row it was faster than any car is: see _tame()
 	var riders: Dictionary = {}    # seat -> player
 	var far := false               # host: its driver sits at another machine, which does the physics
 	var shape: Dents = null        # its dents, or null: as new
@@ -919,6 +921,18 @@ func _apart(r: Row, c: Car) -> void:
 	r.spin = Vector3.ZERO              # and _near() makes it a new one, once whoever draws it has let go of this
 
 
+## Two shapes deep in each other can push a car to thousands of m/s within one step, and the step after that its numbers are gone.
+## It is put back to where it was a moment ago, still moving as it did, so that nobody sees a thing. Again and again: a new body.
+func _tame(r: Row, c: Car) -> void:
+	r.wild += 1
+	if r.wild > 4:
+		r.wild = 0
+		_apart.call_deferred(r, c)
+		return
+	var at := world.from_world(r.at.x, r.at.y, r.at.z)
+	c.carry_on(Transform3D(Basis(r.q), at + Vector3.UP * 0.05 * r.wild), r.vel, r.spin.limit_length(4.0))
+
+
 ## Is its physics ours to do?
 func ours(r: Row) -> bool:
 	if r == null:                      # driven or towed off since
@@ -953,6 +967,10 @@ func _run(r: Row, dt: float) -> void:
 		if not (c.position.is_finite() and c.linear_velocity.is_finite() and c.angular_velocity.is_finite() and c.quaternion.is_finite()):
 			_apart.call_deferred(r, c)
 			return
+		if not c.asleep and (c.linear_velocity.length_squared() > FASTEST * FASTEST * 2.0 or c.linear_velocity.distance_squared_to(r.vel) > SHOVE * SHOVE):
+			_tame(r, c)
+			return
+		r.wild = 0
 		var p := world.to_world(c.position)
 		if not _ground(p[0], p[2], c.asleep):
 			if not c.freeze:

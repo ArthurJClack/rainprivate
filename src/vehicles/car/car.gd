@@ -691,6 +691,17 @@ func put(t: Transform3D) -> void:
 	wake()
 
 
+## Put there and still on the move, its wheels turning as fast as it rolls.
+func carry_on(t: Transform3D, v: Vector3, spin: Vector3) -> void:
+	put(t)
+	linear_velocity = v
+	angular_velocity = spin
+	_prev_velocity = v
+	var ahead := -v.dot(t.basis.z)
+	for w in wheels:
+		w.omega = ahead / maxf(w.radius, 0.1)
+
+
 func forget_wheel_momentum() -> void:
 	_l_ready = false
 	_l_debt = Vector3.ZERO

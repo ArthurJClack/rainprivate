@@ -77,3 +77,6 @@ player (host only, asked again until the street is loaded). Test `city_life` mea
 **Headlights** (src/view/headlight.gd, src/render/headlight.gdshader): the spot light on the nose (`car_view.gd _beam`) comes in so flat that it lights
 fences and cars but not the street, so what the lamps do to the road is painted on whatever lies ahead, out of the picture's depth, each lamp on its own.
 They come on by themselves in the dark, once per ride (`cars.gd _lights`): whoever switches them off to hide keeps them off.
+
+A car that the physics shoots off (two shapes deep in each other, thousands of m/s within a step) is put back to where it was with the
+speed it had, `Cars._tame`; four times in a row and it gets a new body, `_apart`.

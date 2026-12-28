@@ -22,7 +22,7 @@ func _parts() -> Array:
 	races = play.races
 	races.ended.connect(func(peer: int, id: String, place: int, s: float) -> void: ends.append([peer, id, place, s]))
 	Wallet.change(1, 1000 - Wallet.has(1), &"test")
-	return [["course", _course], ["meet", _meet], ["lap", _lap], ["start", _starts], ["clear", _clear], ["apart", _apart], ["pot", _pot], ["pinks", _pinks], ["clock", _alone_], ["quit", _quit], ["steal", _steal_one], ["guest", _guest_races]]
+	return [["course", _course], ["meet", _meet], ["lap", _lap], ["start", _starts], ["clear", _clear], ["apart", _apart], ["pot", _pot], ["pinks", _pinks], ["clock", _alone_], ["quit", _quit], ["tame", _tame], ["steal", _steal_one], ["guest", _guest_races]]
 
 
 func _meeting() -> Races.Meet:
@@ -37,7 +37,7 @@ func _at_line(model := "sleet", s := 40.0) -> Cars.Row:
 		await _wait(0.3)
 	await _go_to(c.at(s) + c.dir(s).cross(Vector3.UP) * -8.0)
 	for r: Cars.Row in play.cars.rows.values():
-		if r.at.distance_to(c.at(s)) < 5.0 and not r.npc:
+		if not r.npc and (r.at.distance_to(c.at(s)) < 5.0 or r.at.distance_to(c.at(s)) < 80.0 and not r.whose and r.riders.is_empty()):      # what the parts before left on the road, too
 			play.cars.remove(r.id)
 	var d := c.dir(s)
 	var r: Cars.Row = play.cars.add(model, 3, c.at(s), atan2(-d.x, -d.z))
@@ -48,8 +48,13 @@ func _at_line(model := "sleet", s := 40.0) -> Cars.Row:
 	return r
 
 
+## Stopped first: over the line it still does 100 km/h, and jumping out of that kills in some runs.
 func _hop_out() -> void:
 	play.cars.read_drive = Callable()
+	var r: Cars.Row = play.cars.mine()
+	if r != null and r.vel.length() > 1.0:
+		play.cars.put(r, r.at, r.q)
+		await _wait(0.2)
 	await _press(Cmd.B.ENTER)
 	await _when(func() -> bool: return me.mode != Body.Mode.RIDE, 3.0)
 
@@ -67,6 +72,7 @@ func _clean() -> void:
 	races._be(m, Races.S.EMPTY)
 	races.run = {}
 	ends.clear()
+	play.police._clean(Players.id_of(1))      # one is wanted after a race through town, and nobody races with police about
 
 
 func _course() -> void:
@@ -469,6 +475,29 @@ func _quit() -> void:
 	check(r != null, "")
 
 
+## A car that the physics shoots off goes on as if nothing had been.
+func _tame() -> void:
+	var r := await _at_line("sleet", 41.0)
+	var d := _meeting().course.dir(41.0)
+	r.car.linear_velocity = d * 20.0
+	await _wait(0.2)
+	var body := r.car
+	var at := r.at
+	var v := r.vel.length()
+	note("tame: about %s" % [play.cars.rows.values().filter(func(q: Cars.Row) -> bool: return q != r and q.at.distance_to(r.at) < 14.0).map(func(q: Cars.Row) -> String: return "%s %s used %s whose %s npc %s" % [q.model, (q.at - r.at).round(), q.used, q.whose, q.npc])])
+	r.car.linear_velocity = Vector3(-12312.0, 242.0, 12716.0)
+	await _wait(0.2)
+	check(r.car == body and r.at.distance_to(at) < 8.0 and absf(r.vel.length() - v) < 5.0, "shot off, and still in its lane (%.1f m on, %.1f m/s, before that %.1f)" % [r.at.distance_to(at), r.vel.length(), v])
+	note("tame: %.1f m on, %.1f m/s, before that %.1f" % [r.at.distance_to(at), r.vel.length(), v])
+	for k in 8:                        # it can't be helped
+		if r.car != null:
+			r.car.linear_velocity = Vector3(0.0, 9000.0, 0.0)
+		await get_tree().physics_frame
+	await _wait(1.0)
+	check(r.car != null and r.at.distance_to(at) < 40.0 and r.vel.length() < 25.0, "again and again: it stays here all the same (%.1f m)" % r.at.distance_to(at))
+	_clean()
+
+
 func _steal_one() -> void:
 	races.fill(ID)
 	var m := _meeting()
@@ -480,6 +509,7 @@ func _steal_one() -> void:
 	var got: bool = await _when(func() -> bool: return m.wait.is_empty(), 3.0)
 	check(got and m.state == Races.S.OVER and n > 1, "one of them loses the car: the others don't stay")
 	_clean()
+	play.cars.remove(theirs.id)        # it stands where one of the next will
 
 
 ## A friend at our place in the race: the same lights, their own place, and nobody rolls before it is green.

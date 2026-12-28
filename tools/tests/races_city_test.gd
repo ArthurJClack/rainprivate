@@ -67,6 +67,8 @@ func _line(id: String) -> void:
 		var r: Cars.Row = play.cars.rows[o.car]
 		stood = stood and r.car != null and r.xf().basis.y.y > 0.97 and r.vel.length() < 0.3 and absf(r.at.y - c.at(30.0).y) < 2.0
 	check(ones.size() >= 3 and stood, "%s: %d stand at the line, on their wheels" % [id, ones.size()])
+	races._hold_traffic(m, true)       # as before every race: or they stand behind a red light with everybody else
+	await _wait(Races.LIGHTS + float(Races.table().ready))
 	for k in ones.size():
 		var r: Cars.Row = play.cars.rows[ones[k].car]
 		var p := Racer.new()
@@ -87,6 +89,7 @@ func _line(id: String) -> void:
 		o.pilot = null
 		play.cars.remove(o.car)
 	m.wait.clear()
+	races._hold_traffic(m, false)
 
 
 var _tape: Array = []

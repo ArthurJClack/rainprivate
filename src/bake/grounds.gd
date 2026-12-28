@@ -21,6 +21,7 @@ var _from := 0.0                   # x at the alley, and which way the building 
 var _way := 1.0
 var _wide := 0.0
 var _last := ""
+var free := func(_x: float, _z: float) -> bool: return true
 
 
 ## All the blocks of the district in use. block: the start of its lots' ids. yards: the uses of lots that fill their ground themselves.
@@ -55,6 +56,24 @@ static func dress(of: Object, all: Dictionary, block: String, col: int, yards: A
 			g._way = signf(float(spans[k][3]) - float(spans[k][2]))
 			g._wide = absf(float(spans[k][3]) - float(spans[k][2])) - GAP
 			g._span(float(spans[k][0]) + 1.5, float(spans[k][1]) - 1.5)
+
+
+## Between Front Street and the houses, under the viaduct: a planted strip, a bike path, and cars under the deck. spans: [z0, z1] from
+## street to street. free(x, z) = nothing drives there: the ramps come down here.
+static func strip(of: Object, all: Dictionary, spans: Array, free: Callable) -> void:
+	for span: Array in spans:
+		var g := new()
+		g.city = of
+		g.row = all.strip
+		g.scenes = all.scenes
+		g.free = free
+		g.dice.seed = Rng.mix(int(of.d.seed), "strip %d" % int(span[0]))
+		g._from = float(all.strip.from)
+		g._wide = float(all.strip.to) - g._from
+		var z0 := float(span[0]) + float(all.strip.keep)
+		var z1 := float(span[1]) - float(all.strip.keep)
+		if z1 - z0 > SHORT:
+			g._span(z0, z1)
 
 
 ## A public parking lot: cars along its sides, where Buildings._parking paints the lines, and double rows down its middle.
@@ -124,17 +143,21 @@ func _span(z0: float, z1: float) -> void:
 	for w: Array in row.walks:
 		if float(w[1]) < _wide + GAP:
 			_slab((float(w[0]) + float(w[1])) * 0.5, (z0 + z1) * 0.5, float(w[1]) - float(w[0]), z1 - z0, Color(0.72, 0.72, 0.68), 0.015)
+	if row.has("path"):
+		_bike_path(row.path, z0, z1)
 	for b: Array in row.beds:
 		var to := minf(float(b[1]), _wide)
 		if to - float(b[0]) < 1.6:
 			continue
 		var from := z0
 		for g: float in gates + [z1 + gate * 0.5]:
-			if g - gate * 0.5 - from > 5.0:
+			if g - gate * 0.5 - from > 5.0 and _clear(float(b[0]), to, from, g - gate * 0.5):
 				_bed(float(b[0]), to, from, g - gate * 0.5, b)
 			from = g + gate * 0.5
 		if float(b[3]) > 0.0:
 			for g: float in gates:     # a path through it
+				if not _clear(float(b[0]), to, g - 2.0, g + 2.0):
+					continue
 				_slab((float(b[0]) + to) * 0.5, g, to - float(b[0]) + 0.6, 2.4, Color(0.72, 0.72, 0.68), 0.015)
 	if row.has("yard"):
 		var y: Array = row.yard
@@ -160,6 +183,31 @@ func _pick(names: Array, wide: float, long: float) -> Dictionary:
 	return scenes[_last]
 
 
+func _clear(a0: float, a1: float, z0: float, z1: float) -> bool:
+	var z := z0
+	while z <= z1:
+		for a: float in [a0, (a0 + a1) * 0.5, a1]:
+			if not bool(free.call(_x(a), z)):
+				return false
+		z += 2.0
+	return true
+
+
+## Two ways, green where it begins, a dashed line down its middle.
+func _bike_path(p: Array, z0: float, z1: float) -> void:
+	var mid := (float(p[0]) + float(p[1])) * 0.5
+	var wide := float(p[1]) - float(p[0])
+	_slab(mid, (z0 + z1) * 0.5, wide, z1 - z0, Color(0.36, 0.36, 0.37), 0.012)
+	for k: float in [-1.0, 1.0]:
+		var end := z1 - 3.0 if k > 0.0 else z0 + 3.0
+		_slab(mid, end, wide, 6.0, Color(0.1, 0.36, 0.2), 0.016)
+		_slab(mid + k * (wide * 0.5 - 0.1), (z0 + z1) * 0.5, 0.08, z1 - z0, Color(0.55, 0.55, 0.53), 0.02, "glow", Merge.Class.PROPS)
+	var z := z0 + 7.0
+	while z < z1 - 7.0:
+		_slab(mid, z, 0.09, 1.4, Color(0.6, 0.42, 0.06), 0.02, "glow", Merge.Class.PROPS)
+		z += 3.6
+
+
 func _cars(across: float, turn: float, z0: float, z1: float, gates: Array, k: int) -> void:
 	var x := _x(across)
 	var y := _y(x)
@@ -170,7 +218,11 @@ func _cars(across: float, turn: float, z0: float, z1: float, gates: Array, k: in
 		var here := z + i * PLACE
 		if gates.any(func(g: float) -> bool: return absf(here - g) < float(row.gate) * 0.5 + 0.5):
 			continue
-		if i % int(row.every) == 0 or i == n - 1:
+		if not _clear(across - 3.6, across + 3.6, here - 1.6, here + 1.6):
+			continue
+		if row.get("bare", false) and i % int(row.every) == 0:
+			continue
+		if not row.get("bare", false) and (i % int(row.every) == 0 or i == n - 1):
 			_grass(across - LONG * 0.5, across + LONG * 0.5, here - 1.1, here + 1.1)
 			if beds % 3 == 1:
 				city._prop("lamp", Vector3(x, y + CURB, here), PI * 0.5 * (-1.0 if _way * turn > 0.0 else 1.0))

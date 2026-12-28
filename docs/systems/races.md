@@ -54,3 +54,6 @@ The host runs all of it, and the others' cars are ordinary cars. `race_word` [st
 own best times and wins, `race_ask` comes from a guest: which start, and what they want. The green light is a tick, not a message,
 so it is green for everybody at once. Saved: best times and wins, by player (`races` in the state).
 Events: `race_started`, `race_ended`.
+
+Before the lights the lanes at the start are shut, and whoever already waits past that point makes off, over a red light too once the
+crossing is empty (`Traffic.clear_off`): rivals used to sit behind the queue. A car that only drives by doesn't take a rival's place (`_in_the_way`).

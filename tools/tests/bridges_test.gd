@@ -65,7 +65,8 @@ func _run() -> void:
 	check(play.town.traffic.trips.all(func(t: RefCounted) -> bool: return not Bridges.on(s, t.at)), "no car on it")
 	await _until(func() -> bool: return s.state == Bridges.Is.DOWN, 90.0)
 	check(s.state == Bridges.Is.DOWN and s.tilt == 0.0 and _gap(s) < 0.06, "and down again")
-	check(shut.is_empty(), "the lanes are open")
+	var left: Array = shut.keys().filter(func(p: RefCounted) -> bool: return s.mid.distance_to(p.at(float(shut[p]))[0]) < 60.0)      # the car ferry shuts its own
+	check(left.is_empty(), "the lanes are open")
 	done("BRIDGES")
 
 

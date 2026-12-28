@@ -92,6 +92,16 @@ func _make(name: String) -> MapSource:
 		for lot: Dictionary in s.parcels:
 			if lot.use == "parking" and absf((lot.face as Vector2).x) > 0.5 and String(lot.id).begins_with(p.id + "_"):
 				Grounds.lot(self, lot)
+	var crossings: Array = []          # under the viaduct, from street to street
+	for p in parts:
+		if float((p.d.avenues as Array)[0].x) == -210.0:
+			for st: Dictionary in p.d.streets:
+				if absf(float(st.z)) < float(c.viaduct_end) and not crossings.has(float(st.z)):
+					crossings.append(float(st.z))
+	crossings.sort()
+	_use(parts[0])
+	Grounds.strip(self, behind, range(crossings.size() - 1).map(func(k: int) -> Array: return [crossings[k], crossings[k + 1]]),
+		func(x: float, z: float) -> bool: return (_road_at(x, z) != 1 or x < -195.9) and not _ramp_over(x, z) and _free(x, z, 1.0))
 	_use(parts[0])
 	_sheet()
 	return s
@@ -970,6 +980,11 @@ func _road_at(x: float, z: float) -> int:
 
 
 # ------------------------------------------------------------------------------------------------------------- lots
+## One of the viaduct's ramps is over it, too low to stand under.
+func _ramp_over(x: float, z: float) -> bool:
+	return absf(x + 160.5) < 5.0 and z > 250.0 and z < 425.0 or absf(x + 183.5) < 5.5 and z > -512.0 and z < -270.0
+
+
 func _side(col: Dictionary, side: String, block: String, at: Vector2i, x0: float, x1: float, z0: float, z1: float, inside: bool) -> void:
 	if not inside:
 		return                         # the belts are built out by _blocks()

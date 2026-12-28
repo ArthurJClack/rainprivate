@@ -69,6 +69,7 @@ class Trip:
 	var hug := 0.0                 # m left of its line, so minus: bicycles, by the parked cars
 	var past := 0.0                # s left of going past a bicycle
 	var gives := 0.0               # s it keeps right for a bike that comes past between the lanes
+	var leaves := 0.0              # until then it makes off, over a red light too once nobody is in the crossing
 	var pulled := 0.0              # s it stays over to the right for someone with lights
 	var habits: Habits = null      # who drives
 	var hold := 0.0                # s since it turned green
@@ -470,6 +471,7 @@ func leap(t: Trip, p: Ways.Piece, s: float) -> bool:
 	t.aside = 0.0
 	t.past = 0.0
 	t.pulled = 0.0
+	t.leaves = 0.0
 	t.piece = p
 	t.s = s
 	t.v = p.speed * 0.5
@@ -779,6 +781,13 @@ func close(at: Vector3, back: float, on: bool) -> void:
 				break
 
 
+## Whoever is past the point where these lanes were just closed there makes off, for s seconds.
+func clear_off(at: Vector3, ahead: float, s: float) -> void:
+	for t in trips:
+		if t.duty == 0 and shut.has(t.piece) and t.s > float(shut[t.piece]) - 2.0 and t.at.distance_to(at) < ahead:
+			t.leaves = time + s
+
+
 ## The lists are in order of who is in front: past somebody who stands there means past them in the list too.
 func _overtake(t: Trip) -> void:
 	var list: Array[Trip] = _on[t.piece]
@@ -957,7 +966,7 @@ static func _follow(v: float, u: float, gap: float, least: float = GAP, headway:
 func _may_enter(t: Trip, line: float, dt: float) -> bool:
 	var p := t.piece
 	var turn := t.turn
-	if t.duty == 2 or t.siren:         # lights and signs don't count, cars already in there do
+	if t.duty == 2 or t.siren or t.leaves > time:      # lights and signs don't count, cars already in there do
 		for n in p.next:
 			if n != turn and int(_held[n]) > 0:
 				return false

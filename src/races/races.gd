@@ -262,7 +262,10 @@ func _be(m: Meet, state: S) -> void:
 func _hold_traffic(m: Meet, on: bool) -> void:
 	if m.held != on:
 		m.held = on
-		town.traffic.close(m.course.at(Course.GRID - 20.0), 34.0, on)
+		var at := m.course.at(Course.GRID - 20.0)
+		town.traffic.close(at, 34.0, on)
+		if on:                         # nobody waits at a red light in front of a line of racers
+			town.traffic.clear_off(at, 90.0, 14.0)
 
 
 ## A row at the wheel of which that player sits.
@@ -380,6 +383,16 @@ func _fill(m: Meet) -> void:
 	fill(m.course.id)
 
 
+## Too close to stand there. One that drives by in its lane is not: it used to cost the race a rival.
+static func _in_the_way(r: Cars.Row, x: Transform3D) -> bool:
+	var to := r.at - x.origin
+	if to.length_squared() > 32.0:
+		return false
+	if r.trip != null and r.vel.length() > 2.0:
+		return absf(to.dot(x.basis.x)) < 2.3
+	return to.length_squared() < 22.0
+
+
 func fill(id: String) -> void:
 	var m: Meet = meets[id]
 	var c := m.course
@@ -392,7 +405,7 @@ func fill(id: String) -> void:
 			bag = (c.row.field as Array).duplicate()
 		var model: String = bag.pop_at(_dice.randi() % bag.size())
 		var x := c.slot(k, c.edge_at(town.graph, Course.GRID) - float(Models.row(model).shape.width) * 0.5 - 0.35)
-		if cars.rows.values().any(func(r: Cars.Row) -> bool: return r.at.distance_squared_to(x.origin) < 22.0):
+		if cars.rows.values().any(func(r: Cars.Row) -> bool: return _in_the_way(r, x)):
 			continue
 		var r := Cars.Row.new()
 		r.id = Game.state.ids.mint(Ids.Kind.CAR)
