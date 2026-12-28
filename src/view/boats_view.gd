@@ -41,7 +41,7 @@ var sea: SeaView
 var _looks: Array[Look] = []
 var _inside := Crowd.new()         # not among the others: they are only a picture
 var _trail := ImmediateMesh.new()
-var _foam := StandardMaterial3D.new()
+var _foam := ShaderMaterial.new()
 var _boards: Array = []            # [z of the dock, node, labels]
 var _eye := Vector3.ZERO           # world
 var _slow := 0.0
@@ -72,12 +72,7 @@ func _ready() -> void:
 		_looks.append(l)
 	for z: float in Boats.row.stops if not _looks.is_empty() else []:
 		_board(z)
-	_foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foam.vertex_color_use_as_albedo = true
-	_foam.albedo_texture = _bubbles()
-	_foam.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_foam.roughness = 1.0
-	_foam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_foam.shader = preload("res://src/render/foam.gdshader")
 	var n := MeshInstance3D.new()
 	n.mesh = _trail
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -86,20 +81,6 @@ func _ready() -> void:
 
 
 ## White with holes in it, the same on all four sides.
-static func _bubbles() -> ImageTexture:
-	var f := FastNoiseLite.new()
-	f.seed = 7
-	f.frequency = 0.055
-	f.fractal_octaves = 4
-	var noise := f.get_seamless_image(128, 128)
-	noise.convert(Image.FORMAT_RGBA8)
-	for y in 128:
-		for x in 128:
-			noise.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.42, 0.72, noise.get_pixel(x, y).r)))
-	noise.generate_mipmaps()
-	return ImageTexture.create_from_image(noise)
-
-
 func _player(s: AudioStream, size: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = s
@@ -434,7 +415,7 @@ func _trails() -> void:
 					var q := mid + side * half * k
 					_trail.surface_set_normal(Vector3.UP)
 					_trail.surface_set_color(Color(0.8, 0.86, 0.86, strong))
-					_trail.surface_set_uv(Vector2(k * half * 0.16 + float(way[1]), float(x[4]) * 0.12))
+					_trail.surface_set_uv(Vector2(k * half + float(way[1]) * 5.0, float(x[4])))
 					_trail.surface_add_vertex(world.from_world(q.x, Sea.height(q.x, q.z) + 0.05, q.z))
 			_trail.surface_end()
 

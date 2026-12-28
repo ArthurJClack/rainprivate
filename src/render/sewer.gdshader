@@ -49,8 +49,11 @@ void fragment() {
 	} else if (kind < 1.5) {
 		float worn = big * 0.6 + mid * 0.4;
 		c *= 0.7 + 0.5 * worn + (fine_ - 0.5) * 0.18 * close;
-		float split = abs(vnoise(p * 1.1 + 21.0) - 0.5);
-		c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.004 + fwidth(split), split)) * near * step(0.5, vnoise(p * 0.4 + 60.0));
+		float weak = near * step(0.5, vnoise(p * 0.4 + 60.0));
+		if (weak > 0.01) {
+			float split = cracks(p * 0.5 + 21.0) * 2.0;
+			c *= 1.0 - 0.5 * weak * (1.0 - smoothstep(0.003, 0.004 + fwidth(p.x) + fwidth(p.y), split));
+		}
 		float every = abs(fract(p.y / 3.0) - 0.5) * 3.0;
 		c *= 1.0 - 0.5 * step(1.49, every) * near;
 		float pool = smoothstep(0.5, 0.62, vnoise(p * vec2(1.6, 0.8) + 90.0));

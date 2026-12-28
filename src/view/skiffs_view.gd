@@ -20,6 +20,7 @@ const FAR := 450.0                   # m a wake is seen from
 const KEEPS := 11.0                  # s foam lasts
 const EVERY := 0.09                  # s between two points of it
 const MOST := 90
+const SHEETS := 120.0                # m one sees the water a bow throws aside from
 # Foam by how far off it is: [up to m, drawn again every so many frames, every so many points, the waves under each edge]
 const LEVELS := [[70.0, 1, 1, true], [180.0, 3, 2, false], [1e9, 9, 3, false]]
 
@@ -30,8 +31,9 @@ var fx: TireFx
 var _trails: Dictionary = {}         # boat -> its foam, a MeshInstance3D with an ImmediateMesh
 var _frame := 0
 var _again := false                  # the origin moved: all of it anew
-var _foam := StandardMaterial3D.new()
+var _foam := ShaderMaterial.new()
 var _ran: Dictionary = {}            # boat -> [[x, z, way x, way z, how strong, when, m so far, m wide, which one], ...]
+var _throws: Dictionary = {}         # boat -> [how far off, its row, where it is], those close enough
 var _owed: Dictionary = {}           # boat -> puffs
 var _heard: Dictionary = {}          # boat -> its body, whose slams we listen to
 var _time := 0.0
@@ -43,12 +45,7 @@ func _ready() -> void:
 	world.shifted.connect(func(_by: Vector3) -> void:
 		position = Vector3.ZERO
 		_again = true)
-	_foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foam.vertex_color_use_as_albedo = true
-	_foam.albedo_texture = BoatsView._bubbles()
-	_foam.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_foam.roughness = 1.0
-	_foam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_foam.shader = preload("res://src/render/foam.gdshader")
 
 
 func update(delta: float, eye: Vector3) -> void:
@@ -77,6 +74,10 @@ func update(delta: float, eye: Vector3) -> void:
 				_trails.erase(id)
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_keep_dry(close)
+	_throws.clear()
+	for c: Array in close:
+		if float(c[0]) < SHEETS:
+			_throws[(c[1] as Cars.Row).id] = c
 	_draw(eye)
 	Cost.end(&"skiffs_view", t0)
 
@@ -155,7 +156,7 @@ func _run(delta: float, r: Cars.Row, xf: Transform3D, away: float) -> void:
 	var owed: PackedFloat32Array = _owed.get_or_add(r.id, PackedFloat32Array([0, 0]))
 	if fast > 2.5 and float(row.boat.planes) > 0.0:
 		var k := clampf(fast / float(row.boat.top), 0.0, 1.0)
-		owed[0] += delta * lerpf(8.0, 34.0, k)
+		owed[0] += delta * lerpf(12.0, 46.0, k)
 		while owed[0] >= 1.0:
 			owed[0] -= 1.0
 			var e := -1.0 if _dice.randf() < 0.5 else 1.0
@@ -239,8 +240,10 @@ func _draw(eye: Vector3) -> void:
 			continue
 		trail.clear_surfaces()
 		var wide := float(list[-1][7])
-		for way: Array in [[0.0, 0.0, wide * 0.42, 0.20, 0.9], [wide * 0.42, 1.0, 0.24, 0.10, 0.6], [-wide * 0.42, -1.0, 0.24, 0.10, 0.6]]:
+		for way: Array in [[0.0, 0.0, wide * 0.46, 0.16, 1.0], [wide * 0.42, 1.0, 0.30, 0.12, 0.8], [-wide * 0.42, -1.0, 0.30, 0.12, 0.8]]:
 			_ribbon(trail, list, way, int(level[2]), bool(level[3]))
+		if _throws.has(id):
+			_sheets(trail, _throws[id][1], _throws[id][2])
 	_again = false
 
 
@@ -262,7 +265,7 @@ func _ribbon(trail: ImmediateMesh, list: Array, way: Array, step: int, fine: boo
 		for k: float in [-1.0, -0.45, 0.45, 1.0]:
 			var q := mid + side * half * k
 			at.append(world.from_world(q.x, Sea.height(q.x, q.z) + 0.04 if fine and half > 0.7 else y, q.z))
-			uv.append(Vector2(k * half * 0.22 + float(way[1]) * 0.3, float(x[6]) * 0.17))
+			uv.append(Vector2(k * half + float(way[1]) * 7.0, float(x[6])))
 		clear.append(float(way[4]) * float(x[4]) * smoothstep(KEEPS, 1.0, ago) * smoothstep(0.0, 0.1, ago + 0.06))
 	for part in 3:
 		trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _foam)
@@ -274,3 +277,52 @@ func _ribbon(trail: ImmediateMesh, list: Array, way: Array, step: int, fine: boo
 				trail.surface_set_uv(uv[i * 4 + k])
 				trail.surface_add_vertex(at[i * 4 + k])
 		trail.surface_end()
+
+
+## The water a hull pushes out of its way: a sheet from where it meets the sea back past the stern on either side, that rises, curls
+## over and falls apart. The more it planes, the further back it starts.
+func _sheets(trail: ImmediateMesh, r: Cars.Row, xf: Transform3D) -> void:
+	var row := Models.row(r.model)
+	var fast := Vector2(r.vel.x, r.vel.z).length()
+	if r.pulled != null or fast < 2.0 or float(row.boat.planes) <= 0.0:
+		return
+	var sea_y := Sea.height(r.at.x, r.at.z)
+	var s: Dictionary = row.shape
+	if r.at.y > sea_y + 0.9 or r.at.y < sea_y - 2.0:      # it flies, or it sinks
+		return
+	var k := clampf(fast / float(row.boat.top), 0.0, 1.0)
+	var nose := float(s.nose)
+	var back := float(s.back)
+	var half := float(s.width) * 0.47
+	var from := lerpf(nose * 0.72, nose * 0.05, smoothstep(0.15, 0.75, k))
+	var to := back + 0.6 + 2.2 * k
+	var size := half * lerpf(0.35, 1.25, k)
+	var strong := smoothstep(2.0, 6.0, fast)
+	for e: float in [-1.0, 1.0]:
+		var at := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var thick := PackedFloat32Array()
+		for i in 13:
+			var u := i / 12.0
+			var z := lerpf(from, to, u)
+			var hull := half * clampf(sqrt(clampf((z - nose) / ((back - nose) * 0.42), 0.0, 1.0)), 0.25, 1.0)
+			var flap := 0.85 + 0.3 * sin(_time * 11.0 + z * 2.3 + e) * sin(_time * 5.3 + z * 1.1)
+			var up := size * smoothstep(0.0, 0.35, u) * (1.0 - 0.75 * smoothstep(0.45, 1.0, u)) * flap
+			var out := size * (0.25 + 1.5 * u)
+			for c: Array in [[0.0, -0.06], [0.30, 0.55], [0.68, 0.62], [1.0, 0.05]]:
+				var q := xf * Vector3(e * (hull + out * float(c[0])), 0.0, z)
+				q.y = world.from_world(0.0, sea_y, 0.0).y + up * float(c[1])
+				at.append(q)
+				uv.append(Vector2(float(c[0]) * out * 1.4 + e * 9.0, z * 0.55 - _time * fast * 0.35))
+			thick.append(strong * smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.45, u))
+		for part in 3:
+			trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _foam)
+			trail.surface_set_normal(Vector3.UP)
+			for i in thick.size():
+				for x in 2:
+					var c := part + x
+					trail.surface_set_color(Color(0.8, 0.86, 0.86, thick[i] * [1.0, 0.95, 0.7, 0.0][c]))
+					trail.surface_set_uv(uv[i * 4 + c])
+					trail.surface_set_uv2(Vector2.ONE)
+					trail.surface_add_vertex(at[i * 4 + c])
+			trail.surface_end()

@@ -8,7 +8,7 @@ weak it breaks.
 - `src/bake/waterfront.gd` `_prop()` puts them down; they go into places.json as `props`, not into the cells. A thing's number is its place in
   that list, so its save goes away when the list changes length.
 - `src/props/props.gd`: the rules. Bodies only within 34 m of a player, asleep until something touches them, at most 180 awake.
-- `src/view/things.gd`: drawing, one MultiMesh per kind and material; pieces, papers, coins, hydrant water. Pieces are only for show.
+- `src/view/things.gd`: drawing, one MultiMesh per kind and material; pieces, papers, coins, hydrant water (`JET`, `water_jet.gdshader`). Pieces are only for show.
 - `Body.holds` / `toss`: what someone carries. USE picks up and puts down, FIRE throws.
 
 **Nothing is a wall for a car that is fast enough.** Just before a car reaches something, `_driven_into` works out its energy: a lamp post comes off

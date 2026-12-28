@@ -59,7 +59,7 @@ var _looks: Array[Look] = []
 var _posts: Array[Post] = []
 var _inside := Crowd.new()
 var _trail := ImmediateMesh.new()
-var _foam := StandardMaterial3D.new()
+var _foam := ShaderMaterial.new()
 var _eye := Vector3.ZERO           # world
 var _slow := 0.0
 
@@ -93,12 +93,7 @@ func _ready() -> void:
 	for f in Boats.lines:
 		for i in 2:
 			_posts.append(_post(f, i))
-	_foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foam.vertex_color_use_as_albedo = true
-	_foam.albedo_texture = BoatsView._bubbles()
-	_foam.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_foam.roughness = 1.0
-	_foam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_foam.shader = preload("res://src/render/foam.gdshader")
 	var n := MeshInstance3D.new()
 	n.mesh = _trail
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -634,7 +629,7 @@ func _trails() -> void:
 					var q := mid + side * half * k
 					_trail.surface_set_normal(Vector3.UP)
 					_trail.surface_set_color(Color(0.8, 0.86, 0.86, strong))
-					_trail.surface_set_uv(Vector2(k * half * 0.12 + float(way[1]), float(x[4]) * 0.09))
+					_trail.surface_set_uv(Vector2(k * half + float(way[1]) * 5.0, float(x[4])) * 0.7)
 					_trail.surface_add_vertex(world.from_world(q.x, Sea.height(q.x, q.z) + 0.06, q.z))
 			_trail.surface_end()
 

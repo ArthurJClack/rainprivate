@@ -165,9 +165,13 @@ void fragment() {
 			rough = mix(0.22, 0.7, joint);
 		} else if (kind < 7.5) {
 			c *= 0.72 + 0.42 * worn + (fleck - 0.5) * 0.16 * close;
-			float split = vnoise(p * 0.7 + 21.0) + (vnoise(p * 5.0) - 0.5) * 0.06 - 0.5;
-			float crack = 1.0 - smoothstep(0.6, 1.6, abs(split) / max(fwidth(split), 0.0015));
-			c *= 1.0 - 0.35 * crack * near * step(0.55, vnoise(p * 0.31 + 5.0));
+			// Hairlines, only where the slab gave way, and gone further off.
+			float weak = smoothstep(0.50, 0.68, vnoise(p * 0.31 + 5.0));
+			if (weak * near > 0.01) {
+				float split = cracks(p * 0.36 + 21.0) / 0.36;
+				float wide = 0.0015 + 0.003 * vnoise(p * 2.3);
+				c *= 1.0 - 0.55 * weak * near * (1.0 - smoothstep(wide, wide + px, split)) * min(wide * 2.0 / px, 1.0);
+			}
 			c *= 1.0 - 0.6 * joint * near;
 			rough = mix(0.32, 0.7, worn);
 		} else if (kind < 8.5) {

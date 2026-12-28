@@ -245,7 +245,7 @@ func _build(k: Kind) -> void:
 		k.head = head_of(k.row)
 
 
-const JET := Vector2(1.5, 5.6)     # m, how wide and how high the water stands
+const JET := Vector2(3.6, 6.4)     # m, how wide and how high the water stands
 var _jets: Array[MeshInstance3D] = []
 
 
@@ -274,6 +274,7 @@ func _build_jets() -> void:
 	quad.size = JET
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/render/water_jet.gdshader")
+	mat.set_shader_parameter("size", JET)
 	for n in 4:
 		var m := MeshInstance3D.new()
 		m.mesh = quad

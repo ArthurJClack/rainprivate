@@ -17,7 +17,8 @@ buys for fishing. They lie at the floating docks. To everything that doesn't car
 - **Cargo**: cases go in the open stern (`Loads`, `THE BOAT`), so a load can come and go by sea.
 - **Locks**: a key and wires like a car, no doors or windows. The rowing skiff has neither.
 - **Looks**: `src/view/boat_mesh.gd` lofts the hull from its row. `boat_view.gd` turns engines, screws and oars, hangs the fenders out and shows water in the bilge.
-  `skiffs_view.gd` cuts the sea out of the hulls (`sea.hulls`, the 8 nearest), and does foam, wakes and spray.
+  `skiffs_view.gd` cuts the sea out of the hulls (`sea.hulls`, the 8 nearest), and does foam, wakes and spray. `_sheets` is the water a planing hull throws aside,
+  `src/render/foam.gdshader` the foam of every boat: it is eaten from its holes instead of fading (UV in m, UV2.x = 1 in the air).
 
 **Online**: as cars. Whoever steers runs it, the host keeps what is aboard and how much water is in it.
 

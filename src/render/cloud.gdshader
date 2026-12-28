@@ -26,7 +26,9 @@ void fragment() {
 	fire = mix(fire, vec3(2.2, 1.35, 0.42), smoothstep(0.6, 1.0, heat));
 	vec3 soot = mix(tint.rgb, vec3(0.03), info.x);
 	ALPHA = clamp(thick * tint.a, 0.0, 1.0);
-	ALBEDO = soot * (0.65 + 0.7 * n);
+	// The side toward the light, and the folds: without them thick smoke is a hole in the picture.
+	float lit = clamp(0.5 - p.y * 0.45 + (n - 0.5) * 1.6, 0.0, 1.0);
+	ALBEDO = soot * (0.55 + 1.35 * lit * lit) + vec3(0.030, 0.029, 0.028) * lit * (1.0 - info.x);
 	EMISSION = fire * info.x;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.8 + vec3(p * vec2(0.8, -0.8), 0.5));
 	ROUGHNESS = 1.0;

@@ -261,7 +261,7 @@ func _burn(delta: float, eye: Vector3) -> void:
 		_puff = 0.11
 		var g: Array = list[_dice.randi() % list.size()]
 		var at := (g[0] as Vector3) / float(g[1]) + Vector3(_dice.randf_range(-0.9, 0.9), 1.1, _dice.randf_range(-0.9, 0.9))
-		guns._bit(at, Vector3(_dice.randf_range(-0.3, 0.3), _dice.randf_range(1.6, 2.6), _dice.randf_range(-0.3, 0.3)), 0.7, 2.6 + minf(int(g[1]) * 0.05, 1.2), _dice.randf_range(3.6, 5.6), Color(0.06, 0.057, 0.055, 0.55), 0.0, _dice.randf_range(-1.1, -0.6))
+		guns._bit(at, Vector3(_dice.randf_range(-0.3, 0.3), _dice.randf_range(1.6, 2.6), _dice.randf_range(-0.3, 0.3)), 0.7, 2.6 + minf(int(g[1]) * 0.05, 1.2), _dice.randf_range(3.6, 5.6), Color(0.075, 0.071, 0.068, 0.5), 0.0, _dice.randf_range(-1.1, -0.6))
 		guns._bit(at, Vector3(_dice.randf_range(-0.8, 0.8), _dice.randf_range(1.5, 3.5), _dice.randf_range(-0.8, 0.8)), 0.02, 0.0, 0.9, Color(4.0, 1.5, 0.3, 1.0), 1.0, -0.05)
 	if _say <= 0.0:
 		_say = _dice.randf_range(0.22, 0.4)
@@ -283,7 +283,8 @@ func _boom(at: Vector3, power: float) -> void:
 		guns._bit(here + way * 0.5, way * _dice.randf_range(3.0, 8.0) * power, 1.2 * power, 3.6 * power, _dice.randf_range(0.7, 1.4), Color(1.5, 0.36, 0.03, 1.0), 1.0, -0.45)
 	for i in 22:
 		var way := Vector3(_dice.randf_range(-1, 1), _dice.randf_range(0.2, 1.4), _dice.randf_range(-1, 1)).normalized()
-		guns._bit(here + way * 0.8, way * _dice.randf_range(1.5, 4.5) * power, 1.0 * power, 3.4 * power, _dice.randf_range(3.0, 6.5), Color(0.045, 0.043, 0.042, 0.7), 0.0, -0.6, -INF, 0, _dice.randf_range(0.2, 0.7))
+		var gray := _dice.randf_range(0.035, 0.13)      # all of one black would be a ball without folds
+		guns._bit(here + way * 0.8, way * _dice.randf_range(1.5, 5.5) * power, 0.9 * power, 3.2 * power, _dice.randf_range(2.6, 6.5), Color(gray, gray * 0.95, gray * 0.9, 0.58), 0.0, -0.6, -INF, 0, _dice.randf_range(0.2, 0.7))
 	for i in 34:
 		var way := Vector3(_dice.randf_range(-1, 1), _dice.randf_range(0.2, 1.5), _dice.randf_range(-1, 1)).normalized()
 		guns._bit(here, way * _dice.randf_range(8.0, 19.0) * power, 0.05, 0.0, _dice.randf_range(0.7, 1.8), Color(3.0, 1.0, 0.12, 1.0), 1.0, 1.0)
