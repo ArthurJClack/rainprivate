@@ -368,7 +368,9 @@ func _stop_for(t: Trip, v: float, dt: float) -> float:
 		return PULL
 	if left_ < (13.0 if e.kind != "bus" else 17.0) and (t.side <= 0.6 or not _beside(t, things)):      # not back into what it is just going round
 		t.aside = float(e.side)
-	if v < 0.25 and left_ < 1.2:
+	# One that comes to work and has something parked in front of it is there: a winch and a pair of legs reach the last few meters.
+	var close_by: bool = left_ < 6.0 and t.stuck > 2.0 and t.side <= 0.6 and e.kind in ["tow", "fix", "cop"]
+	if v < 0.25 and (left_ < 1.2 or close_by):
 		t.rest = float(e["for"])
 		halts.append(t)
 		var half := 1.0
