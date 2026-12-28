@@ -17,7 +17,7 @@ const HINTS := {
 	"video/resolution": "What the game is drawn at before it fills your screen.",
 	"video/fov": "How much you see at once on foot and at the wheel.",
 	"video/sway": "How much the camera goes along with steps, landings and bumps. 0% keeps it still.",
-	"video/vsync": "Off: faster, but the picture can tear.",
+	"video/vsync": "On: as many pictures a second as your screen shows. Off: as many as it can.",
 	"audio/city": "The hum of the streets, gulls, horns far off, the night.",
 	"aim/scoped": "On top of the other one, while you aim.",
 	"hud/cams": "A small picture from every camera that sees you.",

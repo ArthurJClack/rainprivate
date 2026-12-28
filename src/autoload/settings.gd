@@ -99,12 +99,23 @@ func _apply() -> void:
 	var edges: Viewport.MSAA = {"2x": Viewport.MSAA_2X, "4x": Viewport.MSAA_4X}.get(String(value("video/edges")), Viewport.MSAA_DISABLED)
 	if get_viewport().msaa_3d != edges:
 		get_viewport().msaa_3d = edges
-	var sync := DisplayServer.VSYNC_ENABLED if bool(value("video/vsync")) else DisplayServer.VSYNC_DISABLED
+	# On Windows waiting for the screen cost two thirds of the frames (14 fps instead of 50, a Radeon at 165 Hz), in every kind of
+	# window. As many frames as the screen shows does the same without the wait; Windows puts them together, so nothing tears.
+	var waits := bool(value("video/vsync"))
+	var counts := waits and OS.has_feature("windows")
+	var sync := DisplayServer.VSYNC_ENABLED if waits and not counts else DisplayServer.VSYNC_DISABLED
 	if DisplayServer.window_get_vsync_mode() != sync:
 		DisplayServer.window_set_vsync_mode(sync)
+	Engine.max_fps = _rate() if counts else 0
 	var want := Window.MODE_FULLSCREEN if bool(value("video/fullscreen")) else Window.MODE_WINDOWED
 	if get_window().mode != want:
 		get_window().mode = want
+
+
+## As many frames as the screen shows, 60 where it doesn't say.
+func _rate() -> int:
+	var hz := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+	return ceili(hz) if hz > 20.0 else 60
 
 
 func _volume(bus: String, v: float) -> void:

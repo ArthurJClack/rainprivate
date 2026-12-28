@@ -25,6 +25,7 @@ var _lamps: Array[OmniLight3D] = []
 var _glow: Array[StandardMaterial3D] = []
 var _quad := QuadMesh.new()
 var _time := 0.0
+var _may: Array = []                # who has them on, looked up now and then
 var _signs: Array = []             # [node, agency]
 static var _wail: AudioStreamWAV = null
 
@@ -78,7 +79,11 @@ static func flash(t: float) -> Vector2:
 func update(delta: float, eye: Vector3) -> void:
 	_time += delta
 	var near: Array = []
-	for r: Cars.Row in fleet.cars.about.values():
+	if Engine.get_process_frames() % 8 == 0:
+		_may = fleet.cars.about.values().filter(func(r: Cars.Row) -> bool: return r.windows & Cars.BEACON != 0)
+	for r: Cars.Row in _may:
+		if not fleet.cars.about.has(r.id):
+			continue
 		var bits := r.windows & Cars.BEACON
 		if bits == 0:
 			continue

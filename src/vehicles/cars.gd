@@ -140,6 +140,7 @@ var flood: RefCounted = load("res://src/vehicles/flood.gd").new()      # in the 
 var shares := 0                    # host: courses given out for cars driven elsewhere, for tests
 var _all: Array = []                # rows still to be looked at in this round of _near()
 var _step := 0
+var _railed: Array[Row] = []        # those of `about` that go along rails
 var _bag: Array = []               # what stands at curbs, by how often
 var _mine := 0                     # the car we drive
 
@@ -725,6 +726,7 @@ func _near(dt: float) -> void:
 	for b: Body in players.bodies.values():
 		eyes.append(b.at())
 	var wanted := false
+	var host := Net.is_host()
 	for n in ceili(rows.size() / 20.0):
 		if _all.is_empty():
 			_all = rows.values()
@@ -734,13 +736,13 @@ func _near(dt: float) -> void:
 		var d := _off(r, eyes)
 		if d < WIDE:
 			about[r.id] = r
-		elif d > WIDE + 40.0 and r.car == null and r.trip == null and r.pilot == null and Net.is_host():
+		elif d > WIDE + 40.0 and r.car == null and r.trip == null and r.pilot == null and host:
 			about.erase(r.id)          # parked somewhere else in town
 		if r.car == null and (d < NEAR or r.pilot != null):
 			wanted = true
 		elif r.car != null and d > KEEP and r.pilot == null and r.id != _mine:
 			_drop_car(r)
-		elif r.car != null and Net.is_host():
+		elif r.car != null and host:
 			_keep(r)
 	if wanted:
 		_make_closest(eyes)
@@ -775,12 +777,22 @@ func _off(r: Row, eyes: PackedVector3Array) -> float:
 
 ## Cars too far off to be more than a few numbers still go on. On the host src/traffic/town.gd sees to it.
 func _drift(dt: float) -> void:
+	if Net.is_host():
+		if _step % 6 == 0:             # there are a thousand more that are parked
+			_railed.clear()
+			for r: Row in about.values():
+				if r.trip != null:
+					_railed.append(r)
+		for r in _railed:
+			if r.trip != null:
+				r.moved += dt
+		return
 	var n := 0
 	var tick := players.view_tick()
 	for r: Row in about.values():
 		if r.trip != null:
 			r.moved += dt
-		elif r.car == null and not Net.is_host():
+		elif r.car == null:
 			n += 1
 			r.moved += dt
 			if (n + _step) % 4 != 0 or not Game.cars.has(r.id):

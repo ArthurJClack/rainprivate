@@ -104,6 +104,7 @@ func back() -> void:
 func _input(e: InputEvent) -> void:
 	if not visible:
 		return
+	var view := get_viewport()         # LEAVE takes us out of the tree, and a finished build crashes on a call to nothing
 	if _asks != "":
 		if Options.take(_asks, e):
 			_asks = ""
@@ -137,7 +138,7 @@ func _input(e: InputEvent) -> void:
 				choose()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 	queue_redraw()
 
 

@@ -31,7 +31,7 @@ const NEAR := 45.0
 const SLACK := 4.0
 const TINY := 150.0                # m from where a car is its simplest and casts no shadow
 const ROOM := 256                  # far cars of one model
-const ROUND := 8                   # frames until every parked car has been looked at
+const ROUND := 16                  # frames until every parked car has been looked at
 const HEARD := 5                   # cars besides our own with an engine of their own
 const EARSHOT := 110.0
 

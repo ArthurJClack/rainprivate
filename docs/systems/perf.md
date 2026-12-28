@@ -18,6 +18,17 @@ which things they belong to, heaviest first. Counts, not milliseconds, so it wor
 shop streets, yards), all round, and with `parts` what each view adds. Run it on two builds to compare them where there is no graphics card. Give each
 its own XDG_DATA_HOME; a street varies by up to a tenth from run to run. `places.tscn` is the same with real frame rates, for a real card.
 
+`godot --path . res://tools/perf/session.tscn -- [minutes=4] [at=downtown] [plain|sync]` is the game as it is played: traffic, people, full screen. Every
+five seconds frame rate, card, main thread, memory and loudness, then the same with one thing taken away. `plain` leaves that out, `sync` tries every way to
+wait for the screen. `listen.gd` beside it lists what every script function costs (its head says how; one number at the top may be nonsense, the engine's own
+slip). `leave.tscn` goes in, out to the menu and closes.
+
+**Waiting for the screen**: on Windows `video/vsync` caps the frames at the screen's rate and the driver's vsync stays off (`Settings._apply`). With it on, a
+Radeon at 165 Hz made 14 fps where 50 were possible, in every kind of window. Never call `window_set_vsync_mode` anywhere else.
+
+**A finished build doesn't survive a call on null** that the editor only reports as a script error. Whoever may leave the tree in the middle of its own input
+event asks for `get_viewport()` first (src/ui/pause.gd).
+
 `godot --headless --path . res://tools/perf/around.tscn -- [northgate downtown hill] [secs=20]` stands in a place in the city and says what each
 system costs the main thread there. Run two builds one after the other: frames differ by a tenth from run to run, single systems by less.
 

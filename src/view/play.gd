@@ -317,6 +317,7 @@ var prompts := hud.prompts
 var car_hud := hud.car
 var _riding := false
 var _deck: Array = [null, 0.0]     # the boat we were on a frame ago, and which way it lay
+var _soaked: Array = []             # cars about as low as the sea
 var _seated := 0.0                 # s in this car
 var _had: Array = []               # what was carried last frame, to draw what is new
 var _sure: Dictionary = {}         # person -> time our own guess already marked a hit
@@ -1198,9 +1199,10 @@ func _stir() -> void:
 			var v := Vector2(b.velocity.x, b.velocity.z).length()
 			if at.y > Sea.level - 2.6:
 				sea.stir(at, 1.3, clampf(0.15 + v * 0.3, 0.0, 0.9))
-	for id: int in cars.about:
-		var r: Cars.Row = cars.about[id]
-		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0 and not Cars.Models.boat(r.model):      # those make waves of their own
+	if Engine.get_process_frames() % 10 == 0:
+		_soaked = cars.about.values().filter(func(r: Cars.Row) -> bool: return r.at.y < Sea.level + 1.5 and not Cars.Models.boat(r.model))      # those make waves of their own
+	for r: Cars.Row in _soaked:
+		if r.at.y < Sea.level + 0.6 and r.at.y > Sea.level - 2.0:
 			sea.stir(r.at, 4.2, clampf(0.25 + r.vel.length() * 0.1, 0.0, 1.0))
 
 

@@ -72,7 +72,26 @@ func _ready() -> void:
 	menu.queue_free()
 	await get_tree().process_frame
 	check(not is_instance_valid(menu), "the menu closes")
+	await _leaves()
 	done("BOOT")
+
+
+## LEAVE in the pause menu takes the whole scene out of the tree in the middle of its own key press. A finished build doesn't
+## survive a call to a viewport that is gone.
+func _leaves() -> void:
+	var scene := Node.new()
+	var pause: Control = (load("res://src/ui/pause.gd") as GDScript).new()
+	scene.add_child(pause)
+	add_child(scene)
+	pause.connect(&"leave", func() -> void: remove_child(scene))
+	pause.call(&"open")
+	pause.set(&"pick", (pause.call(&"rows") as Array).size() - 1)
+	var e := InputEventAction.new()
+	e.action = &"ui_accept"
+	e.pressed = true
+	get_viewport().push_input(e)
+	check(not scene.is_inside_tree() and get_viewport().is_input_handled(), "LEAVE takes the scene away and the key is done with")
+	scene.free()
 
 
 ## A key goes somewhere else and comes back.

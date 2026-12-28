@@ -61,8 +61,7 @@ func _go() -> void:
 	Clock.game_s = 9.0 * Days.DAY + 14.0 * Days.H
 	while get_tree().current_scene == null or get_tree().current_scene.name != &"Play":
 		await get_tree().process_frame
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Settings.put("video/vsync", false)
 	_view = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_view, true)
 	print("in the city after %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -133,10 +132,8 @@ func _without(play: Node, cmd: Cmd, name_: String) -> void:
 	for l: DirectionalLight3D in suns:
 		l.shadow_enabled = true
 	Settings.put("video/ps2_filter", false)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)          # put() brings back what the settings say
 	await _line(play, cmd, "%s without the filter" % name_, 3.0)
 	Settings.put("video/ps2_filter", true)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	get_viewport().disable_3d = true
 	await _line(play, cmd, "%s without any 3D" % name_, 3.0)
 	get_viewport().disable_3d = false
