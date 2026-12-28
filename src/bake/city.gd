@@ -8,6 +8,7 @@ extends "res://src/bake/waterfront.gd"
 
 const Shoreline := preload("res://src/bake/shoreline.gd")
 const Forecourt := preload("res://src/bake/forecourt.gd")
+const Grounds := preload("res://src/bake/grounds.gd")
 const Landings := preload("res://src/bake/landings.gd")
 const Buildings := preload("res://src/bake/buildings.gd")
 const Homes := preload("res://src/bake/homes.gd")
@@ -75,6 +76,22 @@ func _make(name: String) -> MapSource:
 	for f: Array in _courts:
 		_use(f[0])
 		Forecourt.dress(self, rows[f[0].id], f[1], f[2])
+	var behind: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Grounds.PATH))
+	for p in parts:
+		if not (behind.grounds as Dictionary).has(p.id):
+			continue
+		_use(p)
+		for i in (d.columns as Array).size():
+			for j in (d.streets as Array).size() - 1:
+				if _is_open(p, i, j).is_empty():
+					Grounds.dress(self, behind, "%s_%d_%d" % [p.id, i, j], i, Yards)
+	for p in parts:
+		if p.d.has("belt") or p.id == "waterfront":
+			continue
+		_use(p)
+		for lot: Dictionary in s.parcels:
+			if lot.use == "parking" and absf((lot.face as Vector2).x) > 0.5 and String(lot.id).begins_with(p.id + "_"):
+				Grounds.lot(self, lot)
 	_use(parts[0])
 	_sheet()
 	return s

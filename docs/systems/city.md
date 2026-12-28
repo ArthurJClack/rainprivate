@@ -74,7 +74,9 @@ railing on both sides of the piers, and a working shore with crab pots, nets, ti
 by the water, one on the grass and one on the path. A new scene is a row; everything in it is a prop. `lamps` puts one at every so many paths.
 
 Between Front Street and buildings that stand far back (campus, Northgate) `src/bake/forecourt.gd` lays planted strips, rows of parking with
-beds, and scenes, from `data/forecourts.json`. The big car parks get a bed with a tree after every eleven places (`_car_park`).
+beds, and scenes, from `data/forecourts.json`. Behind campus blocks and strips of shops, up to the alley, `src/bake/grounds.gd` lays out parking,
+lawns with paths, courts, gardens and yards (`data/grounds.json`: across in m from the alley, scenes that go into a lawn or a yard where
+they fit); public parking lots get double rows and cars from it too. What it adds comes last, so older places keep their numbers. The big car parks get a bed with a tree after every eleven places (`_car_park`).
 A place in `places.parking` may say `often`, its own odds of a parked car. Ground made of any gravel shows gravel instead of mud (alpha of
 the ground's color, `STONY` in `terrain_bake.gd`); after such a change raise `VERSION`, or the ground of known cells is kept.
 

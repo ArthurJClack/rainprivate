@@ -545,8 +545,8 @@ func _put_down(k: Kind, eye: Vector3) -> void:
 			var mid := xf * Vector3(0, 0, float(k.row.pool[0]))
 			if known and not props.bent(i).is_empty():
 				mid = spot_of(i, k.head)
-			var a := float(p[5])
-			var b := float(p[6])
+			var a := float(p[5]) if p.size() > 6 else float(p[2])      # how the ground falls away there; only street lamps know
+			var b := float(p[6]) if p.size() > 6 else a
 			k.pools.set_instance_transform(lit, Transform3D(Basis(Vector3(half, (b - a) * 0.5, 0), Vector3.UP, Vector3(0, 0, half)), Vector3(mid.x, xf.origin.y + (a + b) * 0.5 + 0.02, mid.z)))
 			k.pools.set_instance_color(lit, Color.WHITE)
 			k.lit[i] = lit
