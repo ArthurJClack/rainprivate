@@ -253,14 +253,15 @@ static func _parse(path: String) -> Array:
 	return out
 
 
-## Main thread. What a part of a model wears: colors = {role: color the room has for it}, whether it stands in the rain.
-static func material(role: String, colors: Dictionary = {}, outside: bool = false) -> ShaderMaterial:
+## Main thread. What a part of a model wears: colors = {role: color the room has for it}, whether it stands in the rain, held: a gun.
+static func material(role: String, colors: Dictionary = {}, outside: bool = false, held: bool = false) -> ShaderMaterial:
 	var clear := role == "glass" or role == "ink"
 	var key := [role if clear else ""]
 	if not clear:
 		for r: String in ROLES.slice(1):
 			key.append(colors.get(r, Color.WHITE))
 		key.append(outside)
+		key.append(held)
 	if _dressed.has(key):
 		return _dressed[key]
 	var m := ShaderMaterial.new()
@@ -272,6 +273,7 @@ static func material(role: String, colors: Dictionary = {}, outside: bool = fals
 			m.set_shader_parameter("room_" + r, (colors.get(r, Color.WHITE) as Color).linear_to_srgb())
 		m.set_shader_parameter("outside", 1.0 if outside else 0.0)
 		m.set_shader_parameter("night", _night)
+		m.set_shader_parameter("held", 1.0 if held else 0.0)
 		Textures.wear(m, "kit")
 		Textures.wear(m, "prints", "tex_p")
 	_dressed[key] = m

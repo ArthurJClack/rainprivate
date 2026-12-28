@@ -36,6 +36,7 @@ void fragment() {
 			c = mix(c * (1.0 + near * (grain * 0.3 + (smudge - 0.5) * 0.45)), under, bare);
 			r = clamp(r + near * ((smudge - 0.5) * 0.34 + grain * 0.12), 0.08, 1.0) - bare * 0.1;
 			m = mix(m, 0.85, bare);
+			c += slant * near * 0.05;                          // an edge catches the light, so the shape reads
 		} else if (kind == 1) {
 			// Molded grain, and shiny where hands have been.
 			float dots = vnoise(p * 1500.0);

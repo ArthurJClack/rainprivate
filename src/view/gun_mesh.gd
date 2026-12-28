@@ -9,8 +9,8 @@ const Kit := preload("res://src/combat/kit.gd")
 const Models := preload("res://src/render/kit_models.gd")
 const MOVING := ["", "slide", "bolt", "charge", "pump", "mag", "trigger", "hammer", "cylinder"]
 ## linear color, roughness, metal
-const STUFF := {"steel": [Color(0.020, 0.021, 0.024), 0.42, 0.55], "dark": [Color(0.006, 0.006, 0.007), 0.62, 0.2], "bright": [Color(0.22, 0.22, 0.23), 0.3, 0.8], "polymer": [Color(0.013, 0.013, 0.014), 0.78, 0.0],
-	"rubber": [Color(0.007, 0.007, 0.007), 0.95, 0.0], "wood": [Color(0.075, 0.030, 0.012), 0.5, 0.0], "brass": [Color(0.42, 0.24, 0.06), 0.35, 0.8], "glass": [Color(0.03, 0.02, 0.06), 0.06, 0.0], "red": [Color(0.24, 0.025, 0.015), 0.5, 0.25],
+const STUFF := {"steel": [Color(0.060, 0.063, 0.070), 0.40, 0.45], "dark": [Color(0.026, 0.026, 0.029), 0.55, 0.2], "bright": [Color(0.22, 0.22, 0.23), 0.3, 0.8], "polymer": [Color(0.036, 0.036, 0.038), 0.70, 0.0],
+	"rubber": [Color(0.022, 0.022, 0.023), 0.9, 0.0], "wood": [Color(0.075, 0.030, 0.012), 0.5, 0.0], "brass": [Color(0.42, 0.24, 0.06), 0.35, 0.8], "glass": [Color(0.03, 0.02, 0.06), 0.06, 0.0], "red": [Color(0.24, 0.025, 0.015), 0.5, 0.25],
 	"red_lens": [Color(0.3, 0.01, 0.01), 0.1, 0.0], "glow_dot": [Color(0.35, 0.9, 0.3), 0.6, 0.0]}
 const SURFACE := preload("res://src/render/gun.gdshader")
 const FINISH := {"steel": 0, "dark": 0, "bright": 0, "red": 0, "polymer": 1, "rubber": 1, "wood": 2}      # its `kind`
@@ -105,7 +105,7 @@ static func _join(models: Array, boxes: Array, sides: int, level: int) -> ArrayM
 		for s: Array in Models.meshes("guns", String(p[2]), 0)[level]:
 			t.append_from(s[0], 0, Transform3D(Basis(), p[1]))
 	t.commit(mesh)
-	mesh.surface_set_material(mesh.get_surface_count() - 1, Models.material(""))
+	mesh.surface_set_material(mesh.get_surface_count() - 1, Models.material("", {}, false, true))
 	return mesh
 
 

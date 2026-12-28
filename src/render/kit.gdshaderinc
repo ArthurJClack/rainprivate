@@ -12,6 +12,7 @@ uniform vec4 room_b : source_color = vec4(1.0);
 uniform vec4 room_cloth : source_color = vec4(1.0);
 uniform vec4 room_wood : source_color = vec4(1.0);
 uniform float outside = 0.0;                              // rain and snow reach it
+uniform float held = 0.0;                                 // a gun: black, and a hand's width from the eye, so its shape has to read
 uniform float night = 0.0;
 global uniform float wetness;
 
@@ -79,7 +80,12 @@ void fragment() {
 		metal = 0.1;
 	}
 	metal *= 0.35 + 0.65 * smoothstep(0.03, 0.22, max(tint.r, max(tint.g, tint.b)));      // black lacquer and dark glass shine, but not like steel
-	SPECULAR *= mix(0.4, 1.0, outside);                      // in a room there is no sky to mirror at a flat angle
+	if (held > 0.5 && shine < 0.01) {
+		float dark = 1.0 - smoothstep(0.02, 0.22, max(c.r, max(c.g, c.b)));
+		c += dark * (vec3(0.015, 0.015, 0.016) + vec3(0.062, 0.064, 0.069) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5));
+		ROUGHNESS = clamp(ROUGHNESS, 0.30, 0.62);
+	}
+	SPECULAR *= mix(0.4, 1.0, max(outside, held));                      // in a room there is no sky to mirror at a flat angle
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float wet = wetness * outside;
 	c *= 1.0 - 0.3 * wet * (1.0 - metal);

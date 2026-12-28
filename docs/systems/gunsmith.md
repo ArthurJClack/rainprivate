@@ -29,3 +29,5 @@ fades in about 14 s; above 0.3 the barrel smokes (looks only).
 **Keys**: 6 gunsmith, Y how it fires, L lamp and laser, Shift holds the breath, the wheel changes a scope's magnification while aiming.
 
 Pictures: `kits.tscn` every gun and build, `eyes.tscn` through the eyes, `smithy.tscn` the bench. Test: `gunsmith`.
+
+Guns wear the kit's shader with `held` (`Models.material("", {}, false, true)`): black parts get a little lift and a bright rim at flat angles, or a gun is a hole in the picture.
