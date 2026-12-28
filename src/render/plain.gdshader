@@ -8,6 +8,7 @@ shader_type spatial;
 #include "res://src/render/drops.gdshaderinc"
 
 uniform float layer = 3.0;
+uniform bool laid = false;             // planks
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
 uniform float wet_response = 0.5;
@@ -22,7 +23,7 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX);
-	Mat m = with_grain(mat_at(layer, UV), layer, UV, d);
+	Mat m = laid ? with_grit(mat_at(layer, UV), UV, d) : with_grain(mat_at(layer, UV), layer, UV, d);
 	float big = vnoise(UV * 0.31) * 0.6 + vnoise(UV * 0.09 + 4.0) * 0.4;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float open = outside * (wetness > 0.03 ? open_sky(wp, CAMERA_POSITION_WORLD, air.xy) : 1.0);

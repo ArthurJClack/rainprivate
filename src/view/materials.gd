@@ -37,6 +37,7 @@ static func prepare() -> void:
 		m.shader = load("res://src/render/plain.gdshader")
 		var row: Dictionary = Textures.rows()[PLAIN[n]]
 		m.set_shader_parameter("layer", float(row.layer))
+		m.set_shader_parameter("laid", n == "planks")
 		m.set_shader_parameter("wet_response", float(row.wet))
 		made[n] = m
 	for n: String in WEARS:

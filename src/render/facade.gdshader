@@ -161,7 +161,7 @@ void fragment() {
 	float grime = vnoise(p * vec2(0.5, 0.25)) * 0.6 + vnoise(p * vec2(4.0, 0.7)) * 0.4;
 
 	// Which material: siding, brick, concrete, metal, logs, shop fronts are plaster, roofs are shingles.
-	Mat m = with_grain(mat_at(style, UV + vec2(floor(info.y) * 0.75, 0.0)), style, UV, d);
+	Mat m = with_grit(mat_at(style, UV + vec2(floor(info.y) * 0.75, 0.0)), UV, d);
 	if (style < 0.5) {
 		m = siding(m, UV, info.y, d, dress);
 	}

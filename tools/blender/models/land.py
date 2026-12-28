@@ -76,7 +76,7 @@ def shrub(k, r, high, count, l, w, greens, stems=9, flowers=None, up=.35):
         k.tube([(0, 0, 0), (math.cos(a) * r * e * .4, high * .45, math.sin(a) * r * e * .4), (math.cos(a) * r * e, high * q.uniform(.65, .9), math.sin(a) * r * e)], [.014, .010, .004], WOOD.of("4a3828"), 5, fine=0 if i % 3 == 0 else 1)
     n = (count, count // 3, count // 8)[k.lod]
     big = (1, 1.65, 2.6)[k.lod]
-    k.ball(1, (0, high * .46, 0), Mat("fabric", greens[0], wear=0).shade(.45), 10, squash=(r * .60, high * .42, r * .60))
+    k.ball(1, (0, high * .46, 0), leafy(greens[0]).shade(.38), 10, squash=(r * .54, high * .40, r * .54))      # the dark inside: painted like the leaves, cloth went gray in the rain
     for i in range(n):
         y = 1 - (i + .5) / n * 1.55
         a = i * 2.39996 + q.uniform(-.15, .15)
@@ -179,7 +179,7 @@ def bush(k, n):
                         k.ball(.012, (p[0] + math.cos(o * 1.6) * .016, p[1] - .03 - (o % 2) * .012, p[2] + math.sin(o * 1.6) * .016), PLASTIC.of(("1a1020", "a02030")[(i + j) % 5 == 0]), 6, fine=1)
     else:
         shrub(k, .52, .92, 760, .085, .036, ("35602a", "3f6e30"), stems=5, up=.7)
-        k.box((1.0, .05, 1.0), (0, .015, 0), WOOD.of("3a2a1c"), bevel=.02)
+        k.ball(1, (0, -.005, 0), Mat("fabric", "2e2118", wear=0), 14, squash=(.50, .055, .50))       # a mound of bark
 
 
 @kinds("stump", "", "__nurse")
