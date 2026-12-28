@@ -43,7 +43,7 @@ var marks: Array = []
 var way := PackedVector3Array()
 var left := 0.0                    # m along the way
 var turns: Array = []              # src/roads/streets.gd turns()
-var guide := Guide.new()           # says the turns
+var guide := Guide.new()           # knows the turns
 var limit := 0.0                   # m/s allowed on the road under us
 var cameras: Cameras = null
 var life: Node = null              # src/vehicles/life/life.gd: where to get gas, when it runs low
@@ -184,7 +184,7 @@ func _find_race(at: Vector3) -> bool:
 	_goal = Vector3.INF
 	way = c.ahead(gate, at)
 	turns = []
-	guide.start(town.graph, PackedVector3Array(), Vector3.ZERO, false)      # nobody listens to it now
+	guide.start(town.graph, PackedVector3Array(), Vector3.ZERO)      # nobody listens to it now
 	left = Streets.progress(way, at).y if way.size() > 1 else 0.0
 	return true
 
@@ -206,7 +206,7 @@ func _find_way(delta: float, me: Body) -> bool:
 		way = PackedVector3Array()
 		turns = []
 		_goal = Vector3.INF
-		guide.start(town.graph if town != null else null, way, Vector3.ZERO, false)
+		guide.start(town.graph if town != null else null, way, Vector3.ZERO)
 		return true
 	if crew != null and to == crew.own() and Vector2(at.x - to.x, at.z - to.z).length() < 12.0:
 		crew.put(Vector3.INF)          # there
@@ -218,15 +218,13 @@ func _find_way(delta: float, me: Body) -> bool:
 	if to.distance_to(_goal) < 5.0 and p.x < OFF and _style == String(Settings.value("map/route")):
 		return false
 	_wait = 1.0
-	var again := to.distance_to(_goal) < 5.0
 	_goal = to
 	var r: Cars.Row = cars.rows.get(me.ride) if me.mode == Body.Mode.RIDE else null
 	var style := String(Settings.value("map/route"))
 	way = Streets.way(town.graph, at, to, -Basis(r.q).z if r != null else Vector3.ZERO, &"car" if style == "fast" else StringName("map_" + style), _profile(style))
 	turns = Streets.turns(town.graph, way)
 	var going := (r.vel if r.vel.length() > 1.5 else -Basis(r.q).z) * Vector3(1, 0, 1) if r != null else Vector3.ZERO
-	guide.aim(to)
-	guide.start(town.graph, way, going, again)
+	guide.start(town.graph, way, going)
 	_style = style
 	left = Streets.progress(way, at).y if way.size() > 1 else at.distance_to(to)
 	return true

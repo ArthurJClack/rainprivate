@@ -14,7 +14,6 @@ const Guide := preload("res://src/roads/guide.gd")
 const Graph := preload("res://src/roads/graph.gd")
 const Streets := preload("res://src/roads/streets.gd")
 const Minimap := preload("res://src/ui/minimap.gd")
-const Voice := preload("res://src/view/gps_voice.gd")
 const Baker := preload("res://src/bake/baker.gd")
 const MOST := Vector2(440, 150)
 const SHOWS := ["speed", "revs", "fuel", "temp", "oil", "volts", "boost", "power", "air", "odo", "trip", "clock", "gear", "range", "pct"]
@@ -114,8 +113,6 @@ func _devices() -> void:
 			var way := Color(String(d[when].way))
 			check(_apart(way, Color(String(d[when].land))) > 0.25 and _apart(way, Color(String(d[when].road))) > 0.2, "%s %s: the way stands out" % [id, when])
 			check(_apart(Color(String(d[when].bar)), Color(String(d[when].get("barink", d[when].ink)))) > 0.5, "%s %s: its figures can be read" % [id, when])
-		check((d.tone as Array).size() == 2, "%s has two notes" % id)
-		check(Voice._two(float(d.tone[0]), float(d.tone[1])).data.size() > 1000, "that sound")
 	for q: Array in t.quick:
 		check(q[0] in Icons.NAMES and q[1] in ["home", "gas", "garage", "off"], "%s is a place" % q[1])
 
@@ -236,51 +233,44 @@ func _turns() -> void:
 			continue
 		ways += 1
 		var guide := Guide.new()
-		guide.aim(b)
-		guide.start(g, way, Streets._spot(way, 9.0) - way[0], false)
+		guide.start(g, way, Streets._spot(way, 9.0) - way[0])
 		var total := Graph.length_of(way)
-		var said: Array = []
+		var shown: Array = []
+		var far := INF
 		var s := 0.0
-		var step := 0.25
 		while s <= total:
-			var h := Streets._spot(way, minf(s + 2.0, total)) - Streets._spot(way, maxf(s - 2.0, 0.0))
-			var line := guide.update(total - s, Streets._spot(way, s), h, 13.0)
-			if line != "":
-				said.append(line)
-			s += step
+			var n := guide.next(total - s)
+			if shown.is_empty() or int(n.i) != int(shown[-1]):
+				shown.append(int(n.i))
+			elif float(n.far) > far:
+				bad.append("it gets farther: %.1f after %.1f" % [n.far, far])
+			far = n.far
+			s += 0.25
 		ramps += guide.steps.filter(func(x: Dictionary) -> bool: return x.kind in ["ramp", "exit"]).size()
-		var corners := guide.steps.size() - 1
-		if said.is_empty() or not String(said[-1]).begins_with("You have arrived"):
-			bad.append("no end: %s" % [said])
-		if said.filter(func(x: String) -> bool: return x.begins_with("You have arrived")).size() != 1:
-			bad.append("not once: %s" % [said])
-		if said.size() < corners or said.size() > corners * 2 + 1:
-			bad.append("%d corners, %s" % [corners, said])
-		for x: String in said:
-			if x.contains("{") or x.contains("  ") or not x.ends_with("."):
-				bad.append(x)
-	check(bad.is_empty() and ways > 20, "every turn of %d ways is said, once or twice, and the end once (%s)" % [ways, bad.slice(0, 3)])
+		for k in range(1, shown.size()):
+			if shown[k] <= shown[k - 1]:
+				bad.append("out of order: %s" % [shown])
+		if shown[-1] != guide.steps.size() - 1 or guide.steps[-1].kind != "arrive":
+			bad.append("no end: %s of %d" % [shown, guide.steps.size()])
+	check(bad.is_empty() and ways > 20, "every turn of %d ways shows in its order, down to the end (%s)" % [ways, bad.slice(0, 3)])
 	note("%d ramps and exits on the way" % ramps)
 	# The wrong way round, and another way to the same place.
 	var way := Streets.way(g, Vector3(-67, 5, -60), Vector3(48, 4, 100))
 	var along := (Streets._spot(way, 9.0) - way[0]).normalized()
 	var guide := Guide.new()
-	guide.start(g, way, -along, false)
+	guide.start(g, way, -along)
 	check(guide.back and guide.next(500.0).kind == "back", "it starts behind us")
-	check(guide.update(500.0, way[0], -along, 0.0).begins_with("Turn around"), "so it says to turn")
-	check(guide.update(500.0, way[0], -along, 0.0) == "", "once")
-	guide.update(500.0, way[0], along, 5.0)
+	guide.update(-along)
+	check(guide.back, "and stays there while we go on that way")
+	guide.update(along)
 	check(not guide.back, "until we did")
-	guide.start(g, way, along, true)
-	check(guide.update(Graph.length_of(way), way[0], along, 10.0) == "Rerouting.", "off the way: a new one")
-	guide.start(g, PackedVector3Array(), Vector3.ZERO, false)
-	check(guide.next(0.0).is_empty() and guide.update(0.0, Vector3.ZERO, Vector3.ZERO, 0.0) == "", "nowhere to go, nothing to say")
+	guide.start(g, PackedVector3Array(), Vector3.ZERO)
+	check(guide.next(0.0).is_empty(), "nowhere to go, nothing to show")
 	check(Guide.limit(g, Vector3(-70, 5, 70)) > 5.0 and Guide.limit(g, Vector3(-3000, 0, 0)) == 0.0, "the street has a limit, the sea none")
 
 
 func _words() -> void:
-	check(Guide.spoken(30.0) == "100 feet" and Guide.spoken(240.0) == "800 feet" and Guide.spoken(800.0) == "half a mile" and Guide.spoken(4830.0) == "3 miles", "distances as one says them")
-	check(Guide.written(61.0) == "200 FT" and Guide.written(1609.0) == "1.0 MI", "and writes them")
+	check(Guide.written(61.0) == "200 FT" and Guide.written(1609.0) == "1.0 MI", "distances as they fit a small screen")
 	check(Guide.sign_of(11.176) == 25 and Guide.sign_of(13.4) == 30, "signs in fives")
 	for q: String in ["FT", "MI"]:
 		check(Paint.wide(q, 10.0) > 5.0, "there are letters for %s" % q)

@@ -12,11 +12,10 @@ In the cockpit the panel on screen goes away: the same dash, needles and all, is
 | `src/ui/dash/paint.gd`, `icons.gd` | wood, metal, leather, rings, seven segments; the lamps' pictures |
 | `src/ui/dash/trinkets.gd`, `data/trinkets.json` | what stands on top: which things is up to the car's id, and they nod, lean and slide with how it is driven |
 | `src/ui/car_hud.gd` | where the dash is, when it comes and goes; `rect()` for whoever must keep clear |
-| `data/gps.json` | the GPS units (case, day and night colors, notes, voice), the words, the places of the button |
-| `src/roads/guide.gd` | turn by turn: what comes next, when to say it, the limit. No view in it. |
+| `data/gps.json` | the GPS units (case, day and night colors), the places of the button |
+| `src/roads/guide.gd` | turn by turn: what comes next, how far, the limit. No view in it. |
 | `src/ui/minimap.gd` | the unit's screen: map, next turn, how far, the limit. On foot the plain small map. |
 | `src/view/dash_sounds.gd` | the relay of the turn signals, a chime for a new lamp |
-| `src/view/gps_voice.gd` | two notes and the computer's own voice |
 
 **A new car** needs a row in `data/dashes.json` with its id; the test says so. No code. A new kind of part is a function `_<kind>` in `face.gd`.
 
@@ -24,9 +23,9 @@ In the cockpit the panel on screen goes away: the same dash, needles and all, is
 1.6 s after a start. A dead battery means a dark dash. Printing glows once the lights are on. A cracked windshield cracks it too. The odometer is the car's own (from its id) plus what
 it was driven since.
 
-**The GPS**: M puts a mark, or the phone's map does, or the GPS button (H; on a pad MORE + map) goes through home, gas (chargers for an electric car), the garage and off. It says a
-turn about 15 s before and once more at it, tells when it starts behind you, finds another way when you leave it, and says which side of the road the place is on. Settings on the
-phone's map: `map/turns`, `map/voice`. Some cars have none: there the map stays away.
+**The GPS**: M puts a mark, or the phone's map does, or the GPS button (H; on a pad MORE + map) goes through home, gas (chargers for an electric car), the garage and off. It shows the
+next turn and how far it is, tells when it starts behind you, and finds another way when you leave it. It is silent: the player wanted its voice gone. Setting on the
+phone's map: `map/turns`. Some cars have none: there the map stays away.
 
 **On foot** the small map is there while there is a way to follow or police after us, and goes 5 s after.
 

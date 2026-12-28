@@ -87,7 +87,7 @@ func _go() -> void:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % s)
 		get_viewport().disable_3d = true
-		print("%s: riding %s, %.0f mph, %s, left %.0f, says %s" % [s, me.ride == r.id, r.vel.length() * 2.237, play.lookout.guide.next(play.lookout.left), play.lookout.left, play.gps_voice.said])
+		print("%s: riding %s, %.0f mph, %s, left %.0f" % [s, me.ride == r.id, r.vel.length() * 2.237, play.lookout.guide.next(play.lookout.left), play.lookout.left])
 		cmd.buttons = Cmd.B.ENTER
 		r.vel = Vector3.ZERO
 		await _wait(0.2)

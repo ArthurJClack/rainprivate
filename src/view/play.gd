@@ -117,7 +117,6 @@ const Cries := preload("res://src/view/cries.gd")
 const Ambience := preload("res://src/view/ambience.gd")
 const Face := preload("res://src/ui/dash/face.gd")
 const DashSounds := preload("res://src/view/dash_sounds.gd")
-const GpsVoice := preload("res://src/view/gps_voice.gd")
 const CarRadio := preload("res://src/view/car_radio.gd")
 const Safehouse := preload("res://src/home/safehouse.gd")
 const Intro := preload("res://src/story/intro.gd")
@@ -178,7 +177,6 @@ var scars: Scars                   # marks for whoever comes later
 var gun_hud := hud.gun
 var crew := Crew.new()
 var dash_sounds := DashSounds.new()
-var gps_voice := GpsVoice.new()
 var car_radio := CarRadio.new()
 var lookout := Lookout.new()
 var assist := Assist.new()
@@ -759,7 +757,6 @@ func _ready() -> void:
 	add_child(hud)
 	crew.players = players
 	add_child(crew)
-	add_child(gps_voice)
 	add_child(dash_sounds)
 	add_child(car_radio)
 	lookout.players = players
@@ -2244,10 +2241,8 @@ func _tell_radio(delta: float, me: Body) -> void:
 			r.life.r = to                  # ours at once, the host's word follows
 			life.ask("radio%d" % to)
 			hud.story.note("RADIO: %s" % CarRadio.stations()[to - 1].name if to > 0 else "RADIO OFF")
-	var up := bridges != null and bridges.spans.any(func(s: Drawbridge.Span) -> bool: return s.shut())
 	car_radio.interiors = interiors
-	car_radio.update(delta, r, current, cars.near_, cam.global_position, {"weather": weather.kind, "heat": int(police.me.get("heat", 0)) if police != null else 0,
-		"at": me.at(), "bridge": up, "graph": town.graph if town != null else null})
+	car_radio.update(delta, r, current, cars.near_, cam.global_position)
 
 
 ## The maps: M opens the big one. While it is open the mouse is the cross on it, and what we do with our hands waits.
@@ -2315,9 +2310,7 @@ func _guide(r: Cars.Row, me: Body) -> void:
 	if small.device == "" or small.left <= 0.0:
 		return
 	var ahead := -Basis(r.q).z if r.vel.length() < 1.5 else r.vel
-	var line := lookout.guide.update(lookout.left, me.at(), ahead * Vector3(1, 0, 1), r.vel.length())
-	if bool(Settings.value("map/turns")) and small.visible:
-		gps_voice.say(line, small.device)
+	lookout.guide.update(ahead * Vector3(1, 0, 1))
 
 
 ## The GPS button goes through the places everybody needs, and takes us there at once.

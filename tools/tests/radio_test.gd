@@ -1,6 +1,6 @@
 extends "res://tools/tests/car_life_test.gd"
 ## The car radio (docs/systems/radio.md): the stations and their songs, everybody on the same second, the dial, what leaks out
-## of other cars, and the news.
+## of other cars.
 
 const Plan := preload("res://src/interiors/plan.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
@@ -11,7 +11,6 @@ func _begin() -> void:
 	get_tree().current_scene = null
 	Engine.max_fps = 60
 	_stations()
-	_news()
 	if not Baker.up_to_date("waterfront"):
 		check(Baker.new().run("waterfront") == OK, "the waterfront bakes")
 	for i in Save.KEEP:
@@ -64,7 +63,6 @@ func _stations() -> void:
 	for s: Dictionary in CarRadio.stations():
 		check(not seen.has(s.id), "%s is there once" % s.id)
 		seen[s.id] = true
-		check(bool(s.get("news", false)) or (s.lines as Array).size() >= 3, "%s has something to say" % s.name)
 		for x: Array in s.songs:
 			var a: AudioStream = load(CarRadio.SONGS % x[0])
 			check(a != null and absf(a.get_length() - float(x[1])) < 0.2, "%s is as long as the table says (%.1f)" % [x[0], a.get_length() if a != null else 0.0])
@@ -88,18 +86,6 @@ func _stations() -> void:
 			whole = whole and (absf(float(p.at) - float(last.at) - 1.0) < 0.01 if p.round == last.round else p.round == int(last.round) + 1 and float(p.at) <= 1.0)
 			last = p
 		check(whole and songs.size() == (CarRadio.stations()[i].songs as Array).size(), "%s plays on" % CarRadio.stations()[i].name)
-
-
-func _news() -> void:
-	check(CarRadio.hour(16.0 * 3600.0 + 620.0) == "ten past four" and CarRadio.hour(23.8 * 3600.0) == "a quarter to twelve" and CarRadio.hour(0.0) == "twelve o'clock", "it tells the time")
-	var all: Dictionary = {}
-	for n in 40:
-		for w: String in (load("res://src/world/weather.gd") as GDScript).rows():
-			var t := CarRadio.item(n, {"weather": w})
-			check(t != "" and not t.contains("{"), "item %d in %s: %s" % [n, w, t]) if t == "" or t.contains("{") else null
-			all[t] = true
-	check(all.size() >= 14, "%d different things in the news" % all.size())
-	check(CarRadio.item(2, {"bridge": true}).contains("drawbridge"), "an open drawbridge is news")
 
 
 func _tap() -> void:

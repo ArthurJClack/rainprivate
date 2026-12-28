@@ -9,19 +9,15 @@ const Origin := preload("res://src/world/origin.gd")
 const Interiors := preload("res://src/interiors/interiors.gd")
 const Rooms := preload("res://src/crime/rooms.gd")
 const Cost := preload("res://src/core/cost.gd")
-const Streets := preload("res://src/roads/streets.gd")
-const Graph := preload("res://src/roads/graph.gd")
 const PATH := "res://data/audio/radio.json"
 const SONGS := "res://assets/audio/radio/%s.ogg"
 const OFF := -1
 const GAP := 1.5                   # s between two songs
 const LOUD := -9.0                 # dB
-const UNDER := -10.0               # dB less while somebody talks
 const LEAK := &"Leak"              # the bus for music through a closed door
 const LEAKS := 2                   # other cars heard at once
 const FAR := 32.0                  # m
 const ROOM := 14.0                 # m the radio of a shop carries
-const NEWS := 15.0                 # s between two items
 const OFTEN := 0.3                 # share of the drivers who have it on that loud
 const RATE := 22050
 static var _table: Dictionary = {}
@@ -32,22 +28,15 @@ var song := ""
 var interiors: Interiors = null
 var shop: Rooms.Room = null        # whose radio we hear
 var _shelf := AudioStreamPlayer3D.new()
-var said: Array = []               # the last few things said, for tests
 var leaking: Dictionary = {}       # car -> player
 var _own := AudioStreamPlayer.new()
 var _tune := AudioStreamPlayer.new()
 var _free: Array[AudioStreamPlayer3D] = []
 var _streams: Dictionary = {}      # song -> AudioStream, or null while it loads
 var _level := 0.0                  # 0 silent .. 1
-var _duck := 0.0
 var _cover := 0.0                  # 0 open sky .. 1 a bridge or a roof over us, where nothing much comes in
 var _roof := 0.0
-var _due := 0.0
 var _look := 0.0
-var _items := 0
-var _spoke := -1                   # the round of the program we last heard the voice in
-var _voices := PackedStringArray()
-var _asked := false
 
 
 static func table() -> Dictionary:
@@ -138,34 +127,24 @@ func _ready() -> void:
 		_free.append(p)
 
 
-func _exit_tree() -> void:
-	_hush()
-
-
-## Every frame. r: the car we sit in, or null. current: there is power for it. more: {weather, heat, at, bridge, graph} for the news.
-func update(delta: float, r: Cars.Row, current: bool, near: Array, eye: Vector3, more: Dictionary) -> void:
+## Every frame. r: the car we sit in, or null. current: there is power for it.
+func update(delta: float, r: Cars.Row, current: bool, near: Array, eye: Vector3) -> void:
 	var t0 := Cost.begin()
 	var want := on(r) if r != null and current else OFF
 	if want != station:
-		if want == OFF or station != OFF:
-			_hush()
 		if want != OFF:
 			_tune.volume_db = -20.0
 			_tune.play()
 			_level = -0.25             # a moment of nothing but noise
 		station = want
 		song = ""
-		_spoke = -1
-		_due = 1.5
 	if station != OFF:
 		_level = minf(_level + delta * 1.6, 1.0)
 		var p := program(station, Clock.play_s)
 		_play(_own, p)
 		song = p.song
-		_talk(delta, p, more)
-		_duck = move_toward(_duck, 1.0 if _speaking() else 0.0, delta * 3.0)
 		_cover = move_toward(_cover, _roof, delta * 1.5)
-		_own.volume_db = LOUD + UNDER * _duck - 9.0 * _cover + linear_to_db(clampf(_level, 0.0001, 1.0))
+		_own.volume_db = LOUD - 9.0 * _cover + linear_to_db(clampf(_level, 0.0001, 1.0))
 	elif _own.playing:
 		_level = maxf(_level, 0.0) - delta * 5.0
 		_own.volume_db = LOUD + linear_to_db(clampf(_level, 0.0001, 1.0))
@@ -286,85 +265,6 @@ func _stream(name_: String) -> AudioStream:
 	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 		_streams[name_] = ResourceLoader.load_threaded_get(path)
 	return _streams[name_]
-
-
-func _talk(delta: float, now: Dictionary, more: Dictionary) -> void:
-	var row: Dictionary = stations()[station]
-	if bool(row.get("news", false)):
-		_due -= delta
-		if _due <= 0.0 and not _speaking():
-			_due = NEWS
-			_say(item(_items, more), int(row.voice))
-			_items += 1
-		return
-	if _spoke != int(now.round):
-		# The voice comes in over the start of a song; whoever tunes in halfway has missed it.
-		if float(now.at) > 1.0 and float(now.at) < 4.0:
-			var lines: Array = row.lines
-			_say(lines[posmod(int(now.round), lines.size())], int(row.voice))
-			_spoke = now.round
-		elif float(now.at) >= 4.0:
-			_spoke = now.round
-
-
-## What the news has to say: who it is and what time, the weather, whatever is going on, and then the rest.
-static func item(n: int, more: Dictionary) -> String:
-	var news: Dictionary = table().news
-	var list: Array = []
-	match n % 4:
-		0:
-			list = news.id
-		1:
-			list = (news.weather as Dictionary).get(more.get("weather", ""), [])
-		2:
-			var place := ""
-			if more.get("graph") != null and int(more.get("heat", 0)) > 0:
-				place = Streets.place(more.graph as Graph, more.at)
-			if place != "":
-				list = news.manhunt if int(more.heat) >= 4 else news.wanted
-			elif bool(more.get("bridge", false)):
-				list = news.bridge
-			if place != "":
-				return String(list[(n >> 2) % list.size()]).format({"place": place})
-	if list.is_empty():
-		list = news.always
-		return list[(n >> 1) % list.size()]
-	return String(list[(n >> 2) % list.size()]).format({"hour": hour(Clock.game_s)})
-
-
-## "ten past four", as one says it.
-static func hour(s: float) -> String:
-	const NAMES := ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"]
-	var m := int(s / 60.0) % 1440
-	var five := int((m % 60) / 5.0)
-	var h := int(m / 60.0)
-	var past := ["", "five past ", "ten past ", "a quarter past ", "twenty past ", "twenty five past ", "half past ", "twenty five to ", "twenty to ", "a quarter to ", "ten to ", "five to "]
-	var name_: String = NAMES[(h + (1 if five > 6 else 0)) % 12]
-	return "%s%s" % [past[five], name_] if five != 0 else name_ + " o'clock"
-
-
-func _say(text: String, who: int) -> void:
-	said.append(text)
-	if said.size() > 12:
-		said.pop_front()
-	var loud_ := float(Settings.value("audio/master")) * float(Settings.value("audio/music"))
-	if loud_ <= 0.01 or DisplayServer.get_name() == "headless":
-		return
-	if not _asked:
-		_asked = true
-		if bool(ProjectSettings.get_setting_with_override("audio/general/text_to_speech")) and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-			_voices = DisplayServer.tts_get_voices_for_language("en")
-	if not _voices.is_empty():
-		DisplayServer.tts_speak(text, _voices[who % _voices.size()], roundi(clampf(loud_, 0.0, 1.0) * 70.0), 0.92 + 0.06 * (who % 4), 1.0)
-
-
-func _speaking() -> bool:
-	return not _voices.is_empty() and DisplayServer.tts_is_speaking()
-
-
-func _hush() -> void:
-	if _speaking():
-		DisplayServer.tts_stop()
 
 
 ## Between two stations.
