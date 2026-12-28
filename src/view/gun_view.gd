@@ -13,6 +13,7 @@ const Smith := preload("res://src/combat/smith.gd")
 const Origin := preload("res://src/world/origin.gd")
 const Cost := preload("res://src/core/cost.gd")
 const Impacts := preload("res://src/view/impacts.gd")
+const DUMMIES := 160.0              # m from which those on the range are worth the while
 const BITS := 640
 const LIGHTS := 3
 const FLASH := 0.045               # s
@@ -446,9 +447,14 @@ func _build_range() -> void:
 
 
 func _pose_dummies(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position - global_position if cam != null else Vector3.ZERO
 	for id: int in _dummies:
 		var d: Dictionary = combat.range_.dummies[id]
 		var p: Person = _dummies[id]
+		p.visible = eye.distance_squared_to(_local(d.at)) < DUMMIES * DUMMIES
+		if not p.visible:
+			continue
 		var mode := Person.Body.Mode.DOWN if combat.is_down(id) else Person.Body.Mode.GROUND
 		if _up.has(id):
 			_up[id] = float(_up[id]) + delta / Person.Body.RISE_FOR

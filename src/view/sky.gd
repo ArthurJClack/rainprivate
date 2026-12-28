@@ -57,6 +57,9 @@ func _init(open: bool = true, pond: bool = open) -> void:
 	_env.ambient_light_color = Color(0.34, 0.40, 0.55)
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.fog_enabled = true
+	_grade(_env)
+	_corners()
+	Settings.changed.connect(_changed)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -98,6 +101,34 @@ func _init(open: bool = true, pond: bool = open) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _plain != null:
 		_plain.free()
+
+
+## What the picture goes through at the end: cool in the dark, warm in the light, and what shines spills over a little.
+static func _grade(e: Environment) -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.06, 0.2, 0.5, 0.75, 1.0])
+	g.colors = PackedColorArray([Color(0.006, 0.010, 0.016), Color(0.066, 0.075, 0.088), Color(0.23, 0.234, 0.236), Color(0.6, 0.587, 0.56), Color(0.87, 0.85, 0.815), Color(1.0, 0.99, 0.965)])
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	e.adjustment_enabled = true
+	e.adjustment_color_correction = t
+	e.glow_enabled = true
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	e.glow_intensity = 1.4
+	e.glow_bloom = 0.02
+	e.glow_hdr_threshold = 0.8
+
+
+func _changed(key: String) -> void:
+	if key == "video/corners":
+		_corners()
+
+
+## Darker where things meet: under eaves and cars, in corners, behind shelves.
+func _corners() -> void:
+	_env.ssao_enabled = bool(Settings.value("video/corners"))
+	_env.ssao_radius = 1.6
+	_env.ssao_intensity = 3.0
 
 
 static func _puffs() -> NoiseTexture2D:
@@ -194,8 +225,9 @@ func _paint(w: Weather) -> void:
 	_env.fog_sky_affect = smoothstep(0.3, 0.95, fog)
 	# The glow of the city keeps unlit walls readable at night.
 	_env.ambient_light_sky_contribution = day
-	_env.ambient_light_energy = lerpf(1.95, 1.9 + 0.75 * closed, day) * lerpf(1.0, 0.075, under)      # a gray sky lights every side
-	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.35 * closed, day) * float(Settings.value("video/brightness"))
+	_env.ambient_light_energy = lerpf(2.3, 2.3 + 0.45 * closed, day) * lerpf(1.0, 0.075, under)      # a gray sky lights every side
+	_env.adjustment_saturation = lerpf(0.92, 1.14, day)      # sodium lamps have color enough
+	_env.tonemap_exposure = lerpf(1.6, 1.45 + 0.22 * closed, day) * float(Settings.value("video/brightness"))
 	Mats.set_night(1.0 - smoothstep(0.12, 0.8, w.bright))
 	Mats.set_hour(w.hour())
 	if _hills != null:

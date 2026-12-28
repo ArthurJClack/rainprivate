@@ -7,13 +7,14 @@ const Controls := preload("res://src/view/controls.gd")
 
 const PAGES := [["picture", "PICTURE"], ["sound", "SOUND"], ["controls", "MOUSE AND PAD"], ["keys", "KEYS"], ["play", "DRIVING AND HUD"]]
 const ROWS := {
-	"picture": [["video/fullscreen", "FULLSCREEN"], ["video/resolution", "RESOLUTION"], ["video/edges", "SMOOTH EDGES"], ["video/textures", "TEXTURES"], ["video/brightness", "BRIGHTNESS"], ["video/fov", "FIELD OF VIEW"],
+	"picture": [["video/fullscreen", "FULLSCREEN"], ["video/resolution", "RESOLUTION"], ["video/edges", "SMOOTH EDGES"], ["video/corners", "SOFT SHADOWS"], ["video/textures", "TEXTURES"], ["video/brightness", "BRIGHTNESS"], ["video/fov", "FIELD OF VIEW"],
 		["video/sway", "CAMERA MOVEMENT"], ["video/vsync", "VSYNC"], ["video/ps2_filter", "PS2 LOOK"]],
 	"sound": [["audio/master", "EVERYTHING"], ["audio/sfx", "EFFECTS"], ["audio/music", "CAR RADIO"], ["audio/city", "THE CITY AROUND YOU"], ["audio/steps", "FOOTSTEPS"]],
 	"controls": [["aim/mouse", "MOUSE SPEED"], ["aim/scoped", "MOUSE SPEED AIMING"], ["aim/invert", "MOUSE UPSIDE DOWN"], ["aim/pad", "STICK SPEED"], ["aim/pad_invert", "STICK UPSIDE DOWN"], ["aim/slowdown", "STICK SLOWS ON PEOPLE"], ["aim/magnetism", "STICK FOLLOWS PEOPLE"]],
 	"play": [["driving/handling", "HANDLING"], ["driving/auto_clutch", "AUTO CLUTCH"], ["driving/trailer", "TRAILER HELP"], ["driving/rumble", "RUMBLE"], ["map/turns", "SHOW WHEN TO TURN"], ["hud/show", "HUD"], ["hud/size", "TEXT SIZE"], ["hud/north_up", "MAP NORTH UP"], ["hud/cams", "CAMERA PICTURES"], ["hud/radio_words", "RADIO IN WORDS"], ["cams/share", "CREW SEES YOUR CAMERA"], ["game/blood", "BLOOD"]]}
 const HINTS := {
 	"video/edges": "Takes the stairs out of slanted lines. Costs the graphics card something: turn it off first if the game runs slowly.",
+	"video/corners": "Shade in corners and under things. Costs the graphics card something.",
 	"video/resolution": "What the game is drawn at before it fills your screen.",
 	"video/fov": "How much you see at once on foot and at the wheel.",
 	"video/sway": "How much the camera goes along with steps, landings and bumps. 0% keeps it still.",
