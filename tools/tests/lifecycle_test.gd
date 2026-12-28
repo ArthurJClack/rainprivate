@@ -157,7 +157,13 @@ func _ride() -> void:
 	await _until(func() -> bool: return life.patients.has(l) and life.patients[l].job != null and life.patients[l].job.state >= 1, 40.0)
 	job = life.patients[l].job if life.patients.has(l) else null
 	check(job != null and job.truck != null and job.truck.model == "lifeline" and job.truck.windows & 96 == 96, "an ambulance is on its way, siren on")
-	await _until(func() -> bool: return job == null or job.state == 2, 100.0)
+	var ran := [false]                 # nothing red holds it up
+	await _until(func() -> bool:
+		play.police._clean(Players.id_of(1))      # we did shoot somebody: a cell is far from here
+		if job != null and job.truck != null and job.truck.trip != null:
+			ran[0] = ran[0] or job.truck.trip.siren
+		return job == null or job.state == 2, 100.0)
+	check(ran[0] and job.truck.trip != null and not job.truck.trip.siren, "it hurries, and is done with that once it is there")
 	check(job != null and job.state == 2 and job.worker != null, "it stops, somebody gets out")
 	await _until(func() -> bool: return not life.patients.has(l) or life.patients[l].goes != null, 40.0)
 	check(life.patients.has(l) and life.patients[l].goes != null and l.mode == M.BODY, "and walks them to it")

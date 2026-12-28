@@ -489,6 +489,7 @@ func _drop(j: Job) -> void:
 		j.truck.keep = false
 		j.truck.windows &= ~Cars.BEACON
 		if j.truck.trip != null and j.worker == null:
+			traffic.rushes(j.truck.trip, false)
 			traffic.send(j.truck.trip, 0, PackedInt32Array())
 			if (j.truck.trip as Traffic.Trip).rest > 0.0:
 				(j.truck.trip as Traffic.Trip).rest = 0.1
@@ -593,6 +594,7 @@ func _job(j: Job, dt: float) -> void:
 				if was != null and cars.rows.has(was.id):
 					was.keep = false
 					if was.trip != null:
+						traffic.rushes(was.trip, false)
 						traffic.send(was.trip, 0, PackedInt32Array())
 						(was.trip as Traffic.Trip).errand = {}
 						(was.trip as Traffic.Trip).aside = 0.0
@@ -612,6 +614,7 @@ func _begin(j: Job) -> void:
 	j.state = 2
 	j.t = 0.0
 	t.rest = 400.0
+	traffic.rushes(t, false)
 	if j.kind == "fire":               # the lights stay on
 		j.truck.windows = j.truck.windows & ~Cars.BEACON | 64
 	elif not j.kind in ["cop", "cash"]:
@@ -720,6 +723,7 @@ func _send(j: Job) -> bool:
 				r.keep = true
 				if j.kind in ["medic", "fire"]:
 					r.windows |= Cars.BEACON
+					traffic.rushes(t, true)
 				j.truck = r
 				return true
 		if float(e[2]) > 1100.0:

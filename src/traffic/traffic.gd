@@ -60,6 +60,7 @@ class Trip:
 	var bend := 0.0                # 1/m, left positive
 	var signals := 0               # -1 left, 1 right
 	var gone := false
+	var siren := false             # an ambulance or a fire engine on its way: red lights don't count and everyone moves over
 	var duty := 0                  # 1 the police on patrol, 2 with lights: src/police/police.gd's
 	var path := PackedInt32Array() # lanes it takes, for those who know where they are going
 	var goal := -1.0               # m along the last of them where it stops, -1: it drives on
@@ -421,10 +422,19 @@ func send(t: Trip, duty: int, path: PackedInt32Array, goal: float = -1.0) -> voi
 		_done(t)
 	if duty == 2 and not on_call.has(t):
 		on_call.append(t)
-	elif duty != 2:
+	elif duty != 2 and not t.siren:
 		on_call.erase(t)
 	if not t.cleared and not t.piece.turn:
 		_choose(t)
+
+
+## Host: an ambulance or a fire engine that is in a hurry. It drives like the traffic does, but nobody and no light holds it up.
+func rushes(t: Trip, on: bool) -> void:
+	t.siren = on
+	if on and not on_call.has(t):
+		on_call.append(t)
+	elif not on and t.duty != 2:
+		on_call.erase(t)
 
 
 ## m of lanes still before it, to s on the last one of its way.
@@ -565,12 +575,12 @@ func step(dt: float) -> void:
 func _part(t: Trip) -> void:
 	var p := t.piece.to if t.piece.turn else t.piece
 	for o: Trip in _on[p]:
-		if o.duty != 2 and o.s > t.s - 4.0 - (999.0 if t.piece.turn else 0.0) and o.s < t.s + 60.0:
+		if o != t and o.duty != 2 and not o.siren and o.s > t.s - 4.0 - (999.0 if t.piece.turn else 0.0) and o.s < t.s + 60.0:
 			o.pulled = 1.2
 	if p.other != null and not t.piece.turn:
 		var from := p.length - t.s
 		for o: Trip in _on[p.other]:
-			if o.duty != 2 and o.s > from - 50.0 and o.s < from + 5.0:
+			if o.duty != 2 and not o.siren and o.s > from - 50.0 and o.s < from + 5.0:
 				o.pulled = 1.2
 
 
@@ -609,7 +619,7 @@ func _move(t: Trip, dt: float) -> void:
 	t.scared -= dt
 	t.horn -= dt
 	var on_way := t.duty == 2
-	var top := p.speed * t.mood * rush * pace
+	var top := p.speed * t.mood * rush * pace * (1.3 if t.siren and not p.turn else 1.0)
 	var h := t.habits
 	for w in wrecks:                   # what happened there?
 		if absf(w.x - t.at.x) < 40.0 and absf(w.z - t.at.z) < 40.0 and w.distance_to(t.at) < float(Habits.rules().slow_look):
@@ -679,7 +689,7 @@ func _move(t: Trip, dt: float) -> void:
 		left_ = p.length - t.s
 	if not p.turn and t.turn != null:
 		var line := left_ - t.length * 0.5 - 0.3
-		if not t.cleared and line < v * v / (2.0 * EASE) + (28.0 if on_way else 10.0):
+		if not t.cleared and line < v * v / (2.0 * EASE) + (28.0 if on_way or t.siren else 10.0):
 			t.cleared = _may_enter(t, line, dt)
 			if t.cleared:
 				t.holds.append(t.turn)
@@ -943,7 +953,7 @@ static func _follow(v: float, u: float, gap: float, least: float = GAP, headway:
 func _may_enter(t: Trip, line: float, dt: float) -> bool:
 	var p := t.piece
 	var turn := t.turn
-	if t.duty == 2:                    # lights and signs don't count, cars already in there do
+	if t.duty == 2 or t.siren:         # lights and signs don't count, cars already in there do
 		for n in p.next:
 			if n != turn and int(_held[n]) > 0:
 				return false

@@ -33,6 +33,8 @@ Tests: `traffic` (an hour of it: no collisions, no gridlock), `town` (real stree
   they take to react, how patient they are, whether they brake for amber. `src/traffic/habits.gd` rolls one for each trip.
 - `data/traffic/controls.json`: how long lights take, how soon help comes, how many park, deliver or are from elsewhere.
 - `src/traffic/control.gd`: which signs stand and which lights work, from what became of the props. On every machine, so nothing extra is sent for signs.
+- `traffic.rushes(t, on)`: an ambulance or a fire engine on its way. It drives like the rest, a little faster, but lights and signs don't count and whoever is ahead
+  moves over. `works.gd` turns it on when it sends one out and off when it stands.
 - `src/traffic/works.gd` (host): everybody who leaves a car, tow trucks, sign crews, the officer in the crossing, curb places, bus stops.
 - `data/traffic/lines.json`: what they say.
 
