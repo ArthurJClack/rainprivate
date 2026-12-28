@@ -14,7 +14,7 @@ const REST: Array[Vector3] = [Vector3(0, 0.95, 0), Vector3(0, 1.07, 0), Vector3(
 	Vector3(-0.185, 1.42, 0), Vector3(-0.2, 1.14, 0), Vector3(-0.205, 0.88, 0), Vector3(0.185, 1.42, 0), Vector3(0.2, 1.14, 0), Vector3(0.205, 0.88, 0),
 	Vector3(-0.095, 0.91, 0), Vector3(-0.1, 0.49, 0), Vector3(-0.1, 0.08, 0), Vector3(0.095, 0.91, 0), Vector3(0.1, 0.49, 0), Vector3(0.1, 0.08, 0)]
 const ZONE := [2, 2, 1, 0, 0, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6]      # bone -> src/combat/targets.gd Zone, for wounds
-const SIDES := 12
+const SIDES := 16
 ## How a garment sits: pad = m over the body, sleeve = 0 none, 1 short, 2 long, hem = how low the front ends, and what else it has.
 const CUTS := {
 	"tank": {"pad": -0.010, "sleeve": 0, "hem": 0.90}, "tee": {"pad": -0.008, "sleeve": 1, "hem": 0.895}, "long": {"pad": -0.008, "sleeve": 2, "hem": 0.90},
@@ -302,8 +302,9 @@ func _dark(c: Color) -> Color:
 func _sleeve(x: float, arm: int, pad: float, long: bool, c: Color, cuff: Color) -> void:
 	var g := pad
 	var rings := [
-		[Vector3(x * 0.140, 1.468, 0.005), 0.012, 0.03, B.CHEST, arm, 0.2, c], [Vector3(x * 0.160, 1.456, 0.003), 0.034 + g * 0.5, 0.052 + g * 0.5, B.CHEST, arm, 0.4, c],
-		[Vector3(x * 0.181, 1.426, 0), 0.049 + g, 0.063 + g, arm, B.CHEST, 0.35, c], [Vector3(x * 0.198, 1.38, 0), 0.058 + g, 0.066 + g, arm, arm, 0.0, c]]
+		[Vector3(x * 0.136, 1.474, 0.006), 0.012, 0.03, B.CHEST, arm, 0.15, c], [Vector3(x * 0.158, 1.460, 0.004), 0.030 + g * 0.5, 0.047 + g * 0.5, B.CHEST, arm, 0.35, c],
+		[Vector3(x * 0.178, 1.436, 0.001), 0.042 + g * 0.8, 0.056 + g * 0.8, arm, B.CHEST, 0.4, c], [Vector3(x * 0.191, 1.400, 0), 0.049 + g * 0.9, 0.060 + g * 0.9, arm, B.CHEST, 0.12, c],
+		[Vector3(x * 0.198, 1.340, 0), 0.052 + g, 0.060 + g, arm, arm, 0.0, c], [Vector3(x * 0.2, 1.270, 0), 0.051 + g, 0.057 + g, arm, arm, 0.0, c]]
 	if long:
 		rings.append_array([[Vector3(x * 0.2, 1.2, 0), 0.049 + g, 0.053 + g, arm, arm + 1, 0.15, c],
 			[Vector3(x * 0.2, 1.14, 0), 0.047 + g, 0.051 + g, arm, arm + 1, 0.5, c], [Vector3(x * 0.2, 1.08, 0), 0.046 + g, 0.05 + g, arm + 1, arm, 0.15, c],
@@ -347,7 +348,7 @@ func _build(o: Dictionary) -> ArrayMesh:
 			body.push_front(_with([[Vector3(0, float(cut.hem), 0), 0.176 * k * _hips + float(cut.pad), 0.126 * k * lerpf(1.0, _belly, 0.4) + float(cut.pad), B.HIPS, -1, 0.35]], _dark(c))[0])
 		var inside := _with([[rings[0][0] + Vector3(0, 0.03 if skirt else 0.0, 0), float(rings[0][1]) - 0.03, float(rings[0][2]) - 0.03, B.HIPS, rings[0][4], rings[0][5]]], _dark(c))
 		var collar := float(cut.get("collar", 0.0))
-		var neck := [[Vector3(0, 1.512, 0.012), 0.070, 0.070, B.CHEST, B.NECK, 0.4, _dark(c)], [Vector3(0, 1.500, 0.012), 0.056, 0.058, B.CHEST, B.NECK, 0.4, _dark(c)]]
+		var neck := [[Vector3(0, 1.514, 0.012), 0.074, 0.073, B.CHEST, B.NECK, 0.4, _dark(c)], [Vector3(0, 1.500, 0.012), 0.060, 0.061, B.CHEST, B.NECK, 0.4, _dark(c)]]
 		if collar > 0.0:
 			neck = [[Vector3(0, 1.528 + collar * 0.5, 0.014), 0.070 + collar, 0.070 + collar, B.NECK, B.CHEST, 0.5, c], [Vector3(0, 1.510, 0.012), 0.058, 0.060, B.CHEST, B.NECK, 0.4, _dark(c)]]
 		_tube(inside + body + neck)
@@ -373,7 +374,8 @@ func _build(o: Dictionary) -> ArrayMesh:
 		for x: float in [-0.085, 0.0, 0.085]:                       # pouches
 			_tube(_with([[Vector3(x, 1.07, -0.118 * k - g), 0.004, 0.004, B.SPINE, B.CHEST, 0.4], [Vector3(x, 1.075, -0.118 * k - g), 0.036, 0.026, B.SPINE, B.CHEST, 0.4], [Vector3(x, 1.19, -0.122 * k - g), 0.036, 0.024, B.SPINE, B.CHEST, 0.6], [Vector3(x, 1.195, -0.122 * k - g), 0.004, 0.004, B.SPINE, B.CHEST, 0.6]], _dark(c)), 6)
 	_pat = 0
-	_tube([[Vector3(0, 1.47, 0.012), 0.052, 0.054, B.NECK, B.CHEST, 0.4, skin], [Vector3(0, 1.62, 0.005), 0.052, 0.056, B.HEAD, B.NECK, 0.3, skin]])
+	_tube([[Vector3(0, 1.485, 0.012), 0.069, 0.067, B.NECK, B.CHEST, 0.5, skin], [Vector3(0, 1.518, 0.011), 0.061, 0.062, B.NECK, B.CHEST, 0.3, skin], [Vector3(0, 1.552, 0.008), 0.054, 0.057, B.NECK, B.HEAD, 0.2, skin],
+		[Vector3(0, 1.62, 0.005), 0.054, 0.057, B.HEAD, B.NECK, 0.3, skin]])
 	var rings: Array = []
 	for i in 9:
 		var a := -PI * 0.5 + PI * i / 8.0

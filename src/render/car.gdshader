@@ -119,8 +119,8 @@ void fragment() {
 				b = over(b, runner(on, 0.055, TIME, air.w * 0.8, 3.0));
 			}
 			b.z *= fade(d, 4.0, 9.0);
-			NORMAL = bumped(NORMAL, clamp(b.xy, -1.0, 1.0) * 0.65 * b.z, VERTEX, on, 1.0);
-			rough = mix(rough, 0.05, b.z);
+			NORMAL = bumped(NORMAL, clamp(b.xy, -1.0, 1.0) * 0.5 * b.z, VERTEX, on, 1.0);
+			rough = mix(rough, 0.15, b.z);                 // smoother ones sparkle like salt
 			c *= 1.0 - 0.25 * b.z * dot(b.xy, b.xy);
 		} else if (open > 0.02 && air.w > 0.02) {
 			rough += 0.10 * air.w * vnoise(rest.xz * 30.0 + TIME * 3.0);

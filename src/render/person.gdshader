@@ -4,6 +4,7 @@ shader_type spatial;
 #include "res://src/render/noise.gdshaderinc"
 
 #include "res://src/render/drops.gdshaderinc"
+#include "res://src/render/bumped.gdshaderinc"
 global uniform float wetness;
 global uniform vec4 air;               // wind to x, wind to z, haze, rain
 varying vec3 wp;
@@ -16,6 +17,8 @@ uniform float dye = 0.0;                 // red, from a pack between stolen bill
 uniform vec2 wounds[7];                  // by zone: how bad 0 .. 1, how high up they are, m in the rest pose
 varying vec2 hurt;
 varying float high;
+varying float limb;                      // 1 on arms and legs
+varying float head;
 varying flat float pat;
 
 void vertex() {
@@ -23,6 +26,8 @@ void vertex() {
 	pat = UV2.x;
 	hurt = wounds[clamp(int(UV2.y * 0.5), 0, 6)];
 	high = mod(UV2.y, 2.0);
+	limb = step(5.99, UV2.y);
+	head = step(UV2.y, 2.0);
 }
 
 // Bands w wide, one every `by` m, fading out where they get too thin to see.
@@ -59,6 +64,24 @@ vec3 pattern(vec3 c, vec2 uv, inout float weave) {
 	return c * (0.8 + 0.3 * vnoise(uv * 30.0));
 }
 
+float ridge(vec2 p) {
+	float n = 1.0 - abs(vnoise(p) * 2.0 - 1.0);
+	return n * n;
+}
+
+// How far cloth stands off the body, 0 .. 1: long slanted folds down a trunk, rings where a sleeve or a leg bends and where it
+// piles up over a wrist or a shoe.
+float drape(vec2 p) {
+	float off = sqrt((p.x - 0.5) * (p.x - 0.5) + 0.0009);   // both sides pull toward the middle, and no two alike
+	float wave = vnoise(vec2(p.x * 7.0, p.y * 6.0));
+	float trunk = ridge(vec2(off * 9.0 + p.y * 5.0 + wave, p.y * 5.0 - off * 4.0 + p.x * 1.5)) * 0.65
+			+ ridge(vec2(p.x * 3.0, p.y * 24.0 + off * 11.0 + wave * 2.0)) * 0.6 * (smoothstep(1.16, 0.96, p.y) + 0.25);
+	float bend = max(exp(-abs(p.y - 1.13) * 16.0), max(exp(-abs(p.y - 0.94) * 20.0), max(exp(-abs(p.y - 0.47) * 13.0), exp(-abs(p.y - 0.14) * 15.0))));
+	float ring = ridge(vec2(p.x * 9.0, p.y * 30.0 + vnoise(vec2(p.x * 11.0, p.y * 6.0)) * 2.4)) * (0.18 + bend)
+			+ ridge(vec2(p.x * 13.0 + p.y * 3.0, p.y * 4.0)) * 0.30;
+	return mix(trunk, ring, limb);
+}
+
 void fragment() {
 	float d = length(VERTEX);
 	float cloth = COLOR.a;
@@ -68,6 +91,21 @@ void fragment() {
 	float folds = vnoise(vec2(UV.x * 22.0, high * 9.0));      // on the cloth, not in the air: VERTEX has the pose in it
 	float thread = vnoise(UV * 420.0) * 0.5 + 0.5 * step(0.5, fract((UV.x + UV.y) * 160.0));
 	c *= (0.82 + 0.30 * mix(0.5, folds, cloth)) * mix(1.0, 0.8 + 0.4 * thread, weave * 0.6);
+	float hair = head * step(abs(COLOR.a - 0.7), 0.04) * (1.0 - step(0.5, pat));
+	if (hair > 0.5 && d < 7.0) {                              // strands
+		float near = fade(d, 2.5, 7.0);
+		vec2 q = vec2(UV.x * 210.0 + vnoise(vec2(UV.x * 30.0, high * 22.0)) * 5.0, high * 5.0);
+		float a = vnoise(q);
+		float b = vnoise(vec2(q.x * 3.1, q.y * 2.0));
+		c *= mix(1.0, 0.45 + 0.75 * a + 0.35 * b, near);
+		NORMAL = bumped(NORMAL, vec2((a - vnoise(q + vec2(0.35, 0.0))) * 1.3 + (b - 0.5) * 0.35, 0.0) * near, VERTEX, UV, 1.0);
+	} else if (cloth > 0.05 && d < 16.0) {
+		vec2 q = vec2(UV.x, high);
+		float h = drape(q);
+		vec2 slope = vec2(h - drape(q + vec2(0.006, 0.0)), h - drape(q + vec2(0.0, 0.006))) * 1.9;
+		NORMAL = bumped(NORMAL, clamp(slope, vec2(-0.75), vec2(0.75)) * fade(d, 7.0, 16.0) * min(cloth * 1.5, 1.0), VERTEX, q, 1.0);
+		c *= mix(1.0, 0.78 + 0.34 * h, fade(d, 9.0, 16.0));    // less light gets into them
+	}
 	// Black cloth is a dark gray, and the nap of it catches light along the edges: without both, people in black are holes.
 	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	c += vec3(0.058, 0.058, 0.062) * cloth * (0.5 + folds) * (1.0 - smoothstep(0.0, 0.16, dot(c, vec3(0.3, 0.6, 0.1))));
@@ -84,9 +122,11 @@ void fragment() {
 		c = mix(c, vec3(0.42, 0.006, 0.075) * (0.7 + 0.5 * cloud), smoothstep(1.05 - dye * (0.45 + 0.45 * near), 1.22 - dye * (0.45 + 0.45 * near), cloud + 0.25 * near) * 0.95);
 	}
 	if (torn > 0.05) {                   // slits, dark inside, frayed at the edge
-		float r = vnoise(UV * vec2(9.0, 34.0) + 3.0);
-		c = mix(c, c * 1.6 + 0.02, smoothstep(0.90 - torn * 0.2, 0.93 - torn * 0.2, r) * cloth);
-		c = mix(c, c * 0.16 + vec3(0.030, 0.020, 0.014), smoothstep(0.93 - torn * 0.2, 0.95 - torn * 0.2, r) * cloth);
+		float r = vnoise(UV * vec2(17.0, 61.0) + 3.0) * 0.8 + vnoise(UV * vec2(150.0, 210.0)) * 0.2;
+		float at_ = 0.90 - torn * 0.17;
+		float hole = smoothstep(at_, at_ + 0.012, r) * cloth;
+		c = mix(c, c * 1.2, smoothstep(at_ - 0.05, at_, r) * cloth);
+		c = mix(c, mix(c * 0.16 + vec3(0.030, 0.020, 0.014), c * 1.2, bands(UV.x, 0.0065, 0.0016) * 0.7 * fade(d, 1.5, 4.0)), hole);      // threads still hold across it
 	}
 	float fresh = 0.0;
 	if (hurt.x > 0.01) {                 // soaked through from where it went in, and further down than up
@@ -102,6 +142,10 @@ void fragment() {
 	ALBEDO = c * (1.0 - 0.42 * damp);
 	ROUGHNESS = mix(0.55, 0.92, cloth) - 0.28 * damp - 0.4 * fresh;
 	SPECULAR = 0.25;
+	if (hair > 0.5) {
+		ROUGHNESS = 0.62 - 0.12 * damp;
+		SPECULAR = 0.22;
+	}
 	if (cloth < 0.6 && air.w > 0.02 && d < 9.0) {      // skin, leather and rubber: it runs off and leaves a shine
 		vec2 water = running(vec2(UV.x, high) * 2.5, TIME, air.w);
 		float slick = smoothstep(0.05, 0.5, air.w) * open_sky(wp, CAMERA_POSITION_WORLD, air.xy) * (1.0 - cloth) * fade(d, 5.0, 9.0);

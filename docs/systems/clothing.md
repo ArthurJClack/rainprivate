@@ -43,3 +43,6 @@ Clothes one is taken for staff in: identity.md, "Dressed for the job".
 Not in yet: gloves and fingerprints, stolen clothes (2.19).
 
 What has a model (`assets/gear`, `tools/blender/models/gear.py`): shoes, plate carrier, everything in the `extra` slot, and what an officer has on (`gear` in `Outfit.uniform()`). `src/view/gear.gd` hangs it on; the mesh of `person_mesh.gd` leaves it out and keeps a slimmer shoe for further away. Buttons, zips, pockets and lapels are sewn on by `_sewn()` there, by the shape of the top layer. Pictures: `tools/shots/gear.tscn`.
+
+Folds are in `person.gdshader` (`drape`): slanted ones on the trunk, rings at elbows, knees, wrists and shoes, worked out from where on the cloth a pixel is, so they stay
+put in every pose. Hair (the head's parts with alpha 0.7) gets strands. Tears are small, with threads across them up close.
