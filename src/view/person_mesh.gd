@@ -31,6 +31,8 @@ var _broad := 1.0
 var _hips := 1.0
 var _sides := SIDES
 var _far := false
+var _arrays: Array = []
+var _shapes: Array[Array] = []
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
@@ -62,12 +64,20 @@ static func build_far() -> ArrayMesh:
 	var b := new()
 	b._sides = 5
 	b._far = true
-	return b._build(o)
+	b._build(o)
+	return b.done()
 
 
 ## o: src/clothing/outfit.gd look().
 static func build(o: Dictionary) -> ArrayMesh:
-	return new()._build(o)
+	var b := new()
+	b.sew(o)
+	return b.done()
+
+
+## Any thread: all the work. What comes of it is put together by done(), on the main thread: only that one may make meshes.
+func sew(o: Dictionary) -> void:
+	_build(o)
 
 
 ## One layer over the trunk: [center, half width, half depth, bone, other bone, its share] from the hem up.
@@ -315,7 +325,7 @@ func _sleeve(x: float, arm: int, pad: float, long: bool, c: Color, cuff: Color) 
 	_tube(rings)
 
 
-func _build(o: Dictionary) -> ArrayMesh:
+func _build(o: Dictionary) -> void:
 	var k := float(o.get("bulk", 1.0))
 	_belly = float(o.get("belly", 1.0))
 	_broad = float(o.get("chest", 1.0))
@@ -426,7 +436,7 @@ func _build(o: Dictionary) -> ArrayMesh:
 		_leg(x, leg, k * lerpf(1.0, _hips, 0.8), String(legs[0]), pants, skin, {"boot": 0.236, "tall_boot": 0.366}.get(feet[0], 0.0))
 		_pat = 0
 		_shoe(x * 0.1, leg + 2, Color(feet[1], 0.2) if feet[0] != "" else skin, String(feet[0]), 0.90 if String(feet[0]) in worn else 1.0)
-	return _commit()
+	_gather()
 
 
 func _leg(x: float, leg: int, k: float, cut: String, c: Color, skin: Color, boot: float = 0.0) -> void:
@@ -661,7 +671,7 @@ func _tube(rings: Array, sides: int = 0) -> void:
 			_i.append_array([p, p + 1, q, p + 1, q + 1, q] if up else [p, q, p + 1, p + 1, q, q + 1])
 
 
-func _commit() -> ArrayMesh:
+func _gather() -> void:
 	var a: Array = []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _v
@@ -680,8 +690,7 @@ func _commit() -> ArrayMesh:
 		a[Mesh.ARRAY_BONES] = _b
 		a[Mesh.ARRAY_WEIGHTS] = _w
 	a[Mesh.ARRAY_INDEX] = _i
-	var m := ArrayMesh.new()
-	var shapes: Array[Array] = []
+	_arrays = a
 	if not _shut.is_empty():
 		var v := _v.duplicate()
 		var n := _n.duplicate()
@@ -693,9 +702,15 @@ func _commit() -> ArrayMesh:
 		to.resize(Mesh.ARRAY_MAX)
 		to[Mesh.ARRAY_VERTEX] = v
 		to[Mesh.ARRAY_NORMAL] = n
+		_shapes.append(to)
+
+
+## Main thread.
+func done() -> ArrayMesh:
+	var m := ArrayMesh.new()
+	if not _shapes.is_empty():
 		m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 		m.add_blend_shape(FIST)
-		shapes.append(to)
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, shapes, {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if _far else 0)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, _shapes, {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if _far else 0)
 	m.custom_aabb = AABB(Vector3(-1.2, -0.6, -1.2), Vector3(2.4, 3.2, 2.4))
 	return m

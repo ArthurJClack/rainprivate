@@ -37,8 +37,10 @@ const SIDE := [[0.0, 0.95], [0.1, 0.982], [0.45, 1.0], [0.7, 0.995], [0.88, 0.97
 static var _done: Dictionary = {}
 static var _far: Dictionary = {}
 static var _specks: Dictionary = {}
+static var _jobs: Dictionary = {}      # car -> [task, {parts}, who builds it], on another thread
 
 var id := ""
+var facts: Dictionary              # all that is asked about the car while it is built: _facts()
 var s: Dictionary
 var kind := ""
 var boxy := false
@@ -53,21 +55,66 @@ var tiny := false                  # low, and simpler still: from about 150 m
 var across: Array = ACROSS_FULL
 var up_: Array = UP_FULL
 var _group := 0
+var apart := false                 # built on another thread
+var _later: Array = []             # [mesh, its arrays]
 
 
 ## {body, glass, doors: [{mesh, glass, at, side}], hood, trunk (or none), front, rear: {mesh, at}, rim: {mesh, at, tilt},
 ## wheels: [mesh front, rear]}. at: where the piece turns, in the car's own space.
 static func of(car: String) -> Dictionary:
+	if _jobs.has(car):
+		_take(car)
 	if not _done.has(car):
 		var b := new()
 		_done[car] = b._build(car)
 	return _done[car]
 
 
+## Is it built? If not, some other thread starts on it: it is a whole frame's work.
+static func ready(car: String) -> bool:
+	if _done.has(car):
+		return true
+	if _jobs.has(car):
+		if not WorkerThreadPool.is_task_completed(int(_jobs[car][0])):
+			return false
+		_take(car)
+		return true
+	if _jobs.is_empty():
+		var root := (Engine.get_main_loop() as SceneTree).root
+		if not root.tree_exiting.is_connected(_close):
+			root.tree_exiting.connect(_close)
+	var out := {}
+	var b := new()
+	b.apart = true
+	b.facts = _facts(car)
+	_jobs[car] = [WorkerThreadPool.add_task(func() -> void: out.parts = b._build(car), false, "car body"), out, b]
+	return false
+
+
+static func _take(car: String) -> void:
+	WorkerThreadPool.wait_for_task_completion(int(_jobs[car][0]))
+	for x: Array in (_jobs[car][2] as RefCounted)._later:
+		(x[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x[1])
+	_done[car] = _jobs[car][1].parts
+	_jobs.erase(car)
+
+
+static func _close() -> void:
+	for car: String in _jobs.keys():
+		_take(car)
+
+
+## Main thread. Asked before another thread builds: those lists grow while they are asked.
+static func _facts(car: String) -> Dictionary:
+	return {"row": Models.row(car), "spec": Models.spec(car), "doors": Models.doors(car), "seats": Models.seats(car), "rim": Models.rim(car),
+		"floor": Models.floor_of(car), "clear": Models.clear(car), "trunk": Dents.trunk(car), "cabins": Kit.count("cabins", car)}
+
+
 ## Where the number plates sit, front and back, in the car's own space.
 static func plates(car: String) -> Array:
 	var b := new()
 	b.id = car
+	b.facts = _facts(car)
 	b.s = Models.row(car).shape
 	b.kind = String(Models.row(car)["class"])
 	b.boxy = bool(b.s.get("boxy", false))
@@ -88,13 +135,15 @@ static func plates(car: String) -> Array:
 
 func _build(car: String) -> Dictionary:
 	id = car
-	var row := Models.row(id)
-	var spec := Models.spec(id)
+	if facts.is_empty():
+		facts = _facts(car)
+	var row: Dictionary = facts.row
+	var spec: Dictionary = facts.spec
 	s = row.shape
 	kind = String(row["class"])
 	boxy = bool(s.get("boxy", false))
 	half = float(s.width) * 0.5
-	clear = Models.clear(id)
+	clear = float(facts.clear)
 	ride = float(s.ride)
 	for i in 2:
 		var ax: Dictionary = spec.front if i == 0 else spec.rear
@@ -114,25 +163,25 @@ func _build(car: String) -> Dictionary:
 	_inside(solid)
 	_under(solid)
 	_extras(solid)
-	var out := {"body": _made(solid), "glass": _made(glass), "doors": [], "wheels": []}
-	for d: Dictionary in Models.doors(id):
+	var out := {"body": _done_with(solid), "glass": _done_with(glass), "doors": [], "wheels": []}
+	for d: Dictionary in (facts.doors as Array):
 		_off = Vector3(float(d.side) * half * 0.965, ride, float(d.z0))
 		var t := _new_tool()
 		var g := _new_tool()
 		_sides(t, [d.z0, d.z1, d.side], false)
 		_house(t, g, int(out.doors.size()))
 		_door_bits(t, d)
-		out.doors.append({"mesh": _made(t), "glass": _made(g), "at": _off - Vector3(0, ride, 0), "side": d.side})
+		out.doors.append({"mesh": _done_with(t), "glass": _done_with(g), "at": _off - Vector3(0, ride, 0), "side": d.side})
 		_off = Vector3.ZERO
 	out.hood = _piece_of(Vector3(0, _shoulder(float(s.cowl[0])), float(s.cowl[0])), _hood)
-	if Dents.trunk(id):
+	if bool(facts.trunk):
 		out.trunk = _piece_of(Vector3(0, _shoulder(float(s.deck[0])), float(s.deck[0])), _trunk)
 	out.front = _piece_of(Vector3(0, lerpf(_sill(_nose()), _shoulder(_nose()), 0.3), _nose()), _bumper.bind(-1.0))
 	out.rear = _piece_of(Vector3(0, lerpf(_sill(_back()), _shoulder(_back()), 0.3), _back()), _bumper.bind(1.0))
 	for i in 2:
 		var ax: Dictionary = spec.front if i == 0 else spec.rear
 		out.wheels.append(_wheel(float(ax.radius), float(ax.width)))
-	var rim := Models.rim(id)
+	var rim: Array = facts.rim
 	out.rim = {"mesh": _rim(float(rim[2])), "at": rim[0], "tilt": rim[1]}
 	return out
 
@@ -143,7 +192,7 @@ func _piece_of(at: Vector3, build: Callable) -> Dictionary:
 	var t := _new_tool()
 	build.call(t)
 	_off = Vector3.ZERO
-	return {"mesh": _made(t), "at": at - Vector3(0, ride, 0)}
+	return {"mesh": _done_with(t), "at": at - Vector3(0, ride, 0)}
 
 
 func _new_tool() -> SurfaceTool:
@@ -156,6 +205,17 @@ static func _made(t: SurfaceTool) -> ArrayMesh:
 	t.generate_normals()
 	t.index()
 	return t.commit()
+
+
+## The same for whoever may be at work on another thread.
+func _done_with(t: SurfaceTool) -> ArrayMesh:
+	if not apart:
+		return _made(t)
+	t.generate_normals()
+	t.index()
+	var m := ArrayMesh.new()           # empty until _take(): only the main thread may fill it
+	_later.append([m, t.commit_to_arrays()])
+	return m
 
 
 # ------------------------------------------------------------------------------------------------------------- shapes
@@ -352,8 +412,8 @@ func _tops(t: SurfaceTool) -> void:
 	elif s.has("bed"):
 		_bed(t)
 	elif float(s.deck[0]) < _back() - 0.05:
-		_lid(t, float(s.deck[0]) - 0.02, _back(), 0.02, 1.0 if Dents.trunk(id) else 0.0)
-		if not low and Dents.trunk(id):
+		_lid(t, float(s.deck[0]) - 0.02, _back(), 0.02, 1.0 if bool(facts.trunk) else 0.0)
+		if not low and bool(facts.trunk):
 			_boot(t)
 	var r0 := float(s.roof[0])
 	var r1 := float(s.roof[1])
@@ -746,7 +806,7 @@ func _has(word: String) -> bool:
 
 ## What the middle of its maker's badge is colored.
 func _enamel() -> Color:
-	var maker := String(Models.row(id).name).get_slice(" ", 0)
+	var maker := String(facts.row.name).get_slice(" ", 0)
 	return [Color(0.24, 0.012, 0.014), Color(0.012, 0.03, 0.16), Color(0.02, 0.02, 0.022), Color(0.01, 0.09, 0.05)][absi(hash(maker)) % 4]
 
 
@@ -998,7 +1058,7 @@ func _door_bits(t: SurfaceTool, d: Dictionary) -> void:
 
 # ------------------------------------------------------------------------------------------------------ inside and under
 func _inside(t: SurfaceTool) -> void:
-	var y := Models.floor_of(id)
+	var y: float = facts.floor
 	var w := half * 0.88
 	var from := float(s.cowl[0]) - 0.1
 	var to := minf(float(s.deck[0]) + (0.0 if s.has("bed") else 0.05), _back() - 0.1)
@@ -1009,12 +1069,12 @@ func _inside(t: SurfaceTool) -> void:
 		_quad(t, Vector3(-w, y, e[0]), Vector3(w, y, e[0]), Vector3(w, float(s.belt), e[0]), Vector3(-w, float(s.belt), e[0]), Vector3(0, 0, e[1]), TRIM, PLAIN, 0.9)
 	var cowl := float(s.cowl[0])
 	var belt := float(s.belt)
-	var seats := Models.seats(id)
+	var seats: Array = facts.seats
 	var me: Vector3 = seats[0].at
 	# The dash: a shelf out to behind the steering wheel, the panel under it, a hood over the dials.
-	var rim := Models.rim(id)
+	var rim: Array = facts.rim
 	var hub: Vector3 = (rim[0] as Vector3) + Vector3(0, ride, 0)
-	var modeled := not low and Kit.count("cabins", id) > 0       # then the dash, the seats and the rest hang in src/view/car_view.gd
+	var modeled := not low and int(facts.cabins) > 0       # then the dash, the seats and the rest hang in src/view/car_view.gd
 	var edge := hub.z - 0.15 if modeled else maxf(hub.z - 0.15, cowl + 0.2)
 	var top := minf(belt, hub.y + 0.17)
 	var deep := edge - cowl + 0.08
@@ -1034,14 +1094,14 @@ func _inside(t: SurfaceTool) -> void:
 	# Radio, vents, a tunnel with the lever on it.
 	_box(t, Vector3(0.2, 0.06, 0.02), Vector3(0.02, top - 0.11, edge - 0.03), BLACK, PLAIN, 0.35)
 	_box(t, Vector3(0.2, 0.05, 0.02), Vector3(0.02, top - 0.19, edge - 0.03), Color(0.03, 0.03, 0.032), PLAIN, 0.6)
-	if int(Models.row(id).seats) != 3:
+	if int(facts.row.seats) != 3:
 		_box(t, Vector3(0.22, 0.2, 1.1), Vector3(0, y + 0.1, cowl + 0.95), TRIM, PLAIN, 0.9)
 		_box(t, Vector3(0.03, 0.2, 0.03), Vector3(0.0, y + 0.28, me.z - 0.36), CHROME, METAL, 0.3, Basis(Vector3.RIGHT, 0.15))
 		_box(t, Vector3(0.05, 0.05, 0.05), Vector3(0.0, y + 0.39, me.z - 0.375), BLACK, PLAIN, 0.4, Basis(), 0.35)
 	for i in seats.size():
 		var at: Vector3 = seats[i].at
-		if i >= 2 or int(Models.row(id).seats) == 3:
-			if i == 2 or (i == 0 and int(Models.row(id).seats) == 3):
+		if i >= 2 or int(facts.row.seats) == 3:
+			if i == 2 or (i == 0 and int(facts.row.seats) == 3):
 				# No headrests where the back window comes down too low for them.
 				var z := at.z + 0.42
 				var over := lerpf(float(s.height), float(s.deck[1]), clampf((z - float(s.roof[1])) / maxf(float(s.deck[0]) - float(s.roof[1]), 0.01), 0.0, 1.0))
@@ -1272,7 +1332,7 @@ func _cab(t: SurfaceTool) -> void:
 					var off := Vector3(k * 0.007, 0, 0)
 					_soft()
 					_quad(t, _side_at(k, a, low_) + off, _side_at(k, b, low_) + off, _side_at(k, b, low_ + high) + off, _side_at(k, a, low_ + high) + off, Vector3(k, 0, 0), ink, PLAIN, 0.4)
-	if not low and Kit.count("cabins", id) == 0:
+	if not low and int(facts.cabins) == 0:
 		_box(t, Vector3(0.15, 0.06, 0.08), Vector3(0.1, float(s.cowl[1]) + 0.03, float(s.cowl[0]) + 0.42), BLACK, PLAIN, 0.4)
 		_box(t, Vector3(0.10, 0.028, 0.004), Vector3(0.1, float(s.cowl[1]) + 0.032, float(s.cowl[0]) + 0.462), Color(0.9, 0.12, 0.03), PLAIN, 0.4)
 
@@ -1316,7 +1376,7 @@ func _livery(t: SurfaceTool) -> void:
 	if low:
 		return
 	_dots(t, LINE, Vector3(0, float(s.height) - 0.2, z - 0.094), half * 1.38)
-	var floor_ := Models.floor_of(id)
+	var floor_: float = facts.floor
 	for i in 6:
 		for k: float in [-1.0, 1.0]:
 			_seat(t, Vector3(k * half * 0.58, floor_, from + 1.0 + i * 0.95), 0.8, false)
@@ -1350,7 +1410,7 @@ func _wheel(r: float, w: float) -> ArrayMesh:
 			_quad(t, _spin(p[0], p[1], a), _spin(p[0], p[1], b), _spin(q[0], q[1], b), _spin(q[0], q[1], a), out, rubber, PLAIN, 0.9)
 	if low:
 		_off = Vector3.ZERO
-		return _made(t)
+		return _done_with(t)
 	_soft()
 	for i in N:
 		var a := TAU * i / N
@@ -1365,7 +1425,7 @@ func _wheel(r: float, w: float) -> ArrayMesh:
 		_box(t, Vector3(h * 0.22, rim * 0.86, rim * (0.20 if spokes > 6 else 0.27)), turn * Vector3(h * 0.60, rim * 0.50, 0), CHROME * 0.7, METAL, 0.35, turn, 0.3)
 	_disc(t, Vector3(h * 0.74, 0, 0), rim * 0.2, Vector3.RIGHT, CHROME * 0.6, METAL, 0.3)
 	_off = Vector3.ZERO
-	return _made(t)
+	return _done_with(t)
 
 
 static func _spin(x: float, r: float, a: float) -> Vector3:
@@ -1394,7 +1454,7 @@ func _rim(r: float) -> ArrayMesh:
 		_box(t, Vector3(r * 0.7, 0.035, 0.014), Vector3(cos(a), sin(a), 0) * r * 0.62 + Vector3(0, 0, -0.012), TRIM, PLAIN, 0.6, Basis(Vector3.BACK, a))
 	_box(t, Vector3(0.05, 0.05, 0.3), Vector3(0, 0, -0.18), TRIM, PLAIN, 0.8)
 	_off = Vector3.ZERO
-	return _made(t)
+	return _done_with(t)
 
 
 # ------------------------------------------------------------------------------------------------------------- from afar
@@ -1427,13 +1487,13 @@ func _all(out: Dictionary, spec: Dictionary) -> void:
 	_tops(t)
 	_ends(t)
 	_house(t, t, -1)
-	var doors := Models.doors(id)
+	var doors: Array = facts.doors
 	for i in doors.size():
 		_sides(t, [doors[i].z0, doors[i].z1, doors[i].side], false)
 		_house(t, t, i)
 	_extras(t)
 	var all := _new_tool()
-	all.append_from(_made(t), 0, Transform3D())
+	all.append_from(_done_with(t), 0, Transform3D())
 	for i in 4:
 		all.append_from(out.wheels[i / 2], 0, wheel_at(spec, i, 0.0))
 	out.whole = all.commit()

@@ -16,7 +16,7 @@ const MIDDLE := 80.0
 const FAR := 400.0
 const SLACK := 2.0                 # m past a border before someone changes back
 const FULL_MOST := 24              # posed every frame; the rest of the near ones 30 times a second
-const NEW_MOST := 3                # Persons made in a frame, unless they are close
+const NEW_MOST := 2                # Persons made in a frame, unless they are close
 const FRAMES := 24
 const ROOM := 1024                 # far people at once
 ## name -> what the pose rules are told
@@ -155,7 +155,7 @@ func show_one(id: int, look: Dictionary, outfit: Callable, own: bool = false) ->
 	var away := at.distance_to(_eye) * _zoom if not own else 0.0
 	var p: Person = near.get(id)
 	if away < (MIDDLE if p == null else MIDDLE + SLACK):
-		if p == null and (_new < NEW_MOST or away < 12.0):
+		if p == null and (own or away < 6.0 or Person.ready_for(me.wear) and _new < NEW_MOST):
 			_new += 1
 			p = Person.new()
 			add_child(p)

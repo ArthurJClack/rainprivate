@@ -24,6 +24,11 @@ var spare := Callable()            # (car id) -> true: leave it where it is
 var towed := 0                     # for tests
 var brought := 0
 var _want := 0
+var _round: Array = []             # the cars this round looks at, and what it has found so far
+var _left: Array = []
+var _idle := 0
+var _sunk: Array[int] = []
+var _boats := {}                   # model -> how many of them are afloat
 var _counted := false                     # cars at the curbs
 
 
@@ -44,11 +49,22 @@ func _exit_tree() -> void:
 		Clock.tick.disconnect(_tick)
 
 
+## A round takes EVERY ticks: a few cars each, and in the last one it is decided. All of them at once was a frame one could feel.
 func _tick(_dt: float) -> void:
-	if Clock.tick_count % EVERY != 0:
+	if Game.state == null:             # the world is closing round us
 		return
 	var t0 := Cost.begin()
-	look()
+	var k := posmod(Clock.tick_count - 1, EVERY)
+	if k == 0:
+		_begin()
+	if _round.is_empty():              # came in the middle of one
+		return
+	var share := ceili(_round.size() / float(EVERY - 1))
+	for n in range(k * share, mini((k + 1) * share, _round.size())):
+		if cars.rows.get(_round[n].id) == _round[n]:
+			_look_at(_round[n])
+	if k == EVERY - 1:
+		_decide()
 	Cost.end(&"tow", t0)
 
 
@@ -64,53 +80,67 @@ func _alone(at: Vector3) -> bool:
 
 
 func look() -> void:
-	if Game.state == null:             # the world is closing round us
+	if Game.state == null:
 		return
-	var left: Array = []
-	var idle := 0
-	var sunk: Array[int] = []
-	var boats := {}
-	for r: Cars.Row in cars.rows.values():
-		if Cars.Models.boat(r.model):
-			if r.npc or r.pilot != null or r.pulled != null and r.used < 0.0:   # somebody else's, and only passing by
-				continue
-			if r.riders.has(0) and int(r.riders[0]) != Cars.NPC:
-				cars.adopt(r)
-			if r.riders.is_empty() and float(r.kept.get("fill", 0.0)) > 0.95 and _off(r.at) > 25.0:
-				sunk.append(r.id)
-			else:
-				boats[r.model] = int(boats.get(r.model, 0)) + 1
-			continue
-		if Cars.Models.trailer(r.model) and r.at.y > Sea.level - 3.0:
-			continue                   # it stands wherever it was left
-		if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
-			sunk.append(r.id)              # to the bottom of the bay
-		if not r.riders.is_empty() and r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
-			r.used = Clock.game_s
-			if r.riders.has(0) and not r.npc:
-				cars.adopt(r)
-		elif r.used >= 0.0:
-			if r.trip == null and not r.keep and not r.npc and r.pulled == null and r.tows == 0 and r.decked == 0 and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
-				left.append(r)
-		elif r.trip == null and not r.keep and r.pilot == null:
-			idle += 1
+	_begin()
+	for r: Cars.Row in _round:
+		_look_at(r)
+	_decide()
+
+
+func _begin() -> void:
+	_round = cars.rows.values()
+	_left = []
+	_idle = 0
+	_sunk = []
+	_boats = {}
+
+
+func _look_at(r: Cars.Row) -> void:
+	if Cars.Models.boat(r.model):
+		if r.npc or r.pilot != null or r.pulled != null and r.used < 0.0:   # somebody else's, and only passing by
+			return
+		if r.riders.has(0) and int(r.riders[0]) != Cars.NPC:
+			cars.adopt(r)
+		if r.riders.is_empty() and float(r.kept.get("fill", 0.0)) > 0.95 and _off(r.at) > 25.0:
+			_sunk.append(r.id)
+		else:
+			_boats[r.model] = int(_boats.get(r.model, 0)) + 1
+		return
+	if Cars.Models.trailer(r.model) and r.at.y > Sea.level - 3.0:
+		return                   # it stands wherever it was left
+	if r.at.y < Sea.level - 3.0 and r.riders.is_empty() and _off(r.at) > 25.0:
+		_sunk.append(r.id)              # to the bottom of the bay
+	if not r.riders.is_empty() and r.riders.values().any(func(p: int) -> bool: return p != Cars.NPC):
+		r.used = Clock.game_s
+		if r.riders.has(0) and not r.npc:
+			cars.adopt(r)
+	elif r.used >= 0.0:
+		if r.trip == null and not r.keep and not r.npc and r.pulled == null and r.tows == 0 and r.decked == 0 and (home == Vector3.INF or r.at.distance_to(home) > OURS) and not (spare.is_valid() and bool(spare.call(r.id))) and (loads == null or (loads.manifest.get(r.id, []) as Array).is_empty()):
+			_left.append(r)
+	elif r.trip == null and not r.keep and r.pilot == null:
+		_idle += 1
+
+
+func _decide() -> void:
 	if not _counted:                   # the city as it was put down, chargers and all
 		_counted = true
-		_want = maxi(_want, idle)
-	for id in sunk:
-		cars.remove(id)
-	left.sort_custom(func(a: Cars.Row, b: Cars.Row) -> bool: return a.used < b.used)
-	for k in left.size():
-		var r: Cars.Row = left[k]
-		if sunk.has(r.id):
+		_want = maxi(_want, _idle)
+	for id in _sunk:
+		if cars.rows.has(id):
+			cars.remove(id)
+	_left.sort_custom(func(a: Cars.Row, b: Cars.Row) -> bool: return a.used < b.used)
+	for k in _left.size():
+		var r: Cars.Row = _left[k]
+		if cars.rows.get(r.id) != r:
 			continue
-		if Clock.game_s - r.used > (SOON if left.size() - k > MOST or wreck(r) else AFTER) and _alone(r.at):
+		if Clock.game_s - r.used > (SOON if _left.size() - k > MOST or wreck(r) else AFTER) and _alone(r.at):
 			cars.remove(r.id)
 			towed += 1
 			break                          # one at a time
-	if idle < roundi(_want * 0.9):
+	if _idle < roundi(_want * 0.9):
 		_bring()
-	_launch(boats)
+	_launch(_boats)
 
 
 ## For every boat that went down another one lies at the docks, once nobody is there to see it come.

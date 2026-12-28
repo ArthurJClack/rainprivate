@@ -34,6 +34,11 @@ system costs the main thread there. Run two builds one after the other: frames d
 
 - Nothing is put together all at once: `Fleet.BUILDS` us a frame for car shapes nobody has seen yet, and a car is drawn like a far one until its models are read. Never wait
   for a low priority task on the main thread: it stands behind everything else that is being read (that froze a new world for up to two seconds). `Thinker` does the job itself then.
+- `godot --headless --path . res://tools/perf/hitches.tscn -- [secs=60] [speed=20]` rides through downtown and says which system makes single frames long:
+  middle, 99th percentile and worst of each, then the longest frames with what took more than usual. Look at p99 far over the middle.
+- Never go through every car, resident or room in one tick because it's their turn once a second: take a slice a tick (`Tow._tick`, `Impound._tick`,
+  `Clothes._dress_some`, `Residents.expect`). Car bodies (`CarMesh.ready`) and people (`Person.ready_for`) are worked out on other threads and drawn like
+  far ones until then. Only the main thread fills a mesh: the headless renderer loses count otherwise.
 - What costs a frame here is draws and scripts, not triangles: on an RX 6600 XT 30% more triangles were free, 250 more draws were 10%.
 - Every material of every part of a square is a draw. `src/world/fewer_draws.gd` joins them while a square loads: `glow` into `paint`,
   crosswalks into the road, whatever ends at 480 m into what never ends, and in far squares sidewalks into concrete and roofs into walls.

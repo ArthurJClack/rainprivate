@@ -121,12 +121,14 @@ func _stream() -> void:
 	for e in eyes:
 		for r in near(e, SHOWN):
 			if not live.has(r) and not _jobs.has(r):
+				if residents != null and Net.is_host():
+					residents.expect(r.door)
 				var box := {}
 				var of := r.of
 				_jobs[r] = [WorkerThreadPool.add_task(func() -> void: box.row = _made(of), false, "rooms"), box, Clock.tick_count + AFTER]
-	for r: Rooms.Room in live.keys():
-		if eyes.all(func(e: Vector3) -> bool: return r.off(e) > KEPT):
-			_drop(r)
+	var far: Array = live.keys().filter(func(r: Rooms.Room) -> bool: return eyes.all(func(e: Vector3) -> bool: return r.off(e) > KEPT))
+	for n in ceili(far.size() / 4.0):  # there is no hurry
+		_drop(far[n])
 
 
 static func _made(of: Dictionary) -> Dictionary:
@@ -135,13 +137,13 @@ static func _made(of: Dictionary) -> Dictionary:
 	return Plan.make(of)
 
 
-## Two at a time at most: the colliders have to be made here. When one arrives is counted in ticks, not in how busy the
+## One a tick at most: the colliders have to be made here. When one arrives is counted in ticks, not in how busy the
 ## machine is, or a replay has its shopkeepers at work at another moment than the recording. In a game that isn't strict
 ## one that isn't finished by then still comes later: that beats a hitch.
 func _finish() -> void:
 	var n := 0
 	for r: Rooms.Room in _jobs.keys():
-		if n == 2 or Clock.tick_count < int(_jobs[r][2]):
+		if n == 1 or Clock.tick_count < int(_jobs[r][2]):
 			return                     # those behind it were asked for later
 		if Replay.strict or WorkerThreadPool.is_task_completed(int(_jobs[r][0])):
 			WorkerThreadPool.wait_for_task_completion(int(_jobs[r][0]))

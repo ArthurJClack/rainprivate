@@ -153,6 +153,10 @@ var _turn := 0
 var _ticket := 0
 var _thinker: Thinker
 var _news: Dictionary = {}         # doors that changed
+var _soon: Dictionary = {}         # doors whose rooms are on their way -> who has something to do there: expect()
+var _sought := 0
+const SEEK := 4                    # ticks to look for them, less than interiors.gd takes to bring a room
+const NOBODY: Array = []
 var _by_car: Array = []
 var _squares: Dictionary = {}      # Vector2i of SQUARE m -> the real ones in it
 
@@ -853,7 +857,12 @@ static func sleeps(l: Life) -> bool:
 ## A room is there now (src/interiors/interiors.gd): whoever is behind that door is somewhere in it.
 func let_in(door: int, room: Object) -> void:
 	rooms[door] = room
-	for l in lives:
+	var who: Array[Life] = lives
+	if _soon.has(door):
+		if _sought >= SEEK:
+			who = _soon[door]
+		_soon.erase(door)
+	for l in who:
 		if l.plan.is_empty() or l.plan[l.k].place != door or not Days.indoors(l.plan[l.k].act) or l.fled:
 			continue
 		if l.mode == M.IN:
@@ -866,6 +875,27 @@ func let_in(door: int, room: Object) -> void:
 					l.pts.append(p)
 					l.over.append(null)
 				l.over.resize(l.pts.size() - 1)
+
+
+## The room behind that door is on its way: who has something to do there is looked up in the ticks until then, a part of all of
+## them each, so that nobody has to go through 3,000 people when it arrives.
+func expect(door: int) -> void:
+	if _sought > 0:                    # asked for in a tick of its own
+		_soon.clear()
+		_sought = 0
+	_soon[door] = [] as Array[Life]
+
+
+func _seek() -> void:
+	if _soon.is_empty() or _sought >= SEEK:
+		return
+	for n in range(_sought * lives.size() / SEEK, (_sought + 1) * lives.size() / SEEK):
+		var l := lives[n]
+		for k in range(l.k, mini(l.k + 2, l.plan.size())):
+			var there: Array = _soon.get(l.plan[k].place, NOBODY)
+			if not there.is_read_only() and (there.is_empty() or there[-1] != l):
+				there.append(l)
+	_sought += 1
 
 
 ## Somebody who is away lies in there meanwhile, in bed k of that room (src/pop/ward.gd), or stands beside it (jail.gd). They
@@ -1129,6 +1159,7 @@ func _tick(_dt: float) -> void:
 	if Game.state == null:
 		return
 	var t0 := Cost.begin()
+	_seek()
 	var tick := Clock.tick_count
 	_look()
 	for j in _thinker.ready(tick, _rate()):

@@ -87,8 +87,8 @@ func _run() -> void:
 	check(not (crowd.near[0] as Person).face.visible, "a ski mask leaves nothing to blur")
 	for n: String in Mesh_.NAMES:
 		check(not n.contains("eye") and not n.contains("jaw") and not n.contains("face"), "no face bones (%s)" % n)
-	_borders()
-	_zooms()
+	await _borders()
+	await _zooms()
 	if OS.get_cmdline_user_args().has("shots"):
 		await _pictures(spots)
 	done("PUPPET")
@@ -96,6 +96,8 @@ func _run() -> void:
 
 ## Where the bones of someone walking across 80 m are, drawn one way and then the other.
 func _borders() -> void:
+	await _sewn(900)
+	await _sewn(901)
 	var worst := 0.0
 	for speed: float in [0.0, 0.8, 1.5, 3.6, 6.6]:
 		var p := Person.new()
@@ -146,8 +148,18 @@ func _borders() -> void:
 	check(lies.doll != null and lies.doll.on_back() and lies.doll.p[2].y < 0.5, "whoever lies there lies there up close")
 
 
+## Their clothes are made on another thread: until then they are seen as one far off.
+func _sewn(id: int) -> void:
+	while not Person.ready_for(_wear(id)):
+		await get_tree().process_frame
+
+
 func _zooms() -> void:
 	cam.fov = 8.0
+	crowd.begin(DT, cam)
+	crowd.show_one(950, _look(Vector3(0, 0, -250), 0.0, 0.0), _wear)
+	crowd.finish()
+	await _sewn(950)
 	crowd.begin(DT, cam)
 	crowd.show_one(950, _look(Vector3(0, 0, -250), 0.0, 0.0), _wear)
 	crowd.finish()

@@ -272,6 +272,8 @@ func _made(model: String) -> bool:
 	for of: String in ["cabins", "rims", "wheels"]:
 		for i in Kit.count(of, model):
 			all = Kit.has(of, model, i) and all
+	if not Models.bare(model) and not Models.boat(model):
+		all = CarMesh.ready(model) and all
 	if not all or Time.get_ticks_usec() > _till:
 		return false
 	_till = 0

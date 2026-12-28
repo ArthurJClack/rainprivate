@@ -25,6 +25,7 @@ var props: Props
 var home := Vector3.INF            # nobody tows from the safehouse
 var towed := 0                     # for tests
 var _spots: Dictionary = {}        # Vector2i of 16 m -> [Vector2]
+var _round: Array = []
 var _turn := 0
 
 
@@ -52,11 +53,15 @@ func _exit_tree() -> void:
 
 
 func _tick(_dt: float) -> void:
-	if Clock.tick_count % 30 != 9:
-		return
 	var t0 := Cost.begin()
-	_turn += 1                         # once a round: counted by the car, some would never have their turn
-	for r: Cars.Row in cars.rows.values():
+	var k := posmod(Clock.tick_count - 9, 30)      # a thirtieth of them a tick: once a second for each
+	if k == 0:
+		_turn += 1                     # once a round: counted by the car, some would never have their turn
+		_round = cars.rows.values()
+	for n in range(k * _round.size() / 30, (k + 1) * _round.size() / 30):
+		var r: Cars.Row = _round[n]
+		if cars.rows.get(r.id) != r:
+			continue
 		if r.life.has("bill"):
 			_watch(r)
 		elif r.used >= 0.0 and r.trip == null and not r.npc and r.pilot == null:

@@ -157,26 +157,11 @@ func dress(o: Dictionary) -> void:
 	skel = Mesh_.skeleton()
 	add_child(skel)
 	_mesh = MeshInstance3D.new()
-	# Hats and glasses there are models of are hung on, the mesh leaves them out.
-	var worn: Array = []
-	var hat := String(o.get("hat", ""))
-	var eyes: Array = (o.get("parts", {}) as Dictionary).get("eyes", ["", Color.BLACK])
-	if hat != "" and not bool(o.get("bald", false)) and Head.made(hat):
-		worn.append([hat, o.get("hat_color", Color(0.05, 0.05, 0.05)), false])
-	if Head.made(String(eyes[0])):
-		worn.append([eyes[0], eyes[1], false])
-	if not worn.is_empty():
-		o = o.duplicate()
-		o["hung"] = worn.map(func(x: Array) -> String: return x[0])
+	var worn := _worn(o)
 	var gear := Gear.of(o)
 	var cut := String(o.get("cut", "short"))
-	var locks := hat == "" and not bool(o.get("bald", false)) and Kit.count("hair", cut) > 0
-	if locks:                              # a model of their hair
-		o = o.duplicate()
-		o["hair_made"] = true
-	if not gear.is_empty():
-		o = o.duplicate()
-		o["worn"] = gear.map(func(x: Array) -> String: return x[0])
+	var locks := _locks(o)
+	o = _pattern(o)
 	_mesh.mesh = _made(o)
 	_closed = 0.0
 	_mesh.skin = skel.create_skin_from_rest_transforms()
@@ -266,12 +251,87 @@ var _hides := 0
 static var _meshes: Dictionary = {}    # outfit -> mesh: whoever walks back into view doesn't get sewn again
 
 
+static var _sewing: Dictionary = {}    # outfit -> [task, who sews it], on another thread
+
+
+## Hats and glasses there are models of are hung on, the mesh leaves them out.
+static func _worn(o: Dictionary) -> Array:
+	var worn: Array = []
+	var hat := String(o.get("hat", ""))
+	var eyes: Array = (o.get("parts", {}) as Dictionary).get("eyes", ["", Color.BLACK])
+	if hat != "" and not bool(o.get("bald", false)) and Head.made(hat):
+		worn.append([hat, o.get("hat_color", Color(0.05, 0.05, 0.05)), false])
+	if Head.made(String(eyes[0])):
+		worn.append([eyes[0], eyes[1], false])
+	return worn
+
+
+## Is there a model of their hair?
+static func _locks(o: Dictionary) -> bool:
+	return String(o.get("hat", "")) == "" and not bool(o.get("bald", false)) and Kit.count("hair", String(o.get("cut", "short"))) > 0
+
+
+## What the mesh has to know: the outfit, and which parts of it are models of their own.
+static func _pattern(o: Dictionary) -> Dictionary:
+	var out := o.duplicate()
+	var worn := _worn(o)
+	var gear := Gear.of(o)
+	if not worn.is_empty():
+		out["hung"] = worn.map(func(x: Array) -> String: return x[0])
+	if _locks(o):
+		out["hair_made"] = true
+	if not gear.is_empty():
+		out["worn"] = gear.map(func(x: Array) -> String: return x[0])
+	return out
+
+
+## Is everything there that dress() needs? If not, other threads start on it: sewing and reading take longer than a frame has.
+static func ready_for(o: Dictionary) -> bool:
+	var all := true
+	if _locks(o):
+		var cut := String(o.get("cut", "short"))
+		all = Kit.has("hair", cut, absi(hash(int(o.get("seed", 0)) * 11 + 5)) % Kit.count("hair", cut))
+	var p := _pattern(o)
+	var key := hash(p)
+	if _meshes.has(key):
+		return all
+	if not _sewing.has(key):
+		if _sewing.is_empty():
+			var root := (Engine.get_main_loop() as SceneTree).root
+			if not root.tree_exiting.is_connected(_sewn):
+				root.tree_exiting.connect(_sewn)
+		var b := Mesh_.new()
+		_sewing[key] = [WorkerThreadPool.add_task(b.sew.bind(p.duplicate(true)), false, "clothes"), b]
+		return false
+	if not WorkerThreadPool.is_task_completed(int(_sewing[key][0])):
+		return false
+	_take(key)
+	return all
+
+
+static func _take(key: int) -> void:
+	WorkerThreadPool.wait_for_task_completion(int(_sewing[key][0]))
+	_keep(key, (_sewing[key][1] as Mesh_).done())
+	_sewing.erase(key)
+
+
+static func _keep(key: int, m: ArrayMesh) -> void:
+	while _meshes.size() > 96:
+		_meshes.erase(_meshes.keys()[0])
+	_meshes[key] = m
+
+
+static func _sewn() -> void:
+	for key: int in _sewing.keys():
+		_take(key)
+
+
 static func _made(o: Dictionary) -> ArrayMesh:
 	var key := hash(o)
+	if _sewing.has(key):
+		_take(key)
 	if not _meshes.has(key):
-		if _meshes.size() > 96:
-			_meshes.erase(_meshes.keys()[0])
-		_meshes[key] = Mesh_.build(o)
+		_keep(key, Mesh_.build(o))
 	return _meshes[key]
 
 

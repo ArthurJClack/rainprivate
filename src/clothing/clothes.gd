@@ -636,6 +636,13 @@ func _add(id: int, what: int, by: float) -> void:
 
 
 func _tick(_dt: float) -> void:
+	if Net.is_host() and residents != null:
+		var t1 := Cost.begin()
+		var k := Clock.tick_count % Clock.TICK_HZ      # a few of the 3,000 a tick: once a second for each
+		_dress_some(k * residents.lives.size() / Clock.TICK_HZ, (k + 1) * residents.lives.size() / Clock.TICK_HZ)
+		if Clock.tick_count % 300 == 17:
+			_undress()
+		Cost.end(&"clothes", t1)
 	if Clock.tick_count % 6 == 2:
 		for peer: int in players.bodies:
 			if Net.is_host() or peer == Net.my_peer():
@@ -651,8 +658,6 @@ func _tick(_dt: float) -> void:
 		_weather(peer, players.bodies[peer])
 	for id: int in soiled:
 		_share(id)
-	if residents != null:
-		_dress_them()
 	Cost.end(&"clothes", t0)
 
 
@@ -762,23 +767,34 @@ func _dress_one(l: Residents.Life, now: int) -> void:
 
 ## Whoever is indoors and out of everybody's sight puts on what the weather asks for.
 func _dress_them() -> void:
+	_dress_some(0, residents.lives.size())
+	_undress()
+
+
+func _dress_some(from: int, upto: int) -> void:
 	var news := PackedInt64Array()
 	var now := _asks()
-	var there: Dictionary = {}
-	for l: Residents.Life in residents.lives:
+	for n in range(from, upto):
+		var l: Residents.Life = residents.lives[n]
 		var id := l.one.id
-		there[id] = true
 		if kits.has(id) and (residents.out.has(id) and (l.tier != Residents.Tier.ABSTRACT or l.mode != Residents.M.IN) or int(kits[id]) & 0x70 == now):
 			continue
 		var k := _kit_for(l, 0 if residents.out.has(id) and _hangs_up(l) else now)
 		_kit(id, k)
 		news.append_array([id, k])
+	if not news.is_empty():
+		for p: int in players.bodies:
+			if p != Net.my_peer() and Net.is_ready(p):
+				Net.calls.send(&"kits", news, p)
+
+
+## Whoever is gone for good takes along what we knew of their clothes.
+func _undress() -> void:
+	var there: Dictionary = {}
+	for l: Residents.Life in residents.lives:
+		there[l.one.id] = true
 	for id: int in kits.keys():
 		if not there.has(id):
 			kits.erase(id)
 			Outfit.Gen.told.erase(Outfit.number_of(id))
 			soiled.erase(id)
-	if not news.is_empty():
-		for p: int in players.bodies:
-			if p != Net.my_peer() and Net.is_ready(p):
-				Net.calls.send(&"kits", news, p)
