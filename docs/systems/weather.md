@@ -94,3 +94,6 @@ Wet ground shows the street lamps at night: a long smear on wet tarmac, a clear 
 (`src/render/lamp_mirror.gdshaderinc`, the nearest 12 lamps from `src/view/lamplight.gd`, asked for only when it is wet and dark).
 The 12 nearest headlights, tail lights and traffic lights that look at us do the same: `fleet.lit()`, `signals.lit()`, `Lamplight.movers()`.
 Pictures: `weather.tscn -- road_wet lamp_rain road_cars`.
+
+**The look** (src/view/sky.gd `_grade`, `_corners`): what the picture goes through last. A curve that is cool in the dark and warm in the light, more color by day than
+by night (sodium lamps have enough), glow around whatever is brighter than 0.8, and soft shadows where things meet (option SOFT SHADOWS, `video/corners`).

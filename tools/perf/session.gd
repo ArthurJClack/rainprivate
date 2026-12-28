@@ -1,7 +1,7 @@
 extends Node
 ## The game as somebody really plays it: whole city, traffic, people, their own settings. Every few seconds the frame rate, what the
 ## main thread and the graphics card needed, memory and whether sound comes out; then the same with one thing at a time taken away.
-##   godot --path . res://tools/perf/session.tscn -- [minutes=4] [at=downtown] [plain|sync] [res=1080p] [edges=4x]     (as big as the screen, no vsync)
+##   godot --path . res://tools/perf/session.tscn -- [minutes=4] [at=downtown] [plain|sync] [res=1080p] [edges=4x] [corners=off]     (as big as the screen, no vsync)
 ## plain = nothing taken away. sync = every way to wait for the screen, one after the other, twice. For the functions behind it: listen.gd.
 
 const Cmd := preload("res://src/actors/cmd.gd")
@@ -54,6 +54,8 @@ func _go() -> void:
 			only = a.trim_prefix("at=")
 		if a.begins_with("res="):
 			Settings.put("video/resolution", a.trim_prefix("res="))
+		if a == "corners=off":
+			Settings.put("video/corners", false)
 		if a.begins_with("edges="):
 			Settings.put("video/edges", a.trim_prefix("edges="))
 	Settings.put("video/ps2_filter", true)
